@@ -287,6 +287,8 @@ public static class ServerSettingDefinitions
                 .ToDictionary(parts => parts[0].Trim(), parts => parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList())),
         Text("IsbnLookup:GoogleBooksApiKey", IsbnLookup, ServerSettingKind.Secret, 200, o => o.IsbnLookup.GoogleBooksApiKey, (o, v) => o.IsbnLookup.GoogleBooksApiKey = v),
         Text("IsbnLookup:ContactEmail", IsbnLookup, ServerSettingKind.Text, 200, o => o.IsbnLookup.ContactEmail, (o, v) => o.IsbnLookup.ContactEmail = v),
+        Text("IsbnLookup:MetronUsername", IsbnLookup, ServerSettingKind.Text, 200, o => o.IsbnLookup.MetronUsername, (o, v) => o.IsbnLookup.MetronUsername = v),
+        Text("IsbnLookup:MetronPassword", IsbnLookup, ServerSettingKind.Secret, 200, o => o.IsbnLookup.MetronPassword, (o, v) => o.IsbnLookup.MetronPassword = v),
         Integer("IsbnLookup:RequestIntervalMilliseconds", IsbnLookup, ServerSettingApply.Live, 0, 60_000, o => o.IsbnLookup.RequestIntervalMilliseconds, (o, v) => o.IsbnLookup.RequestIntervalMilliseconds = v),
         Integer("IsbnLookup:TimeoutSeconds", IsbnLookup, ServerSettingApply.Live, 1, 300, o => o.IsbnLookup.TimeoutSeconds, (o, v) => o.IsbnLookup.TimeoutSeconds = v),
         Integer("IsbnLookup:NotFoundRetryDays", IsbnLookup, ServerSettingApply.Live, 0, 3650, o => o.IsbnLookup.NotFoundRetryDays, (o, v) => o.IsbnLookup.NotFoundRetryDays = v),

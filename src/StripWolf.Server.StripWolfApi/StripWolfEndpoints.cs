@@ -185,7 +185,9 @@ public static class StripWolfEndpoints
         admin.MapGet("/isbn-lookup/catalogues", (HttpContext context, IBookCatalogues catalogues) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(catalogues.Health().Select(h => new IsbnCatalogueDto(h.Source, catalogues.Groups.PrefixesOf(h.Source),
+            // Metron is asked about issue UPCs ("UPC") besides the ISBN lists that name it
+            return TypedResults.Ok(catalogues.Health().Select(h => new IsbnCatalogueDto(h.Source,
+                h.Source == StripWolf.Server.Domain.Lookup.LookupSources.Metron ? [.. catalogues.Groups.PrefixesOf(h.Source), "UPC"] : catalogues.Groups.PrefixesOf(h.Source),
                 CatalogueStatus.Status(h), h.Asked, h.Found, h.NotFound, h.Failed, h.Unreadable, h.RateLimited, h.ProblemsInARow,
                 h.LastAsked, h.LastFound, h.LastProblem, h.LastProblemReason, h.BlockedUntil)).ToList());
         }).RequireAuthorization(Policies.Admin);

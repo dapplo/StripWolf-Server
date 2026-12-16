@@ -235,7 +235,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
         {
             using var command = StatsCommand(session, userId, access);
             var books = new Dictionary<string, (int Books, long Pages, long Size, int Read, int InProgress, int NotAnalyzed, int Errors, int Trash, long Disk)>(StringComparer.Ordinal);
-            var isbns = new Dictionary<string, (int ComicInfo, int Barcode, int User, int Without, int Ocr)>(StringComparer.Ordinal);
+            var isbns = new Dictionary<string, (int ComicInfo, int Barcode, int User, int Without, int Ocr, int Upc)>(StringComparer.Ordinal);
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -253,7 +253,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
                             b.NotAnalyzed + reader.Int(8), b.Errors + reader.Int(9), b.Trash, b.Disk);
                         var i = isbns.GetValueOrDefault(reader.GetString(0));
                         isbns[reader.GetString(0)] = (i.ComicInfo + reader.Int(10), i.Barcode + reader.Int(11), i.User + reader.Int(12), i.Without + reader.Int(13),
-                            i.Ocr + reader.Int(14));
+                            i.Ocr + reader.Int(14), i.Upc + reader.Int(15));
                     }
                     else if (listed)
                     {
@@ -292,7 +292,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
                     var i = isbns.GetValueOrDefault(id);
                     list.Add(new LibraryStats(id, series.GetValueOrDefault(id), b.Books, b.Pages, b.Size, b.Read, b.InProgress,
                         b.Books - b.Read - b.InProgress, b.NotAnalyzed, b.Errors, b.Trash, withDiskSize ? b.Disk : null, reader.TimeOrNull(1),
-                        i.ComicInfo, i.Barcode, i.User, i.Without) { BooksIsbnOcrCount = i.Ocr });
+                        i.ComicInfo, i.Barcode, i.User, i.Without) { BooksIsbnOcrCount = i.Ocr, BooksUpcCount = i.Upc });
                 }
             }
             return list;
@@ -317,7 +317,9 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
         var command = session.NewCommand($"""
             WITH x AS MATERIALIZED (
                 SELECT b.library_id, ({listed}) AS listed, b.deleted_date IS NULL AS live, md.page_count, b.file_size, r.completed, md.status,
-                    CASE WHEN bm.isbn = '' THEN '' ELSE bm.isbn_source END AS isbn_source
+                    CASE WHEN bm.isbn = '' THEN '' ELSE bm.isbn_source END AS isbn_source,
+                    -- an issue UPC (EAN-13 + 5-digit add-on, docs/isbn-lookup.md "UPC lookup") of a book without an ISBN
+                    bm.isbn = '' AND EXISTS (SELECT 1 FROM book_gtin g WHERE g.book_id = b.id AND length(g.gtin) = 19) AS upc
                 FROM book b
                 JOIN media md ON md.book_id = b.id
                 JOIN book_metadata bm ON bm.book_id = b.id
@@ -327,7 +329,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
             SELECT library_id, listed, live, COUNT(*), SUM(page_count), SUM(file_size), SUM(completed = 1), SUM(completed = 0),
                 SUM(status IN ('UNKNOWN', 'OUTDATED')), SUM(status IN ('ERROR', 'UNSUPPORTED')),
                 SUM(isbn_source = 'COMICINFO'), SUM(isbn_source = 'BARCODE'), SUM(isbn_source NOT IN ('', 'COMICINFO', 'BARCODE', 'OCR')), SUM(isbn_source = ''),
-                SUM(isbn_source = 'OCR')
+                SUM(isbn_source = 'OCR'), SUM(upc)
             FROM x
             GROUP BY library_id, listed, live
             """);

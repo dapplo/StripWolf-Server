@@ -10,13 +10,19 @@ public interface IBookCatalogues
     /// <summary>The configured catalogue lists by ISBN registration group</summary>
     IsbnSourceGroups Groups { get; }
 
-    /// <summary>The catalogues to ask about <paramref name="isbn"/>, in order</summary>
-    IReadOnlyList<string> SourcesFor(string isbn);
+    /// <summary>The catalogues to ask about <paramref name="code"/> (an ISBN-13, or an issue UPC: <see cref="IssueCodes"/>), in order</summary>
+    IReadOnlyList<string> SourcesFor(string code);
+
+    /// <summary>Every catalogue that may be asked (the ISBN lists' and, while it is configured, Metron)</summary>
+    IReadOnlyList<string> InUse { get; }
+
+    /// <summary>Whether books without an ISBN are looked up by the UPC of their barcode (a Metron account is configured)</summary>
+    bool LooksUpUpcs { get; }
 
     /// <summary>When the catalogue may be asked again after a rate limit, or null when it may be asked now</summary>
     DateTimeOffset? BlockedUntil(string source);
 
-    /// <summary>Asks <paramref name="source"/> about <paramref name="isbn"/> (ISBN-13 digits)</summary>
+    /// <summary>Asks <paramref name="source"/> about <paramref name="isbn"/> (ISBN-13 digits, or an issue UPC for Metron)</summary>
     Task<CatalogueAnswer> LookupAsync(string source, string isbn, CancellationToken cancellationToken);
 
     /// <summary>The health of every catalogue in use (also those not asked yet)</summary>

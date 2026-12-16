@@ -35,7 +35,8 @@ public sealed class CatalogueTransport(HttpMessageHandler handler) : IDisposable
 
 /// <summary>
 /// Asks one catalogue about one ISBN (docs/isbn-lookup.md): Deutsche Nationalbibliothek (SRU, MARC21-xml), Bibliothèque nationale
-/// de France (SRU, UNIMARC), Library of Congress (SRU, MARCXML), Open Library (Books API) or Google Books (volumes API). Which ones,
+/// de France (SRU, UNIMARC), Library of Congress (SRU, MARCXML), Open Library (Books API) or Google Books (volumes API); or Metron about
+/// the UPC of a single issue (<see cref="IssueCodes"/>, with the configured account, docs/isbn-lookup.md "UPC lookup"). Which ones,
 /// and in which order, depends on the ISBN's registration group (<see cref="IsbnSourceGroups"/>). One request at a time per catalogue, at least <see cref="IsbnLookupSettings.RequestIntervalMilliseconds"/>
 /// apart; a catalogue that answered 429 or 503 is not asked again before its Retry-After (at least a minute). Answers are bounded
 /// (<see cref="MaxAnswerBytes"/>) and parsed without DTDs or reflection. The User-Agent names the server and, when configured, a
@@ -60,6 +61,9 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         public bool AskedBefore;
         public DateTimeOffset BlockedUntil;
 
+        // the Metron account that was refused (the block ends when another one is configured)
+        public string? BlockedFor;
+
         // health, guarded by the client's lock
         public int Asked, Found, NotFound, Failed, Unreadable, RateLimited, ProblemsInARow;
         public DateTimeOffset? LastAsked, LastFound, LastProblem;
@@ -75,7 +79,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         var now = clock.GetUtcNow();
         lock (_lock)
         {
-            return Groups.InUse.Select(source =>
+            return InUse.Select(source =>
             {
                 if (!_sources.TryGetValue(source, out var s))
                 {
@@ -158,8 +162,41 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         }
     }
 
-    /// <summary>The catalogues to ask about <paramref name="isbn"/>, in order</summary>
-    public IReadOnlyList<string> SourcesFor(string isbn) => Groups.For(isbn);
+    /// <summary>
+    /// The catalogues to ask about <paramref name="code"/>, in order: an ISBN's list by its registration group, Metron for an issue UPC;
+    /// Metron only while an account is configured
+    /// </summary>
+    public IReadOnlyList<string> SourcesFor(string code)
+    {
+        var metron = HasMetronAccount(_settings);
+        if (IssueCodes.IsUpc(code))
+        {
+            return metron ? [LookupSources.Metron] : [];
+        }
+        var sources = Groups.For(code);
+        return metron || !sources.Contains(LookupSources.Metron) ? sources : [.. sources.Where(s => s != LookupSources.Metron)];
+    }
+
+    /// <summary>Every catalogue that may be asked: those of the ISBN lists, and Metron while an account is configured</summary>
+    public IReadOnlyList<string> InUse
+    {
+        get
+        {
+            var metron = HasMetronAccount(_settings);
+            var inUse = Groups.InUse.Where(s => metron || s != LookupSources.Metron);
+            return [.. metron ? inUse.Append(LookupSources.Metron).Distinct() : inUse];
+        }
+    }
+
+    /// <summary>Whether books without an ISBN are looked up by the UPC of their barcode (a Metron account is configured)</summary>
+    public bool LooksUpUpcs => HasMetronAccount(_settings);
+
+    /// <summary>Whether a Metron account (user name and password) is configured</summary>
+    public static bool HasMetronAccount(IsbnLookupSettings settings) =>
+        !string.IsNullOrWhiteSpace(settings.MetronUsername) && !string.IsNullOrEmpty(settings.MetronPassword);
+
+    /// <summary>Metron allows 20 requests a minute per account (docs/isbn-lookup.md, "UPC lookup")</summary>
+    public static readonly TimeSpan MetronInterval = TimeSpan.FromMilliseconds(3100);
 
     private IsbnSourceGroups Configured(List<string> configuredSources, Dictionary<string, List<string>> byGroup)
     {
@@ -207,10 +244,12 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         }
     }
 
-    /// <summary>Asks <paramref name="source"/> about <paramref name="isbn"/> (ISBN-13 digits)</summary>
+    /// <summary>Asks <paramref name="source"/> about <paramref name="isbn"/> (ISBN-13 digits, or an issue UPC for Metron)</summary>
     public async Task<CatalogueAnswer> LookupAsync(string source, string isbn, CancellationToken cancellationToken)
     {
-        if (!Isbn.IsIsbn13(isbn) || Url(source, isbn) is not { } url)
+        var metron = source == LookupSources.Metron;
+        if (metron ? !HasMetronAccount(_settings) || !(Isbn.IsIsbn13(isbn) || IssueCodes.IsUpc(isbn))
+            : !Isbn.IsIsbn13(isbn) || Url(source, isbn) is null)
         {
             return new CatalogueAnswer(CatalogueOutcome.NotFound);
         }
@@ -225,22 +264,22 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         await state.Gate.WaitAsync(cancellationToken);
         try
         {
+            if (metron && state.BlockedFor is { } blockedFor && blockedFor != MetronAccount())
+            {
+                // the account was refused, and an admin has entered another one since
+                state.BlockedUntil = default;
+                state.BlockedFor = null;
+            }
             if (state.BlockedUntil > clock.GetUtcNow())
             {
                 return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: state.BlockedUntil);
             }
-            var interval = TimeSpan.FromMilliseconds(Math.Max(0, _settings.RequestIntervalMilliseconds));
-            if (state.AskedBefore && clock.GetElapsedTime(state.LastRequest) is var since && since < interval)
-            {
-                await Task.Delay(interval - since, clock, cancellationToken);
-            }
-            state.AskedBefore = true;
-            state.LastRequest = clock.GetTimestamp();
-            var answer = await RequestAsync(source, isbn, url, cancellationToken);
+            var answer = metron ? await MetronAsync(state, isbn, cancellationToken) : await RequestAsync(state, source, isbn, Url(source, isbn)!, cancellationToken);
             Count(source, state, answer);
             if (answer.Outcome == CatalogueOutcome.RateLimited)
             {
                 state.BlockedUntil = answer.RetryAfter ?? clock.GetUtcNow() + MinBackoff;
+                state.BlockedFor = metron && answer.Problem == MetronSignInRefused ? MetronAccount() : null;
                 logger.LogWarning("ISBN lookup: {Source} asked to slow down; not asked again before {Until:u}", source, state.BlockedUntil);
                 answer = answer with { RetryAfter = state.BlockedUntil };
             }
@@ -268,8 +307,62 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         _ => null,
     };
 
-    private async Task<CatalogueAnswer> RequestAsync(string source, string isbn, string url, CancellationToken cancellationToken)
+    /// <summary>Waits until the catalogue's least interval between two requests has passed since its last one</summary>
+    private async Task PaceAsync(SourceState state, string source, CancellationToken cancellationToken)
     {
+        var interval = TimeSpan.FromMilliseconds(Math.Max(0, _settings.RequestIntervalMilliseconds));
+        if (source == LookupSources.Metron && interval < MetronInterval)
+        {
+            interval = MetronInterval;
+        }
+        if (state.AskedBefore && clock.GetElapsedTime(state.LastRequest) is var since && since < interval)
+        {
+            await Task.Delay(interval - since, clock, cancellationToken);
+        }
+        state.AskedBefore = true;
+        state.LastRequest = clock.GetTimestamp();
+    }
+
+    /// <summary>Why Metron is blocked when it refused the account (401, 403)</summary>
+    public const string MetronSignInRefused = "sign-in refused: check the Metron user name and password";
+
+    private string MetronAccount() => (_settings.MetronUsername?.Trim() ?? "") + "\n" + _settings.MetronPassword;
+
+    /// <summary>
+    /// Asks Metron about an issue UPC (or an ISBN): the issue list by the exact code (<c>upc</c>, or <c>isbn</c>); for a UPC that it
+    /// does not know, by the code without the add-on's cover and printing digits (<c>upc_starts_with</c>: another cover or printing of
+    /// the same issue); then the first issue found. Two or three requests, each paced like any other.
+    /// </summary>
+    private async Task<CatalogueAnswer> MetronAsync(SourceState state, string code, CancellationToken cancellationToken)
+    {
+        const string api = "https://metron.cloud/api/issue/";
+        var upc = IssueCodes.Upc(code);
+        List<string> searches = upc is null ? [api + "?isbn=" + code] : [api + "?upc=" + upc, api + "?upc_starts_with=" + IssueCodes.IssuePrefix(code)];
+        foreach (var search in searches)
+        {
+            long? id = null;
+            var list = await RequestAsync(state, LookupSources.Metron, code, search, cancellationToken, body =>
+            {
+                id = MetronParser.ParseList(body);
+                return null;
+            });
+            if (list.Outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
+            {
+                return list;
+            }
+            if (id is { } issue)
+            {
+                return await RequestAsync(state, LookupSources.Metron, code, api + issue.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/", cancellationToken,
+                    MetronParser.ParseIssue);
+            }
+        }
+        return new CatalogueAnswer(CatalogueOutcome.NotFound);
+    }
+
+    private async Task<CatalogueAnswer> RequestAsync(SourceState state, string source, string isbn, string url, CancellationToken cancellationToken,
+        Func<Stream, BookRecord?>? parse = null)
+    {
+        await PaceAsync(state, source, cancellationToken);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(_settings.TimeoutSeconds, 1, 300)));
         try
@@ -282,11 +375,22 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
                 LookupSources.Kb => "application/sparql-results+json",
                 _ => "application/json",
             }));
+            if (source == LookupSources.Metron)
+            {
+                // HTTP Basic authentication, as Metron asks; only to metron.cloud over HTTPS (redirects stay on the host)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
+                    Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(_settings.MetronUsername!.Trim() + ":" + _settings.MetronPassword)));
+            }
             using var response = await SendFollowingRedirectsAsync(request, timeout.Token);
             if (response is null)
             {
                 logger.LogInformation("ISBN lookup: {Source} redirected the request for {Isbn} to another host; not followed", source, isbn);
                 return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "redirected to another host");
+            }
+            if (source == LookupSources.Metron && response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                // every further request would be refused too: not asked again before another account is entered (or 6 hours pass)
+                return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: clock.GetUtcNow() + MaxBackoff, Problem: MetronSignInRefused);
             }
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable
                 || (source == LookupSources.GoogleBooks && response.StatusCode == HttpStatusCode.Forbidden))
@@ -327,7 +431,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
                 }
             }
             body.Position = 0;
-            var record = source switch
+            var record = parse is not null ? parse(body) : source switch
             {
                 LookupSources.Dnb or LookupSources.Loc => Marc21Parser.Parse(body, isbn, source),
                 LookupSources.Bnf => UnimarcParser.Parse(body, isbn),
@@ -335,6 +439,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
                 LookupSources.OpenLibrary => OpenLibraryParser.Parse(body, isbn),
                 _ => GoogleBooksParser.Parse(body, isbn),
             };
+            // a parser that only reads a list (Metron's search) returns null: the caller goes on
             return record is null || record.IsEmpty ? new CatalogueAnswer(CatalogueOutcome.NotFound) : new CatalogueAnswer(CatalogueOutcome.Found, record);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

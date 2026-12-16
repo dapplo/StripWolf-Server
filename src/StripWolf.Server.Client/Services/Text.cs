@@ -586,6 +586,8 @@ public static class Text
     public static string LookupIsbnMetadataHint => L("LookupIsbnMetadataHint");
     public static string LookupIsbn => L("LookupIsbn");
     public static string LookupIsbnHint => L("LookupIsbnHint");
+    public static string LookupUpc => L("LookupUpc");
+    public static string LookupUpcHint => L("LookupUpcHint");
 
     /// <summary>The toast after looking up one book by its ISBN; <paramref name="unavailable"/> replaces "a catalogue could not be reached" by which one and why</summary>
     public static string IsbnLookupResult(string? result, IReadOnlyList<string> fields,
@@ -661,6 +663,7 @@ public static class Text
         "LOC" => L("CatalogueName_LOC"),
         "OPENLIBRARY" => L("CatalogueName_OPENLIBRARY"),
         "GOOGLEBOOKS" => L("CatalogueName_GOOGLEBOOKS"),
+        "METRON" => L("CatalogueName_METRON"),
         _ => source,
     };
 
@@ -721,7 +724,7 @@ public static class Text
     public static string CatalogueAnswers(IsbnCatalogueDto c) =>
         F("CatalogueAnswers_1", c.Asked, c.Found, c.NotFound, c.Failed, c.Unreadable > 0 ? F("CatalogueAnswers_2", c.Unreadable) : "", c.RateLimited);
 
-    public static string IsbnPrefixList(IReadOnlyList<string> prefixes) => string.Join(", ", prefixes.Select(p => p == "*" ? L("IsbnPrefixList_1") : p));
+    public static string IsbnPrefixList(IReadOnlyList<string> prefixes) => string.Join(", ", prefixes.Select(p => p switch { "*" => L("IsbnPrefixList_1"), "UPC" => L("IsbnPrefixList_Upc"), _ => p }));
 
     private static string IsbnLookupField(string field) => field switch
     {
@@ -1931,6 +1934,8 @@ public static class Text
         "IsbnLookup:SourcesByGroup" => L("SettingLabel_IsbnLookup_SourcesByGroup"),
         "IsbnLookup:GoogleBooksApiKey" => L("SettingLabel_IsbnLookup_GoogleBooksApiKey"),
         "IsbnLookup:ContactEmail" => L("SettingLabel_IsbnLookup_ContactEmail"),
+        "IsbnLookup:MetronUsername" => L("SettingLabel_IsbnLookup_MetronUsername"),
+        "IsbnLookup:MetronPassword" => L("SettingLabel_IsbnLookup_MetronPassword"),
         "IsbnLookup:RequestIntervalMilliseconds" => L("SettingLabel_IsbnLookup_RequestIntervalMilliseconds"),
         "IsbnLookup:TimeoutSeconds" => L("SettingLabel_IsbnLookup_TimeoutSeconds"),
         "IsbnLookup:NotFoundRetryDays" => L("SettingLabel_IsbnLookup_NotFoundRetryDays"),
@@ -1973,6 +1978,8 @@ public static class Text
         "IsbnLookup:SourcesByGroup" => L("SettingHint_IsbnLookup_SourcesByGroup"),
         "IsbnLookup:GoogleBooksApiKey" => L("SettingHint_IsbnLookup_GoogleBooksApiKey"),
         "IsbnLookup:ContactEmail" => L("SettingHint_IsbnLookup_ContactEmail"),
+        "IsbnLookup:MetronUsername" => L("SettingHint_IsbnLookup_MetronUsername"),
+        "IsbnLookup:MetronPassword" => L("SettingHint_IsbnLookup_MetronPassword"),
         "Ocr:Threads" => L("SettingHint_Ocr_Threads"),
         "Ocr:DetectionSide" => L("SettingHint_Ocr_DetectionSide"),
         "Backup:Enabled" => L("SettingHint_Backup_Enabled"),

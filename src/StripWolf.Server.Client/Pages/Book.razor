@@ -94,6 +94,11 @@ else
                     {
                         <button type="button" class="btn" title="@Text.LookupIsbnHint" disabled="@_lookingUp" data-testid="lookup-isbn" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupIsbn</button>
                     }
+                    else if (_isbnLookup is { Isbn.Length: 19 })
+                    {
+                        @* a comic without an ISBN that was looked up by the UPC of its barcode (docs/isbn-lookup.md, "UPC lookup") *@
+                        <button type="button" class="btn" title="@Text.LookupUpcHint" disabled="@_lookingUp" data-testid="lookup-upc" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupUpc</button>
+                    }
                 }
                 @if (_file is { CanReplace: true } && Session.CanUpload && Session.CanReplaceBooks)
                 {
@@ -370,7 +375,8 @@ else
             _next = await next;
             _readLists = await lists;
             _file = await file;
-            _isbnLookup = Session.IsAdmin && _book is { Metadata.Isbn.Length: > 0 } ? await Api.BookIsbnLookupAsync(Id, token) : null;
+            // also without an ISBN: a comic may have been looked up by the UPC of its barcode
+            _isbnLookup = Session.IsAdmin && _book is not null ? await Api.BookIsbnLookupAsync(Id, token) : null;
             _originalTitle = _file?.Supersedes is { } originalId ? (await Api.BookAsync(originalId, token))?.Metadata.Title : null;
             _replacementTitle = _file?.SupersededBy is { } replacementId ? (await Api.BookAsync(replacementId, token))?.Metadata.Title : null;
             // the state is readable by everyone who can see the book; a solid archive shows it in its format line

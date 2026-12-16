@@ -316,7 +316,10 @@ are the admin's own). `Cache-Control: no-store`.
   OCR): books without an ISBN whose imprint pages are still to be read (`docs/ocr.md`), over the whole library.
 - `duplicateGroupsCount`: groups of `GET admin/duplicates` with a book in this library, as the caller sees them.
 - `booksIsbnLookupPendingCount`: admins only (`0` for others, and when the library's `lookupIsbnMetadata` is off): books with an
-  ISBN still to be looked up in the online catalogues, or due for another try (`docs/isbn-lookup.md`), over the whole library.
+  ISBN (or, while a Metron account is configured, without one but with an issue UPC) still to be looked up in the online
+  catalogues, or due for another try (`docs/isbn-lookup.md`), over the whole library.
+- `booksUpcCount` (after `booksOcrPendingCount`): of the books counted without an ISBN, those whose barcode or ComicInfo `GTIN` is
+  the UPC of a single issue with its 5-digit add-on (`docs/isbn-lookup.md`, "UPC lookup"). Part of `booksWithoutIsbnCount`.
 - Cost: two grouped queries (one pass over the caller's libraries' books with their media, metadata and the caller's progress,
   joined by key; one over the series), plus the duplicate candidates (indexed) and, for admins, the pending barcode count;
   about 0.1 s for 50 000 books.
@@ -325,7 +328,8 @@ are the admin's own). `Cache-Control: no-store`.
 
 ### POST books/{id}/isbn-lookup
 
-Admins only. Looks the book's ISBN up in the online catalogues now (also in a library without `lookupIsbnMetadata`) and fills its
+Admins only. Looks the book's ISBN (for a comic without one: the UPC of its barcode, from Metron, `docs/isbn-lookup.md` "UPC
+lookup") up in the online catalogues now (also in a library without `lookupIsbnMetadata`) and fills its
 empty details, with the same rules as the background lookup (`docs/isbn-lookup.md`: values from ComicInfo.xml, EPUB metadata and
 edits always win). Answers from the cache when a catalogue was asked about this ISBN before. 404 for an unknown book.
 
@@ -339,7 +343,7 @@ edits always win). Answers from the cache when a catalogue was asked about this 
   lookup tries again later and fills what is still empty), `NONE` (no catalogue knows it), `FAILED` (no catalogue answered; tried
   again later), `null` (the book has no ISBN).
 - `fields`: `title`, `summary`, `number`, `releaseDate`, `authors`, `links`, `seriesPublisher`, `seriesLanguage`.
-- `sources`: the catalogues that knew the ISBN (`DNB`, `BNF`, `KB`, `LOC`, `OPENLIBRARY`, `GOOGLEBOOKS`).
+- `sources`: the catalogues that knew the ISBN (`DNB`, `BNF`, `KB`, `LOC`, `OPENLIBRARY`, `GOOGLEBOOKS`, `METRON`).
 - `fieldSources`: the catalogue each filled field came from (links: every catalogue with a page, joined by `+`).
 - `unavailable`: for `PARTIAL` and `FAILED`, the catalogues that could not be asked: `{ "source": "GOOGLEBOOKS", "reason":
   "RATE_LIMITED", "problem": "daily quota used up", "until": "2026-12-15T00:10:00+00:00" }`. `reason` is `RATE_LIMITED` (asked
@@ -356,7 +360,8 @@ page shows it as "From catalogues".
   "fields": [ { "field": "title", "sources": ["DNB"] }, { "field": "summary", "sources": ["GOOGLEBOOKS"] } ], "unavailable": [] }
 ```
 
-`unavailable` as in the POST answer, as things are now (a rate limit that has passed is no longer listed).
+`unavailable` as in the POST answer, as things are now (a rate limit that has passed is no longer listed). For a comic looked up by
+its UPC, `isbn` holds the code as kept for duplicates: the EAN-13, `+` and the add-on (`"0759606095582+00111"`).
 
 ### GET admin/ocr/page-order
 

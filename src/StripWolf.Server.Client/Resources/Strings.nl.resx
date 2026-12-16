@@ -444,8 +444,8 @@
   <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Boeken zonder ISBN in hun ComicInfo.xml krijgen het ISBN dat als streepjescode gedrukt staat: op de achterkant, anders op de voorkant of pagina 2 en 3 (waar Amerikaanse comics hun UPC drukken). Draait na scans en omzettingen op de achtergrond, één boek tegelijk.</value></data>
   <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN uit de colofonpagina (tekstherkenning)</value></data>
   <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes nog geen ISBN hebben: de eerste pagina's na de omslag en de laatste vóór de achterkant die alleen tekst bevatten (het colofon, met uitgever, makers en ISBN) worden op de server met tekstherkenning (OCR) gelezen. Er wordt niets verstuurd. Duurt ongeveer een seconde per tekstpagina (langer op een kleine NAS) en gebruikt intussen ongeveer 200 MB geheugen, op de achtergrond met de laagste prioriteit.</value></data>
-  <data name="LookupIsbnMetadata" xml:space="preserve"><value>Boekdetails aanvullen via ISBN (online)</value></data>
-  <data name="LookupIsbnMetadataHint" xml:space="preserve"><value>Boeken met een ISBN krijgen hun lege details (titel, samenvatting, nummer, datum, makers, uitgever en taal van de serie) van de nationale bibliotheek van het land van het ISBN (Duitsland, Frankrijk, Nederland, de VS), Open Library en Google Books. Alleen de ISBN's worden verstuurd; details uit ComicInfo.xml en je eigen wijzigingen gaan altijd voor. Draait op de achtergrond.</value></data>
+  <data name="LookupIsbnMetadata" xml:space="preserve"><value>Boekdetails aanvullen via ISBN of UPC (online)</value></data>
+  <data name="LookupIsbnMetadataHint" xml:space="preserve"><value>Boeken met een ISBN krijgen hun lege details (titel, samenvatting, nummer, datum, makers, uitgever en taal van de serie) van de nationale bibliotheek van het land van het ISBN (Duitsland, Frankrijk, Nederland, de VS), Open Library en Google Books. Strips zonder ISBN waarvan de streepjescode de UPC van een los nummer is, krijgen ze van Metron, zodra er bij Instellingen een Metron-account is ingevuld. Alleen de ISBN's en UPC's worden verstuurd; details uit ComicInfo.xml en je eigen wijzigingen gaan altijd voor. Draait op de achtergrond.</value></data>
   <data name="LookupIsbn" xml:space="preserve"><value>Aanvullen via ISBN</value></data>
   <data name="LookupIsbnHint" xml:space="preserve"><value>Vul de lege details van dit boek aan via het ISBN, bij de nationale bibliotheek van zijn land (Duitsland, Frankrijk, Nederland, de VS), Open Library en Google Books. Details die er al zijn blijven staan.</value></data>
   <data name="IsbnLookupResult_Filled" xml:space="preserve"><value>Aangevuld: {0}</value></data>
@@ -454,7 +454,7 @@
   <data name="IsbnLookupResult_NoIsbn" xml:space="preserve"><value>Dit boek heeft geen ISBN</value></data>
   <data name="IsbnLookupResult_Unreachable" xml:space="preserve"><value>Een catalogus was niet bereikbaar; het wordt later opnieuw geprobeerd</value></data>
   <data name="FromCatalogues" xml:space="preserve"><value>Uit catalogi</value></data>
-  <data name="FromCataloguesHint" xml:space="preserve"><value>Uit welke onlinecatalogus elk detail komt, op basis van het ISBN van het boek</value></data>
+  <data name="FromCataloguesHint" xml:space="preserve"><value>Uit welke onlinecatalogus elk detail komt, op basis van het ISBN of de UPC van het boek</value></data>
   <data name="IsbnLookupOrigin_NONE" xml:space="preserve"><value>Geen catalogus kent dit ISBN</value></data>
   <data name="IsbnLookupOrigin_FAILED" xml:space="preserve"><value>Een catalogus was niet bereikbaar; wordt later opnieuw geprobeerd</value></data>
   <data name="IsbnLookupOrigin_Other" xml:space="preserve"><value>Niets aangevuld (de details waren er al)</value></data>
@@ -1275,8 +1275,8 @@
   <data name="LibraryCard_Isbns_6" xml:space="preserve"><value> (nog {0} achterkanten te lezen)</value></data>
   <data name="LibraryCard_Isbns_7" xml:space="preserve"><value> (nog 1 colofon te lezen)</value></data>
   <data name="LibraryCard_Isbns_8" xml:space="preserve"><value> (nog {0} colofons te lezen)</value></data>
-  <data name="LibraryCard_Isbns_9" xml:space="preserve"><value> (nog 1 ISBN op te zoeken)</value></data>
-  <data name="LibraryCard_Isbns_10" xml:space="preserve"><value> (nog {0} ISBN's op te zoeken)</value></data>
+  <data name="LibraryCard_Isbns_9" xml:space="preserve"><value> (nog 1 online op te zoeken)</value></data>
+  <data name="LibraryCard_Isbns_10" xml:space="preserve"><value> (nog {0} online op te zoeken)</value></data>
   <data name="LibraryCard_Ago_60" xml:space="preserve"><value>zojuist</value></data>
   <data name="LibraryCard_Ago_3600" xml:space="preserve"><value>{0} min geleden</value></data>
   <data name="LibraryCard_Ago_86400" xml:space="preserve"><value>{0} u geleden</value></data>
@@ -1501,7 +1501,7 @@
   <data name="SettingHint_PublicUrl" xml:space="preserve"><value>Het adres dat apps moeten gebruiken, bijv. https://comics.example.org. Leeg: het adres dat de browser gebruikte.</value></data>
   <data name="SettingHint_IdleTrimSeconds" xml:space="preserve"><value>Zonder verzoeken of achtergrondwerk gedurende deze tijd geeft de server caches en geheugen vrij. 0: uit.</value></data>
   <data name="SettingHint_KeepDatabaseCached" xml:space="preserve"><value>Houdt de database in de bestandscache wanneer geheugen wordt vrijgegeven, zodat beheerpagina's en zoekopdrachten snel blijven. Uit: minder geheugen in gebruik, maar de eerste pagina's na een inactieve periode lezen de database opnieuw van de schijf (traag op NAS-schijven).</value></data>
-  <data name="SettingHint_IsbnLookup_Sources" xml:space="preserve"><value>Gescheiden door komma's, op volgorde: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS. Leeg: OPENLIBRARY, GOOGLEBOOKS.</value></data>
+  <data name="SettingHint_IsbnLookup_Sources" xml:space="preserve"><value>Gescheiden door komma's, op volgorde: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS, METRON (met een Metron-account). Leeg: OPENLIBRARY, GOOGLEBOOKS.</value></data>
   <data name="SettingHint_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Eén regel per ISBN-voorvoegsel, bijv. 978-90: KB, OPENLIBRARY. Vervangt de ingebouwde lijst van dat voorvoegsel; NONE vraagt niemand.</value></data>
   <data name="SettingHint_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Zonder sleutel geldt Googles kleine anonieme dagquotum.</value></data>
   <data name="SettingHint_IsbnLookup_ContactEmail" xml:space="preserve"><value>Wordt meegestuurd zodat Open Library meer verzoeken toestaat.</value></data>
@@ -1882,4 +1882,13 @@
   <data name="ImportReplacedToast" xml:space="preserve"><value>Geplaatst. De kopie in de bibliotheek is verborgen.</value></data>
   <data name="ImportReplacesCopy" xml:space="preserve"><value>Heeft de kopie in de bibliotheek vervangen</value></data>
   <data name="ImportShowReplaced" xml:space="preserve"><value>Vervangen kopie tonen</value></data>
+  <data name="LookupUpc" xml:space="preserve"><value>Aanvullen via UPC</value></data>
+  <data name="LookupUpcHint" xml:space="preserve"><value>Vul de lege details van deze strip aan via de UPC van zijn streepjescode, bij Metron. Details die er al zijn blijven staan.</value></data>
+  <data name="CatalogueName_METRON" xml:space="preserve"><value>Metron</value></data>
+  <data name="IsbnPrefixList_Upc" xml:space="preserve"><value>UPC's van losse nummers</value></data>
+  <data name="SettingLabel_IsbnLookup_MetronUsername" xml:space="preserve"><value>Metron-gebruikersnaam</value></data>
+  <data name="SettingLabel_IsbnLookup_MetronPassword" xml:space="preserve"><value>Metron-wachtwoord</value></data>
+  <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>Een gratis account bij metron.cloud. Met gebruikersnaam en wachtwoord worden strips zonder ISBN opgezocht via de UPC van hun streepjescode; zonder wordt Metron nooit gevraagd.</value></data>
+  <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Wordt alleen naar metron.cloud gestuurd (HTTPS). Metron staat 20 verzoeken per minuut en 5.000 per dag toe, dus een grote verzameling duurt een paar dagen.</value></data>
+  <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, waarvan {0} met een UPC</value></data>
 </root>

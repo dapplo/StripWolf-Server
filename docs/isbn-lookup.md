@@ -1,8 +1,8 @@
 # ISBN lookup: book details from online catalogues
 
-Library option `lookupIsbnMetadata` (browser: "Fill in book details by ISBN (online)", **off** by default). Books with an ISBN
+Library option `lookupIsbnMetadata` (browser: "Fill in book details by ISBN or UPC (online)", **off** by default). Books with an ISBN
 (from ComicInfo.xml `GTIN`, EPUB metadata, the back-cover barcode or an edit) get their **empty** details filled from online
-catalogues. Code: `Domain/Lookup/` (book records, merge rules), `StripWolf.Server.Catalogues` (HTTP clients and parsers, behind the port
+catalogues; comics without an ISBN whose barcode is the UPC of a single issue get them from Metron (see "UPC lookup"). Code: `Domain/Lookup/` (book records, merge rules), `StripWolf.Server.Catalogues` (HTTP clients and parsers, behind the port
 `IBookCatalogues`), `Application/IsbnLookup/` (`IsbnLookupService`, the background task), `Persistence/Repositories/IsbnLookupRepository.cs`.
 
 It is off by default because it sends the library's ISBNs to third parties. Nothing else leaves the server: no file names, titles,
@@ -68,6 +68,46 @@ What is read from each (the parsers are documented in their classes):
 
 Records are merged per value: the first catalogue that has a value gives it (series and number always come from the same record,
 authors from the first record that has any).
+
+## UPC lookup (Metron)
+
+US comics (and many others sold in North America) carry no ISBN but a UPC: 12 digits for the publisher and the series, and a
+5-digit add-on beside it for the issue (three digits for the issue number, one for the cover, one for the printing). The barcode
+search reads both (`docs/architecture.md`, "Barcodes"; a ComicInfo.xml `GTIN` with the add-on counts too) and keeps them in
+`book_gtin` as `0759606095582+00111` (`IssueCodes`, Domain). The book catalogues above know only ISBNs, so such a code is looked up
+in [Metron](https://metron.cloud), a comic database with an API:
+
+- **Account**: Metron answers only signed-in requests (HTTP Basic authentication). An account is free (metron.cloud, "Sign up");
+  its user name and password go into `MetronUsername` and `MetronPassword` (browser: Settings, "Metron user name" and "Metron
+  password"; the password is a secret setting, never shown again). The password is sent only to `metron.cloud`, over HTTPS (a
+  redirect to another host is never followed). Without both, Metron is never asked, the books with a UPC are not counted as
+  pending, and they are looked up once an account is entered (nothing has to be scanned again).
+- **Which books**: books without an ISBN that have an issue UPC (a 5-digit add-on; a UPC alone names only the series, and a 2-digit
+  add-on is a magazine's month). A book with an ISBN is always looked up by its ISBN.
+- **Requests**: the issue list by the code (`https://metron.cloud/api/issue/?upc=75960609558200111`, the 12 digits of the UPC-A
+  and the add-on); when Metron does not know it (often another cover or a later printing), by the code without the add-on's last two
+  digits (`?upc_starts_with=759606095582001`: the same issue in any cover or printing); then the issue
+  (`/api/issue/<id>/`). Two or three requests per comic.
+- **Limits**: Metron allows 20 requests a minute and 5,000 a day per account, so the client keeps at least 3.1 s between two
+  requests (or `RequestIntervalMilliseconds`, when larger); about 1,700 comics a day at most. A 429 blocks Metron until its
+  `Retry-After` (a minute to 6 hours) and the books are tried again later (`PARTIAL`, `FAILED`). A refused account (401, 403) blocks it
+  for 6 hours or until another account is entered; the Server page's "Online catalogues" shows "sign-in refused: check the Metron
+  user name and password".
+- **What is read** (`MetronParser`): `title` (a trade's collection title), else the story titles (`name`, joined by "; ") as the
+  title; `series.name` and `number` (the number is used under the rules below, when the series matches the folder); the
+  publisher; `cover_date` (else `store_date`) as the release date, as ComicInfo's Year and Month are; `desc` as the summary;
+  `series.language`; `credits` with their roles (Writer, Script, Story, Plot → writer; Artist, Penciller, Breakdowns, Layouts →
+  penciller; Inker, Finishes → inker; Colorist, Colors, Color Separations → colorist; Letterer; Cover; Translator; the editors →
+  editor; others such as Designer or Production are left out); `resource_url` as the link "Metron".
+- **Recorded** like an ISBN: the answer per code in `isbn_lookup`, the book's lookup in `book_isbn_lookup` with the code
+  (`0759606095582+00111`) in its `isbn` column, so the book page's "From catalogues" names Metron per field, and a book with the same
+  code (a duplicate) never asks twice. The book page offers "Fill in by UPC" once a comic was looked up by its UPC.
+- **Progress**: the library card counts the comics with a UPC ("40 without, 38 of them with a UPC", `booksUpcCount`) and, with an
+  account, includes them in "still to look up online".
+- A configured ISBN list may name `METRON` too (`?isbn=<isbn>`, for trade paperbacks); it is in no built-in list.
+
+The Grand Comics Database records barcodes too, but its API has no search by barcode (only by series name and issue number), so it
+is not asked.
 
 ## What is filled
 
@@ -146,6 +186,7 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
 | `Sources` | `OPENLIBRARY`, `GOOGLEBOOKS` | The catalogues, in order, for ISBNs of a group without a list (`StripWolf__IsbnLookup__Sources__0=OPENLIBRARY`); unknown names are logged and skipped |
 | `SourcesByGroup` | the table above | Lists per ISBN prefix, each replacing the built-in list of that prefix: `StripWolf__IsbnLookup__SourcesByGroup__9783__0=DNB`, `...__9783__1=GOOGLEBOOKS` (digits only in environment variables; `978-3` works in JSON). `NONE` as the only entry asks nobody for that group |
 | `GoogleBooksApiKey` | unset | Google Books API key (else the anonymous quota) |
+| `MetronUsername`, `MetronPassword` | unset | A metron.cloud account: with both, comics without an ISBN are looked up by their UPC (see "UPC lookup") |
 | `ContactEmail` | unset | Added to the User-Agent; Open Library then allows 3 requests per second |
 | `RequestIntervalMilliseconds` | 1100 | Least time between two requests to one catalogue |
 | `TimeoutSeconds` | 15 | Longest request |

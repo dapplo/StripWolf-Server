@@ -49,6 +49,7 @@ public sealed class IsbnLookupService(
         [LookupSources.Loc] = "Library of Congress",
         [LookupSources.OpenLibrary] = "Open Library",
         [LookupSources.GoogleBooks] = "Google Books",
+        [LookupSources.Metron] = "Metron",
     };
 
     private IsbnLookupSettings Settings => options.IsbnLookup;
@@ -59,17 +60,17 @@ public sealed class IsbnLookupService(
 
     /// <summary>Books that need a lookup per library with the option on</summary>
     public Task<Dictionary<string, int>> CountPendingAsync(CancellationToken cancellationToken) =>
-        lookups.CountPendingAsync(RetryFailedBefore, RetryNoneBefore, cancellationToken);
+        lookups.CountPendingAsync(RetryFailedBefore, RetryNoneBefore, catalogues.LooksUpUpcs, cancellationToken);
 
     /// <summary>Looks up the library's books that need it; returns early (queuing the task again) when other work is queued</summary>
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
-        if (library is not { LookupIsbnMetadata: true } || catalogues.Groups.InUse.Count == 0)
+        if (library is not { LookupIsbnMetadata: true } || catalogues.InUse.Count == 0)
         {
             return;
         }
-        var pending = await lookups.ListPendingAsync(libraryId, RetryFailedBefore, RetryNoneBefore, cancellationToken);
+        var pending = await lookups.ListPendingAsync(libraryId, RetryFailedBefore, RetryNoneBefore, catalogues.LooksUpUpcs, cancellationToken);
         if (pending.Count == 0)
         {
             return;
@@ -87,7 +88,7 @@ public sealed class IsbnLookupService(
                     queue.Enqueue(new LookupIsbnTask(libraryId));
                     return;
                 }
-                if (catalogues.Groups.InUse.All(source => catalogues.BlockedUntil(source) is not null))
+                if (catalogues.InUse.All(source => catalogues.BlockedUntil(source) is not null))
                 {
                     logger.LogInformation("ISBN lookup of library {Library} stopped after {Done} books: every catalogue asked to slow down", library.Name, done);
                     return;
@@ -122,7 +123,7 @@ public sealed class IsbnLookupService(
     /// <summary>Looks up one book now (also for a library without the option: an admin asked for it) and fills its empty fields</summary>
     public async Task<BookLookupResult> LookupBookAsync(string bookId, CancellationToken cancellationToken)
     {
-        if (await lookups.GetIsbnAsync(bookId, cancellationToken) is not { } book)
+        if (await lookups.GetIsbnAsync(bookId, catalogues.LooksUpUpcs, cancellationToken) is not { } book)
         {
             return new BookLookupResult(null, [], []);
         }
