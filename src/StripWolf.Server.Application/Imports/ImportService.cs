@@ -307,6 +307,101 @@ public sealed class ImportService(
         }
     }
 
+    /// <summary>
+    /// Deletes a file an admin does not want (typically a duplicate the library has already): a file still in the import folder,
+    /// or one set aside in its <c>.rejected</c> folder. The file is gone for good and the entry is forgotten. Only a file inside
+    /// the import folder is deleted, never through a link.
+    /// </summary>
+    public async Task DeleteFileAsync(long id, CancellationToken cancellationToken)
+    {
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            var item = await ItemAsync(id, cancellationToken);
+            var (folder, _) = await ContextAsync(item.LibraryId, cancellationToken);
+            await DeleteFileAsync(folder, item, cancellationToken);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>The states whose files can be deleted all at once: duplicates and files set aside</summary>
+    public static readonly IReadOnlyList<string> DeletableAllAtOnce = [ImportStates.Duplicate, ImportStates.Discarded];
+
+    /// <summary>
+    /// Deletes every file of one state (<see cref="DeletableAllAtOnce"/>) like <see cref="DeleteFileAsync(long, CancellationToken)"/>,
+    /// of one library or of all; a file that cannot be deleted is skipped. Returns how many were deleted.
+    /// </summary>
+    public async Task<int> DeleteAllAsync(string? libraryId, string state, CancellationToken cancellationToken)
+    {
+        if (!DeletableAllAtOnce.Contains(state))
+        {
+            throw new ServiceException(ServiceError.BadRequest, "Only duplicates or files set aside can be deleted all at once");
+        }
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            var deleted = 0;
+            var folders = new Dictionary<string, ImportFolder>(StringComparer.Ordinal);
+            foreach (var item in await repository.ListItemsAsync(libraryId, [state], int.MaxValue, cancellationToken))
+            {
+                try
+                {
+                    if (!folders.TryGetValue(item.LibraryId, out var folder))
+                    {
+                        folder = folders[item.LibraryId] = (await ContextAsync(item.LibraryId, cancellationToken)).Folder;
+                    }
+                    await DeleteFileAsync(folder, item, cancellationToken);
+                    deleted++;
+                }
+                catch (Exception exception) when (exception is ServiceException or IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    logger.LogWarning("Import {Item}: {Path} could not be deleted: {Reason}", item.Id, item.Path, exception.Message);
+                }
+            }
+            logger.LogInformation("Deleted {Count} import files ({State}) by an admin", deleted, state);
+            return deleted;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private async Task DeleteFileAsync(ImportFolder folder, ImportItem item, CancellationToken cancellationToken)
+    {
+        string path;
+        if (ImportStates.Open.Contains(item.State))
+        {
+            path = FullPath(folder, item.Path);
+        }
+        else if (item.State == ImportStates.Discarded && item.OriginalPath is { } aside
+            && PathSafety.IsUnder(Path.GetFullPath(aside), Path.Join(folder.Path, RejectedFolderName)))
+        {
+            path = aside;
+        }
+        else
+        {
+            throw new ServiceException(ServiceError.Conflict, "Only files waiting in the import folder or set aside can be deleted");
+        }
+        if (File.Exists(path))
+        {
+            if (new FileInfo(path).LinkTarget is not null || !Inside(folder, path))
+            {
+                throw new ServiceException(ServiceError.Conflict, "The file is a link or outside the import folder");
+            }
+            File.Delete(path);
+            var root = item.State == ImportStates.Discarded ? Path.Join(folder.Path, RejectedFolderName) : folder.Path;
+            DeleteEmptyFolders(root, Path.GetDirectoryName(path));
+        }
+        DeleteWorkFile(item.Id);
+        // the journal of the entry goes with it (the file is gone, there is nothing left to undo)
+        await repository.DeleteItemsAsync([item.Id], cancellationToken);
+        logger.LogInformation("Import {Item}: {Path} deleted by an admin", item.Id, item.Path);
+    }
+
     /// <summary>Identifies a waiting file again (after ComicInfo was added, a catalogue answered, or the library changed)</summary>
     public async Task<ImportItem> CheckAgainAsync(long id, CancellationToken cancellationToken)
     {

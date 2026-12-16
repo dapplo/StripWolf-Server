@@ -104,6 +104,12 @@
             </button>
         }
     </div>
+    @if (BulkState is { } bulk && StateCount(bulk) is > 0 and var bulkCount)
+    {
+        <div class="form-actions">
+            <button type="button" class="btn small danger" data-testid="import-delete-all" data-state="@bulk" @onclick="() => _deletingAll = bulk"><Icon Name="delete" /> @Text.ImportDeleteAll(bulk, bulkCount)</button>
+        </div>
+    }
 
     @if (_items is null)
     {
@@ -196,11 +202,16 @@
                                 <button type="button" class="btn small" data-testid="import-choose" @onclick="() => StartDecision(item)">@Text.ImportChoose</button>
                                 <button type="button" class="btn small" data-testid="import-check-again" @onclick="() => ActionAsync(item, ActionCheckAgain, null)">@Text.ImportCheckAgain</button>
                                 <button type="button" class="btn small" data-testid="import-discard" @onclick="() => ActionAsync(item, ActionDiscard, Text.ImportDiscarded)">@Text.ImportDiscard</button>
+                                <button type="button" class="btn small @(item.State == ImportStates.Duplicate ? "danger" : "")" data-testid="import-delete" @onclick="() => _deletingFile = item"><Icon Name="delete" /> @Text.ImportDeleteFile</button>
                                 @if (item.DuplicateBookId is { } duplicate) { <a class="btn small" href="@($"book/{duplicate}")">@Text.ImportDuplicateOf</a> }
                                 break;
                             case ImportStates.Failed:
                                 <button type="button" class="btn small" data-testid="import-check-again" @onclick="() => ActionAsync(item, ActionCheckAgain, null)">@Text.ImportCheckAgain</button>
                                 <button type="button" class="btn small" data-testid="import-discard" @onclick="() => ActionAsync(item, ActionDiscard, Text.ImportDiscarded)">@Text.ImportDiscard</button>
+                                <button type="button" class="btn small" data-testid="import-delete" @onclick="() => _deletingFile = item"><Icon Name="delete" /> @Text.ImportDeleteFile</button>
+                                break;
+                            case ImportStates.Discarded:
+                                <button type="button" class="btn small" data-testid="import-delete" @onclick="() => _deletingFile = item"><Icon Name="delete" /> @Text.ImportDeleteFile</button>
                                 break;
                             case ImportStates.Placed:
                                 @if (item.BookId is { } book) { <a class="btn small" href="@($"book/{book}")" data-testid="import-show-book">@Text.ImportShowBook</a> }
@@ -220,6 +231,14 @@
     @if (_deletingOriginals is { } originals)
     {
         <ConfirmDialog Message="@($"{originals.LibraryName}: {Text.ImportDeleteOriginalsConfirm}")" ConfirmLabel="@Text.ImportDeleteOriginals" OnCancel="() => _deletingOriginals = null" OnConfirm="DeleteOriginalsAsync" />
+    }
+    @if (_deletingAll is { } all)
+    {
+        <ConfirmDialog Title="@Text.ImportDeleteAll(all, StateCount(all))" Message="@Text.ImportDeleteAllConfirm" ConfirmLabel="@Text.ImportDeleteFile" OnCancel="() => _deletingAll = null" OnConfirm="DeleteAllAsync" />
+    }
+    @if (_deletingFile is { } deleting)
+    {
+        <ConfirmDialog Title="@Text.ImportDeleteFile" Message="@($"{deleting.Path}: {Text.ImportDeleteFileConfirm}")" ConfirmLabel="@Text.ImportDeleteFile" OnCancel="() => _deletingFile = null" OnConfirm="DeleteFileAsync" />
     }
     @if (_undoing is { } undoing)
     {
@@ -246,7 +265,8 @@
     private List<ImportItemDto>? _items;
     private string _tab = TabDecide;
     private ImportFolderDto? _removing, _deletingOriginals;
-    private ImportItemDto? _undoing;
+    private ImportItemDto? _undoing, _deletingFile;
+    private string? _deletingAll;
     private string? _editLibraryId;
     private string _editPath = "", _editMode = ImportModes.WhenSure;
     private bool _editExisting, _browse, _busy;
@@ -262,6 +282,16 @@
         TabDiscarded => ImportStates.Discarded,
         _ => $"{ImportStates.NeedsDecision},{ImportStates.Ready},{ImportStates.Duplicate},{ImportStates.Failed}",
     };
+
+    /// <summary>The state whose files the current tab can delete all at once: duplicates (to decide) or files set aside</summary>
+    private string? BulkState => _tab switch
+    {
+        TabDecide => ImportStates.Duplicate,
+        TabDiscarded => ImportStates.Discarded,
+        _ => null,
+    };
+
+    private int StateCount(string state) => _folders?.Sum(folder => folder.Counts.GetValueOrDefault(state)) ?? 0;
 
     private int TabCount(string tab) => _folders?.Sum(folder => States(tab).Split(',').Sum(state => folder.Counts.GetValueOrDefault(state))) ?? 0;
 
@@ -445,6 +475,32 @@
             _undoing = null;
         }
         _undoing = null;
+        await LoadAsync();
+    }
+
+    private async Task DeleteFileAsync()
+    {
+        if (_deletingFile is not { } item)
+        {
+            return;
+        }
+        _deletingFile = null;
+        await TryAsync(() => Api.ImportActionAsync(item.Id, "delete"), Text.ImportFileDeleted);
+        await LoadAsync();
+    }
+
+    private async Task DeleteAllAsync()
+    {
+        if (_deletingAll is not { } state)
+        {
+            return;
+        }
+        _deletingAll = null;
+        await TryAsync(async () =>
+        {
+            var result = await Api.DeleteAllImportsAsync(state);
+            Toaster.Info(Text.ImportFilesDeleted(result.Deleted));
+        });
         await LoadAsync();
     }
 }

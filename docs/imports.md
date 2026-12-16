@@ -84,7 +84,7 @@ Everything else waits, with a proposal where there is one: `NO_SERIES`, `SEVERAL
 - **Journal**: every file operation is recorded in `import_operation` (`COPY` original to book file, `MOVE` original to
   `.imported`, `DELETE`), with the file hash; `GET admin/imports/{id}/operations` lists them.
 
-## Undo, set aside, delete originals
+## Undo, set aside, delete, delete originals
 
 - **Undo** (`PLACED` only): refused when the placed file was changed since (its hash differs). The original goes back from
   `.imported` to where it was in the import folder (when it was deleted already, the placed file is copied back instead: a
@@ -92,6 +92,10 @@ Everything else waits, with a proposal where there is one: `NO_SERIES`, `SEVERAL
   and its file are deleted (with a stored CBZ and an emptied series folder), and the file waits as `HELD`.
 - **Set aside** (`discard`): the file moves to the import folder's `.rejected` folder (`DISCARDED`) and is never looked at again.
   The server never deletes it.
+- **Delete** (`delete`, asks first): an admin deletes a waiting, failed, duplicate or set-aside file for good, typically a
+  duplicate the library has already; the entry is forgotten. Only files inside the import folder, never through a link.
+  **Delete all: Already in the library** (decide tab) and **Delete all set aside** (set aside tab) do that for every such file at once
+  (`POST admin/imports/delete?state=`). Placed files are never deleted this way: their books stay in the library.
 - **Originals**: kept in `.imported` for `ImportKeepOriginalsDays` (10) days after placing, then deleted (checked hourly).
   "Delete originals now" on the Import page (`POST admin/imports/originals/delete`) deletes them at once. Only files inside
   `.imported` are deleted, never through a link. Placed entries whose original is gone are listed 90 days.

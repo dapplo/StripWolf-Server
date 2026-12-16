@@ -1986,6 +1986,17 @@ otherwise). `discard` moves the file to the import folder's `.rejected` (state `
 `check-again` forgets what was found and reads the file again from the start (state `WAITING`), for example after ComicInfo.xml
 was added or a catalogue answers again. Both answer the item.
 
+### POST admin/imports/{id}/delete
+
+Deletes the file of an item for good, for example a duplicate the library has already: a file still in the import folder (the
+states above) or one set aside in `.rejected` (`DISCARDED`). The item and its journal are forgotten. Only a file inside the import
+folder is deleted, never through a link. **204**; **409** for a placed item (use undo) or a link; **404** for an unknown item.
+
+### POST admin/imports/delete?state=DUPLICATE|DISCARDED[&libraryId=]
+
+Deletes every file of one state at once, like `{id}/delete` (only `DUPLICATE` and `DISCARDED`; **400** for any other state), of one
+library or of all. A file that cannot be deleted is skipped and logged. Answers `{"deleted": n}`.
+
 ### POST admin/imports/{id}/undo
 
 Undoes a placed item: the placed file and its book are removed and the original goes back into the import folder (copied back

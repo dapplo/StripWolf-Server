@@ -854,11 +854,15 @@ public sealed class ApiClient(HttpClient http)
     public Task<ImportItemDto> PlaceImportAsync(long id, ImportPlaceDto body) =>
         SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/place", body, AdminJsonContext.Default.ImportPlaceDto, AdminJsonContext.Default.ImportItemDto);
 
-    /// <summary>discard, check-again or undo</summary>
+    /// <summary>discard, delete, check-again or undo</summary>
     public Task ImportActionAsync(long id, string action) =>
         SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/{action}");
 
     public Task CheckImportsNowAsync() => SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/imports/check-now");
+
+    /// <summary>Deletes every file of the import folders in <paramref name="state"/> (DUPLICATE or DISCARDED)</summary>
+    public Task<ImportOriginalsDeletedDto> DeleteAllImportsAsync(string state) =>
+        PostJsonTextAsync($"api/stripwolf/v1/admin/imports/delete?state={Esc(state)}", "{}", AdminJsonContext.Default.ImportOriginalsDeletedDto);
 
     public Task<ImportOriginalsDeletedDto> DeleteImportOriginalsAsync(string? libraryId) =>
         PostJsonTextAsync($"api/stripwolf/v1/admin/imports/originals/delete?libraryId={Esc(libraryId ?? "")}", "{}", AdminJsonContext.Default.ImportOriginalsDeletedDto);
