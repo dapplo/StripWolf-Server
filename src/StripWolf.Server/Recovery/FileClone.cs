@@ -26,6 +26,12 @@ public static partial class FileClone
             using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             created = true;
+            // btrfs clones only between files with the same copy-on-write setting: a database with copy-on-write off (chattr +C,
+            // against fragmentation) gets a clone with it off too, wherever the backup folder is
+            if (FileLayout.IsNoCow(input.SafeFileHandle) == true)
+            {
+                FileLayout.TrySetNoCow(output.SafeFileHandle);
+            }
             cloned = Ioctl((int)output.SafeFileHandle.DangerousGetHandle(), Ficlone, (int)input.SafeFileHandle.DangerousGetHandle()) == 0;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or EntryPointNotFoundException or DllNotFoundException)

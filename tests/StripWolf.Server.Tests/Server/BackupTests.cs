@@ -373,6 +373,19 @@ public class BackupTests
     }
 
     [Fact]
+    public void A_file_counts_as_fragmented_when_its_pieces_average_under_a_megabyte()
+    {
+        Assert.False(FileLayout.IsFragmented(32L * 1024 * 1024, 10_000));
+        Assert.False(FileLayout.IsFragmented(530L * 1024 * 1024, 40));
+        Assert.True(FileLayout.IsFragmented(530L * 1024 * 1024, 10_628));
+        using var folder = new Core.TempFolder();
+        var file = folder.File("new.db");
+        // ext4 and tmpfs have no copy-on-write setting: the empty file is made anyway
+        FileLayout.CreateEmptyNoCow(file);
+        Assert.Equal(0, new FileInfo(file).Length);
+    }
+
+    [Fact]
     public void A_clone_is_identical_or_not_made_at_all()
     {
         using var folder = new Core.TempFolder();
