@@ -215,9 +215,97 @@ public class BackupTests
             Assert.Equal(1, command.ExecuteNonQuery());
         }
 
-        var upgrade = Assert.Single((await OverviewAsync(next, key))["backups"]!.AsArray())!;
+        // the start only copies the database; the backup is checked and zipped once the server runs
+        JsonNode? upgrade = null;
+        for (var attempt = 0; attempt < 200 && upgrade is null; attempt++)
+        {
+            upgrade = (await OverviewAsync(next, key))["backups"]!.AsArray().SingleOrDefault();
+            if (upgrade is null)
+            {
+                await Task.Delay(50, Ct);
+            }
+        }
+        Assert.NotNull(upgrade);
         Assert.Equal("upgrade", upgrade["reason"]!.GetValue<string>());
         Assert.Equal("0.9.0", upgrade["previousVersion"]!.GetValue<string>());
+        Assert.Empty(Directory.GetFiles(BackupFolder(next), BackupService.PendingUpgradePrefix + "*"));
+    }
+
+    [Fact]
+    public async Task The_copy_before_an_upgrade_survives_a_stop_and_becomes_a_backup_at_the_next_start()
+    {
+        await using var server = await StartAsync();
+        var backups = server.Services.GetRequiredService<BackupService>();
+        // a copy the start made (its meta names the version that wrote it), left there by a stop before it was zipped
+        var pending = Path.Combine(BackupFolder(server), BackupService.PendingUpgradePrefix + "20261216-080000.db");
+        DatabaseFiles.Copy(DatabaseFile(server), pending, TimeSpan.FromSeconds(5));
+        using (var connection = new SqliteConnection($"Data Source={pending};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE meta SET value = '0.8.0' WHERE key = 'server_version'";
+            command.ExecuteNonQuery();
+        }
+        using (var cancelled = new CancellationTokenSource())
+        {
+            await cancelled.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => backups.FinishPendingUpgradesAsync(cancelled.Token));
+        }
+        Assert.True(File.Exists(pending));
+
+        await backups.FinishPendingUpgradesAsync(Ct);
+
+        Assert.False(File.Exists(pending));
+        var upgrade = Assert.Single(backups.List(), b => b.Reason == BackupReasons.Upgrade);
+        Assert.Equal("0.8.0", upgrade.Manifest!.PreviousVersion);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(BackupFolder(server), upgrade.Name)));
+        }
+    }
+
+    [Fact]
+    public async Task A_damaged_copy_before_an_upgrade_is_dropped_and_reported()
+    {
+        await using var server = await StartAsync();
+        var backups = server.Services.GetRequiredService<BackupService>();
+        var pending = Path.Combine(BackupFolder(server), BackupService.PendingUpgradePrefix + "20261216-080000.db");
+        await File.WriteAllTextAsync(pending, "not a database, only some text of a certain length to look like a file", Ct);
+
+        await backups.FinishPendingUpgradesAsync(Ct);
+
+        Assert.False(File.Exists(pending));
+        Assert.DoesNotContain(backups.List(), b => b.Reason == BackupReasons.Upgrade);
+        Assert.NotNull(backups.LastResult?.Error);
+    }
+
+    [Fact]
+    public async Task The_start_copies_the_database_before_an_upgrade_and_reports_its_steps()
+    {
+        using var folder = new Core.TempFolder();
+        var options = new StripWolfOptions { DataPath = folder.File("data") };
+        var paths = new ServerPaths(options);
+        var file = Path.Combine(paths.DataPath, DatabaseFiles.FileName);
+        await using (await Database.OpenAsync(new DatabaseOptions { DataPath = paths.DataPath }, Ct))
+        {
+        }
+        using (var connection = new SqliteConnection($"Data Source={file};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE meta SET value = '0.9.0' WHERE key = 'server_version'";
+            command.ExecuteNonQuery();
+        }
+        var progress = new StartupProgress(TimeProvider.System);
+        var startup = new DatabaseStartup(options, paths, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, progress);
+
+        Assert.True(await startup.PrepareAsync((_, _, _) => Task.FromResult(false), Ct));
+
+        Assert.Equal(StartupStep.BackingUp, progress.Step);
+        var pending = Assert.Single(Directory.GetFiles(startup.BackupFolder, BackupService.PendingUpgradePrefix + "*.db"));
+        Assert.Equal("0.9.0", DatabaseFiles.Inspect(pending, full: true).ServerVersion);
+        Assert.Empty(Directory.GetFiles(startup.BackupFolder, "*.zip"));
+        Assert.NotNull(startup.Check);
     }
 
     [Fact]

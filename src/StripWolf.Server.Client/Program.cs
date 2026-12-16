@@ -15,7 +15,8 @@ var baseAddress = new Uri(builder.HostEnvironment.BaseAddress);
 builder.Services.AddScoped(services =>
 {
     var navigation = services.GetRequiredService<NavigationManager>();
-    return new HttpClient(new XhrHeaderHandler(() => navigation.ToBaseRelativePath(navigation.Uri)) { InnerHandler = new HttpClientHandler() }) { BaseAddress = baseAddress };
+    return new HttpClient(new XhrHeaderHandler(() => navigation.ToBaseRelativePath(navigation.Uri),
+        () => navigation.NavigateTo(navigation.Uri, forceLoad: true)) { InnerHandler = new HttpClientHandler() }) { BaseAddress = baseAddress };
 });
 builder.Services.AddScoped<ApiClient>();
 builder.Services.AddScoped<Session>();

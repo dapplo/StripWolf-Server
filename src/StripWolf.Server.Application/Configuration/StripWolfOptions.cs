@@ -28,6 +28,12 @@ public sealed class StripWolfOptions
     /// </summary>
     public bool ResetAdminPassword { get; set; }
 
+    /// <summary>
+    /// While the server prepares its start (database check, restore, the copy before an upgrade, migrations), a small page on the
+    /// same addresses says that it is starting and API calls get 503 with <c>Retry-After</c> (docs/backup.md, "Starting page")
+    /// </summary>
+    public bool StartingPage { get; set; } = true;
+
     /// <summary>Scan all libraries when the server starts</summary>
     public bool ScanOnStartup { get; set; } = true;
 

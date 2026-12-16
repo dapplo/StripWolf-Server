@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -194,8 +195,10 @@ public static class Composition
         services.AddSingleton<ServerRestart>();
         services.AddSingleton<BackupService>();
         services.AddHostedService<BackupScheduler>();
+        services.AddSingleton<StartupProgress>();
         services.AddSingleton<DatabaseStartup>(provider => new DatabaseStartup(options, provider.GetRequiredService<ServerPaths>(),
-            provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILoggerFactory>().CreateLogger("StripWolf.Server.Recovery")));
+            provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILoggerFactory>().CreateLogger("StripWolf.Server.Recovery"),
+            provider.GetRequiredService<StartupProgress>()));
         services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(20));
 
         // HTTP
@@ -254,19 +257,34 @@ public static class Composition
     /// Checks (and if needed restores) the database file, opens it, creates the configured admin and checks the data folder before the
     /// server listens. False when the server should not start: it was stopped while the recovery page waited (docs/backup.md).
     /// </summary>
-    public static async Task<bool> InitializeStripWolfAsync(this WebApplication app)
+    public static async Task<bool> InitializeStripWolfAsync(this WebApplication app, StartingHost? startingPage = null)
     {
         var services = app.Services;
         var startup = services.GetRequiredService<DatabaseStartup>();
         var options = services.GetRequiredService<StripWolfOptions>();
         var paths = services.GetRequiredService<ServerPaths>();
-        var ready = await startup.PrepareAsync((state, problem, _) =>
-            Recovery.RecoveryHost.RunAsync(startup, state, problem, options, paths, app.Logger), app.Lifetime.ApplicationStopping);
+        var progress = services.GetRequiredService<StartupProgress>();
+        // the first line of every start, before anything that can take a while (the database check, a restore, the backup before an upgrade)
+        app.Logger.LogInformation("StripWolf Server {Version} is starting, data folder {DataPath}", ServerVersion.Current, paths.DataPath);
+        var ready = await startup.PrepareAsync(async (state, problem, _) =>
+        {
+            // the recovery page listens on the same addresses
+            if (startingPage is not null)
+            {
+                await startingPage.StopAsync();
+            }
+            return await Recovery.RecoveryHost.RunAsync(startup, state, problem, options, paths, app.Logger);
+        }, app.Lifetime.ApplicationStopping);
         if (!ready)
         {
             return false;
         }
-        _ = services.GetRequiredService<Database>();
+        progress.Begin(StartupStep.Opening);
+        var opening = Stopwatch.GetTimestamp();
+        var database = services.GetRequiredService<Database>();
+        app.Logger.LogInformation("Database opened, schema version {Schema} ({Seconds:0.0} s)", database.SchemaVersion,
+            Stopwatch.GetElapsedTime(opening).TotalSeconds);
+        progress.Begin(StartupStep.Preparing);
         if (startup.Check is { } check)
         {
             services.GetRequiredService<BackupService>().NoteStartupCheck(check.Time, check.Problem);
@@ -274,7 +292,6 @@ public static class Composition
         // before any other service is made: the stored settings change the options every service reads
         await services.GetRequiredService<ServerSettings>().LoadAsync(app.Lifetime.ApplicationStopping);
         _ = services.GetRequiredService<ServerSecret>();
-        app.Logger.LogInformation("StripWolf Server {Version}, data folder {DataPath}", ServerVersion.Current, services.GetRequiredService<ServerPaths>().DataPath);
         await services.GetRequiredService<UserAdministration>().CreateConfiguredAdminAsync(app.Lifetime.ApplicationStopping);
         await services.GetRequiredService<AdminPasswordReset>().StartAsync(app.Lifetime.ApplicationStopping);
         if (!PdfService.IsAvailable)
@@ -295,6 +312,7 @@ public static class Composition
                 queue.Enqueue(new ScanLibraryTask(library.Id));
             }
         }
+        app.Logger.LogInformation("Prepared the start in {Seconds:0.0} s", progress.Elapsed.TotalSeconds);
         return true;
     }
 

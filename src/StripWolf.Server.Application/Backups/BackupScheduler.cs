@@ -22,6 +22,8 @@ public sealed class BackupScheduler(BackupService backups, IDatabaseBackups data
         try
         {
             backups.CleanTemporaryFiles();
+            // the backup before an upgrade: the start only copied the database, so the server answered sooner (docs/backup.md)
+            await backups.FinishPendingUpgradesAsync(stoppingToken);
             var started = clock.GetUtcNow();
             using var timer = new PeriodicTimer(Tick, clock);
             while (await timer.WaitForNextTickAsync(stoppingToken))

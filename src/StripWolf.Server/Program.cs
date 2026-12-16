@@ -35,14 +35,23 @@ do
     builder.AddStripWolf();
 
     await using var app = builder.Build();
+    // a page that says the server is starting while the database is checked, backed up or migrated (docs/backup.md, "Starting page")
+    await using var startingPage = app.Services.GetRequiredService<StripWolf.Server.Application.Configuration.StripWolfOptions>().StartingPage
+        ? await StripWolf.Server.Recovery.StartingHost.StartAsync(app.Services.GetRequiredService<StripWolf.Server.Recovery.StartupProgress>(), app.Logger)
+        : null;
     // false: stopped while the recovery page waited for an admin (docs/backup.md)
-    if (!await app.InitializeStripWolfAsync())
+    if (!await app.InitializeStripWolfAsync(startingPage))
     {
         return 0;
     }
     app.UseStripWolf();
     // resolved before RunAsync: it disposes the services when the server stops
     var serverRestart = app.Services.GetRequiredService<StripWolf.Server.Application.Infrastructure.ServerRestart>();
+    // the real server takes the addresses over
+    if (startingPage is not null)
+    {
+        await startingPage.StopAsync();
+    }
     await app.RunAsync();
     restart = serverRestart.Requested;
 }

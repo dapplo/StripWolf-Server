@@ -45,6 +45,17 @@ public static class DatabaseFiles
     /// </summary>
     public static DatabaseInspection Snapshot(string source, string target, TimeSpan busyTimeout)
     {
+        Copy(source, target, busyTimeout);
+        return Inspect(target, full: true);
+    }
+
+    /// <summary>
+    /// Writes a consistent, compacted copy of <paramref name="source"/> to <paramref name="target"/> like <see cref="Snapshot"/>, without
+    /// checking it: the start of the server copies the database before an upgrade and leaves the slow check to the backup that is
+    /// finished in the background (docs/backup.md)
+    /// </summary>
+    public static void Copy(string source, string target, TimeSpan busyTimeout)
+    {
         using (var connection = Open(source, SqliteOpenMode.ReadOnly, busyTimeout))
         {
             using var command = connection.CreateCommand();
@@ -58,7 +69,6 @@ public static class DatabaseFiles
             Exec(copy, "PRAGMA journal_mode=DELETE;");
         }
         SqliteConnection.ClearAllPools();
-        return Inspect(target, full: true);
     }
 
     /// <summary>

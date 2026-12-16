@@ -16,30 +16,48 @@ public static class BackupWriter
     {
         var temp = Path.Combine(folder, ".tmp-" + Guid.NewGuid().ToString("N"));
         var copy = temp + ".db";
-        var zip = temp + ".zip";
         try
         {
             var inspection = await snapshot(copy, cancellationToken).ConfigureAwait(false);
+            return await PackAsync(folder, copy, inspection, secretFile, reason, previousVersion, created, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            DeleteQuietly(copy);
+        }
+    }
+
+    /// <summary>
+    /// Writes the backup of a copy of the database that is already checked (<paramref name="inspection"/>) and returns its file name.
+    /// The copy is deleted once the backup is complete; it stays when this fails or is cancelled.
+    /// </summary>
+    public static async Task<string> PackAsync(string folder, string copy, DatabaseInspection inspection, string secretFile, string reason,
+        string? previousVersion, DateTimeOffset created, CancellationToken cancellationToken = default)
+    {
+        var zip = Path.Combine(folder, ".tmp-" + Guid.NewGuid().ToString("N") + ".zip");
+        try
+        {
             if (!inspection.Ok || inspection.Counts is null)
             {
                 throw new InvalidDataException("The copy of the database failed its check: " + inspection.Problem);
             }
             var secret = File.Exists(secretFile) ? secretFile : null;
             var manifest = new BackupManifest(created, reason, ServerVersion.Current, inspection.SchemaVersion, inspection.Bytes,
-                BackupArchive.Sha256(copy), secret is not null, inspection.ChangeMarker, inspection.Counts, previousVersion);
+                BackupArchive.Sha256(copy), secret is not null, inspection.ChangeMarker, inspection.Counts,
+                // a copy made before an upgrade still names the version that wrote it
+                previousVersion ?? (reason == BackupReasons.Upgrade ? inspection.ServerVersion : null));
             await Task.Run(() => BackupArchive.Write(zip, copy, secret, manifest), cancellationToken).ConfigureAwait(false);
-            File.Delete(copy);
             if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(zip, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             }
             var name = FreeName(folder, created, reason);
             File.Move(zip, Path.Combine(folder, name));
+            DeleteQuietly(copy);
             return name;
         }
         finally
         {
-            DeleteQuietly(copy);
             DeleteQuietly(zip);
         }
     }
