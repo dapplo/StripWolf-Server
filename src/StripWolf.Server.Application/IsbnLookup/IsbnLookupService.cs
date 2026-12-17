@@ -14,6 +14,14 @@ public sealed record BookLookupResult(string? Result, IReadOnlyList<string> Fiel
     public IReadOnlyList<UnavailableCatalogue> Unavailable { get; init; } = [];
 }
 
+/// <summary>What the catalogues know about an ISBN (<see cref="IsbnLookupService.DetailsAsync"/>)</summary>
+/// <param name="Record">The merged record, or null when no catalogue knows the ISBN</param>
+/// <param name="Links">The record's pages in the catalogues that know it</param>
+/// <param name="FieldSources">The catalogue each value came from (<see cref="BookRecordMerge.Origins"/>)</param>
+/// <param name="Unavailable">The catalogues that could not be asked</param>
+public sealed record CatalogueDetails(string Isbn, BookRecord? Record, IReadOnlyList<WebLink> Links, IReadOnlyDictionary<string, string> FieldSources,
+    IReadOnlyList<UnavailableCatalogue> Unavailable);
+
 /// <summary>A catalogue that cannot be asked about an ISBN now</summary>
 /// <param name="Reason"><see cref="RateLimited"/> or <see cref="Failed"/></param>
 /// <param name="Problem">What went wrong, when known</param>
@@ -135,24 +143,7 @@ public sealed class IsbnLookupService(
             return new BookLookupResult(null, [], []);
         }
         var (isbn, name, libraryId) = book;
-        var records = new List<BookRecord>();
-        var failed = false;
-        foreach (var source in catalogues.SourcesFor(isbn))
-        {
-            if (Complete(records))
-            {
-                break;
-            }
-            var (outcome, record) = await AskAsync(source, isbn, cancellationToken);
-            if (outcome == CatalogueOutcome.Found && record is not null)
-            {
-                records.Add(record);
-            }
-            else if (outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
-            {
-                failed = true;
-            }
-        }
+        var (records, failed) = await GatherAsync(isbn, cancellationToken);
         var sources = records.Select(r => r.Source).ToList();
         if (failed && records.Count == 0)
         {
@@ -175,7 +166,7 @@ public sealed class IsbnLookupService(
             Summary = merged.Summary,
             Language = merged.Language,
             Authors = merged.Authors.Select(a => new Author(a.Name, a.Role)).ToList(),
-            Links = records.Where(r => r.Url is not null).Select(r => new WebLink(LinkLabels.GetValueOrDefault(r.Source, r.Source), r.Url!)).ToList(),
+            Links = Links(records),
             FieldSources = BookRecordMerge.Origins(records),
         };
         // the title the scanner made from a file name without a title of its own ("Drachenritter 01") may be replaced; a title
@@ -216,6 +207,47 @@ public sealed class IsbnLookupService(
         planned.Plan(new LookupIsbnTask(libraryId), first.Value);
         return true;
     }
+
+    /// <summary>
+    /// What the catalogues know about <paramref name="isbn"/> (ISBN-13 digits), merged as a lookup would fill it, without changing any
+    /// book: for "Fetch details" (docs/isbn-lookup.md), where a person compares it with a book and picks what to take. Cached answers
+    /// are used, new ones cached.
+    /// </summary>
+    public async Task<CatalogueDetails> DetailsAsync(string isbn, CancellationToken cancellationToken)
+    {
+        var (records, failed) = await GatherAsync(isbn, cancellationToken);
+        var merged = BookRecordMerge.Merge(records);
+        return new CatalogueDetails(isbn, merged, merged is null ? [] : Links(records), merged is null ? new Dictionary<string, string>() : BookRecordMerge.Origins(records),
+            failed ? await UnavailableAsync(isbn, cancellationToken) : []);
+    }
+
+    /// <summary>The records of the catalogues of <paramref name="isbn"/>'s list, in order, until every value is known; and whether one could not be asked</summary>
+    private async Task<(List<BookRecord> Records, bool Failed)> GatherAsync(string isbn, CancellationToken cancellationToken)
+    {
+        var records = new List<BookRecord>();
+        var failed = false;
+        foreach (var source in catalogues.SourcesFor(isbn))
+        {
+            if (Complete(records))
+            {
+                break;
+            }
+            var (outcome, record) = await AskAsync(source, isbn, cancellationToken);
+            if (outcome == CatalogueOutcome.Found && record is not null)
+            {
+                records.Add(record);
+            }
+            else if (outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
+            {
+                failed = true;
+            }
+        }
+        return (records, failed);
+    }
+
+    /// <summary>The catalogue pages of the records, as the book's links</summary>
+    private static List<WebLink> Links(IEnumerable<BookRecord> records) =>
+        records.Where(r => r.Url is not null).Select(r => new WebLink(LinkLabels.GetValueOrDefault(r.Source, r.Source), r.Url!)).ToList();
 
     /// <summary>
     /// The catalogues of <paramref name="isbn"/>'s list that cannot be asked about it now: blocked by a rate limit, or their last

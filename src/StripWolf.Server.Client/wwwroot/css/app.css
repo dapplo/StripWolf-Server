@@ -1106,3 +1106,21 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .loose-choose { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
 .loose-choose .input { min-width: 14ch; max-width: 28ch; }
 .loose-joined { margin-top: 24px; }
+
+/* "Fetch details" in the book editor: catalogue search, candidate list, values to fill in */
+.edit-tools { margin-bottom: 12px; }
+.cs-query { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(70px, .6fr) auto; gap: 0 12px; align-items: end; }
+.cs-query .btn { margin-bottom: 14px; }
+@media (max-width: 600px) { .cs-query { grid-template-columns: minmax(0, 1fr) 90px; } .cs-query .field:first-child, .cs-query .field:nth-child(2) { grid-column: 1 / -1; } }
+.cs-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.cs-candidate { display: grid; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text); font: inherit; cursor: pointer; }
+.cs-candidate:hover { background: var(--bg-hover); border-color: var(--accent); }
+.cs-title { font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.cs-meta { font-size: .85rem; color: var(--text-muted); margin: 0; overflow-wrap: anywhere; }
+.cs-picked { margin-bottom: 12px; }
+.cs-fill { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+.cs-fill th, .cs-fill td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.cs-fill thead th { font-size: .8rem; color: var(--text-muted); font-weight: 500; }
+.cs-fill tbody th { font-weight: 500; white-space: nowrap; }
+.cs-fill input[type="checkbox"] { width: 18px; height: 18px; }
+.cs-value { white-space: pre-line; overflow-wrap: anywhere; min-width: 8ch; }

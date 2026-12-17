@@ -1,0 +1,174 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+@* "Fetch details" in the book editor (docs/isbn-lookup.md): searches the album by title in its language's national library, lists the
+   editions found, and offers the picked one's values to fill in. Changes nothing itself: the editor's Save does. *@
+
+<div class="catalogue-search" data-testid="catalogue-search">
+    @if (_picked is null)
+    {
+        <form class="cs-query" @onsubmit="SearchAgainAsync" @onsubmit:preventDefault>
+            <div class="field"><label for="cs-title">@Text.Title</label><input id="cs-title" @bind="_title" maxlength="200" /></div>
+            <div class="field"><label for="cs-series">@Text.Series</label><input id="cs-series" @bind="_series" maxlength="200" /></div>
+            <div class="field cs-number"><label for="cs-number">@Text.Number</label><input id="cs-number" @bind="_number" maxlength="20" /></div>
+            <button type="submit" class="btn" disabled="@_searching" data-testid="catalogue-search-again"><Icon Name="search" /> @Text.Search</button>
+        </form>
+        @if (_result is { Catalogues.Count: > 0 } searched)
+        {
+            <p class="hint">@Text.CatalogueSearchHint(searched.Catalogues.Select(Text.CatalogueName).ToList())</p>
+        }
+        @if (_searching)
+        {
+            <div class="spinner" role="status" aria-label="@Text.Loading"></div>
+        }
+        else if (_result is { } result)
+        {
+            @if (result.Unavailable.Count > 0)
+            {
+                <p class="notice warn" role="alert">@Text.IsbnUnavailable(result.Unavailable)</p>
+            }
+            @if (result.Catalogues.Count == 0)
+            {
+                <p class="notice">@Text.CatalogueSearchNoCatalogue</p>
+            }
+            else if (result.Candidates.Count == 0 && result.Unavailable.Count == 0)
+            {
+                <p class="notice" data-testid="catalogue-search-none">@Text.CatalogueSearchNothing</p>
+            }
+            else if (result.Candidates.Count > 0)
+            {
+                <ul class="cs-list" data-testid="catalogue-candidates">
+                    @foreach (var candidate in result.Candidates)
+                    {
+                        <li>
+                            <button type="button" class="cs-candidate" @onclick="() => PickAsync(candidate)">
+                                <span class="cs-title">@(candidate.Title ?? candidate.Isbn)</span>
+                                <span class="cs-meta">@Meta(candidate)</span>
+                                <span class="cs-meta">@Text.Isbn @candidate.Isbn · @Text.CatalogueName(candidate.Catalogue)</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+    }
+    else
+    {
+        <div class="cs-picked">
+            <p class="cs-title">@(_picked.Title ?? _picked.Isbn)</p>
+            <p class="cs-meta">@Meta(_picked) · @Text.Isbn @_picked.Isbn</p>
+        </div>
+        @if (_rows is null)
+        {
+            <div class="spinner" role="status" aria-label="@Text.Loading"></div>
+        }
+        else
+        {
+            @if (_details is { Unavailable.Count: > 0 } details)
+            {
+                <p class="notice warn">@Text.IsbnUnavailable(details.Unavailable)</p>
+            }
+            @if (_rows.Count == 0)
+            {
+                <p class="notice">@Text.CatalogueFillNothing</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="cs-fill" data-testid="catalogue-fill">
+                        <thead><tr><th scope="col"><span class="visually-hidden">@Text.CatalogueFillTake</span></th><th scope="col">@Text.CatalogueFillField</th><th scope="col">@Text.CatalogueFillNow</th><th scope="col">@Text.CatalogueFillFound</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in _rows)
+                            {
+                                var id = "cs-take-" + row.Field;
+                                <tr>
+                                    <td><input type="checkbox" id="@id" @bind="row.Take" /></td>
+                                    <th scope="row"><label for="@id">@Text.CatalogueFillFieldName(row.Field)</label></th>
+                                    <td class="cs-value muted">@Shorten(row.Current)</td>
+                                    <td class="cs-value">@Shorten(row.Found)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <p class="hint">@Text.CatalogueFillEditionHint</p>
+            <div class="btn-row">
+                <button type="button" class="btn" @onclick="() => { _picked = null; _rows = null; _details = null; }">@Text.CatalogueFillBack</button>
+                <button type="button" class="btn primary" disabled="@(!_rows.Any(r => r.Take))" data-testid="catalogue-fill-apply" @onclick="ApplyAsync">@Text.CatalogueFillApply</button>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BookDto Book { get; set; } = default!;
+
+    /// <summary>The editor's current values by field (<see cref="CatalogueFill.Fields"/>)</summary>
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> Current { get; set; } = default!;
+
+    /// <summary>The ticked values by field, when the person applies them</summary>
+    [Parameter] public EventCallback<IReadOnlyDictionary<string, string>> OnApply { get; set; }
+
+    private string _title = "", _series = "", _number = "";
+    private bool _searching;
+    private bool _titleIsPlaceholder;
+    private CatalogueSearchDto? _result;
+    private CatalogueCandidateDto? _picked;
+    private CatalogueDetailsDto? _details;
+    private List<CatalogueFillRow>? _rows;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SearchAsync(null);
+        if (_result is { } result)
+        {
+            // the server's own search had no title: the book's title is its file name
+            _titleIsPlaceholder = result.Query.Title.Length == 0;
+        }
+    }
+
+    private Task SearchAgainAsync() => SearchAsync(new CatalogueSearchQueryDto(_title.Trim(), _series.Trim(), _number.Trim()));
+
+    private async Task SearchAsync(CatalogueSearchQueryDto? query)
+    {
+        _searching = true;
+        CatalogueSearchDto? result = null;
+        if (await TryAsync(async () => result = await Api.CatalogueSearchAsync(Book.Id, query, Token)) && result is not null)
+        {
+            _result = result;
+            _title = result.Query.Title;
+            _series = result.Query.Series ?? "";
+            _number = result.Query.Number ?? "";
+        }
+        _searching = false;
+    }
+
+    private async Task PickAsync(CatalogueCandidateDto candidate)
+    {
+        _picked = candidate;
+        _rows = null;
+        _details = null;
+        CatalogueDetailsDto? details = null;
+        // without the catalogues' record of the ISBN, the search's own record still fills what it knows
+        await TryAsync(async () => details = await Api.CatalogueDetailsAsync(candidate.Isbn, Token));
+        if (_picked != candidate)
+        {
+            return;
+        }
+        _details = details;
+        _rows = CatalogueFill.Rows(Current, candidate, details, _titleIsPlaceholder);
+    }
+
+    private Task ApplyAsync() =>
+        OnApply.InvokeAsync(_rows!.Where(r => r.Take).ToDictionary(r => r.Field, r => r.Found, StringComparer.Ordinal));
+
+    private static string Meta(CatalogueCandidateDto c) => string.Join(" · ", new[]
+    {
+        c.Series is null ? null : c.Number is null ? c.Series : c.Series + " " + c.Number,
+        c.Publisher,
+        c.ReleaseDate?.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        c.Authors.Count == 0 ? null : string.Join(", ", c.Authors.Select(a => a.Name).Distinct().Take(3)),
+    }.Where(p => !string.IsNullOrEmpty(p)));
+
+    private static string Shorten(string value) => value.Length <= 300 ? value : value[..300] + "…";
+}

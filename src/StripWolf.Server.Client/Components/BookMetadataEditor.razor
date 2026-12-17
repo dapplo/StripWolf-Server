@@ -2,10 +2,21 @@
 @using System.Globalization
 @using StripWolf.Server.Contracts.Json
 
-<Modal Title="@Text.EditMetadata" OnClose="OnClose" Wide="true">
+<Modal Title="@(_fetching ? Text.FetchDetails : Text.EditMetadata)" OnClose="OnClose" Wide="true">
     <ChildContent>
-        <form id="book-edit" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        @if (_fetching)
+        {
+            <CatalogueSearchPanel Book="Book" Current="CurrentValues()" OnApply="ApplyFetched" />
+        }
+        <form id="book-edit" @onsubmit="SaveAsync" @onsubmit:preventDefault hidden="@_fetching">
             @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
+            <div class="btn-row edit-tools">
+                <button type="button" class="btn" title="@Text.FetchDetailsHint" data-testid="fetch-details" @onclick="() => _fetching = true"><Icon Name="search" /> @Text.FetchDetails</button>
+                @if (_fetchedFields is not null)
+                {
+                    <span class="hint" role="status" data-testid="fetched-note">@Text.FetchedNote(_fetchedFields)</span>
+                }
+            </div>
             <div class="grid-2">
                 <div class="field"><label for="be-title">@Text.Title</label><div class="field-row"><input id="be-title" @bind="_title.Value" @bind:event="oninput" maxlength="500" /><LockToggle Field="_title" /></div></div>
                 <div class="field"><label for="be-number">@Text.Number</label><div class="field-row"><input id="be-number" @bind="_number.Value" @bind:event="oninput" maxlength="20" /><LockToggle Field="_number" /></div></div>
@@ -22,8 +33,15 @@
         </form>
     </ChildContent>
     <Footer>
-        <button type="button" class="btn" @onclick="OnClose">@Text.Cancel</button>
-        <button type="submit" form="book-edit" class="btn primary" disabled="@_busy">@Text.Save</button>
+        @if (_fetching)
+        {
+            <button type="button" class="btn" data-testid="fetch-details-close" @onclick="() => _fetching = false">@Text.FetchDetailsClose</button>
+        }
+        else
+        {
+            <button type="button" class="btn" @onclick="OnClose">@Text.Cancel</button>
+            <button type="submit" form="book-edit" class="btn primary" disabled="@_busy">@Text.Save</button>
+        }
     </Footer>
 </Modal>
 
@@ -36,6 +54,11 @@
         _authors = default!, _tags = default!, _links = default!;
     private string? _error;
     private bool _busy;
+    private bool _fetching;
+
+    // the ISBN picked by "Fetch details" (saved with the source MATCHED while the field still holds it), and the fields it filled in
+    private string? _matchedIsbn;
+    private string? _fetchedFields;
     private IReadOnlyList<string> _knownTags = [];
 
     protected override async Task OnInitializedAsync()
@@ -63,6 +86,49 @@
         _authors = new(EditField.JoinLines(m.Authors.Select(a => $"{a.Name} | {a.Role}")), m.AuthorsLock);
         _tags = new(EditField.JoinLines(m.Tags), m.TagsLock);
         _links = new(EditField.JoinLines(m.Links.Select(l => $"{l.Label} | {l.Url}")), m.LinksLock);
+    }
+
+    /// <summary>The form's values by <see cref="CatalogueFill"/> field</summary>
+    private Dictionary<string, string> CurrentValues() => new(StringComparer.Ordinal)
+    {
+        [CatalogueFill.Isbn] = _isbn.Value,
+        [CatalogueFill.Title] = _title.Value,
+        [CatalogueFill.Number] = _number.Value,
+        [CatalogueFill.ReleaseDate] = _release.Value,
+        [CatalogueFill.Summary] = _summary.Value,
+        [CatalogueFill.Authors] = _authors.Value,
+        [CatalogueFill.Links] = _links.Value,
+    };
+
+    /// <summary>Fills the ticked catalogue values into the form; nothing is saved before the person presses Save</summary>
+    private void ApplyFetched(IReadOnlyDictionary<string, string> values)
+    {
+        foreach (var (field, value) in values)
+        {
+            var target = field switch
+            {
+                CatalogueFill.Isbn => _isbn,
+                CatalogueFill.Title => _title,
+                CatalogueFill.Number => _number,
+                CatalogueFill.ReleaseDate => _release,
+                CatalogueFill.Summary => _summary,
+                CatalogueFill.Authors => _authors,
+                CatalogueFill.Links => _links,
+                _ => null,
+            };
+            if (target is not null)
+            {
+                target.Value = value;
+            }
+        }
+        if (values.TryGetValue(CatalogueFill.Isbn, out var isbn))
+        {
+            _matchedIsbn = isbn;
+            // not locked: the barcode or OCR of the printing in hand may still replace a picked edition's ISBN
+            _isbn.Lock = _isbn.OriginalLock;
+        }
+        _fetchedFields = string.Join(", ", values.Keys.Select(Text.CatalogueFillFieldName));
+        _fetching = false;
     }
 
     private async Task SaveAsync()
@@ -105,6 +171,8 @@
             ReleaseDateLock = _release.LockPatch,
             Isbn = _isbn.Changed ? new Optional<string?>(_isbn.Value.Trim().Length == 0 ? null : _isbn.Value.Trim()) : default,
             IsbnLock = _isbn.LockPatch,
+            // picked from a catalogue search: an edition of the album, which a barcode or OCR read may still replace
+            IsbnSource = _isbn.Changed && _matchedIsbn is not null && _isbn.Value.Trim() == _matchedIsbn ? "MATCHED" : null,
             Summary = _summary.Changed ? new Optional<string?>(_summary.Value.Trim().Length == 0 ? null : _summary.Value.Trim()) : default,
             SummaryLock = _summary.LockPatch,
             Authors = _authors.Changed ? new Optional<IReadOnlyList<AuthorUpdateDto>?>(_authors.Pairs.Select(p => new AuthorUpdateDto(p.Left.Length > 0 ? p.Left : p.Right, p.Left.Length > 0 ? p.Right.ToLowerInvariant() : "writer")).ToList()) : default,

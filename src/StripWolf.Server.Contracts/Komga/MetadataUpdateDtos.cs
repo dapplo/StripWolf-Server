@@ -213,4 +213,10 @@ public sealed record BookMetadataUpdateDto
     public Optional<IReadOnlyList<WebLinkUpdateDto>?> Links { get; init; }
 
     public bool? LinksLock { get; init; }
+    /// <summary>
+    /// StripWolf addition (StripWolf API only): where a changed <see cref="Isbn"/> came from, <c>USER</c> (null: the default) or
+    /// <c>MATCHED</c> (picked from a catalogue search, docs/stripwolf-api.md "ISBN lookup")
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? IsbnSource { get; init; }
 }

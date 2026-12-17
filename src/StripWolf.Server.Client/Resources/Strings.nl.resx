@@ -1974,4 +1974,22 @@
   <data name="TryAnyway" xml:space="preserve"><value>Toch proberen</value></data>
   <data name="TryAnywayHint" xml:space="preserve"><value>Dit boek één keer omzetten met hogere grenzen voor de PDF-pagina's (grotere afbeeldingen, meer tijd). Een pagina kan dan tijdens het renderen ongeveer 2 GB geheugen nodig hebben.</value></data>
   <data name="ConversionFailedWithRaisedLimits" xml:space="preserve"><value>Ook met de hogere grenzen mislukt.</value></data>
+  <data name="IsbnFromShort_MATCHED" xml:space="preserve"><value>gekozen</value></data>
+  <data name="IsbnFrom_MATCHED" xml:space="preserve"><value>gekozen uit een cataloguszoekopdracht</value></data>
+  <data name="FilterValueName_MATCHED" xml:space="preserve"><value>Gekozen uit een cataloguszoekopdracht</value></data>
+  <data name="FetchDetails" xml:space="preserve"><value>Gegevens ophalen</value></data>
+  <data name="FetchDetailsHint" xml:space="preserve"><value>Het album op titel zoeken in de nationale bibliotheek van de taal van het boek, een uitgave kiezen en de gegevens overnemen</value></data>
+  <data name="FetchDetailsClose" xml:space="preserve"><value>Terug naar de gegevens</value></data>
+  <data name="FetchedNote_1" xml:space="preserve"><value>Overgenomen uit de catalogus: {0}. Controleer ze en sla op.</value></data>
+  <data name="CatalogueSearchHint_1" xml:space="preserve"><value>Op titel gezocht in: {0}. Reeks en nummer bepalen alleen de volgorde.</value></data>
+  <data name="CatalogueSearchNoCatalogue" xml:space="preserve"><value>Voor de taal van dit boek is geen catalogus te doorzoeken. Duitse, Franse en Nederlandse boeken wel: stel de taal van de reeks of de bestandsnaamtalen van de bibliotheek in.</value></data>
+  <data name="CatalogueSearchNothing" xml:space="preserve"><value>Niets gevonden. Pas de titel aan (minder woorden helpt vaak) en zoek opnieuw.</value></data>
+  <data name="CatalogueFillTake" xml:space="preserve"><value>Overnemen</value></data>
+  <data name="CatalogueFillField" xml:space="preserve"><value>Veld</value></data>
+  <data name="CatalogueFillNow" xml:space="preserve"><value>Nu</value></data>
+  <data name="CatalogueFillFound" xml:space="preserve"><value>Uit de catalogus</value></data>
+  <data name="CatalogueFillNothing" xml:space="preserve"><value>De catalogus weet niets wat dit boek nog niet heeft.</value></data>
+  <data name="CatalogueFillEditionHint" xml:space="preserve"><value>Dit is een uitgave van het album, niet per se jouw druk: alleen de barcode onderscheidt drukken. Een later gelezen barcode of OCR-vondst vervangt dit ISBN.</value></data>
+  <data name="CatalogueFillBack" xml:space="preserve"><value>Terug naar de lijst</value></data>
+  <data name="CatalogueFillApply" xml:space="preserve"><value>Overnemen</value></data>
 </root>

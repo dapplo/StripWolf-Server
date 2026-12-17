@@ -40,6 +40,31 @@ public static class UnimarcParser
         return Map(record);
     }
 
+    /// <summary>
+    /// Every record of a title search's answer that has an ISBN (docs/isbn-lookup.md, "Fetch details"), with the format and edition
+    /// notes that tell an album from an omnibus (205, 215 <c>$a</c>, 200 <c>$b</c>). Throws <see cref="XmlException"/> on malformed XML.
+    /// </summary>
+    public static List<CatalogueHit> ParseAll(Stream xml)
+    {
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true, MaxCharactersInDocument = 20_000_000 };
+        using var reader = XmlReader.Create(xml, settings);
+        var document = XDocument.Load(reader);
+        SruDiagnostics.ThrowIfAny(document);
+        var hits = new List<CatalogueHit>();
+        foreach (var record in document.Descendants().Where(e => e.Name.LocalName == "record" && e.Elements().Any(c => c.Name.LocalName == "datafield")))
+        {
+            var isbns = Fields(record, "010").SelectMany(f => Subfields(f, 'a')).Select(v => Isbn.Normalize(IsbnPart(v)))
+                .OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+            if (isbns.Count == 0)
+            {
+                continue;
+            }
+            var notes = string.Join(" ", new[] { ("205", 'a'), ("215", 'a'), ("200", 'b') }.SelectMany(t => Fields(record, t.Item1).SelectMany(f => Subfields(f, t.Item2))));
+            hits.Add(new CatalogueHit(isbns, Map(record), notes));
+        }
+        return hits;
+    }
+
     private static string IsbnPart(string value)
     {
         var end = 0;

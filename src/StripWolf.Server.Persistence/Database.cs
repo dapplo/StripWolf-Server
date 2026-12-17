@@ -1,3 +1,4 @@
+using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Persistence;
 using System.Collections.Concurrent;
 using System.Diagnostics;

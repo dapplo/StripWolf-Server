@@ -367,6 +367,52 @@ page shows it as "From catalogues".
 `unavailable` as in the POST answer, as things are now (a rate limit that has passed is no longer listed). For a comic looked up by
 its UPC, `isbn` holds the code as kept for duplicates: the EAN-13, `+` and the add-on (`"0759606095582+00111"`).
 
+### GET books/{id}/catalogue-search
+
+Admins only. "Fetch details" (`docs/isbn-lookup.md`, "Fetch details"): the editions of the book's album that the national library
+of its language knows, found by title, best first (at most 8), for a person to pick from. Changes nothing; sends only the title
+words to the catalogue. Without parameters the book's own title (empty when it is only the file name: "Drachenritter 01",
+"Deel 02"), series title and number are searched; with any of `title`, `series` and `number` those (empty ones count as none).
+404 for a book the caller cannot see.
+
+```json
+{ "query": { "title": "De stalen bloempot", "series": "Suske en Wiske", "number": "145" },
+  "catalogues": ["KB"],
+  "candidates": [ { "isbn": "9789002242052", "catalogue": "KB", "title": "De stalen bloempot", "series": "Suske en Wiske", "number": "145",
+                    "publisher": "Standaard", "releaseDate": "2010-01-01", "language": "nl", "authors": [ { "name": "Willy Vandersteen", "role": "writer" } ],
+                    "score": 15.0 } ],
+  "unavailable": [] }
+```
+
+- `catalogues`: the catalogues searched, by the series' language, else the library's file name languages (`namingLanguages`),
+  else all: `DNB` (German), `BNF` (French), `KB` (Dutch: its linked data and its SRU interface together). Empty when none fits
+  the book's language; `candidates` is then empty.
+- `candidates[].score`: how well the edition fits (title words, +2 the series, +3 the number, less for an omnibus, an audio book or
+  another language; `docs/isbn-lookup.md`). Records without an ISBN are left out; one entry per ISBN.
+- `unavailable`: the catalogues that could not be asked, as in `POST books/{id}/isbn-lookup`.
+
+The pick is saved with `PATCH books/{id}/metadata` and `"isbnSource": "MATCHED"` (StripWolf addition to the body; `USER`, the
+default, or `MATCHED`; any other value is refused with 400): the ISBN of an edition of the album, not necessarily the printing in
+hand, so the barcode or OCR search of the book may still replace it while it is not locked. Sending the same ISBN again keeps its
+source.
+
+### GET isbn-lookup/{isbn}
+
+Admins only. What the catalogues of the ISBN's group know about it (`docs/isbn-lookup.md`, "Catalogues by ISBN group"), merged as
+an ISBN lookup would fill a book, without changing any book: the browser shows it next to the book's values after a pick. Uses and
+fills the same cache as the lookup. 400 for a value that is not an ISBN.
+
+```json
+{ "isbn": "9789002268502", "found": true, "title": "De gezanten van Ghana", "series": "Suske en Wiske", "number": "350",
+  "publisher": "Standaard Uitgeverij", "releaseDate": "2019-01-01", "summary": "Suske en Wiske reizen naar Ghana.", "language": "nl",
+  "authors": [ { "name": "Willy Vandersteen", "role": "writer" } ],
+  "links": [ { "label": "KB, nationale bibliotheek", "url": "https://data.bibliotheken.nl/id/nbt/p123456789" } ],
+  "fieldSources": { "title": "KB", "number": "KB", "releaseDate": "KB", "summary": "KB", "authors": "KB", "seriesPublisher": "KB", "seriesLanguage": "KB", "links": "KB" },
+  "unavailable": [] }
+```
+
+`found` is false (and the values empty) when no catalogue knows it; `unavailable` as in `POST books/{id}/isbn-lookup`.
+
 ### GET admin/ocr/page-order
 
 Admins only. Per library that searches with OCR (or has finds), where the OCR found its ISBNs and whether it tries the likely pages

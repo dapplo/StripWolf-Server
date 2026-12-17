@@ -1974,4 +1974,22 @@
   <data name="TryAnyway" xml:space="preserve"><value>Try anyway</value></data>
   <data name="TryAnywayHint" xml:space="preserve"><value>Convert this book once with higher limits for its PDF pages (larger images, more time). A page may then need about 2 GB of memory while it is rendered.</value></data>
   <data name="ConversionFailedWithRaisedLimits" xml:space="preserve"><value>It also failed with the higher limits.</value></data>
+  <data name="IsbnFromShort_MATCHED" xml:space="preserve"><value>picked</value></data>
+  <data name="IsbnFrom_MATCHED" xml:space="preserve"><value>picked from a catalogue search</value></data>
+  <data name="FilterValueName_MATCHED" xml:space="preserve"><value>Picked from a catalogue search</value></data>
+  <data name="FetchDetails" xml:space="preserve"><value>Fetch details</value></data>
+  <data name="FetchDetailsHint" xml:space="preserve"><value>Search the album by title in the national library of the book's language, pick an edition and fill in its details</value></data>
+  <data name="FetchDetailsClose" xml:space="preserve"><value>Back to the details</value></data>
+  <data name="FetchedNote_1" xml:space="preserve"><value>Filled in from the catalogue: {0}. Check them, then save.</value></data>
+  <data name="CatalogueSearchHint_1" xml:space="preserve"><value>Searched by title in {0}. Series and number only decide the order.</value></data>
+  <data name="CatalogueSearchNoCatalogue" xml:space="preserve"><value>No catalogue can be searched for this book's language. German, French and Dutch books can be: set the series' language or the library's file name languages.</value></data>
+  <data name="CatalogueSearchNothing" xml:space="preserve"><value>Nothing found. Change the title (fewer words often help) and search again.</value></data>
+  <data name="CatalogueFillTake" xml:space="preserve"><value>Take</value></data>
+  <data name="CatalogueFillField" xml:space="preserve"><value>Field</value></data>
+  <data name="CatalogueFillNow" xml:space="preserve"><value>Now</value></data>
+  <data name="CatalogueFillFound" xml:space="preserve"><value>From the catalogue</value></data>
+  <data name="CatalogueFillNothing" xml:space="preserve"><value>The catalogue knows nothing this book does not have already.</value></data>
+  <data name="CatalogueFillEditionHint" xml:space="preserve"><value>This is an edition of the album, not necessarily your printing: only the barcode tells printings apart. A barcode or OCR read replaces this ISBN later.</value></data>
+  <data name="CatalogueFillBack" xml:space="preserve"><value>Back to the list</value></data>
+  <data name="CatalogueFillApply" xml:space="preserve"><value>Fill in</value></data>
 </root>
