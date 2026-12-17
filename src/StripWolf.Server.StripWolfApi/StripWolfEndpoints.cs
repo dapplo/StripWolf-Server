@@ -162,18 +162,26 @@ public static class StripWolfEndpoints
         }).RequireAuthorization(Policies.Admin);
 
         // the barcode the barcode search found in a book, and what its first digits say (docs/stripwolf-api.md, "Barcodes")
-        admin.MapGet("/books/{id}/barcode", async Task<IResult> (string id, HttpContext context, IBookRepository books, IBarcodeRepository barcodes) =>
+        admin.MapGet("/books/{id}/barcode", async Task<IResult> (string id, HttpContext context, IBookRepository books, IBarcodeRepository barcodes,
+            IOcrRepository ocr) =>
         {
-            _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var file = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             context.Response.Headers.CacheControl = "no-store";
+            // the barcode read by the barcode search, else its numbers read by the OCR (docs/ocr.md, "Finding UPCs")
+            var source = "BARCODE";
             if (await barcodes.GetFoundAsync(id, context.RequestAborted) is not { } found)
             {
-                return TypedResults.NotFound();
+                if (await ocr.GetAsync(id, context.RequestAborted, file.FileSize, file.FileLastModified) is not { Code: { } code, CodePage: { } codePage })
+                {
+                    return TypedResults.NotFound();
+                }
+                found = (code, codePage);
+                source = "OCR";
             }
             var main = found.Code.Split(' ')[0];
             var prefix = global::StripWolf.Formats.Identifiers.Gtin.Kind(main);
             return TypedResults.Ok(new BookBarcodeDto(found.Code, found.Page, prefix,
-                prefix == "EAN" ? global::StripWolf.Formats.Identifiers.Gtin.Country(main) : null));
+                prefix == "EAN" ? global::StripWolf.Formats.Identifiers.Gtin.Country(main) : null, source));
         });
 
         // where the OCR found each library's ISBNs, and whether it tries the likely pages first (docs/ocr.md, "Which pages")
@@ -191,7 +199,7 @@ public static class StripWolfEndpoints
                 var slots = order.Hits.OrderByDescending(hit => hit.Value).ThenBy(hit => hit.Key.FromBack).ThenBy(hit => hit.Key.Offset)
                     .Select(hit => new OcrPageSlotDto(hit.Key.FromBack ? "BACK" : "FRONT", hit.Key.Offset, hit.Value)).ToList();
                 result.Add(new OcrPageOrderDto(library.Id, library.Name, order.Finds, order.Learned, ImprintPageOrder.MinFinds, slots,
-                    times.Select(time => new OcrTimeDto(time.Result, time.Books, time.TextPages, Math.Round(time.Seconds, 1))).ToList()));
+                    times.Select(time => new OcrTimeDto(time.Result, time.Books, time.TextPages, Math.Round(time.Seconds, 1), time.Upcs)).ToList()));
             }
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(result);

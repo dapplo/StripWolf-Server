@@ -479,7 +479,8 @@
   <data name="OcrOrder" xml:space="preserve"><value>Volgorde</value></data>
   <data name="OcrWhere" xml:space="preserve"><value>Waar</value></data>
   <data name="OcrTimes" xml:space="preserve"><value>Wat de OCR kost</value></data>
-  <data name="OcrTimesHint" xml:space="preserve"><value>Per bibliotheek en resultaat: de doorzochte boeken, de met OCR gelezen tekstpagina's en de tijd van de zoekacties, inclusief het lezen van de pagina's en de test op tekst. Bij boeken zonder tekstpagina is alleen de achterkant gelezen, dus hun tijd per boek is ongeveer die van één OCR-pagina.</value></data>
+  <data name="OcrTimesHint" xml:space="preserve"><value>Per bibliotheek en resultaat: de doorzochte boeken, de met OCR gelezen tekstpagina's, de UPC's gelezen uit de cijfers onder een streepjescode en de tijd van de zoekacties, inclusief het lezen van de pagina's en de test op tekst. Bij boeken zonder tekstpagina zijn alleen de omslagen gelezen, dus hun tijd per boek is ongeveer die van één of twee OCR-pagina's.</value></data>
+  <data name="OcrUpcs" xml:space="preserve"><value>Gevonden UPC's</value></data>
   <data name="OcrResult" xml:space="preserve"><value>Resultaat</value></data>
   <data name="OcrTextPages" xml:space="preserve"><value>Gelezen tekstpagina's</value></data>
   <data name="OcrTime" xml:space="preserve"><value>Tijd</value></data>
@@ -876,6 +877,8 @@
   <data name="OcrHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes nog geen ISBN hebben: de eerste en laatste pagina's met alleen tekst (het colofon, met uitgever, makers en ISBN) worden met tekstherkenning gelezen, met de laagste prioriteit.</value></data>
   <data name="BarcodesFound_1" xml:space="preserve"><value>1 ISBN gevonden</value></data>
   <data name="BarcodesFound_2" xml:space="preserve"><value>{0} ISBN's gevonden</value></data>
+  <data name="UpcsFound_1" xml:space="preserve"><value>1 UPC gevonden</value></data>
+  <data name="UpcsFound_2" xml:space="preserve"><value>{0} UPC's gevonden</value></data>
   <data name="BarcodesHint" xml:space="preserve"><value>Boeken zonder ISBN worden doorzocht op een gedrukte streepjescode, op de achterkant, dan de voorkant en pagina 2 en 3, na de scan en zijn omzettingen</value></data>
   <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
   <data name="IsbnCountsHint" xml:space="preserve"><value>Waar de ISBN's van de boeken in deze bibliotheek vandaan komen: de ComicInfo.xml van het bestand (of EPUB-metadata), een gedrukte streepjescode, of een bewerking</value></data>
@@ -941,6 +944,9 @@
   <data name="DuplicateGroupTitle_Other" xml:space="preserve"><value>{0} identieke bestanden</value></data>
   <data name="GtinFromShort_BARCODE" xml:space="preserve"><value>van streepjescode</value></data>
   <data name="GtinFromShort_COMICINFO" xml:space="preserve"><value>uit ComicInfo</value></data>
+  <data name="DuplicateWhy_10" xml:space="preserve"><value>met tekstherkenning (OCR) gelezen uit de cijfers onder de streepjescodes</value></data>
+  <data name="DuplicateWhy_11" xml:space="preserve"><value>uit gedrukte streepjescodes, ComicInfo.xml en tekstherkenning (OCR)</value></data>
+  <data name="GtinFromShort_OCR" xml:space="preserve"><value>uit tekstherkenning</value></data>
   <data name="AllDuplicates" xml:space="preserve"><value>Alle</value></data>
   <data name="DuplicatesCount_1" xml:space="preserve"><value>1 groep</value></data>
   <data name="DuplicatesCount_2" xml:space="preserve"><value>{0} groepen</value></data>
@@ -1046,6 +1052,7 @@
   <data name="BookBarcode" xml:space="preserve"><value>Streepjescode</value></data>
   <data name="BookBarcodeHint" xml:space="preserve"><value>De streepjescode die het zoeken naar streepjescodes las, met de aanvullende code; de eerste cijfers zeggen wat voor code het is</value></data>
   <data name="BookBarcodePage" xml:space="preserve"><value>pagina {0}</value></data>
+  <data name="BookBarcodeByOcr" xml:space="preserve"><value>gelezen met tekstherkenning</value></data>
   <data name="BarcodeKind_ISBN" xml:space="preserve"><value>ISBN</value></data>
   <data name="BarcodeKind_ISSN" xml:space="preserve"><value>ISSN, een tijdschrift</value></data>
   <data name="BarcodeKind_UPC" xml:space="preserve"><value>UPC, Noord-Amerika</value></data>

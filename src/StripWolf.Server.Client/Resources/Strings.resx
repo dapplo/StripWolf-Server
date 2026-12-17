@@ -479,7 +479,8 @@
   <data name="OcrOrder" xml:space="preserve"><value>Order</value></data>
   <data name="OcrWhere" xml:space="preserve"><value>Where</value></data>
   <data name="OcrTimes" xml:space="preserve"><value>What the OCR costs</value></data>
-  <data name="OcrTimesHint" xml:space="preserve"><value>Per library and result: the books searched, the text pages read by OCR, and the time the searches took, including reading the pages and testing them for text. Books without a text page had only their back cover read, so their time per book is close to the time of one OCR page.</value></data>
+  <data name="OcrTimesHint" xml:space="preserve"><value>Per library and result: the books searched, the text pages read by OCR, the UPCs read from the numbers under a barcode, and the time the searches took, including reading the pages and testing them for text. Books without a text page had only their covers read, so their time per book is close to the time of one or two OCR pages.</value></data>
+  <data name="OcrUpcs" xml:space="preserve"><value>UPCs found</value></data>
   <data name="OcrResult" xml:space="preserve"><value>Result</value></data>
   <data name="OcrTextPages" xml:space="preserve"><value>Text pages read</value></data>
   <data name="OcrTime" xml:space="preserve"><value>Time</value></data>
@@ -876,6 +877,8 @@
   <data name="OcrHint" xml:space="preserve"><value>Books still without an ISBN after the barcode search: the first and last pages that hold only text (the imprint, with publisher, credits and ISBN) are read by text recognition, at the lowest priority.</value></data>
   <data name="BarcodesFound_1" xml:space="preserve"><value>1 ISBN found</value></data>
   <data name="BarcodesFound_2" xml:space="preserve"><value>{0} ISBNs found</value></data>
+  <data name="UpcsFound_1" xml:space="preserve"><value>1 UPC found</value></data>
+  <data name="UpcsFound_2" xml:space="preserve"><value>{0} UPCs found</value></data>
   <data name="BarcodesHint" xml:space="preserve"><value>Books without an ISBN are searched for a printed barcode, on the back cover, then the front cover and pages 2 and 3, after the scan and its conversions</value></data>
   <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
   <data name="IsbnCountsHint" xml:space="preserve"><value>Where the ISBNs of this library's books come from: the file's ComicInfo.xml (or EPUB metadata), a printed barcode, or an edit</value></data>
@@ -941,6 +944,9 @@
   <data name="DuplicateGroupTitle_Other" xml:space="preserve"><value>{0} identical files</value></data>
   <data name="GtinFromShort_BARCODE" xml:space="preserve"><value>from barcode</value></data>
   <data name="GtinFromShort_COMICINFO" xml:space="preserve"><value>from ComicInfo</value></data>
+  <data name="DuplicateWhy_10" xml:space="preserve"><value>read by text recognition (OCR) from the numbers printed under the barcodes</value></data>
+  <data name="DuplicateWhy_11" xml:space="preserve"><value>from printed barcodes, ComicInfo.xml and text recognition (OCR)</value></data>
+  <data name="GtinFromShort_OCR" xml:space="preserve"><value>from text recognition</value></data>
   <data name="AllDuplicates" xml:space="preserve"><value>All</value></data>
   <data name="DuplicatesCount_1" xml:space="preserve"><value>1 group</value></data>
   <data name="DuplicatesCount_2" xml:space="preserve"><value>{0} groups</value></data>
@@ -1046,6 +1052,7 @@
   <data name="BookBarcode" xml:space="preserve"><value>Barcode</value></data>
   <data name="BookBarcodeHint" xml:space="preserve"><value>The barcode the barcode search read, with its add-on; the first digits say what kind of code it is</value></data>
   <data name="BookBarcodePage" xml:space="preserve"><value>page {0}</value></data>
+  <data name="BookBarcodeByOcr" xml:space="preserve"><value>read by text recognition</value></data>
   <data name="BarcodeKind_ISBN" xml:space="preserve"><value>ISBN</value></data>
   <data name="BarcodeKind_ISSN" xml:space="preserve"><value>ISSN, a magazine or periodical</value></data>
   <data name="BarcodeKind_UPC" xml:space="preserve"><value>UPC, North America</value></data>

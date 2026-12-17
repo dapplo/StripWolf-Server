@@ -174,7 +174,7 @@ else
                 {
                     @* the code the barcode search read when it is no ISBN, or has an add-on: says why a comic has a UPC (or none) *@
                     <dt title="@Text.BookBarcodeHint">@Text.BookBarcode</dt>
-                    <dd data-testid="book-barcode"><span class="mono">@barcode.Code</span> <span class="muted small">(@Text.BarcodeKind(barcode.Prefix, barcode.Country), <a href="@ReaderHref(barcode.Page)">@Text.BookBarcodePage(barcode.Page)</a>)</span></dd>
+                    <dd data-testid="book-barcode"><span class="mono">@barcode.Code</span> <span class="muted small">(@Text.BarcodeKind(barcode.Prefix, barcode.Country), <a href="@ReaderHref(barcode.Page)">@Text.BookBarcodePage(barcode.Page)</a>@if (barcode.Source == "OCR") { <span data-testid="book-barcode-ocr">, @Text.BookBarcodeByOcr</span> })</span></dd>
                 }
                 @if (_isbnLookup is { } lookup)
                 {

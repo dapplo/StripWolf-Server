@@ -589,8 +589,10 @@ A cheap text page test (`TextPage`, a small greyscale copy) picks the front and 
 by ONNX Runtime with RapidOCR's PP-OCRv6 models (detection, then recognition per line; models loaded for one run), and
 `IsbnText` takes a labelled or 13-digit ISBN with a valid check digit. When none of them has one, the back cover is read as a
 whole (no text page test) for the numbers under a barcode the barcode search could not read; there a bare ISBN-10 with hyphens
-counts too. State per book in `book_ocr` (file state, reader version,
-result, page, line), `isbn_source = 'OCR'`. Pipeline, rules, memory and platforms: `docs/ocr.md`.
+counts too. On the covers and pages 2 and 3 it also takes a UPC with its add-on (`IssueCodeText`; the front cover is read when
+the barcode search found no barcode), completed from the library's known series codes when the small outer digits are missed,
+stored as a GTIN with the source `OCR` for duplicates and the Metron lookup. State per book in `book_ocr` (file state, reader version,
+result, page, line, code), `isbn_source = 'OCR'`. Pipeline, rules, memory and platforms: `docs/ocr.md`.
 
 ### ISBN lookup
 

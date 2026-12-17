@@ -206,6 +206,12 @@ public sealed record ScanProgressDto(
 
     /// <summary>While <c>Throttled</c>: the latest reader's IP address (behind a reverse proxy the proxy's, unless forwarded headers are on)</summary>
     public string? ThrottledByAddress { get; init; }
+
+    /// <summary>Of <see cref="OcrDone"/>, the books without an ISBN that got an issue UPC (with its add-on) from the OCR (docs/ocr.md, "Finding UPCs")</summary>
+    public int OcrUpcs { get; init; }
+
+    /// <summary>Of the books searched for a barcode, those without an ISBN whose barcode is an issue UPC (with its add-on)</summary>
+    public int BarcodesUpcs { get; init; }
 }
 
 /// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> (admins): library tasks with their progress, and the queues behind them</summary>
