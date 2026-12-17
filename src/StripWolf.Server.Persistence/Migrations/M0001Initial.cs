@@ -41,6 +41,8 @@ internal static class M0001Initial
             scan_workers INTEGER NOT NULL DEFAULT 0,
             -- size of each read of a scan's whole-file read in KiB; 0: the server setting ScanReadKilobytes
             scan_read_kilobytes INTEGER NOT NULL DEFAULT 0,
+            -- order of the library's background work against other libraries: 1 high, 0 normal, -1 low
+            background_priority INTEGER NOT NULL DEFAULT 0,
             scan_force_modified_time INTEGER NOT NULL DEFAULT 0,
             scan_interval TEXT NOT NULL DEFAULT 'EVERY_6H',
             scan_on_startup INTEGER NOT NULL DEFAULT 0,
@@ -752,6 +754,10 @@ internal static class M0001Initial
         if (!HasColumn(session, "library", "scan_workers"))
         {
             session.Exec("ALTER TABLE library ADD COLUMN scan_workers INTEGER NOT NULL DEFAULT 0; ALTER TABLE library ADD COLUMN scan_read_kilobytes INTEGER NOT NULL DEFAULT 0;");
+        }
+        if (!HasColumn(session, "library", "background_priority"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN background_priority INTEGER NOT NULL DEFAULT 0;");
         }
         PatchSyncRemote(session);
         if (!HasColumn(session, "sync_run", "books_waiting"))

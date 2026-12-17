@@ -1673,6 +1673,11 @@
   <data name="ScanReadKilobytesLabel" xml:space="preserve"><value>Lesegröße (KiB)</value></data>
   <data name="ScanReadKilobytesHint" xml:space="preserve"><value>Wie viel ein Scan beim Lesen eines Buchs auf einmal von der Platte anfordert, 64 bis 16384 KiB. 0 nimmt die Servereinstellung (1024).</value></data>
   <data name="ScanReadKilobytesRange" xml:space="preserve"><value>Die Lesegröße muss 0 oder 64 bis 16384 KiB sein.</value></data>
+  <data name="BackgroundPriority" xml:space="preserve"><value>Priorität im Hintergrund</value></data>
+  <data name="BackgroundPriorityHint" xml:space="preserve"><value>Welche Bibliothek ihre Hintergrundarbeit zuerst bekommt (Datei-Prüfsummen, Umwandlung in CBZ, Barcode- und OCR-Suche, wiederholte Seiten, Panels). Niedrig wartet, bis alle anderen Bibliotheken fertig sind; Scans und Lesen werden nie aufgehalten.</value></data>
+  <data name="BackgroundPriority_High" xml:space="preserve"><value>Hoch</value></data>
+  <data name="BackgroundPriority_Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="BackgroundPriority_Low" xml:space="preserve"><value>Niedrig</value></data>
   <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Scan-Lesegröße (KiB)</value></data>
   <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>Wie viel ein Scan mit einer Anfrage aus einem Buch liest. Größere Lesevorgänge bedeuten weniger Anfragen an die Platte. Eine Bibliothek kann ihren eigenen Wert haben; ein Testlauf misst ihn.</value></data>
   <data name="AccessAttempts" xml:space="preserve"><value>Zugriffsversuche</value></data>

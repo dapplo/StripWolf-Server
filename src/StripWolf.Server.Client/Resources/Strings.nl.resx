@@ -1673,6 +1673,11 @@
   <data name="ScanReadKilobytesLabel" xml:space="preserve"><value>Leesgrootte (KiB)</value></data>
   <data name="ScanReadKilobytesHint" xml:space="preserve"><value>Hoeveel een scan in één leesopdracht van de schijf vraagt als hij een boek leest, 64 tot 16384 KiB. 0 gebruikt de serverinstelling (1024).</value></data>
   <data name="ScanReadKilobytesRange" xml:space="preserve"><value>De leesgrootte moet 0 of 64 tot 16384 KiB zijn.</value></data>
+  <data name="BackgroundPriority" xml:space="preserve"><value>Prioriteit op de achtergrond</value></data>
+  <data name="BackgroundPriorityHint" xml:space="preserve"><value>Welke bibliotheek als eerste haar achtergrondwerk krijgt (bestandscontrolesommen, omzetten naar CBZ, zoeken naar barcodes en met OCR, herhaalde pagina's, panelen). Laag wacht tot alle andere bibliotheken klaar zijn; scans en lezen worden nooit opgehouden.</value></data>
+  <data name="BackgroundPriority_High" xml:space="preserve"><value>Hoog</value></data>
+  <data name="BackgroundPriority_Normal" xml:space="preserve"><value>Normaal</value></data>
+  <data name="BackgroundPriority_Low" xml:space="preserve"><value>Laag</value></data>
   <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Leesgrootte bij scans (KiB)</value></data>
   <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>Hoeveel een scan in één verzoek uit een boek leest. Grotere leesopdrachten betekenen minder verzoeken aan de schijf. Een bibliotheek kan haar eigen waarde hebben; een testrun meet die.</value></data>
   <data name="AccessAttempts" xml:space="preserve"><value>Toegangspogingen</value></data>

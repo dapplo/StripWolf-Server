@@ -480,6 +480,26 @@ then 500 books of live series at a time, `ScanRepository.EmptyTrashAsync`), so a
 lock for long. While someone reads, file hashing pauses after each file for as long as that file took (at most 5 s): a whole-file
 read competes with page reads on the same disks, and the low I/O priority helps only under the BFQ scheduler.
 
+### Background priority of a library
+
+Each library has a `backgroundPriority` (admin API, library editor "Background priority"): 1 high, 0 normal (default), -1 low. An
+admin with a library they hardly read (say the German comics) sets it low, so the other libraries get their file hashing,
+conversions, barcode and OCR searches, repeated pages and panels first.
+
+- **Within a tier, never across**: the queue keeps its tiers (scans, analyses and metadata; then hashing, conversion queueing and
+  maintenance; then the lowest tier). In the first two tiers the task of the library with the highest priority goes first, else
+  the order they were queued in. In the lowest tier the ISBN lookups still go first (network only, cheap per book), then the
+  library's priority, then `LowestOrder` (barcodes, repeated pages and panels, OCR). So a low library's scan still runs before a
+  high library's hashing: scans make new books visible and are short next to the background work.
+- **Decided when a task is taken** (`TaskQueue.TakeFirst`), so a changed priority counts for tasks already queued. A running
+  lowest-tier search gives way between books to a waiting task that ranks before it (`HasWaitingAhead`), including a search of a
+  library with a higher priority. Hashing does not stop half-way for a higher library; the next task taken follows the priority.
+- **Conversions**: the conversion worker orders library and ahead-of-time conversions by the library's priority after their kind
+  (`ConversionPriority`), so a requested conversion or one for a reader never waits for it.
+- **In memory**: `LibraryPriorities` (Application) holds every library's value; the library repository sets it on every list,
+  create and update and forgets deleted libraries; `LibraryPrioritiesLoader` lists the libraries before any background service starts.
+  Column `library.background_priority` (added to older databases by `M0001Initial`).
+
 ### Stall watchdog
 
 A server that stops answering logs nothing by itself. `Infrastructure/StallWatchdog.cs` (host project) runs on a thread of its own,
@@ -554,7 +574,8 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   one order do not take turns, so the repeated pages and panels, which can run for hours on a large new library and show no
   progress, come after the barcodes: a barcode search that gave way while conversions ran used to wait behind them. A search that gives way to a lookup queues itself again behind it but ahead of the OCR,
   and the OCR gives way to a barcode search queued meanwhile, so every barcode is read before the slower OCR starts (it used to
-  take turns with the barcode search after each lookup).
+  take turns with the barcode search after each lookup). The library's background priority comes before that order (see
+  "Background priority of a library"): a high library's OCR goes before a low library's barcode search.
 - **Reading the page**: archive and EPUB pages through `PageService.ReadPageAsync` (a solid archive's converted CBZ when there is
   one); an archive opened only for this is closed again so the readers' `ArchiveCache` is not displaced. A PDF page from its converted
   CBZ, else rendered by PDFium at 1600 px long edge at `PdfPriority.Bulk`. `ImageService.ReadLuminanceAsync` decodes to 8-bit grey in

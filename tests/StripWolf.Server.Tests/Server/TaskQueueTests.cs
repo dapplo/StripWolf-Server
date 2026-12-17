@@ -1,3 +1,4 @@
+using StripWolf.Server.Domain;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace StripWolf.Server.Tests.Server;
@@ -202,5 +203,94 @@ public sealed class TaskQueueTests
         public long Ticks { get; set; } = 1;
 
         public override long GetTimestamp() => Ticks;
+    }
+}
+
+/// <summary>A library's background priority orders its tasks against those of other libraries, within each tier</summary>
+public sealed class LibraryPriorityQueueTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static (TaskQueue Queue, LibraryPriorities Priorities) Queue(params (string Id, int Priority)[] libraries)
+    {
+        var priorities = new LibraryPriorities();
+        foreach (var (id, priority) in libraries)
+        {
+            priorities.Set(new Library { Id = id, Name = id, BackgroundPriority = priority });
+        }
+        return (new TaskQueue(NullLogger<TaskQueue>.Instance, priorities: priorities), priorities);
+    }
+
+    private static async Task<List<string>> DrainAsync(TaskQueue queue, int count)
+    {
+        var order = new List<string>();
+        for (var i = 0; i < count; i++)
+        {
+            var task = await queue.DequeueAsync(Ct);
+            order.Add(task.Key);
+            queue.Done(task);
+        }
+        return order;
+    }
+
+    [Fact]
+    public async Task A_higher_library_goes_first_within_a_tier_but_never_across_tiers()
+    {
+        var (queue, _) = Queue(("de", LibraryPriority.Low), ("en", LibraryPriority.High));
+        queue.Enqueue(new HashLibraryTask("de"));
+        queue.Enqueue(new ScanLibraryTask("de"));
+        queue.Enqueue(new HashLibraryTask("nl"));
+        queue.Enqueue(new HashLibraryTask("en"));
+        queue.Enqueue(new ScanLibraryTask("en"));
+        queue.Enqueue(new ScanLibraryTask("nl"));
+
+        // scans before hashing; in each tier high, normal (a library without a priority), low
+        Assert.Equal(["scan:en", "scan:nl", "scan:de", "hash:en", "hash:nl", "hash:de"], await DrainAsync(queue, 6));
+    }
+
+    [Fact]
+    public async Task Lookups_go_first_then_the_library_priority_decides_before_the_search_order()
+    {
+        var (queue, _) = Queue(("de", LibraryPriority.Low), ("en", LibraryPriority.Normal));
+        queue.Enqueue(new ReadBarcodesTask("de"));
+        queue.Enqueue(new ReadIsbnTextTask("de"));
+        queue.Enqueue(new ReadIsbnTextTask("en"));
+        queue.Enqueue(new LookupIsbnTask("de"));
+        queue.Enqueue(new ReadBarcodesTask("en"));
+
+        Assert.Equal(["isbn-lookup:de", "barcodes:en", "ocr:en", "barcodes:de", "ocr:de"], await DrainAsync(queue, 5));
+    }
+
+    [Fact]
+    public async Task A_running_search_gives_way_to_a_library_with_a_higher_priority()
+    {
+        var (queue, _) = Queue(("de", LibraryPriority.Low));
+        queue.Enqueue(new ReadBarcodesTask("de"));
+        var running = await queue.DequeueAsync(Ct);
+        // the searches ask with one task for every library: the running task of its type stands for it
+        var self = new ReadBarcodesTask(string.Empty);
+        queue.Enqueue(new ReadIsbnTextTask("en"));
+        Assert.True(queue.HasWaitingAhead(self));
+        Assert.True(queue.HasWaitingAhead(running));
+        queue.Done(running);
+
+        var (same, _) = Queue();
+        same.Enqueue(new ReadBarcodesTask("a"));
+        var first = await same.DequeueAsync(Ct);
+        same.Enqueue(new ReadBarcodesTask("b"));
+        same.Enqueue(new ReadIsbnTextTask("b"));
+        // the same priority: the libraries take turns as before, the OCR waits for every barcode search
+        Assert.False(same.HasWaitingAhead(self));
+        same.Done(first);
+    }
+
+    [Fact]
+    public async Task A_changed_priority_counts_for_tasks_already_queued()
+    {
+        var (queue, priorities) = Queue();
+        queue.Enqueue(new HashLibraryTask("de"));
+        queue.Enqueue(new HashLibraryTask("en"));
+        priorities.Set(new Library { Id = "de", Name = "de", BackgroundPriority = LibraryPriority.Low });
+        Assert.Equal(["hash:en", "hash:de"], await DrainAsync(queue, 2));
     }
 }

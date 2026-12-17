@@ -2317,6 +2317,14 @@ public static class Text
     public static string ScanReadKilobytesLabel => L("ScanReadKilobytesLabel");
     public static string ScanReadKilobytesHint => L("ScanReadKilobytesHint");
     public static string ScanReadKilobytesRange => L("ScanReadKilobytesRange");
+    public static string BackgroundPriority => L("BackgroundPriority");
+    public static string BackgroundPriorityHint => L("BackgroundPriorityHint");
+    public static string BackgroundPriorityName(int priority) => priority switch
+    {
+        > 0 => L("BackgroundPriority_High"),
+        < 0 => L("BackgroundPriority_Low"),
+        _ => L("BackgroundPriority_Normal"),
+    };
 
     // ---------- loose books (admins) ----------
     public static string LooseBooks => L("LooseBooks");

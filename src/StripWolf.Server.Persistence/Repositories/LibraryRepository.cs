@@ -6,8 +6,10 @@ using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Persistence.Repositories;
 
-/// <summary>Libraries (Komga's <c>/api/v1/libraries</c>)</summary>
-public sealed class LibraryRepository(Database database) : ILibraryRepository
+/// <summary>
+/// Libraries (Komga's <c>/api/v1/libraries</c>); keeps <paramref name="priorities"/> current with every library it reads or writes
+/// </summary>
+public sealed class LibraryRepository(Database database, Application.Scanning.LibraryPriorities? priorities = null) : ILibraryRepository
 {
     private const string Columns = """
         id, name, root, import_comicinfo_book, import_comicinfo_series, import_comicinfo_collection, import_comicinfo_readlist,
@@ -16,7 +18,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
         scan_directory_exclusions, repair_extensions, convert_to_cbz, empty_trash_after_scan, series_cover, hash_files, hash_pages,
         hash_koreader, analyze_dimensions, oneshots_directory, unavailable_date, writable, write_path, convert_text_books,
         include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds, naming_languages, lookup_isbn_metadata,
-        import_ocr_isbn, scan_disk_reads, scan_workers, scan_read_kilobytes
+        import_ocr_isbn, scan_disk_reads, scan_workers, scan_read_kilobytes, background_priority
         """;
 
     /// <summary>The libraries the caller can see, sorted by name. Remember Komga hides <c>root</c> from non-admins.</summary>
@@ -30,6 +32,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
             while (reader.Read())
             {
                 var library = Map(reader);
+                priorities?.Set(library);
                 if (access.CanSeeLibrary(library.Id))
                 {
                     list.Add(library);
@@ -57,9 +60,9 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
                     import_comicinfo_series_append_volume, import_epub_book, import_epub_series, import_mylar_series, import_local_artwork,
                     import_barcode_isbn, scan_force_modified_time, scan_interval, scan_on_startup, scan_cbx, scan_pdf, scan_epub,
                     scan_directory_exclusions, repair_extensions, convert_to_cbz, empty_trash_after_scan, series_cover, hash_files, hash_pages,
-                    hash_koreader, analyze_dimensions, oneshots_directory, writable, write_path, convert_text_books, include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds, naming_languages, lookup_isbn_metadata, import_ocr_isbn, scan_disk_reads, scan_workers, scan_read_kilobytes, created_date, last_modified_date)
+                    hash_koreader, analyze_dimensions, oneshots_directory, writable, write_path, convert_text_books, include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds, naming_languages, lookup_isbn_metadata, import_ocr_isbn, scan_disk_reads, scan_workers, scan_read_kilobytes, background_priority, created_date, last_modified_date)
                 VALUES ($id, $name, $root, $a1, $a2, $a3, $a4, $a5, $a6, $a7, $a8, $a9, $a10, $a11, $interval, $a12, $a13, $a14, $a15,
-                    $exclusions, $a16, $a17, $a18, $cover, $a19, $a20, $a21, $a22, $oneshots, $writable, $target, $text, $includeText, $solid, $watch, $settle, $languages, $lookup, $ocr, $diskReads, $workers, $readKb, $now, $now)
+                    $exclusions, $a16, $a17, $a18, $cover, $a19, $a20, $a21, $a22, $oneshots, $writable, $target, $text, $includeText, $solid, $watch, $settle, $languages, $lookup, $ocr, $diskReads, $workers, $readKb, $priority, $now, $now)
                 """);
             var c = creation;
             command.P("$id", id).P("$name", c.Name).P("$root", c.Root)
@@ -72,10 +75,12 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
                 .P("$writable", c.Writable).P("$target", c.WritePath).P("$text", c.ConvertTextBooks).P("$includeText", c.IncludeTextBooks)
                 .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds)
-                .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn).P("$diskReads", c.ScanDiskReads).P("$workers", c.ScanWorkers).P("$readKb", c.ScanReadKilobytes)
+                .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn).P("$diskReads", c.ScanDiskReads).P("$workers", c.ScanWorkers).P("$readKb", c.ScanReadKilobytes).P("$priority", c.BackgroundPriority)
                 .P("$languages", JsonSerializer.Serialize(c.NamingLanguages, DataJsonContext.Default.IReadOnlyListString)).P("$now", now);
             command.ExecuteNonQuery();
-            return Get(session, id)!;
+            var created = Get(session, id)!;
+            priorities?.Set(created);
+            return created;
         }, cancellationToken);
     }
 
@@ -132,6 +137,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
                 ScanDiskReads = u.ScanDiskReads ?? l.ScanDiskReads,
                 ScanWorkers = u.ScanWorkers ?? l.ScanWorkers,
                 ScanReadKilobytes = u.ScanReadKilobytes ?? l.ScanReadKilobytes,
+                BackgroundPriority = u.BackgroundPriority ?? l.BackgroundPriority,
             };
             var command = session.Command("""
                 UPDATE library SET name = $name, root = $root, import_comicinfo_book = $a1, import_comicinfo_series = $a2, import_comicinfo_collection = $a3,
@@ -143,7 +149,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
                     oneshots_directory = $oneshots, writable = $writable, write_path = $target, convert_text_books = $text,
                     include_text_books = $includeText, convert_solid_archives = $solid, watch_for_changes = $watch,
                     watch_settle_seconds = $settle, naming_languages = $languages, lookup_isbn_metadata = $lookup, import_ocr_isbn = $ocr, scan_disk_reads = $diskReads,
-                    scan_workers = $workers, scan_read_kilobytes = $readKb,
+                    scan_workers = $workers, scan_read_kilobytes = $readKb, background_priority = $priority,
                     last_modified_date = $now
                 WHERE id = $id
                 """);
@@ -158,7 +164,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
                 .P("$writable", c.Writable).P("$target", c.WritePath).P("$text", c.ConvertTextBooks).P("$includeText", c.IncludeTextBooks)
                 .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds)
-                .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn).P("$diskReads", c.ScanDiskReads).P("$workers", c.ScanWorkers).P("$readKb", c.ScanReadKilobytes)
+                .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn).P("$diskReads", c.ScanDiskReads).P("$workers", c.ScanWorkers).P("$readKb", c.ScanReadKilobytes).P("$priority", c.BackgroundPriority)
                 .P("$languages", JsonSerializer.Serialize(c.NamingLanguages, DataJsonContext.Default.IReadOnlyListString)).P("$now", session.Now());
             command.ExecuteNonQuery();
             if (merged.IncludeTextBooks != l.IncludeTextBooks)
@@ -166,7 +172,12 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
                 // text books join or leave the catalogue
                 IgnoreSql.Refresh(session, "b.library_id = $l", command => command.P("$l", libraryId));
             }
-            return Get(session, libraryId);
+            var updated = Get(session, libraryId);
+            if (updated is not null)
+            {
+                priorities?.Set(updated);
+            }
+            return updated;
         }, cancellationToken);
     }
 
@@ -192,6 +203,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
             var delete = session.Command("DELETE FROM library WHERE id = $id");
             delete.P("$id", libraryId);
             delete.ExecuteNonQuery();
+            priorities?.Remove(libraryId);
             return files;
         }, cancellationToken);
     }
@@ -401,5 +413,6 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
         ScanDiskReads = r.GetInt32(40),
         ScanWorkers = r.GetInt32(41),
         ScanReadKilobytes = r.GetInt32(42),
+        BackgroundPriority = r.GetInt32(43),
     };
 }

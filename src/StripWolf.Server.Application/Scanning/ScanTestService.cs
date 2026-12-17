@@ -474,5 +474,7 @@ public sealed class ScanTestService(
 /// <summary>Run the queued scan test of a library (<see cref="ScanTestService"/>); not kept over a restart</summary>
 public sealed record ScanTestTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "scan-test:" + LibraryId;
 }

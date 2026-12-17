@@ -19,6 +19,11 @@
                     <select id="lib-cover" @bind="_cover">
                         @foreach (var v in new[] { "FIRST", "FIRST_UNREAD_OR_FIRST", "FIRST_UNREAD_OR_LAST", "LAST" }) { <option value="@v">@Text.Cover(v)</option> }
                     </select></div>
+                <div class="field"><label for="lib-priority">@Text.BackgroundPriority</label>
+                    <select id="lib-priority" @bind="_priority" aria-describedby="lib-priority-hint" data-testid="background-priority">
+                        @foreach (var v in new[] { 1, 0, -1 }) { <option value="@v">@Text.BackgroundPriorityName(v)</option> }
+                    </select>
+                    <span id="lib-priority-hint" class="hint">@Text.BackgroundPriorityHint</span></div>
             </div>
             @if (_browse == BrowseRoot)
             {
@@ -152,6 +157,7 @@
     private int _diskReads;
     private int _scanWorkers;
     private int _readKb;
+    private int _priority;
     private readonly HashSet<string> _languages = new(StringComparer.Ordinal);
 
     private void ToggleLanguage(string code, bool on)
@@ -202,7 +208,7 @@
         ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
         ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, Writable = _writable,
         ConvertToCbz = _convert, WritePath = string.IsNullOrWhiteSpace(_writePath) ? null : _writePath.Trim(), ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
-        ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb, NamingLanguages = Languages(),
+        ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb, BackgroundPriority = _priority, NamingLanguages = Languages(),
     };
 
     // the scan test of the new library (docs/scan-speed.md): measured on its folders before it exists, the recommendation fills the fields
@@ -364,6 +370,7 @@
         _diskReads = l.ScanDiskReads;
         _scanWorkers = l.ScanWorkers;
         _readKb = l.ScanReadKilobytes;
+        _priority = l.BackgroundPriority;
         _languages.Clear();
         _languages.UnionWith(l.NamingLanguages);
     }
@@ -422,7 +429,7 @@
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
                 ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, Writable = _writable, ConvertToCbz = _convert, WritePath = new Optional<string?>(writePath), ConvertTextBooks = _convertText,
                 IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb,
-                NamingLanguages = Languages(),
+                BackgroundPriority = _priority, NamingLanguages = Languages(),
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);
         }

@@ -128,6 +128,13 @@ public sealed record AdminLibraryDto
     /// server setting <c>ScanReadKilobytes</c> (itself 1,024).
     /// </summary>
     public int ScanReadKilobytes { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: the order of this library's background work (file hashing, conversions to CBZ, barcode and OCR searches,
+    /// repeated pages, panels) against that of other libraries: 1 (high) first, -1 (low) after every other library, 0 (the default)
+    /// normal. Scans still go before hashing, and reading or a requested conversion never waits for it.
+    /// </summary>
+    public int BackgroundPriority { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -205,6 +212,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ScanReadKilobytes"/> (default 0: the server setting)</summary>
     public int ScanReadKilobytes { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.BackgroundPriority"/> (default 0: normal)</summary>
+    public int BackgroundPriority { get; init; }
 }
 
 /// <summary>
@@ -289,4 +299,7 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ScanReadKilobytes"/></summary>
     public int? ScanReadKilobytes { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.BackgroundPriority"/></summary>
+    public int? BackgroundPriority { get; init; }
 }

@@ -50,6 +50,7 @@ public static class LibraryEndpoints
             ValidateName(creation.Name);
             ValidateSettle(creation.WatchSettleSeconds);
             ValidateScanSettings(creation.ScanDiskReads, creation.ScanWorkers, creation.ScanReadKilobytes);
+            ValidatePriority(creation.BackgroundPriority);
             var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted, creation.Writable);
             var writePath = string.IsNullOrWhiteSpace(creation.WritePath) ? null : await roots.ValidateWritePathAsync(creation.WritePath, root, null, context.RequestAborted);
             // absent convertToCbz: on when the server converts on scan and the CBZs have a place (checked below)
@@ -78,6 +79,7 @@ public static class LibraryEndpoints
                 ValidateSettle(settle);
             }
             ValidateScanSettings(update.ScanDiskReads, update.ScanWorkers, update.ScanReadKilobytes);
+            ValidatePriority(update.BackgroundPriority);
             if (update.NamingLanguages is { } languages)
             {
                 update = update with { NamingLanguages = ValidateLanguages(languages) };
@@ -283,6 +285,14 @@ public static class LibraryEndpoints
             throw ServiceException.BadRequest($"sampleSize must be {ScanTestService.MinSampleSize} to {ScanTestService.MaxSampleSize}");
         }
         return size;
+    }
+
+    private static void ValidatePriority(int? priority)
+    {
+        if (LibraryPriority.Validate(priority) is { } problem)
+        {
+            throw ServiceException.BadRequest(problem);
+        }
     }
 
     private static void ValidateScanSettings(int? diskReads, int? workers, int? readKilobytes)

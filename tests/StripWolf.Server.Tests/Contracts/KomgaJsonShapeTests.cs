@@ -248,8 +248,9 @@ public class KomgaJsonShapeTests
 
         var settings = ToJson(new AdminLibraryDto { Id = "L" }, AdminJsonContext.Default.AdminLibraryDto);
         Assert.Equal(["unavailable", "writable", "writePath", "convertTextBooks", "includeTextBooks", "convertSolidArchives", "watchForChanges",
-            "watchSettleSeconds", "namingLanguages", "lookupIsbnMetadata", "importOcrIsbn", "scanDiskReads", "scanWorkers", "scanReadKilobytes"],
-            Keys(settings)[^14..]);
+            "watchSettleSeconds", "namingLanguages", "lookupIsbnMetadata", "importOcrIsbn", "scanDiskReads", "scanWorkers", "scanReadKilobytes",
+            "backgroundPriority"],
+            Keys(settings)[^15..]);
         Assert.Equal(Keys(library)[..^1], Keys(settings)[..(Keys(library).Length - 1)]);
         Assert.True(settings["watchForChanges"]!.GetValue<bool>());
         Assert.Equal(60, settings["watchSettleSeconds"]!.GetValue<int>());

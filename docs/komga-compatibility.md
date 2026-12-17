@@ -102,7 +102,7 @@ What the Komga API leaves out and the StripWolf API has (fields after Komga's, s
 and series, `media.contentKind` and `media.solid`, `metadata.comicInfo` and `metadata.isbnSource`, the page fields `type`,
 `doublePage` and `bookmark`, the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
 `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`, `scanDiskReads`,
-`scanWorkers` and `scanReadKilobytes`, the
+`scanWorkers`, `scanReadKilobytes` and `backgroundPriority`, the
 API key's `lastUsedDate`, the StripWolf roles and search conditions, `logout-everywhere`, and the event `StripWolfScanProgress`.
 
 ## Library options
@@ -132,7 +132,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `convertToCbz` | implemented, StripWolf meaning | see "Deliberate deviations"; default `false` as in Komga (the StripWolf API defaults it to on when the library has a write folder) |
 The StripWolf library options (`writable`, `writePath`, `convertTextBooks`, `includeTextBooks`, `convertSolidArchives`,
 `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`, `scanDiskReads`, `scanWorkers`,
-`scanReadKilobytes`) are not part of the Komga
+`scanReadKilobytes`, `backgroundPriority`) are not part of the Komga
 `LibraryDto`; they are set and read through the admin API, `/api/stripwolf/v1/admin/libraries` (`docs/stripwolf-api.md`). A library created through
 the Komga API gets their defaults (`watchForChanges` on with 60 s, `convertSolidArchives` on, the others off or empty), and a
 Komga `PATCH` keeps their stored values.
