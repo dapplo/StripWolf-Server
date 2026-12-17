@@ -364,7 +364,7 @@ answer (books with the same ISBN ask once), and tries again later when a catalog
 also press **"Fill in by ISBN"** to do it at once. Details: [isbn-lookup.md](isbn-lookup.md).
 
 **US comics by their UPC.** Single issues of US comics usually carry a UPC with a 5-digit add-on instead of an ISBN. With the same
-library option and a free [Metron](https://metron.cloud) account (`MetronUsername`, `MetronPassword`, also on the Settings page),
+library option and a free [Metron](https://metron.cloud) account (an API token in `MetronApiToken`, also on the Settings page),
 books without an ISBN whose barcode (or ComicInfo `GTIN`) is such a UPC are looked up in Metron the same way: what is empty is
 filled in, the book page names Metron as the source, and books with the same UPC ask once. Metron allows 20 requests a minute, so
 the server asks at most about every 3 seconds (some 1,700 comics a day). Without an account Metron is never asked. Details:
@@ -824,7 +824,7 @@ Settings page (docs/access-log.md).
 
 The admin page **Settings** changes server-wide settings without touching the container: how many books a scan analyzes and reads
 at once, converting PDFs and EPUBs after a scan, free space to keep, cache sizes, upload limits, how long a sign-in lasts, the public
-address and name apps see, when memory is given back, the ISBN catalogues (with the Google Books API key and the Metron account) and OCR. Every setting shows
+address and name apps see, when memory is given back, the ISBN catalogues (with the Google Books API key and the Metron API token) and OCR. Every setting shows
 where its value comes from (built-in default, the container, or saved here), the container's value next to a saved one, and a button
 to go back to the container's value. Most changes work at once; those that size something made at start-up (worker pools, caches)
 say "after a restart" and the page reminds you while one waits. The API key is never shown again once saved. Security and start-up

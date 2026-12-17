@@ -56,11 +56,15 @@ public class MetronLookupServerTests
         CoreTestFiles.WriteZip(path, [("01.jpg", CoreTestFiles.Jpeg(200, 300)), ("02.jpg", CoreTestFiles.Jpeg(200, 300)), ("ComicInfo.xml", Encoding.UTF8.GetBytes(info))]);
     }
 
-    private static TestServer Server(FakeMetron fake, bool account)
+    private static TestServer Server(FakeMetron fake, bool account, bool token = true, bool password = false)
     {
         var server = new TestServer();
         server.Settings["StripWolf:IsbnLookup:RequestIntervalMilliseconds"] = "0";
-        if (account)
+        if (account && token)
+        {
+            server.Settings["StripWolf:IsbnLookup:MetronApiToken"] = "metron-token";
+        }
+        if (account && password)
         {
             server.Settings["StripWolf:IsbnLookup:MetronUsername"] = "robin";
             server.Settings["StripWolf:IsbnLookup:MetronPassword"] = "secret";
@@ -94,7 +98,8 @@ public class MetronLookupServerTests
     public async Task Comics_without_an_isbn_are_filled_by_their_upc()
     {
         var fake = new FakeMetron();
-        using var server = Server(fake, account: true);
+        // a token wins over user name and password
+        using var server = Server(fake, account: true, token: true, password: true);
         using var admin = await StartAsync(server);
 
         var books = await BooksAsync(admin);
@@ -110,12 +115,12 @@ public class MetronLookupServerTests
         // not in Metron: unchanged
         Assert.Equal("Moon Knight 002", books["Moon Knight 002"]["metadata"]!["title"]!.GetValue<string>());
 
-        // every request signed in with the account, over HTTPS, to metron.cloud only
+        // every request signed in with the API token (a Bearer header), over HTTPS, to metron.cloud only
         Assert.All(fake.Requests, r =>
         {
             Assert.Equal("metron.cloud", r.RequestUri!.Host);
-            Assert.Equal("Basic", r.Headers.Authorization!.Scheme);
-            Assert.Equal("robin:secret", Encoding.UTF8.GetString(Convert.FromBase64String(r.Headers.Authorization.Parameter!)));
+            Assert.Equal("Bearer", r.Headers.Authorization!.Scheme);
+            Assert.Equal("metron-token", r.Headers.Authorization.Parameter);
         });
         // each code asked once by its UPC; the unknown one also by the issue's prefix
         Assert.Equal(1, fake.Requests.Count(r => r.RequestUri!.Query == "?upc=75960609558200111"));
@@ -180,5 +185,23 @@ public class MetronLookupServerTests
         var lookup = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Moon Knight 002"]["id"]!.GetValue<string>()}/isbn-lookup", Ct));
         Assert.Equal("FAILED", lookup["result"]!.GetValue<string>());
         Assert.Equal("METRON", lookup["unavailable"]![0]!["source"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Without_a_token_the_user_name_and_password_sign_in()
+    {
+        var fake = new FakeMetron();
+        using var server = Server(fake, account: true, token: false, password: true);
+        using var admin = await StartAsync(server);
+
+        var metronRequests = fake.Requests.Where(r => r.RequestUri!.Host == "metron.cloud").ToList();
+        Assert.NotEmpty(metronRequests);
+        Assert.All(metronRequests, r =>
+        {
+            Assert.Equal("Basic", r.Headers.Authorization!.Scheme);
+            Assert.Equal(Convert.ToBase64String(Encoding.UTF8.GetBytes("robin:secret")), r.Headers.Authorization.Parameter);
+        });
+        var books = await BooksAsync(admin);
+        Assert.Equal("The Midnight Mission; Bonus Story", books["Moon Knight 001"]["metadata"]!["title"]!.GetValue<string>());
     }
 }

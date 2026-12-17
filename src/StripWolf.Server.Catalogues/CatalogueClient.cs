@@ -193,7 +193,10 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
 
     /// <summary>Whether a Metron account (user name and password) is configured</summary>
     public static bool HasMetronAccount(IsbnLookupSettings settings) =>
-        !string.IsNullOrWhiteSpace(settings.MetronUsername) && !string.IsNullOrEmpty(settings.MetronPassword);
+        HasMetronToken(settings) || (!string.IsNullOrWhiteSpace(settings.MetronUsername) && !string.IsNullOrEmpty(settings.MetronPassword));
+
+    /// <summary>Whether Metron is signed in to with an API token (preferred over user name and password)</summary>
+    public static bool HasMetronToken(IsbnLookupSettings settings) => !string.IsNullOrWhiteSpace(settings.MetronApiToken);
 
     /// <summary>Metron allows 20 requests a minute per account (docs/isbn-lookup.md, "UPC lookup")</summary>
     public static readonly TimeSpan MetronInterval = TimeSpan.FromMilliseconds(3100);
@@ -324,9 +327,11 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
     }
 
     /// <summary>Why Metron is blocked when it refused the account (401, 403)</summary>
-    public const string MetronSignInRefused = "sign-in refused: check the Metron user name and password";
+    public const string MetronSignInRefused = "sign-in refused: check the Metron API token";
 
-    private string MetronAccount() => (_settings.MetronUsername?.Trim() ?? "") + "\n" + _settings.MetronPassword;
+    private string MetronAccount() => HasMetronToken(_settings)
+        ? "token\n" + _settings.MetronApiToken!.Trim()
+        : (_settings.MetronUsername?.Trim() ?? "") + "\n" + _settings.MetronPassword;
 
     /// <summary>
     /// Asks Metron about an issue UPC (or an ISBN): the issue list by the exact code (<c>upc</c>, or <c>isbn</c>); for a UPC that it
@@ -377,9 +382,12 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             }));
             if (source == LookupSources.Metron)
             {
-                // HTTP Basic authentication, as Metron asks; only to metron.cloud over HTTPS (redirects stay on the host)
-                request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
-                    Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(_settings.MetronUsername!.Trim() + ":" + _settings.MetronPassword)));
+                // an API token as a Bearer header (what Metron's own client sends), else the older HTTP Basic authentication;
+                // only to metron.cloud over HTTPS (redirects stay on the host)
+                request.Headers.Authorization = HasMetronToken(_settings)
+                    ? new AuthenticationHeaderValue("Bearer", _settings.MetronApiToken!.Trim())
+                    : new AuthenticationHeaderValue("Basic",
+                        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(_settings.MetronUsername!.Trim() + ":" + _settings.MetronPassword)));
             }
             using var response = await SendFollowingRedirectsAsync(request, timeout.Token);
             if (response is null)
