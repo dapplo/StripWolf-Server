@@ -1992,4 +1992,9 @@
   <data name="CatalogueFillEditionHint" xml:space="preserve"><value>This is an edition of the album, not necessarily your printing: only the barcode tells printings apart. A barcode or OCR read replaces this ISBN later.</value></data>
   <data name="CatalogueFillBack" xml:space="preserve"><value>Back to the list</value></data>
   <data name="CatalogueFillApply" xml:space="preserve"><value>Fill in</value></data>
+  <data name="BackgroundWorkConversions" xml:space="preserve"><value>Conversions to CBZ</value></data>
+  <data name="BackgroundWorkConversionsHint" xml:space="preserve"><value>They have their own queue and run beside the tasks above.</value></data>
+  <data name="BackgroundWorkConverting" xml:space="preserve"><value>converting 1</value></data>
+  <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} waiting</value></data>
+  <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>converting 1, {0} waiting</value></data>
 </root>

@@ -1415,6 +1415,11 @@ public static class Text
     public static string BackgroundWorkMore(int n) => F("BackgroundWorkMore", N(n));
     public static string BackgroundWorkServer => L("BackgroundWorkServer");
     public static string BackgroundWorkTitle(string tasks) => F("BackgroundWorkTitle", tasks);
+    public static string BackgroundWorkConversions => L("BackgroundWorkConversions");
+    public static string BackgroundWorkConversionsHint => L("BackgroundWorkConversionsHint");
+    public static string BackgroundWorkConverting => L("BackgroundWorkConverting");
+    public static string BackgroundWorkConversionsWaiting(int n) => F("BackgroundWorkConversionsWaiting", N(n));
+    public static string BackgroundWorkConvertingAndWaiting(int n) => F("BackgroundWorkConvertingAndWaiting", N(n));
 
     /// <summary>A background task's type (<c>TaskQueueStatus</c> names, <c>tasks</c> of the task progress)</summary>
     public static string TaskType(string type) => type switch

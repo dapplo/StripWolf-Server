@@ -89,4 +89,14 @@ public class ScanProgressViewTests
         Assert.Equal(("Database maintenance", "whole server"), BackgroundWorkView.Line(new BackgroundTaskDto("Maintenance", null, false), names));
         Assert.Equal("Other task", Text.TaskType("SomethingNew"));
     }
+
+    [Fact]
+    public void Conversions_show_beside_the_tasks_per_library()
+    {
+        static LibraryCountsDto Counts(int waiting, int running) => new("lib", waiting, running, 0, 0, 0, 0, 0, 0, 0, null);
+        Assert.Null(BackgroundWorkView.Conversions(Counts(0, 0)));
+        Assert.Equal("converting 1", BackgroundWorkView.Conversions(Counts(0, 1)));
+        Assert.Equal("12 waiting", BackgroundWorkView.Conversions(Counts(12, 0)));
+        Assert.Equal("converting 1, 1,200 waiting", BackgroundWorkView.Conversions(Counts(1200, 1)));
+    }
 }
