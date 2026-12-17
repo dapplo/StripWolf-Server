@@ -2,7 +2,8 @@
  * Parts of this file are ported from RapidOCR (https://github.com/RapidAI/RapidOCR), Copyright (c) 2021 RapidOCR Authors,
  * licensed under the Apache License, Version 2.0 (see THIRD-PARTY-NOTICES.md), by way of Greenshot's C# port
  * (https://github.com/greenshot/greenshot, Greenshot.Plugin.RapidOcr/Recognition, GPL-3.0).
- * Changed for StripWolf Server: greyscale pages, sideways lines read turned both ways instead of an orientation model, no word boxes, a limit on the detection size.
+ * Changed for StripWolf Server: greyscale pages, sideways lines read turned both ways instead of an orientation model, no word boxes, a limit on the detection size,
+ * long lines read in overlapping pieces and batches of limited width.
  */
 
 using System.Buffers;
@@ -23,7 +24,9 @@ namespace StripWolf.Server.Ocr;
 /// <para>
 /// Memory: the model inputs and outputs are ONNX Runtime values in native memory (read and written as spans), nothing large lands
 /// on the managed heap; the memory arena gives its working memory back at the end of each run. Loaded, both models take about
-/// 30 MB (detection int8, recognition "tiny") plus the working memory of the run in progress. Not thread-safe: one page at a time
+/// 30 MB (detection int8, recognition "tiny") plus the working memory of the run in progress, bounded whatever the page holds: the
+/// detection's by <see cref="MaxDetectionSide"/>, the recognition's by reading long boxes in pieces (<see cref="MaxLineRatio"/>) and
+/// batches of limited width (<see cref="MaxBatchWidth"/>). Not thread-safe: one page at a time
 /// per instance (the background service has one).
 /// </para>
 /// </summary>
@@ -40,7 +43,7 @@ public sealed class PageTextReader : ITextReader
 
     private const int LineHeight = 48;
     private const int MinLineWidth = 320;
-    private const int BatchSize = 6;
+    internal const int BatchSize = 6;
 
     private readonly InferenceSession _detector;
     private readonly InferenceSession _recognizer;
@@ -133,37 +136,124 @@ public sealed class PageTextReader : ITextReader
     /// </summary>
     internal const double SidewaysRatio = 1.5;
 
+    /// <summary>
+    /// The longest a line is read in one piece, in line heights (a line as the recognition model sees it is <see cref="LineHeight"/>
+    /// pixels high and this many times as wide, 1920 pixels). A longer box (a line of small print across a spread, a thin rule or
+    /// border on a cover taken for text, read sideways) is read in overlapping pieces: the working memory of the recognition grows
+    /// with the width it reads (about 11 MB per 1000 pixels of a line), and one box of 20 × 3000 pixels read turned would be a
+    /// line 7,200 pixels wide.
+    /// </summary>
+    internal const int MaxLineRatio = 64;
+
+    /// <summary>
+    /// How far the pieces of a long box overlap, in line heights: about 30 characters, more than an ISBN with its label or a UPC
+    /// with its add-on, so each of them is whole in at least one piece
+    /// </summary>
+    internal const int PieceOverlap = 16;
+
+    /// <summary>
+    /// The most pixels of width one batch of the recognition reads (its lines are padded to the widest): 6 lines of up to 1024
+    /// pixels, 3 of the longest pieces. Bounds the working memory of one recognition run to about 70 MB whatever the page holds
+    /// (6 sideways boxes of a cover were 6 lines of 7,200 pixels: about 500 MB)
+    /// </summary>
+    internal const int MaxBatchWidth = 8 * 1024;
+
+    /// <summary>
+    /// The box, or for a box longer than <see cref="MaxLineRatio"/> times its shorter side, overlapping pieces of it along its
+    /// longer side, in order
+    /// </summary>
+    internal static List<TextBox> Pieces(TextBox box)
+    {
+        var wide = box.Width >= box.Height;
+        int length = wide ? box.Width : box.Height, side = Math.Max(1, wide ? box.Height : box.Width);
+        var pieceLength = MaxLineRatio * side;
+        if (length <= pieceLength)
+        {
+            return [box];
+        }
+        var step = (MaxLineRatio - PieceOverlap) * side;
+        var start = wide ? box.Left : box.Top;
+        var end = start + length;
+        var pieces = new List<TextBox>();
+        for (var from = start; ; from += step)
+        {
+            // the last piece ends with the box
+            var last = from + pieceLength >= end;
+            if (last)
+            {
+                from = end - pieceLength;
+            }
+            pieces.Add(wide
+                ? box with { Left = from, Right = from + pieceLength }
+                : box with { Top = from, Bottom = from + pieceLength });
+            if (last)
+            {
+                return pieces;
+            }
+        }
+    }
+
+    /// <summary>
+    /// How the lines are batched, given the width each is read at, narrowest first: at most <see cref="BatchSize"/> lines, padded to
+    /// the widest, of at most <see cref="MaxBatchWidth"/> pixels together (a line wider than that alone); the count of each batch
+    /// </summary>
+    internal static List<int> Batches(ReadOnlySpan<int> widths)
+    {
+        var batches = new List<int>();
+        var count = 0;
+        for (var index = 0; index < widths.Length; index++)
+        {
+            // narrowest first: this line is the widest of its batch, and the others are padded to it
+            if (count > 0 && (count == BatchSize || (count + 1) * widths[index] > MaxBatchWidth))
+            {
+                batches.Add(count);
+                count = 0;
+            }
+            count++;
+        }
+        if (count > 0)
+        {
+            batches.Add(count);
+        }
+        return batches;
+    }
+
     /// <summary>The text of each box (lines whose text is too unlikely are left out)</summary>
     internal List<TextLine> Recognize(LuminanceImage page, List<TextBox> boxes, CancellationToken cancellationToken)
     {
-        var lines = new TextLine?[boxes.Count];
-        // what to read: every box upright, a high box also turned clockwise (1) and counter-clockwise (-1)
-        var jobs = new List<(int Box, int Turn)>(boxes.Count);
-        for (var index = 0; index < boxes.Count; index++)
+        // what to read: every box upright (a long one in pieces, each a line of its own), a high one also turned clockwise (1) and
+        // counter-clockwise (-1)
+        var pieces = new List<TextBox>(boxes.Count);
+        foreach (var box in boxes)
+        {
+            pieces.AddRange(Pieces(box));
+        }
+        var lines = new TextLine?[pieces.Count];
+        var jobs = new List<(int Piece, int Turn)>(pieces.Count);
+        for (var index = 0; index < pieces.Count; index++)
         {
             jobs.Add((index, 0));
-            if (boxes[index].Height >= SidewaysRatio * boxes[index].Width)
+            if (pieces[index].Height >= SidewaysRatio * pieces[index].Width)
             {
                 jobs.Add((index, 1));
                 jobs.Add((index, -1));
             }
         }
-        // the width and height of a box as read (turned: swapped)
-        double Ratio((int Box, int Turn) job) =>
-            job.Turn == 0 ? (double)boxes[job.Box].Width / boxes[job.Box].Height : (double)boxes[job.Box].Height / boxes[job.Box].Width;
-        Span<int> widths = stackalloc int[BatchSize];
+        // the width and height of a piece as read (turned: swapped)
+        double Ratio((int Piece, int Turn) job) =>
+            job.Turn == 0 ? (double)pieces[job.Piece].Width / pieces[job.Piece].Height : (double)pieces[job.Piece].Height / pieces[job.Piece].Width;
+        int ReadWidth((int Piece, int Turn) job) => Math.Max(MinLineWidth, (int)(LineHeight * Ratio(job)));
         // similar widths together: the batch is padded to the widest
         var order = jobs.OrderBy(Ratio).ToArray();
-        for (var start = 0; start < order.Length; start += BatchSize)
+        var readWidths = Array.ConvertAll(order, ReadWidth);
+        Span<int> widths = stackalloc int[BatchSize];
+        var start = 0;
+        foreach (var count in Batches(readWidths))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var batch = order.AsSpan(start, Math.Min(BatchSize, order.Length - start));
-            var maxRatio = (double)MinLineWidth / LineHeight;
-            foreach (var job in batch)
-            {
-                maxRatio = Math.Max(maxRatio, Ratio(job));
-            }
-            var imageWidth = (int)(LineHeight * maxRatio);
+            var batch = order.AsSpan(start, count);
+            var imageWidth = readWidths[start + count - 1];
+            start += count;
             var plane = LineHeight * imageWidth;
             using var input = OrtValue.CreateAllocatedTensorValue(OrtAllocator.DefaultInstance, TensorElementType.Float, [batch.Length, 3, LineHeight, imageWidth]);
             var tensor = input.GetTensorMutableDataAsSpan<float>();
@@ -171,7 +261,7 @@ public sealed class PageTextReader : ITextReader
             tensor.Clear();
             for (var b = 0; b < batch.Length; b++)
             {
-                var box = boxes[batch[b].Box];
+                var box = pieces[batch[b].Piece];
                 widths[b] = Math.Min(imageWidth, (int)Math.Ceiling(LineHeight * Ratio(batch[b])));
                 if (batch[b].Turn == 0)
                 {
@@ -192,10 +282,10 @@ public sealed class PageTextReader : ITextReader
                 // the steps right of the line only see the padding
                 var used = Math.Min(steps, (int)Math.Ceiling((double)widths[b] * steps / imageWidth) + 1);
                 var (text, score) = Decode(values.Slice(b * steps * classes, used * classes), used, classes);
-                var index = batch[b].Box;
+                var index = batch[b].Piece;
                 if (!string.IsNullOrWhiteSpace(text) && score >= TextScore && (lines[index] is null || lines[index]!.Score < score))
                 {
-                    lines[index] = new TextLine(boxes[index], text.Trim(), score);
+                    lines[index] = new TextLine(pieces[index], text.Trim(), score);
                 }
             }
         }

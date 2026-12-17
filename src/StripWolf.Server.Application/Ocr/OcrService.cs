@@ -70,6 +70,13 @@ public sealed class OcrService(
     private byte[]? _pixels;
 
     /// <summary>
+    /// One page read by OCR at a time, whoever reads it: the library's search, and an import or an upload identifying a new file
+    /// (<see cref="FindIsbnAsync"/>) at the same time take turns per page, so their working memory (about 150 MB a page) does not
+    /// add up
+    /// </summary>
+    private readonly SemaphoreSlim _recognition = new(1, 1);
+
+    /// <summary>
     /// Searches the imprint pages of the library's books that need it, one book at a time. Returns early (and queues the task
     /// again) when other work is queued; the books done so far keep their result.
     /// </summary>
@@ -144,12 +151,16 @@ public sealed class OcrService(
                     }
                 }
                 progress.OcrBookDone(isbn, upc);
+                // ONNX Runtime and the decoder leave their freed working memory in the C heap; given back after each book, the
+                // process does not creep up over a run of thousands of books
+                NativeHeap.Trim();
             }
         }
         finally
         {
             reader.Dispose();
             _pixels = null;
+            NativeHeap.Trim();
             if (own)
             {
                 progress.End(cancellationToken.IsCancellationRequested ? ScanPhases.Cancelled : ScanPhases.Done);
@@ -319,13 +330,12 @@ public sealed class OcrService(
                 jpeg.Position = 0;
                 return await ReadTextAsync(reader, jpeg, cancellationToken, textOnly, zoom: zoom);
             }
-            return await background.Run(() =>
+            var textPage = await background.Run(() =>
             {
                 var grey = ImprintPages.FromPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel, Pixels(image.Width * image.Height));
-                return !textOnly || TextPage.IsText(ImprintPages.Reduce(grey, TextPage.MinLongEdge))
-                    ? Read(reader, ImprintPages.Reduce(grey, OcrLongEdge), zoom, cancellationToken)
-                    : null;
+                return !textOnly || TextPage.IsText(ImprintPages.Reduce(grey, TextPage.MinLongEdge)) ? ImprintPages.Reduce(grey, OcrLongEdge) : (LuminanceImage?)null;
             }, cancellationToken);
+            return textPage is { } text ? await RecognizeAsync(reader, text, zoom, cancellationToken) : null;
         }
         await using var bytes = await pages.ReadPageAsync(book, page, cancellationToken);
         return await ReadTextAsync(reader, bytes, cancellationToken, textOnly, zoom: zoom);
@@ -362,7 +372,21 @@ public sealed class OcrService(
                 image.Pixels.AsSpan(0, length).CopyTo(pixels);
                 return new LuminanceImage(pixels, image.Width, image.Height);
             }, cancellationToken, WorkPriority.Background);
-        return await background.Run(() => Read(reader, grey, zoom, cancellationToken), cancellationToken);
+        return await RecognizeAsync(reader, grey, zoom, cancellationToken);
+    }
+
+    /// <summary>The lines of a decoded page, read on a background thread, one page at a time (<see cref="_recognition"/>)</summary>
+    private async Task<List<TextLine>> RecognizeAsync(ITextReader reader, LuminanceImage page, bool zoom, CancellationToken cancellationToken)
+    {
+        await _recognition.WaitAsync(cancellationToken);
+        try
+        {
+            return await background.Run(() => Read(reader, page, zoom, cancellationToken), cancellationToken);
+        }
+        finally
+        {
+            _recognition.Release();
+        }
     }
 
     /// <summary>
@@ -438,6 +462,7 @@ public sealed class OcrService(
         finally
         {
             reader.Dispose();
+            NativeHeap.Trim();
         }
     }
 
