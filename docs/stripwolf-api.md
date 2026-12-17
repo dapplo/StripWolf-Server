@@ -1347,7 +1347,7 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
   "next": [{"bookId": "...", "name": "...", "libraryId": "...", "kind": "LIBRARY", "running": false, "pagesDone": 0, "pagesTotal": 120,
             "source": "SOLID_RAR"}],
   "failures": [{"bookId": "...", "name": "Broken", "libraryId": "...", "kind": "AHEAD_OF_TIME", "reason": "A page of the EPUB is missing",
-                "time": "2026-12-10T08:15:30Z", "source": "EPUB"}],
+                "time": "2026-12-10T08:15:30Z", "source": "EPUB", "overLimit": false, "raisedLimits": false}],
   "notPreConverted": 0,
   "cacheBytes": 363417, "cacheMaxBytes": 5368709120, "pinnedBytes": 363417, "pinnedMaxBytes": 4294967296,
   "targetProblems": [{"libraryId": "0SG4X9P7Q1AB2", "libraryName": "Documents",
@@ -1361,7 +1361,9 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
 `source` is what is converted: `PDF`, `EPUB`, `SOLID_RAR`, `SOLID_7Z` or `ACBF` (`""` when the book is gone).
 `waiting` counts every waiting job; `next` lists the first ten in the order they run (requested, reading, library, ahead of
 time), and `current` the running one. `failures` holds the latest 200 failures, newest first (in memory: a restart forgets them,
-and a failed book is tried again by the next scan after ten minutes). `notPreConverted` counts comic PDFs, EPUBs and solid archives that were not
+and a failed book is tried again by the next scan after ten minutes). `overLimit` is true when a PDF page was over a limit (image
+size, page objects, render time): an admin may try it anyway (`POST admin/conversions/{bookId}?raisedLimits=true`);
+`raisedLimits` is true when it failed although it was tried that way. `notPreConverted` counts comic PDFs, EPUBs and solid archives that were not
 converted ahead of time because the pinned share (`pinnedMaxBytes`) is full: raise `ConvertedCacheMaxBytes` or give the library a
 write folder. `targetProblems` lists the libraries with `convertToCbz` that have no writable place for their CBZs any
 more (see "Library conversions"), with the reason in words. Books, failures and libraries outside the admin's own access are left out
@@ -1386,6 +1388,11 @@ when its library stores CBZs (`convertToCbz` with a write folder), else into the
 Answers like `POST books/{id}/conversion`: **202** with the state (`Location`, `Retry-After`), **200** when the CBZ is ready, **409**
 for a book that cannot be converted (a text EPUB, an unreadable file), **404** for an unknown book or one outside the admin's
 access. Not counted against `ConversionQueueMax`.
+
+`?raisedLimits=true` ("Try anyway" for a failure with `overLimit`) converts the book once with raised PDF limits: images decoded in
+full may have 4 × `MaxImagePixels` (400 megapixels by default, up to about 2.4 GB while such a page renders), scans decoded in
+parts 16 × `MaxImagePixels`, and a page may take 4 × `PdfConversionRenderTimeoutSeconds`. Nothing else changes: later conversions
+of the book, readers and covers keep the normal limits.
 
 ### GET admin/conversions/history
 

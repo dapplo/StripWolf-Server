@@ -106,13 +106,14 @@ public sealed class PdfService : IPdfRenderer, IDisposable
     /// background, annotations drawn). The caller disposes the image.
     /// </summary>
     /// <exception cref="PdfRenderLimitException">Too many objects, a too large image, or the time limit was hit.</exception>
-    public async Task<PdfPageImage> GetPageImageAsync(string path, int pageIndex, int longEdge, PdfPriority priority, CancellationToken cancellationToken = default)
+    public async Task<PdfPageImage> GetPageImageAsync(string path, int pageIndex, int longEdge, PdfPriority priority, CancellationToken cancellationToken = default,
+        PdfLimits limits = PdfLimits.Normal)
     {
-        var image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: true, priority, token)).ConfigureAwait(false);
+        var image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: true, priority, limits, token)).ConfigureAwait(false);
         if (image.IsJpeg && !_images.IsPlainJpeg(image.Jpeg.Span))
         {
             image.Dispose();
-            image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: false, priority, token)).ConfigureAwait(false);
+            image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: false, priority, limits, token)).ConfigureAwait(false);
         }
         return image;
     }
@@ -122,9 +123,9 @@ public sealed class PdfService : IPdfRenderer, IDisposable
     /// through (false: rendered and encoded with <paramref name="jpegQuality"/>)
     /// </summary>
     public async Task<bool> WritePageJpegAsync(string path, int pageIndex, int longEdge, int jpegQuality, PdfPriority priority, Stream destination,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, PdfLimits limits = PdfLimits.Normal)
     {
-        using var image = await GetPageImageAsync(path, pageIndex, longEdge, priority, cancellationToken).ConfigureAwait(false);
+        using var image = await GetPageImageAsync(path, pageIndex, longEdge, priority, cancellationToken, limits).ConfigureAwait(false);
         if (image.IsJpeg)
         {
             await destination.WriteAsync(image.Jpeg, cancellationToken).ConfigureAwait(false);
@@ -729,7 +730,8 @@ public sealed class PdfService : IPdfRenderer, IDisposable
 
     // ---------------------------------------------------------------- pages
 
-    private unsafe PdfPageImage GetPage(string path, int pageIndex, int longEdge, bool allowPassthrough, PdfPriority priority, CancellationToken cancellationToken)
+    private unsafe PdfPageImage GetPage(string path, int pageIndex, int longEdge, bool allowPassthrough, PdfPriority priority, PdfLimits limits,
+        CancellationToken cancellationToken)
     {
         var document = Open(path);
         var count = Native.GetPageCount(document);
@@ -746,7 +748,10 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         long loaded = 0;
         try
         {
-            var stats = new ObjectStats(_options.MaxPageObjects, _options.MaxImagePixels);
+            var raised = limits == PdfLimits.Raised;
+            var maxImagePixels = raised ? Math.Max(_options.RaisedImagePixels, _options.MaxImagePixels) : _options.MaxImagePixels;
+            var maxScanImagePixels = raised ? Math.Max(_options.RaisedScanImagePixels, _options.MaxScanImagePixels) : _options.MaxScanImagePixels;
+            var stats = new ObjectStats(_options.MaxPageObjects, maxImagePixels);
             Walk(page, IntPtr.Zero, 0, ref stats);
             loaded = Math.Min(stats.LargestImagePixels, _options.MaxImagePixels) / 4;
             if (stats.Exceeded)
@@ -759,11 +764,11 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             if (stats.LargestFullDecodePixels > 0)
             {
                 throw new PdfRenderLimitException(
-                    $"An image of the page has {stats.LargestFullDecodePixels} pixels and must be decoded in full, more than the limit of {_options.MaxImagePixels}");
+                    $"An image of the page has {stats.LargestFullDecodePixels} pixels and must be decoded in full, more than the limit of {maxImagePixels}");
             }
-            if (stats.LargestImagePixels > _options.MaxScanImagePixels)
+            if (stats.LargestImagePixels > maxScanImagePixels)
             {
-                throw new PdfRenderLimitException($"An image of the page has {stats.LargestImagePixels} pixels, more than the limit of {_options.MaxScanImagePixels}");
+                throw new PdfRenderLimitException($"An image of the page has {stats.LargestImagePixels} pixels, more than the limit of {maxScanImagePixels}");
             }
             // a passed-through JPEG over the pixel limit would be refused by every reader of the CBZ: render it at the long edge
             if (allowPassthrough && stats.LargestImagePixels <= _options.MaxImagePixels && PassthroughJpeg(page) is { } jpeg)
@@ -771,7 +776,9 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 loaded = jpeg.Jpeg.Length;
                 return jpeg;
             }
-            return Render(page, longEdge, priority == PdfPriority.Bulk ? _options.BulkRenderTimeout : _options.RenderTimeout, cancellationToken);
+            var timeout = raised ? (_options.RaisedRenderTimeout > _options.BulkRenderTimeout ? _options.RaisedRenderTimeout : _options.BulkRenderTimeout)
+                : priority == PdfPriority.Bulk ? _options.BulkRenderTimeout : _options.RenderTimeout;
+            return Render(page, longEdge, timeout, cancellationToken);
         }
         finally
         {

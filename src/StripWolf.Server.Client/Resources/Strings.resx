@@ -1946,4 +1946,7 @@
   <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>The older sign-in, used only while no API token is entered. Prefer the token.</value></data>
   <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Used with the user name only while no API token is entered. Sent only to metron.cloud (HTTPS).</value></data>
   <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, {0} of them with a UPC</value></data>
+  <data name="TryAnyway" xml:space="preserve"><value>Try anyway</value></data>
+  <data name="TryAnywayHint" xml:space="preserve"><value>Convert this book once with higher limits for its PDF pages (larger images, more time). A page may then need about 2 GB of memory while it is rendered.</value></data>
+  <data name="ConversionFailedWithRaisedLimits" xml:space="preserve"><value>It also failed with the higher limits.</value></data>
 </root>

@@ -31,13 +31,15 @@ public interface IPdfRenderer
     /// background, annotations drawn). The caller disposes the image.
     /// </summary>
     /// <exception cref="PdfRenderLimitException">Too many objects, a too large image, or the time limit was hit.</exception>
-    Task<PdfPageImage> GetPageImageAsync(string path, int pageIndex, int longEdge, PdfPriority priority, CancellationToken cancellationToken = default);
+    Task<PdfPageImage> GetPageImageAsync(string path, int pageIndex, int longEdge, PdfPriority priority, CancellationToken cancellationToken = default,
+        PdfLimits limits = PdfLimits.Normal);
 
     /// <summary>
     /// <see cref="GetPageImageAsync"/> written as a JPEG to <paramref name="destination"/>; true when the page's own JPEG was passed
     /// through (false: rendered and encoded with <paramref name="jpegQuality"/>)
     /// </summary>
-    Task<bool> WritePageJpegAsync(string path, int pageIndex, int longEdge, int jpegQuality, PdfPriority priority, Stream destination, CancellationToken cancellationToken = default);
+    Task<bool> WritePageJpegAsync(string path, int pageIndex, int longEdge, int jpegQuality, PdfPriority priority, Stream destination, CancellationToken cancellationToken = default,
+        PdfLimits limits = PdfLimits.Normal);
 
     /// <summary>
     /// Closes the open documents of <paramref name="path"/> (every version of the file), so it can be deleted, moved or replaced:

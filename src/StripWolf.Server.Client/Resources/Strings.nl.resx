@@ -1946,4 +1946,7 @@
   <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>De oudere manier van aanmelden, alleen gebruikt zolang er geen API-token is ingevuld. Gebruik liever het token.</value></data>
   <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Wordt met de gebruikersnaam alleen gebruikt zolang er geen API-token is ingevuld. Wordt alleen naar metron.cloud gestuurd (HTTPS).</value></data>
   <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, waarvan {0} met een UPC</value></data>
+  <data name="TryAnyway" xml:space="preserve"><value>Toch proberen</value></data>
+  <data name="TryAnywayHint" xml:space="preserve"><value>Dit boek één keer omzetten met hogere grenzen voor de PDF-pagina's (grotere afbeeldingen, meer tijd). Een pagina kan dan tijdens het renderen ongeveer 2 GB geheugen nodig hebben.</value></data>
+  <data name="ConversionFailedWithRaisedLimits" xml:space="preserve"><value>Ook met de hogere grenzen mislukt.</value></data>
 </root>
