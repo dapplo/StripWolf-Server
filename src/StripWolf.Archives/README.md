@@ -20,6 +20,8 @@ archive.ReadEntries(e => wanted(e), (e, s) => ...);   // many entries in one pas
   (`FailedEntryStream`); a RAR cut off at the end keeps its complete entries and says why in `IComicArchive.Incomplete`; RAR 2.x
   archives with a comment in the main header open (SharpCompress checks that header's CRC differently from unrar);
   decompressor crashes inside SharpCompress become `ArchiveException`s with the reason.
+- `ArchiveQuality.Measure` measures an archive for `CopyQuality` (Dapplo.StripWolf.Formats): the page images by name, their sizes
+  from the image headers (only the start of each page is read, nothing is decoded), in one pass.
 - `CbzPanelWriter.Write` writes panels (and page types into an existing ComicInfo.xml) into a copy of a CBZ: the ACBF document a
   reader uses gets the new frames of the given pages and keeps everything else, a CBZ without one gets `book.acbf`; every other
   entry is copied unchanged. The server's "Save panels into the file" and the app's saved panel fixes use it.

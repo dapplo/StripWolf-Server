@@ -1,3 +1,4 @@
+using StripWolf.Formats.Quality;
 using StripWolf.Server.Contracts.StripWolf;
 
 namespace StripWolf.Server.StripWolfApi;

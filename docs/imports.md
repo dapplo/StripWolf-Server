@@ -63,7 +63,7 @@ Everything else waits, with a proposal where there is one: `NO_SERIES`, `SEVERAL
 ## Better copies
 
 A file whose book the library has already, but in another file (`SAME_ISBN`, `SAME_NUMBER`), is compared with the library's copy
-(`ImportQuality`, pure, in the domain; `quality` on the item). The file is measured as it would be placed (the CBZ when it is
+(`ImportQuality` in the domain, with the rules of `CopyQuality` from the Formats package, which the app uses too; `quality` on the item). The file is measured as it would be placed (the CBZ when it is
 converted); its page sizes are read from the image headers for this only, nothing is decoded. The library's copy is measured from
 its analysis (`media_page`); when that copy was replaced already, its live replacement is the copy.
 

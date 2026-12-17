@@ -1,3 +1,5 @@
+using StripWolf.Archives;
+using StripWolf.Formats.Quality;
 using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Tests.Core;
@@ -68,5 +70,27 @@ public sealed class ImportQualityTests
     {
         Assert.Equal(ImportQualityReasons.Pdf, ImportQuality.Compare(Book(40, 3000, 4000), Book(40, 800, 1200), pdf: true).Reason);
         Assert.Equal(ImportQualityVerdicts.Unknown, ImportQuality.Compare(Book(40, 3000, 4000), null, pdf: false).Verdict);
+    }
+
+    [Fact]
+    public void An_archive_is_measured_from_its_page_headers_and_compared_with_the_package_rules()
+    {
+        using var temp = new TempFolder();
+        CoreTestFiles.WriteZip(temp.File("small.cbz"), [("1.jpg", CoreTestFiles.Jpeg(300, 450)), ("2.jpg", CoreTestFiles.Jpeg(300, 450)),
+            ("3.jpg", CoreTestFiles.Jpeg(300, 450)), ("ComicInfo.xml", "<ComicInfo/>"u8.ToArray()), ("__MACOSX/._1.jpg", [1, 2, 3])]);
+        CoreTestFiles.WriteZip(temp.File("large.cbz"), [("1.jpg", CoreTestFiles.Jpeg(600, 900)), ("2.jpg", CoreTestFiles.Jpeg(600, 900)),
+            ("3.jpg", CoreTestFiles.Jpeg(600, 900))]);
+
+        var small = ArchiveQuality.Measure(temp.File("small.cbz"), cancellationToken: TestContext.Current.CancellationToken);
+        var large = ArchiveQuality.Measure(temp.File("large.cbz"), cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal((3, 300, 450, "image/jpeg"), (small.Pages, small.Width, small.Height, small.MediaType));
+        Assert.Equal(new FileInfo(temp.File("small.cbz")).Length, small.FileSize);
+        var result = CopyQuality.Compare(large, small, pdf: false);
+        Assert.Equal((CopyQualityVerdicts.Better, CopyQualityReasons.HigherResolution), (result.Verdict, result.Reason));
+        // the server's import rules are the package's
+        Assert.Equal(result.Verdict, ImportQuality.Compare(large, small, pdf: false).Verdict);
+        File.WriteAllBytes(temp.File("book.pdf"), "%PDF-1.7\n%%EOF\n"u8.ToArray());
+        Assert.Throws<NotSupportedException>(() => ArchiveQuality.Measure(temp.File("book.pdf"), cancellationToken: TestContext.Current.CancellationToken));
     }
 }
