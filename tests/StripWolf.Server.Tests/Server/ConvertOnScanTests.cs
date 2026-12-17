@@ -143,6 +143,41 @@ public class ConvertOnScanTests
     }
 
     [Fact]
+    public async Task A_pdf_over_the_image_limit_fails_and_converts_when_an_admin_tries_it_anyway()
+    {
+        using var server = Server();
+        // scaled down: a page image of 60 000 pixels that must be decoded in full, against a limit of 20 000 (raised: 80 000)
+        server.Settings["StripWolf:MaxImagePixels"] = "20000";
+        Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Scans"));
+        File.WriteAllBytes(Path.Combine(server.LibraryPath, "Scans", "Scans 1.pdf"), TestPdf.RawGrayImage(200, 300));
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var libraryId = (await LibraryAsync(admin, new { name = "Docs", root = server.LibraryPath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        var book = (await BookIdsAsync(admin, libraryId))["Scans 1"];
+        (await admin.PostAsync($"/api/stripwolf/v1/books/{book}/conversion", null, Ct)).Dispose();
+        await DocumentTests.SettleAsync(server);
+
+        var failure = (await OverviewAsync(admin))["failures"]!.AsArray().Single()!;
+        Assert.Equal(book, failure["bookId"]!.GetValue<string>());
+        Assert.Contains("limit of 20000", failure["reason"]!.GetValue<string>());
+        Assert.True(failure["overLimit"]!.GetValue<bool>());
+        Assert.False(failure["raisedLimits"]!.GetValue<bool>());
+
+        // a plain retry fails the same way; "try anyway" converts it
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/conversions/{book}", null, Ct)).Dispose();
+        await DocumentTests.SettleAsync(server);
+        Assert.Single((await OverviewAsync(admin))["failures"]!.AsArray());
+        using (var tryAnyway = await admin.PostAsync($"/api/stripwolf/v1/admin/conversions/{book}?raisedLimits=true", null, Ct))
+        {
+            Assert.True(tryAnyway.IsSuccessStatusCode, tryAnyway.StatusCode.ToString());
+        }
+        await DocumentTests.SettleAsync(server);
+        Assert.Empty((await OverviewAsync(admin))["failures"]!.AsArray());
+        var status = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{book}/conversion", Ct));
+        Assert.Equal("ready", status["state"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task New_libraries_convert_into_their_write_folder_by_default_and_the_books_stay_the_same()
     {
         using var server = Server();

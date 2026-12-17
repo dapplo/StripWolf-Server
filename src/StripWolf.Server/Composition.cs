@@ -110,6 +110,10 @@ public static class Composition
             MaxScanImagePixels = Math.Max(1, options.MaxImagePixels) * 8,
             RenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfRenderTimeoutSeconds, 1, 600)),
             BulkRenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfConversionRenderTimeoutSeconds, 1, 3600)),
+            // "Try anyway" of an admin for one book: four times the images decoded in full, twice the scans, four times the time
+            RaisedImagePixels = Math.Max(1, options.MaxImagePixels) * 4,
+            RaisedScanImagePixels = Math.Max(1, options.MaxImagePixels) * 16,
+            RaisedRenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfConversionRenderTimeoutSeconds, 1, 3600) * 4),
         }, provider.GetRequiredService<IImageProcessor>()));
         // The adapters behind the other ports of the use cases
         services.AddSingleton<IComicFiles, ComicFiles>();

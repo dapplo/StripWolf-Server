@@ -1971,4 +1971,7 @@
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogue lookup</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Database maintenance</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Other task</value></data>
+  <data name="TryAnyway" xml:space="preserve"><value>Try anyway</value></data>
+  <data name="TryAnywayHint" xml:space="preserve"><value>Convert this book once with higher limits for its PDF pages (larger images, more time). A page may then need about 2 GB of memory while it is rendered.</value></data>
+  <data name="ConversionFailedWithRaisedLimits" xml:space="preserve"><value>It also failed with the higher limits.</value></data>
 </root>

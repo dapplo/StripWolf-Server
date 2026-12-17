@@ -805,10 +805,13 @@ public sealed class ApiClient(HttpClient http)
         await EnsureSuccessAsync(response, ct);
     }
 
-    /// <summary>"Convert now" / "Retry" (admins): puts the book at the front of the conversion queue</summary>
-    public async Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> ConvertNowAsync(string bookId, CancellationToken ct = default)
+    /// <summary>
+    /// "Convert now" / "Retry" (admins): puts the book at the front of the conversion queue; "Try anyway" (<paramref name="raisedLimits"/>)
+    /// renders its PDF pages with raised limits this once
+    /// </summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> ConvertNowAsync(string bookId, CancellationToken ct = default, bool raisedLimits = false)
     {
-        using var response = await http.PostAsync($"api/stripwolf/v1/admin/conversions/{Esc(bookId)}", null, ct);
+        using var response = await http.PostAsync($"api/stripwolf/v1/admin/conversions/{Esc(bookId)}{(raisedLimits ? "?raisedLimits=true" : "")}", null, ct);
         await EnsureSuccessAsync(response, ct);
         return (await response.Content.ReadFromJsonAsync(Sw.ConversionStatusDto, ct))!;
     }

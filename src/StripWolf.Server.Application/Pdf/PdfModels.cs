@@ -28,6 +28,19 @@ public static class BookContentKinds
     };
 }
 
+/// <summary>Which limits a page is rendered with</summary>
+public enum PdfLimits
+{
+    /// <summary><see cref="PdfOptions.MaxImagePixels"/>, <see cref="PdfOptions.MaxScanImagePixels"/> and the time limit of the priority</summary>
+    Normal = 0,
+
+    /// <summary>
+    /// An admin asked to try anyway (a conversion that failed on a limit): <see cref="PdfOptions.RaisedImagePixels"/>,
+    /// <see cref="PdfOptions.RaisedScanImagePixels"/>, <see cref="PdfOptions.RaisedRenderTimeout"/>
+    /// </summary>
+    Raised = 1,
+}
+
 /// <summary>Which work the single PDFium thread does first: the page a reader waits for, then analysis, then bulk conversion</summary>
 public enum PdfPriority
 {
@@ -59,6 +72,18 @@ public sealed class PdfOptions
 
     /// <summary>A render taking longer is aborted (checked between PDFium's progressive steps)</summary>
     public TimeSpan RenderTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// <see cref="MaxImagePixels"/> when an admin asked to try a page anyway (<see cref="PdfLimits.Raised"/>): a Flate image of 400
+    /// megapixels takes about 2.4 GB while it is rendered
+    /// </summary>
+    public long RaisedImagePixels { get; init; } = 400_000_000;
+
+    /// <summary><see cref="MaxScanImagePixels"/> with <see cref="PdfLimits.Raised"/></summary>
+    public long RaisedScanImagePixels { get; init; } = 1_600_000_000;
+
+    /// <summary>The time limit of renders with <see cref="PdfLimits.Raised"/></summary>
+    public TimeSpan RaisedRenderTimeout { get; init; } = TimeSpan.FromMinutes(8);
 
     /// <summary>The time limit of <see cref="PdfPriority.Bulk"/> renders (conversions, barcode and OCR work), which nobody waits for</summary>
     public TimeSpan BulkRenderTimeout { get; init; } = TimeSpan.FromSeconds(120);

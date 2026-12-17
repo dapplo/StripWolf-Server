@@ -1971,4 +1971,7 @@
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online-Katalogabfrage</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Datenbankwartung</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Andere Aufgabe</value></data>
+  <data name="TryAnyway" xml:space="preserve"><value>Trotzdem versuchen</value></data>
+  <data name="TryAnywayHint" xml:space="preserve"><value>Dieses Buch einmal mit höheren Grenzen für seine PDF-Seiten umwandeln (größere Bilder, mehr Zeit). Eine Seite kann dann beim Rendern etwa 2 GB Speicher brauchen.</value></data>
+  <data name="ConversionFailedWithRaisedLimits" xml:space="preserve"><value>Auch mit den höheren Grenzen fehlgeschlagen.</value></data>
 </root>

@@ -1971,4 +1971,7 @@
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogus raadplegen</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Databaseonderhoud</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Andere taak</value></data>
+  <data name="TryAnyway" xml:space="preserve"><value>Toch proberen</value></data>
+  <data name="TryAnywayHint" xml:space="preserve"><value>Dit boek één keer omzetten met hogere grenzen voor de PDF-pagina's (grotere afbeeldingen, meer tijd). Een pagina kan dan tijdens het renderen ongeveer 2 GB geheugen nodig hebben.</value></data>
+  <data name="ConversionFailedWithRaisedLimits" xml:space="preserve"><value>Ook met de hogere grenzen mislukt.</value></data>
 </root>

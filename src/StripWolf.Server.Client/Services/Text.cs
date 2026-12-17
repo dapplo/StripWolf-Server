@@ -1063,6 +1063,9 @@ public static class Text
     public static string ConversionNoFailures => L("ConversionNoFailures");
     public static string UnknownBook => L("UnknownBook");
     public static string ConversionQueuedToast(string name) => F("ConversionQueuedToast_1", name);
+    public static string TryAnyway => L("TryAnyway");
+    public static string TryAnywayHint => L("TryAnywayHint");
+    public static string ConversionFailedWithRaisedLimits => L("ConversionFailedWithRaisedLimits");
     public static string ConversionSource(string source) => source switch
     {
         "SOLID_RAR" => L("ConversionSource_SOLID_RAR"),

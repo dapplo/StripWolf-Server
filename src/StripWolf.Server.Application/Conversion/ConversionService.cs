@@ -143,6 +143,9 @@ public sealed class ConversionService(
         public ConversionPriority Priority = priority;
         public long Sequence = sequence;
         public bool Running;
+
+        /// <summary>An admin asked to try anyway: PDF pages are rendered with <see cref="PdfLimits.Raised"/></summary>
+        public bool RaisedLimits;
         public int PagesDone;
         public int PagesTotal;
 
@@ -318,7 +321,7 @@ public sealed class ConversionService(
     /// <exception cref="ServiceException">503 when too many conversions are waiting.</exception>
     public ConversionStatus Request(BookFileInfo info, ConversionPriority priority) => Request(info, priority, ConversionKinds.OnDemand);
 
-    private ConversionStatus Request(BookFileInfo info, ConversionPriority priority, string kind)
+    private ConversionStatus Request(BookFileInfo info, ConversionPriority priority, string kind, bool raisedLimits = false)
     {
         if (!CanConvert(info) || pdfPages.ConvertedFile(info) is not null)
         {
@@ -333,6 +336,7 @@ public sealed class ConversionService(
                 {
                     existing.Priority = priority;
                 }
+                existing.RaisedLimits |= raisedLimits;
             }
             else
             {
@@ -345,7 +349,7 @@ public sealed class ConversionService(
                 {
                     throw new ServiceException(ServiceError.ServiceUnavailable, "Too many conversions are waiting, try again later");
                 }
-                Add(new Job(key, info.Id, info.LibraryId, kind, priority, _sequence++));
+                Add(new Job(key, info.Id, info.LibraryId, kind, priority, _sequence++) { RaisedLimits = raisedLimits });
             }
         }
         return GetStatus(info);
@@ -356,7 +360,13 @@ public sealed class ConversionService(
     /// when its library converts to CBZ, else into the cache (pinned when it fits the ahead-of-time share). Null when the book is
     /// unknown.
     /// </summary>
-    public async Task<ConversionStatus?> ConvertNowAsync(string bookId, CancellationToken cancellationToken)
+    public Task<ConversionStatus?> ConvertNowAsync(string bookId, CancellationToken cancellationToken) => ConvertNowAsync(bookId, false, cancellationToken);
+
+    /// <summary>
+    /// <see cref="ConvertNowAsync(string, CancellationToken)"/>; with <paramref name="raisedLimits"/> ("Try anyway" of a conversion that
+    /// failed on a PDF limit) the book's PDF pages are rendered with <see cref="PdfLimits.Raised"/> this once
+    /// </summary>
+    public async Task<ConversionStatus?> ConvertNowAsync(string bookId, bool raisedLimits, CancellationToken cancellationToken)
     {
         var info = await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken);
         if (info is null || info.Deleted)
@@ -382,15 +392,16 @@ public sealed class ConversionService(
                 if (_jobs.TryGetValue(key, out var existing))
                 {
                     existing.Priority = ConversionPriority.Requested;
+                    existing.RaisedLimits |= raisedLimits;
                 }
                 else
                 {
-                    Add(new Job(key, bookId, info.LibraryId, ConversionKinds.Library, ConversionPriority.Requested, _sequence++));
+                    Add(new Job(key, bookId, info.LibraryId, ConversionKinds.Library, ConversionPriority.Requested, _sequence++) { RaisedLimits = raisedLimits });
                 }
             }
             return GetStatus(info);
         }
-        return Request(info, ConversionPriority.Requested, options.ConvertOnScan ? ConversionKinds.AheadOfTime : ConversionKinds.OnDemand);
+        return Request(info, ConversionPriority.Requested, options.ConvertOnScan ? ConversionKinds.AheadOfTime : ConversionKinds.OnDemand, raisedLimits);
     }
 
     /// <summary>
@@ -963,7 +974,8 @@ public sealed class ConversionService(
                 lock (_lock)
                 {
                     _failures[job.Key] = (DateTime.UtcNow, reason);
-                    _failureLog[job.BookId] = new ConversionFailure(job.BookId, name, job.LibraryId, job.Kind, reason, DateTime.UtcNow, source);
+                    _failureLog[job.BookId] = new ConversionFailure(job.BookId, name, job.LibraryId, job.Kind, reason, DateTime.UtcNow, source,
+                        OverLimit: exception is PdfRenderLimitException, RaisedLimits: job.RaisedLimits);
                     PruneFailures();
                 }
             }
@@ -1455,7 +1467,7 @@ public sealed class ConversionService(
                     {
                         // encoded straight into the entry: no page is held in memory
                         await using var entry = await zip.CreateEntry(PdfPages.PdfEntryName(page.Number), CompressionLevel.NoCompression).OpenAsync(cancellationToken);
-                        await pdfPages.WriteForConversionAsync(book, page.Number, entry, cancellationToken);
+                        await pdfPages.WriteForConversionAsync(book, page.Number, entry, cancellationToken, job.RaisedLimits ? PdfLimits.Raised : PdfLimits.Normal);
                     }
                     else
                     {
