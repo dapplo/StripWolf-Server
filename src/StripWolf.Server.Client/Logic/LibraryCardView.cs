@@ -1,4 +1,5 @@
 using System.Globalization;
+using StripWolf.Server.Client.Services;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
 using static StripWolf.Server.Client.Services.Localized;
@@ -171,7 +172,7 @@ public static class LibraryCardView
 
     /// <summary>The last complete scan from the database (when no scan of this server run is known): local time and how long ago</summary>
     public static string LastScan(DateTime? when, DateTime now) => when is { } date
-        ? date.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " (" + Ago(date, now) + ")"
+        ? Text.DateAndTime(date) + " (" + Ago(date, now) + ")"
         : L("LibraryCard_LastScan_1");
 
     /// <summary>The caller's reading of the library's books, or null for an empty library</summary>

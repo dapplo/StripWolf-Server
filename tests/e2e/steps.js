@@ -1166,7 +1166,8 @@ step('account', async (state) => {
 
 step('ui-language', async (state) => {
   // a browser that prefers German gets the German UI (Blazor's applicationCulture from js/language.js), numbers included
-  const page = await newPage(state.browser, 'german', { width: 1280, height: 800 }, { locale: 'de-DE' });
+  // in Berlin, whatever the time zone of the machine that runs the server
+  const page = await newPage(state.browser, 'german', { width: 1280, height: 800 }, { locale: 'de-DE', timezoneId: 'Europe/Berlin' });
   await signIn(page, admin);
   await page.goto('/');
   assert.equal(await page.locator('html').getAttribute('lang'), 'de');
@@ -1174,6 +1175,13 @@ step('ui-language', async (state) => {
   assert.equal(await page.locator('#nav').getAttribute('aria-label'), 'Bibliotheken');
   await page.goto('/admin/libraries');
   await page.locator('#main h1', { hasText: 'Bibliotheken' }).waitFor();
+  // times are shown in the browser's time zone (js/time.js), not in UTC: the WebAssembly runtime itself only knows UTC
+  const ended = (await api(page, 'GET', '/api/stripwolf/v1/admin/tasks/progress')).json.scans.find((s) => s.libraryId === state.libraryId).endedAt;
+  const berlin = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .format(new Date(ended));
+  const endedTitle = page.locator('section.library-card', { has: page.getByRole('link', { name: 'Comics' }) }).getByTestId('scan-ended');
+  await endedTitle.waitFor();
+  assert.equal(await endedTitle.getAttribute('title'), berlin, `scan ended ${ended} UTC`);
   await shot(page, 'ui-language-de-libraries');
   // Account › Sprache: Dutch for this browser, kept across reloads; back to the browser's language
   await page.goto('/account');

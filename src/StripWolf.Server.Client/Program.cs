@@ -32,4 +32,6 @@ builder.Services.AddScoped<NavHistory>();
 
 // js/language.js started Blazor with the UI language as applicationCulture, which Blazor passes on as LANG
 LanguageChoice.UseLanguage(Environment.GetEnvironmentVariable("LANG"));
+// Dates and times are shown in the browser's time zone (the WebAssembly runtime itself only knows UTC)
+await LocalTime.LoadAsync(baseAddress);
 await builder.Build().RunAsync();
