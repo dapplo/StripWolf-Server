@@ -2,7 +2,7 @@
  * Parts of this file are ported from RapidOCR (https://github.com/RapidAI/RapidOCR), Copyright (c) 2021 RapidOCR Authors,
  * licensed under the Apache License, Version 2.0 (see THIRD-PARTY-NOTICES.md), by way of Greenshot's C# port
  * (https://github.com/greenshot/greenshot, Greenshot.Plugin.RapidOcr/Recognition, GPL-3.0).
- * Changed for StripWolf Server: greyscale pages, upright lines only, no word boxes, a limit on the detection size.
+ * Changed for StripWolf Server: greyscale pages, sideways lines read turned both ways instead of an orientation model, no word boxes, a limit on the detection size.
  */
 
 using System.Buffers;
@@ -17,7 +17,8 @@ namespace StripWolf.Server.Ocr;
 /// <summary>
 /// Reads the text of a greyscale page with the PP-OCR models of RapidOCR on ONNX Runtime (docs/ocr.md): the detection model finds
 /// the lines, each line is cut out of the page and read by the recognition model (CTC). No orientation model: imprint pages are
-/// upright. The page is searched for lines at most <see cref="MaxDetectionSide"/> pixels on its longer side, the lines are read at
+/// upright; a line printed sideways (a high box, as a UPC beside the barcode on a cover) is read turned both ways and upright, and
+/// the most likely reading is kept. The page is searched for lines at most <see cref="MaxDetectionSide"/> pixels on its longer side, the lines are read at
 /// the page's own size.
 /// <para>
 /// Memory: the model inputs and outputs are ONNX Runtime values in native memory (read and written as spans), nothing large lands
@@ -126,21 +127,41 @@ public sealed class PageTextReader : ITextReader
         return TextLineFinder.Find(output.GetTensorDataAsSpan<float>(), (int)shape[^1], (int)shape[^2], page.Width, page.Height);
     }
 
+    /// <summary>
+    /// A box at least this many times as high as it is wide is a line printed sideways (as RapidOCR decides it): it is read turned
+    /// both ways, and upright too (a box of one or two characters is also high), and the most likely reading is kept
+    /// </summary>
+    internal const double SidewaysRatio = 1.5;
+
     /// <summary>The text of each box (lines whose text is too unlikely are left out)</summary>
     internal List<TextLine> Recognize(LuminanceImage page, List<TextBox> boxes, CancellationToken cancellationToken)
     {
         var lines = new TextLine?[boxes.Count];
+        // what to read: every box upright, a high box also turned clockwise (1) and counter-clockwise (-1)
+        var jobs = new List<(int Box, int Turn)>(boxes.Count);
+        for (var index = 0; index < boxes.Count; index++)
+        {
+            jobs.Add((index, 0));
+            if (boxes[index].Height >= SidewaysRatio * boxes[index].Width)
+            {
+                jobs.Add((index, 1));
+                jobs.Add((index, -1));
+            }
+        }
+        // the width and height of a box as read (turned: swapped)
+        double Ratio((int Box, int Turn) job) =>
+            job.Turn == 0 ? (double)boxes[job.Box].Width / boxes[job.Box].Height : (double)boxes[job.Box].Height / boxes[job.Box].Width;
         Span<int> widths = stackalloc int[BatchSize];
         // similar widths together: the batch is padded to the widest
-        var order = Enumerable.Range(0, boxes.Count).OrderBy(index => (double)boxes[index].Width / boxes[index].Height).ToArray();
+        var order = jobs.OrderBy(Ratio).ToArray();
         for (var start = 0; start < order.Length; start += BatchSize)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var batch = order.AsSpan(start, Math.Min(BatchSize, order.Length - start));
             var maxRatio = (double)MinLineWidth / LineHeight;
-            foreach (var index in batch)
+            foreach (var job in batch)
             {
-                maxRatio = Math.Max(maxRatio, (double)boxes[index].Width / boxes[index].Height);
+                maxRatio = Math.Max(maxRatio, Ratio(job));
             }
             var imageWidth = (int)(LineHeight * maxRatio);
             var plane = LineHeight * imageWidth;
@@ -150,9 +171,16 @@ public sealed class PageTextReader : ITextReader
             tensor.Clear();
             for (var b = 0; b < batch.Length; b++)
             {
-                var box = boxes[batch[b]];
-                widths[b] = Math.Min(imageWidth, (int)Math.Ceiling(LineHeight * (double)box.Width / box.Height));
-                WriteNormalized(page, box.Left, box.Top, box.Width, box.Height, tensor[(b * 3 * plane)..], plane, imageWidth, widths[b], LineHeight);
+                var box = boxes[batch[b].Box];
+                widths[b] = Math.Min(imageWidth, (int)Math.Ceiling(LineHeight * Ratio(batch[b])));
+                if (batch[b].Turn == 0)
+                {
+                    WriteNormalized(page, box.Left, box.Top, box.Width, box.Height, tensor[(b * 3 * plane)..], plane, imageWidth, widths[b], LineHeight);
+                }
+                else
+                {
+                    WriteTurned(page, box, batch[b].Turn, tensor[(b * 3 * plane)..], plane, imageWidth, widths[b], LineHeight);
+                }
             }
             using var outputs = Run(_recognizer, _recognizerInput, input);
             var output = outputs[0];
@@ -164,9 +192,10 @@ public sealed class PageTextReader : ITextReader
                 // the steps right of the line only see the padding
                 var used = Math.Min(steps, (int)Math.Ceiling((double)widths[b] * steps / imageWidth) + 1);
                 var (text, score) = Decode(values.Slice(b * steps * classes, used * classes), used, classes);
-                if (!string.IsNullOrWhiteSpace(text) && score >= TextScore)
+                var index = batch[b].Box;
+                if (!string.IsNullOrWhiteSpace(text) && score >= TextScore && (lines[index] is null || lines[index]!.Score < score))
                 {
-                    lines[batch[b]] = new TextLine(boxes[batch[b]], text.Trim(), score);
+                    lines[index] = new TextLine(boxes[index], text.Trim(), score);
                 }
             }
         }
@@ -276,6 +305,47 @@ public sealed class PageTextReader : ITextReader
         {
             ArrayPool<float>.Shared.Return(row);
         }
+    }
+
+    /// <summary>
+    /// A box printed sideways, turned upright (<paramref name="turn"/> 1: the page turned clockwise, for text that runs top to bottom;
+    /// -1: counter-clockwise, for text that runs bottom to top), resized (bilinear) to <paramref name="width"/> × <paramref name="height"/>
+    /// and written like <see cref="WriteNormalized"/>. Only for the few high boxes, so per pixel rather than per row.
+    /// </summary>
+    private static void WriteTurned(LuminanceImage page, TextBox box, int turn, Span<float> tensor, int plane, int rowLength, int width, int height)
+    {
+        // turned, the box is box.Height wide and box.Width high
+        double scaleX = (double)box.Height / width, scaleY = (double)box.Width / height;
+        for (var y = 0; y < height; y++)
+        {
+            var ty = Math.Clamp((y + 0.5) * scaleY - 0.5, 0, box.Width - 1);
+            var target = y * rowLength;
+            for (var x = 0; x < width; x++)
+            {
+                var tx = Math.Clamp((x + 0.5) * scaleX - 0.5, 0, box.Height - 1);
+                // clockwise: the turned pixel (tx, ty) is the box's (ty, Height - 1 - tx); counter-clockwise: (Width - 1 - ty, tx)
+                var (sx, sy) = turn > 0 ? (ty, box.Height - 1 - tx) : (box.Width - 1 - ty, tx);
+                var value = Sample(page, box.Left, box.Top, box.Width, box.Height, sx, sy) / 127.5f - 1f;
+                tensor[target + x] = value;
+                tensor[plane + target + x] = value;
+                tensor[2 * plane + target + x] = value;
+            }
+        }
+    }
+
+    /// <summary>The bilinear value of the point (<paramref name="x"/>, <paramref name="y"/>) of a part of the page</summary>
+    private static float Sample(LuminanceImage page, int left, int top, int sourceWidth, int sourceHeight, double x, double y)
+    {
+        var x0 = (int)x;
+        var y0 = (int)y;
+        var x1 = Math.Min(x0 + 1, sourceWidth - 1);
+        var y1 = Math.Min(y0 + 1, sourceHeight - 1);
+        float fx = (float)(x - x0), fy = (float)(y - y0);
+        var pixels = page.Pixels;
+        int upper = (top + y0) * page.Width + left, lower = (top + y1) * page.Width + left;
+        var top0 = pixels[upper + x0] + (pixels[upper + x1] - pixels[upper + x0]) * fx;
+        var bottom0 = pixels[lower + x0] + (pixels[lower + x1] - pixels[lower + x0]) * fx;
+        return top0 + (bottom0 - top0) * fy;
     }
 
     public void Dispose()

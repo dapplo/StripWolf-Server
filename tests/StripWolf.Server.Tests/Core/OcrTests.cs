@@ -172,6 +172,92 @@ public class OcrTests
             string.Join(" | ", lines.Select(line => line.Text)));
     }
 
+    /// <summary>
+    /// Robin's real UPC boxes (Fixtures/front-cover-upc.png, sideways, and indicia-upc.png) on a page: <paramref name="scale"/> 1 as
+    /// the 1024 px screenshots they were cut from, 2 about the size of a 3,000 px scan (the OCR reads pages up to 3,199 px as they are)
+    /// </summary>
+    [Theory]
+    [InlineData("front-cover-upc.png", 30, 1230, 2, "0759606042029", "00111")]
+    [InlineData("indicia-upc.png", 700, 1380, 1, "0709853074021", "00421")]
+    [InlineData("indicia-upc.png", 700, 1380, 2, "0709853074021", "00421")]
+    public void The_digits_under_a_upc_and_its_add_on_are_read_and_completed_from_the_series(string fixture, int left, int top, int scale, string upc,
+        string addOn)
+    {
+        var page = Enlarge(OnPage(fixture, 1024, 1575, left, top), scale);
+        var models = Path.Combine(AppContext.BaseDirectory, "ocr");
+        using var reader = new PageTextReader(Path.Combine(models, "PP-OCRv6_det_small_int8.onnx"), Path.Combine(models, "PP-OCRv6_rec_tiny.onnx"), 1);
+
+        var lines = IssueCodeZoom.Read(reader, ImprintPages.Reduce(page, OcrService.OcrLongEdge), Ct).ConvertAll(line => line.Text);
+
+        var report = string.Join(" | ", lines);
+        // the add-on is read (the front cover's sideways), but the small digits outside the bars are not: no code by itself, and no wrong one
+        Assert.True(lines.Any(line => IssueCodeText.AddOnOf(line) == addOn), report);
+        Assert.True(IssueCodeText.Find(lines)?.Code is null || IssueCodeText.Find(lines)!.Code == upc, report);
+        // another issue of the series in the library completes the ten digits under the bars
+        var known = new KnownUpcs([upc, "0761941200019", "9783161484100"]);
+        Assert.True(IssueCodeText.Find(lines, known.Complete)?.Stored == upc + " " + addOn, report);
+    }
+
+    [Fact]
+    public void Sideways_lines_are_read_turned()
+    {
+        // the sideways box at its own size: "DIRECT EDITION" runs bottom to top, the add-on with its quiet zone mark too
+        var page = OnPage("front-cover-upc.png", 400, 400, 30, 30);
+        var models = Path.Combine(AppContext.BaseDirectory, "ocr");
+        using var reader = new PageTextReader(Path.Combine(models, "PP-OCRv6_det_small_int8.onnx"), Path.Combine(models, "PP-OCRv6_rec_tiny.onnx"), 1);
+
+        var lines = reader.Read(page, out _, Ct).ConvertAll(line => line.Text);
+
+        Assert.Contains("DIRECT EDITION", lines);
+        Assert.Contains(lines, line => IssueCodeText.AddOnOf(line) == "00111");
+    }
+
+    /// <summary>The page enlarged <paramref name="factor"/> times (bilinear)</summary>
+    internal static LuminanceImage Enlarge(LuminanceImage page, int factor)
+    {
+        if (factor == 1)
+        {
+            return page;
+        }
+        int width = page.Width * factor, height = page.Height * factor;
+        var pixels = new byte[width * height];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                double sx = Math.Clamp((x + 0.5) / factor - 0.5, 0, page.Width - 1), sy = Math.Clamp((y + 0.5) / factor - 0.5, 0, page.Height - 1);
+                int x0 = (int)sx, y0 = (int)sy, x1 = Math.Min(x0 + 1, page.Width - 1), y1 = Math.Min(y0 + 1, page.Height - 1);
+                double fx = sx - x0, fy = sy - y0;
+                var a = page.Pixels[y0 * page.Width + x0] * (1 - fx) + page.Pixels[y0 * page.Width + x1] * fx;
+                var b = page.Pixels[y1 * page.Width + x0] * (1 - fx) + page.Pixels[y1 * page.Width + x1] * fx;
+                pixels[y * width + x] = (byte)(a * (1 - fy) + b * fy);
+            }
+        }
+        return new LuminanceImage(pixels, width, height);
+    }
+
+    /// <summary>A fixture (a label cut from a page) on a page of the given size with a light, uneven background</summary>
+    internal static LuminanceImage OnPage(string fixture, int width, int height, int left, int top)
+    {
+        using var label = Image.Load<L8>(CoreTestFiles.Fixture(fixture));
+        var pixels = new byte[width * height];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                pixels[y * width + x] = (byte)(150 + 60 * Math.Sin(x / 180.0) * Math.Cos(y / 230.0) + 40.0 * x / width);
+            }
+        }
+        for (var y = 0; y < label.Height; y++)
+        {
+            for (var x = 0; x < label.Width; x++)
+            {
+                pixels[(top + y) * width + left + x] = label[x, y].PackedValue;
+            }
+        }
+        return new LuminanceImage(pixels, width, height);
+    }
+
     [Fact]
     public void A_missing_model_is_an_invalid_data_error() =>
         Assert.Throws<InvalidDataException>(() => new PageTextReader(Path.Combine(AppContext.BaseDirectory, "ocr", "missing.onnx"),

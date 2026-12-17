@@ -702,6 +702,11 @@ internal static class M0001Initial
             // where an upload goes: AUTO, SERIES or ONESHOT (UploadPlacements); null for the sessions started before
             session.Exec("ALTER TABLE upload ADD COLUMN placement TEXT NULL;");
         }
+        if (!HasColumn(session, "book_ocr", "code"))
+        {
+            // the barcode number (a UPC with its add-on) the OCR read on a cover or indicia page, and that page (docs/ocr.md)
+            session.Exec("ALTER TABLE book_ocr ADD COLUMN code TEXT NULL; ALTER TABLE book_ocr ADD COLUMN code_page INTEGER NULL;");
+        }
         if (!HasColumn(session, "library", "write_path"))
         {
             session.Exec("ALTER TABLE library ADD COLUMN write_path TEXT NULL;");
@@ -963,7 +968,9 @@ internal static class M0001Initial
         -- the OCR search for an ISBN on a book's imprint page (library option importOcrIsbn, docs/ocr.md): the file state it read
         -- (size, modification time) and the reader version; read again only when the file changed, or when nothing was found and the
         -- reader is newer. result: FOUND (isbn holds it, page and line where it was read), NONE (text pages were read, no ISBN),
-        -- NO_TEXT_PAGE (none of the pages looked at holds only text), FAILED (a page could not be read). pages: the text pages read
+        -- NO_TEXT_PAGE (none of the pages looked at holds only text), FAILED (a page could not be read). pages: the text pages read.
+        -- code: the barcode number read as text on a cover or indicia page (a UPC: 13 digits, a space and the 5-digit add-on, as
+        -- book_barcode.code), whatever the ISBN result; code_page: its page
         CREATE TABLE IF NOT EXISTS book_ocr (
             book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
             file_size INTEGER NOT NULL,
@@ -975,7 +982,9 @@ internal static class M0001Initial
             line TEXT NULL,
             pages INTEGER NOT NULL DEFAULT 0,
             seconds REAL NOT NULL DEFAULT 0,
-            scanned_date TEXT NOT NULL
+            scanned_date TEXT NOT NULL,
+            code TEXT NULL,
+            code_page INTEGER NULL
         ) WITHOUT ROWID;
         """;
 

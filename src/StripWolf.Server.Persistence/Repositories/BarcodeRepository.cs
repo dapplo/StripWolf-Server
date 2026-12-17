@@ -103,13 +103,14 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
             var command = session.Command($"""
                 SELECT COALESCE(SUM(CASE WHEN {Searched("$v")} THEN 1 ELSE 0 END), 0),
                        COALESCE(SUM(CASE WHEN {Searched("$v")} AND bm.isbn_source = '{IsbnSources.Barcode}' THEN 1 ELSE 0 END), 0),
+                       COALESCE(SUM(CASE WHEN {Searched("$v")} AND bm.isbn = '' AND EXISTS (SELECT 1 FROM book_gtin g WHERE g.book_id = b.id AND g.source = '{IsbnSources.Barcode}' AND {UpcSql.IsUpc}) THEN 1 ELSE 0 END), 0),
                        COALESCE(SUM(CASE WHEN {Pending("$v")} THEN 1 ELSE 0 END), 0)
                 {PendingFrom} WHERE b.library_id = $l AND b.deleted_date IS NULL
                 """);
             command.P("$l", libraryId).P("$v", readerVersion);
             using var reader = command.ExecuteReader();
             reader.Read();
-            return new IsbnSearchCounts(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2));
+            return new IsbnSearchCounts(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(3), reader.GetInt32(2));
         }, cancellationToken);
     }
 

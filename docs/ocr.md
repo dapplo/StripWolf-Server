@@ -57,7 +57,47 @@ The ISBN is stored like the barcode's (`metadata.isbn`, ISBN-13) with `isbnSourc
 is not locked; a later barcode, ComicInfo or edit is never overwritten by it. `book_ocr` keeps, per book, the file state and reader
 version it searched, the result (`FOUND`, `NONE`: text pages read, no ISBN; `NO_TEXT_PAGE`: none of the pages looked at holds only
 text; `FAILED`: a page could not be read), the page and the line the ISBN was read from, the text pages read and the seconds it
-took.
+took, and the barcode number found as text (`code`, `code_page`, next section).
+
+## Finding UPCs
+
+US comics have no ISBN: their barcode is a UPC-A with a 5-digit add-on (issue, cover, printing), the number the duplicates
+(`docs/architecture.md`, "Duplicates") and the UPC lookup at Metron (`docs/isbn-lookup.md`, "UPC lookup") need. The barcode search
+reads it from the bars (back cover, front cover, pages 2 and 3, in any direction); the OCR reads the digits printed with it, so
+that a barcode the barcode search could not read (too small, blurred, damaged) is not lost. Search version 3
+(`ImprintPages.Version`); added after Robin asked "else we are losing valuable information".
+
+- **Which pages.** Only the pages a barcode is printed on (`BarcodePages`: the covers and pages 2 and 3), so that other numbers
+  of a comic are never taken for a UPC. The pages the ISBN search reads anyway (the back cover, pages 2 and 3 when they are text
+  pages) cost nothing more. The **front cover** is read as a whole at the end, but only when the book got no ISBN and the barcode
+  search found no barcode at all in it (one OCR page, about 1 s on the 4-core VM). A code with its add-on ends the search.
+- **Sideways.** UPC boxes on covers are often printed sideways. The reader reads every box that is at least 1.5 times as high as
+  wide (RapidOCR's rule) turned both ways and upright, and keeps the most likely reading (`PageTextReader.SidewaysRatio`): a few
+  short extra lines per page, no orientation model.
+- **The rules** (`IssueCodeText`, in the Formats package): a run of 12 digits (UPC-A, often grouped "7 59606 04202 9") or 13 (an
+  EAN-13 that is no ISBN), with the same OCR confusions as ISBNs and a valid check digit. The add-on is a line of exactly five
+  digits (a quiet zone mark ">" allowed) at most three lines away, or five digits right after the code on its line. A code with an
+  add-on wins; several different codes without one count as none. The add-on's own checksum is only in its bars, so the OCR
+  cannot check it; a code without an add-on is stored but groups no duplicates and is not looked up (`Gtin.DuplicateKey`).
+- **A closer look** (`IssueCodeZoom`). The digits under the bars are a few pixels high, too small for the detection, which sees a
+  page at 1280 px at most; the add-on is printed larger and is found. When a page has an add-on line but no code with it, the
+  part around it (3.5 times its length every way) is cut out, enlarged until the add-on is about 90 px high (at most 5 times, at
+  most 1280 px) and read again.
+- **Completed from the series.** On Robin's real UPC boxes (`Fixtures/front-cover-upc.png`, `indicia-upc.png`) the OCR reads the
+  add-on and the ten digits under the bars well, but not the two small digits outside them (number system and check digit),
+  which are a third smaller and separate. Every issue of a series has the same twelve digits (only the add-on differs), so ten
+  digits that match the middle of exactly one UPC already known in the library (from the barcode search, ComicInfo or an earlier
+  OCR find with add-on: `KnownUpcs`, `IOcrRepository.KnownUpcsAsync`) are completed from it, when an add-on was read with them.
+  A series of which no issue has a readable barcode stays without.
+- **Stored** in `book_ocr.code` (13 digits, a space, the add-on, as `book_barcode.code`) and `code_page`, and in `book_gtin` with
+  the source `OCR`: duplicates group it (shown "from text recognition"), "Find books" finds it with `upc`, and the ISBN lookup asks
+  Metron for it when the library looks up details. The book page shows it as the book's barcode ("read by text recognition") when
+  the barcode search read none (`GET admin/books/{id}/barcode`, `source` `OCR`). A changed file is searched again and loses the
+  old code.
+- **Books searched before**: a book that version 2 searched without an ISBN gets only its covers read again (back cover, front
+  cover), not its text pages; its result and text pages stay, the time adds up.
+- **Counted**: the scan panel shows the UPCs found by the barcode search and by the OCR next to the ISBNs (`barcodesUpcs`,
+  `ocrUpcs` in `ScanProgressDto`), "What the OCR costs" a column of UPCs per result (`upcs`).
 
 ## When it runs
 
@@ -89,7 +129,7 @@ took.
 Every search stores how long it took and how many text pages it read (`book_ocr.seconds`, `pages`). The Server page adds them up per
 library and result ("What the OCR costs", `times` of `GET admin/ocr/page-order`): books, text pages read, time in all and per
 book. The time is the whole search of a book: reading the candidate pages from the file, the text page tests and the OCR. Books
-with the result "No text page" had only their back cover read by OCR, so their time per book is close to one OCR page on this
+with the result "No text page" had only their covers read by OCR, so their time per book is close to one or two OCR pages on this
 machine plus the page reads; "Text read, no ISBN" books are the most expensive (up to `MaxTextPages` pages and the back cover).
 
 Progress: counted with the library's last tracked task, else a task of its own of kind `OCR` (`ocrTotal`, `ocrDone`, `ocrFound` in
@@ -129,7 +169,8 @@ list the books by ISBN source `OCR`. The capability `ocrIsbn` is listed only whe
 
 ## Limits
 
-- Text that is not upright (an imprint printed along the spine) is not read: there is no orientation model.
+- Text that is upside down is not read, and text at an angle other than 90° only as far as its upright box allows: there is no
+  orientation model (sideways boxes are read turned both ways, see "Finding UPCs").
 - Very small print on a low-resolution scan (letters under about 8 px high) is read poorly. The example from a real album (1988 ×
   2700, `tests/StripWolf.Server.Tests/Core/Fixtures/make_imprint.py` makes a similar page) is read line for line.
 - The text page test is a heuristic: an imprint page with a large illustration is not read, and a sparse page of art may be read

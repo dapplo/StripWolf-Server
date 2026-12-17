@@ -89,13 +89,14 @@ public sealed class OcrRepository(Database database) : IOcrRepository
             var command = session.Command($"""
                 SELECT COALESCE(SUM(CASE WHEN {Searched("$v")} THEN 1 ELSE 0 END), 0),
                        COALESCE(SUM(CASE WHEN {Searched("$v")} AND bm.isbn_source = '{IsbnSources.Ocr}' THEN 1 ELSE 0 END), 0),
+                       COALESCE(SUM(CASE WHEN {Searched("$v")} AND bm.isbn = '' AND EXISTS (SELECT 1 FROM book_gtin g WHERE g.book_id = b.id AND g.source = '{IsbnSources.Ocr}' AND {UpcSql.IsUpc}) THEN 1 ELSE 0 END), 0),
                        COALESCE(SUM(CASE WHEN {Pending("$v", "$bv")} THEN 1 ELSE 0 END), 0)
                 {PendingFrom} WHERE b.library_id = $l AND b.deleted_date IS NULL
                 """);
             command.P("$l", libraryId).P("$v", readerVersion).P("$bv", barcodeVersion);
             using var reader = command.ExecuteReader();
             reader.Read();
-            return new IsbnSearchCounts(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2));
+            return new IsbnSearchCounts(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(3), reader.GetInt32(2));
         }, cancellationToken);
     }
 
@@ -104,7 +105,7 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         return database.ReadAsync(session =>
         {
             var command = session.Command("""
-                SELECT o.result, COUNT(*), COALESCE(SUM(o.pages), 0), COALESCE(SUM(o.seconds), 0)
+                SELECT o.result, COUNT(*), COALESCE(SUM(o.pages), 0), COALESCE(SUM(o.seconds), 0), COUNT(o.code)
                 FROM book_ocr o
                 JOIN book b ON b.id = o.book_id
                 WHERE b.library_id = $l AND b.deleted_date IS NULL
@@ -116,7 +117,7 @@ public sealed class OcrRepository(Database database) : IOcrRepository
             var times = new List<OcrTimes>();
             while (reader.Read())
             {
-                times.Add(new OcrTimes(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetDouble(3)));
+                times.Add(new OcrTimes(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetDouble(3), reader.GetInt32(4)));
             }
             return times;
         }, cancellationToken);
@@ -145,17 +146,42 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         }, cancellationToken);
     }
 
-    /// <summary>The stored search of a book, null when it was never searched</summary>
-    public Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default)
+    public Task<List<string>> KnownUpcsAsync(string libraryId, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
-            var command = session.Command("SELECT result, isbn, page, line, pages, seconds, scanned_date FROM book_ocr WHERE book_id = $b");
-            command.P("$b", bookId);
+            var command = session.Command($"""
+                SELECT substr(g.gtin, 1, 13) FROM book_gtin g JOIN book b ON b.id = g.book_id
+                WHERE b.library_id = $l AND b.deleted_date IS NULL AND g.gtin LIKE '0%'
+                UNION
+                SELECT substr(bc.code, 1, 13) FROM book_barcode bc JOIN book b ON b.id = bc.book_id
+                WHERE b.library_id = $l AND b.deleted_date IS NULL AND bc.result = '{BarcodeResults.Found}' AND bc.code LIKE '0%'
+                """);
+            command.P("$l", libraryId);
+            var codes = new List<string>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                codes.Add(reader.GetString(0));
+            }
+            return codes;
+        }, cancellationToken);
+    }
+
+    /// <summary>The stored search of a book, null when it was never searched (or, with a file state, made of another state)</summary>
+    public Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default, long? fileSize = null, DateTime? fileLastModified = null)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT result, isbn, page, line, pages, seconds, scanned_date, reader_version, code, code_page FROM book_ocr
+                WHERE book_id = $b AND ($size IS NULL OR file_size = $size) AND ($mod IS NULL OR file_last_modified = $mod)
+                """);
+            command.P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
             using var reader = command.ExecuteReader();
             return reader.Read()
                 ? new OcrScanState(reader.GetString(0), reader.StrOrNull(1), reader.IsDBNull(2) ? null : reader.GetInt32(2), reader.StrOrNull(3), reader.GetInt32(4),
-                    reader.GetDouble(5), reader.Time(6))
+                    reader.GetDouble(5), reader.Time(6), reader.GetInt32(7), reader.StrOrNull(8), reader.IsDBNull(9) ? null : reader.GetInt32(9))
                 : null;
         }, cancellationToken);
     }
@@ -164,7 +190,7 @@ public sealed class OcrRepository(Database database) : IOcrRepository
     /// Stores the result of a search of the file state <paramref name="fileSize"/>/<paramref name="fileLastModified"/> (nothing is
     /// stored when the file changed meanwhile: the book is read again). With an ISBN the book's ISBN is set with the source
     /// <c>OCR</c>, but only while it has none and it is not locked (an ISBN from the file, a barcode or a user always wins). True
-    /// when the ISBN was set.
+    /// when the ISBN was set. The barcode number goes to <c>book_gtin</c> with the source <c>OCR</c> (or the earlier one is removed).
     /// </summary>
     public Task<bool> SaveAsync(string bookId, long fileSize, DateTime fileLastModified, int readerVersion, OcrScan scan,
         CancellationToken cancellationToken = default)
@@ -173,16 +199,24 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         {
             var now = session.Now();
             var save = session.Command("""
-                INSERT INTO book_ocr (book_id, file_size, file_last_modified, reader_version, result, isbn, page, line, pages, seconds, scanned_date)
-                SELECT id, file_size, file_last_modified, $v, $r, $isbn, $p, $line, $pages, $seconds, $now FROM book
+                INSERT INTO book_ocr (book_id, file_size, file_last_modified, reader_version, result, isbn, page, line, pages, seconds, scanned_date, code, code_page)
+                SELECT id, file_size, file_last_modified, $v, $r, $isbn, $p, $line, $pages, $seconds, $now, $code, $cp FROM book
                 WHERE id = $b AND file_size = $size AND file_last_modified = $mod
                 ON CONFLICT (book_id) DO UPDATE SET file_size = excluded.file_size, file_last_modified = excluded.file_last_modified,
                     reader_version = excluded.reader_version, result = excluded.result, isbn = excluded.isbn, page = excluded.page,
-                    line = excluded.line, pages = excluded.pages, seconds = excluded.seconds, scanned_date = excluded.scanned_date
+                    line = excluded.line, pages = excluded.pages, seconds = excluded.seconds, scanned_date = excluded.scanned_date,
+                    code = excluded.code, code_page = excluded.code_page
                 """);
             save.P("$v", readerVersion).P("$r", scan.Result).P("$isbn", scan.Isbn).P("$p", scan.Page).P("$line", scan.Line).P("$pages", scan.Pages)
-                .P("$seconds", Math.Round(scan.Seconds, 2)).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
-            if (save.ExecuteNonQuery() == 0 || scan.Isbn is null)
+                .P("$seconds", Math.Round(scan.Seconds, 2)).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified)
+                .P("$code", scan.Code).P("$cp", scan.CodePage);
+            if (save.ExecuteNonQuery() == 0)
+            {
+                return false;
+            }
+            // the barcode number read as text: duplicates and the UPC lookup see it like a scanned barcode's
+            Writes.SetGtin(session, bookId, IsbnSources.Ocr, scan.Code);
+            if (scan.Isbn is null)
             {
                 return false;
             }

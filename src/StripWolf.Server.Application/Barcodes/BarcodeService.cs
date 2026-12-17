@@ -109,7 +109,7 @@ public sealed class BarcodeService(
                         queue.Enqueue(new LookupIsbnTask(libraryId));
                     }
                 }
-                progress.BarcodeDone(isbn);
+                progress.BarcodeDone(isbn, upc);
             }
         }
         finally

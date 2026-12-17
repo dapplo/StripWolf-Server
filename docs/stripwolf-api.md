@@ -377,18 +377,20 @@ costs"), one entry per `result` (`FOUND`, `NONE`, `NO_TEXT_PAGE`, `FAILED`): the
 ```json
 [ { "libraryId": "…", "libraryName": "Bandes dessinées", "finds": 212, "learned": true, "minFinds": 50,
     "slots": [ { "side": "BACK", "offset": 1, "count": 150 }, { "side": "FRONT", "offset": 2, "count": 41 }, { "side": "BACK", "offset": 0, "count": 9 } ],
-    "times": [ { "result": "FOUND", "books": 212, "textPages": 260, "seconds": 410.5 }, { "result": "NO_TEXT_PAGE", "books": 340, "textPages": 0, "seconds": 520.1 } ] } ]
+    "times": [ { "result": "FOUND", "books": 212, "textPages": 260, "seconds": 410.5, "upcs": 0 }, { "result": "NO_TEXT_PAGE", "books": 340, "textPages": 0, "seconds": 520.1, "upcs": 12 } ] } ]
 ```
 
 ### GET admin/books/{id}/barcode
 
 Admins only. The barcode the barcode search read in the book (`docs/architecture.md`, "Barcodes"), so one can see why a book has
-a UPC or another code instead of an ISBN; 404 when the search found none or never ran (and for a book the caller cannot see).
+a UPC or another code instead of an ISBN; when it read none, the barcode number the OCR read as text (`docs/ocr.md`, "Finding
+UPCs"); 404 when neither found one or never ran (and for a book the caller cannot see).
 
 ```json
-{ "code": "8712345678906 00123", "page": 1, "prefix": "EAN", "country": "NL" }
+{ "code": "8712345678906 00123", "page": 1, "prefix": "EAN", "country": "NL", "source": "BARCODE" }
 ```
 
+- `source`: `BARCODE` (the barcode search) or `OCR` (its numbers read as text).
 - `code`: the EAN-13 (a UPC-A with a leading 0), then a space and the 2- or 5-digit add-on when the barcode has one.
 - `page`: the page it was read on (1-based).
 - `prefix`: what the first digits say: `ISBN` (978/979), `ISSN` (977, a periodical), `UPC` (0 or 1, North America), `IN_STORE`
@@ -1711,6 +1713,8 @@ search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when
   other task, so it can stop and be continued later.
 - `ocrTotal`, `ocrDone`, `ocrFound` (after `conversionsEtaSeconds`): the same for the OCR search of imprint pages (library option
   `importOcrIsbn`, `docs/ocr.md`), which runs after the barcode search; a task of its own has `kind` `OCR`.
+- `barcodesUpcs`, `ocrUpcs` (last): of the books searched by the barcode search and by the OCR, those without an ISBN that got an
+  issue UPC with its add-on (`docs/ocr.md`, "Finding UPCs"), counted like the ISBNs.
 - `maintenance`, `maintenanceDone`, `maintenanceTotal` (after `ocrFound`): the catch-up task of the library that runs now,
   `PAGE_CHECKSUMS` (page checksums from the archives' entry lists, for the repeated pages), `PAGE_HASHES` (hashing the repeated
   pages, counted in books) or `PANELS` (ACBF panels), with the books it has to go through and has done; `null`, 0, `null` when

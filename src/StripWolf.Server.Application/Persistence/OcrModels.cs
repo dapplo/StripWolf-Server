@@ -17,16 +17,21 @@ public static class OcrResults
 }
 
 
-/// <summary>One OCR search to store: what it found and where</summary>
-public sealed record OcrScan(string Result, string? Isbn, int? Page, string? Line, int Pages, double Seconds);
+/// <summary>
+/// One OCR search to store: what it found and where; <paramref name="Code"/> the barcode number read as text on a cover or indicia
+/// page (<c>IssueCodeInText.Stored</c>: a UPC with its add-on), on page <paramref name="CodePage"/>
+/// </summary>
+public sealed record OcrScan(string Result, string? Isbn, int? Page, string? Line, int Pages, double Seconds, string? Code = null, int? CodePage = null);
 
 
-/// <summary>The stored OCR search of a book</summary>
 /// <summary>What a library's stored OCR searches with one result cost (<see cref="IOcrRepository.TimesAsync"/>)</summary>
 /// <param name="Result">One of <see cref="OcrResults"/></param>
 /// <param name="Books">Books searched with this result</param>
 /// <param name="TextPages">Text pages of those books read by OCR (the back cover, read as a whole, is not counted)</param>
 /// <param name="Seconds">How long those searches took in all: reading the pages, the text page tests and the OCR</param>
-public sealed record OcrTimes(string Result, int Books, int TextPages, double Seconds);
+/// <param name="Upcs">Of those books, how many got a barcode number from the OCR (<c>book_ocr.code</c>)</param>
+public sealed record OcrTimes(string Result, int Books, int TextPages, double Seconds, int Upcs = 0);
 
-public sealed record OcrScanState(string Result, string? Isbn, int? Page, string? Line, int Pages, double Seconds, DateTime ScannedDate);
+/// <summary>The stored OCR search of a book (<paramref name="ReaderVersion"/>: the <c>ImprintPages.Version</c> it was made with)</summary>
+public sealed record OcrScanState(string Result, string? Isbn, int? Page, string? Line, int Pages, double Seconds, DateTime ScannedDate, int ReaderVersion = 0,
+    string? Code = null, int? CodePage = null);

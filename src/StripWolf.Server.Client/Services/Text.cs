@@ -676,6 +676,8 @@ public static class Text
     public static string OcrWhere => L("OcrWhere");
     public static string OcrTimes => L("OcrTimes");
     public static string OcrTimesHint => L("OcrTimesHint");
+    public static string OcrUpcs => L("OcrUpcs");
+    public static string BookBarcodeByOcr => L("BookBarcodeByOcr");
     public static string OcrResult => L("OcrResult");
     public static string OcrTextPages => L("OcrTextPages");
     public static string OcrTime => L("OcrTime");
@@ -1227,6 +1229,7 @@ public static class Text
     };
     public static string MaintenanceHint => L("MaintenanceHint");
     public static string BarcodesFound(int n) => n == 1 ? L("BarcodesFound_1") : F("BarcodesFound_2", N(n));
+    public static string UpcsFound(int n) => n == 1 ? L("UpcsFound_1") : F("UpcsFound_2", N(n));
     public static string BarcodesHint => L("BarcodesHint");
     public static string LibraryIsbn => L("LibraryIsbn");
     public static string IsbnCountsHint => L("IsbnCountsHint");
@@ -1279,7 +1282,8 @@ public static class Text
         if (reason == "GTIN")
         {
             var sources = (gtinSources ?? []).ToList();
-            var from = sources.Contains("BARCODE") && sources.Contains("COMICINFO") ? L("DuplicateWhy_1")
+            var from = sources.Contains("OCR") ? (sources.All(source => source == "OCR") ? L("DuplicateWhy_10") : L("DuplicateWhy_11"))
+                : sources.Contains("BARCODE") && sources.Contains("COMICINFO") ? L("DuplicateWhy_1")
                 : sources.Contains("BARCODE") ? L("DuplicateWhy_2") : L("DuplicateWhy_3");
             return F("DuplicateWhy_4", GtinDisplay(key), from)
                 + L("DuplicateWhy_5");
@@ -1338,6 +1342,7 @@ public static class Text
     {
         "BARCODE" => L("GtinFromShort_BARCODE"),
         "COMICINFO" => L("GtinFromShort_COMICINFO"),
+        "OCR" => L("GtinFromShort_OCR"),
         _ => "",
     };
     public static string AllDuplicates => L("AllDuplicates");

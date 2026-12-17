@@ -1,3 +1,4 @@
+using System.Net;
 using StripWolf.Server.Application.Persistence;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -154,6 +155,102 @@ public class OcrServerTests
         Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
         await database.WriteAsync(session => session.Command("UPDATE book_barcode SET reader_version = reader_version + 1").ExecuteNonQuery(), Ct);
         Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+    }
+
+    /// <summary>
+    /// A text recognition that "reads" the numbers of a UPC box on the dark blue front cover of <see cref="WriteComic"/> (mean grey
+    /// about 83) and nothing elsewhere: the server's part of the UPC search without the models
+    /// </summary>
+    private sealed class UpcOnFrontCover(params string[] lines) : ITextRecognition, ITextReader
+    {
+        public int FrontCovers;
+
+        public string[] Lines { get; set; } = lines;
+
+        public string? UnavailableReason => null;
+
+        public ITextReader Load() => this;
+
+        public List<TextLine> Read(LuminanceImage page, out PageTextTimes times, CancellationToken cancellationToken = default)
+        {
+            times = default;
+            var mean = page.Pixels.AsSpan(0, page.Width * page.Height).ToArray().Average(pixel => pixel);
+            if (mean is < 70 or > 95)
+            {
+                return [];
+            }
+            Interlocked.Increment(ref FrontCovers);
+            return [.. Lines.Select((text, index) => new TextLine(new TextBox(10, 10 + 30 * index, 200, 35 + 30 * index, 1), text, 1))];
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    [Fact]
+    public async Task A_upc_read_on_the_front_cover_is_a_gtin_for_duplicates_and_the_lookup()
+    {
+        var recognition = new UpcOnFrontCover("DIRECT EDITION", "00111>", "7 59606 04202 9");
+        using var server = new TestServer { ExtraServices = services => services.AddSingleton<ITextRecognition>(recognition) };
+        WriteComic(Path.Combine(server.LibraryPath, "Spider", "Spider 1.cbz"), PanelPage());
+        WriteComic(Path.Combine(server.OtherLibraryPath, "Spider 1 (scan).cbz"), PanelPage(), PanelPage());
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = true, importOcrIsbn = true }, Ct);
+        var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Other", root = server.OtherLibraryPath, importBarcodeIsbn = true, importOcrIsbn = true }, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+
+        var books = await BooksAsync(admin);
+        var bookId = books["Spider 1"]["id"]!.GetValue<string>();
+        // no ISBN, but the UPC with its add-on: the barcode search read no barcode, so the front cover was read as a whole
+        Assert.Equal(("", null), IsbnOf(books["Spider 1"]));
+        var ocr = server.Services.GetRequiredService<IOcrRepository>();
+        var state = await ocr.GetAsync(bookId, Ct);
+        Assert.Equal((OcrResults.NoTextPage, "0759606042029 00111", 1), (state!.Result, state.Code, state.CodePage));
+        var barcode = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/books/{bookId}/barcode", Ct));
+        Assert.Equal(("0759606042029 00111", 1, "UPC", "OCR"), (barcode["code"]!.GetValue<string>(), barcode["page"]!.GetValue<int>(),
+            barcode["prefix"]!.GetValue<string>(), barcode["source"]!.GetValue<string>()));
+        // a UPC like a barcode's: "Find books" lists it, the lookup would ask Metron, the duplicates group both copies
+        var search = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/books/list?unpaged=true",
+            JsonNode.Parse("""{"condition":{"upc":{"operator":"isNotNull"}}}"""), Ct));
+        Assert.Equal(2, search["content"]!.AsArray().Count);
+        var duplicates = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/duplicates", Ct));
+        var group = duplicates["content"]!.AsArray().Single()!;
+        Assert.Equal(("GTIN", "0759606042029+00111"), (group["reason"]!.GetValue<string>(), group["key"]!.GetValue<string>()));
+        Assert.Contains("\"OCR\"", group.ToJsonString());
+        // counted: the library's search and what it cost
+        var counts = await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct);
+        Assert.Equal((1, 0, 1), (counts.Done, counts.Found, counts.Upcs));
+        var order = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/ocr/page-order", Ct))).AsArray()
+            .Single(o => o!["libraryId"]!.GetValue<string>() == libraryId)!;
+        Assert.Equal(1, order["times"]!.AsArray().Single(time => time!["result"]!.GetValue<string>() == "NO_TEXT_PAGE")!["upcs"]!.GetValue<int>());
+        Assert.Equal(["0759606042029"], await ocr.KnownUpcsAsync(libraryId, Ct));
+
+        // a book searched by the version that looked for ISBNs only gets only its covers read again, its text pages' result stays
+        var database = server.Services.GetRequiredService<Database>();
+        await database.WriteAsync(session => session.Command(
+            $"UPDATE book_ocr SET reader_version = {ImprintPages.IsbnOnlyVersion}, result = 'NONE', pages = 2, seconds = 5, code = NULL, code_page = NULL WHERE book_id = '{bookId}'")
+            .ExecuteNonQuery(), Ct);
+        await database.WriteAsync(session => session.Command("DELETE FROM book_gtin WHERE source = 'OCR'").ExecuteNonQuery(), Ct);
+        var before = recognition.FrontCovers;
+        server.Services.GetRequiredService<TaskQueue>().Enqueue(new ReadIsbnTextTask(libraryId));
+        await server.WaitForIdleAsync();
+        state = await ocr.GetAsync(bookId, Ct);
+        Assert.Equal((OcrResults.None, 2, "0759606042029 00111", ImprintPages.Version), (state!.Result, state.Pages, state.Code, state.ReaderVersion));
+        Assert.True(state.Seconds >= 5);
+        Assert.Equal(before + 1, recognition.FrontCovers);
+
+        // the file changes and has no UPC any more: the OCR's GTIN goes
+        recognition.Lines = ["DIRECT EDITION"];
+        WriteComic(Path.Combine(server.LibraryPath, "Spider", "Spider 1.cbz"), PanelPage(), PanelPage(), PanelPage());
+        File.SetLastWriteTimeUtc(Path.Combine(server.LibraryPath, "Spider", "Spider 1.cbz"), DateTime.UtcNow.AddMinutes(1));
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        Assert.Null((await ocr.GetAsync(bookId, Ct))?.Code);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/stripwolf/v1/admin/books/{bookId}/barcode", Ct)).StatusCode);
     }
 
     [Fact]

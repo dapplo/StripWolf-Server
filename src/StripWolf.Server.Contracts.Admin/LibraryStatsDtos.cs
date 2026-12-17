@@ -105,11 +105,12 @@ public sealed record OcrPageOrderDto(string LibraryId, string LibraryName, int F
     IReadOnlyList<OcrTimeDto>? Times = null);
 
 /// <summary>What a library's OCR searches with one result cost (docs/ocr.md, "What it costs")</summary>
-/// <param name="Result"><c>FOUND</c>, <c>NONE</c> (text pages read, no ISBN), <c>NO_TEXT_PAGE</c> (only the back cover was read) or <c>FAILED</c></param>
+/// <param name="Result"><c>FOUND</c>, <c>NONE</c> (text pages read, no ISBN), <c>NO_TEXT_PAGE</c> (only the covers were read) or <c>FAILED</c></param>
 /// <param name="Books">Books searched with this result</param>
 /// <param name="TextPages">Text pages of those books read by OCR (the back cover, read as a whole, is not counted)</param>
 /// <param name="Seconds">How long those searches took in all: reading the pages, the text page tests and the OCR</param>
-public sealed record OcrTimeDto(string Result, int Books, int TextPages, double Seconds);
+/// <param name="Upcs">Of those books, how many got a barcode number (a UPC with its add-on, docs/ocr.md, "Finding UPCs") from the OCR</param>
+public sealed record OcrTimeDto(string Result, int Books, int TextPages, double Seconds, int Upcs = 0);
 
 /// <summary>Where ISBNs were found</summary>
 /// <param name="Side"><c>FRONT</c>: page <paramref name="Offset"/>; <c>BACK</c>: <paramref name="Offset"/> pages before the end (1: the last inner page, 0: the back cover)</param>
@@ -118,11 +119,12 @@ public sealed record OcrPageSlotDto(string Side, int Offset, int Count);
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/admin/books/{id}/barcode</c>: the barcode the barcode search found in the book (docs/stripwolf-api.md,
-/// "Barcodes"); 404 when it found none or never ran
+/// "Barcodes"), else the barcode number the OCR read; 404 when neither found one
 /// </summary>
 /// <param name="Code">The EAN-13 (or UPC-A with a leading 0), then a space and the 2- or 5-digit add-on when the barcode has one</param>
 /// <param name="Page">The page it was read on (1-based)</param>
 /// <param name="Prefix">What the first digits say about the code: <c>ISBN</c> (978/979), <c>ISSN</c> (977, a periodical), <c>UPC</c>
 /// (a North American code, 00-13), <c>IN_STORE</c> (2), <c>COUPON</c> (98/99), else <c>EAN</c> (a product code of another country)</param>
 /// <param name="Country">For <c>EAN</c>: the GS1 member organisation the prefix belongs to, as a two-letter code (<c>NL</c>, <c>BE</c>), when known</param>
-public sealed record BookBarcodeDto(string Code, int Page, string Prefix, string? Country = null);
+/// <param name="Source"><c>BARCODE</c>: read by the barcode search; <c>OCR</c>: its numbers read as text by the OCR (docs/ocr.md, "Finding UPCs"), when the barcode search found none</param>
+public sealed record BookBarcodeDto(string Code, int Page, string Prefix, string? Country = null, string Source = "BARCODE");
