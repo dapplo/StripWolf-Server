@@ -650,7 +650,7 @@ public static class Text
         }));
 
     private static string After(DateTimeOffset? until) =>
-        until is { } at ? L("After_1") + at.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : L("After_2");
+        until is { } at ? L("After_1") + DateAndTime(at.UtcDateTime) : L("After_2");
 
     private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
@@ -971,7 +971,7 @@ public static class Text
     public static string ShowReplacement => L("ShowReplacement");
     public static string UploadedOn => L("UploadedOn");
 
-    public static string Date(DateTime value) => value == default ? "" : value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public static string Date(DateTime value) => value == default ? "" : LocalTime.ToLocal(value).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     public static string Date(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
 
@@ -1096,7 +1096,7 @@ public static class Text
     };
     public static string ConversionTook(double seconds, int pages, long bytes) =>
         F("ConversionTook_1", Duration(seconds), PagesCount(pages)) + (bytes > 0 ? $" · {Bytes(bytes)}" : "");
-    public static string DateAndTime(System.DateTime value) => value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+    public static string DateAndTime(System.DateTime value) => LocalTime.ToLocal(value).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
     // scan progress (administration)
     public static string ScanKind(string kind) => kind switch

@@ -15,9 +15,11 @@
     <!-- No fingerprinted framework files: they would need an inline <script type="importmap">, which the CSP
          (script-src 'self', no inline scripts) blocks. Caching is handled by the server's ETags instead. -->
     <WasmFingerprintAssets>false</WasmFingerprintAssets>
-    <!-- Smaller download: timestamps are shown as UTC dates, no time-zone database needed (InvariantTimezone would need the wasm-tools workload) -->
+    <!-- Smaller download: no time-zone database (it would need ICU); dates are shown in the browser's time zone through js/time.js (Services/LocalTime.cs) -->
     <BlazorEnableTimeZoneSupport>false</BlazorEnableTimeZoneSupport>
     <EventSourceSupport>false</EventSourceSupport>
+    <!-- The [JSImport] source generator (Services/LocalTime.cs) emits unsafe marshalling code; the client's own code has none -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
