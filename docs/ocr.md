@@ -8,7 +8,7 @@ readable barcode, but they do have that page. Code: `Application/Ocr/` (`OcrServ
 `Persistence/Repositories/OcrRepository.cs`.
 
 It is off by default because it costs processor time: about a second per page of text on a desktop processor with one thread,
-several seconds on a small NAS, and about 200 MB more memory for the minutes it runs (given back afterwards). Nothing leaves the server: the text is read locally.
+several seconds on a small NAS, and about 150 MB more memory for the minutes it runs (given back afterwards). Nothing leaves the server: the text is read locally.
 
 ## How it works
 
@@ -118,11 +118,28 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
 - **Memory**: the models are loaded when a run starts and unloaded when it ends (about 30 MB). A page is decoded into one grey
   buffer reused for the whole run (about 3 MB for a 1600 × 2200 page; lines are cut from this 1600 px page, the detection model sees a smaller copy); the model inputs and outputs live in ONNX Runtime's native
   memory, and its memory arena gives its working memory back after every model run (`memory.enable_memory_arena_shrinkage`, memory
-  patterns off: every page has another size). Most of the working memory is the detection model's
-  feature maps, which grow with the square of `DetectionSide`. Measured with the published server (12 books, 8 imprints at
-  1988 × 2700, 4 without a text page, one thread): RSS 87 MB before, peak 308 MB during the run (+220 MB), 6.5 s in all. With
-  `DetectionSide` 1024: peak 264 MB (+177 MB), 5.1 s; with 1600: +265 MB. The idle trimmer gives it back after the run (about 105 MB).
+  patterns off: every page has another size). The working memory of a page has two parts:
+  - the detection model's feature maps, which grow with the square of `DetectionSide`: about 120 MB at 1280 (70 MB at 960, 195 MB
+    at 1600, 480 MB at 2560);
+  - the recognition, which grows with the width of the lines it reads (about 11 MB per 1000 pixels of line, each line 48 pixels
+    high). This is bounded whatever the page holds: a box longer than 64 times its height (small print across a spread, or a thin
+    border on a cover taken for text and read sideways: 20 × 3000 pixels is a line 7,200 pixels wide) is read in pieces of 64
+    heights that overlap by 16 (about 30 characters, so an ISBN with its label or a UPC with its add-on is whole in one piece), and
+    a batch of lines reads at most 8,192 pixels of width together (6 short lines, or 2 of the longest pieces): at most about
+    90 MB. Before, six such sideways boxes of a cover were read as one batch of six 7,200 pixel lines, about 550 MB at
+    once, and more with a larger `DetectionSide`.
+
+  One page is read at a time in the whole server: an import or an upload that identifies a new file by OCR takes turns with the
+  library's search per page, so their working memory never adds up. After each book (and when the models are unloaded) the freed
+  native memory goes back to the operating system (`malloc_trim`), so the process does not creep up over a long run.
+  Measured with the reader on generated pages (1280, one thread, 4-core VM; RSS 78 MB with the models loaded): every page, from a
+  normal imprint (1988 × 2700) over a full page of small print, a 7000 × 10000 PNG scan and a 3190 px spread with lines across it
+  to a cover with 12 lines of tiny print running down it, peaks at 204-217 MB (before: 215-412 MB); a run of 24 such pages stays
+  at about 300 MB at most, about 190 MB between books (before: 470 MB and 380 MB). Reading is as fast as before (lines up to
+  64 heights are read whole; a long line in pieces costs a fifth more for that line).
   1280 is the default because a slightly skewed test page loses lines at 1024 (the ISBN was still found on every test page).
+  On a NAS with little memory, the OCR adds about 150 MB while it runs; it is off by default (library option), and `DetectionSide`
+  960 saves another 50 MB at some risk for small print. Above 1600 it needs a lot more memory for little gain.
 
 ### What it costs
 
@@ -165,7 +182,7 @@ list the books by ISBN source `OCR`. The capability `ocrIsbn` is listed only whe
 | `StripWolf:Ocr:ModelPath` | `ocr` next to the binary | the folder with the two model files |
 | `StripWolf:Ocr:Threads` | 1 | ONNX Runtime threads for one page (more is faster, but runs at normal priority) |
 | `StripWolf:Ocr:MaxTextPages` | 3 | text pages read per book at most |
-| `StripWolf:Ocr:DetectionSide` | 1280 | long edge in pixels for finding the lines; memory grows with its square (1024 saves about 45 MB, small print may want 1600) |
+| `StripWolf:Ocr:DetectionSide` | 1280 | long edge in pixels for finding the lines; memory grows with its square (about 120 MB at 1280, 70 MB at 960, 195 MB at 1600, 480 MB at 2560; small print may want 1600) |
 
 ## Limits
 

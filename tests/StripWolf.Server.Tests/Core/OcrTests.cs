@@ -259,6 +259,70 @@ public class OcrTests
     }
 
     [Fact]
+    public void A_long_box_is_read_in_overlapping_pieces()
+    {
+        var shortBox = new TextBox(10, 20, 10 + PageTextReader.MaxLineRatio * 20, 40, 1);
+        Assert.Equal([shortBox], PageTextReader.Pieces(shortBox));
+        // a line of small print across a spread, and a thin box running down a cover (read sideways)
+        foreach (var box in new[] { new TextBox(5, 100, 3195, 120, 1), new TextBox(40, 10, 60, 3180, 1) })
+        {
+            var wide = box.Width > box.Height;
+            var side = wide ? box.Height : box.Width;
+            var pieces = PageTextReader.Pieces(box);
+            Assert.True(pieces.Count > 1);
+            Assert.All(pieces, piece => Assert.Equal(PageTextReader.MaxLineRatio * side, wide ? piece.Width : piece.Height));
+            Assert.All(pieces, piece => Assert.Equal(wide ? (box.Top, box.Bottom) : (box.Left, box.Right), wide ? (piece.Top, piece.Bottom) : (piece.Left, piece.Right)));
+            // from the start of the box to its end, each overlapping the one before by at least PieceOverlap line heights
+            Assert.Equal(wide ? box.Left : box.Top, wide ? pieces[0].Left : pieces[0].Top);
+            Assert.Equal(wide ? box.Right : box.Bottom, wide ? pieces[^1].Right : pieces[^1].Bottom);
+            for (var i = 1; i < pieces.Count; i++)
+            {
+                var overlap = wide ? pieces[i - 1].Right - pieces[i].Left : pieces[i - 1].Bottom - pieces[i].Top;
+                Assert.InRange(overlap, PageTextReader.PieceOverlap * side, PageTextReader.MaxLineRatio * side - 1);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_batch_of_lines_stays_within_its_width()
+    {
+        Assert.Equal([PageTextReader.BatchSize, 2], PageTextReader.Batches(Enumerable.Repeat(320, PageTextReader.BatchSize + 2).ToArray()));
+        int[] widths = [320, 500, 3000, 3000, 3000, 5000, 9000];
+        var batches = PageTextReader.Batches(widths);
+        Assert.Equal([2, 2, 1, 1, 1], batches);
+        var start = 0;
+        foreach (var count in batches)
+        {
+            // padded to its widest line: within the budget, or one line alone
+            Assert.True(count == 1 || count * widths[start + count - 1] <= PageTextReader.MaxBatchWidth);
+            start += count;
+        }
+        Assert.Empty(PageTextReader.Batches([]));
+    }
+
+    [Fact]
+    public void The_isbn_on_a_line_longer_than_one_piece_is_read()
+    {
+        var models = Path.Combine(AppContext.BaseDirectory, "ocr");
+        using var reader = new PageTextReader(Path.Combine(models, "PP-OCRv6_det_small_int8.onnx"), Path.Combine(models, "PP-OCRv6_rec_tiny.onnx"), 1);
+        var imprint = Load(ImprintFixture(), 1600);
+        var isbnLine = reader.Read(imprint, out _, Ct).Single(line => IsbnText.Find([line.Text]) is not null).Box;
+        // the imprint on the left of a page four times as wide, its ISBN line one box reaching to the right edge
+        var width = imprint.Width * 4;
+        var pixels = new byte[width * imprint.Height];
+        Array.Fill(pixels, (byte)246);
+        for (var y = 0; y < imprint.Height; y++)
+        {
+            imprint.Pixels.AsSpan(y * imprint.Width, imprint.Width).CopyTo(pixels.AsSpan(y * width));
+        }
+        var page = new LuminanceImage(pixels, width, imprint.Height);
+        var box = isbnLine with { Right = width };
+        Assert.True(box.Width > PageTextReader.MaxLineRatio * box.Height);
+        var lines = reader.Recognize(page, [box], Ct);
+        Assert.Equal(Isbn, IsbnText.Find(lines.Select(line => line.Text))?.Isbn);
+    }
+
+    [Fact]
     public void A_missing_model_is_an_invalid_data_error() =>
         Assert.Throws<InvalidDataException>(() => new PageTextReader(Path.Combine(AppContext.BaseDirectory, "ocr", "missing.onnx"),
             Path.Combine(AppContext.BaseDirectory, "ocr", "PP-OCRv6_rec_tiny.onnx"), 1));
