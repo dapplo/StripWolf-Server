@@ -187,7 +187,7 @@
                                     <div class="chips" data-testid="import-series-hits">
                                         @foreach (var hit in _seriesHits)
                                         {
-                                            <button type="button" class="chip @(_seriesId == hit.Id ? "accent" : "")" @onclick="() => PickSeries(hit)">@hit.Metadata.Title</button>
+                                            <button type="button" class="chip @(_seriesId == hit.Id ? "accent" : "")" @onclick="() => PickSeries(hit)">@hit.Metadata.Title@(hit.Oneshot ? $" · {Text.ImportSeriesOneshot}" : "")</button>
                                         }
                                     </div>
                                 }

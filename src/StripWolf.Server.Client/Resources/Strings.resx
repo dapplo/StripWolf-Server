@@ -1429,6 +1429,7 @@
   <data name="ImportDiscarded" xml:space="preserve"><value>Set aside in the folder's .rejected folder.</value></data>
   <data name="ImportUndone" xml:space="preserve"><value>Placement undone; the file is back in the import folder.</value></data>
   <data name="ImportSeriesSearch" xml:space="preserve"><value>Existing series</value></data>
+  <data name="ImportSeriesOneshot" xml:space="preserve"><value>one-shot</value></data>
   <data name="ImportSeriesSearchPlaceholder" xml:space="preserve"><value>Type to search the library's series</value></data>
   <data name="ImportOrNewSeries" xml:space="preserve"><value>or a new series</value></data>
   <data name="ImportNumber" xml:space="preserve"><value>Number</value></data>

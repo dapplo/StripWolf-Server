@@ -214,6 +214,62 @@ public sealed class ImportTests
     }
 
     [Fact]
+    public async Task A_one_shot_picked_as_the_series_joins_the_series_the_file_starts()
+    {
+        await using var setup = await StartAsync();
+        // "Lonely" is a loose book in the library's root (a one-shot); an admin picks it as the series of "Lonely 2"
+        var oneshot = (await TestServer.JsonAsync(await setup.Admin.GetAsync("/api/v1/series?search=Lonely", Ct)))["content"]![0]!;
+        Assert.True(oneshot["oneshot"]!.GetValue<bool>());
+        var oneshotId = oneshot["id"]!.GetValue<string>();
+        var lonelyBook = (await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/series/{oneshotId}/books", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+        var lonelyFile = Path.Combine(setup.Server.LibraryPath, "Lonely.cbz");
+        var written = File.GetLastWriteTimeUtc(lonelyFile);
+        Put(setup, "Lonely 2.cbz", Comic(31));
+        var item = Item(await RoundAsync(setup), "Lonely 2.cbz");
+        Assert.NotEqual("PLACED", item["state"]!.GetValue<string>());
+
+        var placed = await TestServer.JsonAsync(await setup.Admin.PostAsJsonAsync($"{Base}/admin/imports/{item["id"]}/place", new { seriesId = oneshotId, number = "2" }, Ct));
+
+        Assert.Equal("PLACED", placed["state"]!.GetValue<string>());
+        Assert.True(File.Exists(Path.Combine(setup.WritePath, "Lonely", "Lonely 02.cbz")));
+        // one series with both books: the loose book joined it (its file untouched), its one-shot series is gone
+        var placedBook = await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/books/{placed["bookId"]}", Ct));
+        var seriesId = placedBook["seriesId"]!.GetValue<string>();
+        var joined = await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/books/{lonelyBook}", Ct));
+        Assert.Equal(seriesId, joined["seriesId"]!.GetValue<string>());
+        Assert.Equal(2, (await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/series/{seriesId}", Ct)))["booksCount"]!.GetValue<int>());
+        Assert.True((await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/series/{oneshotId}", Ct)))["deleted"]!.GetValue<bool>());
+        Assert.Equal(written, File.GetLastWriteTimeUtc(lonelyFile));
+        var operations = (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/imports/{item["id"]}/operations", Ct));
+        Assert.Contains(operations, operation => operation!["kind"]!.GetValue<string>() == "JOIN");
+
+        // undo: the placed file goes, the loose book is a one-shot again (same book id)
+        var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{item["id"]}/undo", null, Ct));
+        Assert.Equal("NEEDS_DECISION", undone["state"]!.GetValue<string>());
+        var back = await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/books/{lonelyBook}", Ct));
+        var backSeries = await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/series/{back["seriesId"]!.GetValue<string>()}", Ct));
+        Assert.True(backSeries["oneshot"]!.GetValue<bool>());
+        Assert.True(File.Exists(lonelyFile));
+    }
+
+    [Fact]
+    public async Task A_new_series_takes_in_the_one_shot_of_its_title()
+    {
+        await using var setup = await StartAsync();
+        var oneshotId = (await TestServer.JsonAsync(await setup.Admin.GetAsync("/api/v1/series?search=Lonely", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+        Put(setup, "Lonely 2.cbz", Comic(32));
+        var item = Item(await RoundAsync(setup), "Lonely 2.cbz");
+
+        // the admin names the series instead of picking the one-shot
+        var placed = await TestServer.JsonAsync(await setup.Admin.PostAsJsonAsync($"{Base}/admin/imports/{item["id"]}/place", new { newSeries = "lonely", number = "2" }, Ct));
+
+        Assert.Equal("PLACED", placed["state"]!.GetValue<string>());
+        var seriesId = (await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/books/{placed["bookId"]}", Ct)))["seriesId"]!.GetValue<string>();
+        Assert.Equal(2, (await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/series/{seriesId}", Ct)))["booksCount"]!.GetValue<int>());
+        Assert.True((await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/series/{oneshotId}", Ct)))["deleted"]!.GetValue<bool>());
+    }
+
+    [Fact]
     public async Task A_new_series_needs_two_sources_or_a_decision()
     {
         await using var setup = await StartAsync();

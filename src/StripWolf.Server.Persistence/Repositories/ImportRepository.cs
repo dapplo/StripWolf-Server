@@ -314,6 +314,34 @@ public sealed class ImportRepository(Database database) : IImportRepository
             return list;
         }, cancellationToken);
 
+    public async Task<ImportOneshot?> OneshotAsync(string libraryId, string seriesId, CancellationToken cancellationToken = default) =>
+        (await OneshotsAsync(libraryId, seriesId, cancellationToken)).FirstOrDefault();
+
+    public Task<List<ImportOneshot>> OneshotsAsync(string libraryId, CancellationToken cancellationToken = default) =>
+        OneshotsAsync(libraryId, null, cancellationToken);
+
+    private Task<List<ImportOneshot>> OneshotsAsync(string libraryId, string? seriesId, CancellationToken cancellationToken) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command($"""
+                SELECT s.id, m.title, b.id, b.url FROM series s
+                JOIN series_metadata m ON m.series_id = s.id
+                JOIN book b ON b.series_id = s.id
+                WHERE s.library_id = $library AND ($series IS NULL OR s.id = $series) AND s.oneshot = 1 AND s.deleted_date IS NULL
+                    AND b.deleted_date IS NULL AND {SupersedeSql.Counted("b")}
+                ORDER BY s.id, b.id
+                """);
+            command.P("$library", libraryId);
+            command.P("$series", seriesId);
+            var list = new List<ImportOneshot>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new ImportOneshot(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3)));
+            }
+            return list;
+        }, cancellationToken);
+
     public Task<List<string>> NumbersAsync(string seriesId, CancellationToken cancellationToken = default) =>
         database.ReadAsync(session =>
         {
