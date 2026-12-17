@@ -33,11 +33,19 @@ public abstract record ServerTask
     /// emptying of its trash); null for any other task
     /// </summary>
     public virtual string? ExclusiveLibrary => null;
+
+    /// <summary>
+    /// The library the task works on, whose <see cref="Library.BackgroundPriority"/> orders it against the tasks of other libraries in
+    /// its tier (see <see cref="TaskQueue"/>); null for a task of the whole server
+    /// </summary>
+    public virtual string? OfLibrary => null;
 }
 
 /// <summary>Scan a library folder (deep: re-analyze every book)</summary>
 public sealed record ScanLibraryTask(string LibraryId, bool Deep = false) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string? ExclusiveLibrary => LibraryId;
 
     public override string Key => "scan:" + LibraryId + (Deep ? ":deep" : "");
@@ -49,6 +57,8 @@ public sealed record ScanLibraryTask(string LibraryId, bool Deep = false) : Serv
 /// </summary>
 public sealed record ScanChangesTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string? ExclusiveLibrary => LibraryId;
 
     public override string Key => "changes:" + LibraryId;
@@ -57,6 +67,8 @@ public sealed record ScanChangesTask(string LibraryId) : ServerTask
 /// <summary>Re-analyze every book of a library</summary>
 public sealed record AnalyzeLibraryTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "analyze:" + LibraryId;
 }
 
@@ -66,18 +78,24 @@ public sealed record AnalyzeLibraryTask(string LibraryId) : ServerTask
 /// </summary>
 public sealed record AnalyzePendingTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "analyze-pending:" + LibraryId;
 }
 
 /// <summary>Re-read ComicInfo.xml of every book and series of a library</summary>
 public sealed record RefreshMetadataTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "metadata:" + LibraryId;
 }
 
 /// <summary>Re-analyze the books of one series, or one book (<see cref="BookId"/> set)</summary>
 public sealed record AnalyzeSeriesTask(string LibraryId, string SeriesId, string? BookId = null) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => BookId is null ? "analyze-series:" + SeriesId : BookKey(BookId);
 
     /// <summary>The key of the task that analyzes one book</summary>
@@ -87,12 +105,16 @@ public sealed record AnalyzeSeriesTask(string LibraryId, string SeriesId, string
 /// <summary>Re-read ComicInfo.xml of the books of one series, or of one book (<see cref="BookId"/> set)</summary>
 public sealed record RefreshSeriesMetadataTask(string LibraryId, string SeriesId, string? BookId = null) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => BookId is null ? "metadata-series:" + SeriesId : "metadata-book:" + BookId;
 }
 
 /// <summary>Hard-delete the soft-deleted series and books of a library</summary>
 public sealed record EmptyTrashTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "trash:" + LibraryId;
 
     public override bool Immediate => true;
@@ -103,6 +125,8 @@ public sealed record EmptyTrashTask(string LibraryId) : ServerTask
 /// <summary>Hash the files of a library that have no hash yet</summary>
 public sealed record HashLibraryTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "hash:" + LibraryId;
 
     public override bool LowPriority => true;
@@ -111,6 +135,8 @@ public sealed record HashLibraryTask(string LibraryId) : ServerTask
 /// <summary>Queue the conversions to CBZ of a library with convertToCbz (the conversions themselves run on the conversion worker)</summary>
 public sealed record ConvertLibraryTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "convert:" + LibraryId;
 
     public override bool LowPriority => true;
@@ -122,6 +148,8 @@ public sealed record ConvertLibraryTask(string LibraryId) : ServerTask
 /// </summary>
 public sealed record ReadBarcodesTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "barcodes:" + LibraryId;
 
     public override bool Lowest => true;
@@ -135,6 +163,8 @@ public sealed record ReadBarcodesTask(string LibraryId) : ServerTask
 /// </summary>
 public sealed record HashPagesTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "page-hashes:" + LibraryId;
 
     public override bool Lowest => true;
@@ -148,6 +178,8 @@ public sealed record HashPagesTask(string LibraryId) : ServerTask
 /// </summary>
 public sealed record ReadPanelsTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "panels:" + LibraryId;
 
     public override bool Lowest => true;
@@ -161,6 +193,8 @@ public sealed record ReadPanelsTask(string LibraryId) : ServerTask
 /// </summary>
 public sealed record ReadIsbnTextTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "ocr:" + LibraryId;
 
     public override bool Lowest => true;
@@ -174,6 +208,8 @@ public sealed record ReadIsbnTextTask(string LibraryId) : ServerTask
 /// </summary>
 public sealed record LookupIsbnTask(string LibraryId) : ServerTask
 {
+    public override string? OfLibrary => LibraryId;
+
     public override string Key => "isbn-lookup:" + LibraryId;
 
     public override bool Lowest => true;
@@ -189,11 +225,15 @@ public sealed record MaintenanceTask : ServerTask
 
 /// <summary>
 /// The bounded, de-duplicating queue of the single background worker: normal tasks first, then low-priority ones, then the lowest
-/// (<see cref="ServerTask.Lowest"/>: they check <see cref="HasWaitingAbove"/> between steps and give way).
+/// (<see cref="ServerTask.Lowest"/>: they check <see cref="HasWaitingAbove"/> between steps and give way). Within a tier the tasks of
+/// a library with a higher <see cref="Library.BackgroundPriority"/> (<paramref name="priorities"/>) go first, else the order they were
+/// queued in; in the lowest tier the ISBN lookups (order 0, network only) still go before everything, then the library's priority
+/// decides before the <see cref="ServerTask.LowestOrder"/> (a high library's OCR goes before a low library's barcode search). The
+/// order is decided when a task is taken, so a changed priority counts for the tasks already queued.
 /// <see cref="ServerTask.Immediate"/> tasks wait in a queue of their own for the worker's second lane. <see cref="WaitForIdleAsync"/> completes when nothing is queued or running (used by tests and the shutdown log). While an admin
 /// paused the background work (<paramref name="pause"/>) the lowest tasks give way too, and the worker takes nothing.
 /// </summary>
-public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause = null)
+public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause = null, LibraryPriorities? priorities = null)
 {
     /// <summary>More queued tasks are refused (they are cheap to request again)</summary>
     public const int Capacity = 1000;
@@ -261,9 +301,11 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     private static bool FindsFileFacts(ServerTask task) => task is not LookupIsbnTask;
 
     /// <summary>
-    /// For the barcode and OCR searches: <see cref="HasWaitingAbove"/>, or a lowest task of a smaller
-    /// <see cref="ServerTask.LowestOrder"/> than <paramref name="running"/> waits: an ISBN lookup (so the ISBNs found are looked up
-    /// without waiting for the whole search), and for the OCR also a barcode search (of any library)
+    /// For the barcode, OCR, repeated pages and panel searches: <see cref="HasWaitingAbove"/>, or a lowest task waits that goes before
+    /// <paramref name="running"/> (<see cref="LowestRank"/>): an ISBN lookup (so the ISBNs found are looked up without waiting for the
+    /// whole search), a task of a library with a higher priority, and for the OCR also a barcode search of a library of the same
+    /// priority. <paramref name="running"/> may name no library (the searches pass one task for every library): the running task of
+    /// its type then stands for it.
     /// </summary>
     public bool HasWaitingAhead(ServerTask running)
     {
@@ -273,8 +315,49 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         }
         lock (_lock)
         {
-            return _normal.Count + _low.Count > 0 || (_lowest.First is { } first && first.Value.LowestOrder < running.LowestOrder);
+            if (_normal.Count + _low.Count > 0)
+            {
+                return true;
+            }
+            if (string.IsNullOrEmpty(running.OfLibrary) && _runningTasks.Find(task => task.GetType() == running.GetType()) is { } actual)
+            {
+                running = actual;
+            }
+            var rank = LowestRank(running);
+            foreach (var task in _lowest)
+            {
+                if (LowestRank(task).CompareTo(rank) < 0)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
+    }
+
+    /// <summary>The order of the lowest tasks, smaller first: the ISBN lookups, then by library priority (higher first), then by <see cref="ServerTask.LowestOrder"/></summary>
+    private (int Lookup, int Priority, int Order) LowestRank(ServerTask task) =>
+        (task.LowestOrder == 0 ? 0 : 1, -PriorityOf(task), task.LowestOrder);
+
+    private int PriorityOf(ServerTask task) => priorities?.Of(task.OfLibrary) ?? LibraryPriority.Normal;
+
+    /// <summary>Takes the task of <paramref name="list"/> that goes first (the first of the highest priority, see <see cref="TaskQueue"/>)</summary>
+    private ServerTask TakeFirst(LinkedList<ServerTask> list, bool lowest)
+    {
+        var best = list.First!;
+        if (priorities is not null)
+        {
+            for (var node = best.Next; node is not null; node = node.Next)
+            {
+                var better = lowest ? LowestRank(node.Value).CompareTo(LowestRank(best.Value)) < 0 : PriorityOf(node.Value) > PriorityOf(best.Value);
+                if (better)
+                {
+                    best = node;
+                }
+            }
+        }
+        list.Remove(best);
+        return best.Value;
     }
 
     /// <summary>
@@ -402,8 +485,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         lock (_lock)
         {
             var list = _normal.Count > 0 ? _normal : _low.Count > 0 ? _low : _lowest;
-            task = list.First!.Value;
-            list.RemoveFirst();
+            task = TakeFirst(list, lowest: ReferenceEquals(list, _lowest));
             _queuedKeys.Remove(task.Key);
             _running++;
             _runningTasks.Add(task);

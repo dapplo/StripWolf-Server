@@ -128,6 +128,8 @@ public static class Composition
         services.AddSingleton<AccessLog>();
         // first: the saved pause is known before any background work starts
         services.AddHostedService<BackgroundPauseLoader>();
+        // second: the libraries' background priorities are known before any background work is taken
+        services.AddHostedService<LibraryPrioritiesLoader>();
         services.AddHostedService<AccessLogWriter>();
         services.AddSingleton<PairingCodes>();
         services.AddSingleton<ShortCodeGuard>();
@@ -148,6 +150,7 @@ public static class Composition
         services.AddSingleton<LibraryRoots>();
         services.AddSingleton<FolderBrowser>();
         services.AddSingleton<ThumbnailFiles>();
+        services.AddSingleton<LibraryPriorities>();
         services.AddSingleton<TaskQueue>();
         services.AddSingleton<ScanProgressTracker>();
         services.AddSingleton<BookProcessor>();

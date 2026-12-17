@@ -70,7 +70,9 @@ What these endpoints add to Komga's:
   `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`,
   `scanDiskReads` (books a scan reads from disk at the same time, 0 to 16; 0: the server setting `ScanDiskReads`), `scanWorkers`
   (books a scan analyzes at the same time, 0 to 16; 0: the server setting `ScanWorkers`), `scanReadKilobytes` (size of each read
-  of a scan's whole-file read, 0 or 64 to 16384 KiB; 0: the server setting `ScanReadKilobytes`; see "Scan speed"); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST admin/filesystem` entry (`false`:
+  of a scan's whole-file read, 0 or 64 to 16384 KiB; 0: the server setting `ScanReadKilobytes`; see "Scan speed"), `backgroundPriority` (1 high, 0 normal, -1 low: the order of
+  the library's background work against other libraries, docs/architecture.md "Background priority of a library"; other values
+  400); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST admin/filesystem` entry (`false`:
   the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
   server's user may not read; such a folder cannot be opened) and `truncated` of the listing (more than 2,000 entries, the rest
   left out). Their meaning: `docs/architecture.md` and the

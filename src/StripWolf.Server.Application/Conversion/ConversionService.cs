@@ -71,6 +71,7 @@ public sealed class ConversionService(
     DiskSpace disk,
     BackgroundPause adminPause,
     IPanelRepository panels,
+    LibraryPriorities libraryPriorities,
     ILogger<ConversionService> logger) : BackgroundService
 {
     public const string StateNone = "none";
@@ -120,6 +121,12 @@ public sealed class ConversionService(
     private long _sequence;
     private long _reserved;
     private int _onDemand;
+
+    /// <summary>
+    /// The library's background priority for a background conversion (library and ahead-of-time ones: a library with a higher
+    /// priority converts first); what a person asked for or reads keeps its own order
+    /// </summary>
+    private int LibraryPriorityOf(Job job) => job.Priority > ConversionPriority.Reading ? libraryPriorities.Of(job.LibraryId) : 0;
 
     private sealed class Job(string key, string bookId, string libraryId, string kind, ConversionPriority priority, long sequence, long estimate = 0)
         : IRunningConversion
@@ -657,7 +664,7 @@ public sealed class ConversionService(
         lock (_lock)
         {
             var running = _jobs.Values.FirstOrDefault(job => job.Running);
-            var next = _jobs.Values.Where(job => !job.Running && libraryVisible(job.LibraryId)).OrderBy(job => job.Priority).ThenBy(job => job.Sequence).Take(10);
+            var next = _jobs.Values.Where(job => !job.Running && libraryVisible(job.LibraryId)).OrderBy(job => job.Priority).ThenByDescending(LibraryPriorityOf).ThenBy(job => job.Sequence).Take(10);
             shown = (running is null || !libraryVisible(running.LibraryId) ? next : next.Prepend(running)).Select(job => (job, job.Running, job.PagesDone, job.PagesTotal)).ToList();
             waiting = _jobs.Count - (running is null ? 0 : 1);
             failures = _failureLog.Values.Where(failure => libraryVisible(failure.LibraryId)).OrderByDescending(failure => failure.Time).ToList();
@@ -877,7 +884,7 @@ public sealed class ConversionService(
             var onlyForPeople = adminPause.IsPaused;
             lock (_lock)
             {
-                job = _jobs.Values.Where(candidate => !candidate.Running && (!onlyForPeople || candidate.Priority <= ConversionPriority.Reading)).OrderBy(candidate => candidate.Priority).ThenBy(candidate => candidate.Sequence).FirstOrDefault();
+                job = _jobs.Values.Where(candidate => !candidate.Running && (!onlyForPeople || candidate.Priority <= ConversionPriority.Reading)).OrderBy(candidate => candidate.Priority).ThenByDescending(LibraryPriorityOf).ThenBy(candidate => candidate.Sequence).FirstOrDefault();
                 if (job is null)
                 {
                     continue;

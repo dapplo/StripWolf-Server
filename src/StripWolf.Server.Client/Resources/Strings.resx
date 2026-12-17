@@ -1672,6 +1672,11 @@
   <data name="ScanReadKilobytesLabel" xml:space="preserve"><value>Read size (KiB)</value></data>
   <data name="ScanReadKilobytesHint" xml:space="preserve"><value>How much a scan asks the disk for in one read when it reads a book, 64 to 16384 KiB. 0 uses the server setting (1024).</value></data>
   <data name="ScanReadKilobytesRange" xml:space="preserve"><value>The read size must be 0 or 64 to 16384 KiB.</value></data>
+  <data name="BackgroundPriority" xml:space="preserve"><value>Background priority</value></data>
+  <data name="BackgroundPriorityHint" xml:space="preserve"><value>Which library gets its background work first (file hashing, conversions to CBZ, barcode and OCR searches, repeated pages, panels). Low waits until every other library is done; scans and reading are never held back.</value></data>
+  <data name="BackgroundPriority_High" xml:space="preserve"><value>High</value></data>
+  <data name="BackgroundPriority_Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="BackgroundPriority_Low" xml:space="preserve"><value>Low</value></data>
   <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Scan read size (KiB)</value></data>
   <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>How much a scan reads from a book in one request. Larger reads mean fewer requests to the disk. A library can set its own; a test run measures it.</value></data>
   <data name="AccessAttempts" xml:space="preserve"><value>Access attempts</value></data>

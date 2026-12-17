@@ -144,6 +144,14 @@ public sealed record Library
     /// server setting <c>ScanReadKilobytes</c> (itself 1,024).
     /// </summary>
     public int ScanReadKilobytes { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: the order of this library's background work against that of other libraries (file hashing, conversions to
+    /// CBZ, barcode and OCR searches, repeated pages, panels): <see cref="LibraryPriority.High"/> first, <see cref="LibraryPriority.Low"/>
+    /// last; libraries of the same priority keep the order their work was queued in. It never moves work across tiers (a scan still
+    /// goes before any hashing) and does not touch what people ask for (reading, a requested conversion). Default 0 (normal).
+    /// </summary>
+    public int BackgroundPriority { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -221,6 +229,9 @@ public sealed record LibraryCreation
 
     /// <summary>StripWolf addition: see <see cref="Library.ScanReadKilobytes"/> (default 0: the server setting)</summary>
     public int ScanReadKilobytes { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="Library.BackgroundPriority"/> (default 0: normal)</summary>
+    public int BackgroundPriority { get; init; }
 }
 
 /// <summary>
@@ -297,4 +308,27 @@ public sealed record LibraryUpdate
 
     /// <summary>StripWolf addition: see <see cref="Library.ScanReadKilobytes"/></summary>
     public int? ScanReadKilobytes { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="Library.BackgroundPriority"/></summary>
+    public int? BackgroundPriority { get; init; }
+}
+
+/// <summary>The values of <see cref="Library.BackgroundPriority"/></summary>
+public static class LibraryPriority
+{
+    /// <summary>The library's background work goes before that of normal and low libraries</summary>
+    public const int High = 1;
+
+    /// <summary>The default</summary>
+    public const int Normal = 0;
+
+    /// <summary>The library's background work waits for that of every other library</summary>
+    public const int Low = -1;
+
+    /// <summary>A valid value</summary>
+    public static bool IsValid(int priority) => priority is >= Low and <= High;
+
+    /// <summary>The error for an invalid value, null when it is valid</summary>
+    public static string? Validate(int? priority) =>
+        priority is null || IsValid(priority.Value) ? null : "backgroundPriority must be -1 (low), 0 (normal) or 1 (high)";
 }
