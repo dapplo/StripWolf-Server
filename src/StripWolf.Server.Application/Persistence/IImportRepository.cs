@@ -1,3 +1,5 @@
+using StripWolf.Formats.Quality;
+
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>Port: see the adapter <c>ImportRepository</c> (docs/imports.md)</summary>

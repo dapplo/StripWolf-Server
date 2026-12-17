@@ -15,6 +15,8 @@ dependencies, Native AOT and trimming safe. Every parser treats its input as unt
 - `StripWolf.Formats.Archives`: the types of a comic archive reader (`IComicArchive`, `ComicArchiveEntry`, `ArchiveLimits`, the
   `ArchiveException`s, `LimitedReadStream`, `FailedEntryStream`); the readers are in
   [Dapplo.StripWolf.Archives](https://www.nuget.org/packages/Dapplo.StripWolf.Archives).
+- `StripWolf.Formats.Quality`: `CopyQuality.Measure` and `Compare`, the rough quality check of two copies of one book (median page
+  resolution, then bytes per page at the same image type; fewer pages is never better), as `BookQuality` and `CopyComparison`.
 - `StripWolf.Formats.Panels`: panels normalized to 0..1 of the page (`Panel`, `PanelPoint`), `AcbfPanels` between ACBF frames in
   pixels and panels (clamped, tiny frames dropped), `PanelCodec` for the compact text form (`x,y,w,h|x y x y ...;...`), and
   `PanelFilePage`/`PanelFileResult` for `CbzPanelWriter` in Dapplo.StripWolf.Archives.
