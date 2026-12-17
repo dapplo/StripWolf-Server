@@ -92,3 +92,25 @@ outline (bookmarks) as `Bookmark` on the page each entry points to. EPUB metadat
 `CoverArtist`, `edt` → `Editor`, `trl` → `Translator`), `dc:publisher`, `dc:language`, `dc:date`, `dc:description`, `dc:subject`
 → `Tags`, an ISBN identifier → `GTIN`, `calibre:series`/`belongs-to-collection` → `Series` with its index as `Number`, and a
 right-to-left spine → `Manga`.
+
+## ComicInfo.xml in downloads
+
+A CBZ downloaded through the StripWolf API (`GET /api/stripwolf/v1/books/{id}/file`, the default download and `?rendition=cbz`)
+carries what the server knows about the book in its ComicInfo.xml, also when it learned it after the file was made: a CBZ converted
+from a PDF before a catalogue answered, details a person edited, a CBZ without any ComicInfo.xml. The file on disk is never changed;
+`StripWolf.Server.Files/Archives/CbzComicInfoPatch.cs` puts the sent copy together from the file's own bytes: the entries as they are
+(compressed or not), the old ComicInfo.xml entry cut out, the new one stored at the end, a new central directory. Only the central
+directory and the old ComicInfo.xml are read, the length is known up front, so `Range` requests work. A ZIP this cannot patch safely
+(ZIP64, data before the ZIP, entries that overlap, an encrypted, unreadable or too large ComicInfo.xml) is sent as it is.
+`?rendition=original` and the Komga API (`/api/v1/books/{id}/file`, as Komga) always send the file byte for byte.
+
+Which values go in (`StripWolf.Server.Application/Reading/DownloadComicInfo.cs`): the file's own ComicInfo.xml is the base and every
+element it has stays as written (also unknown ones and `Pages`) unless the server's value differs **and** either the file has none or
+the value is locked (a person edited it). A locked empty value removes the file's element. Values are compared the way a scan reads
+them (tags and genres ignoring case, `Series` with `Volume`), so a scan of the download gives the same details again. The elements:
+`Title` (not a title the scanner made from the file name), `Summary`, `Number`, `Year`/`Month`/`Day`, the author roles (as a whole),
+`Tags`, `Web` (the links), `GTIN` (the ISBN; a `GTIN` that is no ISBN, such as a UPC, is never replaced or removed), and from the
+series `Series`, `Publisher`, `LanguageISO`, `Genre`, `Count` and `Manga` (only right to left, or a locked direction). Unlocked values
+that differ from what the file says come from a library that does not import ComicInfo: the file's own values are kept. A CBZ without
+a ComicInfo.xml gets one only when the server knows more than its file and folder names (number and series title). Element changes go
+through `ComicInfoRewriter.SetElements` (Formats), which keeps the rest of the document and puts new elements in schema order.

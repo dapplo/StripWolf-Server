@@ -86,6 +86,13 @@ public interface IComicFiles
     /// <summary>A ComicInfo.xml document</summary>
     byte[] WriteComicInfo(ComicInfo info);
 
+    /// <summary>
+    /// Reads the layout of the CBZ at <paramref name="path"/> so it can be sent with another ComicInfo.xml without copying it
+    /// (docs/comicinfo.md, "ComicInfo.xml in downloads"). Null when it cannot be done without rewriting the file: not a ZIP the patch
+    /// understands (ZIP64, split, damaged or overlapping entries), too many entries, or a ComicInfo.xml that is too large.
+    /// </summary>
+    ICbzComicInfoPatch? PrepareComicInfoPatch(string path);
+
     /// <summary>The ComicInfo fields an EPUB package's metadata fills</summary>
     ComicInfo ToComicInfo(EpubMetadata metadata);
 }

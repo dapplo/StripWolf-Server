@@ -12,6 +12,8 @@ namespace StripWolf.Server.Web.Reading;
 /// result, with a strong ETag from the sent file's size and modification time. A download of the whole file (no Range) is dropped from
 /// the operating system's cache once it is sent: an app downloading books for offline reading would otherwise leave every book it took
 /// in the cache, which Docker and Synology count as the container's memory. Range requests (a client reading from the file) keep it.
+/// The StripWolf API sends CBZs with the book's details in their ComicInfo.xml (<see cref="CbzDownloads"/>, the <c>WithDetails</c>
+/// methods); the Komga API sends every file as it is, as Komga does.
 /// </summary>
 public static class BookDownloads
 {
@@ -30,11 +32,48 @@ public static class BookDownloads
     public static PhysicalFileHttpResult Cbz(HttpContext context, string path, string name) =>
         Send(context, path, BookFormats.ZipMediaType, name + ".cbz");
 
-    private static PhysicalFileHttpResult Send(HttpContext context, string path, string contentType, string fileName)
+    /// <summary>
+    /// <see cref="Default"/> with the book's details in the ComicInfo.xml of a CBZ (the stored CBZ, or the book's own file when it is
+    /// one); every other file as it is
+    /// </summary>
+    public static async Task<IResult> DefaultWithDetailsAsync(HttpContext context, ReadableBook book)
     {
+        if (PdfPages.StoredFile(book.Info) is { } stored)
+        {
+            return await CbzWithDetailsAsync(context, book, stored);
+        }
+        if (BookFormats.FromMediaType(book.Info.MediaType) == BookFormat.Cbz)
+        {
+            return await SendWithDetailsAsync(context, book.Info, book.Path, book.Info.MediaType, Path.GetFileName(book.Path));
+        }
+        return Original(context, book);
+    }
+
+    /// <summary><see cref="Cbz"/> with the book's details in its ComicInfo.xml</summary>
+    public static Task<IResult> CbzWithDetailsAsync(HttpContext context, ReadableBook book, string path) =>
+        SendWithDetailsAsync(context, book.Info, path, BookFormats.ZipMediaType, book.Info.Name + ".cbz");
+
+    private static async Task<IResult> SendWithDetailsAsync(HttpContext context, BookFileInfo info, string path, string contentType, string fileName)
+    {
+        var withDetails = context.RequestServices.GetService<CbzDownloads>() is { } downloads
+            ? await downloads.OpenWithDetailsAsync(info, path, context.RequestAborted)
+            : null;
+        if (withDetails is null)
+        {
+            return Send(context, path, contentType, fileName);
+        }
         var file = new FileInfo(path);
-        var etag = "\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) + "\"";
+        var etag = "\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) +
+            "-" + withDetails.Version + "\"";
+        var modified = withDetails.DetailsModified > file.LastWriteTimeUtc ? withDetails.DetailsModified : file.LastWriteTimeUtc;
         context.Response.Headers.CacheControl = PageService.CacheControl;
+        ForgetAfterWholeDownload(context, path);
+        return TypedResults.Stream(withDetails.Content, contentType, fileName, lastModified: new DateTimeOffset(DateTime.SpecifyKind(modified, DateTimeKind.Utc)),
+            entityTag: new EntityTagHeaderValue(etag), enableRangeProcessing: true);
+    }
+
+    private static void ForgetAfterWholeDownload(HttpContext context, string path)
+    {
         if (string.IsNullOrEmpty(context.Request.Headers.Range.ToString()) && context.RequestServices.GetService<IComicFiles>() is { } comicFiles)
         {
             context.Response.OnCompleted(() =>
@@ -43,6 +82,14 @@ public static class BookDownloads
                 return Task.CompletedTask;
             });
         }
+    }
+
+    private static PhysicalFileHttpResult Send(HttpContext context, string path, string contentType, string fileName)
+    {
+        var file = new FileInfo(path);
+        var etag = "\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) + "\"";
+        context.Response.Headers.CacheControl = PageService.CacheControl;
+        ForgetAfterWholeDownload(context, path);
         return TypedResults.PhysicalFile(path, contentType, fileName, lastModified: file.LastWriteTimeUtc,
             entityTag: new EntityTagHeaderValue(etag), enableRangeProcessing: true);
     }

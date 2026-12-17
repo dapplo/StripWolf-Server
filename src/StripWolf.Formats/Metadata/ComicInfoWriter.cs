@@ -11,6 +11,19 @@ namespace StripWolf.Formats.Metadata;
 /// </summary>
 public static class ComicInfoWriter
 {
+    /// <summary>
+    /// The elements of <c>ComicInfo</c> in the order of schema v2.1 (with <c>PageProgressionDirection</c>, which the parser also reads,
+    /// where <see cref="Write"/> puts it): <see cref="ComicInfoRewriter.SetElements"/> inserts a new element at its place in this order.
+    /// </summary>
+    public static IReadOnlyList<string> ElementOrder { get; } =
+    [
+        "Title", "Series", "Number", "Count", "Volume", "AlternateSeries", "AlternateNumber", "AlternateCount", "Summary", "Notes", "Year",
+        "Month", "Day", "Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist", "Editor", "Translator", "Publisher", "Imprint",
+        "Genre", "Tags", "Web", "PageCount", "LanguageISO", "Format", "BlackAndWhite", "Manga", "PageProgressionDirection", "Characters",
+        "Teams", "Locations", "ScanInformation", "StoryArc", "StoryArcNumber", "SeriesGroup", "AgeRating", "Pages", "CommunityRating",
+        "MainCharacterOrTeam", "Review", "GTIN",
+    ];
+
     public static byte[] Write(ComicInfo info)
     {
         using var buffer = new MemoryStream();
@@ -138,7 +151,7 @@ public static class ComicInfoWriter
         return buffer.ToArray();
     }
 
-    private static string Clean(string value)
+    internal static string Clean(string value)
     {
         var builder = new StringBuilder(value.Length);
         foreach (var c in value.Trim())
