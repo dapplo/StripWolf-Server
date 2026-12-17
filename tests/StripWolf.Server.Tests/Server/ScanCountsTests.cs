@@ -71,6 +71,10 @@ public class ScanCountsTests
         await DocumentTests.SettleAsync(server);
         var plain = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct));
         Assert.Null(plain["libraries"]);
+        Assert.Null(plain["tasks"]);
+        // with the libraries: the queue's tasks too (none once the library settled)
+        var full = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/tasks/progress?libraries=true", Ct));
+        Assert.Equal(full["tasksPending"]!.GetValue<int>(), full["tasks"]!.AsArray().Count);
         var empty = await CountsAsync(admin, (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/libraries", Ct))).AsArray()[0]!["id"]!.GetValue<string>());
         Assert.Equal((0, 0, 0, 0, 0), LibraryConversions(empty.Library));
         Assert.Equal((0, 0, 0), Ignored(empty.Library));

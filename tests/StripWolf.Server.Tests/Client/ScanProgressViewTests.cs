@@ -77,4 +77,16 @@ public class ScanProgressViewTests
         Assert.Equal("1 needs a look", Text.LibraryNeedsALook(1));
         Assert.Equal("1,234 kept out of the catalogue", Text.LibraryIgnored(1234));
     }
+
+    [Fact]
+    public void The_background_work_title_names_the_task_types_most_frequent_first()
+    {
+        Assert.Equal(Text.BackgroundWorkRunning, BackgroundWorkView.Title(new Dictionary<string, int>()));
+        Assert.Equal("Background work: Reading barcodes (3), Online catalogue lookup",
+            BackgroundWorkView.Title(new Dictionary<string, int> { ["LookupIsbn"] = 1, ["ReadBarcodes"] = 3 }));
+        var names = new Dictionary<string, string> { ["en"] = "English" };
+        Assert.Equal(("Online catalogue lookup", "English"), BackgroundWorkView.Line(new BackgroundTaskDto("LookupIsbn", "en", true), names));
+        Assert.Equal(("Database maintenance", "whole server"), BackgroundWorkView.Line(new BackgroundTaskDto("Maintenance", null, false), names));
+        Assert.Equal("Other task", Text.TaskType("SomethingNew"));
+    }
 }

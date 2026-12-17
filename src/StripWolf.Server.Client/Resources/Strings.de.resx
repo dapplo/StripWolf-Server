@@ -1946,4 +1946,29 @@
   <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>Die ältere Anmeldung, nur genutzt, solange kein API-Token eingetragen ist. Besser das Token verwenden.</value></data>
   <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Wird mit dem Benutzernamen nur genutzt, solange kein API-Token eingetragen ist. Wird nur an metron.cloud gesendet (HTTPS).</value></data>
   <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, davon {0} mit UPC</value></data>
+  <data name="BackgroundWork" xml:space="preserve"><value>Hintergrundarbeit</value></data>
+  <data name="BackgroundWorkIntro" xml:space="preserve"><value>Was der Server neben dem Lesen erledigt, in der Reihenfolge, in der es läuft. Aufgaben warten, bis sie dran sind; Lesen geht immer vor.</value></data>
+  <data name="BackgroundWorkRunningNow" xml:space="preserve"><value>Läuft gerade</value></data>
+  <data name="BackgroundWorkWaiting" xml:space="preserve"><value>Wartet ({0})</value></data>
+  <data name="BackgroundWorkMore" xml:space="preserve"><value>und {0} weitere</value></data>
+  <data name="BackgroundWorkServer" xml:space="preserve"><value>ganzer Server</value></data>
+  <data name="BackgroundWorkTitle" xml:space="preserve"><value>Hintergrundarbeit: {0}</value></data>
+  <data name="TaskType_ScanLibrary" xml:space="preserve"><value>Scan</value></data>
+  <data name="TaskType_ScanChanges" xml:space="preserve"><value>Scan geänderter Ordner</value></data>
+  <data name="TaskType_ScanTest" xml:space="preserve"><value>Test der Scan-Geschwindigkeit</value></data>
+  <data name="TaskType_AnalyzeLibrary" xml:space="preserve"><value>Analysieren</value></data>
+  <data name="TaskType_AnalyzePending" xml:space="preserve"><value>Nicht analysierte Bücher analysieren</value></data>
+  <data name="TaskType_RefreshMetadata" xml:space="preserve"><value>Metadaten auffrischen</value></data>
+  <data name="TaskType_AnalyzeSeries" xml:space="preserve"><value>Serie oder Buch analysieren</value></data>
+  <data name="TaskType_RefreshSeriesMetadata" xml:space="preserve"><value>Metadaten einer Serie auffrischen</value></data>
+  <data name="TaskType_EmptyTrash" xml:space="preserve"><value>Papierkorb leeren</value></data>
+  <data name="TaskType_HashLibrary" xml:space="preserve"><value>Datei-Hashes berechnen</value></data>
+  <data name="TaskType_ConvertLibrary" xml:space="preserve"><value>Umwandlungen in CBZ einreihen</value></data>
+  <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Strichcodes lesen</value></data>
+  <data name="TaskType_HashPages" xml:space="preserve"><value>Wiederholte Seiten suchen</value></data>
+  <data name="TaskType_ReadPanels" xml:space="preserve"><value>ACBF-Panels lesen</value></data>
+  <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>Texterkennung für ISBN und UPC</value></data>
+  <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online-Katalogabfrage</value></data>
+  <data name="TaskType_Maintenance" xml:space="preserve"><value>Datenbankwartung</value></data>
+  <data name="TaskType_Other" xml:space="preserve"><value>Andere Aufgabe</value></data>
 </root>
