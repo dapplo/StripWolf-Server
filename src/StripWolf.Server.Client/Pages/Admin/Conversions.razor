@@ -99,7 +99,16 @@
                                 <a href="@($"book/{failure.BookId}")" class="file-name">@Name(failure.Name)</a>
                                 <span class="muted small">@(failure.Source.Length > 0 ? Text.ConversionSource(failure.Source) + " · " : "")@Text.ConversionKind(failure.Kind) · @Text.DateAndTime(failure.Time)</span>
                                 <span class="small conv-reason">@failure.Reason</span>
+                                @if (failure.RaisedLimits)
+                                {
+                                    <span class="muted small" data-testid="failed-raised">@Text.ConversionFailedWithRaisedLimits</span>
+                                }
                             </span>
+                            @if (failure.OverLimit && !failure.RaisedLimits)
+                            {
+                                <button type="button" class="btn small" disabled="@_busy" data-testid="try-anyway" title="@Text.TryAnywayHint"
+                                        @onclick="() => ConvertNowAsync(failure.BookId, failure.Name, raisedLimits: true)"><Icon Name="refresh" /> @Text.TryAnyway</button>
+                            }
                             <button type="button" class="btn small" disabled="@_busy" data-testid="retry" @onclick="() => ConvertNowAsync(failure.BookId, failure.Name)"><Icon Name="refresh" /> @Text.Retry</button>
                         </li>
                     }
@@ -228,10 +237,10 @@
         }
     }
 
-    private async Task ConvertNowAsync(string bookId, string name)
+    private async Task ConvertNowAsync(string bookId, string name, bool raisedLimits = false)
     {
         _busy = true;
-        if (await TryAsync(() => Api.ConvertNowAsync(bookId, Token), Text.ConversionQueuedToast(Name(name))))
+        if (await TryAsync(() => Api.ConvertNowAsync(bookId, Token, raisedLimits), Text.ConversionQueuedToast(Name(name))))
         {
             await TryAsync(async () => _overview = await Api.ConversionsAsync(Token));
         }

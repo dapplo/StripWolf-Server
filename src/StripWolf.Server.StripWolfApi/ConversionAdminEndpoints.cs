@@ -36,14 +36,15 @@ public static class ConversionAdminEndpoints
             }).ToDto());
         });
 
-        group.MapPost("/{bookId}", async Task<IResult> (string bookId, HttpContext context, ConversionService conversions, IBookRepository books) =>
+        // ?raisedLimits=true: "Try anyway" for a conversion that failed on a PDF limit (PdfLimits.Raised, this once)
+        group.MapPost("/{bookId}", async Task<IResult> (string bookId, HttpContext context, ConversionService conversions, IBookRepository books, bool? raisedLimits) =>
         {
             var user = context.CurrentUser();
             if (await books.GetFileInfoAsync(bookId, Http.ById(user), context.RequestAborted) is null)
             {
                 throw ServiceException.NotFound();
             }
-            var status = await conversions.ConvertNowAsync(bookId, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var status = await conversions.ConvertNowAsync(bookId, raisedLimits ?? false, context.RequestAborted) ?? throw ServiceException.NotFound();
             if (status.State == ConversionService.StateUnsupported)
             {
                 throw new ServiceException(ServiceError.Conflict, "Only READY PDFs and comic EPUBs can be converted to CBZ");

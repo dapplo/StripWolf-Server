@@ -203,7 +203,8 @@ public sealed class PdfPages(IPdfRenderer pdf, IImageProcessor images, CacheFold
     /// Writes a page for a conversion into <paramref name="destination"/> (a CBZ entry; written from a worker thread): the page cache
     /// when it has it, else passthrough or rendered (not cached, to keep the readers' pages). Nothing is buffered on the way.
     /// </summary>
-    public async Task WriteForConversionAsync(ReadableBook book, int number, Stream destination, CancellationToken cancellationToken)
+    public async Task WriteForConversionAsync(ReadableBook book, int number, Stream destination, CancellationToken cancellationToken,
+        PdfLimits limits = PdfLimits.Normal)
     {
         if (caches.Pages.TryGet(PageCacheName(book.Info, number)) is { } cached)
         {
@@ -214,7 +215,7 @@ public sealed class PdfPages(IPdfRenderer pdf, IImageProcessor images, CacheFold
         await _slots.WaitAsync(cancellationToken);
         try
         {
-            await pdf.WritePageJpegAsync(book.Path, number - 1, LongEdge, Quality, PdfPriority.Bulk, destination, cancellationToken);
+            await pdf.WritePageJpegAsync(book.Path, number - 1, LongEdge, Quality, PdfPriority.Bulk, destination, cancellationToken, limits);
         }
         finally
         {

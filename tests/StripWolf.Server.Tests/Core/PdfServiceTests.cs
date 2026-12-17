@@ -356,6 +356,42 @@ public class PdfServiceTests
     }
 
     [Fact]
+    public async Task Raised_limits_render_what_the_normal_ones_refuse()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions
+        {
+            MaxImagePixels = 10_000,
+            MaxScanImagePixels = 100_000,
+            RaisedImagePixels = 80_000,
+            RaisedScanImagePixels = 200_000,
+            RenderTimeout = TimeSpan.FromMilliseconds(1),
+            BulkRenderTimeout = TimeSpan.FromMilliseconds(1),
+            RaisedRenderTimeout = TimeSpan.FromMinutes(5),
+        }, new ImageService());
+        var raw = Write(temp, "raw.pdf", TestPdf.RawGrayImage(200, 300));
+        var scan = Write(temp, "scan.pdf", TestPdf.Images([(Jpeg(300, 400, progressive: false), 300, 400)]));
+        var huge = Write(temp, "huge.pdf", TestPdf.RawGrayImage(300, 400));
+        var heavy = Write(temp, "heavy.pdf", TestPdf.Vector(1, 30_000));
+
+        await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(raw, 0, 90, PdfPriority.Bulk, Token));
+        using (var page = await pdf.GetPageImageAsync(raw, 0, 90, PdfPriority.Bulk, Token, PdfLimits.Raised))
+        {
+            Assert.Equal((60, 90), (page.Width, page.Height));
+        }
+        using (await pdf.GetPageImageAsync(scan, 0, 90, PdfPriority.Bulk, Token, PdfLimits.Raised))
+        {
+        }
+        // raised limits are still limits
+        var refused = await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(huge, 0, 90, PdfPriority.Bulk, Token, PdfLimits.Raised));
+        Assert.Contains("limit of 80000", refused.Message);
+        // and give the time of the raised limit
+        using (await pdf.GetPageImageAsync(heavy, 0, 1000, PdfPriority.Bulk, Token, PdfLimits.Raised))
+        {
+        }
+    }
+
+    [Fact]
     public async Task Conversions_have_their_own_time_limit()
     {
         using var temp = new TempFolder();
