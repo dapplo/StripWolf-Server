@@ -1498,6 +1498,7 @@
   <data name="SettingLabel_PdfJpegQuality" xml:space="preserve"><value>JPEG-Qualität von PDF-Seiten</value></data>
   <data name="SettingLabel_PdfMaxPages" xml:space="preserve"><value>Höchstens so viele Seiten pro PDF</value></data>
   <data name="SettingLabel_PdfRenderTimeoutSeconds" xml:space="preserve"><value>Längstes Rendern einer PDF-Seite (Sekunden)</value></data>
+  <data name="SettingLabel_PdfConversionRenderTimeoutSeconds" xml:space="preserve"><value>Längstes Rendern einer PDF-Seite beim Umwandeln (Sekunden)</value></data>
   <data name="SettingLabel_PageCacheMaxBytes" xml:space="preserve"><value>Größe des PDF-Seitencaches</value></data>
   <data name="SettingLabel_UploadMaxBytes" xml:space="preserve"><value>Größte hochgeladene Datei</value></data>
   <data name="SettingLabel_UploadReserveBytes" xml:space="preserve"><value>Freier Platz, der nach einem Upload bleiben soll</value></data>

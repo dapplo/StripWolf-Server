@@ -313,6 +313,61 @@ public class PdfServiceTests
         await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(bomb, 0, 800, PdfPriority.Interactive, Token));
     }
 
+    private static byte[] Jpeg(int width, int height, bool progressive)
+    {
+        using var image = new Image<Rgba32>(width, height, new Rgba32(30, 90, 160));
+        using var stream = new MemoryStream();
+        image.Save(stream, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 75, Progressive = progressive });
+        return stream.ToArray();
+    }
+
+    [Fact]
+    public void Baseline_and_progressive_jpegs_are_told_apart()
+    {
+        Assert.True(PdfService.IsSequentialJpeg(Jpeg(40, 30, progressive: false)));
+        Assert.False(PdfService.IsSequentialJpeg(Jpeg(40, 30, progressive: true)));
+        Assert.False(PdfService.IsSequentialJpeg(CoreTestFiles.Png(4, 4)));
+        Assert.False(PdfService.IsSequentialJpeg([0xFF, 0xD8, 0xFF, 0xE0, 0x00]));
+        Assert.False(PdfService.IsSequentialJpeg([]));
+    }
+
+    [Fact]
+    public async Task A_scan_over_the_pixel_limit_is_rendered_when_PDFium_decodes_it_in_parts()
+    {
+        using var temp = new TempFolder();
+        // scaled down: Robin's scans have 140 to 360 megapixels against a limit of 100
+        using var pdf = new PdfService(new PdfOptions { MaxImagePixels = 10_000, MaxScanImagePixels = 100_000 }, new ImageService());
+        var baseline = Write(temp, "baseline.pdf", TestPdf.Images([(Jpeg(200, 300, progressive: false), 200, 300)]));
+        var progressive = Write(temp, "progressive.pdf", TestPdf.Images([(Jpeg(200, 300, progressive: true), 200, 300)]));
+        var raw = Write(temp, "raw.pdf", TestPdf.RawGrayImage(200, 300));
+        var tooLarge = Write(temp, "too-large.pdf", TestPdf.Images([(Jpeg(300, 400, progressive: false), 300, 400)]));
+
+        // rendered at the long edge, not passed through as a JPEG over the limit
+        using (var page = await pdf.GetPageImageAsync(baseline, 0, 90, PdfPriority.Bulk, Token))
+        {
+            Assert.False(page.IsJpeg);
+            Assert.Equal((60, 90), (page.Width, page.Height));
+        }
+        var refused = await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(progressive, 0, 90, PdfPriority.Bulk, Token));
+        Assert.Contains("decoded in full", refused.Message);
+        await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(raw, 0, 90, PdfPriority.Bulk, Token));
+        refused = await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(tooLarge, 0, 90, PdfPriority.Bulk, Token));
+        Assert.Contains("limit of 100000", refused.Message);
+    }
+
+    [Fact]
+    public async Task Conversions_have_their_own_time_limit()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions { RenderTimeout = TimeSpan.FromMilliseconds(1), BulkRenderTimeout = TimeSpan.FromMinutes(5) },
+            new ImageService());
+        var path = Write(temp, "heavy.pdf", TestPdf.Vector(1, 30_000));
+
+        await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(path, 0, 4000, PdfPriority.Interactive, Token));
+        using var page = await pdf.GetPageImageAsync(path, 0, 4000, PdfPriority.Bulk, Token);
+        Assert.False(page.IsJpeg);
+    }
+
     [Fact]
     public async Task Rendering_stops_at_the_time_limit()
     {

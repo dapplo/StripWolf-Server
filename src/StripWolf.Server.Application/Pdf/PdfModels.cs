@@ -45,11 +45,23 @@ public sealed class PdfOptions
     /// <summary>The long edge of a rendered page in pixels</summary>
     public int RenderLongEdge { get; init; } = 2000;
 
-    /// <summary>A rendered page never has more pixels; images inside a page with more pixels are refused before rendering</summary>
+    /// <summary>
+    /// A rendered page never has more pixels; a larger image inside a page that PDFium has to decode in full (Flate, LZW, raw, a
+    /// progressive JPEG) is refused before rendering
+    /// </summary>
     public long MaxImagePixels { get; init; } = 100_000_000;
+
+    /// <summary>
+    /// The limit for images that PDFium decodes in parts: a baseline JPEG (line by line, scaled down), JPEG 2000 (at a reduced
+    /// resolution), CCITT and JBIG2 (one bit per pixel). High resolution scans have 150 to 400 megapixels.
+    /// </summary>
+    public long MaxScanImagePixels { get; init; } = 800_000_000;
 
     /// <summary>A render taking longer is aborted (checked between PDFium's progressive steps)</summary>
     public TimeSpan RenderTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>The time limit of <see cref="PdfPriority.Bulk"/> renders (conversions, barcode and OCR work), which nobody waits for</summary>
+    public TimeSpan BulkRenderTimeout { get; init; } = TimeSpan.FromSeconds(120);
 
     /// <summary>Requests waiting for the PDFium thread; more are refused with <see cref="PdfBusyException"/></summary>
     public int MaxQueuedRequests { get; init; } = 256;

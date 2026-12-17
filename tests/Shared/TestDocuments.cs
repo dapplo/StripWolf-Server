@@ -246,6 +246,18 @@ public static class TestPdf
         return Finish(pdf, catalog, pagesNode, [page], null, null, null);
     }
 
+    /// <summary>A page that is one uncompressed grey image of the given size (PDFium has to decode it in full)</summary>
+    public static byte[] RawGrayImage(int width, int height)
+    {
+        var pdf = new TestPdfWriter();
+        var catalog = pdf.Reserve();
+        var pagesNode = pdf.Reserve();
+        var image = pdf.Add($"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceGray /BitsPerComponent 8 >>", new byte[width * height]);
+        var content = pdf.Add("<< >>", Encoding.ASCII.GetBytes($"q {width} 0 0 {height} 0 0 cm /Im0 Do Q"));
+        var page = pdf.Add($"<< /Type /Page /Parent {pagesNode} 0 R /MediaBox [0 0 {width} {height}] /Resources << /XObject << /Im0 {image} 0 R >> >> /Contents {content} 0 R >>");
+        return Finish(pdf, catalog, pagesNode, [page], null, null, null);
+    }
+
     /// <summary>A PDF whose trailer names a Standard security handler with keys that do not match the empty user password</summary>
     public static byte[] Encrypted()
     {

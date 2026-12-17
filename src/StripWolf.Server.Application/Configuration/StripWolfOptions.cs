@@ -160,8 +160,11 @@ public sealed class StripWolfOptions
     /// <summary>PDFs with more pages are not analyzed (ERROR)</summary>
     public int PdfMaxPages { get; set; } = 5000;
 
-    /// <summary>A PDF page that takes longer to render is refused</summary>
+    /// <summary>A PDF page that takes longer to render for a reader or a cover is refused</summary>
     public int PdfRenderTimeoutSeconds { get; set; } = 30;
+
+    /// <summary>A PDF page that takes longer to render for a conversion to CBZ (or barcode and OCR work) is refused</summary>
+    public int PdfConversionRenderTimeoutSeconds { get; set; } = 120;
 
     /// <summary>Size limit of the rendered PDF page cache (<c>DataPath/cache/pages</c>), least recently used pages are deleted beyond it</summary>
     public long PageCacheMaxBytes { get; set; } = 2L * 1024 * 1024 * 1024;

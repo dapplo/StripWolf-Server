@@ -96,8 +96,10 @@ Files and archive contents are treated as untrusted:
   and again while reading, in case the header lies). Uploads and conversions are also refused when the archive would unpack to
   more than 20 times its size plus 64 MiB. Entry names are only used to look entries up, never as paths on disk.
 - **Huge images**: decoding (covers, page thumbnails, conversion of formats the browser cannot show) is refused for images over
-  `MaxImagePixels` (100 megapixels by default). PDF pages with an oversized image or more than 200 000 objects are not rendered,
-  rendering a page is stopped after `PdfRenderTimeoutSeconds` (30 s), and PDFs with more than `PdfMaxPages` (5 000) pages are not
+  `MaxImagePixels` (100 megapixels by default). PDF pages with an oversized image or more than 200 000 objects are not rendered
+  (scans stored as baseline JPEG, JPEG 2000, CCITT or JBIG2 may have eight times as many pixels, because PDFium decodes them in
+  parts), rendering a page is stopped after `PdfRenderTimeoutSeconds` (30 s; `PdfConversionRenderTimeoutSeconds`, 120 s, for
+  conversions), and PDFs with more than `PdfMaxPages` (5 000) pages are not
   read.
 - **Encrypted files**: password-protected ZIP, RAR, 7z and PDF files get the status **UNSUPPORTED** ("encrypted") and have no pages.
   They stay in the catalogue with that status (as in Komga), can be downloaded, appear on the Ignored files list for a look, and are

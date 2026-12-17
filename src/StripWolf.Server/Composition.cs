@@ -106,7 +106,10 @@ public static class Composition
             MaxPages = Math.Clamp(options.PdfMaxPages, 1, 100_000),
             RenderLongEdge = Math.Clamp(options.PdfRenderLongEdge, 200, 8000),
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
+            // scans decoded in parts (baseline JPEG, JPEG 2000, CCITT, JBIG2) cost far less memory per pixel
+            MaxScanImagePixels = Math.Max(1, options.MaxImagePixels) * 8,
             RenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfRenderTimeoutSeconds, 1, 600)),
+            BulkRenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfConversionRenderTimeoutSeconds, 1, 3600)),
         }, provider.GetRequiredService<IImageProcessor>()));
         // The adapters behind the other ports of the use cases
         services.AddSingleton<IComicFiles, ComicFiles>();
