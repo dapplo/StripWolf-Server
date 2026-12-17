@@ -228,7 +228,21 @@ public sealed record TasksProgress(IReadOnlyList<ScanProgressInfo> Scans, int Ta
     /// running work stops before its next book until <c>POST tasks/resume</c>; reading is not paused. Null while they run.
     /// </summary>
     public DateTime? BackgroundPausedSince { get; init; }
+
+    /// <summary>
+    /// The background tasks of the server's queue, running first, then the waiting ones in the order they would run (only with
+    /// <c>?libraries=true</c>, else null): what <c>tasksPending</c> counts, so an admin can see what the server is busy with. Tasks of
+    /// libraries the admin cannot see are left out.
+    /// </summary>
+    public IReadOnlyList<BackgroundTaskInfo>? Tasks { get; init; }
 }
+
+/// <summary>One background task of the queue (<c>tasks</c> of <c>GET tasks/progress?libraries=true</c>)</summary>
+/// <param name="Type">The task's type, the names of the <c>TaskQueueStatus</c> event (<c>ScanLibrary</c>, <c>HashBooks</c>,
+/// <c>ReadBarcodes</c>, <c>ReadIsbnText</c>, <c>LookupIsbn</c>, ...)</param>
+/// <param name="LibraryId">The library it works on; null for a task of the whole server</param>
+/// <param name="Running">Taken by a worker lane (it may wait for an admin's resume); false while it waits in the queue</param>
+public sealed record BackgroundTaskInfo(string Type, string? LibraryId, bool Running);
 
 /// <summary>
 /// Totals of one library for the admin's library list (<c>GET tasks/progress?libraries=true</c>), whether a scan runs or not: its

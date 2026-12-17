@@ -297,4 +297,33 @@ public sealed class LibraryPriorityQueueTests
         priorities.Set(new Library { Id = "de", Name = "de", BackgroundPriority = LibraryPriority.Low });
         Assert.Equal(["hash:en", "hash:de"], await DrainAsync(queue, 2));
     }
+
+    [Fact]
+    public async Task Describe_lists_running_tasks_then_the_waiting_ones_in_the_order_they_run()
+    {
+        var (queue, _) = Queue(("de", LibraryPriority.Low), ("en", LibraryPriority.Normal));
+        queue.Enqueue(new HashLibraryTask("en"));
+        queue.Enqueue(new ReadIsbnTextTask("en"));
+        queue.Enqueue(new ReadBarcodesTask("de"));
+        queue.Enqueue(new ReadBarcodesTask("en"));
+        queue.Enqueue(new LookupIsbnTask("en"));
+        queue.Enqueue(new MaintenanceTask());
+
+        var hash = await queue.DequeueAsync(Ct);
+        Assert.IsType<HashLibraryTask>(hash);
+
+        Assert.Equal(
+            [
+                new BackgroundTaskInfo("HashLibrary", "en", true),
+                new BackgroundTaskInfo("Maintenance", null, false),
+                // the lowest tier by library priority first, then barcodes before OCR
+                new BackgroundTaskInfo("ReadBarcodes", "en", false),
+                new BackgroundTaskInfo("ReadIsbnText", "en", false),
+                new BackgroundTaskInfo("ReadBarcodes", "de", false),
+                new BackgroundTaskInfo("LookupIsbn", "en", false),
+            ],
+            queue.Describe());
+        Assert.Equal(queue.CountByType().Values.Sum(), queue.Describe().Count);
+        queue.Done(hash);
+    }
 }

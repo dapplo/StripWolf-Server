@@ -72,7 +72,7 @@
                 {
                     <h2 class="nav-heading">@Text.Administration</h2>
                     <ul class="nav-list">
-                        <li><NavLink class="nav-item" href="admin/libraries"><Icon Name="settings" /><span>@Text.AdminLibraries</span>@if (Live.RunningScans.FirstOrDefault() is { } scan) { <span class="nav-count nav-scan" title="@ScanTitle(scan)" data-testid="scan-badge">@if (scan.Throttled) { <Icon Name="pause" /> }@ScanProgressView.Badge(scan)</span> } else if (Live.Tasks > 0) { <span class="nav-busy" role="status" title="@Text.BackgroundWorkRunning" data-testid="tasks-badge"><span class="visually-hidden">@Text.BackgroundWorkRunning</span></span> }</NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/libraries"><Icon Name="settings" /><span>@Text.AdminLibraries</span>@if (Live.RunningScans.FirstOrDefault() is { } scan) { <span class="nav-count nav-scan" title="@ScanTitle(scan)" data-testid="scan-badge">@if (scan.Throttled) { <Icon Name="pause" /> }@ScanProgressView.Badge(scan)</span> } else if (Live.Tasks > 0) { <span class="nav-busy" role="status" title="@BackgroundWorkView.Title(Live.TaskTypes)" data-testid="tasks-badge"><span class="visually-hidden">@BackgroundWorkView.Title(Live.TaskTypes)</span></span> }</NavLink></li>
                         <li><NavLink class="nav-item" href="admin/users"><Icon Name="users" /><span>@Text.AdminUsers</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/ignored"><Icon Name="filter" /><span>@Text.IgnoredFiles</span>@if (Session.IgnoredAttention > 0) { <span class="nav-count" title="@Text.IgnoredAttention(Session.IgnoredAttention)" data-testid="ignored-badge">@Session.IgnoredAttention</span> }</NavLink></li>
                         <li><NavLink class="nav-item" href="admin/duplicates"><Icon Name="copy" /><span>@Text.Duplicates</span></NavLink></li>
@@ -141,7 +141,7 @@
         var detail = scan.Phase == ScanPhases.Analyzing && scan.BooksTotal is { } total
             ? Text.BooksOf(scan.BooksDone, total) + (scan.EtaSeconds is { } eta ? ", " + Text.TimeLeft(eta) : "")
             : Text.ScanPhase(scan.Phase);
-        var tasks = Live.Tasks > 1 ? " · " + Text.BackgroundWorkRunning : "";
+        var tasks = Live.Tasks > 1 ? " · " + BackgroundWorkView.Title(Live.TaskTypes) : "";
         var throttled = !scan.Throttled ? "" : " · " + Text.ScanThrottled
             + (scan.ThrottledByRequest is { } request ? " · " + Text.ScanThrottledBy(scan.ThrottledByUser, scan.ThrottledByClient, scan.ThrottledByAgent, request, scan.ThrottledByAddress) : "");
         return $"{Text.ScanKind(scan.Kind)} {library}: {detail}{throttled}{tasks}";

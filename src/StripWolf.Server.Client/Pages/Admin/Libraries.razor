@@ -19,6 +19,42 @@
     {
         <BackgroundPauseBar PausedSince="_pausedSince" Changed="LoadAsync" />
     }
+    @if (_tasks.Count > 0)
+    {
+        var names = _libraries.ToDictionary(l => l.Id, l => l.Name, StringComparer.Ordinal);
+        var runningTasks = _tasks.Where(t => t.Running).ToList();
+        var waitingTasks = _tasks.Where(t => !t.Running).ToList();
+        <section class="panel background-work" aria-labelledby="background-work-head" data-testid="background-work">
+            <h2 id="background-work-head">@Text.BackgroundWork</h2>
+            <p class="muted small">@Text.BackgroundWorkIntro</p>
+            @if (runningTasks.Count > 0)
+            {
+                <h3>@Text.BackgroundWorkRunningNow</h3>
+                <ul class="task-list" data-testid="tasks-running">
+                    @foreach (var task in runningTasks)
+                    {
+                        var (type, library) = BackgroundWorkView.Line(task, names);
+                        <li><span class="task-dot" aria-hidden="true"></span> <strong>@type</strong> <span class="muted">· @library</span></li>
+                    }
+                </ul>
+            }
+            @if (waitingTasks.Count > 0)
+            {
+                <h3>@Text.BackgroundWorkWaiting(waitingTasks.Count)</h3>
+                <ol class="task-list" data-testid="tasks-waiting">
+                    @foreach (var task in waitingTasks.Take(BackgroundWorkView.WaitingShown))
+                    {
+                        var (type, library) = BackgroundWorkView.Line(task, names);
+                        <li>@type <span class="muted">· @library</span></li>
+                    }
+                </ol>
+                @if (waitingTasks.Count > BackgroundWorkView.WaitingShown)
+                {
+                    <p class="muted small">@Text.BackgroundWorkMore(waitingTasks.Count - BackgroundWorkView.WaitingShown)</p>
+                }
+            }
+        </section>
+    }
     @if (_conversions.Length > 0)
     {
         <p class="muted small" data-testid="conversions-pending"><a href="admin/conversions">@_conversions</a></p>
@@ -186,6 +222,12 @@
     private DateTime? _pausedSince;
     private bool _progressLoaded;
     private Dictionary<string, LibraryCountsDto> _counts = new(StringComparer.Ordinal);
+
+    /// <summary>The server's background tasks, running first (the "Background work" panel)</summary>
+    private IReadOnlyList<BackgroundTaskDto> _tasks = [];
+
+    /// <summary>The live task count changed since the last load: the timer loads the list again (at most every <see cref="CountsInterval"/>)</summary>
+    private bool _tasksDue;
     private Dictionary<string, LibraryStatsDto> _stats = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _closed = new();
     private bool _reloading;
@@ -212,6 +254,7 @@
         }
         Live.ProgressChanged += OnProgress;
         Live.Changed += OnLiveChange;
+        Live.StatusChanged += OnTasksChanged;
         // the live stream sends running scans; the endpoint also has the last finished one per library, and the library counts
         var progress = LoadAsync();
         await ReloadLibrariesAsync();
@@ -257,6 +300,7 @@
             _pausedSince = loaded.BackgroundPausedSince;
             _progressLoaded = true;
             _counts = (loaded.Libraries ?? []).ToDictionary(counts => counts.LibraryId, StringComparer.Ordinal);
+            _tasks = loaded.Tasks ?? [];
         }
         if (stats is not null && await stats is { } loadedStats && !IsDisposed)
         {
@@ -288,8 +332,9 @@
             using var timer = new PeriodicTimer(CountsInterval);
             while (await timer.WaitForNextTickAsync(_closed.Token))
             {
-                if ((_counts.Values.Any(ScanProgressView.Converting) || Live.RunningScans.Any()) && DateTime.UtcNow - _lastLoad >= CountsInterval)
+                if ((_counts.Values.Any(ScanProgressView.Converting) || Live.RunningScans.Any() || _tasksDue) && DateTime.UtcNow - _lastLoad >= CountsInterval)
                 {
+                    _tasksDue = false;
                     await InvokeAsync(ReloadAsync);
                 }
             }
@@ -401,10 +446,15 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    /// <summary>A task was queued, taken or finished: the "Background work" list is loaded again by the timer (tasks that give way
+    /// queue themselves again often, so not at every change)</summary>
+    private void OnTasksChanged() => _tasksDue = true;
+
     public override void Dispose()
     {
         Live.ProgressChanged -= OnProgress;
         Live.Changed -= OnLiveChange;
+        Live.StatusChanged -= OnTasksChanged;
         _closed.Cancel();
         base.Dispose();
     }

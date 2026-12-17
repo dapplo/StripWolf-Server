@@ -121,6 +121,7 @@ public static partial class ContractMapper
     public static partial SyncReadProgressDto ToDto(this SyncReadProgress source);
     public static partial SyncResponseDto ToDto(this SyncResult source);
     public static partial TasksProgressDto ToDto(this TasksProgress source);
+    public static partial BackgroundTaskDto ToDto(this BackgroundTaskInfo source);
     public static partial ThumbnailBatchItemDto ToDto(this ThumbnailBatchItem source);
     public static partial ThumbnailBatchRequestDto ToDto(this ThumbnailBatchRequest source);
     public static partial UploadCapabilitiesDto ToDto(this UploadCapabilities source);

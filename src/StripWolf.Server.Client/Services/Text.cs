@@ -1377,6 +1377,36 @@ public static class Text
     // ignored files (administration)
     public static string IgnoredFiles => L("IgnoredFiles");
     public static string BackgroundWorkRunning => L("BackgroundWorkRunning");
+    public static string BackgroundWork => L("BackgroundWork");
+    public static string BackgroundWorkIntro => L("BackgroundWorkIntro");
+    public static string BackgroundWorkRunningNow => L("BackgroundWorkRunningNow");
+    public static string BackgroundWorkWaiting(int n) => F("BackgroundWorkWaiting", N(n));
+    public static string BackgroundWorkMore(int n) => F("BackgroundWorkMore", N(n));
+    public static string BackgroundWorkServer => L("BackgroundWorkServer");
+    public static string BackgroundWorkTitle(string tasks) => F("BackgroundWorkTitle", tasks);
+
+    /// <summary>A background task's type (<c>TaskQueueStatus</c> names, <c>tasks</c> of the task progress)</summary>
+    public static string TaskType(string type) => type switch
+    {
+        "ScanLibrary" => L("TaskType_ScanLibrary"),
+        "ScanChanges" => L("TaskType_ScanChanges"),
+        "ScanTest" => L("TaskType_ScanTest"),
+        "AnalyzeLibrary" => L("TaskType_AnalyzeLibrary"),
+        "AnalyzePending" => L("TaskType_AnalyzePending"),
+        "RefreshMetadata" => L("TaskType_RefreshMetadata"),
+        "AnalyzeSeries" => L("TaskType_AnalyzeSeries"),
+        "RefreshSeriesMetadata" => L("TaskType_RefreshSeriesMetadata"),
+        "EmptyTrash" => L("TaskType_EmptyTrash"),
+        "HashLibrary" => L("TaskType_HashLibrary"),
+        "ConvertLibrary" => L("TaskType_ConvertLibrary"),
+        "ReadBarcodes" => L("TaskType_ReadBarcodes"),
+        "HashPages" => L("TaskType_HashPages"),
+        "ReadPanels" => L("TaskType_ReadPanels"),
+        "ReadIsbnText" => L("TaskType_ReadIsbnText"),
+        "LookupIsbn" => L("TaskType_LookupIsbn"),
+        "Maintenance" => L("TaskType_Maintenance"),
+        _ => L("TaskType_Other"),
+    };
     public static string IgnoredAttention(int n) => n == 1 ? L("IgnoredAttention_1") : F("IgnoredAttention_2", n);
     public static string IgnoredIntro => L("IgnoredIntro");
     public static string Library => L("Library");

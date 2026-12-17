@@ -376,6 +376,43 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     public event Action? Changed;
 
     /// <summary>
+    /// The running tasks, then the queued ones in the order they would run on their lane (the order of <see cref="TakeFirst"/>): what
+    /// <see cref="CountByType"/> counts, for the admin's list of what the server is busy with
+    /// </summary>
+    public IReadOnlyList<BackgroundTaskInfo> Describe()
+    {
+        lock (_lock)
+        {
+            var list = new List<BackgroundTaskInfo>(_running + _immediate.Count + _normal.Count + _low.Count + _lowest.Count + _network.Count);
+            list.AddRange(_runningTasks.Select(task => Info(task, running: true)));
+            foreach (var (queue, lowest) in new[] { (_immediate, false), (_normal, false), (_low, false), (_lowest, true), (_network, false) })
+            {
+                list.AddRange(InRunOrder(queue, lowest).Select(task => Info(task, running: false)));
+            }
+            return list;
+        }
+    }
+
+    private static BackgroundTaskInfo Info(ServerTask task, bool running) => new(TypeName(task), task.OfLibrary, running);
+
+    /// <summary>The simple type name of a task (<c>ScanLibrary</c>, <c>ReadBarcodes</c>, ...), as the <c>TaskQueueStatus</c> event names it</summary>
+    private static string TypeName(ServerTask task)
+    {
+        var name = task.GetType().Name;
+        return name.EndsWith("Task", StringComparison.Ordinal) ? name[..^4] : name;
+    }
+
+    /// <summary>The tasks of <paramref name="list"/> in the order <see cref="TakeFirst"/> takes them (a stable sort: queued order within a rank)</summary>
+    private IEnumerable<ServerTask> InRunOrder(LinkedList<ServerTask> list, bool lowest)
+    {
+        if (priorities is null)
+        {
+            return list;
+        }
+        return lowest ? list.OrderBy(LowestRank) : list.OrderByDescending(PriorityOf);
+    }
+
+    /// <summary>
     /// Queued and running tasks by type, with Komga's simple type names (<c>ScanLibrary</c>, <c>AnalyzeSeries</c>, ...) for the
     /// <c>TaskQueueStatus</c> event
     /// </summary>
@@ -386,8 +423,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         {
             foreach (var task in _immediate.Concat(_normal).Concat(_low).Concat(_lowest).Concat(_network).Concat(_runningTasks))
             {
-                var name = task.GetType().Name;
-                name = name.EndsWith("Task", StringComparison.Ordinal) ? name[..^4] : name;
+                var name = TypeName(task);
                 counts[name] = counts.GetValueOrDefault(name) + 1;
             }
         }

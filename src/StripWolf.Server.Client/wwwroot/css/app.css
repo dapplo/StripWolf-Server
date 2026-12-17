@@ -849,6 +849,13 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .nav-item .nav-busy { margin-left: auto; flex: none; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent); animation: busy-pulse 1.4s ease-in-out infinite; }
 @keyframes busy-pulse { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { .nav-item .nav-busy { animation: none; } }
+.background-work h2 { margin: 0 0 4px; font-size: 1.1rem; }
+.background-work h3 { margin: 12px 0 4px; font-size: .95rem; }
+.task-list { margin: 0; padding-left: 1.6em; }
+.task-list li { margin: 2px 0; }
+ul.task-list { list-style: none; padding-left: 0; }
+.task-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--accent); vertical-align: middle; animation: busy-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .task-dot { animation: none; } }
 .scan-progress-line { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .scan-counts { font-variant-numeric: tabular-nums; }
 .scan-conversions { font-variant-numeric: tabular-nums; }

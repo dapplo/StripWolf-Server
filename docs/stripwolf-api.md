@@ -1660,11 +1660,12 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
   "conversionsWaiting": 12,
   "conversionRunning": true,
   "libraries": null,
-  "backgroundPausedSince": null
+  "backgroundPausedSince": null,
+  "tasks": null
 }
 ```
 
-Query: `libraries=true` adds `libraries`, one entry per library the admin can see (else `null`):
+Query: `libraries=true` adds `libraries`, one entry per library the admin can see (else `null`), and `tasks`:
 
 ```json
 "libraries": [{
@@ -1675,6 +1676,24 @@ Query: `libraries=true` adds `libraries`, one entry per library the admin can se
   "conversionsStartAfter": null
 }]
 ```
+
+`tasks` (with `libraries=true`, else `null`) lists what `tasksPending` counts: the running tasks first, then the waiting ones in the
+order their worker lane takes them (by tier, library priority and, in the lowest tier, the search order), so an admin can see what
+the server is busy with. Tasks of libraries the admin cannot see are left out.
+
+```json
+"tasks": [
+  { "type": "LookupIsbn", "libraryId": "0SG4X9P7Q1AB2", "running": true },
+  { "type": "ReadBarcodes", "libraryId": "0SG4X9P7Q1AB3", "running": false },
+  { "type": "Maintenance", "libraryId": null, "running": false }
+]
+```
+
+- `type`: the task's type, the names of the `TaskQueueStatus` event: `ScanLibrary`, `ScanChanges`, `ScanTest`, `AnalyzeLibrary`,
+  `AnalyzePending`, `AnalyzeSeries`, `RefreshMetadata`, `RefreshSeriesMetadata`, `EmptyTrash`, `HashLibrary`, `ConvertLibrary`,
+  `ReadBarcodes`, `HashPages`, `ReadPanels`, `ReadIsbnText`, `LookupIsbn`, `Maintenance` (more may come: show an unknown one as a task).
+- `libraryId`: the library it works on, `null` for a task of the whole server.
+- `running`: taken by a worker lane (while the background work is paused a taken task waits for the resume).
 
 `scans` holds the running scan or analysis of each library and otherwise its last finished one (for a day, in memory: a restart
 forgets them), running first, only libraries the admin can see. Tracked are scans (`kind` `SCAN`, `DEEP_SCAN`), scans of the folders the file

@@ -1946,6 +1946,31 @@
   <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>The older sign-in, used only while no API token is entered. Prefer the token.</value></data>
   <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Used with the user name only while no API token is entered. Sent only to metron.cloud (HTTPS).</value></data>
   <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, {0} of them with a UPC</value></data>
+  <data name="BackgroundWork" xml:space="preserve"><value>Background work</value></data>
+  <data name="BackgroundWorkIntro" xml:space="preserve"><value>What the server does besides serving readers, in the order it runs. Tasks wait their turn; reading always goes first.</value></data>
+  <data name="BackgroundWorkRunningNow" xml:space="preserve"><value>Running now</value></data>
+  <data name="BackgroundWorkWaiting" xml:space="preserve"><value>Waiting ({0})</value></data>
+  <data name="BackgroundWorkMore" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="BackgroundWorkServer" xml:space="preserve"><value>whole server</value></data>
+  <data name="BackgroundWorkTitle" xml:space="preserve"><value>Background work: {0}</value></data>
+  <data name="TaskType_ScanLibrary" xml:space="preserve"><value>Scan</value></data>
+  <data name="TaskType_ScanChanges" xml:space="preserve"><value>Scan of changed folders</value></data>
+  <data name="TaskType_ScanTest" xml:space="preserve"><value>Scan speed test</value></data>
+  <data name="TaskType_AnalyzeLibrary" xml:space="preserve"><value>Analyze</value></data>
+  <data name="TaskType_AnalyzePending" xml:space="preserve"><value>Analyze unanalyzed books</value></data>
+  <data name="TaskType_RefreshMetadata" xml:space="preserve"><value>Refresh metadata</value></data>
+  <data name="TaskType_AnalyzeSeries" xml:space="preserve"><value>Analyze a series or book</value></data>
+  <data name="TaskType_RefreshSeriesMetadata" xml:space="preserve"><value>Refresh a series' metadata</value></data>
+  <data name="TaskType_EmptyTrash" xml:space="preserve"><value>Empty trash</value></data>
+  <data name="TaskType_HashLibrary" xml:space="preserve"><value>File hashing</value></data>
+  <data name="TaskType_ConvertLibrary" xml:space="preserve"><value>Queue conversions to CBZ</value></data>
+  <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Reading barcodes</value></data>
+  <data name="TaskType_HashPages" xml:space="preserve"><value>Finding repeated pages</value></data>
+  <data name="TaskType_ReadPanels" xml:space="preserve"><value>Reading ACBF panels</value></data>
+  <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>OCR for ISBNs and UPCs</value></data>
+  <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogue lookup</value></data>
+  <data name="TaskType_Maintenance" xml:space="preserve"><value>Database maintenance</value></data>
+  <data name="TaskType_Other" xml:space="preserve"><value>Other task</value></data>
   <data name="TryAnyway" xml:space="preserve"><value>Try anyway</value></data>
   <data name="TryAnywayHint" xml:space="preserve"><value>Convert this book once with higher limits for its PDF pages (larger images, more time). A page may then need about 2 GB of memory while it is rendered.</value></data>
   <data name="ConversionFailedWithRaisedLimits" xml:space="preserve"><value>It also failed with the higher limits.</value></data>

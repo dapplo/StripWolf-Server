@@ -160,6 +160,9 @@ public sealed class LiveUpdates : IAsyncDisposable
     /// <summary>Background tasks queued or running on the server (admins only; 0 for others)</summary>
     public int Tasks { get; private set; }
 
+    /// <summary>Of <see cref="Tasks"/>, how many of each type (<c>ReadBarcodes</c>, <c>LookupIsbn</c>, ...; empty for others)</summary>
+    public IReadOnlyDictionary<string, int> TaskTypes { get; private set; } = new Dictionary<string, int>();
+
     /// <summary>The event stream is open</summary>
     public bool Connected { get; private set; }
 
@@ -334,7 +337,7 @@ public sealed class LiveUpdates : IAsyncDisposable
             case SseEventNames.TaskQueueStatus:
                 if (Parse(json, types.TaskQueueSseDto) is { } tasks)
                 {
-                    SetStatus(Connected, tasks.Count);
+                    SetStatus(Connected, tasks.Count, tasks.CountByType);
                 }
                 break;
         }
@@ -350,16 +353,21 @@ public sealed class LiveUpdates : IAsyncDisposable
         _covers[id] = _covers.GetValueOrDefault(id) + 1;
     }
 
-    private void SetStatus(bool connected, int tasks)
+    private void SetStatus(bool connected, int tasks, IReadOnlyDictionary<string, int>? types = null)
     {
-        if (connected == Connected && tasks == Tasks)
+        types ??= tasks == 0 ? new Dictionary<string, int>() : TaskTypes;
+        if (connected == Connected && tasks == Tasks && SameCounts(types, TaskTypes))
         {
             return;
         }
         Connected = connected;
         Tasks = tasks;
+        TaskTypes = types;
         StatusChanged?.Invoke();
     }
+
+    private static bool SameCounts(IReadOnlyDictionary<string, int> a, IReadOnlyDictionary<string, int> b) =>
+        a.Count == b.Count && a.All(pair => b.TryGetValue(pair.Key, out var count) && count == pair.Value);
 
     private void Add(LiveChange change)
     {

@@ -6,7 +6,8 @@ namespace StripWolf.Server.StripWolfApi;
 /// <c>GET /api/stripwolf/v1/tasks/progress</c> (admins, who start scans): the progress of library scans and analyses, running and the
 /// last finished one per library the admin can see, plus the task and conversion queues (docs/stripwolf-api.md, "Task progress").
 /// The same progress is pushed as the event <c>StripWolfScanProgress</c>. With <c>?libraries=true</c> it adds each library's conversion
-/// and ignored-file counts (a few queries per library, computed only when asked; the library list of the browser asks).
+/// and ignored-file counts (a few queries per library, computed only when asked; the library list of the browser asks) and the
+/// queue's tasks, so the admin sees what the server is busy with.
 /// <c>POST tasks/pause</c> and <c>POST tasks/resume</c> (admins): pause and resume the scans, imports and conversions
 /// (<see cref="BackgroundPause"/>); the progress says since when they are paused.
 /// </summary>
@@ -23,6 +24,7 @@ public static class TaskProgressEndpoints
             var scans = tracker.List().Where(progress => visible.Contains(progress.LibraryId)).Select(progress => progress.Snapshot()).ToList();
             var (waiting, running) = conversions.QueueCounts();
             List<LibraryCounts>? counts = null;
+            List<BackgroundTaskInfo>? tasks = null;
             if (bool.TryParse(context.Request.Query["libraries"], out var withLibraries) && withLibraries)
             {
                 // passes over the convertible books and the ignored files: on a slow disk a page gets the previous counts rather than
@@ -37,10 +39,11 @@ public static class TaskProgressEndpoints
                     return new LibraryCounts(library.Id, c.Waiting, c.Running, c.Failed, c.Convertible, c.Converted, c.NotPreConverted,
                         i?.Ignored ?? 0, i?.NeedsALook ?? 0, i?.Failed ?? 0, queue.ConversionsStartAfter(library.Id));
                 }).ToList();
+                tasks = queue.Describe().Where(task => task.LibraryId is null || visible.Contains(task.LibraryId)).ToList();
             }
             context.Response.Headers.CacheControl = "no-store";
             await pause.LoadAsync(context.RequestAborted);
-            return TypedResults.Ok(new TasksProgress(scans, queue.Pending, waiting, running, counts) { BackgroundPausedSince = pause.PausedSince }.ToDto());
+            return TypedResults.Ok(new TasksProgress(scans, queue.Pending, waiting, running, counts) { BackgroundPausedSince = pause.PausedSince, Tasks = tasks }.ToDto());
         }).RequireAuthorization(Policies.Admin);
 
         app.MapPost(Api.AdminPrefix + "/tasks/pause", async (HttpContext context, BackgroundPause pause) =>
