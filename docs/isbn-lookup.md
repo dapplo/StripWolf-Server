@@ -81,10 +81,12 @@ counted on the library card (`booksUpcCount`). The book page shows admins the co
 say and the page it is on (`GET admin/books/{id}/barcode`); Find books has "Has a UPC" (condition `upc`). The book catalogues
 above know only ISBNs, so such a code is looked up in [Metron](https://metron.cloud), a comic database with an API:
 
-- **Account**: Metron answers only signed-in requests (HTTP Basic authentication). An account is free (metron.cloud, "Sign up");
-  its user name and password go into `MetronUsername` and `MetronPassword` (browser: Settings, "Metron user name" and "Metron
-  password"; the password is a secret setting, never shown again). The password is sent only to `metron.cloud`, over HTTPS (a
-  redirect to another host is never followed). Without both, Metron is never asked, the books with a UPC are not counted as
+- **Account**: Metron answers only signed-in requests. An account is free (metron.cloud, "Sign up"); its account page creates API
+  tokens "for scripts and apps". The token goes into `MetronApiToken` (browser: Settings, "Metron API token"; a secret setting, never
+  shown again) and is sent as `Authorization: Bearer <token>`, as Metron's own client library (mokkari 5) does. The older HTTP Basic
+  sign-in with `MetronUsername` and `MetronPassword` still works while no token is set, but mokkari dropped it, so a token is
+  preferred and wins when both are set. Credentials are sent only to `metron.cloud`, over HTTPS (a redirect to another host is never
+  followed). Without a token or both of user name and password, Metron is never asked, the books with a UPC are not counted as
   pending, and they are looked up once an account is entered (nothing has to be scanned again).
 - **Which books**: books without an ISBN that have an issue UPC (a 5-digit add-on; a UPC alone names only the series, and a 2-digit
   add-on is a magazine's month). A book with an ISBN is always looked up by its ISBN.
@@ -96,7 +98,7 @@ above know only ISBNs, so such a code is looked up in [Metron](https://metron.cl
   requests (or `RequestIntervalMilliseconds`, when larger); about 1,700 comics a day at most. A 429 blocks Metron until its
   `Retry-After` (a minute to 6 hours) and the books are tried again later (`PARTIAL`, `FAILED`). A refused account (401, 403) blocks it
   for 6 hours or until another account is entered; the Server page's "Online catalogues" shows "sign-in refused: check the Metron
-  user name and password".
+  API token".
 - **What is read** (`MetronParser`): `title` (a trade's collection title), else the story titles (`name`, joined by "; ") as the
   title; `series.name` and `number` (the number is used under the rules below, when the series matches the folder); the
   publisher; `cover_date` (else `store_date`) as the release date, as ComicInfo's Year and Month are; `desc` as the summary;
@@ -190,7 +192,8 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
 | `Sources` | `OPENLIBRARY`, `GOOGLEBOOKS` | The catalogues, in order, for ISBNs of a group without a list (`StripWolf__IsbnLookup__Sources__0=OPENLIBRARY`); unknown names are logged and skipped |
 | `SourcesByGroup` | the table above | Lists per ISBN prefix, each replacing the built-in list of that prefix: `StripWolf__IsbnLookup__SourcesByGroup__9783__0=DNB`, `...__9783__1=GOOGLEBOOKS` (digits only in environment variables; `978-3` works in JSON). `NONE` as the only entry asks nobody for that group |
 | `GoogleBooksApiKey` | unset | Google Books API key (else the anonymous quota) |
-| `MetronUsername`, `MetronPassword` | unset | A metron.cloud account: with both, comics without an ISBN are looked up by their UPC (see "UPC lookup") |
+| `MetronApiToken` | unset | An API token of a metron.cloud account (Bearer): with it, comics without an ISBN are looked up by their UPC (see "UPC lookup") |
+| `MetronUsername`, `MetronPassword` | unset | The older Basic sign-in to Metron, used only while `MetronApiToken` is unset |
 | `ContactEmail` | unset | Added to the User-Agent; Open Library then allows 3 requests per second |
 | `RequestIntervalMilliseconds` | 1100 | Least time between two requests to one catalogue |
 | `TimeoutSeconds` | 15 | Longest request |

@@ -335,8 +335,15 @@ public sealed class IsbnLookupSettings
     public string? ContactEmail { get; set; }
 
     /// <summary>
-    /// The user name of a (free) metron.cloud account: with <see cref="MetronPassword"/>, books without an ISBN are looked up by the
-    /// UPC of their barcode (docs/isbn-lookup.md, "UPC lookup"); without both, Metron is never asked
+    /// An API token of a (free) metron.cloud account (account page, "API tokens"): with it, books without an ISBN are looked up by the
+    /// UPC of their barcode (docs/isbn-lookup.md, "UPC lookup"). Sent only to metron.cloud, over HTTPS, as <c>Authorization: Bearer</c>.
+    /// Wins over <see cref="MetronUsername"/> and <see cref="MetronPassword"/>; without a token or both of those, Metron is never asked
+    /// </summary>
+    public string? MetronApiToken { get; set; }
+
+    /// <summary>
+    /// The user name of a metron.cloud account, the older way to sign in: used with <see cref="MetronPassword"/> only while no
+    /// <see cref="MetronApiToken"/> is set (Metron's own client library dropped user name and password, so a token is preferred)
     /// </summary>
     public string? MetronUsername { get; set; }
 

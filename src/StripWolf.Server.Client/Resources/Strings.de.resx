@@ -1939,9 +1939,11 @@
   <data name="LookupUpcHint" xml:space="preserve"><value>Die leeren Details dieses Comics per UPC seines Strichcodes von Metron ergänzen. Vorhandene Details bleiben.</value></data>
   <data name="CatalogueName_METRON" xml:space="preserve"><value>Metron</value></data>
   <data name="IsbnPrefixList_Upc" xml:space="preserve"><value>UPCs von Einzelheften</value></data>
+  <data name="SettingLabel_IsbnLookup_MetronApiToken" xml:space="preserve"><value>Metron-API-Token</value></data>
+  <data name="SettingHint_IsbnLookup_MetronApiToken" xml:space="preserve"><value>Ein Token aus deinem kostenlosen Konto bei metron.cloud (Kontoseite, API-Tokens). Damit werden Comics ohne ISBN per UPC ihres Strichcodes nachgeschlagen; ohne Token oder Benutzername und Passwort wird Metron nie gefragt. Wird nur an metron.cloud gesendet (HTTPS). Metron erlaubt 20 Anfragen pro Minute und 5.000 pro Tag, eine große Sammlung dauert also einige Tage.</value></data>
   <data name="SettingLabel_IsbnLookup_MetronUsername" xml:space="preserve"><value>Metron-Benutzername</value></data>
   <data name="SettingLabel_IsbnLookup_MetronPassword" xml:space="preserve"><value>Metron-Passwort</value></data>
-  <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>Ein kostenloses Konto bei metron.cloud. Mit Benutzername und Passwort werden Comics ohne ISBN per UPC ihres Strichcodes nachgeschlagen; ohne wird Metron nie gefragt.</value></data>
-  <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Wird nur an metron.cloud gesendet (HTTPS). Metron erlaubt 20 Anfragen pro Minute und 5.000 pro Tag, eine große Sammlung dauert also einige Tage.</value></data>
+  <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>Die ältere Anmeldung, nur genutzt, solange kein API-Token eingetragen ist. Besser das Token verwenden.</value></data>
+  <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Wird mit dem Benutzernamen nur genutzt, solange kein API-Token eingetragen ist. Wird nur an metron.cloud gesendet (HTTPS).</value></data>
   <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, davon {0} mit UPC</value></data>
 </root>

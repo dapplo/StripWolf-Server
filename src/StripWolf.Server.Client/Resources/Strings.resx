@@ -1939,9 +1939,11 @@
   <data name="LookupUpcHint" xml:space="preserve"><value>Fill the empty details of this comic by the UPC of its barcode from Metron. Details that are already there stay.</value></data>
   <data name="CatalogueName_METRON" xml:space="preserve"><value>Metron</value></data>
   <data name="IsbnPrefixList_Upc" xml:space="preserve"><value>UPCs of single issues</value></data>
+  <data name="SettingLabel_IsbnLookup_MetronApiToken" xml:space="preserve"><value>Metron API token</value></data>
+  <data name="SettingHint_IsbnLookup_MetronApiToken" xml:space="preserve"><value>A token from your free metron.cloud account (account page, API tokens). With it, comics without an ISBN are looked up by the UPC of their barcode; without a token or a user name and password, Metron is never asked. Sent only to metron.cloud (HTTPS). Metron allows 20 requests a minute and 5,000 a day, so a large collection takes a few days.</value></data>
   <data name="SettingLabel_IsbnLookup_MetronUsername" xml:space="preserve"><value>Metron user name</value></data>
   <data name="SettingLabel_IsbnLookup_MetronPassword" xml:space="preserve"><value>Metron password</value></data>
-  <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>A free account at metron.cloud. With user name and password, comics without an ISBN are looked up by the UPC of their barcode; without, Metron is never asked.</value></data>
-  <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Sent only to metron.cloud (HTTPS). Metron allows 20 requests a minute and 5,000 a day, so a large collection takes a few days.</value></data>
+  <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>The older sign-in, used only while no API token is entered. Prefer the token.</value></data>
+  <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Used with the user name only while no API token is entered. Sent only to metron.cloud (HTTPS).</value></data>
   <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, {0} of them with a UPC</value></data>
 </root>
