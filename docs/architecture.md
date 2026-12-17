@@ -488,8 +488,8 @@ conversions, barcode and OCR searches, repeated pages and panels first.
 
 - **Within a tier, never across**: the queue keeps its tiers (scans, analyses and metadata; then hashing, conversion queueing and
   maintenance; then the lowest tier). In the first two tiers the task of the library with the highest priority goes first, else
-  the order they were queued in. In the lowest tier the ISBN lookups still go first (network only, cheap per book), then the
-  library's priority, then `LowestOrder` (barcodes, repeated pages and panels, OCR). So a low library's scan still runs before a
+  the order they were queued in. In the lowest tier the
+  library's priority comes first, then `LowestOrder` (barcodes, repeated pages and panels, OCR). So a low library's scan still runs before a
   high library's hashing: scans make new books visible and are short next to the background work.
 - **Decided when a task is taken** (`TaskQueue.TakeFirst`), so a changed priority counts for tasks already queued. A running
   lowest-tier search gives way between books to a waiting task that ranks before it (`HasWaitingAhead`), including a search of a
@@ -569,10 +569,10 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   it gives way (queues itself again and ends) as soon as another task is queued (`TaskQueue.HasWaitingAhead`), waits while
   conversions run or wait (polling once a second, giving way if a task is queued meanwhile), and pauses while someone reads
   (`ServerActivity.IsInteractive`, at most 10 s per book, so a client that polls without pause slows it down but never stops it).
-  One book at a time. Within the lowest tier the tasks keep an order (`ServerTask.LowestOrder`): ISBN lookups, then the barcode
+  One book at a time. Within the lowest tier the tasks keep an order (`ServerTask.LowestOrder`): the barcode
   searches of all libraries, then the repeated pages (`HashPagesTask`) and ACBF panels (`ReadPanelsTask`), then the OCR. Tasks of
   one order do not take turns, so the repeated pages and panels, which can run for hours on a large new library and show no
-  progress, come after the barcodes: a barcode search that gave way while conversions ran used to wait behind them. A search that gives way to a lookup queues itself again behind it but ahead of the OCR,
+  progress, come after the barcodes: a barcode search that gave way while conversions ran used to wait behind them. A search that gives way queues itself again ahead of the OCR,
   and the OCR gives way to a barcode search queued meanwhile, so every barcode is read before the slower OCR starts (it used to
   take turns with the barcode search after each lookup). The library's background priority comes before that order (see
   "Background priority of a library"): a high library's OCR goes before a low library's barcode search.
@@ -620,8 +620,8 @@ result, page, line, code), `isbn_source = 'OCR'`. Pipeline, rules, memory and pl
 
 Library option `lookupIsbnMetadata` (off by default: it sends ISBNs to third parties). Books with an ISBN get their empty details
 from the Deutsche Nationalbibliothek (SRU, MARC 21), Open Library and Google Books (`Application/IsbnLookup/IsbnLookupService.cs`, HTTP clients and
-parsers in `StripWolf.Server.Catalogues`): a `LookupIsbnTask` of the lowest tier after the barcode and OCR searches, network only, one book at a time, giving way to any
-other task. Answers are cached per ISBN and catalogue, books are recorded with the ISBN they were looked up with; values from
+parsers in `StripWolf.Server.Catalogues`): a `LookupIsbnTask` on the worker's own network lane (`ServerTask.NetworkOnly`), one book at a time, beside the scans and the
+barcode and OCR searches, which only queue it and never stop for it; an admin's pause stops it. Answers are cached per ISBN and catalogue, books are recorded with the ISBN they were looked up with; values from
 ComicInfo.xml, EPUB metadata and edits always win, locked fields are never touched; values a PDF's document information filled
 are replaced (see "PDF and EPUB", "PDF metadata"). Rules, limits and configuration:
 `docs/isbn-lookup.md`.

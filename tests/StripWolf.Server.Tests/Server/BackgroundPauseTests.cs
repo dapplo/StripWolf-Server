@@ -80,8 +80,11 @@ public sealed class BackgroundPauseTests
         var pause = NewPause(new MemorySettings());
         var queue = new TaskQueue(NullLogger<TaskQueue>.Instance, pause);
         Assert.False(queue.HasWaitingAbove);
+        Assert.False(queue.IsPaused);
         await pause.PauseAsync(Ct);
         Assert.True(queue.HasWaitingAbove);
+        // the catalogue lookups on the network lane stop too
+        Assert.True(queue.IsPaused);
         Assert.True(queue.HasWaitingAhead(new ReadBarcodesTask("a")));
     }
 

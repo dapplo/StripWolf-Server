@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace StripWolf.Server.Application.Scanning;
 
 /// <summary>
-/// The background worker: runs queued tasks one at a time until shutdown, and an admin's quick actions (<see cref="ServerTask.Immediate"/>) at once on a second lane (cancellation stops the running task). When the
+/// The background worker: runs queued tasks one at a time until shutdown, an admin's quick actions (<see cref="ServerTask.Immediate"/>) at once on a second lane, and the catalogue lookups (<see cref="ServerTask.NetworkOnly"/>) on a third lane beside both, so the CPU and disk work never stops for a lookup that waits for a catalogue (cancellation stops the running task). When the
 /// server stops, the running and queued tasks that nothing else would queue again are saved first (<see cref="PendingTasks"/>) and
 /// the <see cref="Scheduler"/> queues them again at the next start.
 /// </summary>
@@ -44,7 +44,10 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
         Task.WhenAll(RunLaneAsync(queue.DequeueAsync, honourPause: true, stoppingToken),
             // an admin's quick actions (empty trash): they wait neither for the running task nor for a pause
-            RunLaneAsync(queue.DequeueImmediateAsync, honourPause: false, stoppingToken));
+            RunLaneAsync(queue.DequeueImmediateAsync, honourPause: false, stoppingToken),
+            // the catalogue lookups: network only (Metron allows one request every 3.1 s), so they run beside the barcode and OCR
+            // searches and the scans instead of taking turns with them; an admin's pause stops them too
+            RunLaneAsync(queue.DequeueNetworkAsync, honourPause: true, stoppingToken));
 
     private async Task RunLaneAsync(Func<CancellationToken, Task<ServerTask>> dequeue, bool honourPause, CancellationToken stoppingToken)
     {
