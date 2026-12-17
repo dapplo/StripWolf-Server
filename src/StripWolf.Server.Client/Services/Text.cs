@@ -1961,6 +1961,7 @@ public static class Text
         "PdfJpegQuality" => L("SettingLabel_PdfJpegQuality"),
         "PdfMaxPages" => L("SettingLabel_PdfMaxPages"),
         "PdfRenderTimeoutSeconds" => L("SettingLabel_PdfRenderTimeoutSeconds"),
+        "PdfConversionRenderTimeoutSeconds" => L("SettingLabel_PdfConversionRenderTimeoutSeconds"),
         "PageCacheMaxBytes" => L("SettingLabel_PageCacheMaxBytes"),
         "UploadMaxBytes" => L("SettingLabel_UploadMaxBytes"),
         "UploadReserveBytes" => L("SettingLabel_UploadReserveBytes"),

@@ -117,7 +117,8 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `UploadWorkers` | 2 | Uploads verified and stored at the same time (hash, format sniffing, archive check) |
 | `PdfRenderLongEdge`, `PdfJpegQuality` | 2000, 88 | Long edge in pixels of a rendered PDF page (capped by `MaxImagePixels`) and its JPEG quality |
 | `PdfMaxPages` | 5 000 | PDFs with more pages are not read (status ERROR) |
-| `PdfRenderTimeoutSeconds` | 30 | A page that takes longer to render is refused (404 for that page) |
+| `PdfRenderTimeoutSeconds` | 30 | A page that takes longer to render for a reader or a cover is refused (404 for that page) |
+| `PdfConversionRenderTimeoutSeconds` | 120 | The same for conversions to CBZ and barcode/OCR work, which nobody waits for |
 | `AnalysisTimeoutMinutes` | 30 | Longest hashing plus analysis of one book (a stalled network share); then the book is ERROR and the scan goes on; 0: no limit |
 | `PageCacheMaxBytes` | 2 GiB | On-disk cache of rendered PDF pages (`DataPath/cache/pages`, least recently used go first) |
 | `ConvertedCacheMaxBytes` | 5 GiB | On-disk cache of CBZs made from PDFs, EPUBs and solid archives (`DataPath/cache/converted`); at most 80 % of it holds CBZs converted ahead of time |
@@ -741,8 +742,13 @@ because converting a long text PDF renders every page for a reader who usually l
 queue (reader requests before covers and analysis before conversions; at most 256 waiting, then 503), and a process-wide lock
 guards PDFium if more than one service exists (tests). Rendering is progressive and pauses every 50 ms to check the request's
 cancellation (a closed connection stops the work) and `PdfRenderTimeoutSeconds`. Before rendering, a page's objects are counted
-(at most 200 000, form objects included) and an image larger than `MaxImagePixels` is refused, so a decompression-bomb image is
-never decoded. At most two documents stay open (closed after 60 s idle, or after 48 MB of image data was read through them,
+(at most 200 000, form objects included) and an image that PDFium decodes in full (Flate, LZW, raw data, a progressive JPEG) larger
+than `MaxImagePixels` is refused, so a decompression-bomb image is never decoded. Images that PDFium decodes in parts may have
+eight times as many pixels: a baseline JPEG is decoded line by line and scaled down by libjpeg, JPEG 2000 at a reduced
+resolution, CCITT and JBIG2 at one bit per pixel. High resolution scans have 150 to 400 megapixels; measured with 360-megapixel
+pages rendered at 2000 pixels: baseline JPEG 210 MB peak RSS and 2.5 s, JPEG 2000 180 MB, CCITT 120 MB, but progressive JPEG
+1.2 GB and Flate 2.1 GB. Whether a JPEG is progressive is read from its frame marker. Such a page is never passed through as its
+own JPEG (a reader would refuse it), it is rendered at the long edge. At most two documents stay open (closed after 60 s idle, or after 48 MB of image data was read through them,
 because PDFium keeps loaded data until the document closes). The bindings (`Files/Pdf/PdfiumNative.cs`) are source-generated
 `LibraryImport`s (Native AOT safe); `libpdfium.so` comes from the NuGet package `bblanchon.PDFium.Linux` (linux-x64 and
 linux-arm64, glibc, needs only libc, libm, libpthread and libgcc_s) and is published next to the binary; the standalone

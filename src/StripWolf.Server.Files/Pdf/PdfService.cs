@@ -108,11 +108,11 @@ public sealed class PdfService : IPdfRenderer, IDisposable
     /// <exception cref="PdfRenderLimitException">Too many objects, a too large image, or the time limit was hit.</exception>
     public async Task<PdfPageImage> GetPageImageAsync(string path, int pageIndex, int longEdge, PdfPriority priority, CancellationToken cancellationToken = default)
     {
-        var image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: true, token)).ConfigureAwait(false);
+        var image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: true, priority, token)).ConfigureAwait(false);
         if (image.IsJpeg && !_images.IsPlainJpeg(image.Jpeg.Span))
         {
             image.Dispose();
-            image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: false, token)).ConfigureAwait(false);
+            image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: false, priority, token)).ConfigureAwait(false);
         }
         return image;
     }
@@ -550,9 +550,11 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         }
     }
 
-    private struct ObjectStats(int limit)
+    private struct ObjectStats(int limit, long fullDecodeThreshold = long.MaxValue)
     {
         public readonly int Limit = limit;
+        /// <summary>Images with more pixels are checked for whether PDFium has to decode them in full (<see cref="DecodesInParts"/>)</summary>
+        public readonly long FullDecodeThreshold = fullDecodeThreshold;
         public int Objects;
         public double LargestImageArea;
         /// <summary>The width and height of the largest image on the page</summary>
@@ -564,6 +566,8 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         /// <summary>Text objects not drawn invisibly (render mode 3 is an OCR layer under a scanned page)</summary>
         public int VisibleTextObjects;
         public long LargestImagePixels;
+        /// <summary>The largest image above <see cref="FullDecodeThreshold"/> that PDFium decodes into memory in full</summary>
+        public long LargestFullDecodePixels;
         public bool Exceeded;
     }
 
@@ -589,7 +593,12 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 uint width = 0, height = 0;
                 if (Native.GetImagePixelSize(item, &width, &height) != 0)
                 {
-                    stats.LargestImagePixels = Math.Max(stats.LargestImagePixels, (long)width * height);
+                    var pixels = (long)width * height;
+                    stats.LargestImagePixels = Math.Max(stats.LargestImagePixels, pixels);
+                    if (pixels > stats.FullDecodeThreshold && pixels > stats.LargestFullDecodePixels && !DecodesInParts(item))
+                    {
+                        stats.LargestFullDecodePixels = pixels;
+                    }
                 }
                 float l, b, r, t;
                 if (Native.GetObjectBounds(item, &l, &b, &r, &t) != 0)
@@ -720,7 +729,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
 
     // ---------------------------------------------------------------- pages
 
-    private unsafe PdfPageImage GetPage(string path, int pageIndex, int longEdge, bool allowPassthrough, CancellationToken cancellationToken)
+    private unsafe PdfPageImage GetPage(string path, int pageIndex, int longEdge, bool allowPassthrough, PdfPriority priority, CancellationToken cancellationToken)
     {
         var document = Open(path);
         var count = Native.GetPageCount(document);
@@ -737,23 +746,32 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         long loaded = 0;
         try
         {
-            var stats = new ObjectStats(_options.MaxPageObjects);
+            var stats = new ObjectStats(_options.MaxPageObjects, _options.MaxImagePixels);
             Walk(page, IntPtr.Zero, 0, ref stats);
             loaded = Math.Min(stats.LargestImagePixels, _options.MaxImagePixels) / 4;
             if (stats.Exceeded)
             {
                 throw new PdfRenderLimitException($"The page has more than {_options.MaxPageObjects} objects");
             }
-            if (stats.LargestImagePixels > _options.MaxImagePixels)
+            // An image PDFium decodes in full costs its pixels in memory: the plain limit. A baseline JPEG, JPEG 2000, CCITT or
+            // JBIG2 image is decoded scaled down or at one bit per pixel (measured: 360 megapixels in 120 to 210 MB), so high
+            // resolution scans pass up to a higher limit.
+            if (stats.LargestFullDecodePixels > 0)
             {
-                throw new PdfRenderLimitException($"An image of the page has {stats.LargestImagePixels} pixels, more than the limit of {_options.MaxImagePixels}");
+                throw new PdfRenderLimitException(
+                    $"An image of the page has {stats.LargestFullDecodePixels} pixels and must be decoded in full, more than the limit of {_options.MaxImagePixels}");
             }
-            if (allowPassthrough && PassthroughJpeg(page) is { } jpeg)
+            if (stats.LargestImagePixels > _options.MaxScanImagePixels)
+            {
+                throw new PdfRenderLimitException($"An image of the page has {stats.LargestImagePixels} pixels, more than the limit of {_options.MaxScanImagePixels}");
+            }
+            // a passed-through JPEG over the pixel limit would be refused by every reader of the CBZ: render it at the long edge
+            if (allowPassthrough && stats.LargestImagePixels <= _options.MaxImagePixels && PassthroughJpeg(page) is { } jpeg)
             {
                 loaded = jpeg.Jpeg.Length;
                 return jpeg;
             }
-            return Render(page, longEdge, cancellationToken);
+            return Render(page, longEdge, priority == PdfPriority.Bulk ? _options.BulkRenderTimeout : _options.RenderTimeout, cancellationToken);
         }
         finally
         {
@@ -811,9 +829,9 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         return new PdfPageImage(data, (int)length, isJpeg: true, 0, 0, RenderFormat);
     }
 
-    private unsafe static string? ImageFilter(IntPtr image)
+    private unsafe static string? ImageFilter(IntPtr image, int index = 0)
     {
-        var length = (long)Native.GetImageFilter(image, 0, null, default).Value;
+        var length = (long)Native.GetImageFilter(image, index, null, default).Value;
         if (length <= 0 || length > 256)
         {
             return null;
@@ -821,9 +839,90 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         var buffer = new byte[length];
         fixed (byte* pointer = buffer)
         {
-            Native.GetImageFilter(image, 0, pointer, new CULong((nuint)length));
+            Native.GetImageFilter(image, index, pointer, new CULong((nuint)length));
         }
         return Encoding.ASCII.GetString(buffer, 0, (int)length - 1);
+    }
+
+    /// <summary>The longest JPEG stream read to find out whether it is progressive; a longer one counts as decoded in full</summary>
+    private const long MaxJpegProbeBytes = 256L * 1024 * 1024;
+
+    /// <summary>
+    /// Whether PDFium renders the image without holding all its pixels: a sequential (baseline) JPEG is decoded line by line and scaled
+    /// down by libjpeg, JPEG 2000 at a reduced resolution, CCITT and JBIG2 at one bit per pixel. Everything else (Flate, LZW, raw data,
+    /// a progressive JPEG, whose coefficients libjpeg keeps for the whole image, about 3.4 bytes per pixel) is decoded in full.
+    /// </summary>
+    private unsafe static bool DecodesInParts(IntPtr image)
+    {
+        var count = Native.GetImageFilterCount(image);
+        if (count < 1)
+        {
+            return false;
+        }
+        switch (ImageFilter(image, count - 1))
+        {
+            case "JPXDecode" or "CCITTFaxDecode" or "JBIG2Decode":
+                return true;
+            case "DCTDecode" when count == 1:
+                var length = (long)Native.GetImageDataRaw(image, null, default).Value;
+                if (length <= 0 || length > MaxJpegProbeBytes)
+                {
+                    return false;
+                }
+                using (var data = new NativeBuffer((int)length))
+                {
+                    return (long)Native.GetImageDataRaw(image, data.Pointer, new CULong((nuint)length)).Value == length
+                        && IsSequentialJpeg(new ReadOnlySpan<byte>(data.Pointer, (int)length));
+                }
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Whether the JPEG's frame is baseline or extended sequential Huffman (SOF0, SOF1); false for anything else</summary>
+    internal static bool IsSequentialJpeg(ReadOnlySpan<byte> jpeg)
+    {
+        if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8)
+        {
+            return false;
+        }
+        var position = 2;
+        while (position + 1 < jpeg.Length)
+        {
+            if (jpeg[position] != 0xFF)
+            {
+                return false;
+            }
+            var marker = jpeg[position + 1];
+            if (marker == 0xFF)
+            {
+                // fill byte
+                position++;
+                continue;
+            }
+            switch (marker)
+            {
+                case 0xC0 or 0xC1:
+                    return true;
+                case 0xDA or 0xD9 or (>= 0xC2 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC):
+                    // scan or end before a frame, or another frame type (progressive, lossless, arithmetic)
+                    return false;
+                case 0x01 or (>= 0xD0 and <= 0xD7):
+                    position += 2;
+                    continue;
+            }
+            if (position + 3 >= jpeg.Length)
+            {
+                return false;
+            }
+            var segment = (jpeg[position + 2] << 8) | jpeg[position + 3];
+            if (segment < 2)
+            {
+                return false;
+            }
+            position += 2 + segment;
+        }
+        return false;
     }
 
     /// <summary>The picture of a page that is one picture with margins (see <see cref="PictureCrop"/>), in page points</summary>
@@ -884,7 +983,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         return new Crop(l, b, r, t, pixels);
     }
 
-    private unsafe PdfPageImage Render(IntPtr page, int longEdge, CancellationToken cancellationToken)
+    private unsafe PdfPageImage Render(IntPtr page, int longEdge, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var pageWidth = Native.GetPageWidthF(page);
         var pageHeight = Native.GetPageHeightF(page);
@@ -906,7 +1005,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         var bytesPerPixel = RenderFormat == PdfPixelFormat.Bgr24 ? 3 : 4;
         // Native memory that PDFium renders into directly and the encoder reads in place; freed when the caller disposes the image
         var pixels = new NativeBuffer(checked(width * height * bytesPerPixel));
-        var deadline = Stopwatch.GetTimestamp() + (long)(_options.RenderTimeout.TotalSeconds * Stopwatch.Frequency);
+        var deadline = Stopwatch.GetTimestamp() + (long)(timeout.TotalSeconds * Stopwatch.Frequency);
         var slice = Stopwatch.Frequency / 20;
         try
         {
@@ -927,7 +1026,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                         cancellationToken.ThrowIfCancellationRequested();
                         if (Stopwatch.GetTimestamp() > deadline)
                         {
-                            throw new PdfRenderLimitException($"Rendering the page took longer than {_options.RenderTimeout.TotalSeconds:0} s");
+                            throw new PdfRenderLimitException($"Rendering the page took longer than {timeout.TotalSeconds:0} s");
                         }
                         Volatile.Write(ref _sliceEnd, Stopwatch.GetTimestamp() + slice);
                         status = Native.RenderContinue(page, _pause);

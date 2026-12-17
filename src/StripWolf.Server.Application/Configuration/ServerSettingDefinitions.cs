@@ -250,6 +250,8 @@ public static class ServerSettingDefinitions
         Integer("PdfJpegQuality", Reading, ServerSettingApply.Restart, 1, 100, o => o.PdfJpegQuality, (o, v) => o.PdfJpegQuality = v),
         Integer("PdfMaxPages", Reading, ServerSettingApply.Restart, 1, 100_000, o => o.PdfMaxPages, (o, v) => o.PdfMaxPages = v),
         Integer("PdfRenderTimeoutSeconds", Reading, ServerSettingApply.Restart, 1, 600, o => o.PdfRenderTimeoutSeconds, (o, v) => o.PdfRenderTimeoutSeconds = v),
+        Integer("PdfConversionRenderTimeoutSeconds", Reading, ServerSettingApply.Restart, 1, 3600, o => o.PdfConversionRenderTimeoutSeconds,
+            (o, v) => o.PdfConversionRenderTimeoutSeconds = v),
         Bytes("PageCacheMaxBytes", Reading, ServerSettingApply.Restart, 0, 1024 * GiB, o => o.PageCacheMaxBytes, (o, v) => o.PageCacheMaxBytes = v),
 
         // uploads
