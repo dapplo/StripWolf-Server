@@ -78,7 +78,7 @@ public sealed record MediaAnalysis(
 /// </summary>
 public sealed record MediaPageInput(string FileName, string MediaType, int? Width, int? Height, long? FileSize, string FileHash = "",
     string? PageType = null, bool DoublePage = false, string? Bookmark = null, uint? Crc32 = null,
-    IReadOnlyList<StripWolf.Server.Domain.Panels.Panel>? AcbfPanels = null);
+    IReadOnlyList<StripWolf.Formats.Panels.Panel>? AcbfPanels = null);
 
 
 /// <summary>

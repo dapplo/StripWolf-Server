@@ -1,3 +1,6 @@
+using StripWolf.Archives;
+using StripWolf.Formats.Panels;
+
 namespace StripWolf.Server.Files;
 
 /// <summary>The <see cref="IComicFiles"/> port over this adapter's archive, analysis, walking and hashing code</summary>

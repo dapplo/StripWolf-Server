@@ -1,3 +1,4 @@
+using StripWolf.Formats.Panels;
 using System.Diagnostics;
 using System.IO.Compression;
 

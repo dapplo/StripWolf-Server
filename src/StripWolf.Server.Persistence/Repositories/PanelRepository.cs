@@ -1,3 +1,4 @@
+using StripWolf.Formats.Panels;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain.Panels;
 using StripWolf.Server.Persistence.Sql;

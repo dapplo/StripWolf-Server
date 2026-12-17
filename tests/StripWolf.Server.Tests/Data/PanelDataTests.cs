@@ -1,3 +1,4 @@
+using StripWolf.Formats.Panels;
 using System.Text;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Panels;
