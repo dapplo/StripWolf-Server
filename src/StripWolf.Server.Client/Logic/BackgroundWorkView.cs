@@ -28,4 +28,15 @@ public static class BackgroundWorkView
     /// <summary>One task as a line: its type and the library it works on ("whole server" for a task of no library)</summary>
     public static (string Type, string Library) Line(BackgroundTaskDto task, IReadOnlyDictionary<string, string> libraryNames) =>
         (Text.TaskType(task.Type), task.LibraryId is null ? Text.BackgroundWorkServer : libraryNames.GetValueOrDefault(task.LibraryId, task.LibraryId));
+
+    /// <summary>
+    /// A library's conversions to CBZ (their own queue, beside the tasks): "converting 1, 12 waiting"; null when none waits or runs
+    /// </summary>
+    public static string? Conversions(LibraryCountsDto counts) => (counts.ConversionsRunning > 0, counts.ConversionsWaiting) switch
+    {
+        (false, 0) => null,
+        (true, 0) => Text.BackgroundWorkConverting,
+        (false, var waiting) => Text.BackgroundWorkConversionsWaiting(waiting),
+        (true, var waiting) => Text.BackgroundWorkConvertingAndWaiting(waiting),
+    };
 }

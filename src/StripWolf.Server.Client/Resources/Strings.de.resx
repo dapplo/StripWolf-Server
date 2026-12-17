@@ -1992,4 +1992,9 @@
   <data name="CatalogueFillEditionHint" xml:space="preserve"><value>Das ist eine Ausgabe des Albums, nicht unbedingt deine Auflage: nur der Barcode unterscheidet Auflagen. Ein später gelesener Barcode oder OCR-Fund ersetzt diese ISBN.</value></data>
   <data name="CatalogueFillBack" xml:space="preserve"><value>Zurück zur Liste</value></data>
   <data name="CatalogueFillApply" xml:space="preserve"><value>Übernehmen</value></data>
+  <data name="BackgroundWorkConversions" xml:space="preserve"><value>Umwandlungen in CBZ</value></data>
+  <data name="BackgroundWorkConversionsHint" xml:space="preserve"><value>Sie haben eine eigene Warteschlange und laufen neben den Aufgaben oben.</value></data>
+  <data name="BackgroundWorkConverting" xml:space="preserve"><value>1 wird umgewandelt</value></data>
+  <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} warten</value></data>
+  <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>1 wird umgewandelt, {0} warten</value></data>
 </root>

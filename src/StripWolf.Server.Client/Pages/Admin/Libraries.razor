@@ -19,11 +19,14 @@
     {
         <BackgroundPauseBar PausedSince="_pausedSince" Changed="LoadAsync" />
     }
-    @if (_tasks.Count > 0)
+    @if (_tasks.Count > 0 || _libraries.Any(l => _counts.TryGetValue(l.Id, out var c) && BackgroundWorkView.Conversions(c) is not null))
     {
         var names = _libraries.ToDictionary(l => l.Id, l => l.Name, StringComparer.Ordinal);
         var runningTasks = _tasks.Where(t => t.Running).ToList();
         var waitingTasks = _tasks.Where(t => !t.Running).ToList();
+        var converting = _libraries.Select(l => (Library: l, Counts: _counts.GetValueOrDefault(l.Id)))
+            .Where(x => x.Counts is not null && BackgroundWorkView.Conversions(x.Counts) is not null)
+            .OrderByDescending(x => x.Counts!.ConversionsRunning).ToList();
         <section class="panel background-work" aria-labelledby="background-work-head" data-testid="background-work">
             <h2 id="background-work-head">@Text.BackgroundWork</h2>
             <p class="muted small">@Text.BackgroundWorkIntro</p>
@@ -52,6 +55,17 @@
                 {
                     <p class="muted small">@Text.BackgroundWorkMore(waitingTasks.Count - BackgroundWorkView.WaitingShown)</p>
                 }
+            }
+            @if (converting.Count > 0)
+            {
+                <h3><a href="admin/conversions">@Text.BackgroundWorkConversions</a></h3>
+                <p class="muted small">@Text.BackgroundWorkConversionsHint</p>
+                <ul class="task-list" data-testid="conversions-running">
+                    @foreach (var (library, counts) in converting)
+                    {
+                        <li>@if (counts!.ConversionsRunning > 0) { <span class="task-dot" aria-hidden="true"></span> } <strong>@library.Name</strong> <span class="muted">· @BackgroundWorkView.Conversions(counts)</span></li>
+                    }
+                </ul>
             }
         </section>
     }

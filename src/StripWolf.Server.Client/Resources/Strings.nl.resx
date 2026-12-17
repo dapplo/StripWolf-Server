@@ -1992,4 +1992,9 @@
   <data name="CatalogueFillEditionHint" xml:space="preserve"><value>Dit is een uitgave van het album, niet per se jouw druk: alleen de barcode onderscheidt drukken. Een later gelezen barcode of OCR-vondst vervangt dit ISBN.</value></data>
   <data name="CatalogueFillBack" xml:space="preserve"><value>Terug naar de lijst</value></data>
   <data name="CatalogueFillApply" xml:space="preserve"><value>Overnemen</value></data>
+  <data name="BackgroundWorkConversions" xml:space="preserve"><value>Omzettingen naar CBZ</value></data>
+  <data name="BackgroundWorkConversionsHint" xml:space="preserve"><value>Ze hebben een eigen wachtrij en lopen naast de taken hierboven.</value></data>
+  <data name="BackgroundWorkConverting" xml:space="preserve"><value>1 wordt omgezet</value></data>
+  <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} wachten</value></data>
+  <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>1 wordt omgezet, {0} wachten</value></data>
 </root>
