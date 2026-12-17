@@ -142,8 +142,14 @@ scans, conversions and the barcode and OCR searches: they never stop for a looku
 allows one request every 3.1 s) never holds them up. The lookups of several libraries take turns on that lane, the library with
 the higher background priority first. An admin's pause stops it between books; it goes on after the resume.
 
-When every catalogue in use is blocked (a rate limit, a daily quota, a refused Metron account), the lookup stops and plans itself
-for the moment the first block ends (`PlannedTasks`, a timer, no polling), so it goes on right then instead of waiting for the
+Within a run the books are grouped by their list of catalogues (an issue UPC asks Metron, a 978-90 ISBN the KB, a 978-3 one the
+DNB, ...), and the groups run side by side, each one book at a time. Every catalogue still gets one request at a time at its own
+pace (a gate per catalogue in the client, `RequestIntervalMilliseconds`, Metron's 3.1 s), so no catalogue is asked faster than
+before; only a book for one catalogue no longer waits for another's. Lists that share a catalogue (Open Library, Google Books as
+fallbacks) take turns at its gate.
+
+When every catalogue of a group is blocked (a rate limit, a daily quota, a refused Metron account), that group stops (its books
+are not marked failed) and the lookup plans itself for the moment the first block ends (`PlannedTasks`, a timer, no polling), so it goes on right then instead of waiting for the
 hourly retry check. A lookup queued meanwhile by a search returns at once without asking anything.
 
 An admin can also look up one book at once: the book page's "Fill in by ISBN" button (`POST /api/stripwolf/v1/books/{id}/isbn-lookup`,
