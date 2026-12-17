@@ -37,6 +37,7 @@ public sealed class IsbnLookupService(
     IIsbnLookupRepository lookups,
     IBookCatalogues catalogues,
     TaskQueue queue,
+    PlannedTasks planned,
     StripWolfOptions options,
     TimeProvider clock,
     ILogger<IsbnLookupService> logger)
@@ -75,6 +76,11 @@ public sealed class IsbnLookupService(
         {
             return;
         }
+        if (PlanAfterBlocks(libraryId))
+        {
+            // queued again by a search or a scan while every catalogue still waits: it was planned already, nothing to log
+            return;
+        }
         logger.LogInformation("Looking up the ISBNs of {Count} books of library {Library}", pending.Count, library.Name);
         var watch = Stopwatch.StartNew();
         int done = 0, filled = 0, failed = 0, partial = 0;
@@ -88,9 +94,10 @@ public sealed class IsbnLookupService(
                     queue.Enqueue(new LookupIsbnTask(libraryId));
                     return;
                 }
-                if (catalogues.InUse.All(source => catalogues.BlockedUntil(source) is not null))
+                if (PlanAfterBlocks(libraryId))
                 {
-                    logger.LogInformation("ISBN lookup of library {Library} stopped after {Done} books: every catalogue asked to slow down", library.Name, done);
+                    logger.LogInformation("ISBN lookup of library {Library} stopped after {Done} books: every catalogue asked to slow down; it goes on at {At:u}",
+                        library.Name, done, planned.PlannedAt(new LookupIsbnTask(libraryId).Key));
                     return;
                 }
                 var result = await LookupBookAsync(bookId, cancellationToken);
@@ -185,6 +192,29 @@ public sealed class IsbnLookupService(
             {
                 Unavailable = unavailable,
             };
+    }
+
+    /// <summary>
+    /// When every catalogue in use is blocked (rate limits, quotas, a refused Metron account): plans the library's lookup for the moment
+    /// the first block ends (<see cref="PlannedTasks"/>) and returns true
+    /// </summary>
+    private bool PlanAfterBlocks(string libraryId)
+    {
+        DateTimeOffset? first = null;
+        foreach (var source in catalogues.InUse)
+        {
+            if (catalogues.BlockedUntil(source) is not { } until)
+            {
+                return false;
+            }
+            first = first is null || until < first ? until : first;
+        }
+        if (first is null)
+        {
+            return false;
+        }
+        planned.Plan(new LookupIsbnTask(libraryId), first.Value);
+        return true;
     }
 
     /// <summary>

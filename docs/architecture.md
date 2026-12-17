@@ -621,7 +621,8 @@ result, page, line, code), `isbn_source = 'OCR'`. Pipeline, rules, memory and pl
 Library option `lookupIsbnMetadata` (off by default: it sends ISBNs to third parties). Books with an ISBN get their empty details
 from the Deutsche Nationalbibliothek (SRU, MARC 21), Open Library and Google Books (`Application/IsbnLookup/IsbnLookupService.cs`, HTTP clients and
 parsers in `StripWolf.Server.Catalogues`): a `LookupIsbnTask` on the worker's own network lane (`ServerTask.NetworkOnly`), one book at a time, beside the scans and the
-barcode and OCR searches, which only queue it and never stop for it; an admin's pause stops it. Answers are cached per ISBN and catalogue, books are recorded with the ISBN they were looked up with; values from
+barcode and OCR searches, which only queue it and never stop for it; an admin's pause stops it. When every catalogue is blocked it
+plans itself for the end of the first block (`Scanning/PlannedTasks`: tasks queued at a planned moment, one timer, in memory). Answers are cached per ISBN and catalogue, books are recorded with the ISBN they were looked up with; values from
 ComicInfo.xml, EPUB metadata and edits always win, locked fields are never touched; values a PDF's document information filled
 are replaced (see "PDF and EPUB", "PDF metadata"). Rules, limits and configuration:
 `docs/isbn-lookup.md`.

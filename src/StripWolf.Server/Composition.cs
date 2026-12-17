@@ -174,6 +174,9 @@ public static class Composition
         services.AddSingleton<StripWolf.Server.Application.Panels.PanelService>();
         services.AddSingleton<OcrService>();
         services.AddSingleton<IsbnLookupService>();
+        // tasks planned for a later moment (a lookup when the first catalogue block ends)
+        services.AddSingleton<PlannedTasks>();
+        services.AddHostedService(provider => provider.GetRequiredService<PlannedTasks>());
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
         services.AddSingleton<EventHub>();

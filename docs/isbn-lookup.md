@@ -142,6 +142,10 @@ scans, conversions and the barcode and OCR searches: they never stop for a looku
 allows one request every 3.1 s) never holds them up. The lookups of several libraries take turns on that lane, the library with
 the higher background priority first. An admin's pause stops it between books; it goes on after the resume.
 
+When every catalogue in use is blocked (a rate limit, a daily quota, a refused Metron account), the lookup stops and plans itself
+for the moment the first block ends (`PlannedTasks`, a timer, no polling), so it goes on right then instead of waiting for the
+hourly retry check. A lookup queued meanwhile by a search returns at once without asking anything.
+
 An admin can also look up one book at once: the book page's "Fill in by ISBN" button (`POST /api/stripwolf/v1/books/{id}/isbn-lookup`,
 docs/stripwolf-api.md), which works in any library.
 
