@@ -7,17 +7,17 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// <summary>
 /// State of the OCR search of imprint pages (library option <c>importOcrIsbn</c>, docs/ocr.md): which books still need it, and the
 /// result of each search with the file state and the reader version it was made with. A book needs a search when it needs an ISBN
-/// like for the barcode search (READY with pages, in the catalogue, no ISBN, none locked, no GTIN in ComicInfo.xml), its last page was
-/// searched for a barcode already when the library reads barcodes (the barcode is cheaper and comes first: by the current barcode
-/// reader, so a book waits for the retry when a better barcode reader came, like reader version 2), and it was never read by
-/// OCR, its file changed since, or nothing was found by an older reader.
+/// like for the barcode search (READY with pages, in the catalogue, no ISBN or one picked from a catalogue search, none locked, no
+/// GTIN in ComicInfo.xml), its last page was searched for a barcode already when the library reads barcodes (the barcode is cheaper
+/// and comes first: by the current barcode reader, so a book waits for the retry when a better barcode reader came, like reader
+/// version 2), and it was never read by OCR, its file changed since, or nothing was found by an older reader.
 /// </summary>
 public sealed class OcrRepository(Database database) : IOcrRepository
 {
     /// <summary>The books that need a search (aliases b, md, bm, ci, l, bc, bo; the reader versions are <paramref name="version"/> and <paramref name="barcodeVersion"/>)</summary>
     internal static string Pending(string version, string barcodeVersion) => $"""
         {BarcodeRepository.InCatalogue}
-        AND bm.isbn = '' AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
+        AND (bm.isbn = '' OR bm.isbn_source = '{IsbnSources.Matched}') AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
         AND (l.import_barcode_isbn = 0
              OR (bc.book_id IS NOT NULL AND bc.file_size = b.file_size AND bc.file_last_modified = b.file_last_modified
                  AND (bc.result = '{BarcodeResults.Found}' OR bc.reader_version >= {barcodeVersion})))
@@ -222,7 +222,7 @@ public sealed class OcrRepository(Database database) : IOcrRepository
             }
             var apply = session.Command($"""
                 UPDATE book_metadata SET isbn = $isbn, isbn_source = '{IsbnSources.Ocr}', last_modified_date = $now
-                WHERE book_id = $b AND isbn = '' AND isbn_lock = 0
+                WHERE book_id = $b AND (isbn = '' OR isbn_source = '{IsbnSources.Matched}') AND isbn_lock = 0
                 """);
             apply.P("$isbn", scan.Isbn).P("$now", now).P("$b", bookId);
             if (apply.ExecuteNonQuery() == 0)

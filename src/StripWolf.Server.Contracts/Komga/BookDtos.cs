@@ -106,7 +106,7 @@ public sealed record BookMetadataDto
     /// <summary>
     /// StripWolf addition: where <see cref="Isbn"/> came from, one of <see cref="IsbnSources"/> (<c>COMICINFO</c>: the file's
     /// ComicInfo.xml or EPUB metadata, <c>BARCODE</c>: read from the barcode on the last page, <c>OCR</c>: read by text recognition on the imprint
-    /// page, <c>USER</c>: edited); null without an ISBN
+    /// page, <c>USER</c>: edited, <c>MATCHED</c>: picked from a catalogue search); null without an ISBN
     /// </summary>
     public string? IsbnSource { get; init; }
 }
@@ -125,6 +125,12 @@ public static class IsbnSources
 
     /// <summary>Set by a metadata edit</summary>
     public const string User = "USER";
+
+    /// <summary>
+    /// Picked by a person from a catalogue search by title ("Fetch details", docs/isbn-lookup.md): an edition of the right album, not
+    /// necessarily the printing in hand, so a barcode or OCR read replaces it
+    /// </summary>
+    public const string Matched = "MATCHED";
 }
 
 /// <summary>

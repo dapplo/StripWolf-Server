@@ -1949,4 +1949,22 @@
   <data name="TryAnyway" xml:space="preserve"><value>Trotzdem versuchen</value></data>
   <data name="TryAnywayHint" xml:space="preserve"><value>Dieses Buch einmal mit höheren Grenzen für seine PDF-Seiten umwandeln (größere Bilder, mehr Zeit). Eine Seite kann dann beim Rendern etwa 2 GB Speicher brauchen.</value></data>
   <data name="ConversionFailedWithRaisedLimits" xml:space="preserve"><value>Auch mit den höheren Grenzen fehlgeschlagen.</value></data>
+  <data name="IsbnFromShort_MATCHED" xml:space="preserve"><value>ausgewählt</value></data>
+  <data name="IsbnFrom_MATCHED" xml:space="preserve"><value>aus einer Katalogsuche ausgewählt</value></data>
+  <data name="FilterValueName_MATCHED" xml:space="preserve"><value>Aus einer Katalogsuche ausgewählt</value></data>
+  <data name="FetchDetails" xml:space="preserve"><value>Details abrufen</value></data>
+  <data name="FetchDetailsHint" xml:space="preserve"><value>Das Album per Titel in der Nationalbibliothek der Sprache des Buches suchen, eine Ausgabe wählen und ihre Angaben übernehmen</value></data>
+  <data name="FetchDetailsClose" xml:space="preserve"><value>Zurück zu den Angaben</value></data>
+  <data name="FetchedNote_1" xml:space="preserve"><value>Aus dem Katalog übernommen: {0}. Bitte prüfen und speichern.</value></data>
+  <data name="CatalogueSearchHint_1" xml:space="preserve"><value>Nach Titel gesucht in: {0}. Reihe und Nummer bestimmen nur die Reihenfolge.</value></data>
+  <data name="CatalogueSearchNoCatalogue" xml:space="preserve"><value>Für die Sprache dieses Buches gibt es keinen durchsuchbaren Katalog. Deutsche, französische und niederländische Bücher lassen sich suchen: Sprache der Reihe oder Dateinamen-Sprachen der Bibliothek einstellen.</value></data>
+  <data name="CatalogueSearchNothing" xml:space="preserve"><value>Nichts gefunden. Titel ändern (weniger Wörter helfen oft) und erneut suchen.</value></data>
+  <data name="CatalogueFillTake" xml:space="preserve"><value>Übernehmen</value></data>
+  <data name="CatalogueFillField" xml:space="preserve"><value>Feld</value></data>
+  <data name="CatalogueFillNow" xml:space="preserve"><value>Jetzt</value></data>
+  <data name="CatalogueFillFound" xml:space="preserve"><value>Aus dem Katalog</value></data>
+  <data name="CatalogueFillNothing" xml:space="preserve"><value>Der Katalog kennt nichts, was dieses Buch nicht schon hat.</value></data>
+  <data name="CatalogueFillEditionHint" xml:space="preserve"><value>Das ist eine Ausgabe des Albums, nicht unbedingt deine Auflage: nur der Barcode unterscheidet Auflagen. Ein später gelesener Barcode oder OCR-Fund ersetzt diese ISBN.</value></data>
+  <data name="CatalogueFillBack" xml:space="preserve"><value>Zurück zur Liste</value></data>
+  <data name="CatalogueFillApply" xml:space="preserve"><value>Übernehmen</value></data>
 </root>

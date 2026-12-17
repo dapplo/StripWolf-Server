@@ -7,15 +7,16 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// <summary>
 /// State of the barcode scan of last pages (library option <c>importBarcodeIsbn</c>, docs/architecture.md, "Barcodes"): which books
 /// still need it, and the result of each scan with the file state and the reader version it was made with. A book needs a scan
-/// when it is READY with pages, part of the catalogue (not ignored, not hidden by a replacement), has no ISBN (and none locked) and
-/// no GTIN in its ComicInfo.xml, and either was never scanned, its file changed since, or nothing was found by an older reader.
+/// when it is READY with pages, part of the catalogue (not ignored, not hidden by a replacement), has no ISBN (or one picked from a
+/// catalogue search, which the printing's own barcode replaces; none locked) and no GTIN in its ComicInfo.xml, and either was never
+/// scanned, its file changed since, or nothing was found by an older reader.
 /// </summary>
 public sealed class BarcodeRepository(Database database) : IBarcodeRepository
 {
     /// <summary>The books that need a scan (aliases b, md, bm, ci, bc; the reader version is <paramref name="version"/>)</summary>
     internal static string Pending(string version) => $"""
         {InCatalogue}
-        AND bm.isbn = '' AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
+        AND (bm.isbn = '' OR bm.isbn_source = '{IsbnSources.Matched}') AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
         AND (bc.book_id IS NULL OR bc.file_size <> b.file_size OR bc.file_last_modified <> b.file_last_modified
              OR (bc.result <> '{BarcodeResults.Found}' AND bc.reader_version < {version}))
         """;
@@ -159,7 +160,7 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
             }
             var apply = session.Command($"""
                 UPDATE book_metadata SET isbn = $isbn, isbn_source = '{IsbnSources.Barcode}', last_modified_date = $now
-                WHERE book_id = $b AND isbn = '' AND isbn_lock = 0
+                WHERE book_id = $b AND (isbn = '' OR isbn_source = '{IsbnSources.Matched}') AND isbn_lock = 0
                 """);
             apply.P("$isbn", isbn).P("$now", now).P("$b", bookId);
             if (apply.ExecuteNonQuery() == 0)

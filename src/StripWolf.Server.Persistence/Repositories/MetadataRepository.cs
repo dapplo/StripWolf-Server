@@ -171,8 +171,10 @@ public sealed class MetadataRepository(Database database) : IMetadataRepository
             WHERE book_id = $b
             """);
         var isbn = patch.Isbn.IsSet ? new string((patch.Isbn.Value ?? "").Where(char.IsAsciiDigit).ToArray()) : m.Isbn;
-        // an edited ISBN is the user's; one that stays (the lock toggled, the same value sent again) keeps its source
-        var isbnSource = isbn.Length == 0 ? "" : isbn == m.Isbn && m.IsbnSource is { } kept ? kept : IsbnSources.User;
+        // an edited ISBN is the user's (or picked from a catalogue search); one that stays (the lock toggled, the same value sent again)
+        // keeps its source
+        var isbnSource = isbn.Length == 0 ? "" : isbn == m.Isbn && m.IsbnSource is { Length: > 0 } kept ? kept
+            : patch.IsbnSource == IsbnSources.Matched ? IsbnSources.Matched : IsbnSources.User;
         command.P("$title", title).P("$titleKey", TextKey.Fold(title)).P("$titleLock", patch.TitleLock ?? m.TitleLock)
             .P("$summary", patch.Summary.IsSet ? patch.Summary.Value ?? "" : m.Summary).P("$summaryLock", patch.SummaryLock ?? m.SummaryLock)
             .P("$number", patch.Number?.Trim() ?? m.Number).P("$numberLock", patch.NumberLock ?? m.NumberLock)
@@ -233,6 +235,8 @@ public sealed class MetadataRepository(Database database) : IMetadataRepository
             var digits = isbn.Count(char.IsAsciiDigit);
             if (digits is not (10 or 13)) throw new ArgumentException("isbn must have 10 or 13 digits");
         }
+        if (patch.IsbnSource is not (null or IsbnSources.User or IsbnSources.Matched))
+            throw new ArgumentException("isbnSource must be USER or MATCHED");
     }
 
     private static bool IsUrl(string? url) => Uri.TryCreate(url, UriKind.Absolute, out _);

@@ -1,12 +1,12 @@
-using StripWolf.Server.Application.Persistence;
 using System.Text;
 
-namespace StripWolf.Server.Persistence;
+namespace StripWolf.Server.Domain;
 
 /// <summary>
 /// Folding of titles for sorting and accent/case-insensitive matching (Komga's <c>stripAccents</c> + ignore case):
 /// lower case, Latin diacritics removed, ligatures expanded. Implemented with a table because the server runs with
-/// invariant globalization (no Unicode decomposition available). Stored next to the titles (<c>*_key</c> columns).
+/// invariant globalization (no Unicode decomposition available). Stored next to the titles (<c>*_key</c> columns); also compares
+/// catalogue search results with books (<see cref="Lookup.SearchText"/>).
 /// </summary>
 public static class TextKey
 {

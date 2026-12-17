@@ -1,0 +1,98 @@
+namespace StripWolf.Server.Application.IsbnLookup;
+
+/// <summary>The answer of a catalogue search for a book</summary>
+/// <param name="Query">What was searched for (the book's own values when the caller gave none)</param>
+/// <param name="Catalogues">The catalogues searched, by the book's language</param>
+/// <param name="Candidates">The best editions, best first</param>
+/// <param name="Unavailable">The catalogues that could not be asked</param>
+public sealed record CatalogueSearchResult(CatalogueSearchQuery Query, IReadOnlyList<string> Catalogues, IReadOnlyList<CatalogueCandidate> Candidates,
+    IReadOnlyList<UnavailableCatalogue> Unavailable);
+
+/// <summary>
+/// "Fetch details" (docs/isbn-lookup.md): finds a book's album in the national library of its language by the title from its name,
+/// for a person to pick from. Never changes a book: the person's pick is saved as an edit (ISBN source <see cref="IsbnSources.Matched"/>).
+/// </summary>
+public sealed class CatalogueSearchService(IBookRepository books, ISeriesRepository series, ILibraryRepository libraries, IIsbnLookupRepository lookups,
+    IBookCatalogues catalogues, ILogger<CatalogueSearchService> logger)
+{
+    /// <summary>Most candidates returned</summary>
+    public const int MaxCandidates = 8;
+
+    /// <summary>
+    /// Searches for the book (null when the caller cannot see it). Without <paramref name="query"/>, the book's own values: its title
+    /// (empty when it is only the file name without a title of its own: "Drachenritter 01", "Deel 02"), series title and number.
+    /// </summary>
+    public async Task<CatalogueSearchResult?> SearchAsync(string bookId, CatalogueSearchQuery? query, string userId, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (await books.GetAsync(bookId, userId, access, cancellationToken) is not { } book)
+        {
+            return null;
+        }
+        var library = await libraries.GetAsync(book.LibraryId, LibraryAccess.All, cancellationToken);
+        query = Bounded(query ?? DefaultQuery(book, library));
+        var languages = await LanguagesAsync(book, library, userId, access, cancellationToken);
+        var sources = CatalogueSearchSources.ForLanguages(languages);
+        if (query.IsEmpty || sources.Count == 0)
+        {
+            return new CatalogueSearchResult(query, sources, [], []);
+        }
+        var answers = await Task.WhenAll(sources.Select(source => catalogues.SearchAsync(source, query, cancellationToken)));
+        var unavailable = new List<UnavailableCatalogue>();
+        var problems = catalogues.Health().ToDictionary(h => h.Source, h => h.LastProblemReason, StringComparer.Ordinal);
+        for (var i = 0; i < sources.Count; i++)
+        {
+            switch (answers[i].Outcome)
+            {
+                case CatalogueOutcome.RateLimited:
+                    unavailable.Add(new UnavailableCatalogue(sources[i], UnavailableCatalogue.RateLimited, answers[i].Problem ?? problems.GetValueOrDefault(sources[i]), answers[i].RetryAfter));
+                    break;
+                case CatalogueOutcome.Failed:
+                    unavailable.Add(new UnavailableCatalogue(sources[i], UnavailableCatalogue.Failed, answers[i].Problem, null));
+                    break;
+            }
+        }
+        var seriesIsbns = await lookups.SeriesIsbnsAsync(book.SeriesId, book.Id, cancellationToken);
+        var candidates = CandidateScorer.Rank(query, answers.SelectMany(a => a.Hits), languages, seriesIsbns, MaxCandidates);
+        logger.LogInformation("Catalogue search for book {Book} in {Catalogues}: {Hits} records, {Candidates} candidates",
+            book.Id, string.Join(", ", sources), answers.Sum(a => a.Hits.Count), candidates.Count);
+        return new CatalogueSearchResult(query, sources, candidates, unavailable);
+    }
+
+    /// <summary>The book's own values to search for</summary>
+    public static CatalogueSearchQuery DefaultQuery(Book book, Library? library)
+    {
+        var m = book.Metadata;
+        var parsed = BookNameParser.Parse(book.Name, NamingRules.For(library?.NamingLanguages));
+        // the scanner's title for a file name without one is the readable name ("Drachenritter 01"): nothing to search for
+        var title = parsed.Title is null && (m.Title == parsed.CleanName || m.Title == book.Name) ? "" : m.Title;
+        var words = SearchText.Tokens(title);
+        if (words.Count == 0 || words.SetEquals(SearchText.Tokens(book.SeriesTitle)))
+        {
+            // no title of its own ("Deel 02"), or the series name (and a number): a search by it would list every album of the series
+            title = "";
+        }
+        return new CatalogueSearchQuery(title.Trim(), book.SeriesTitle.Trim() is { Length: > 0 } s ? s : null, m.Number.Trim() is { Length: > 0 } n ? n : null);
+    }
+
+    private static CatalogueSearchQuery Bounded(CatalogueSearchQuery query) => new(
+        Cut(query.Title) ?? "",
+        Cut(query.Series),
+        Cut(query.Number) is { } number && number.Length <= 20 ? number : null);
+
+    private static string? Cut(string? value)
+    {
+        var trimmed = value?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed.Length > CatalogueSearchQuery.MaxLength ? trimmed[..CatalogueSearchQuery.MaxLength] : trimmed;
+    }
+
+    /// <summary>The book's languages: its series' language, else the library's naming languages, else none known (every catalogue)</summary>
+    private async Task<IReadOnlyList<string>> LanguagesAsync(Book book, Library? library, string userId, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        var seriesLanguage = (await series.GetAsync(book.SeriesId, userId, access, cancellationToken))?.Metadata.Language;
+        if (CatalogueSearchSources.Normalize(seriesLanguage) is { } language)
+        {
+            return [language];
+        }
+        return [.. (library?.NamingLanguages ?? []).Select(CatalogueSearchSources.Normalize).OfType<string>().Distinct()];
+    }
+}

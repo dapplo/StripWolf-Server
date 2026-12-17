@@ -181,6 +181,7 @@ public static class Composition
         // tasks planned for a later moment (a lookup when the first catalogue block ends)
         services.AddSingleton<PlannedTasks>();
         services.AddHostedService(provider => provider.GetRequiredService<PlannedTasks>());
+        services.AddSingleton<CatalogueSearchService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
         services.AddSingleton<EventHub>();

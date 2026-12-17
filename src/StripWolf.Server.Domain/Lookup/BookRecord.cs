@@ -107,7 +107,7 @@ public static class BookRecords
 
     /// <summary>
     /// Trims, folds runs of white space, removes control characters (DNB marks the non-sorting article with U+0098/U+009C) and the
-    /// cataloguing punctuation at the end (" /", " :", " ;", ","); null when nothing is left. Bounded to <paramref name="max"/> characters.
+    /// cataloguing punctuation at the end (" /", " :", " ;", ","), composes decomposed letters; null when nothing is left. Bounded to <paramref name="max"/> characters.
     /// </summary>
     public static string? Clean(string? value, int max = MaxShortText)
     {
@@ -117,7 +117,8 @@ public static class BookRecords
         }
         var builder = new System.Text.StringBuilder(Math.Min(value.Length, max + 16));
         var space = false;
-        foreach (var c in value)
+        // the DNB writes letters with diacritics decomposed ("u" + U+0308): composed, they compare equal to what people type
+        foreach (var c in StripWolf.Formats.Naming.UnicodeComposition.Compose(value))
         {
             if (char.IsWhiteSpace(c))
             {

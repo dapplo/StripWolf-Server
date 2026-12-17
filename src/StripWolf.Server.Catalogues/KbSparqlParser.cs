@@ -78,7 +78,59 @@ public static class KbSparqlParser
         // the ISBN-13 match first, then the ISBN-10 one; all rows of that book
         var book = rows.OrderBy(r => Value(r, "isbn") == isbn ? 0 : 1).Select(r => Value(r, "book")).FirstOrDefault(b => b is not null);
         var mine = book is null ? rows : rows.Where(r => Value(r, "book") == book).ToList();
+        return Map(mine, book);
+    }
 
+    /// <summary>Most records a title search returns (rows: one per record and ISBN)</summary>
+    public const int SearchLimit = 300;
+
+    /// <summary>
+    /// The SPARQL query of a title search (docs/isbn-lookup.md, "Fetch details"): the books whose title holds each of
+    /// <paramref name="words"/> (<see cref="SearchText.Words"/>: letters and digits only, so safe inside the literal), with their
+    /// ISBNs, series, language and imprint. The KB's endpoint has no full text index, so the filter runs over every title: a few seconds.
+    /// </summary>
+    public static string SearchQuery(IReadOnlyList<string> words)
+    {
+        var filters = string.Join(" ", words.Where(w => w.All(char.IsLetterOrDigit)).Select(w => $"FILTER(CONTAINS(LCASE(STR(?title)), \"{w}\"))"));
+        return $$"""
+            PREFIX schema: <http://schema.org/>
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            SELECT ?book ?isbn ?title ?year ?issued ?language ?publication ?series ?position WHERE {
+              ?book schema:name ?title ; schema:isbn ?isbn .
+              {{filters}}
+              OPTIONAL { ?book <http://purl.org/dc/terms/issued> ?year }
+              OPTIONAL { ?book <http://purl.org/dc/terms#issued> ?issued }
+              OPTIONAL { ?book schema:inLanguage ?language }
+              OPTIONAL { ?book schema:publication ?p . ?p rdfs:label ?publication }
+              OPTIONAL { ?book schema:isPartOf ?s . ?s schema:name ?series . OPTIONAL { ?book schema:position ?position } }
+            } LIMIT {{SearchLimit}}
+            """;
+    }
+
+    /// <summary>Every book of a title search's answer, its rows merged. Throws <see cref="JsonException"/> on malformed JSON.</summary>
+    public static List<CatalogueHit> ParseAll(Stream json)
+    {
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
+        if (!document.RootElement.TryGetProperty("results", out var results) || !results.TryGetProperty("bindings", out var bindings)
+            || bindings.ValueKind != JsonValueKind.Array)
+        {
+            throw new JsonException("The answer is not a SPARQL JSON result");
+        }
+        var hits = new List<CatalogueHit>();
+        foreach (var group in bindings.EnumerateArray().Where(r => r.ValueKind == JsonValueKind.Object).GroupBy(r => Value(r, "book") ?? ""))
+        {
+            var rows = group.ToList();
+            var isbns = rows.Select(r => Isbn.Normalize(Value(r, "isbn"))).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+            if (isbns.Count > 0)
+            {
+                hits.Add(new CatalogueHit(isbns, Map(rows, group.Key.Length > 0 ? group.Key : null)));
+            }
+        }
+        return hits;
+    }
+
+    private static BookRecord Map(List<JsonElement> mine, string? book)
+    {
         string? First(string name) => mine.Select(r => Value(r, name)).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 
         var (publisher, imprintYear) = Imprint(First("publication"));

@@ -95,6 +95,26 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
         }, cancellationToken);
     }
 
+    /// <summary>The ISBNs of the other books of a series (not deleted), at most 500</summary>
+    public Task<List<string>> SeriesIsbnsAsync(string seriesId, string exceptBookId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT DISTINCT bm.isbn FROM book b JOIN book_metadata bm ON bm.book_id = b.id
+                WHERE b.series_id = $s AND b.id <> $b AND b.deleted_date IS NULL AND bm.isbn <> '' LIMIT 500
+                """);
+            command.P("$s", seriesId).P("$b", exceptBookId);
+            var isbns = new List<string>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                isbns.Add(reader.GetString(0));
+            }
+            return isbns;
+        }, cancellationToken);
+    }
+
     /// <summary>The cached answer of <paramref name="source"/> for <paramref name="isbn"/>, or null</summary>
     public Task<CachedLookup?> GetCachedAsync(string isbn, string source, CancellationToken cancellationToken = default)
     {

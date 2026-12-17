@@ -190,6 +190,38 @@ An answer counts as **unreadable**, not as "unknown ISBN", when it cannot be par
 when an SRU server answers with a diagnostic (unsupported index or schema). After 3 unreadable answers in a row the log warns
 `... its interface may have changed`. Each run of the background lookup logs a summary per catalogue at its end.
 
+## Fetch details (search by title)
+
+Many books have no ISBN at all: no ComicInfo.xml, no readable barcode, nothing for the OCR. For those, the book editor (admins) has
+**Fetch details**: it searches the album by its title in the national library of the book's language, lists the editions found,
+and fills the values of the one the person picks into the editor, where they can be checked before saving. Nothing is ever applied
+without that pick (`GET books/{id}/catalogue-search` and `GET isbn-lookup/{isbn}`, docs/stripwolf-api.md "ISBN lookup").
+
+- **What is searched**: the book's title, not its file name or series: catalogues write series names in many ways or not at all,
+  but always the album's title. A title that is only the file name ("Drachenritter 01", "Deel 02") or the series name counts as
+  none: then the series is searched and only editions with the book's number are listed. Series and number only rank the
+  results. The person can change all three and search again.
+- **Which catalogue**: by the series' language, else the library's file name languages, else all of them: German → DNB (SRU,
+  `tit=` per word, books only), French → BnF (SRU, `bib.title all`, printed texts), Dutch → KB, both its linked data
+  (`data.bibliotheken.nl`, a SPARQL filter on the three longest title words, a few seconds; it has the newer albums but no album
+  numbers) and its SRU interface (`jsru.kb.nl`, collection GGC; it has the numbers, "Suske en Wiske ; 145", but misses many newer
+  albums). Other languages have no catalogue that can be searched by title (yet). Words keep their diacritics: the DNB finds
+  "schlüssel" but not "schlussel".
+- **Ranking** (`CandidateScorer`): the share of the title's words in the record's title (words of the series do not count against a
+  record that repeats it), +2 when the record names the series, +3 for the same album number and -2 for another, -5 for an omnibus
+  (Sammelband, intégrale, bundeling, "3 in 1", several numbers in the title), -6 for audio books, e-books, films and dialect
+  editions, -5 for another language, and +1.5 (+1 more) when the ISBN starts like the ISBNs of other books of the series (the same
+  publisher). Records without any title word in common are left out. Tried on 210 Dutch albums of a real collection whose ISBN was
+  known from the barcode: for 86% of those with a title in their file name the right album came first, for 60% even the very
+  printing; the right printing is often second or third, so the list shows up to 8.
+- **Picking**: shows what the catalogues of the picked ISBN's group know about it (the same merged record as an ISBN lookup, from
+  the same cache), next to the book's values, ticked where the book has none yet; links are added to the book's. "Fill in" puts the
+  ticked values into the editor; Save stores them as an edit. The ISBN gets the source `MATCHED` ("picked from a catalogue
+  search"): an edition of the right album, not necessarily the printing in hand (only the barcode tells printings apart), so it is
+  not locked, and the barcode and OCR searches still replace it when they read the book's own ISBN.
+- Searches are paced and rate limited with the lookups of the same catalogue, may take up to 45 s (the BnF searches titles
+  slowly), and are not counted in the catalogue health.
+
 ## Configuration
 
 Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
@@ -213,5 +245,7 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
 - Series titles, genres and tags (catalogue subject headings rarely fit comics).
 - Flemish albums the Dutch libraries do not hold: KBR, the Belgian national library, has no open interface for its bibliography.
 - Filling gaps of a translation from its original (a German Splitter album from the French album): catalogues rarely record the
-  original's ISBN (MARC 765 / UNIMARC 454 hold a title at best), and matching by title is not reliable enough to write into a book.
+  original's ISBN (MARC 765 / UNIMARC 454 hold a title at best), and matching by title is not reliable enough to write into a book
+  without a person's pick ("Fetch details" does it with one).
+- Searching by title in the background, or for many books at once (a review list per series): "Fetch details" works on one book.
 - Further catalogues (ComicVine needs a key and matches by series, not ISBN; the Bedetheque has no API).

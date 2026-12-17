@@ -934,6 +934,31 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(Sw.IsbnLookupResultDto, ct))!;
     }
 
+    /// <summary>
+    /// "Fetch details": the editions of the book's album its language's national library knows (admins); without
+    /// <paramref name="query"/> the book's own title, series and number are searched
+    /// </summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.CatalogueSearchDto> CatalogueSearchAsync(string bookId,
+        StripWolf.Server.Contracts.StripWolf.CatalogueSearchQueryDto? query, CancellationToken ct = default)
+    {
+        var url = $"api/stripwolf/v1/books/{Esc(bookId)}/catalogue-search";
+        if (query is not null)
+        {
+            url += $"?title={Esc(query.Title)}&series={Esc(query.Series ?? "")}&number={Esc(query.Number ?? "")}";
+        }
+        using var response = await http.GetAsync(url, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.CatalogueSearchDto, ct))!;
+    }
+
+    /// <summary>What the catalogues know about an ISBN, merged as a lookup would fill a book (admins); changes nothing</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.CatalogueDetailsDto> CatalogueDetailsAsync(string isbn, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync($"api/stripwolf/v1/isbn-lookup/{Esc(isbn)}", ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.CatalogueDetailsDto, ct))!;
+    }
+
     /// <summary>The book's last ISBN lookup with the catalogue of each filled field (admins), or null when never looked up</summary>
     /// <summary>The barcode the barcode search found in a book (admins); null when it found none</summary>
     public Task<BookBarcodeDto?> BookBarcodeAsync(string bookId, CancellationToken ct = default) =>

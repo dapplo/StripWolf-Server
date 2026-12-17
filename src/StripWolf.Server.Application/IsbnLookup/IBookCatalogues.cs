@@ -27,7 +27,17 @@ public interface IBookCatalogues
 
     /// <summary>The health of every catalogue in use (also those not asked yet)</summary>
     IReadOnlyList<CatalogueHealth> Health();
+
+    /// <summary>
+    /// Searches <paramref name="source"/> (one of <see cref="CatalogueSearchSources"/>: DNB, BnF, KB) by title (docs/isbn-lookup.md,
+    /// "Fetch details"): the records it finds, unscored. Paced and rate limited like the ISBN lookups of the same catalogue.
+    /// </summary>
+    Task<CatalogueSearchAnswer> SearchAsync(string source, CatalogueSearchQuery query, CancellationToken cancellationToken);
 }
+
+/// <summary>What a catalogue search answered</summary>
+/// <param name="Outcome"><see cref="CatalogueOutcome.Found"/> with hits, <see cref="CatalogueOutcome.NotFound"/> without, or why it could not be asked</param>
+public sealed record CatalogueSearchAnswer(CatalogueOutcome Outcome, IReadOnlyList<CatalogueHit> Hits, DateTimeOffset? RetryAfter = null, string? Problem = null);
 
 /// <summary>What a catalogue answered</summary>
 public enum CatalogueOutcome

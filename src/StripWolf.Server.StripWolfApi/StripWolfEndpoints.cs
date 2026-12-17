@@ -1,4 +1,7 @@
 using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain.Lookup;
+using AuthorDto = StripWolf.Server.Contracts.Komga.AuthorDto;
+using WebLinkDto = StripWolf.Server.Contracts.Komga.WebLinkDto;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Hashing;
@@ -158,6 +161,43 @@ public static class StripWolfEndpoints
                 lookup.Fields.Select(f => new IsbnFilledFieldDto(f.Field, f.Sources)).ToList())
             {
                 Unavailable = unavailable.Select(UnavailableDto).ToList(),
+            });
+        }).RequireAuthorization(Policies.Admin);
+
+        // "Fetch details": the editions of the book's album its language's national library knows, by title (docs/stripwolf-api.md,
+        // "ISBN lookup"); sends the title words to the catalogue, changes nothing
+        group.MapGet("/books/{id}/catalogue-search", async (string id, HttpContext context, CatalogueSearchService search) =>
+        {
+            var user = context.CurrentUser();
+            var q = context.Request.Query;
+            CatalogueSearchQuery? query = q.ContainsKey("title") || q.ContainsKey("series") || q.ContainsKey("number")
+                ? new CatalogueSearchQuery(q["title"].ToString(), q["series"].ToString(), q["number"].ToString())
+                : null;
+            var result = await search.SearchAsync(id, query, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new CatalogueSearchDto(
+                new CatalogueSearchQueryDto(result.Query.Title, result.Query.Series, result.Query.Number),
+                result.Catalogues,
+                result.Candidates.Select(c => new CatalogueCandidateDto(c.Isbn, c.Record.Source, c.Record.Title, c.Record.Series, c.Record.Number,
+                    c.Record.Publisher, c.Record.ReleaseDate, c.Record.Language, c.Record.Authors.Select(a => new AuthorDto(a.Name, a.Role)).ToList(), c.Score)).ToList())
+            {
+                Unavailable = result.Unavailable.Select(UnavailableDto).ToList(),
+            });
+        }).RequireAuthorization(Policies.Admin);
+
+        // what the catalogues know about an ISBN, merged as a lookup would fill a book, without changing one (docs/stripwolf-api.md,
+        // "ISBN lookup")
+        group.MapGet("/isbn-lookup/{isbn}", async (string isbn, HttpContext context, IsbnLookupService isbnLookup) =>
+        {
+            var code = global::StripWolf.Formats.Identifiers.Isbn.Normalize(isbn) ?? throw ServiceException.BadRequest("Not an ISBN");
+            var details = await isbnLookup.DetailsAsync(code, context.RequestAborted);
+            var r = details.Record;
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new CatalogueDetailsDto(code, r is not null, r?.Title, r?.Series, r?.Number, r?.Publisher, r?.ReleaseDate, r?.Summary,
+                r?.Language, r?.Authors.Select(a => new AuthorDto(a.Name, a.Role)).ToList() ?? [], details.Links.Select(l => new WebLinkDto(l.Label, l.Url)).ToList(),
+                details.FieldSources)
+            {
+                Unavailable = details.Unavailable.Select(UnavailableDto).ToList(),
             });
         }).RequireAuthorization(Policies.Admin);
 

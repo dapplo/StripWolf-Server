@@ -295,6 +295,105 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         }
     }
 
+    /// <summary>Least time a title search may take: the catalogues take several seconds to search titles (the BnF up to 15)</summary>
+    public const int SearchTimeoutSeconds = 45;
+
+    /// <summary>The state of the KB's SRU interface (another host than its linked data), used by title searches only</summary>
+    private const string KbSru = "KB_SRU";
+
+    /// <summary>
+    /// Searches a catalogue by title (docs/isbn-lookup.md, "Fetch details"): the DNB's and the BnF's SRU interfaces; for the KB both its
+    /// linked data and its SRU interface, at the same time, their records together. Unscored; the answers are not counted in the
+    /// catalogues' health (a search finding nothing says nothing about the catalogue).
+    /// </summary>
+    public async Task<CatalogueSearchAnswer> SearchAsync(string source, CatalogueSearchQuery query, CancellationToken cancellationToken)
+    {
+        var words = query.SearchWords();
+        if (words.Count == 0)
+        {
+            return new CatalogueSearchAnswer(CatalogueOutcome.NotFound, []);
+        }
+        switch (source)
+        {
+            case LookupSources.Dnb:
+            {
+                var cql = string.Join(" and ", words.Select(w => "tit=" + w)) + " and mat=books";
+                return await SearchOneAsync(LookupSources.Dnb, LookupSources.Dnb,
+                    "https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&recordSchema=MARC21-xml&maximumRecords=50&query=" + Uri.EscapeDataString(cql),
+                    "application/xml", body => Marc21Parser.ParseAll(body), cancellationToken);
+            }
+            case LookupSources.Bnf:
+            {
+                var cql = $"bib.title all \"{string.Join(' ', words)}\" and bib.doctype any \"a\"";
+                return await SearchOneAsync(LookupSources.Bnf, LookupSources.Bnf,
+                    "https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=unimarcxchange&maximumRecords=50&query=" + Uri.EscapeDataString(cql),
+                    "application/xml", UnimarcParser.ParseAll, cancellationToken);
+            }
+            case LookupSources.Kb:
+            {
+                // the linked data's filter runs over every title: only the three longest words, at least three letters long
+                var linkedWords = words.Where(w => w.Length >= 3).Take(3).ToList();
+                var linked = linkedWords.Count == 0 ? Task.FromResult(new CatalogueSearchAnswer(CatalogueOutcome.NotFound, []))
+                    : SearchOneAsync(LookupSources.Kb, LookupSources.Kb, KbSparqlParser.Endpoint + "?query=" + Uri.EscapeDataString(KbSparqlParser.SearchQuery(linkedWords)),
+                        "application/sparql-results+json", KbSparqlParser.ParseAll, cancellationToken);
+                var sru = SearchOneAsync(KbSru, LookupSources.Kb, KbSruParser.SearchUrl(words), "application/xml", KbSruParser.ParseAll, cancellationToken);
+                var answers = await Task.WhenAll(linked, sru);
+                var hits = answers.SelectMany(a => a.Hits).ToList();
+                if (hits.Count > 0 || answers.All(a => a.Outcome == CatalogueOutcome.NotFound))
+                {
+                    return new CatalogueSearchAnswer(hits.Count > 0 ? CatalogueOutcome.Found : CatalogueOutcome.NotFound, hits);
+                }
+                return answers.First(a => a.Outcome != CatalogueOutcome.NotFound);
+            }
+            default:
+                return new CatalogueSearchAnswer(CatalogueOutcome.NotFound, []);
+        }
+    }
+
+    /// <summary>One search request, paced and rate limited under <paramref name="state"/>'s name like the ISBN lookups</summary>
+    private async Task<CatalogueSearchAnswer> SearchOneAsync(string stateName, string source, string url, string accept, Func<Stream, List<CatalogueHit>> parse,
+        CancellationToken cancellationToken)
+    {
+        SourceState state;
+        lock (_lock)
+        {
+            if (!_sources.TryGetValue(stateName, out state!))
+            {
+                state = _sources[stateName] = new SourceState();
+            }
+        }
+        await state.Gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (state.BlockedUntil > clock.GetUtcNow())
+            {
+                return new CatalogueSearchAnswer(CatalogueOutcome.RateLimited, [], state.BlockedUntil);
+            }
+            List<CatalogueHit> hits = [];
+            var answer = await RequestAsync(state, source, "a title search", url, cancellationToken, body =>
+            {
+                hits = parse(body);
+                return null;
+            }, accept, Math.Max(_settings.TimeoutSeconds, SearchTimeoutSeconds));
+            if (answer.Outcome == CatalogueOutcome.RateLimited)
+            {
+                state.BlockedUntil = answer.RetryAfter ?? clock.GetUtcNow() + MinBackoff;
+                logger.LogWarning("Catalogue search: {Source} asked to slow down; not asked again before {Until:u}", source, state.BlockedUntil);
+                return new CatalogueSearchAnswer(CatalogueOutcome.RateLimited, [], state.BlockedUntil, answer.Problem);
+            }
+            if (answer.Outcome == CatalogueOutcome.Failed)
+            {
+                return new CatalogueSearchAnswer(CatalogueOutcome.Failed, [], Problem: answer.Problem);
+            }
+            return new CatalogueSearchAnswer(hits.Count > 0 ? CatalogueOutcome.Found : CatalogueOutcome.NotFound, hits);
+        }
+        finally
+        {
+            state.LastRequest = clock.GetTimestamp();
+            state.Gate.Release();
+        }
+    }
+
     private string? Url(string source, string isbn) => source switch
     {
         LookupSources.Dnb => $"https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D{isbn}&recordSchema=MARC21-xml&maximumRecords=5",
@@ -365,16 +464,16 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
     }
 
     private async Task<CatalogueAnswer> RequestAsync(SourceState state, string source, string isbn, string url, CancellationToken cancellationToken,
-        Func<Stream, BookRecord?>? parse = null)
+        Func<Stream, BookRecord?>? parse = null, string? accept = null, int? timeoutSeconds = null)
     {
         await PaceAsync(state, source, cancellationToken);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(_settings.TimeoutSeconds, 1, 300)));
+        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds ?? _settings.TimeoutSeconds, 1, 300)));
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent());
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(source switch
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept ?? source switch
             {
                 LookupSources.Dnb or LookupSources.Bnf or LookupSources.Loc => "application/xml",
                 LookupSources.Kb => "application/sparql-results+json",

@@ -21,6 +21,9 @@ public interface IIsbnLookupRepository
     /// </summary>
     Task<(string Isbn, string Name, string LibraryId)?> GetIsbnAsync(string bookId, bool withUpcs, CancellationToken cancellationToken = default);
 
+    /// <summary>The ISBNs of the other books of a series (not deleted), at most 500: their publisher prefixes score catalogue search candidates</summary>
+    Task<List<string>> SeriesIsbnsAsync(string seriesId, string exceptBookId, CancellationToken cancellationToken = default);
+
     /// <summary>The cached answer of <paramref name="source"/> for <paramref name="isbn"/>, or null</summary>
     Task<CachedLookup?> GetCachedAsync(string isbn, string source, CancellationToken cancellationToken = default);
 

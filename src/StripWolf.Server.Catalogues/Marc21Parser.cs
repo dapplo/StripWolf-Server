@@ -40,6 +40,33 @@ public static class Marc21Parser
         return Map(record, source);
     }
 
+    /// <summary>
+    /// Every record of a title search's answer that has an ISBN (docs/isbn-lookup.md, "Fetch details"), with the format and edition
+    /// notes that tell an album from an omnibus or an audio book (250, 300, 337, 338, 655 <c>$a</c>, 245 <c>$h</c>).
+    /// Throws <see cref="XmlException"/> on malformed XML.
+    /// </summary>
+    public static List<CatalogueHit> ParseAll(Stream xml, string source = LookupSources.Dnb)
+    {
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true, MaxCharactersInDocument = 20_000_000 };
+        using var reader = XmlReader.Create(xml, settings);
+        var document = XDocument.Load(reader);
+        SruDiagnostics.ThrowIfAny(document);
+        var hits = new List<CatalogueHit>();
+        foreach (var record in document.Descendants(Marc + "record"))
+        {
+            var isbns = Fields(record, "020").SelectMany(f => Subfields(f, 'a').Concat(Subfields(f, '9'))).Select(v => Isbn.Normalize(IsbnPart(v)))
+                .OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+            if (isbns.Count == 0)
+            {
+                continue;
+            }
+            var notes = string.Join(" ", new[] { ("250", 'a'), ("300", 'a'), ("337", 'a'), ("338", 'a'), ("655", 'a'), ("245", 'h') }
+                .SelectMany(t => Fields(record, t.Item1).SelectMany(f => Subfields(f, t.Item2))));
+            hits.Add(new CatalogueHit(isbns, Map(record, source), notes));
+        }
+        return hits;
+    }
+
     /// <summary>The ISBN at the start of a 020 value ("978-3-95839-223-0 Festeinband")</summary>
     private static string IsbnPart(string value)
     {

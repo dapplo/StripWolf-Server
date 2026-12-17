@@ -667,6 +667,35 @@ public static class Text
         _ => source,
     };
 
+    // "Fetch details" in the book editor (docs/isbn-lookup.md)
+    public static string FetchDetails => L("FetchDetails");
+    public static string FetchDetailsHint => L("FetchDetailsHint");
+    public static string FetchDetailsClose => L("FetchDetailsClose");
+    public static string FetchedNote(string fields) => F("FetchedNote_1", fields);
+    public static string CatalogueSearchHint(IReadOnlyList<string> catalogues) => F("CatalogueSearchHint_1", string.Join(", ", catalogues));
+    public static string CatalogueSearchNoCatalogue => L("CatalogueSearchNoCatalogue");
+    public static string CatalogueSearchNothing => L("CatalogueSearchNothing");
+    public static string CatalogueFillTake => L("CatalogueFillTake");
+    public static string CatalogueFillField => L("CatalogueFillField");
+    public static string CatalogueFillNow => L("CatalogueFillNow");
+    public static string CatalogueFillFound => L("CatalogueFillFound");
+    public static string CatalogueFillNothing => L("CatalogueFillNothing");
+    public static string CatalogueFillEditionHint => L("CatalogueFillEditionHint");
+    public static string CatalogueFillBack => L("CatalogueFillBack");
+    public static string CatalogueFillApply => L("CatalogueFillApply");
+
+    /// <summary>The label of a field "Fetch details" can fill (<see cref="Logic.CatalogueFill.Fields"/>)</summary>
+    public static string CatalogueFillFieldName(string field) => field switch
+    {
+        Logic.CatalogueFill.Isbn => Isbn,
+        Logic.CatalogueFill.Title => Title,
+        Logic.CatalogueFill.Number => Number,
+        Logic.CatalogueFill.ReleaseDate => ReleaseDate,
+        Logic.CatalogueFill.Summary => Summary,
+        Logic.CatalogueFill.Authors => Authors,
+        _ => Links,
+    };
+
     public static string OnlineCatalogues => L("OnlineCatalogues");
     public static string OnlineCataloguesHint => L("OnlineCataloguesHint");
     public static string OcrPageOrder => L("OcrPageOrder");
@@ -1361,6 +1390,7 @@ public static class Text
         "BARCODE" => L("IsbnFromShort_BARCODE"),
         "OCR" => L("IsbnFromShort_OCR"),
         "USER" => L("IsbnFromShort_USER"),
+        "MATCHED" => L("IsbnFromShort_MATCHED"),
         _ => "",
     };
 
@@ -1370,6 +1400,7 @@ public static class Text
         "BARCODE" => L("IsbnFrom_BARCODE"),
         "OCR" => L("IsbnFrom_OCR"),
         "USER" => L("IsbnFrom_USER"),
+        "MATCHED" => L("IsbnFrom_MATCHED"),
         _ => "",
     };
     public static string Book => L("Book");
@@ -1518,6 +1549,7 @@ public static class Text
         "BARCODE" => L("FilterValueName_BARCODE"),
         "OCR" => L("FilterValueName_OCR"),
         "USER" => L("FilterValueName_USER"),
+        "MATCHED" => L("FilterValueName_MATCHED"),
         "FOUND" => L("FilterValueName_FOUND"),
         "NONE" => L("FilterValueName_NONE"),
         "FAILED" => L("FilterValueName_FAILED"),
