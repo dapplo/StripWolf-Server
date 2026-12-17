@@ -1990,6 +1990,8 @@
   <data name="CatalogueFillFound" xml:space="preserve"><value>Uit de catalogus</value></data>
   <data name="CatalogueFillNothing" xml:space="preserve"><value>De catalogus weet niets wat dit boek nog niet heeft.</value></data>
   <data name="CatalogueFillEditionHint" xml:space="preserve"><value>Dit is een uitgave van het album, niet per se jouw druk: alleen de barcode onderscheidt drukken. Een later gelezen barcode of OCR-vondst vervangt dit ISBN.</value></data>
+  <data name="CatalogueFillSeriesHint" xml:space="preserve"><value>De serietitel hoort bij de serie en verandert hem voor al haar boeken. Catalogi noemen soms een uitgeversreeks in plaats van de serie.</value></data>
+  <data name="BookSeriesTitleHint_1" xml:space="preserve"><value>Titel van de serie, geldt voor al haar {0} boeken.</value></data>
   <data name="CatalogueFillBack" xml:space="preserve"><value>Terug naar de lijst</value></data>
   <data name="CatalogueFillApply" xml:space="preserve"><value>Overnemen</value></data>
   <data name="BackgroundWorkConversions" xml:space="preserve"><value>Omzettingen naar CBZ</value></data>

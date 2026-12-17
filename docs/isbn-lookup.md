@@ -219,6 +219,9 @@ without that pick (`GET books/{id}/catalogue-search` and `GET isbn-lookup/{isbn}
   ticked values into the editor; Save stores them as an edit. The ISBN gets the source `MATCHED` ("picked from a catalogue
   search"): an edition of the right album, not necessarily the printing in hand (only the barcode tells printings apart), so it is
   not locked, and the barcode and OCR searches still replace it when they read the book's own ISBN.
+- **Series**: the book editor shows the title of the book's series (the series' own, shared by all its books; Save stores a change
+  on the series). The picked record's series is offered too, but ticked only when the series has no title: it renames the series
+  for all its books, and catalogues sometimes name a publisher's collection ("Carlsen Comics", "Collection Pilote") instead.
 - Searches are paced and rate limited with the lookups of the same catalogue, may take up to 45 s (the BnF searches titles
   slowly), and are not counted in the catalogue health.
 
