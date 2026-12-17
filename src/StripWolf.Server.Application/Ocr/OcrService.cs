@@ -146,7 +146,7 @@ public sealed class OcrService(
                     found += isbn ? 1 : 0;
                     if (library.LookupIsbnMetadata && lookupBatch.Found(clock))
                     {
-                        // the ISBNs found so far are looked up now; this search gives way to the lookup and resumes after it
+                        // the ISBNs found so far are looked up now, on the worker's network lane beside this search (which goes on)
                         queue.Enqueue(new LookupIsbnTask(libraryId));
                     }
                 }

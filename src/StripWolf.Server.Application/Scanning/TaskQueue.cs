@@ -12,14 +12,20 @@ public abstract record ServerTask
     public virtual bool Lowest => false;
 
     /// <summary>
-    /// The order within the lowest tier (<see cref="Lowest"/>), smaller first: the ISBN lookup (it is network only and cheap per book,
-    /// and the searches can take hours; their ISBNs should not wait for them to end), then the barcode search of every library, then
+    /// Network only (the ISBN and UPC catalogue lookup): runs on the worker's own network lane, beside whatever task runs on the main
+    /// lane, so the barcode and OCR searches never stop for it and the lookup never waits for hours of searches or scans; it stops
+    /// only for an admin's pause (see <see cref="TaskWorker"/>)
+    /// </summary>
+    public virtual bool NetworkOnly => false;
+
+    /// <summary>
+    /// The order within the lowest tier (<see cref="Lowest"/>), smaller first: the barcode search of every library, then
     /// the repeated pages and the ACBF panels (they show no progress, and tasks of one order do not take turns: a barcode search
     /// that gave way to a lookup or to the conversions would otherwise wait behind them for hours), then the OCR (17 times slower
     /// per book than a barcode and finds fewer ISBNs, so it reads only what all barcode searches left).
     /// A lowest task gives way to one of a smaller order (<see cref="TaskQueue.HasWaitingAhead"/>).
     /// </summary>
-    public virtual int LowestOrder => 0;
+    public virtual int LowestOrder => 1;
 
     /// <summary>
     /// An admin's quick action that must not wait for the background work (emptying the trash): it runs at once on its own lane, beside
@@ -203,8 +209,8 @@ public sealed record ReadIsbnTextTask(string LibraryId) : ServerTask
 }
 
 /// <summary>
-/// Fill empty metadata of the books of a library from online catalogues by their ISBN (library option lookupIsbnMetadata), after
-/// its scan and barcode search (see <see cref="IsbnLookup.IsbnLookupService"/>)
+/// Fill empty metadata of the books of a library from online catalogues by their ISBN or issue UPC (library option
+/// lookupIsbnMetadata), on the worker's network lane beside the scans and searches (see <see cref="IsbnLookup.IsbnLookupService"/>)
 /// </summary>
 public sealed record LookupIsbnTask(string LibraryId) : ServerTask
 {
@@ -212,7 +218,7 @@ public sealed record LookupIsbnTask(string LibraryId) : ServerTask
 
     public override string Key => "isbn-lookup:" + LibraryId;
 
-    public override bool Lowest => true;
+    public override bool NetworkOnly => true;
 }
 
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
@@ -224,13 +230,13 @@ public sealed record MaintenanceTask : ServerTask
 }
 
 /// <summary>
-/// The bounded, de-duplicating queue of the single background worker: normal tasks first, then low-priority ones, then the lowest
+/// The bounded, de-duplicating queue of the background worker's main lane: normal tasks first, then low-priority ones, then the lowest
 /// (<see cref="ServerTask.Lowest"/>: they check <see cref="HasWaitingAbove"/> between steps and give way). Within a tier the tasks of
 /// a library with a higher <see cref="Library.BackgroundPriority"/> (<paramref name="priorities"/>) go first, else the order they were
-/// queued in; in the lowest tier the ISBN lookups (order 0, network only) still go before everything, then the library's priority
-/// decides before the <see cref="ServerTask.LowestOrder"/> (a high library's OCR goes before a low library's barcode search). The
+/// queued in; in the lowest tier the library's priority decides before the <see cref="ServerTask.LowestOrder"/> (a high library's OCR goes before a low library's barcode search). The
 /// order is decided when a task is taken, so a changed priority counts for the tasks already queued.
-/// <see cref="ServerTask.Immediate"/> tasks wait in a queue of their own for the worker's second lane. <see cref="WaitForIdleAsync"/> completes when nothing is queued or running (used by tests and the shutdown log). While an admin
+/// <see cref="ServerTask.Immediate"/> tasks wait in a queue of their own for the worker's second lane, <see cref="ServerTask.NetworkOnly"/>
+/// tasks (the catalogue lookups, by library priority) in one for its network lane. <see cref="WaitForIdleAsync"/> completes when nothing is queued or running (used by tests and the shutdown log). While an admin
 /// paused the background work (<paramref name="pause"/>) the lowest tasks give way too, and the worker takes nothing.
 /// </summary>
 public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause = null, LibraryPriorities? priorities = null)
@@ -243,9 +249,11 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     private readonly LinkedList<ServerTask> _low = new();
     private readonly LinkedList<ServerTask> _lowest = new();
     private readonly LinkedList<ServerTask> _immediate = new();
+    private readonly LinkedList<ServerTask> _network = new();
     private readonly HashSet<string> _queuedKeys = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _available = new(0);
     private readonly SemaphoreSlim _immediateAvailable = new(0);
+    private readonly SemaphoreSlim _networkAvailable = new(0);
     private readonly List<ServerTask> _runningTasks = [];
     private int _running;
     private TaskCompletionSource _idle = CompletedSource();
@@ -257,10 +265,13 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         {
             lock (_lock)
             {
-                return _normal.Count + _low.Count + _lowest.Count + _immediate.Count + _running;
+                return _normal.Count + _low.Count + _lowest.Count + _immediate.Count + _network.Count + _running;
             }
         }
     }
+
+    /// <summary>An admin paused the background work (a running lookup on the network lane then stops and queues itself again)</summary>
+    public bool IsPaused => pause?.IsPaused == true;
 
     /// <summary>
     /// A normal or low-priority task waits, or the background work is paused (a task of the lowest priority then stops and queues
@@ -302,8 +313,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
 
     /// <summary>
     /// For the barcode, OCR, repeated pages and panel searches: <see cref="HasWaitingAbove"/>, or a lowest task waits that goes before
-    /// <paramref name="running"/> (<see cref="LowestRank"/>): an ISBN lookup (so the ISBNs found are looked up without waiting for the
-    /// whole search), a task of a library with a higher priority, and for the OCR also a barcode search of a library of the same
+    /// <paramref name="running"/> (<see cref="LowestRank"/>): a task of a library with a higher priority, and for the OCR also a barcode search of a library of the same
     /// priority. <paramref name="running"/> may name no library (the searches pass one task for every library): the running task of
     /// its type then stands for it.
     /// </summary>
@@ -335,9 +345,8 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         }
     }
 
-    /// <summary>The order of the lowest tasks, smaller first: the ISBN lookups, then by library priority (higher first), then by <see cref="ServerTask.LowestOrder"/></summary>
-    private (int Lookup, int Priority, int Order) LowestRank(ServerTask task) =>
-        (task.LowestOrder == 0 ? 0 : 1, -PriorityOf(task), task.LowestOrder);
+    /// <summary>The order of the lowest tasks, smaller first: by library priority (higher first), then by <see cref="ServerTask.LowestOrder"/></summary>
+    private (int Priority, int Order) LowestRank(ServerTask task) => (-PriorityOf(task), task.LowestOrder);
 
     private int PriorityOf(ServerTask task) => priorities?.Of(task.OfLibrary) ?? LibraryPriority.Normal;
 
@@ -375,7 +384,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         lock (_lock)
         {
-            foreach (var task in _immediate.Concat(_normal).Concat(_low).Concat(_lowest).Concat(_runningTasks))
+            foreach (var task in _immediate.Concat(_normal).Concat(_low).Concat(_lowest).Concat(_network).Concat(_runningTasks))
             {
                 var name = task.GetType().Name;
                 name = name.EndsWith("Task", StringComparison.Ordinal) ? name[..^4] : name;
@@ -415,7 +424,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
             {
                 return false;
             }
-            if (_normal.Count + _low.Count + _lowest.Count + _immediate.Count >= Capacity)
+            if (_normal.Count + _low.Count + _lowest.Count + _immediate.Count + _network.Count >= Capacity)
             {
                 logger.LogWarning("The task queue is full, {Task} was dropped", task.Key);
                 return false;
@@ -425,10 +434,14 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
             {
                 _immediate.AddLast(task);
             }
+            else if (task.NetworkOnly)
+            {
+                _network.AddLast(task);
+            }
             else if (task.Lowest)
             {
-                // after the lowest tasks of the same or a smaller order (a search that gives way queues itself again behind the lookup,
-                // but ahead of the searches of a later order: all barcodes are read before the OCR starts)
+                // after the lowest tasks of the same or a smaller order (a search that gives way queues itself again ahead of the
+                // searches of a later order: all barcodes are read before the OCR starts)
                 var before = _lowest.First;
                 while (before is not null && before.Value.LowestOrder <= task.LowestOrder)
                 {
@@ -452,7 +465,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
                 _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
         }
-        (task.Immediate ? _immediateAvailable : _available).Release();
+        (task.Immediate ? _immediateAvailable : task.NetworkOnly ? _networkAvailable : _available).Release();
         Changed?.Invoke();
         return true;
     }
@@ -477,7 +490,26 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         return task;
     }
 
-    /// <summary>Takes the next task that is not <see cref="ServerTask.Immediate"/> (the worker must call <see cref="Done"/> with it afterwards)</summary>
+    /// <summary>
+    /// Takes the next <see cref="ServerTask.NetworkOnly"/> task, of the library with the highest priority first (for the worker's
+    /// network lane, which must call <see cref="Done"/> with it afterwards)
+    /// </summary>
+    public async Task<ServerTask> DequeueNetworkAsync(CancellationToken cancellationToken)
+    {
+        await _networkAvailable.WaitAsync(cancellationToken);
+        ServerTask task;
+        lock (_lock)
+        {
+            task = TakeFirst(_network, lowest: false);
+            _queuedKeys.Remove(task.Key);
+            _running++;
+            _runningTasks.Add(task);
+        }
+        Changed?.Invoke();
+        return task;
+    }
+
+    /// <summary>Takes the next task that is neither <see cref="ServerTask.Immediate"/> nor <see cref="ServerTask.NetworkOnly"/> (the worker must call <see cref="Done"/> with it afterwards)</summary>
     public async Task<ServerTask> DequeueAsync(CancellationToken cancellationToken)
     {
         await _available.WaitAsync(cancellationToken);
@@ -501,7 +533,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         {
             _running--;
             _runningTasks.Remove(task);
-            if (_running == 0 && _normal.Count == 0 && _low.Count == 0 && _lowest.Count == 0 && _immediate.Count == 0)
+            if (_running == 0 && _normal.Count == 0 && _low.Count == 0 && _lowest.Count == 0 && _immediate.Count == 0 && _network.Count == 0)
             {
                 _idle.TrySetResult();
             }
@@ -514,7 +546,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     {
         lock (_lock)
         {
-            return [.. _runningTasks, .. _immediate, .. _normal, .. _low, .. _lowest];
+            return [.. _runningTasks, .. _immediate, .. _normal, .. _low, .. _lowest, .. _network];
         }
     }
 

@@ -30,7 +30,7 @@ are taken before the pages are replaced and put back on the page with the same C
 that is gone loses them.
 
 Books analyzed before panels were kept (`media.panels_read = 0`) get them from `ReadPanelsTask`, queued for every library at
-startup: the lowest priority (with the barcode searches, after the ISBN lookups), gives way to any other task and pauses while
+startup: the lowest priority (with the repeated pages, after the barcode searches), gives way to any other task and pauses while
 someone reads. It opens only the archive's entry list and its `.acbf` entry (no page is decompressed), once per book
 (`PanelService`).
 

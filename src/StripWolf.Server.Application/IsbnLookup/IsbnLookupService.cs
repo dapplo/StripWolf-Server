@@ -26,8 +26,8 @@ public sealed record UnavailableCatalogue(string Source, string Reason, string? 
 
 /// <summary>
 /// Fills empty book and series metadata from online catalogues by the book's ISBN (library option <c>lookupIsbnMetadata</c>,
-/// docs/isbn-lookup.md). Runs as a task of the lowest priority (<see cref="LookupIsbnTask"/>), one book at a time, and gives way as
-/// soon as other work is queued. Every catalogue answer is cached per ISBN (<c>isbn_lookup</c>), so books sharing an ISBN and later
+/// docs/isbn-lookup.md). Runs as a <see cref="LookupIsbnTask"/> on the worker's network lane, one book at a time, beside the scans and
+/// the barcode and OCR searches (it only waits for catalogues); it stops for an admin's pause. Every catalogue answer is cached per ISBN (<c>isbn_lookup</c>), so books sharing an ISBN and later
 /// runs do not ask again; a book is recorded with its ISBN (<c>book_isbn_lookup</c>) and looked up again only when the ISBN changes,
 /// after a failure (<see cref="IsbnLookupSettings.FailedRetryHours"/>) or, when no catalogue knew it, after
 /// <see cref="IsbnLookupSettings.NotFoundRetryDays"/>.
@@ -37,6 +37,7 @@ public sealed class IsbnLookupService(
     IIsbnLookupRepository lookups,
     IBookCatalogues catalogues,
     TaskQueue queue,
+    PlannedTasks planned,
     StripWolfOptions options,
     TimeProvider clock,
     ILogger<IsbnLookupService> logger)
@@ -62,7 +63,7 @@ public sealed class IsbnLookupService(
     public Task<Dictionary<string, int>> CountPendingAsync(CancellationToken cancellationToken) =>
         lookups.CountPendingAsync(RetryFailedBefore, RetryNoneBefore, catalogues.LooksUpUpcs, cancellationToken);
 
-    /// <summary>Looks up the library's books that need it; returns early (queuing the task again) when other work is queued</summary>
+    /// <summary>Looks up the library's books that need it; returns early (queuing the task again) when an admin pauses the background work</summary>
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
@@ -75,6 +76,11 @@ public sealed class IsbnLookupService(
         {
             return;
         }
+        if (PlanAfterBlocks(libraryId))
+        {
+            // queued again by a search or a scan while every catalogue still waits: it was planned already, nothing to log
+            return;
+        }
         logger.LogInformation("Looking up the ISBNs of {Count} books of library {Library}", pending.Count, library.Name);
         var watch = Stopwatch.StartNew();
         int done = 0, filled = 0, failed = 0, partial = 0;
@@ -82,15 +88,16 @@ public sealed class IsbnLookupService(
         {
             foreach (var bookId in pending)
             {
-                if (queue.HasWaitingAbove)
+                if (queue.IsPaused)
                 {
-                    logger.LogInformation("ISBN lookup of library {Library} paused after {Done} books: other work is queued", library.Name, done);
+                    logger.LogInformation("ISBN lookup of library {Library} paused after {Done} books: the background work is paused", library.Name, done);
                     queue.Enqueue(new LookupIsbnTask(libraryId));
                     return;
                 }
-                if (catalogues.InUse.All(source => catalogues.BlockedUntil(source) is not null))
+                if (PlanAfterBlocks(libraryId))
                 {
-                    logger.LogInformation("ISBN lookup of library {Library} stopped after {Done} books: every catalogue asked to slow down", library.Name, done);
+                    logger.LogInformation("ISBN lookup of library {Library} stopped after {Done} books: every catalogue asked to slow down; it goes on at {At:u}",
+                        library.Name, done, planned.PlannedAt(new LookupIsbnTask(libraryId).Key));
                     return;
                 }
                 var result = await LookupBookAsync(bookId, cancellationToken);
@@ -185,6 +192,29 @@ public sealed class IsbnLookupService(
             {
                 Unavailable = unavailable,
             };
+    }
+
+    /// <summary>
+    /// When every catalogue in use is blocked (rate limits, quotas, a refused Metron account): plans the library's lookup for the moment
+    /// the first block ends (<see cref="PlannedTasks"/>) and returns true
+    /// </summary>
+    private bool PlanAfterBlocks(string libraryId)
+    {
+        DateTimeOffset? first = null;
+        foreach (var source in catalogues.InUse)
+        {
+            if (catalogues.BlockedUntil(source) is not { } until)
+            {
+                return false;
+            }
+            first = first is null || until < first ? until : first;
+        }
+        if (first is null)
+        {
+            return false;
+        }
+        planned.Plan(new LookupIsbnTask(libraryId), first.Value);
+        return true;
     }
 
     /// <summary>

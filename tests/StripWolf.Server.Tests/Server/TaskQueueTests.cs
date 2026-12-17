@@ -77,7 +77,7 @@ public sealed class TaskQueueTests
         // the barcode search finds ISBNs: it counts, queued and running
         queue.Enqueue(new ReadBarcodesTask("lib"));
         Assert.True(queue.HasFileWork);
-        var lookup = await queue.DequeueAsync(Ct);
+        var lookup = await queue.DequeueNetworkAsync(Ct);
         Assert.IsType<LookupIsbnTask>(lookup);
         queue.Done(lookup);
         var barcodes = await queue.DequeueAsync(Ct);
@@ -88,28 +88,29 @@ public sealed class TaskQueueTests
     }
 
     [Fact]
-    public async Task The_isbn_lookup_goes_ahead_of_the_barcode_and_ocr_searches()
+    public async Task The_isbn_lookup_runs_on_its_own_lane_beside_the_barcode_and_ocr_searches()
     {
         var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
-        var barcodes = new ReadBarcodesTask("a");
-        queue.Enqueue(barcodes);
+        queue.Enqueue(new ReadBarcodesTask("a"));
         queue.Enqueue(new ReadIsbnTextTask("a"));
-        Assert.False(queue.HasWaitingAhead(barcodes));
+        var barcodes = await queue.DequeueAsync(Ct);
+        Assert.Equal("barcodes:a", barcodes.Key);
+
+        // the search found ISBNs and queues their lookup: it does not give way, the network lane takes the lookup at once
         queue.Enqueue(new LookupIsbnTask("a"));
         queue.Enqueue(new LookupIsbnTask("b"));
-        // a running search gives way to the lookup, but the lookup itself does not (it is not above the lowest tier)
-        Assert.True(queue.HasWaitingAhead(barcodes));
-        Assert.False(queue.HasWaitingAbove);
-
-        var order = new List<string>();
-        for (var i = 0; i < 4; i++)
-        {
-            var task = await queue.DequeueAsync(Ct);
-            order.Add(task.Key);
-            queue.Done(task);
-        }
-        Assert.Equal(["isbn-lookup:a", "isbn-lookup:b", "barcodes:a", "ocr:a"], order);
         Assert.False(queue.HasWaitingAhead(barcodes));
+        Assert.False(queue.HasWaitingAbove);
+        var lookup = await queue.DequeueNetworkAsync(Ct);
+        Assert.Equal("isbn-lookup:a", lookup.Key);
+
+        // while the lookup runs, the search queues it again (more ISBNs): it waits for the running one, the search goes on
+        Assert.True(queue.Enqueue(new LookupIsbnTask("a")));
+        Assert.False(queue.HasWaitingAhead(barcodes));
+        queue.Done(barcodes);
+        Assert.Equal("ocr:a", (await queue.DequeueAsync(Ct)).Key);
+        queue.Done(lookup);
+        Assert.Equal(["isbn-lookup:b", "isbn-lookup:a"], [(await queue.DequeueNetworkAsync(Ct)).Key, (await queue.DequeueNetworkAsync(Ct)).Key]);
     }
 
     [Fact]
@@ -121,12 +122,10 @@ public sealed class TaskQueueTests
         queue.Enqueue(new ReadIsbnTextTask("b"));
         queue.Enqueue(new ReadBarcodesTask("b"));
 
-        // the barcode search of "a" runs, finds ISBNs, queues their lookup and gives way: it resumes after the lookup and the other
-        // barcode searches, but before any OCR
+        // the barcode search of "a" runs and gives way (a scan was queued): it resumes after the other barcode searches, but
+        // before any OCR
         var running = await queue.DequeueAsync(Ct);
         Assert.Equal("barcodes:a", running.Key);
-        queue.Enqueue(new LookupIsbnTask("a"));
-        Assert.True(queue.HasWaitingAhead(running));
         queue.Enqueue(running);
         queue.Done(running);
 
@@ -135,7 +134,7 @@ public sealed class TaskQueueTests
         {
             var task = await queue.DequeueAsync(Ct);
             order.Add(task.Key);
-            if (task is ReadIsbnTextTask && order.Count == 4)
+            if (task is ReadIsbnTextTask && order.Count == 3)
             {
                 // a barcode search queued while the OCR runs (new books) goes first: the OCR gives way to it
                 queue.Enqueue(new ReadBarcodesTask("c"));
@@ -144,7 +143,7 @@ public sealed class TaskQueueTests
             }
             queue.Done(task);
         }
-        Assert.Equal(["isbn-lookup:a", "barcodes:b", "barcodes:a", "ocr:a", "barcodes:c", "ocr:b", "ocr:a"], order);
+        Assert.Equal(["barcodes:b", "barcodes:a", "ocr:a", "barcodes:c", "ocr:b", "ocr:a"], order);
     }
 
     [Fact]
@@ -160,8 +159,6 @@ public sealed class TaskQueueTests
 
         var running = await queue.DequeueAsync(Ct);
         Assert.Equal("barcodes:a", running.Key);
-        queue.Enqueue(new LookupIsbnTask("a"));
-        Assert.True(queue.HasWaitingAhead(running));
         queue.Enqueue(running);
         queue.Done(running);
 
@@ -179,7 +176,7 @@ public sealed class TaskQueueTests
             }
             queue.Done(task);
         }
-        Assert.Equal(["isbn-lookup:a", "barcodes:a", "page-hashes:a", "barcodes:b", "panels:a", "page-hashes:a", "ocr:a"], order);
+        Assert.Equal(["barcodes:a", "page-hashes:a", "barcodes:b", "panels:a", "page-hashes:a", "ocr:a"], order);
     }
 
     [Fact]
@@ -249,7 +246,7 @@ public sealed class LibraryPriorityQueueTests
     }
 
     [Fact]
-    public async Task Lookups_go_first_then_the_library_priority_decides_before_the_search_order()
+    public async Task The_library_priority_decides_before_the_search_order_and_orders_the_lookups()
     {
         var (queue, _) = Queue(("de", LibraryPriority.Low), ("en", LibraryPriority.Normal));
         queue.Enqueue(new ReadBarcodesTask("de"));
@@ -257,8 +254,15 @@ public sealed class LibraryPriorityQueueTests
         queue.Enqueue(new ReadIsbnTextTask("en"));
         queue.Enqueue(new LookupIsbnTask("de"));
         queue.Enqueue(new ReadBarcodesTask("en"));
+        queue.Enqueue(new LookupIsbnTask("en"));
 
-        Assert.Equal(["isbn-lookup:de", "barcodes:en", "ocr:en", "barcodes:de", "ocr:de"], await DrainAsync(queue, 5));
+        Assert.Equal(["barcodes:en", "ocr:en", "barcodes:de", "ocr:de"], await DrainAsync(queue, 4));
+        var first = await queue.DequeueNetworkAsync(Ct);
+        queue.Done(first);
+        var second = await queue.DequeueNetworkAsync(Ct);
+        queue.Done(second);
+        Assert.Equal(["isbn-lookup:en", "isbn-lookup:de"], [first.Key, second.Key]);
+        Assert.Equal(0, queue.Pending);
     }
 
     [Fact]

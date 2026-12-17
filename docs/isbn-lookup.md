@@ -135,9 +135,16 @@ series title is never changed (it comes from the folder).
 
 ## When it runs
 
-A `LookupIsbnTask` per library, the queue's lowest tier (like the barcode search, after it): after a scan that analyzed books, after
-a barcode search that found ISBNs, when the option is switched on, when an admin edits a book's ISBN, at startup and once a day.
-Between books it gives way as soon as other work is queued. Network only: no image or file work.
+A `LookupIsbnTask` per library: after a scan that analyzed books, after a barcode or OCR search that found ISBNs or UPCs (in
+batches, at least once a minute while the search runs), when the option is switched on, when an admin edits a book's ISBN, at
+startup and once a day. Network only, no image or file work, so it runs on the background worker's own network lane, beside the
+scans, conversions and the barcode and OCR searches: they never stop for a lookup, and a lookup that waits for a catalogue (Metron
+allows one request every 3.1 s) never holds them up. The lookups of several libraries take turns on that lane, the library with
+the higher background priority first. An admin's pause stops it between books; it goes on after the resume.
+
+When every catalogue in use is blocked (a rate limit, a daily quota, a refused Metron account), the lookup stops and plans itself
+for the moment the first block ends (`PlannedTasks`, a timer, no polling), so it goes on right then instead of waiting for the
+hourly retry check. A lookup queued meanwhile by a search returns at once without asking anything.
 
 An admin can also look up one book at once: the book page's "Fill in by ISBN" button (`POST /api/stripwolf/v1/books/{id}/isbn-lookup`,
 docs/stripwolf-api.md), which works in any library.
