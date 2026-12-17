@@ -28,7 +28,7 @@ namespace StripWolf.Server.Files.Archives;
 public static class CbzRepacker
 {
     /// <summary>The name of the ACBF document a CBZ made from a standalone .acbf gets.</summary>
-    public const string StandaloneAcbfName = "book.acbf";
+    public const string StandaloneAcbfName = StripWolf.Archives.CbzPanelWriter.StandaloneAcbfName;
 
     private static readonly HashSet<string> MetadataExtensions = new(StringComparer.OrdinalIgnoreCase) { ".xml", ".txt", ".nfo", ".json", ".acbf" };
 

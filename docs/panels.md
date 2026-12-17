@@ -18,7 +18,7 @@ A page keeps the panels of the highest source: a person's panels beat ACBF, ACBF
 
 Table `page_panel`, one row per page with panels (`book_id`, `number`, `source`, `reviewed`, `panels`, `panel_count`, the page's
 `file_name`, `crc32` and `file_size`). Panels are normalized to 0..1 of the page (x to the right, y down), in reading order, as
-`x,y,w,h` per panel and for a frame that is not an axis-aligned rectangle its outline after a `|` (`PanelCodec`). Frames are
+`x,y,w,h` per panel and for a frame that is not an axis-aligned rectangle its outline after a `|` (`PanelCodec` in the Formats package, shared with the StripWolf app). Frames are
 clamped to the page, frames under 1% of the page width or height are dropped, at most 200 per page. A page whose size is not known
 (a page the analysis could not measure) gets no panels.
 

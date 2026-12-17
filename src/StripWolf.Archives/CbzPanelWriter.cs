@@ -1,23 +1,26 @@
 using System.Buffers;
 using System.IO.Compression;
+using StripWolf.Formats.Archives;
 using StripWolf.Formats.Images;
 using StripWolf.Formats.Metadata;
-using StripWolf.Server.Domain.Panels;
-using StripWolf.Server.Files.Analysis;
+using StripWolf.Formats.Panels;
 
-namespace StripWolf.Server.Files.Archives;
+namespace StripWolf.Archives;
 
 /// <summary>
-/// Writes panels into a CBZ (docs/panels.md, "Save panels into the file"): copies the ZIP entry by entry into a new one, with the ACBF
-/// document the analysis reads (the shallowest <c>.acbf</c> that is no junk) replaced by a copy with the new frames
+/// Writes panels into a CBZ (the server's "Save panels into the file", docs/panels.md, and the StripWolf app's panel fixes): copies the
+/// ZIP entry by entry into a new one, with the ACBF document a reader uses (the shallowest <c>.acbf</c> that is no junk) replaced by a copy with the new frames
 /// (<see cref="AcbfRewriter.ReplaceFrames"/>: metadata, text layers and jumps stay), or, when the CBZ has none, a new
-/// <see cref="CbzRepacker.StandaloneAcbfName"/> that lists every page in book order (<see cref="AcbfWriter"/>; a document of only panels,
+/// <see cref="StandaloneAcbfName"/> that lists every page in book order (<see cref="AcbfWriter"/>; a document of only panels,
 /// <see cref="AcbfDocument.IsPanelDocument"/>, so the book keeps its metadata and page order). Every other entry keeps its name, time and
 /// content; stored entries stay stored, the others are deflated again. Entry names are untrusted and only compared, never used as paths;
-/// every entry is bounded by <see cref="ArchiveLimits.MaxEntrySize"/> and all together by <paramref name="maxTotalBytes"/>.
+/// every entry is bounded by <see cref="ArchiveLimits.MaxEntrySize"/> and all together by the <c>maxTotalBytes</c> of <see cref="Write"/>.
 /// </summary>
 public static class CbzPanelWriter
 {
+    /// <summary>The name of the ACBF document written into a CBZ that has none</summary>
+    public const string StandaloneAcbfName = "book.acbf";
+
     /// <summary>Writes the copy of <paramref name="path"/> to <paramref name="output"/> (a new, empty, writable stream).</summary>
     /// <exception cref="ArchiveException">Not a readable ZIP, encrypted, over a limit, or its ACBF document cannot be read.</exception>
     public static PanelFileResult Write(string path, IReadOnlyList<PanelFilePage> pages, Stream output, ArchiveLimits? limits = null,
@@ -48,7 +51,7 @@ public static class CbzPanelWriter
                 throw new ArchiveLimitExceededException($"The archive has more than {limits.MaxEntries} entries.");
             }
             var documentEntry = source.Entries
-                .Where(entry => entry.Name.Length > 0 && AcbfParser.IsAcbfFileName(entry.FullName) && !BookAnalyzer.IsJunkEntry(entry.FullName))
+                .Where(entry => entry.Name.Length > 0 && AcbfParser.IsAcbfFileName(entry.FullName) && !PageEntries.IsJunk(entry.FullName))
                 .OrderBy(entry => Depth(entry.FullName))
                 .FirstOrDefault();
 
@@ -60,7 +63,7 @@ public static class CbzPanelWriter
             {
                 if (documentEntry is null)
                 {
-                    documentName = CbzRepacker.StandaloneAcbfName;
+                    documentName = StandaloneAcbfName;
                     (document, written) = NewDocument(pages, frames);
                 }
                 else
@@ -77,7 +80,7 @@ public static class CbzPanelWriter
             // the page types a person set go into the ComicInfo.xml the analysis reads (its Image indexes the natural page order, which
             // is the book's order when it has one); a CBZ without one keeps its types on the server
             var comicInfoEntry = source.Entries
-                .Where(entry => entry.Name.Length > 0 && ComicInfoParser.IsComicInfoFileName(entry.FullName) && !BookAnalyzer.IsJunkEntry(entry.FullName))
+                .Where(entry => entry.Name.Length > 0 && ComicInfoParser.IsComicInfoFileName(entry.FullName) && !PageEntries.IsJunk(entry.FullName))
                 .OrderBy(entry => Depth(entry.FullName))
                 .FirstOrDefault();
             var types = new Dictionary<int, ComicInfoPageType>();

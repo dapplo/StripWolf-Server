@@ -661,7 +661,7 @@ stay. Endpoints: `docs/stripwolf-api.md`, "Repeated pages", and Komga's `/api/v1
 ### Panels
 
 The frames of a comic's ACBF document are stored as the panels of its pages (`page_panel`, `PagePanelWrites`, `PanelRepository`):
-written by the analysis (`BookAnalysis.PageFrames` → `MediaPageInput.AcbfPanels`, normalized by `Domain/Panels/AcbfPanels`), kept
+written by the analysis (`BookAnalysis.PageFrames` → `MediaPageInput.AcbfPanels`, normalized by `AcbfPanels` in the Formats package, `StripWolf.Formats.Panels`), kept
 across re-analysis when a person drew them, and read for older books by `ReadPanelsTask` (`Application/Panels/PanelService.cs`,
 lowest priority, `LowestOrder` 2, after the barcode searches). Files are never changed. Details: `docs/panels.md`.
 
