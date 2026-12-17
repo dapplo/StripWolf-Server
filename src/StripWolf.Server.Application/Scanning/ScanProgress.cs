@@ -61,9 +61,11 @@ public sealed class ScanProgress
     private int _barcodesTotal = -1;
     private int _barcodesDone;
     private int _barcodesFound;
+    private int _barcodesUpcs;
     private int _ocrTotal = -1;
     private int _ocrDone;
     private int _ocrFound;
+    private int _ocrUpcs;
     private volatile string? _maintenance;
     private int _maintenanceTotal = -1;
     private int _maintenanceDone;
@@ -325,16 +327,24 @@ public sealed class ScanProgress
     {
         Volatile.Write(ref _barcodesDone, counts.Done);
         Volatile.Write(ref _barcodesFound, counts.Found);
+        Volatile.Write(ref _barcodesUpcs, counts.Upcs);
         Volatile.Write(ref _barcodesTotal, counts.Total);
         Changed();
     }
 
-    /// <summary>The last page of one more book was searched; <paramref name="found"/>: it had an ISBN barcode that was stored</summary>
-    internal void BarcodeDone(bool found)
+    /// <summary>
+    /// One more book was searched for a barcode; <paramref name="found"/>: it had an ISBN barcode that was stored; <paramref name="upc"/>:
+    /// without an ISBN, an issue UPC with its add-on
+    /// </summary>
+    internal void BarcodeDone(bool found, bool upc = false)
     {
         if (found)
         {
             Interlocked.Increment(ref _barcodesFound);
+        }
+        if (upc)
+        {
+            Interlocked.Increment(ref _barcodesUpcs);
         }
         Interlocked.Increment(ref _barcodesDone);
         Changed();
@@ -345,6 +355,7 @@ public sealed class ScanProgress
     {
         Volatile.Write(ref _ocrDone, counts.Done);
         Volatile.Write(ref _ocrFound, counts.Found);
+        Volatile.Write(ref _ocrUpcs, counts.Upcs);
         Volatile.Write(ref _ocrTotal, counts.Total);
         Changed();
     }
@@ -359,12 +370,14 @@ public sealed class ScanProgress
         {
             Volatile.Write(ref _barcodesDone, Volatile.Read(ref previous._barcodesDone));
             Volatile.Write(ref _barcodesFound, Volatile.Read(ref previous._barcodesFound));
+            Volatile.Write(ref _barcodesUpcs, Volatile.Read(ref previous._barcodesUpcs));
             Volatile.Write(ref _barcodesTotal, Volatile.Read(ref previous._barcodesTotal));
         }
         if (ocr && Volatile.Read(ref previous._ocrTotal) >= 0)
         {
             Volatile.Write(ref _ocrDone, Volatile.Read(ref previous._ocrDone));
             Volatile.Write(ref _ocrFound, Volatile.Read(ref previous._ocrFound));
+            Volatile.Write(ref _ocrUpcs, Volatile.Read(ref previous._ocrUpcs));
             Volatile.Write(ref _ocrTotal, Volatile.Read(ref previous._ocrTotal));
         }
     }
@@ -397,12 +410,16 @@ public sealed class ScanProgress
         Changed();
     }
 
-    /// <summary>One more book was searched by OCR; <paramref name="found"/>: an ISBN was read and stored</summary>
-    internal void OcrBookDone(bool found)
+    /// <summary>One more book was searched by OCR; <paramref name="found"/>: an ISBN was read and stored; <paramref name="upc"/>: without one, an issue UPC</summary>
+    internal void OcrBookDone(bool found, bool upc = false)
     {
         if (found)
         {
             Interlocked.Increment(ref _ocrFound);
+        }
+        if (upc)
+        {
+            Interlocked.Increment(ref _ocrUpcs);
         }
         Interlocked.Increment(ref _ocrDone);
         Changed();
@@ -487,6 +504,8 @@ public sealed class ScanProgress
             OcrTotal = Volatile.Read(ref _ocrTotal) is >= 0 and var ocr ? ocr : null,
             OcrDone = Volatile.Read(ref _ocrDone),
             OcrFound = Volatile.Read(ref _ocrFound),
+            OcrUpcs = Volatile.Read(ref _ocrUpcs),
+            BarcodesUpcs = Volatile.Read(ref _barcodesUpcs),
             Maintenance = _maintenance,
             MaintenanceDone = Volatile.Read(ref _maintenanceDone),
             MaintenanceTotal = _maintenance is not null && Volatile.Read(ref _maintenanceTotal) is >= 0 and var maintenance ? maintenance : null,

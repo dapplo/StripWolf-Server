@@ -18,7 +18,6 @@ public interface IOcrRepository
     /// </summary>
     Task<IsbnSearchCounts> CountAsync(string libraryId, int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default);
 
-    /// <summary>The stored search of a book, null when it was never searched</summary>
     /// <summary>Where the library's ISBNs were found by OCR: per found page and page count of its book, how many books</summary>
     Task<List<(int Page, int PageCount, int Count)>> FoundPagesAsync(string libraryId, CancellationToken cancellationToken = default);
 
@@ -28,13 +27,24 @@ public interface IOcrRepository
     /// </summary>
     Task<List<OcrTimes>> TimesAsync(string libraryId, CancellationToken cancellationToken = default);
 
-    Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// The stored search of a book, null when it was never searched; with a file state, only a search of that state (null when the
+    /// file changed since)
+    /// </summary>
+    /// <summary>
+    /// The UPCs (13 digits with the leading 0) known in a library from barcodes read by the barcode search and from GTINs of every
+    /// source, without add-on and each once: the series codes that ten digits read under the bars can be completed from
+    /// </summary>
+    Task<List<string>> KnownUpcsAsync(string libraryId, CancellationToken cancellationToken = default);
+
+    Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default, long? fileSize = null, DateTime? fileLastModified = null);
 
     /// <summary>
     /// Stores the result of a search of the file state <paramref name="fileSize"/>/<paramref name="fileLastModified"/> (nothing is
     /// stored when the file changed meanwhile: the book is read again). With an ISBN the book's ISBN is set with the source
     /// <c>OCR</c>, but only while it has none and it is not locked (an ISBN from the file, a barcode or a user always wins). True
-    /// when the ISBN was set.
+    /// when the ISBN was set. The barcode number (<see cref="OcrScan.Code"/>) goes to the book's GTINs with the source <c>OCR</c>
+    /// (duplicates, the UPC lookup), or the one of an earlier search is removed.
     /// </summary>
     Task<bool> SaveAsync(string bookId, long fileSize, DateTime fileLastModified, int readerVersion, OcrScan scan, CancellationToken cancellationToken = default);
 }

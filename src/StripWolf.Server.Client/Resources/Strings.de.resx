@@ -479,7 +479,8 @@
   <data name="OcrOrder" xml:space="preserve"><value>Reihenfolge</value></data>
   <data name="OcrWhere" xml:space="preserve"><value>Wo</value></data>
   <data name="OcrTimes" xml:space="preserve"><value>Was die OCR kostet</value></data>
-  <data name="OcrTimesHint" xml:space="preserve"><value>Je Bibliothek und Ergebnis: die durchsuchten Bücher, die per OCR gelesenen Textseiten und die Zeit der Suchen, einschließlich des Lesens der Seiten und der Prüfung auf Text. Bei Büchern ohne Textseite wurde nur die Rückseite gelesen, ihre Zeit je Buch entspricht daher etwa einer OCR-Seite.</value></data>
+  <data name="OcrTimesHint" xml:space="preserve"><value>Je Bibliothek und Ergebnis: die durchsuchten Bücher, die per OCR gelesenen Textseiten, die aus den Ziffern unter einem Strichcode gelesenen UPCs und die Zeit der Suchen, einschließlich des Lesens der Seiten und der Prüfung auf Text. Bei Büchern ohne Textseite wurden nur die Umschlagseiten gelesen, ihre Zeit je Buch entspricht daher etwa einer oder zwei OCR-Seiten.</value></data>
+  <data name="OcrUpcs" xml:space="preserve"><value>Gefundene UPCs</value></data>
   <data name="OcrResult" xml:space="preserve"><value>Ergebnis</value></data>
   <data name="OcrTextPages" xml:space="preserve"><value>Gelesene Textseiten</value></data>
   <data name="OcrTime" xml:space="preserve"><value>Zeit</value></data>
@@ -876,6 +877,8 @@
   <data name="OcrHint" xml:space="preserve"><value>Bücher, die nach der Strichcode-Suche noch keine ISBN haben: Die ersten und letzten Seiten, die nur Text enthalten (das Impressum mit Verlag, Mitwirkenden und ISBN), werden per Texterkennung gelesen, mit niedrigster Priorität.</value></data>
   <data name="BarcodesFound_1" xml:space="preserve"><value>1 ISBN gefunden</value></data>
   <data name="BarcodesFound_2" xml:space="preserve"><value>{0} ISBNs gefunden</value></data>
+  <data name="UpcsFound_1" xml:space="preserve"><value>1 UPC gefunden</value></data>
+  <data name="UpcsFound_2" xml:space="preserve"><value>{0} UPCs gefunden</value></data>
   <data name="BarcodesHint" xml:space="preserve"><value>Bücher ohne ISBN werden nach einem gedruckten Strichcode durchsucht, auf der Rückseite, dann dem Titelbild und den Seiten 2 und 3, nach dem Scan und seinen Umwandlungen</value></data>
   <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
   <data name="IsbnCountsHint" xml:space="preserve"><value>Woher die ISBNs der Bücher dieser Bibliothek stammen: aus der ComicInfo.xml der Datei (oder den EPUB-Metadaten), einem gedruckten Strichcode oder einer Bearbeitung</value></data>
@@ -941,6 +944,9 @@
   <data name="DuplicateGroupTitle_Other" xml:space="preserve"><value>{0} identische Dateien</value></data>
   <data name="GtinFromShort_BARCODE" xml:space="preserve"><value>vom Strichcode</value></data>
   <data name="GtinFromShort_COMICINFO" xml:space="preserve"><value>aus ComicInfo</value></data>
+  <data name="DuplicateWhy_10" xml:space="preserve"><value>per Texterkennung (OCR) aus den Ziffern unter den Strichcodes gelesen</value></data>
+  <data name="DuplicateWhy_11" xml:space="preserve"><value>aus gedruckten Strichcodes, der ComicInfo.xml und der Texterkennung (OCR)</value></data>
+  <data name="GtinFromShort_OCR" xml:space="preserve"><value>aus der Texterkennung</value></data>
   <data name="AllDuplicates" xml:space="preserve"><value>Alle</value></data>
   <data name="DuplicatesCount_1" xml:space="preserve"><value>1 Gruppe</value></data>
   <data name="DuplicatesCount_2" xml:space="preserve"><value>{0} Gruppen</value></data>
@@ -1046,6 +1052,7 @@
   <data name="BookBarcode" xml:space="preserve"><value>Strichcode</value></data>
   <data name="BookBarcodeHint" xml:space="preserve"><value>Der Strichcode, den die Strichcode-Suche gelesen hat, mit Zusatzcode; die ersten Ziffern sagen, welche Art Code es ist</value></data>
   <data name="BookBarcodePage" xml:space="preserve"><value>Seite {0}</value></data>
+  <data name="BookBarcodeByOcr" xml:space="preserve"><value>per Texterkennung gelesen</value></data>
   <data name="BarcodeKind_ISBN" xml:space="preserve"><value>ISBN</value></data>
   <data name="BarcodeKind_ISSN" xml:space="preserve"><value>ISSN, eine Zeitschrift</value></data>
   <data name="BarcodeKind_UPC" xml:space="preserve"><value>UPC, Nordamerika</value></data>

@@ -115,6 +115,7 @@
                 @(Scan.BarcodesDone >= barcodes ? Text.BarcodesRead(Scan.BarcodesDone) : Text.ReadingBarcodes(Scan.BarcodesDone, barcodes))
             </li>
             @if (Scan.BarcodesFound > 0) { <li class="chip" data-testid="scan-barcodes-found">@Text.BarcodesFound(Scan.BarcodesFound)</li> }
+            @if (Scan.BarcodesUpcs > 0) { <li class="chip" data-testid="scan-barcodes-upcs">@Text.UpcsFound(Scan.BarcodesUpcs)</li> }
         </ul>
     }
     @if (Scan.OcrTotal is > 0 and var imprints)
@@ -124,6 +125,7 @@
                 @(Scan.OcrDone >= imprints ? Text.ImprintsRead(Scan.OcrDone) : Text.ReadingImprints(Scan.OcrDone, imprints))
             </li>
             @if (Scan.OcrFound > 0) { <li class="chip" data-testid="scan-ocr-found">@Text.BarcodesFound(Scan.OcrFound)</li> }
+            @if (Scan.OcrUpcs > 0) { <li class="chip" data-testid="scan-ocr-upcs">@Text.UpcsFound(Scan.OcrUpcs)</li> }
         </ul>
     }
     @if (Scan.Maintenance is { } maintenance && Scan.MaintenanceTotal is > 0 and var maintenanceTotal)
