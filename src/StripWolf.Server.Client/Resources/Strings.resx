@@ -1978,6 +1978,7 @@
   <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Reading barcodes</value></data>
   <data name="TaskType_HashPages" xml:space="preserve"><value>Finding repeated pages</value></data>
   <data name="TaskType_ReadPanels" xml:space="preserve"><value>Reading ACBF panels</value></data>
+  <data name="TaskType_WriteDetails" xml:space="preserve"><value>Writing details into files</value></data>
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>OCR for ISBNs and UPCs</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogue lookup</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Database maintenance</value></data>

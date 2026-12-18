@@ -1475,6 +1475,7 @@ public static class Text
         "ReadPanels" => L("TaskType_ReadPanels"),
         "ReadIsbnText" => L("TaskType_ReadIsbnText"),
         "LookupIsbn" => L("TaskType_LookupIsbn"),
+        "WriteDetails" => L("TaskType_WriteDetails"),
         "Maintenance" => L("TaskType_Maintenance"),
         _ => L("TaskType_Other"),
     };

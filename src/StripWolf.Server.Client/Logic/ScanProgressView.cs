@@ -1,3 +1,4 @@
+using StripWolf.Server.Client.Services;
 using StripWolf.Server.Contracts.StripWolf;
 
 namespace StripWolf.Server.Client.Logic;
@@ -25,6 +26,15 @@ public static class ScanProgressView
 
     /// <summary>The navigation badge: the percentage of the analysis, else "…"</summary>
     public static string Badge(ScanProgressDto scan) => scan.Phase == ScanPhases.Analyzing && Percent(scan) is { } percent ? $"{percent}%" : "…";
+
+    /// <summary>
+    /// The running catch-up task (repeated pages, ACBF panels, details into files) with the books it has left and, once its speed is
+    /// known, the time left ("Hashing repeated pages: 120 of 800 books left, about 12 min left"); null when none runs
+    /// </summary>
+    public static string? Maintenance(ScanProgressDto scan) =>
+        scan.Maintenance is { } task && scan.MaintenanceTotal is > 0 and var total
+            ? Text.Maintenance(task, scan.MaintenanceDone, total) + (scan.MaintenanceEtaSeconds is { } eta ? ", " + Text.TimeLeft(eta) : "")
+            : null;
 
     /// <summary>The conversions counted for a scan: waiting, running, done and failed</summary>
     public static int ConversionsTotal(ScanProgressDto scan) => scan.ConversionsWaiting + scan.ConversionsRunning + scan.ConversionsDone + scan.ConversionsFailed;

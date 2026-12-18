@@ -48,6 +48,10 @@
                     break;
                 case ScanPhases.Analyzing when Scan.Kind == ScanKinds.Maintenance:
                     <span data-testid="scan-count"><strong>@(Scan.Maintenance is { } task ? Text.Maintenance(task, Scan.MaintenanceDone, Scan.MaintenanceTotal ?? 0) : Text.ScanPhase(Scan.Phase))</strong></span>
+                    @if (Scan.Maintenance is not null && Scan.MaintenanceEtaSeconds is { } maintenanceEta)
+                    {
+                        <span data-testid="scan-eta">@Text.TimeLeft(maintenanceEta)</span>
+                    }
                     break;
                 case ScanPhases.Analyzing:
                     <span data-testid="scan-count"><strong>@Text.BooksOf(Scan.BooksDone, Scan.BooksTotal ?? 0)</strong></span>
@@ -134,6 +138,7 @@
            the barcode and OCR counts that wait behind them do not look stuck (Robin, 2026-12-16) *@
         <ul class="chips scan-maintenance" data-testid="scan-maintenance" title="@Text.MaintenanceHint">
             <li class="chip" data-testid="scan-maintenance-task">@Text.Maintenance(maintenance, Scan.MaintenanceDone, maintenanceTotal)</li>
+            @if (Scan.MaintenanceEtaSeconds is { } maintenanceLeft) { <li class="chip" data-testid="scan-maintenance-eta">@Text.TimeLeft(maintenanceLeft)</li> }
         </ul>
     }
 </div>

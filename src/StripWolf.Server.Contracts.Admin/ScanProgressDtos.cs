@@ -215,6 +215,12 @@ public sealed record ScanProgressDto(
 
     /// <summary>Of the books searched for a barcode, those without an ISBN whose barcode is an issue UPC (with its add-on)</summary>
     public int BarcodesUpcs { get; init; }
+
+    /// <summary>
+    /// Seconds until the <see cref="Maintenance"/> task is done at its speed since it started or resumed; null until it has gone
+    /// through a few books
+    /// </summary>
+    public double? MaintenanceEtaSeconds { get; init; }
 }
 
 /// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> (admins): library tasks with their progress, and the queues behind them</summary>
