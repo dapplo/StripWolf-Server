@@ -18,7 +18,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
         scan_directory_exclusions, repair_extensions, convert_to_cbz, empty_trash_after_scan, series_cover, hash_files, hash_pages,
         hash_koreader, analyze_dimensions, oneshots_directory, unavailable_date, writable, write_path, convert_text_books,
         include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds, naming_languages, lookup_isbn_metadata,
-        import_ocr_isbn, scan_disk_reads, scan_workers, scan_read_kilobytes, background_priority
+        import_ocr_isbn, scan_disk_reads, scan_workers, scan_read_kilobytes, background_priority, write_details_to_files
         """;
 
     /// <summary>The libraries the caller can see, sorted by name. Remember Komga hides <c>root</c> from non-admins.</summary>
@@ -60,9 +60,9 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                     import_comicinfo_series_append_volume, import_epub_book, import_epub_series, import_mylar_series, import_local_artwork,
                     import_barcode_isbn, scan_force_modified_time, scan_interval, scan_on_startup, scan_cbx, scan_pdf, scan_epub,
                     scan_directory_exclusions, repair_extensions, convert_to_cbz, empty_trash_after_scan, series_cover, hash_files, hash_pages,
-                    hash_koreader, analyze_dimensions, oneshots_directory, writable, write_path, convert_text_books, include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds, naming_languages, lookup_isbn_metadata, import_ocr_isbn, scan_disk_reads, scan_workers, scan_read_kilobytes, background_priority, created_date, last_modified_date)
+                    hash_koreader, analyze_dimensions, oneshots_directory, writable, write_path, convert_text_books, include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds, naming_languages, lookup_isbn_metadata, import_ocr_isbn, scan_disk_reads, scan_workers, scan_read_kilobytes, background_priority, write_details_to_files, created_date, last_modified_date)
                 VALUES ($id, $name, $root, $a1, $a2, $a3, $a4, $a5, $a6, $a7, $a8, $a9, $a10, $a11, $interval, $a12, $a13, $a14, $a15,
-                    $exclusions, $a16, $a17, $a18, $cover, $a19, $a20, $a21, $a22, $oneshots, $writable, $target, $text, $includeText, $solid, $watch, $settle, $languages, $lookup, $ocr, $diskReads, $workers, $readKb, $priority, $now, $now)
+                    $exclusions, $a16, $a17, $a18, $cover, $a19, $a20, $a21, $a22, $oneshots, $writable, $target, $text, $includeText, $solid, $watch, $settle, $languages, $lookup, $ocr, $diskReads, $workers, $readKb, $priority, $writeDetails, $now, $now)
                 """);
             var c = creation;
             command.P("$id", id).P("$name", c.Name).P("$root", c.Root)
@@ -75,7 +75,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
                 .P("$writable", c.Writable).P("$target", c.WritePath).P("$text", c.ConvertTextBooks).P("$includeText", c.IncludeTextBooks)
                 .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds)
-                .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn).P("$diskReads", c.ScanDiskReads).P("$workers", c.ScanWorkers).P("$readKb", c.ScanReadKilobytes).P("$priority", c.BackgroundPriority)
+                .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn).P("$diskReads", c.ScanDiskReads).P("$workers", c.ScanWorkers).P("$readKb", c.ScanReadKilobytes).P("$priority", c.BackgroundPriority).P("$writeDetails", c.WriteDetailsToFiles)
                 .P("$languages", JsonSerializer.Serialize(c.NamingLanguages, DataJsonContext.Default.IReadOnlyListString)).P("$now", now);
             command.ExecuteNonQuery();
             var created = Get(session, id)!;
@@ -138,6 +138,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                 ScanWorkers = u.ScanWorkers ?? l.ScanWorkers,
                 ScanReadKilobytes = u.ScanReadKilobytes ?? l.ScanReadKilobytes,
                 BackgroundPriority = u.BackgroundPriority ?? l.BackgroundPriority,
+                WriteDetailsToFiles = u.WriteDetailsToFiles ?? l.WriteDetailsToFiles,
             };
             var command = session.Command("""
                 UPDATE library SET name = $name, root = $root, import_comicinfo_book = $a1, import_comicinfo_series = $a2, import_comicinfo_collection = $a3,
@@ -149,7 +150,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                     oneshots_directory = $oneshots, writable = $writable, write_path = $target, convert_text_books = $text,
                     include_text_books = $includeText, convert_solid_archives = $solid, watch_for_changes = $watch,
                     watch_settle_seconds = $settle, naming_languages = $languages, lookup_isbn_metadata = $lookup, import_ocr_isbn = $ocr, scan_disk_reads = $diskReads,
-                    scan_workers = $workers, scan_read_kilobytes = $readKb, background_priority = $priority,
+                    scan_workers = $workers, scan_read_kilobytes = $readKb, background_priority = $priority, write_details_to_files = $writeDetails,
                     last_modified_date = $now
                 WHERE id = $id
                 """);
@@ -164,7 +165,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
                 .P("$writable", c.Writable).P("$target", c.WritePath).P("$text", c.ConvertTextBooks).P("$includeText", c.IncludeTextBooks)
                 .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds)
-                .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn).P("$diskReads", c.ScanDiskReads).P("$workers", c.ScanWorkers).P("$readKb", c.ScanReadKilobytes).P("$priority", c.BackgroundPriority)
+                .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn).P("$diskReads", c.ScanDiskReads).P("$workers", c.ScanWorkers).P("$readKb", c.ScanReadKilobytes).P("$priority", c.BackgroundPriority).P("$writeDetails", c.WriteDetailsToFiles)
                 .P("$languages", JsonSerializer.Serialize(c.NamingLanguages, DataJsonContext.Default.IReadOnlyListString)).P("$now", session.Now());
             command.ExecuteNonQuery();
             if (merged.IncludeTextBooks != l.IncludeTextBooks)
@@ -573,5 +574,6 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
         ScanWorkers = r.GetInt32(41),
         ScanReadKilobytes = r.GetInt32(42),
         BackgroundPriority = r.GetInt32(43),
+        WriteDetailsToFiles = r.Bool(44),
     };
 }

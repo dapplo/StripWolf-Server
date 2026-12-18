@@ -48,13 +48,17 @@ Behaviour that differs from Komga although the Komga API sends no field Komga do
 - `search_regex` is not run as a regex: only the prefix forms clients send (`^text.*` with `\` escapes, `^[0-9].*`) on `TITLE`/`TITLE_SORT` are translated to `beginsWith`; any other pattern is a 400 (no ReDoS).
 - Search conditions StripWolf added (`character`, `team`, `location`, `pageType`, `fileName`, `filePath`, `authorName`, `isbn`
   (also `isNull`), `upc`, `isbnSource`, `barcode`, `isbnLookup`, `comicInfo`, `manga`, `blackAndWhite`, `pageCount`, `pageWidth`, `pageHeight`,
-  `fileSize`, `fileFormat`, `solid`, `converted`, `uploaded`, `doublePage`) and `publisher`/`language` on books are refused with
-  400, as Komga refuses any condition it does not know. They work on `POST /api/stripwolf/v1/books/list` (`docs/book-search.md`).
+  `fileSize`, `fileFormat`, `solid`, `converted`, `uploaded`, `doublePage`, and `shelfId` on series and books) and `publisher`/`language` on books are refused with
+  400, as Komga refuses any condition it does not know. They work on `POST /api/stripwolf/v1/books/list` (`docs/book-search.md`; `shelfId` also on
+  `POST /api/stripwolf/v1/series/list`, `docs/stripwolf-api.md` "Searching on a shelf").
 - Local artwork (`importLocalArtwork`, `SIDECAR` thumbnails): Komga stores the image's URL and serves the original file, reporting
   its size and dimensions; this server stores a JPEG cover made from it at the cover box (300 × 300) and serves and reports that,
   so a multi-megabyte poster is not sent to list views. The file rules and selection are Komga's; a removed file is noticed by the
   next scan (Komga: when the cover is next requested). Details: `docs/architecture.md`, "Local artwork".
 - The book cover is generated from the first page typed `FrontCover` in ComicInfo.xml (else the first image, as Komga).
+- `fileHash` of a book whose CBZ the server wrote into itself (its details or panels, `docs/comicinfo.md`, "Writing details into the
+  files") stays the hash of the file before that write, not the hash of the file as it is now (Komga hashes the file again): the pages
+  did not change, so clients that compare it must not see a replaced book. `sizeBytes` and `fileLastModified` are the file's own.
 - `PATCH .../read-progress` with `completed: true` accepts `page: 0` (the StripWolf app sends it); Komga rejects only a missing page with `completed: false`, and so does this server.
 - `GET .../thumbnail?v={thumbnailId}`, `.../thumbnails/{tid}?v={tid}` and `.../pages/{n}?v=...` (and page thumbnails) answer
   `Cache-Control: private, max-age=31536000, immutable` when `v` is the current version, instead of Komga's `private, max-age=0,
@@ -132,7 +136,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `convertToCbz` | implemented, StripWolf meaning | see "Deliberate deviations"; default `false` as in Komga (the StripWolf API defaults it to on when the library has a write folder) |
 The StripWolf library options (`writable`, `writePath`, `convertTextBooks`, `includeTextBooks`, `convertSolidArchives`,
 `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`, `scanDiskReads`, `scanWorkers`,
-`scanReadKilobytes`, `backgroundPriority`) are not part of the Komga
+`scanReadKilobytes`, `backgroundPriority`, `writeDetailsToFiles`) are not part of the Komga
 `LibraryDto`; they are set and read through the admin API, `/api/stripwolf/v1/admin/libraries` (`docs/stripwolf-api.md`). A library created through
 the Komga API gets their defaults (`watchForChanges` on with 60 s, `convertSolidArchives` on, the others off or empty), and a
 Komga `PATCH` keeps their stored values.

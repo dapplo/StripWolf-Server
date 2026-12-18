@@ -14,10 +14,10 @@ public static class BookEndpoints
         // the per-book tasks are server administration
         var admin = app.MapGroup(Api.AdminPrefix + "/books");
 
-        group.MapPost("/list", async (HttpContext context, IBookRepository books) =>
+        group.MapPost("/list", async (HttpContext context, IBookRepository books, IShelfRepository shelves) =>
         {
             var user = context.CurrentUser();
-            var search = SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Book);
+            var search = await ShelfEndpoints.ResolveAsync(SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Book), context, shelves);
             var page = await books.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted);
             return TypedResults.Ok(Http.Restrict(page, user));
         });
@@ -227,6 +227,33 @@ public static class BookEndpoints
                 queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
             }
             return Results.Accepted();
+        }).RequireAuthorization(Policies.Admin);
+
+        // StripWolf extra: the book's details in its file (docs/comicinfo.md, "Writing details into the files")
+        admin.MapGet("/{id}/file-details", async Task<IResult> (string id, HttpContext context, StripWolf.Server.Application.FileDetails.FileDetailsService fileDetails) =>
+        {
+            var status = await fileDetails.GetStateAsync(id, context.CurrentUser().Access, context.RequestAborted);
+            return status is null ? ApiErrorResult.NotFound() : TypedResults.Ok(status.ToDto());
+        }).RequireAuthorization(Policies.Admin);
+
+        admin.MapPost("/{id}/file-details", async Task<IResult> (string id, HttpContext context, StripWolf.Server.Application.FileDetails.FileDetailsService fileDetails) =>
+        {
+            // writes them (200 with the elements written), or starts the conversion that takes them (202); 409 when the file cannot take them
+            var status = await fileDetails.WriteBookAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            return status.State switch
+            {
+                StripWolf.Server.Application.FileDetails.FileDetailsState.Writable or StripWolf.Server.Application.FileDetails.FileDetailsState.Converted =>
+                    TypedResults.Ok(status.ToDto()),
+                StripWolf.Server.Application.FileDetails.FileDetailsState.Converting => TypedResults.Accepted((string?)null, status.ToDto()),
+                StripWolf.Server.Application.FileDetails.FileDetailsState.ReadOnly => throw new ServiceException(ServiceError.Conflict,
+                    "The library is read-only and has no write folder that holds the file"),
+                StripWolf.Server.Application.FileDetails.FileDetailsState.Format => throw new ServiceException(ServiceError.Conflict,
+                    "Only a CBZ takes the details (or the CBZ a library that converts to CBZ keeps in its write folder)"),
+                StripWolf.Server.Application.FileDetails.FileDetailsState.Unsupported => throw new ServiceException(ServiceError.Conflict,
+                    "The CBZ cannot be changed safely (an unusual ZIP or an unreadable ComicInfo.xml)"),
+                StripWolf.Server.Application.FileDetails.FileDetailsState.Convert => throw new ServiceException(ServiceError.Conflict, "The book is not converted yet"),
+                _ => throw new ServiceException(ServiceError.Conflict, "The book's file is not there"),
+            };
         }).RequireAuthorization(Policies.Admin);
 
         admin.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>

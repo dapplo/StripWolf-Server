@@ -135,6 +135,12 @@ public sealed record AdminLibraryDto
     /// normal. Scans still go before hashing, and reading or a requested conversion never waits for it.
     /// </summary>
     public int BackgroundPriority { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: the server writes the details of the library's books and series into the books' files by itself
+    /// (docs/comicinfo.md, "Writing details into the files"). Default false: it changes the comic files.
+    /// </summary>
+    public bool WriteDetailsToFiles { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -215,6 +221,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.BackgroundPriority"/> (default 0: normal)</summary>
     public int BackgroundPriority { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.WriteDetailsToFiles"/> (default false)</summary>
+    public bool WriteDetailsToFiles { get; init; }
 }
 
 /// <summary>
@@ -302,4 +311,7 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.BackgroundPriority"/></summary>
     public int? BackgroundPriority { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.WriteDetailsToFiles"/></summary>
+    public bool? WriteDetailsToFiles { get; init; }
 }

@@ -100,8 +100,9 @@ changed) keeps them. Without "convert to CBZ" and a write folder such a book kee
 - Pages that are not checked keep what the file has. Panels are written in pixels of the page image (rounded); a box as its four
   corners, an outline as its points.
 - Every other entry is copied unchanged (name, time, content; stored entries stay stored). The new file is written next to the old
-  one under a hidden temp name, flushed and renamed over it, so a failure leaves the file as it was. Then the book is analyzed again:
-  its page images are the same, so the panels stay with their pages (and stay `EDITED`).
+  one under a hidden temp name, flushed and renamed over it, so a failure leaves the file as it was. The book stays the same book:
+  its page images are the same, so the panels stay with their pages (and stay `EDITED`); it keeps its file hash and takes the new
+  size and time (docs/comicinfo.md, "Writing details into the files", "The same book afterwards").
 
 ## API
 

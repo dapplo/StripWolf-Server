@@ -29,6 +29,7 @@ builder.Services.AddScoped<LanguageChoice>();
 builder.Services.AddScoped<UploadQueue>();
 builder.Services.AddScoped<LiveUpdates>();
 builder.Services.AddScoped<NavHistory>();
+builder.Services.AddScoped<SearchScopes>();
 
 // js/language.js started Blazor with the UI language as applicationCulture, which Blazor passes on as LANG
 LanguageChoice.UseLanguage(Environment.GetEnvironmentVariable("LANG"));

@@ -1,12 +1,38 @@
 @inherits AppComponent
+@inject SearchScopes Scopes
 
-<form class="search" role="search" @onsubmit="Submit" @onsubmit:preventDefault>
+<form class="search @(HasChoices ? "scoped" : "")" role="search" @onsubmit="Submit" @onsubmit:preventDefault>
     <Icon Name="search" />
     <label class="visually-hidden" for="app-search">@Text.Search</label>
-    <input id="app-search" type="search" placeholder="@Text.SearchPlaceholder" autocomplete="off" maxlength="200"
+    <input id="app-search" type="search" placeholder="@Placeholder" autocomplete="off" maxlength="200"
            role="combobox" aria-autocomplete="list" aria-controls="search-suggestions" aria-expanded="@(Open ? "true" : "false")"
            aria-activedescendant="@(_active >= 0 ? $"sugg-{_active}" : null)"
            @bind="_query" @bind:event="oninput" @bind:after="QueryChanged" @onkeydown="OnKey" @onfocus="() => _focused = true" @onblur="() => _focused = false" />
+    @if (HasChoices)
+    {
+        @* only the libraries and shelves the server lists for this user: nothing else can be picked *@
+        <select class="search-scope" aria-label="@Text.SearchIn" title="@Text.SearchIn" value="@Scope.Value" @onchange="ScopeChanged" @onfocus="() => Scopes.LoadAsync(reload: true)">
+            <option value="">@Text.Everywhere</option>
+            @if (Session.Libraries.Count > 1)
+            {
+                <optgroup label="@Text.Libraries">
+                    @foreach (var library in Session.Libraries)
+                    {
+                        <option value="@SearchScope.Library(library.Id).Value">@library.Name</option>
+                    }
+                </optgroup>
+            }
+            @if (Scopes.Shelves.Count > 0)
+            {
+                <optgroup label="@Text.Shelves">
+                    @foreach (var shelf in Scopes.Shelves)
+                    {
+                        <option value="@SearchScope.Shelf(shelf.Id).Value">@shelf.Name</option>
+                    }
+                </optgroup>
+            }
+        </select>
+    }
     @if (Open)
     {
         <ul id="search-suggestions" class="suggestions" role="listbox" @onmousedown:preventDefault>
@@ -47,6 +73,44 @@
 
     private bool Open => _focused && _query.Trim().Length >= 2 && _items.Count > 0;
 
+    // a choice only when there is more than one library or a shelf (a user limited to one shelf still sees it, to say where they search)
+    private bool HasChoices => Session.Libraries.Count > 1 || Scopes.Shelves.Count > 0;
+
+    private SearchScope Scope => Scopes.Effective(Scopes.Current);
+
+    private string Placeholder => ScopeName(Scope) is { } name ? Text.SearchPlaceholderIn(name) : Text.SearchPlaceholder;
+
+    private string? ScopeName(SearchScope scope) =>
+        scope.LibraryId is { } library ? Session.LibraryName(library) : scope.ShelfId is { } shelf ? Scopes.Shelves.FirstOrDefault(s => s.Id == shelf)?.Name : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Scopes.Changed += OnScopesChanged;
+        Session.Changed += OnScopesChanged;
+        await Scopes.LoadAsync();
+    }
+
+    private void OnScopesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task ScopeChanged(ChangeEventArgs e)
+    {
+        Scopes.Set(SearchScope.Parse(e.Value as string));
+        var q = _query.Trim();
+        // on the results page the results follow the new scope at once
+        if (q.Length > 0 && Nav.ToBaseRelativePath(Nav.Uri).StartsWith("search?", StringComparison.Ordinal))
+        {
+            Nav.NavigateTo("search?q=" + Uri.EscapeDataString(q) + Scope.Query);
+        }
+        await QueryChanged();
+    }
+
+    public override void Dispose()
+    {
+        Scopes.Changed -= OnScopesChanged;
+        Session.Changed -= OnScopesChanged;
+        base.Dispose();
+    }
+
     private async Task QueryChanged()
     {
         _debounce?.Cancel();
@@ -61,7 +125,7 @@
         try
         {
             await Task.Delay(300, token);
-            var body = new SearchBody().FullText(q).ToJson();
+            var body = Scope.ApplyTo(new SearchBody().FullText(q)).ToJson();
             var series = Api.SeriesListAsync(body, 0, 5, null, token);
             var books = Api.BooksListAsync(body, 0, 5, null, token);
             // the series suggestions show as soon as they are there, the books join them when their search answers
@@ -129,7 +193,7 @@
         }
         else if (q.Length > 0)
         {
-            Nav.NavigateTo("search?q=" + Uri.EscapeDataString(q));
+            Nav.NavigateTo("search?q=" + Uri.EscapeDataString(q) + Scope.Query);
         }
         Close();
     }

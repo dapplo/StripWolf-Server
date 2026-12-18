@@ -256,7 +256,6 @@ public static class Text
     public static string Locked => L("Locked");
     public static string LockField => L("LockField");
     public static string Saved => L("Saved");
-    public static string OnePerLine => L("OnePerLine");
     public static string PillPlaceholder => L("PillPlaceholder");
     public static string PillRemove(string value) => F("PillRemove_1", value);
     public static string PillCreate(string value) => F("PillCreate_1", value);
@@ -454,6 +453,10 @@ public static class Text
     public static string SearchResults(string q) => F("SearchResults_1", q);
     public static string SearchHint => L("SearchHint");
     public static string SeeAllResults => L("SeeAllResults");
+    public static string SearchIn => L("SearchIn");
+    public static string Everywhere => L("Everywhere");
+    public static string SearchPlaceholderIn(string place) => F("SearchPlaceholderIn_1", place);
+    public static string SearchResultsIn(string q, string place) => F("SearchResultsIn_2", q, place);
 
     // account and admin
     public static string UiLanguage => L("UiLanguage");
@@ -566,12 +569,19 @@ public static class Text
     public static string ScanDeep => L("ScanDeep");
     public static string Analyze => L("Analyze");
     public static string RefreshMetadata => L("RefreshMetadata");
-    public static string EmptyTrash => L("EmptyTrash");
+    public static string EmptyTrashCount(int books) => F("EmptyTrash_1", N(books));
+    public static string EmptyTrashHint(int books) => F("EmptyTrashHint_1", N(books));
+    public static string ScanForChanges => L("ScanForChanges");
+    public static string ScanHint => L("ScanHint");
+    public static string LibraryMoreActions => L("LibraryMoreActions");
+    public static string ScanDeepHint => L("ScanDeepHint");
+    public static string AnalyzeHint => L("AnalyzeHint");
+    public static string RefreshMetadataHint => L("RefreshMetadataHint");
+    public static string ScanSpeedHint => L("ScanSpeedHint");
     public static string TaskQueued => L("TaskQueued");
     public static string ScanInterval => L("ScanInterval");
     public static string ScanOnStartup => L("ScanOnStartup");
     public static string ScanFormats => L("ScanFormats");
-    public static string ImportOptions => L("ImportOptions");
     public static string ImportComicInfoBook => L("ImportComicInfoBook");
     public static string ImportComicInfoSeries => L("ImportComicInfoSeries");
     public static string ImportComicInfoCollection => L("ImportComicInfoCollection");
@@ -890,6 +900,27 @@ public static class Text
     public static string WritePath => L("WritePath");
     public static string WritePathPlaceholder => L("WritePathPlaceholder");
     public static string WritePathHint => L("WritePathHint");
+
+    // details written into the comic files (docs/comicinfo.md, "Writing details into the files")
+    public static string WriteDetailsToFile => L("WriteDetailsToFile");
+    public static string WriteDetailsToFileHint(string state, IReadOnlyList<string> changes) =>
+        state == "CONVERT" ? L("WriteDetailsToFileConvertHint") : F("WriteDetailsToFileHint", string.Join(", ", changes));
+    public static string WriteDetailsToFileConfirm(string state, IReadOnlyList<string> changes) =>
+        state switch
+        {
+            "CONVERT" => L("WriteDetailsToFileConfirmConvert"),
+            "CONVERTED" => F("WriteDetailsToFileConfirmConverted", string.Join(", ", changes)),
+            _ => F("WriteDetailsToFileConfirm", string.Join(", ", changes)),
+        };
+    public static string FileDetailsWritten(string state, IReadOnlyList<string> changes) =>
+        state == "CONVERTING" ? L("FileDetailsConverting") : changes.Count == 0 ? L("FileDetailsUpToDate") : F("FileDetailsWritten", string.Join(", ", changes));
+    public static string WriteSeriesDetails => L("WriteSeriesDetails");
+    public static string WriteSeriesDetailsHint => L("WriteSeriesDetailsHint");
+    public static string WriteSeriesDetailsConfirm => L("WriteSeriesDetailsConfirm");
+    public static string WriteSeriesDetailsQueued => L("WriteSeriesDetailsQueued");
+    public static string WriteDetailsToFiles => L("WriteDetailsToFiles");
+    public static string WriteDetailsToFilesHint => L("WriteDetailsToFilesHint");
+    public static string WriteDetailsToFilesNeedsPlace => L("WriteDetailsToFilesNeedsPlace");
     public static string ReadOnly => L("ReadOnly");
     public static string ReadOnlyHint => L("ReadOnlyHint");
     public static string WritableBadge => L("WritableBadge");
@@ -1260,6 +1291,7 @@ public static class Text
         "PAGE_CHECKSUMS" => F("Maintenance_PAGE_CHECKSUMS", N(Left(done, total)), N(total)),
         "PAGE_HASHES" => F("Maintenance_PAGE_HASHES", N(Left(done, total)), N(total)),
         "PANELS" => F("Maintenance_PANELS", N(Left(done, total)), N(total)),
+        "FILE_DETAILS" => F("Maintenance_FILE_DETAILS", N(Left(done, total)), N(total)),
         _ => F("Maintenance_Other", N(Left(done, total)), N(total)),
     };
     public static string MaintenanceHint => L("MaintenanceHint");
@@ -2304,6 +2336,7 @@ public static class Text
     // scan speed (admin/libraries/{id}/scan-speed)
     public static string ScanSpeed => L("ScanSpeed");
     // a library's statistics page
+    public static string LibraryStatisticsHint => L("LibraryStatisticsHint");
     public static string DetailCountAgain => L("DetailCountAgain");
     public static string DetailIntro => L("DetailIntro");
     public static string DetailFailed => L("DetailFailed");
@@ -2490,4 +2523,38 @@ public static class Text
             "COMICINFO" => L("LooseBookSource_COMICINFO"),
             _ => source,
         })));
+
+    // the library editor's sections and option hints
+    public static string LibraryEditorIntro => L("LibraryEditorIntro");
+    public static string ScanFormatsHint => L("ScanFormatsHint");
+    public static string ScanIntervalHint => L("ScanIntervalHint");
+    public static string SeriesCoverHint => L("SeriesCoverHint");
+    public static string LibrarySectionDetails => L("LibrarySectionDetails");
+    public static string LibrarySectionDetailsIntro => L("LibrarySectionDetailsIntro");
+    public static string LibraryComicInfoLegend => L("LibraryComicInfoLegend");
+    public static string LibraryComicInfoHint => L("LibraryComicInfoHint");
+    public static string ImportComicInfoBookHint => L("ImportComicInfoBookHint");
+    public static string ImportComicInfoSeriesHint => L("ImportComicInfoSeriesHint");
+    public static string ImportComicInfoSeriesAppendVolumeHint => L("ImportComicInfoSeriesAppendVolumeHint");
+    public static string ImportComicInfoCollectionHint => L("ImportComicInfoCollectionHint");
+    public static string ImportComicInfoReadListHint => L("ImportComicInfoReadListHint");
+    public static string LibraryOtherSourcesLegend => L("LibraryOtherSourcesLegend");
+    public static string ImportEpubBookHint => L("ImportEpubBookHint");
+    public static string ImportEpubSeriesHint => L("ImportEpubSeriesHint");
+    public static string ImportLocalArtworkHint => L("ImportLocalArtworkHint");
+    public static string LibraryIsbnLegend => L("LibraryIsbnLegend");
+    public static string LibrarySectionFiles => L("LibrarySectionFiles");
+    public static string LibrarySectionFilesIntro => L("LibrarySectionFilesIntro");
+    public static string LibrarySectionScanning => L("LibrarySectionScanning");
+    public static string LibrarySectionScanningIntro => L("LibrarySectionScanningIntro");
+    public static string ScanOnStartupHint => L("ScanOnStartupHint");
+    public static string EmptyTrashAfterScanHint => L("EmptyTrashAfterScanHint");
+    public static string HashFilesHint => L("HashFilesHint");
+    public static string AnalyzeDimensionsHint => L("AnalyzeDimensionsHint");
+    public static string ScanForceModifiedTimeHint => L("ScanForceModifiedTimeHint");
+    public static string ExclusionsHint => L("ExclusionsHint");
+    public static string OneshotsDirectoryHint => L("OneshotsDirectoryHint");
+    public static string LibrarySectionSpeed => L("LibrarySectionSpeed");
+    public static string LibrarySectionAdvanced => L("LibrarySectionAdvanced");
+    public static string LibrarySectionSpeedIntro => L("LibrarySectionSpeedIntro");
 }

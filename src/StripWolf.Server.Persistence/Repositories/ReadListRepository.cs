@@ -11,11 +11,12 @@ namespace StripWolf.Server.Persistence.Repositories;
 public sealed class ReadListRepository(Database database) : IReadListRepository
 {
     /// <summary>Visible read lists sorted by name, optionally only those with books of <paramref name="libraryIds"/> or whose name contains <paramref name="search"/></summary>
-    public Task<ResultPage<ReadList>> ListAsync(LibraryAccess access, PageRequest page, string? search = null, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default)
+    public Task<ResultPage<ReadList>> ListAsync(LibraryAccess access, PageRequest page, string? search = null, IReadOnlyCollection<string>? libraryIds = null, Shelf? shelf = null, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
-            var scoped = access.Narrow(libraryIds);
+            // the filters pick the lists (one of their series in these libraries / on this shelf); the lists keep showing all the caller may see
+            var scoped = shelf is null ? access.Narrow(libraryIds) : access.Narrow(libraryIds).Within(shelf);
             var p = new SqlParams();
             var where = new List<string>();
             if (!scoped.IsUnrestricted)

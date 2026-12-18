@@ -166,6 +166,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case ReadIsbnTextTask ocr:
                 await services.GetRequiredService<Ocr.OcrService>().RunAsync(ocr.LibraryId, cancellationToken);
                 break;
+            case WriteDetailsTask writeDetails:
+                await services.GetRequiredService<FileDetails.FileDetailsService>().RunAsync(writeDetails, cancellationToken);
+                break;
             case LookupIsbnTask lookup:
                 await services.GetRequiredService<IsbnLookup.IsbnLookupService>().RunAsync(lookup.LibraryId, cancellationToken);
                 break;
@@ -214,6 +217,9 @@ public sealed class Scheduler(
 
     /// <summary>How often the libraries with the ISBN lookup are checked for lookups that are due again</summary>
     private static readonly TimeSpan LookupRetryCheck = TimeSpan.FromHours(1);
+
+    /// <summary>How often the libraries that write details into their files look for books whose details changed</summary>
+    private static readonly TimeSpan DetailsWriteCheck = TimeSpan.FromMinutes(10);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -269,12 +275,18 @@ public sealed class Scheduler(
                     // books whose ISBN was not looked up yet (after the barcodes, which may find more ISBNs)
                     queue.Enqueue(new LookupIsbnTask(library.Id));
                 }
+                if (library.WriteDetailsToFiles)
+                {
+                    // details that changed while the server was stopped (low priority; nothing to do when every file has them)
+                    queue.Enqueue(new WriteDetailsTask(library.Id));
+                }
             }
 
             await SyncWatchersAsync(stoppingToken);
 
             var lastMaintenance = started;
             var lastLookupRetry = started;
+            var lastDetailsWrite = started;
             using var timer = new PeriodicTimer(Tick, clock);
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
@@ -291,6 +303,18 @@ public sealed class Scheduler(
                 {
                     lastMaintenance = now;
                     queue.Enqueue(new MaintenanceTask());
+                }
+                if (now - lastDetailsWrite >= DetailsWriteCheck)
+                {
+                    lastDetailsWrite = now;
+                    foreach (var library in await libraries.ListAsync(LibraryAccess.All, stoppingToken))
+                    {
+                        if (library.WriteDetailsToFiles)
+                        {
+                            // details changed by edits, catalogues or scans since the last run; the run ends at once when there are none
+                            queue.Enqueue(new WriteDetailsTask(library.Id));
+                        }
+                    }
                 }
                 if (now - lastLookupRetry >= LookupRetryCheck)
                 {

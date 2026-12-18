@@ -14,7 +14,7 @@ public static class ReadListEndpoints
             var search = context.Request.Query["search"].ToString();
             var libraryIds = Http.Values(context, "library_id");
             return TypedResults.Ok((await readLists.ListAsync(user.Access, Http.Paging(context, withSort: false),
-                string.IsNullOrWhiteSpace(search) ? null : search, libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted)).ToDto(list => list.ToDto()));
+                string.IsNullOrWhiteSpace(search) ? null : search, libraryIds.Count > 0 ? libraryIds : null, cancellationToken: context.RequestAborted)).ToDto(list => list.ToDto()));
         });
 
         group.MapGet("/{id}", async (string id, HttpContext context, IReadListRepository readLists) =>
