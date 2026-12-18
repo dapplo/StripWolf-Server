@@ -182,6 +182,7 @@ public static class Composition
         services.AddSingleton<ScanTestService>();
         services.AddSingleton<PageHashService>();
         services.AddSingleton<StripWolf.Server.Application.Panels.PanelService>();
+        services.AddSingleton<StripWolf.Server.Application.Covers.CoverService>();
         services.AddSingleton<OcrService>();
         services.AddSingleton<IsbnLookupService>();
         // tasks planned for a later moment (a lookup when the first catalogue block ends)

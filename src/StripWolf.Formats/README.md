@@ -23,7 +23,8 @@ dependencies, Native AOT and trimming safe. Every parser treats its input as unt
 - `StripWolf.Formats.Sorting`: `NaturalComparer` and `NaturalPathComparer`, the page order (page numbers in read progress
   depend on it, so the app and the server must sort alike).
 - `StripWolf.Formats.Images`: `ImageHeaders` reads the type, width and height of JPEG, PNG, GIF, WebP, BMP and QOI images from
-  their first bytes without decoding them; `PageMediaTypes` maps extensions and file signatures to media types.
+  their first bytes without decoding them; `PageMediaTypes` maps extensions and file signatures to media types; `CoverCrop`
+  is a part of a cover page, and `CoverCrop.Automatic` finds the front cover of a wrap-around scan (back, spine and front side by side).
 - `StripWolf.Formats.Epub`: `EpubReader` tells a picture-book EPUB (each spine document one image) from a text book, lists its
   page images in spine order and reads the package metadata (`EpubReader.ToComicInfo`). No HTML engine, nothing rendered.
 - `StripWolf.Formats.Naming`: names of comics without (or with an incomplete) ComicInfo.xml. `BookNameParser.Parse` reads series,

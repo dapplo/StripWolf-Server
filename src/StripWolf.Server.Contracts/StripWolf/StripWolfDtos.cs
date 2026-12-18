@@ -93,6 +93,12 @@ public static class StripWolfFeatures
     /// ISBN or the same other barcode number (docs/stripwolf-api.md, "Checking for duplicates before an upload")
     /// </summary>
     public const string UploadCheck = "uploadCheck";
+
+    /// <summary>
+    /// Chosen covers (docs/stripwolf-api.md, "Covers"): <c>books/{id}/cover</c> (the cover page and the part of it the cover shows) and
+    /// <c>series/{id}/cover</c> (the book whose cover a series shows); changing them needs an admin
+    /// </summary>
+    public const string Covers = "covers";
 }
 
 /// <summary>

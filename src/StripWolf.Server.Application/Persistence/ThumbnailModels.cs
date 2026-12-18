@@ -66,3 +66,10 @@ public sealed record SidecarRow(string Id, ThumbnailOwner Owner, string OwnerId,
         && SourceModified == (modified.Kind == DateTimeKind.Local ? modified.ToUniversalTime() : modified)
             .ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture);
 }
+
+
+/// <summary>
+/// The cover choice of a book: <see cref="Chosen"/> when a person chose the part of its cover page (<see cref="Crop"/>, null: the whole
+/// page), otherwise the automatic choice applies; <see cref="RightToLeft"/>: its series reads from right to left
+/// </summary>
+public sealed record BookCoverSetting(bool Chosen, StripWolf.Formats.Images.CoverCrop? Crop, bool RightToLeft);

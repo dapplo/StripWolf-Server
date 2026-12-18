@@ -416,6 +416,28 @@ progress::-moz-progress-bar { background: var(--accent); }
    alike. Until the image has loaded, and for a wide cover (a scan of back and front, a landscape album: app.js sets data-shape), the
    cover stays flat. */
 .detail .cover.book-3d { container-type: inline-size; perspective: 1400px; --d: calc(var(--book-depth, .03) * 100cqw); }
+/* The thickness classes of BookCover3D.DepthClass (a class, as the CSP ignores style attributes), in steps of 0.005. */
+.book-depth-20 { --book-depth: .020; }
+.book-depth-25 { --book-depth: .025; }
+.book-depth-30 { --book-depth: .030; }
+.book-depth-35 { --book-depth: .035; }
+.book-depth-40 { --book-depth: .040; }
+.book-depth-45 { --book-depth: .045; }
+.book-depth-50 { --book-depth: .050; }
+.book-depth-55 { --book-depth: .055; }
+.book-depth-60 { --book-depth: .060; }
+.book-depth-65 { --book-depth: .065; }
+.book-depth-70 { --book-depth: .070; }
+.book-depth-75 { --book-depth: .075; }
+.book-depth-80 { --book-depth: .080; }
+.book-depth-85 { --book-depth: .085; }
+.book-depth-90 { --book-depth: .090; }
+.book-depth-95 { --book-depth: .095; }
+.book-depth-100 { --book-depth: .100; }
+.book-depth-105 { --book-depth: .105; }
+.book-depth-110 { --book-depth: .110; }
+.book-depth-115 { --book-depth: .115; }
+.book-depth-120 { --book-depth: .120; }
 .book-3d .cover-art { transition: transform .8s ease; }
 .book-3d .cover-art:has(> img[data-shape="upright"]) {
     transform-style: preserve-3d; transform: rotateY(-26deg); box-shadow: none; background: none;
@@ -1269,3 +1291,37 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .remote-books-head h3 { margin: 0; }
 .remote-book-cover { width: 48px; height: 72px; object-fit: cover; border-radius: 4px; background: var(--bg-hover); display: block; }
 .remote-book-table td { vertical-align: middle; }
+
+/* the cover dialog (CoverDialog.razor) */
+.cover-section { margin-top: 14px; }
+.cover-section h3 { margin: 0 0 8px; font-size: 1rem; }
+.poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.poster-grid.books { max-height: 360px; overflow-y: auto; padding: 2px; }
+.poster { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.poster-pick { display: grid; place-items: center; aspect-ratio: 2 / 3; padding: 0; border: 2px solid var(--border); border-radius: var(--radius); background: var(--bg); overflow: hidden; cursor: pointer; color: inherit; }
+.poster-pick img { width: 100%; height: 100%; object-fit: contain; }
+.poster.selected .poster-pick { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.poster-text { padding: 8px; font-size: .8rem; text-align: center; display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.poster-label { font-size: .78rem; color: var(--text-muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poster.selected .poster-label { color: var(--text); font-weight: 600; }
+.poster-delete { position: absolute; top: 4px; right: 4px; background: var(--bg-raised); }
+.poster.upload { cursor: pointer; aspect-ratio: 2 / 3; border: 2px dashed var(--border); border-radius: var(--radius); display: grid; place-items: center; }
+.poster.upload:hover, .poster.upload:focus-within { border-color: var(--accent); }
+.poster.upload.busy { opacity: .6; cursor: progress; }
+.poster.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.cover-page-row { align-items: center; flex-wrap: wrap; gap: 8px; }
+.page-input { width: 5em; }
+.cover-modes { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 4px; }
+.crop-wrap { display: grid; place-items: center; margin: 8px 0; background: var(--bg); border-radius: var(--radius); padding: 8px; }
+.crop-stage { position: relative; display: inline-block; max-width: 100%; overflow: hidden; touch-action: none; user-select: none; line-height: 0; }
+.crop-stage img { display: block; max-width: 100%; max-height: 55vh; width: auto; height: auto; pointer-events: none; }
+.crop-stage[data-locked="false"] { cursor: crosshair; }
+.crop-frame { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgb(0 0 0 / 55%); cursor: move; box-sizing: border-box; }
+.crop-frame.fixed { cursor: default; border-style: dashed; }
+.crop-handle { position: absolute; width: 18px; height: 18px; background: var(--accent); border: 2px solid var(--bg-raised); border-radius: 50%; }
+.crop-handle.nw { left: -10px; top: -10px; cursor: nwse-resize; }
+.crop-handle.ne { right: -10px; top: -10px; cursor: nesw-resize; }
+.crop-handle.sw { left: -10px; bottom: -10px; cursor: nesw-resize; }
+.crop-handle.se { right: -10px; bottom: -10px; cursor: nwse-resize; }
+.btn-row.end { justify-content: flex-end; }
+.cover-section .hint { font-size: .85rem; color: var(--text-muted); margin: 4px 0; }

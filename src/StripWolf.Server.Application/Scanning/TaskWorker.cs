@@ -169,6 +169,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case WriteDetailsTask writeDetails:
                 await services.GetRequiredService<FileDetails.FileDetailsService>().RunAsync(writeDetails, cancellationToken);
                 break;
+            case CropWideCoversTask cropCovers:
+                await services.GetRequiredService<Covers.CoverService>().CropWideCoversAsync(cropCovers.LibraryId, cancellationToken);
+                break;
             case LookupIsbnTask lookup:
                 await services.GetRequiredService<IsbnLookup.IsbnLookupService>().RunAsync(lookup.LibraryId, cancellationToken);
                 break;
@@ -263,6 +266,8 @@ public sealed class Scheduler(
                     // page checksums and hashes a stop interrupted (the lowest priority; nothing to do when all are done)
                     queue.Enqueue(new HashPagesTask(library.Id));
                 }
+                // covers of wrap-around scans made before they were cropped to their front cover (low priority; nothing to do when all are)
+                queue.Enqueue(new CropWideCoversTask(library.Id));
                 // the ACBF panels of books analyzed before panels were kept (the lowest priority; nothing to do when all are read)
                 queue.Enqueue(new ReadPanelsTask(library.Id));
                 if (library.ImportOcrIsbn)

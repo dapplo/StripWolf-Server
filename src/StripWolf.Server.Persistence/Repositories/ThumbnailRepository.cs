@@ -1,5 +1,6 @@
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
+using StripWolf.Formats.Images;
 using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Persistence.Repositories;
@@ -38,6 +39,11 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
                 var unselect = session.Command("UPDATE thumbnail SET selected = 0 WHERE owner_kind = $k AND owner_id = $o");
                 unselect.P("$k", kind).P("$o", ownerId);
                 unselect.ExecuteNonQuery();
+                if (select)
+                {
+                    // a poster chosen for a series replaces the book a person chose for its cover
+                    ForgetSeriesCoverBook(session, owner, ownerId);
+                }
             }
             var id = Tsid.New();
             var now = session.Now();
@@ -103,13 +109,15 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
                 }
             }
             var selected = wasSelected;
-            if (!selected && selectIfNoneOrGenerated)
+            // a series whose cover is a book a person chose keeps it: its artwork files are only offered
+            var bookChosen = owner == ThumbnailOwner.Series && HasSeriesCoverBook(session, ownerId);
+            if (!selected && selectIfNoneOrGenerated && !bookChosen)
             {
                 var current = session.Command("SELECT type FROM thumbnail WHERE owner_kind = $k AND owner_id = $o AND selected = 1 LIMIT 1");
                 current.P("$k", kind).P("$o", ownerId);
                 selected = current.ScalarString() is null or ThumbnailType.Generated;
             }
-            if (!selected)
+            if (!selected && !bookChosen)
             {
                 var any = session.Command("SELECT COUNT(*) FROM thumbnail WHERE owner_kind = $k AND owner_id = $o AND selected = 1");
                 any.P("$k", kind).P("$o", ownerId);
@@ -254,6 +262,7 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
             var command = session.Command("UPDATE thumbnail SET selected = (id = $id), last_modified_date = $now WHERE owner_kind = $k AND owner_id = $o");
             command.P("$id", thumbnailId).P("$now", session.Now()).P("$k", Kind(owner)).P("$o", ownerId);
             command.ExecuteNonQuery();
+            ForgetSeriesCoverBook(session, owner, ownerId);
             LogOwner(session, owner, ownerId);
             return true;
         }, cancellationToken);
@@ -295,6 +304,185 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
             LogOwner(session, owner, ownerId);
             return file;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The cover choice of a book: the crop a person chose (<see cref="BookCoverSetting.Chosen"/>; a null crop is the whole page) and
+    /// whether its series reads from right to left (for the automatic crop). Null when the book does not exist.
+    /// </summary>
+    public Task<BookCoverSetting?> GetBookCoverSettingAsync(string bookId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT bc.book_id IS NOT NULL, bc.crop_left, bc.crop_top, bc.crop_width, bc.crop_height, sm.reading_direction
+                FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id
+                LEFT JOIN book_cover bc ON bc.book_id = b.id
+                WHERE b.id = $b
+                """);
+            command.P("$b", bookId);
+            using var reader = command.ExecuteReader();
+            if (!reader.Read())
+            {
+                return null;
+            }
+            CoverCrop? crop = reader.IsDBNull(1) || reader.IsDBNull(2) || reader.IsDBNull(3) || reader.IsDBNull(4)
+                ? null
+                : new CoverCrop(reader.GetDouble(1), reader.GetDouble(2), reader.GetDouble(3), reader.GetDouble(4));
+            return new BookCoverSetting(reader.Bool(0), crop is { IsValid: true } ? crop : null,
+                string.Equals(reader.StrOrNull(5), "RIGHT_TO_LEFT", StringComparison.Ordinal));
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Stores the crop a person chose for a book's cover (<paramref name="crop"/> null: the whole page), or with
+    /// <paramref name="chosen"/> false goes back to the automatic choice. False when the book does not exist.
+    /// </summary>
+    public Task<bool> SetBookCoverSettingAsync(string bookId, bool chosen, CoverCrop? crop, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var exists = session.Command("SELECT 1 FROM book WHERE id = $b");
+            exists.P("$b", bookId);
+            if (exists.ExecuteScalar() is null)
+            {
+                return false;
+            }
+            if (!chosen)
+            {
+                var delete = session.Command("DELETE FROM book_cover WHERE book_id = $b");
+                delete.P("$b", bookId);
+                delete.ExecuteNonQuery();
+                return true;
+            }
+            var put = session.Command("""
+                INSERT INTO book_cover (book_id, crop_left, crop_top, crop_width, crop_height, chosen_date) VALUES ($b, $l, $t, $w, $h, $now)
+                ON CONFLICT (book_id) DO UPDATE SET crop_left = excluded.crop_left, crop_top = excluded.crop_top, crop_width = excluded.crop_width,
+                    crop_height = excluded.crop_height, chosen_date = excluded.chosen_date
+                """);
+            put.P("$b", bookId).P("$l", crop?.Left).P("$t", crop?.Top).P("$w", crop?.Width).P("$h", crop?.Height).P("$now", session.Now());
+            put.ExecuteNonQuery();
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Books of a library (ids after <paramref name="afterBookId"/>, in id order, at most <paramref name="limit"/>) whose cover may still
+    /// show a whole wrap-around scan: no crop chosen, the cover page (the first FrontCover, else page 1) at least
+    /// <see cref="CoverCrop.WideRatio"/> times wider than high and the generated cover wider than high too
+    /// </summary>
+    public Task<List<string>> ListWideCoversAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT b.id FROM book b
+                CROSS JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = b.id AND t.type = 'GENERATED'
+                CROSS JOIN media_page p ON p.book_id = b.id AND p.number = COALESCE(
+                    (SELECT MIN(fp.number) FROM media_page fp WHERE fp.book_id = b.id AND fp.page_type IS NOT NULL
+                        AND instr(' ' || fp.page_type || ' ', ' FrontCover ') > 0), 1)
+                WHERE b.library_id = $l AND b.id > $after AND b.deleted_date IS NULL
+                  AND t.width > t.height AND p.width >= p.height * $ratio
+                  AND NOT EXISTS (SELECT 1 FROM book_cover bc WHERE bc.book_id = b.id)
+                ORDER BY b.id LIMIT $limit
+                """);
+            command.P("$l", libraryId).P("$after", afterBookId ?? "").P("$ratio", CoverCrop.WideRatio).P("$limit", limit);
+            var list = new List<string>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(reader.GetString(0));
+            }
+            return list;
+        }, cancellationToken);
+    }
+
+    /// <summary>The book a person chose for a series' cover (null: none)</summary>
+    public Task<string?> GetSeriesCoverBookAsync(string seriesId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("SELECT book_id FROM series_cover_book WHERE series_id = $s");
+            command.P("$s", seriesId);
+            return command.ScalarString();
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Makes the cover of <paramref name="bookId"/> the series' cover (its own posters and artwork files are unselected, they stay
+    /// offered), or with null goes back to the automatic choice: uploaded posters are unselected (they stay offered), the series' first
+    /// artwork file (cover.jpg) shows if it has one, else the book the library's rule picks.
+    /// False when the series does not exist or the book is not one of its live books.
+    /// </summary>
+    public Task<bool> SetSeriesCoverBookAsync(string seriesId, string? bookId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var series = session.Command("SELECT 1 FROM series WHERE id = $s");
+            series.P("$s", seriesId);
+            if (series.ExecuteScalar() is null)
+            {
+                return false;
+            }
+            if (bookId is null)
+            {
+                var delete = session.Command("DELETE FROM series_cover_book WHERE series_id = $s");
+                delete.P("$s", seriesId);
+                delete.ExecuteNonQuery();
+                // an uploaded poster is put aside too (it stays offered): the automatic choice again
+                var uploads = session.Command("UPDATE thumbnail SET selected = 0 WHERE owner_kind = 'series' AND owner_id = $s AND type = 'USER_UPLOADED'");
+                uploads.P("$s", seriesId);
+                uploads.ExecuteNonQuery();
+                var anySelected = session.Command("SELECT 1 FROM thumbnail WHERE owner_kind = 'series' AND owner_id = $s AND selected = 1");
+                anySelected.P("$s", seriesId);
+                if (anySelected.ExecuteScalar() is null)
+                {
+                    // the artwork file (cover.jpg) the choice had put aside comes back, as after a scan
+                    var artwork = session.Command("""
+                        UPDATE thumbnail SET selected = 1 WHERE id = (SELECT id FROM thumbnail WHERE owner_kind = 'series' AND owner_id = $s
+                            AND type = 'SIDECAR' ORDER BY source_path LIMIT 1)
+                        """);
+                    artwork.P("$s", seriesId);
+                    artwork.ExecuteNonQuery();
+                }
+                LogOwner(session, ThumbnailOwner.Series, seriesId);
+                return true;
+            }
+            var book = session.Command("SELECT 1 FROM book WHERE id = $b AND series_id = $s AND deleted_date IS NULL AND ignored_reason IS NULL");
+            book.P("$b", bookId).P("$s", seriesId);
+            if (book.ExecuteScalar() is null)
+            {
+                return false;
+            }
+            var unselect = session.Command("UPDATE thumbnail SET selected = 0 WHERE owner_kind = 'series' AND owner_id = $s");
+            unselect.P("$s", seriesId);
+            unselect.ExecuteNonQuery();
+            var put = session.Command("""
+                INSERT INTO series_cover_book (series_id, book_id, chosen_date) VALUES ($s, $b, $now)
+                ON CONFLICT (series_id) DO UPDATE SET book_id = excluded.book_id, chosen_date = excluded.chosen_date
+                """);
+            put.P("$s", seriesId).P("$b", bookId).P("$now", session.Now());
+            put.ExecuteNonQuery();
+            LogOwner(session, ThumbnailOwner.Series, seriesId);
+            return true;
+        }, cancellationToken);
+    }
+
+    private static bool HasSeriesCoverBook(DbSession session, string seriesId)
+    {
+        var command = session.Command("SELECT 1 FROM series_cover_book WHERE series_id = $s");
+        command.P("$s", seriesId);
+        return command.ExecuteScalar() is not null;
+    }
+
+    private static void ForgetSeriesCoverBook(DbSession session, ThumbnailOwner owner, string ownerId)
+    {
+        if (owner == ThumbnailOwner.Series)
+        {
+            var delete = session.Command("DELETE FROM series_cover_book WHERE series_id = $s");
+            delete.P("$s", ownerId);
+            delete.ExecuteNonQuery();
+        }
     }
 
     private static Dictionary<string, ThumbnailRecord> Covers(DbSession session, ThumbnailOwner owner, IReadOnlyCollection<string> ids, string userId, LibraryAccess access)

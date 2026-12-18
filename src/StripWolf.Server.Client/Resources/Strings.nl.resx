@@ -2176,4 +2176,35 @@
   <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Mislukt</value></data>
   <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formaten, bestandsgroottes, pagina's en paginabeelden van deze bibliotheek in detail</value></data>
   <data name="ShowCoverFullSize" xml:space="preserve"><value>Omslag op volle grootte tonen</value></data>
+  <data name="ChangeCover" xml:space="preserve"><value>Omslag wijzigen</value></data>
+  <data name="CoverShown" xml:space="preserve"><value>Getoond omslag</value></data>
+  <data name="CoverByLibrary_1" xml:space="preserve"><value>Automatisch: een omslagafbeelding naast de bestanden (cover.jpg), anders zoals ingesteld in bibliotheek ‘{0}’</value></data>
+  <data name="CoverByLibraryLabel" xml:space="preserve"><value>Automatisch</value></data>
+  <data name="PosterType_GENERATED" xml:space="preserve"><value>Van een pagina</value></data>
+  <data name="PosterType_SIDECAR" xml:space="preserve"><value>Afbeelding naast de bestanden</value></data>
+  <data name="PosterType_USER_UPLOADED" xml:space="preserve"><value>Geüpload</value></data>
+  <data name="DeletePoster" xml:space="preserve"><value>Deze geüploade afbeelding verwijderen</value></data>
+  <data name="PosterDeleted" xml:space="preserve"><value>Afbeelding verwijderd</value></data>
+  <data name="UploadCoverImage" xml:space="preserve"><value>Afbeelding uploaden</value></data>
+  <data name="UploadCoverImageHint" xml:space="preserve"><value>JPEG, PNG, WebP of GIF; het wordt meteen als omslag getoond, je bestanden blijven zoals ze zijn</value></data>
+  <data name="CoverUploaded" xml:space="preserve"><value>Afbeelding geüpload en als omslag getoond</value></data>
+  <data name="CoverUploadFailed_1" xml:space="preserve"><value>De afbeelding is niet geüpload: {0}</value></data>
+  <data name="UseBookCover" xml:space="preserve"><value>Omslag van een album gebruiken</value></data>
+  <data name="CoverFromPage" xml:space="preserve"><value>Omslag maken van een pagina</value></data>
+  <data name="CoverPageLabel" xml:space="preserve"><value>Pagina</value></data>
+  <data name="CoverOfPages_1" xml:space="preserve"><value>van {0}</value></data>
+  <data name="CurrentCoverPage" xml:space="preserve"><value>Het omslag wordt nu van deze pagina gemaakt</value></data>
+  <data name="CoverPart" xml:space="preserve"><value>Welk deel van de pagina</value></data>
+  <data name="CoverModeAutomatic" xml:space="preserve"><value>Automatisch</value></data>
+  <data name="CoverModeWholePage" xml:space="preserve"><value>Hele pagina</value></data>
+  <data name="CoverModeCrop" xml:space="preserve"><value>Deel van de pagina</value></data>
+  <data name="CoverAutomaticFront" xml:space="preserve"><value>Deze pagina lijkt een scan van het hele omslag (achterkant, rug en voorkant naast elkaar): het omslag toont de voorkant in het kader.</value></data>
+  <data name="CoverAutomaticWhole" xml:space="preserve"><value>Het omslag toont de hele pagina. Een scan van het hele omslag (achterkant, rug en voorkant naast elkaar) zou alleen de voorkant tonen.</value></data>
+  <data name="CoverWholePageHint" xml:space="preserve"><value>Het omslag toont de hele pagina, ook bij een scan van het hele omslag.</value></data>
+  <data name="CropHint" xml:space="preserve"><value>Sleep het kader om het te verplaatsen, een hoek om de grootte te wijzigen, of teken een nieuw kader op de pagina. Bij het lezen blijft de hele pagina zichtbaar.</value></data>
+  <data name="CropRightHalf" xml:space="preserve"><value>Rechterhelft</value></data>
+  <data name="CropLeftHalf" xml:space="preserve"><value>Linkerhelft</value></data>
+  <data name="CropFrontCover" xml:space="preserve"><value>Voorkant zonder rug</value></data>
+  <data name="SaveCover" xml:space="preserve"><value>Deze pagina gebruiken</value></data>
+  <data name="CoverSaved" xml:space="preserve"><value>Omslag gewijzigd</value></data>
 </root>

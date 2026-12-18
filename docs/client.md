@@ -163,6 +163,12 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   reason and the proposed place. "Place" accepts the proposal, "Choose…" searches the library's series or names a new one with
   number and title, "Check again" reads the file once more, "Set aside" moves it to `.rejected`, and "Undo" (placed files,
   with a confirmation) puts the original back. It refreshes every 5 s.
+- "Change cover" (admins, book and series page; `Components/CoverDialog.razor`, API in `docs/stripwolf-api.md` "Covers"): the
+  posters to pick from (made from a page, an image next to the files, uploads; uploads can be deleted), "Upload an image"
+  (multipart through `uploadFormFile` in app.js); for a series "Automatic" and every book's cover; for a book a page picker with
+  "Automatic", "Whole page" and "Part of the page", where the frame (`cropFrame` in app.js: drag to move, corners to resize, draw a
+  new one) shows the part, with "Right half", "Left half" and "Front cover without the spine" (the server's automatic choice). The
+  automatic frame of each page comes from `GET books/{id}/cover?page=n`.
 - Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
   is about 2:3). Cards keep a tile of a fixed 2:3 shape, so grids line up and don't jump while images load, but the cover inside
   it (`.cover-art`) has the image's own shape and sits on the tile's bottom edge (next to the title): a Franco-Belgian album

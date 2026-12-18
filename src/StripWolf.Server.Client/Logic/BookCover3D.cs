@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace StripWolf.Server.Client.Logic;
 
 /// <summary>
@@ -21,6 +19,13 @@ public static class BookCover3D
     /// <summary>The book's thickness as a fraction of the cover's width</summary>
     public static double Depth(int pages) => Math.Clamp(0.0125 + (pages > 0 ? pages : UnknownPages) * 0.00027, MinDepth, MaxDepth);
 
-    /// <summary>The style that hands the thickness to the CSS (<c>--book-depth</c>, used in <c>.book-3d</c>)</summary>
-    public static string DepthStyle(int pages) => "--book-depth: " + Depth(pages).ToString("0.####", CultureInfo.InvariantCulture);
+    /// <summary>The thickness steps the CSS knows, in thousandths of the width (<c>.book-depth-20</c> to <c>.book-depth-120</c>)</summary>
+    public const int Step = 5;
+
+    /// <summary>
+    /// The class that hands the thickness to the CSS: <c>book-depth-N</c> sets <c>--book-depth</c> to N thousandths (app.css,
+    /// used in <c>.book-3d</c> and <c>.viewer-book</c>). A class and not a style attribute, because the Content Security Policy
+    /// (<c>style-src 'self'</c>) makes the browser ignore style attributes. Rounded to <see cref="Step"/>, which nobody sees.
+    /// </summary>
+    public static string DepthClass(int pages) => "book-depth-" + (int)(Math.Round(Depth(pages) * 1000 / Step, MidpointRounding.AwayFromZero) * Step);
 }
