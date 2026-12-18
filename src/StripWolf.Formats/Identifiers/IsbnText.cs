@@ -4,15 +4,22 @@ using System.Text.RegularExpressions;
 namespace StripWolf.Formats.Identifiers;
 
 /// <summary>An ISBN found in the text of a page: as ISBN-13 digits, the line it was read from, and whether "ISBN" stood before it</summary>
-public sealed record IsbnInText(string Isbn, string Line, bool Labelled);
+public sealed record IsbnInText(string Isbn, string Line, bool Labelled)
+{
+    /// <summary>Its label, or the words in front of it, name a digital edition ("ISBN (PDF):", "E-Book-ISBN", "eISBN", "PDF 978-…")</summary>
+    public bool Digital { get; init; }
+}
 
 /// <summary>
 /// Finds ISBNs in recognized text (docs/ocr.md, "Finding the ISBN"): a run of digits, hyphens, spaces and dots of the length of an
 /// ISBN-10 or ISBN-13, read with the usual OCR confusions inside the run (O and o as 0, I, l and | as 1, S as 5, B as 8, Z as 2),
-/// that is a valid ISBN by its check digit. A labelled ISBN ("ISBN", "ISBN-13", "ISBN 978-...") wins over a bare number; of several
-/// different labelled ISBNs the first is taken (the imprint of the book itself comes before the ones of other editions), several
-/// different bare numbers are not taken at all, and a bare ISBN-10 is not taken (too many other numbers have a fitting check digit),
-/// except on a back cover when it is printed with hyphens, as under a barcode ("90-6969-345-3"). Thread-safe.
+/// that is a valid ISBN by its check digit. The number is what counts: a valid ISBN-13 (978/979 and its check digit) is taken with
+/// or without a label. The label ("ISBN", "ISBN-13", "ISBN (PDF):", "ISBN der Printausgabe:") and the words in front of the number
+/// only choose between several different ones: a printed edition's before a digital one's ("PDF", "E-Book", "eISBN"; a digital
+/// album names its print edition too, which the catalogues describe best and other copies of the album carry), then a labelled one
+/// before a bare one, then the first (the imprint of the book itself comes before the ones of other editions). A bare ISBN-10 is not
+/// taken (one in eleven of all ten-digit numbers, a phone number, has a fitting check digit), except on a back cover when it is
+/// printed with hyphens, as under a barcode ("90-6969-345-3"). Thread-safe.
 /// </summary>
 public static partial class IsbnText
 {
@@ -20,22 +27,26 @@ public static partial class IsbnText
     [GeneratedRegex(@"(?<![0-9A-Za-z])[0-9OoIlSBZ|][0-9OoIlSBZ|\-‐‑–—. ]{8,20}[0-9OoIlSBZ|Xx](?![0-9A-Za-z])", RegexOptions.CultureInvariant)]
     private static partial Regex CandidatePattern();
 
-    /// <summary>The label before a number: "ISBN", "ISBN-13", "ISBN 10", "I5BN" (read with confusions), and a colon</summary>
-    [GeneratedRegex(@"[I1l|][S5]BN(?:[\s\-]*1[03])?[\s:.]*$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    /// <summary>
+    /// The label before a number: "ISBN", "ISBN-13", "ISBN 10", "I5BN" (read with confusions), the edition in brackets ("ISBN (PDF)",
+    /// "ISBN (Hardcover)") or in up to three words before a colon ("ISBN der Printausgabe:", "ISBN E-Book:"), and a colon
+    /// </summary>
+    [GeneratedRegex(@"[I1l|][S5]BN(?:[\s\-]*1[03])?(?:\s*\([^()]{1,24}\)|\s+[\p{L}\-]+(?:\s+[\p{L}\-]+){0,2}(?=\s*:))?[\s:.]*$",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex LabelPattern();
 
-    /// <summary>The ISBN of the lines, or null when there is none (or only different unlabelled ones)</summary>
+    /// <summary>A digital edition named in a label: "PDF", "E-Book", "eBook", "EPUB", "eISBN", "digital", "Kindle", "numérique", "online"</summary>
+    [GeneratedRegex(@"(?<![\p{L}])(?:PDF|E-?Books?|EPUB|e-?ISBN|digital\p{L}*|Digitalausgabe|Kindle|num[ée]rique|online|elektronisch\p{L}*)(?![\p{L}])",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex DigitalPattern();
+
+    /// <summary>The ISBN of the lines, or null when there is none</summary>
     /// <param name="lines">the recognized lines, in reading order</param>
     /// <param name="backCover">true: the lines are a back cover's, where a bare ISBN-10 with hyphens is taken too</param>
     public static IsbnInText? Find(IEnumerable<string> lines, bool backCover = false)
     {
-        var all = FindAll(lines, backCover);
-        var labelled = all.FirstOrDefault(found => found.Labelled);
-        if (labelled is not null)
-        {
-            return labelled;
-        }
-        return all.Select(found => found.Isbn).Distinct(StringComparer.Ordinal).Count() == 1 ? all[0] : null;
+        // OrderBy is stable: of equals, the first in reading order
+        return FindAll(lines, backCover).OrderBy(found => found.Digital).ThenBy(found => !found.Labelled).FirstOrDefault();
     }
 
     /// <summary>Every valid ISBN in the lines, in reading order (<paramref name="backCover"/>: as in <see cref="Find"/>)</summary>
@@ -51,7 +62,10 @@ public static partial class IsbnText
             }
             // the label may be a box of its own left of the number ("ISBN" and the number found as two pieces of one line)
             var labelBefore = previous is not null && LabelPattern().IsMatch(previous);
+            var labelLine = labelBefore ? previous : null;
             previous = line;
+            // where the label of the next number starts: the line's start, then the end of the number before
+            var labelStart = 0;
             foreach (Match match in CandidatePattern().Matches(line))
             {
                 // the run may start with a number of its own ("ISBN-10 3-16-...", "2019 978-..."): then from the next group on
@@ -72,18 +86,27 @@ public static partial class IsbnText
                     continue;
                 }
                 var before = line[..(match.Index + offset)];
-                var labelled = LabelPattern().IsMatch(before) || (labelBefore && string.IsNullOrWhiteSpace(before));
+                var ownLabel = LabelPattern().Match(before);
+                var labelled = ownLabel.Success || (labelBefore && string.IsNullOrWhiteSpace(before));
+                // the label and a word or two in front of it ("E-Book-ISBN", "Digitalausgabe ISBN"), else the words just in front of
+                // the number ("PDF: 978-…"), never the number before
+                var label = ownLabel.Success ? before[Math.Max(labelStart, ownLabel.Index - LabelPrefix)..]
+                    : labelled ? labelLine! : before[Math.Max(labelStart, before.Length - LabelPrefix)..];
+                labelStart = match.Index + match.Length;
                 if (tenDigits && !labelled && !(backCover && match.Value[offset..].IndexOfAny(Hyphens) > 0))
                 {
                     // ten digits with a fitting check digit are one in eleven of all numbers (a phone number): only after "ISBN",
                     // or with hyphens on a back cover, where the ISBN-10 is printed under the barcode
                     continue;
                 }
-                found.Add(new IsbnInText(isbn, line.Trim(), labelled));
+                found.Add(new IsbnInText(isbn, line.Trim(), labelled) { Digital = DigitalPattern().IsMatch(label) });
             }
         }
         return found;
     }
+
+    /// <summary>How many characters in front of "ISBN" may name the edition</summary>
+    private const int LabelPrefix = 16;
 
     private static readonly char[] Hyphens = ['-', '‐', '‑', '–', '—'];
 

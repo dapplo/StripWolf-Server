@@ -259,18 +259,17 @@ public class OcrServerTests
         Assert.Equal(1, order["times"]!.AsArray().Single(time => time!["result"]!.GetValue<string>() == "NO_TEXT_PAGE")!["upcs"]!.GetValue<int>());
         Assert.Equal(["0759606042029"], await ocr.KnownUpcsAsync(libraryId, Ct));
 
-        // a book searched by the version that looked for ISBNs only gets only its covers read again, its text pages' result stays
+        // a book an older version searched without an ISBN is searched again, covers included
         var database = server.Services.GetRequiredService<Database>();
         await database.WriteAsync(session => session.Command(
-            $"UPDATE book_ocr SET reader_version = {ImprintPages.IsbnOnlyVersion}, result = 'NONE', pages = 2, seconds = 5, code = NULL, code_page = NULL WHERE book_id = '{bookId}'")
+            $"UPDATE book_ocr SET reader_version = {ImprintPages.Version - 1}, result = 'NONE', pages = 2, seconds = 5, code = NULL, code_page = NULL WHERE book_id = '{bookId}'")
             .ExecuteNonQuery(), Ct);
         await database.WriteAsync(session => session.Command("DELETE FROM book_gtin WHERE source = 'OCR'").ExecuteNonQuery(), Ct);
         var before = recognition.FrontCovers;
         server.Services.GetRequiredService<TaskQueue>().Enqueue(new ReadIsbnTextTask(libraryId));
         await server.WaitForIdleAsync();
         state = await ocr.GetAsync(bookId, Ct);
-        Assert.Equal((OcrResults.None, 2, "0759606042029 00111", ImprintPages.Version), (state!.Result, state.Pages, state.Code, state.ReaderVersion));
-        Assert.True(state.Seconds >= 5);
+        Assert.Equal(("0759606042029 00111", ImprintPages.Version), (state!.Code, state.ReaderVersion));
         Assert.Equal(before + 1, recognition.FrontCovers);
 
         // the file changes and has no UPC any more: the OCR's GTIN goes
