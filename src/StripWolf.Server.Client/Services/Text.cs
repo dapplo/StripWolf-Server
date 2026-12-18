@@ -465,6 +465,9 @@ public static class Text
     public static string FileLocations => L("FileLocations");
     public static string ShowFileLocations => L("ShowFileLocations");
     public static string ShowFileLocationsHint => L("ShowFileLocationsHint");
+    public static string Covers => L("Covers");
+    public static string ShowBookCover3D => L("ShowBookCover3D");
+    public static string ShowBookCover3DHint => L("ShowBookCover3DHint");
     public static string Folder => L("Folder");
     public static string UiLanguageBrowser => L("UiLanguageBrowser");
     public static string ChangePassword => L("ChangePassword");

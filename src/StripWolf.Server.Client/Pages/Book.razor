@@ -31,7 +31,7 @@ else
         </ImageViewer>
     }
     <div class="detail">
-        <div class="cover"><div class="cover-art">
+        <div class="@(_bookCover3D ? "cover book-3d" : "cover")" style="@(_bookCover3D ? BookCover3D.DepthStyle(pages) : null)"><div class="cover-art">
             <CoverImg Src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ThumbnailId is not null)
             {
@@ -372,6 +372,7 @@ else
     }
 
     private bool _showLocations;
+    private bool _bookCover3D;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -383,6 +384,7 @@ else
         _loadedKey = key;
         _coverPreview = null;
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
+        _bookCover3D = await Prefs.ShowBookCover3DAsync(Session.User);
         _book = null;
         _notFound = false;
         RestartToken();

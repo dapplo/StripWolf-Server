@@ -30,8 +30,9 @@ Tests live in `tests/StripWolf.Server.Tests/Client/`.
   goes to `returnUrl` only when it is a plain relative path of the app (`Logic/ReturnPath.cs`: no scheme, host, leading slash,
   whitespace or control character), so a sign-in link cannot send the user to another site.
 - Sign-out is `POST /api/stripwolf/v1/logout`.
-- `localStorage` only holds the theme, reader preferences and whether file locations are shown (`sw.theme`, `sw.reader.defaults`,
-  `sw.reader.series.{id}`, `sw.fileLocations.{userId}`).
+- `localStorage` only holds the theme, reader preferences, whether file locations are shown and whether the book page shows its
+  cover as a 3D book (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`, `sw.fileLocations.{userId}`,
+  `sw.bookCover3d.{userId}`).
 
 ## Plain HTTP on a host name
 
@@ -172,6 +173,10 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   local poster is shown as stored (`.../thumbnails/{thumbnailId}`); a generated cover is shown as the full page it was made from
   (the first `FrontCover` page, else page 1, from `GET books/{id}/pages`, with the reader's page URL) for users with
   `PAGE_STREAMING`; otherwise, or when a request fails, the cover thumbnail itself.
+- The book page shows an upright cover as a 3D book (Account, "Covers", on by default, saved per user in this browser): turned a
+  little away, with a page block on the right as thick as the page count asks (`Logic/BookCover3D.cs`) and a back cover, and
+  turned to face the reader under the mouse; pure CSS (`.book-3d`). A wide cover (a scan of back and front, a landscape album)
+  stays flat: `app.js` sets `data-shape` from the loaded image's own size.
 - A book card shows the book's number before its title ("12 De mysterieuze mijn") unless the title already starts with it
   (`Logic/BookNumber.cs`).
 - Scrolling: going back to a series page (browser back, or the book page's back arrow) puts the window where it was (`app.js`
