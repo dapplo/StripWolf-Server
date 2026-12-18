@@ -22,8 +22,16 @@ public static class ContentSamplesView
     /// <summary>True when pictures cover the page: the page would be a comic page without its text</summary>
     public static bool FullPicture(ContentSampleDto sample) => sample.Pictures >= FullPicturePercent || sample.Fitted;
 
-    /// <summary>A comic page needs no more than this; text on a full-page picture is often the lettering of a digital comic</summary>
-    public static bool TextOnPicture(ContentSampleDto sample) => FullPicture(sample) && sample.Letters > ComicPageLetters;
+    /// <summary>A page covered by pictures with at most this many lines across 40 % of its width counts as lettered (a comic page)</summary>
+    public const int MaxLetteringWideLines = 2;
+
+    /// <summary>Running text over a full-page picture: what keeps a covered page from being a comic page</summary>
+    public static bool RunningTextOnPicture(ContentSampleDto sample) =>
+        FullPicture(sample) && sample.Letters > ComicPageLetters && sample.WideLines > MaxLetteringWideLines;
+
+    /// <summary>Text in short lines over a full-page picture: the lettering of a digital comic (a comic page)</summary>
+    public static bool Lettering(ContentSampleDto sample) =>
+        FullPicture(sample) && sample.Letters > ComicPageLetters && sample.WideLines <= MaxLetteringWideLines;
 
     /// <summary>Comic, text and unclear pages among the samples</summary>
     public static (int Comic, int Text, int Unclear) Count(IReadOnlyList<ContentSampleDto> samples)
@@ -41,10 +49,8 @@ public static class ContentSamplesView
 
     /// <summary>What a sampled page looked like, in words: the pictures' share and the text that kept it from being a comic page</summary>
     public static string Describe(ContentSampleDto sample) =>
-        TextOnPicture(sample) ? Services.Text.SampleTextOnPicture(sample.Letters)
+        RunningTextOnPicture(sample) ? Services.Text.SampleRunningText(sample.WideLines, sample.Letters)
+        : Lettering(sample) ? Services.Text.SampleLettering(sample.Letters)
         : FullPicture(sample) ? Services.Text.SamplePictures(sample.Pictures)
         : Services.Text.SampleSmallPictures(sample.Pictures, sample.Letters);
-
-    /// <summary>True when the lettering hint fits: a sampled page that is text on a full-page picture</summary>
-    public static bool LetteringLikely(IReadOnlyList<ContentSampleDto> samples) => samples.Any(TextOnPicture);
 }

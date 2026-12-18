@@ -88,24 +88,51 @@ public class PdfServiceTests
     }
 
     [Fact]
+    public async Task A_digital_comic_lettered_as_text_over_its_pictures_is_a_comic()
+    {
+        // Robin's shop-bought comics (Humble Bundle, Fanatical): the cover title and the speech balloons are real text over the
+        // full-page art, up to a thousand characters a page in short lines; they were "needs a look"
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var pages = Enumerable.Range(0, 5).Select(i => (CoreTestFiles.Jpeg(800, 1200, new Rgba32((byte)(40 * i), 90, 200)), 800, 1200)).ToList();
+
+        var info = await pdf.InspectAsync(Write(temp, "lettered.pdf", TestPdf.Scans(pages, ocrLayer: false, lettering: [4, 0, 20, 30, 12])), cancellationToken: Token);
+
+        Assert.Equal(BookContentKind.Comic, info.ContentKind);
+        Assert.All(info.Samples!, sample => Assert.Equal(("COMIC", 100, 0), (sample.Kind, sample.Pictures, sample.WideLines)));
+        Assert.True(info.Samples![3].Letters >= 400);
+    }
+
+    [Fact]
     public async Task The_sampled_pages_say_why_a_pdf_needs_a_look()
     {
-        // Robin's shop-bought comics: speech balloons lettered as text over full-page art, a cover with its title as text. The
-        // ignored files list shows these samples so an admin sees why a file was not classified
+        // running text over full-page pictures (an afterword printed on a background picture) is not lettering: such pages
+        // are text, and the ignored files list shows these samples so an admin sees why the file was not classified
         using var temp = new TempFolder();
         using var pdf = new PdfService(new PdfOptions(), new ImageService());
         var pages = Enumerable.Range(0, 5).Select(i => (CoreTestFiles.Jpeg(400, 600, new Rgba32((byte)(40 * i), 90, 200)), 400, 600)).ToList();
 
-        var info = await pdf.InspectAsync(Write(temp, "lettered.pdf", TestPdf.Scans(pages, ocrLayer: false, lettering: [1, 0, 0, 4, 0])), cancellationToken: Token);
+        var info = await pdf.InspectAsync(Write(temp, "afterword.pdf", TestPdf.Scans(pages, ocrLayer: false, runningText: [3, 0, 0, 4, 0])), cancellationToken: Token);
 
         Assert.Equal(BookContentKind.Unknown, info.ContentKind);
         Assert.NotNull(info.Samples);
         Assert.Equal([1, 2, 3, 4, 5], info.Samples.Select(sample => sample.Page));
-        Assert.Equal(["UNKNOWN", "COMIC", "COMIC", "TEXT", "COMIC"], info.Samples.Select(sample => sample.Kind));
+        Assert.Equal(["TEXT", "COMIC", "COMIC", "TEXT", "COMIC"], info.Samples.Select(sample => sample.Kind));
         Assert.All(info.Samples, sample => Assert.Equal(100, sample.Pictures));
-        Assert.All(info.Samples.Where(sample => sample.Kind == "COMIC"), sample => Assert.Equal(0, sample.Letters));
-        Assert.InRange(info.Samples[0].Letters, 41, 199);
-        Assert.True(info.Samples[3].Letters >= 200);
+        Assert.Equal((3, 4), (info.Samples[0].WideLines, info.Samples[3].WideLines));
+    }
+
+    [Fact]
+    public async Task One_or_two_wide_captions_over_a_picture_are_still_lettering()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var pages = Enumerable.Range(0, 2).Select(_ => (CoreTestFiles.Jpeg(400, 600, new Rgba32(90, 90, 200)), 400, 600)).ToList();
+
+        var info = await pdf.InspectAsync(Write(temp, "captions.pdf", TestPdf.Scans(pages, ocrLayer: false, runningText: [2, 1])), cancellationToken: Token);
+
+        Assert.Equal(BookContentKind.Comic, info.ContentKind);
+        Assert.Equal([2, 1], info.Samples!.Select(sample => sample.WideLines));
     }
 
     [Fact]

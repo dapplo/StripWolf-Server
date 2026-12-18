@@ -2199,9 +2199,7 @@
   <data name="SampleKind_TEXT" xml:space="preserve"><value>text page</value></data>
   <data name="SampleKind_UNKNOWN" xml:space="preserve"><value>unclear</value></data>
   <data name="SamplePictures_1" xml:space="preserve"><value>pictures cover {0}</value></data>
-  <data name="SampleTextOnPicture_1" xml:space="preserve"><value>{0} characters of text on a full-page picture</value></data>
   <data name="SampleSmallPictures_2" xml:space="preserve"><value>pictures cover only {0}, {1} characters of text</value></data>
-  <data name="SamplesLetteringHint_1" xml:space="preserve"><value>Text on full-page pictures is often the lettering of a digital comic. If this file is a comic, choose “{0}”.</value></data>
   <data name="SamplesMissing" xml:space="preserve"><value>Check again to see which pages the server looked at and what it found.</value></data>
   <data name="ChangeCover" xml:space="preserve"><value>Change cover</value></data>
   <data name="CoverShown" xml:space="preserve"><value>Cover shown</value></data>
@@ -2234,4 +2232,6 @@
   <data name="CropFrontCover" xml:space="preserve"><value>Front cover without the spine</value></data>
   <data name="SaveCover" xml:space="preserve"><value>Use this page</value></data>
   <data name="CoverSaved" xml:space="preserve"><value>Cover changed</value></data>
+  <data name="SampleRunningText_2" xml:space="preserve"><value>{0} lines of running text ({1} characters) on a full-page picture</value></data>
+  <data name="SampleLettering_1" xml:space="preserve"><value>lettering: {0} characters in short lines</value></data>
 </root>

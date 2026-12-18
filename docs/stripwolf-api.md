@@ -2089,9 +2089,11 @@ failing" when the file is still broken, or a note that it can be read now when i
 
 `samples` says why a PDF needs a look (or is a text book): the pages the classification looked at (up to ten, spread over the
 book, see `docs/architecture.md`, "PDF and EPUB"), in page order, each
-`{ "page": 1, "kind": "UNKNOWN", "pictures": 100, "fitted": false, "letters": 98 }`: `kind` what the page looked like (`COMIC`,
-`TEXT`, `UNKNOWN`), `pictures` how much of the page pictures cover in percent (0 to 100), `fitted` whether one picture fills the
-page's height or width, `letters` the visible characters of text on it (an invisible OCR layer does not count). Stored in
+`{ "page": 1, "kind": "TEXT", "pictures": 100, "fitted": false, "letters": 1297, "wideLines": 9 }`: `kind` what the page looked
+like (`COMIC`, `TEXT`, `UNKNOWN`), `pictures` how much of the page pictures cover in percent (0 to 100), `fitted` whether one
+picture fills the page's height or width, `letters` the visible characters of text on it (an invisible OCR layer does not count),
+`wideLines` its visible text lines across 40 % of the page or more (running text; a covered page with at most two is lettered, a
+comic page). Stored in
 `media.content_samples` by the analysis; `null` for other files and for PDFs analyzed before it was kept ("Check again" fills it).
 
 ### POST admin/ignored/check-again, POST admin/ignored/{id}/check-again

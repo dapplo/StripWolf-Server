@@ -110,9 +110,11 @@ public static class TestPdf
     /// Scanned pages: each JPEG covers the page; with <paramref name="ocrLayer"/> an invisible text layer (render mode 3, as scanner
     /// software writes it) of 30 lines lies under it; with <paramref name="strips"/> the picture is drawn as that many horizontal strips
     /// (the same JPEG squeezed into each band, enough for the classification); <paramref name="lettering"/> gives page <c>i</c> that
-    /// many lines of visible text over the picture (the lettering of a digital comic, 60 characters a line)
+    /// many short lines of visible text over the picture (the balloons of a digital comic, 16 characters a line, scattered), and
+    /// <paramref name="runningText"/> that many lines of running text across the page (an afterword over a background picture)
     /// </summary>
-    public static byte[] Scans(IReadOnlyList<(byte[] Jpeg, int Width, int Height)> pages, bool ocrLayer, int strips = 1, IReadOnlyList<int>? lettering = null)
+    public static byte[] Scans(IReadOnlyList<(byte[] Jpeg, int Width, int Height)> pages, bool ocrLayer, int strips = 1, IReadOnlyList<int>? lettering = null,
+        IReadOnlyList<int>? runningText = null)
     {
         var pdf = new TestPdfWriter();
         var catalog = pdf.Reserve();
@@ -140,10 +142,20 @@ public static class TestPdf
             }
             if (lettering is not null && index < lettering.Count && lettering[index] > 0)
             {
-                content.Append(CultureInfo.InvariantCulture, $"\nBT /F1 11 Tf 40 {height / 2} Td 14 TL\n");
+                // balloons: a few short lines each, spread over the page
                 for (var line = 0; line < lettering[index]; line++)
                 {
-                    content.Append("(WE HAVE TO GET OUT OF HERE BEFORE THE WHOLE PLACE COMES DOWN!) '\n");
+                    var x = 20 + line % 3 * (width / 3);
+                    var y = height - 40 - line / 3 * 30;
+                    content.Append(CultureInfo.InvariantCulture, $"\nBT /F1 9 Tf {x} {y} Td (GET OUT OF HERE!) Tj ET");
+                }
+            }
+            if (runningText is not null && index < runningText.Count && runningText[index] > 0)
+            {
+                content.Append(CultureInfo.InvariantCulture, $"\nBT /F1 11 Tf 40 {height / 2} Td 14 TL\n");
+                for (var line = 0; line < runningText[index]; line++)
+                {
+                    content.Append("(It was the summer the old studio closed, and nobody in town would say why it happened.) '\n");
                 }
                 content.Append("ET");
             }
