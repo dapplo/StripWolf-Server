@@ -2688,6 +2688,51 @@ step('check-all-again', async (state) => {
   assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${library}`)).status, 204);
 });
 
+const letteredRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'lettered');
+
+step('needs-a-look-why', async (state) => {
+  const page = state.page;
+  // a digital comic lettered as text over its art (written by libgen): the ignored files list says why it needs a look
+  const created = await api(page, 'POST', '/api/stripwolf/v1/admin/libraries', { name: 'Lettered', root: letteredRoot, convertToCbz: false });
+  assert.equal(created.status, 200);
+  const library = created.json.id;
+  const file = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${library}`)).json?.content ?? [];
+    return list.length === 1 && list[0].samples && list[0];
+  }, 'the lettered PDF on the ignored files list', 30000);
+  assert.equal(file.reason, 'NEEDS_A_LOOK');
+  assert.deepEqual(file.samples.map((s) => [s.page, s.kind, s.pictures]),
+    [[1, 'UNKNOWN', 100], [2, 'COMIC', 100], [3, 'TEXT', 100], [4, 'COMIC', 100], [5, 'TEXT', 100], [6, 'COMIC', 100]]);
+
+  await page.goto(`/admin/ignored?library=${library}`);
+  const row = page.getByTestId('ignored-table').locator('tr[data-path="Night Shift/Night Shift 01.pdf"]');
+  const samples = row.getByTestId('samples');
+  await samples.getByText('Looked at 6 pages: 3 comic, 2 text, 1 unclear. A comic needs 5 comic pages.').waitFor();
+  await row.getByTestId('lettering-hint').getByText('choose “Keep”').waitFor();
+  await samples.getByText('Pages looked at').click();
+  const first = samples.locator('li').first();
+  assert.match(await first.innerText(), /^Page 1\s*unclear\s*\d+ characters of text on a full-page picture$/);
+  assert.equal(await first.getByRole('link').getAttribute('href'), `book/${file.id}/read?page=1`);
+  await shot(page, 'ignored-needs-a-look-why');
+
+  const mobile = await newPage(state.browser, 'needs-a-look-why-phone', { width: 390, height: 844 });
+  try {
+    await signIn(mobile, admin);
+    await mobile.goto(`/admin/ignored?library=${library}`);
+    const phoneSamples = mobile.getByTestId('samples');
+    await phoneSamples.getByText('Pages looked at').click();
+    await phoneSamples.locator('li').nth(5).waitFor();
+    await assertNoOverflow(mobile, 'the ignored files list with the sampled pages on a phone');
+    await shot(mobile, 'ignored-needs-a-look-why');
+  } finally {
+    await mobile.context().close();
+  }
+
+  await first.getByRole('link').click();
+  await waitFor(async () => (await readerState(page)).label?.startsWith('1 / 6'), 'the reader on page 1');
+  assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${library}`)).status, 204);
+});
+
 const panelsRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'panels');
 
 step('reader-panels', async (state) => {

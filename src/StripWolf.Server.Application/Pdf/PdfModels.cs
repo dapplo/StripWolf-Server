@@ -123,12 +123,14 @@ public sealed record PdfOutlineEntry(string Title, int PageIndex, int Depth);
 public sealed record PdfMetadata(string? Title, string? Author, string? Subject, string? Keywords);
 
 /// <summary>The analysis result of a PDF: no rendering, a few sampled pages for the classification</summary>
+/// <param name="Samples">The sampled pages and what each looked like, in page order: why <paramref name="ContentKind"/> is what it is</param>
 public sealed record PdfDocumentInfo(
     int PageCount,
     IReadOnlyList<PdfPageSize> PageSizes,
     BookContentKind ContentKind,
     PdfMetadata Metadata,
-    IReadOnlyList<PdfOutlineEntry> Outline);
+    IReadOnlyList<PdfOutlineEntry> Outline,
+    IReadOnlyList<StripWolf.Server.Domain.ContentSample>? Samples = null);
 
 /// <summary>A page's size in points (1/72 inch) after its rotation</summary>
 public readonly record struct PdfPageSize(float Width, float Height)

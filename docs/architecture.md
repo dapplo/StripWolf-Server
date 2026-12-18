@@ -757,7 +757,8 @@ book sampled: a page whose largest image (or all its images together: scans stor
 of at least half the page that fills 90 % of its height or width (a scan fitted to a page of another shape, such as a comic page on
 US Letter), with at most 40 characters of text is an image page, one with 200 or more characters a text page. Text that is only drawn invisibly (render
 mode 3, the OCR layer scanner software puts under a page image) does not count. 80 % image pages make the book `COMIC`, at most 20 % image pages and half of them text make it
-`TEXT`, anything else `UNKNOWN` (`media.content_kind`). Every readable PDF is READY with pages (`mediaProfile` `PDF`); encrypted
+`TEXT`, anything else `UNKNOWN` (`media.content_kind`). The sampled pages and what each looked like (pictures' share, fitted, visible
+characters) are kept as JSON in `media.content_samples`, so the ignored files list can say why a PDF needs a look. Every readable PDF is READY with pages (`mediaProfile` `PDF`); encrypted
 PDFs are UNSUPPORTED, broken ones ERROR. An EPUB is read with `EpubReader` (`StripWolf.Formats/Epub`) (ZIP + XML, no HTML engine): fixed layout
 (`rendition:layout` `pre-paginated`) with image pages, or a spine of documents that each show one image (`<img>` or SVG
 `<image>`) with almost no text, is `COMIC` and READY with the images as pages in spine order; a reflowable text EPUB is `TEXT` and

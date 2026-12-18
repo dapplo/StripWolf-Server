@@ -103,6 +103,51 @@
                                 {
                                     <span class="muted small detail">@detail</span>
                                 }
+                                @if (file.Samples is { Count: > 0 } samples && ExplainsKind(file))
+                                {
+                                    var (comic, text, unclear) = ContentSamplesView.Count(samples);
+                                    <div class="samples small" data-testid="samples">
+                                        <span class="samples-why">@Text.SamplesSummary(samples.Count, comic, text, unclear)
+                                            @if (file.Reason == IgnoredReasons.TextBook)
+                                            {
+                                                var (textPages, mostComic) = ContentSamplesView.TextBookNeeds(samples.Count);
+                                                @(" " + Text.SamplesTextNeeds(textPages, mostComic))
+                                            }
+                                            else
+                                            {
+                                                @(" " + Text.SamplesComicNeeds(ContentSamplesView.ComicPagesNeeded(samples.Count)))
+                                            }
+                                        </span>
+                                        @if (file.Override is null && file.Reason == IgnoredReasons.NeedsALook && ContentSamplesView.LetteringLikely(samples))
+                                        {
+                                            <span class="samples-hint" data-testid="lettering-hint">@Text.SamplesLetteringHint(file.InCatalogue ? Text.Keep : Text.Include)</span>
+                                        }
+                                        <details>
+                                            <summary>@Text.SamplesPages</summary>
+                                            <ul class="sample-pages">
+                                                @foreach (var sample in samples)
+                                                {
+                                                    <li data-kind="@sample.Kind">
+                                                        @if (Viewable(file))
+                                                        {
+                                                            <a href="@($"{ReaderHref(file)}?page={sample.Page}")">@Text.SamplePage(sample.Page)</a>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span>@Text.SamplePage(sample.Page)</span>
+                                                        }
+                                                        <span class="chip @SampleClass(sample.Kind)">@Text.SampleKind(sample.Kind)</span>
+                                                        <span class="muted">@ContentSamplesView.Describe(sample)</span>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </details>
+                                    </div>
+                                }
+                                else if (file.Reason == IgnoredReasons.NeedsALook && file.Format == "PDF" && file.Samples is null)
+                                {
+                                    <span class="muted small detail" data-testid="samples-missing">@Text.SamplesMissing</span>
+                                }
                                 @if (CanCheck(file))
                                 {
                                     @if (CheckOf(file) is { } check)
@@ -187,6 +232,16 @@
     private static string BookHref(IgnoredFileDto file) => $"book/{Uri.EscapeDataString(file.Id)}";
 
     private static string ReaderHref(IgnoredFileDto file) => $"book/{Uri.EscapeDataString(file.Id)}/read";
+
+    /// <summary>True for the rows where the sampled pages explain the server's decision: needs a look, text book</summary>
+    private static bool ExplainsKind(IgnoredFileDto file) => file.Reason is IgnoredReasons.NeedsALook or IgnoredReasons.TextBook;
+
+    private static string SampleClass(string kind) => kind switch
+    {
+        ContentSamplesView.KindComic => "ok",
+        ContentSamplesView.KindText => "",
+        _ => "warn",
+    };
 
     private static string Seen(IgnoredFileDto file)
     {

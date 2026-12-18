@@ -837,6 +837,13 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .ignored-table .detail { display: block; margin-top: 4px; max-width: 40ch; }
 .ignored-table .check-state, .ignored-table .last-read { display: block; margin-top: 6px; max-width: 40ch; }
 .ignored-table .check-state .chip { margin-right: 6px; }
+.ignored-table .samples { display: block; margin-top: 6px; max-width: 48ch; }
+.ignored-table .samples-why, .ignored-table .samples-hint { display: block; }
+.ignored-table .samples-hint { margin-top: 4px; }
+.ignored-table .samples summary { cursor: pointer; color: var(--accent); margin-top: 4px; width: fit-content; }
+.ignored-table .sample-pages { list-style: none; margin: 4px 0 0; padding: 0; }
+.ignored-table .sample-pages li { padding: 2px 0; }
+.ignored-table .sample-pages .chip { margin: 0 4px; }
 .ignored-table .check-state.still-failing { color: var(--danger); font-weight: 600; }
 .ignored-table td.actions { display: table-cell; white-space: nowrap; text-align: right; }
 .ignored-table td.nowrap { white-space: nowrap; }
@@ -860,7 +867,7 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
     .ignored-table td.actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; padding-top: 8px; white-space: normal; }
     .ignored-table td.actions .btn { margin-left: 0; }
     .ignored-table .label-sm { display: inline; color: var(--text-muted); }
-    .ignored-table .detail, .ignored-table .check-state, .ignored-table .last-read { max-width: 75ch; }
+    .ignored-table .detail, .ignored-table .check-state, .ignored-table .last-read, .ignored-table .samples { max-width: 75ch; }
 }
 
 .backup-table .detail { overflow-wrap: anywhere; }

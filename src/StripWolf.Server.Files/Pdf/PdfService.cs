@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using StripWolf.Server.Files.Images;
 using StripWolf.Server.Application.IO;
+using StripWolf.Server.Domain;
 using Native = StripWolf.Server.Files.Pdf.PdfiumNative;
 
 namespace StripWolf.Server.Files.Pdf;
@@ -474,7 +475,8 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         }
 
         var samples = Math.Clamp(_options.ClassificationSamples, 1, count);
-        int imagePages = 0, textPages = 0, sampled = 0;
+        int imagePages = 0, textPages = 0;
+        var sampled = new List<ContentSample>(samples);
         var seen = new HashSet<int>();
         for (var s = 0; s < samples; s++)
         {
@@ -484,7 +486,8 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             {
                 continue;
             }
-            switch (ClassifyPage(document, index))
+            var (pageKind, sample) = ClassifyPage(document, index);
+            switch (pageKind)
             {
                 case BookContentKind.Comic:
                     imagePages++;
@@ -493,27 +496,28 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                     textPages++;
                     break;
             }
-            sampled++;
+            sampled.Add(sample);
         }
-        var kind = sampled == 0 ? BookContentKind.Unknown
-            : imagePages >= sampled * 0.8 ? BookContentKind.Comic
-            : imagePages <= sampled * 0.2 && textPages >= sampled * 0.5 ? BookContentKind.Text
+        var kind = sampled.Count == 0 ? BookContentKind.Unknown
+            : imagePages >= sampled.Count * 0.8 ? BookContentKind.Comic
+            : imagePages <= sampled.Count * 0.2 && textPages >= sampled.Count * 0.5 ? BookContentKind.Text
             : BookContentKind.Unknown;
 
         var metadata = new PdfMetadata(MetaText(document, "Title"), MetaText(document, "Author"), MetaText(document, "Subject"), MetaText(document, "Keywords"));
-        return new PdfDocumentInfo(count, sizes, kind, metadata, Outline(document, count));
+        return new PdfDocumentInfo(count, sizes, kind, metadata, Outline(document, count), sampled);
     }
 
     /// <summary>
     /// Comic: images (one, or strips of one scan) cover most of the page, or one image fitted to the page fills its height or width,
-    /// and there is (almost) no visible text (an invisible OCR layer does not count); Text: a lot of text; Unknown otherwise
+    /// and there is (almost) no visible text (an invisible OCR layer does not count); Text: a lot of text; Unknown otherwise.
+    /// The sample says what the page looked like, so an admin can see why a book needs a look.
     /// </summary>
-    private unsafe BookContentKind ClassifyPage(IntPtr document, int index)
+    private unsafe (BookContentKind Kind, ContentSample Sample) ClassifyPage(IntPtr document, int index)
     {
         var page = Native.LoadPage(document, index);
         if (page == IntPtr.Zero)
         {
-            return BookContentKind.Unknown;
+            return (BookContentKind.Unknown, new ContentSample(index + 1, BookContentKinds.Unknown, 0, false, 0));
         }
         try
         {
@@ -539,11 +543,12 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             // a scan fitted to a page of another shape (a comic page on US Letter) fills its height or its width and leaves margins
             var fitted = stats.LargestImageArea >= area * 0.5
                 && (stats.LargestImageHeight >= pageHeight * 0.9 || stats.LargestImageWidth >= pageWidth * 0.9);
-            if ((imageArea >= area * 0.85 || fitted) && chars <= 40)
-            {
-                return BookContentKind.Comic;
-            }
-            return chars >= 200 ? BookContentKind.Text : BookContentKind.Unknown;
+            var kind = (imageArea >= area * 0.85 || fitted) && chars <= 40 ? BookContentKind.Comic
+                : chars >= 200 ? BookContentKind.Text
+                : BookContentKind.Unknown;
+            // overlapping images (a cover drawn over a background) add up to more than the page
+            var pictures = (int)Math.Clamp(Math.Floor(imageArea * 100 / area), 0, 100);
+            return (kind, new ContentSample(index + 1, kind.ToApiName(), pictures, fitted, chars));
         }
         finally
         {

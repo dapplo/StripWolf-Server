@@ -87,6 +87,41 @@ public class PdfServiceTests
         Assert.Equal(BookContentKind.Comic, info.ContentKind);
     }
 
+    [Fact]
+    public async Task The_sampled_pages_say_why_a_pdf_needs_a_look()
+    {
+        // Robin's shop-bought comics: speech balloons lettered as text over full-page art, a cover with its title as text. The
+        // ignored files list shows these samples so an admin sees why a file was not classified
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var pages = Enumerable.Range(0, 5).Select(i => (CoreTestFiles.Jpeg(400, 600, new Rgba32((byte)(40 * i), 90, 200)), 400, 600)).ToList();
+
+        var info = await pdf.InspectAsync(Write(temp, "lettered.pdf", TestPdf.Scans(pages, ocrLayer: false, lettering: [1, 0, 0, 4, 0])), cancellationToken: Token);
+
+        Assert.Equal(BookContentKind.Unknown, info.ContentKind);
+        Assert.NotNull(info.Samples);
+        Assert.Equal([1, 2, 3, 4, 5], info.Samples.Select(sample => sample.Page));
+        Assert.Equal(["UNKNOWN", "COMIC", "COMIC", "TEXT", "COMIC"], info.Samples.Select(sample => sample.Kind));
+        Assert.All(info.Samples, sample => Assert.Equal(100, sample.Pictures));
+        Assert.All(info.Samples.Where(sample => sample.Kind == "COMIC"), sample => Assert.Equal(0, sample.Letters));
+        Assert.InRange(info.Samples[0].Letters, 41, 199);
+        Assert.True(info.Samples[3].Letters >= 200);
+    }
+
+    [Fact]
+    public async Task A_page_with_pictures_over_part_of_it_says_how_much_they_cover()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var pages = Enumerable.Range(0, 2).Select(_ => (CoreTestFiles.Jpeg(400, 600, new Rgba32(90, 90, 200)), 400, 600)).ToList();
+
+        // 300x450 on US Letter: 28 % of the page, neither height nor width filled
+        var info = await pdf.InspectAsync(Write(temp, "small.pdf", TestPdf.FittedScans(pages, 300, 450)), cancellationToken: Token);
+
+        Assert.Equal(BookContentKind.Unknown, info.ContentKind);
+        Assert.All(info.Samples!, sample => Assert.Equal(("UNKNOWN", 27, false, 0), (sample.Kind, sample.Pictures, sample.Fitted, sample.Letters)));
+    }
+
     [Theory]
     [InlineData(491.25, 756, true)]
     [InlineData(560, 500, true)]

@@ -64,6 +64,20 @@ public static class IgnoredReasons
     }
 }
 
+/// <summary>
+/// One page the analysis looked at to decide whether a PDF is a comic or a text book so an admin
+/// sees why a file needs a look. A page counts as a comic page when pictures cover at least 85 % of it (or one picture fills its
+/// height or width and half of it) and it has at most 40 visible letters; as a text page with at least 200 visible letters;
+/// otherwise it is unclear. The book is a comic when at least 80 % of the pages are comic pages, a text book when at most 20 % are
+/// and at least half are text pages (docs/architecture.md, "PDF and EPUB").
+/// </summary>
+/// <param name="Page">The page number (from 1)</param>
+/// <param name="Kind">COMIC, TEXT or UNKNOWN: what the page looked like</param>
+/// <param name="Pictures">How much of the page pictures cover, in percent (0 to 100)</param>
+/// <param name="Fitted">True when one picture fills the page's height or width (a scan fitted to a page of another shape)</param>
+/// <param name="Letters">The visible letters on the page (an invisible OCR layer does not count)</param>
+public sealed record ContentSampleDto(int Page, string Kind, int Pictures, bool Fitted, int Letters);
+
 /// <summary>A file on the ignored files list</summary>
 /// <param name="Id">The book id of the file (use it with <c>ignored/{id}/include</c> and <c>/api/v1/books/{id}/file</c>)</param>
 /// <param name="Path">The path relative to the library root</param>
@@ -79,6 +93,10 @@ public static class IgnoredReasons
 /// <param name="Check">The state of a requested re-read: one of <see cref="IgnoredFileChecks"/> (QUEUED, RUNNING, PAUSED), or null when none waits or runs</param>
 /// <param name="PagesCount">The number of pages the server read from the file (0 when it has none, such as a text EPUB or an unreadable file)</param>
 /// <param name="ThumbnailId">The id of the book's cover thumbnail (version it with <c>?v=</c>), or null when it has none yet</param>
+/// <param name="Samples">
+/// For PDFs: the pages the analysis looked at to tell a comic from a text book, and what each looked like; null for other files
+/// and for PDFs read before the server kept them ("Check again" fills them)
+/// </param>
 public sealed record IgnoredFileDto(
     string Id,
     string LibraryId,
@@ -98,7 +116,8 @@ public sealed record IgnoredFileDto(
     DateTime LastRead,
     string? Check,
     int PagesCount,
-    string? ThumbnailId);
+    string? ThumbnailId,
+    IReadOnlyList<ContentSampleDto>? Samples = null);
 
 /// <summary>The states of a requested re-read of a file on the ignored files list (<c>check</c>)</summary>
 public static class IgnoredFileChecks

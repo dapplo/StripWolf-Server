@@ -109,17 +109,19 @@ public static class TestPdf
     /// <summary>
     /// Scanned pages: each JPEG covers the page; with <paramref name="ocrLayer"/> an invisible text layer (render mode 3, as scanner
     /// software writes it) of 30 lines lies under it; with <paramref name="strips"/> the picture is drawn as that many horizontal strips
-    /// (the same JPEG squeezed into each band, enough for the classification)
+    /// (the same JPEG squeezed into each band, enough for the classification); <paramref name="lettering"/> gives page <c>i</c> that
+    /// many lines of visible text over the picture (the lettering of a digital comic, 60 characters a line)
     /// </summary>
-    public static byte[] Scans(IReadOnlyList<(byte[] Jpeg, int Width, int Height)> pages, bool ocrLayer, int strips = 1)
+    public static byte[] Scans(IReadOnlyList<(byte[] Jpeg, int Width, int Height)> pages, bool ocrLayer, int strips = 1, IReadOnlyList<int>? lettering = null)
     {
         var pdf = new TestPdfWriter();
         var catalog = pdf.Reserve();
         var pagesNode = pdf.Reserve();
         var font = pdf.Add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
         var pageNumbers = new List<int>();
-        foreach (var (jpeg, width, height) in pages)
+        for (var index = 0; index < pages.Count; index++)
         {
+            var (jpeg, width, height) = pages[index];
             var image = pdf.Add($"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode >>", jpeg);
             var content = new StringBuilder();
             var band = height / strips;
@@ -133,6 +135,15 @@ public static class TestPdf
                 for (var line = 0; line < 30; line++)
                 {
                     content.Append("(POW! The hero leaps across the rooftops, speech balloon text read by OCR.) '\n");
+                }
+                content.Append("ET");
+            }
+            if (lettering is not null && index < lettering.Count && lettering[index] > 0)
+            {
+                content.Append(CultureInfo.InvariantCulture, $"\nBT /F1 11 Tf 40 {height / 2} Td 14 TL\n");
+                for (var line = 0; line < lettering[index]; line++)
+                {
+                    content.Append("(WE HAVE TO GET OUT OF HERE BEFORE THE WHOLE PLACE COMES DOWN!) '\n");
                 }
                 content.Append("ET");
             }

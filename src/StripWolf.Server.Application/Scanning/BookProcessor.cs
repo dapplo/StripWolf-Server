@@ -157,7 +157,8 @@ public sealed class BookProcessor(
                     ? AcbfPanels.FromFrames(frames[i], page.Width ?? pageData[i].Width, page.Height ?? pageData[i].Height)
                     : null)).ToList(),
             EpubDivinaCompatible: analysis.Format == BookFormat.Epub && analysis.Status == MediaStatus.Ready,
-            ContentKind: analysis.ContentKind?.ToApiName(), Solid: analysis.IsSolid, Detail: analysis.Status == MediaStatus.Ready && analysis.Comment is null ? null : analysis.Detail),
+            ContentKind: analysis.ContentKind?.ToApiName(), Solid: analysis.IsSolid, Detail: analysis.Status == MediaStatus.Ready && analysis.Comment is null ? null : analysis.Detail,
+            ContentSamples: analysis.Pdf?.Samples),
             cancellationToken);
 
         SeriesPatch? seriesPatch = null;

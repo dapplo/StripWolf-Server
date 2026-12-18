@@ -58,6 +58,7 @@ public sealed record SavedAnalysis(string? IgnoredReason);
 /// <param name="Comment">Error details for ERROR/UNSUPPORTED ("" otherwise)</param>
 /// <param name="Pages">Pages in reading order (numbered from 1 in this order)</param>
 /// <param name="Detail">What exactly went wrong, for an admin (the exception, the pages that failed and why); null when nothing did</param>
+/// <param name="ContentSamples">For PDFs: the pages sampled to tell a comic from a text book and what each looked like; null otherwise</param>
 public sealed record MediaAnalysis(
     string Status,
     string MediaType,
@@ -67,7 +68,8 @@ public sealed record MediaAnalysis(
     bool EpubIsKepub = false,
     string? ContentKind = null,
     bool Solid = false,
-    string? Detail = null);
+    string? Detail = null,
+    IReadOnlyList<StripWolf.Server.Domain.ContentSample>? ContentSamples = null);
 
 
 /// <summary>

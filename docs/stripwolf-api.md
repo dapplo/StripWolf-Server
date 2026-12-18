@@ -2054,7 +2054,7 @@ Komga page (`Cache-Control: no-store`) of:
   "name": "Night Train", "size": 412337, "format": "EPUB", "mediaStatus": "UNSUPPORTED", "reason": "TEXT_BOOK",
   "detail": null, "contentKind": "TEXT", "override": null,
   "firstSeen": "2026-12-01T08:15:30Z", "lastSeen": "2026-12-10T03:00:12Z", "inCatalogue": false,
-  "lastRead": "2026-12-01T08:15:41Z", "check": null, "pagesCount": 0, "thumbnailId": null
+  "lastRead": "2026-12-01T08:15:41Z", "check": null, "pagesCount": 0, "thumbnailId": null, "samples": null
 }
 ```
 
@@ -2068,6 +2068,13 @@ runs queues nothing more. `pagesCount` is the number of pages the analysis found
 without pages); `thumbnailId` is the book's selected cover (`GET books/{id}/thumbnail?v=<thumbnailId>`), or `null` while it has
 none. The browser keeps showing that state on the row until the check ran, then "Checked again …: still
 failing" when the file is still broken, or a note that it can be read now when it left the list.
+
+`samples` says why a PDF needs a look (or is a text book): the pages the classification looked at (up to ten, spread over the
+book, see `docs/architecture.md`, "PDF and EPUB"), in page order, each
+`{ "page": 1, "kind": "UNKNOWN", "pictures": 100, "fitted": false, "letters": 98 }`: `kind` what the page looked like (`COMIC`,
+`TEXT`, `UNKNOWN`), `pictures` how much of the page pictures cover in percent (0 to 100), `fitted` whether one picture fills the
+page's height or width, `letters` the visible characters of text on it (an invisible OCR layer does not count). Stored in
+`media.content_samples` by the analysis; `null` for other files and for PDFs analyzed before it was kept ("Check again" fills it).
 
 ### POST admin/ignored/check-again, POST admin/ignored/{id}/check-again
 
