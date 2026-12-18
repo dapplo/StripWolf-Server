@@ -1877,11 +1877,14 @@ search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when
   other task, so it can stop and be continued later.
 - `ocrTotal`, `ocrDone`, `ocrFound` (after `conversionsEtaSeconds`): the same for the OCR search of imprint pages (library option
   `importOcrIsbn`, `docs/ocr.md`), which runs after the barcode search; a task of its own has `kind` `OCR`.
-- `barcodesUpcs`, `ocrUpcs` (last): of the books searched by the barcode search and by the OCR, those without an ISBN that got an
+- `barcodesUpcs`, `ocrUpcs` (after `throttledByAddress`): of the books searched by the barcode search and by the OCR, those without an ISBN that got an
   issue UPC with its add-on (`docs/ocr.md`, "Finding UPCs"), counted like the ISBNs.
+- `maintenanceEtaSeconds` (last): seconds until the running catch-up task (`maintenance`) is done, at its average speed since it
+  started or last resumed (it gives way to other work and resumes later, counting from there); `null` while none runs and during
+  its first 10 seconds or 3 books.
 - `maintenance`, `maintenanceDone`, `maintenanceTotal` (after `ocrFound`): the catch-up task of the library that runs now,
   `PAGE_CHECKSUMS` (page checksums from the archives' entry lists, for the repeated pages), `PAGE_HASHES` (hashing the repeated
-  pages, counted in books) or `PANELS` (ACBF panels), with the books it has to go through and has done; `null`, 0, `null` when
+  pages, counted in books), `PANELS` (ACBF panels) or `FILE_DETAILS` (writing details into the files), with the books it has to go through and has done; `null`, 0, `null` when
   none runs. They read books analyzed before the server stored this (a scan stores it for new books) and can take hours on a
   large library, so they are shown. A task of its own has `kind` `MAINTENANCE`. They run after the barcode search and before the
   OCR (`docs/architecture.md`, "Barcodes").

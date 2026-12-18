@@ -1983,6 +1983,7 @@
   <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Strichcodes lesen</value></data>
   <data name="TaskType_HashPages" xml:space="preserve"><value>Wiederholte Seiten suchen</value></data>
   <data name="TaskType_ReadPanels" xml:space="preserve"><value>ACBF-Panels lesen</value></data>
+  <data name="TaskType_WriteDetails" xml:space="preserve"><value>Details in Dateien schreiben</value></data>
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>Texterkennung für ISBN und UPC</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online-Katalogabfrage</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Datenbankwartung</value></data>

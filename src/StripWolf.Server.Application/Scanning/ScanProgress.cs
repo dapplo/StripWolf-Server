@@ -69,6 +69,8 @@ public sealed class ScanProgress
     private volatile string? _maintenance;
     private int _maintenanceTotal = -1;
     private int _maintenanceDone;
+    private long _maintenanceStart;
+    private int _maintenanceStartDone;
     private long _bytesDone;
     private int _version;
     private volatile BackgroundThrottle? _throttle;
@@ -389,7 +391,9 @@ public sealed class ScanProgress
     internal void MaintenanceStarted(string task, int total, int done = 0)
     {
         Volatile.Write(ref _maintenanceDone, done);
+        Volatile.Write(ref _maintenanceStartDone, done);
         Volatile.Write(ref _maintenanceTotal, total);
+        Interlocked.Exchange(ref _maintenanceStart, _clock.GetTimestamp());
         _maintenance = task;
         Changed();
     }
@@ -509,12 +513,38 @@ public sealed class ScanProgress
             Maintenance = _maintenance,
             MaintenanceDone = Volatile.Read(ref _maintenanceDone),
             MaintenanceTotal = _maintenance is not null && Volatile.Read(ref _maintenanceTotal) is >= 0 and var maintenance ? maintenance : null,
+            MaintenanceEtaSeconds = MaintenanceEta(now),
             ThrottledByClient = reader?.Client,
             ThrottledByUser = reader?.User,
             ThrottledByAgent = reader?.Agent,
             ThrottledByRequest = reader?.Request,
             ThrottledByAddress = reader?.Address,
         };
+    }
+
+    /// <summary>The least time and books the running catch-up task needs before its speed makes an estimate</summary>
+    private static readonly TimeSpan MaintenanceEtaAfter = TimeSpan.FromSeconds(10);
+
+    private const int MaintenanceEtaAfterBooks = 3;
+
+    /// <summary>
+    /// Seconds until the running catch-up task is done at its average speed since it started or resumed (it starts over when it
+    /// gives way to other work); null before <see cref="MaintenanceEtaAfter"/> and <see cref="MaintenanceEtaAfterBooks"/> books
+    /// </summary>
+    private double? MaintenanceEta(long now)
+    {
+        if (_maintenance is null || Volatile.Read(ref _maintenanceTotal) is not (> 0 and var total))
+        {
+            return null;
+        }
+        var done = Volatile.Read(ref _maintenanceDone);
+        var since = done - Volatile.Read(ref _maintenanceStartDone);
+        var elapsed = _clock.GetElapsedTime(Interlocked.Read(ref _maintenanceStart), now);
+        if (since < MaintenanceEtaAfterBooks || elapsed < MaintenanceEtaAfter)
+        {
+            return null;
+        }
+        return Math.Round(Math.Max(0, total - done) * elapsed.TotalSeconds / since);
     }
 
     /// <summary>

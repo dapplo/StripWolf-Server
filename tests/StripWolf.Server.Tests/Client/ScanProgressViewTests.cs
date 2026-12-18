@@ -91,6 +91,26 @@ public class ScanProgressViewTests
     }
 
     [Fact]
+    public void A_running_catch_up_task_shows_the_books_and_the_time_left()
+    {
+        var scan = Scan(ScanPhases.Done) with { Running = false };
+        var hashing = scan with { Maintenance = MaintenanceTasks.PageHashes, MaintenanceDone = 200, MaintenanceTotal = 1000, MaintenanceEtaSeconds = 4000 };
+        var task = new BackgroundTaskDto("HashPages", "lib", true);
+
+        Assert.Equal("Hashing repeated pages: 800 of 1,000 books left, about 1 h 06 min left", BackgroundWorkView.Progress(task, hashing));
+        Assert.Equal("Reading page checksums for repeated pages: 1,000 of 1,000 books left",
+            BackgroundWorkView.Progress(task, scan with { Maintenance = MaintenanceTasks.PageChecksums, MaintenanceTotal = 1000 }));
+        // not before the task reports, not for a waiting task, not for another task type
+        Assert.Null(BackgroundWorkView.Progress(task, scan));
+        Assert.Null(BackgroundWorkView.Progress(task, null));
+        Assert.Null(BackgroundWorkView.Progress(task with { Running = false }, hashing));
+        Assert.Null(BackgroundWorkView.Progress(new BackgroundTaskDto("ReadPanels", "lib", true), hashing));
+        Assert.Equal("Writing details into files: 5 of 10 books left",
+            BackgroundWorkView.Progress(new BackgroundTaskDto("WriteDetails", "lib", true), scan with { Maintenance = MaintenanceTasks.FileDetails, MaintenanceDone = 5, MaintenanceTotal = 10 }));
+        Assert.Equal("Writing details into files", Text.TaskType("WriteDetails"));
+    }
+
+    [Fact]
     public void Conversions_show_beside_the_tasks_per_library()
     {
         static LibraryCountsDto Counts(int waiting, int running) => new("lib", waiting, running, 0, 0, 0, 0, 0, 0, 0, null);

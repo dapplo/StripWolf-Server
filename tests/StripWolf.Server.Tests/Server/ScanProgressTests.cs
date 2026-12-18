@@ -299,4 +299,42 @@ public sealed class ScanProgressTests
         Assert.Equal(35, done.ConversionsElapsedSeconds);
         Assert.Equal(15, done.ConversionSecondsPerBook);
     }
+
+    [Fact]
+    public void A_catch_up_task_estimates_its_time_left_from_its_speed_since_it_started_or_resumed()
+    {
+        var clock = new StepClock();
+        var tracker = new ScanProgressTracker(clock);
+        var progress = tracker.Start("lib", ScanKinds.Maintenance, 1, ScanPhases.Analyzing);
+        progress.MaintenanceStarted(Domain.MaintenanceTasks.PageHashes, 100);
+        Assert.Null(progress.Snapshot().MaintenanceEtaSeconds);
+
+        // too early: 2 books in 20 s
+        clock.Advance(20);
+        progress.MaintenanceBookDone();
+        progress.MaintenanceBookDone();
+        Assert.Null(progress.Snapshot().MaintenanceEtaSeconds);
+
+        // 10 books in 50 s: 5 s a book, 90 books left
+        clock.Advance(30);
+        for (var i = 0; i < 8; i++)
+        {
+            progress.MaintenanceBookDone();
+        }
+        var running = progress.Snapshot();
+        Assert.Equal((10, 100), (running.MaintenanceDone, running.MaintenanceTotal));
+        Assert.Equal(450, running.MaintenanceEtaSeconds);
+
+        // it gave way and resumes with 90 left: the estimate starts over
+        progress.MaintenanceEnded();
+        Assert.Null(progress.Snapshot().MaintenanceEtaSeconds);
+        clock.Advance(600);
+        progress.MaintenanceStarted(Domain.MaintenanceTasks.PageHashes, 90);
+        clock.Advance(10);
+        for (var i = 0; i < 10; i++)
+        {
+            progress.MaintenanceBookDone();
+        }
+        Assert.Equal(80, progress.Snapshot().MaintenanceEtaSeconds);
+    }
 }

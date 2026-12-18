@@ -37,7 +37,8 @@
                     @foreach (var task in runningTasks)
                     {
                         var (type, library) = BackgroundWorkView.Line(task, names);
-                        <li><span class="task-dot" aria-hidden="true"></span> <strong>@type</strong> <span class="muted">· @library</span></li>
+                        var progress = BackgroundWorkView.Progress(task, task.LibraryId is { } taskLibrary ? Live.Scans.GetValueOrDefault(taskLibrary) : null);
+                        <li><span class="task-dot" aria-hidden="true"></span> <strong>@type</strong> <span class="muted">· @library</span>@if (progress is not null) { <span class="muted" data-testid="task-progress"> · @progress</span> }</li>
                     }
                 </ul>
             }
