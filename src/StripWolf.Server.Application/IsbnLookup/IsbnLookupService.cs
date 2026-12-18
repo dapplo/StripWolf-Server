@@ -71,7 +71,13 @@ public sealed class IsbnLookupService(
     public Task<Dictionary<string, int>> CountPendingAsync(CancellationToken cancellationToken) =>
         lookups.CountPendingAsync(RetryFailedBefore, RetryNoneBefore, catalogues.LooksUpUpcs, cancellationToken);
 
-    /// <summary>Looks up the library's books that need it; returns early (queuing the task again) when an admin pauses the background work</summary>
+    /// <summary>
+    /// Looks up the library's books that need it. The books are grouped by their list of catalogues (an English UPC asks Metron, a
+    /// Dutch ISBN the KB, a German one the DNB, ...) and the groups run side by side, each one book at a time: every catalogue still
+    /// gets one request at a time at its own pace (the client's gate per catalogue), but a book for the KB no longer waits for
+    /// Metron's 3.1 s. A group whose catalogues are all blocked stops and plans the lookup for the end of the first block; all groups
+    /// stop (queuing the task again) when an admin pauses the background work.
+    /// </summary>
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
@@ -84,53 +90,90 @@ public sealed class IsbnLookupService(
         {
             return;
         }
-        if (PlanAfterBlocks(libraryId))
+        if (PlanAfterBlocks(libraryId, catalogues.InUse))
         {
             // queued again by a search or a scan while every catalogue still waits: it was planned already, nothing to log
             return;
         }
-        logger.LogInformation("Looking up the ISBNs of {Count} books of library {Library}", pending.Count, library.Name);
+        var groups = pending.GroupBy(book => string.Join(",", catalogues.SourcesFor(book.Code)), StringComparer.Ordinal).ToList();
+        logger.LogInformation("Looking up the ISBNs of {Count} books of library {Library}, {Groups} catalogue lists side by side", pending.Count, library.Name, groups.Count);
         var watch = Stopwatch.StartNew();
-        int done = 0, filled = 0, failed = 0, partial = 0;
+        var counts = new LookupCounts();
+        var paused = 0;
         try
         {
-            foreach (var bookId in pending)
-            {
-                if (queue.IsPaused)
-                {
-                    logger.LogInformation("ISBN lookup of library {Library} paused after {Done} books: the background work is paused", library.Name, done);
-                    queue.Enqueue(new LookupIsbnTask(libraryId));
-                    return;
-                }
-                if (PlanAfterBlocks(libraryId))
-                {
-                    logger.LogInformation("ISBN lookup of library {Library} stopped after {Done} books: every catalogue asked to slow down; it goes on at {At:u}",
-                        library.Name, done, planned.PlannedAt(new LookupIsbnTask(libraryId).Key));
-                    return;
-                }
-                var result = await LookupBookAsync(bookId, cancellationToken);
-                done++;
-                if (result.Fields.Count > 0)
-                {
-                    filled++;
-                }
-                if (result.Result == IsbnLookupResults.Failed)
-                {
-                    failed++;
-                }
-                else if (result.Result == IsbnLookupResults.Partial)
-                {
-                    partial++;
-                }
-            }
+            await Task.WhenAll(groups.Select(group => RunGroupAsync(library, group.Key, group.Select(book => book.Id).ToList(), counts, () => paused == 1,
+                () => Interlocked.Exchange(ref paused, 1) == 0, cancellationToken)));
         }
         finally
         {
-            if (done > 0)
+            if (paused == 1)
+            {
+                logger.LogInformation("ISBN lookup of library {Library} paused after {Done} books: the background work is paused", library.Name, counts.Done);
+                queue.Enqueue(new LookupIsbnTask(libraryId));
+            }
+            if (counts.Done > 0)
             {
                 logger.LogInformation("Looked up the ISBNs of {Done} books of library {Library} in {Seconds:0.0} s: {Filled} got metadata, {Partial} partly (a catalogue could not be asked, tried again later), {Failed} failed; catalogues: {Catalogues}",
-                    done, library.Name, watch.Elapsed.TotalSeconds, filled, partial, failed,
+                    counts.Done, library.Name, watch.Elapsed.TotalSeconds, counts.Filled, counts.Partial, counts.Failed,
                     string.Join(", ", catalogues.Health().Where(h => h.Asked > 0).Select(h => $"{h.Source} {CatalogueStatus.Status(h)} ({h.Found} found, {h.NotFound} unknown, {h.Failed} failed, {h.RateLimited} rate-limited)")));
+            }
+        }
+    }
+
+    /// <summary>The books of one list of catalogues (<paramref name="sources"/>, comma separated), one at a time</summary>
+    private async Task RunGroupAsync(Library library, string sources, List<string> bookIds, LookupCounts counts, Func<bool> stopped, Func<bool> pause,
+        CancellationToken cancellationToken)
+    {
+        var list = sources.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var done = 0;
+        foreach (var bookId in bookIds)
+        {
+            if (stopped())
+            {
+                return;
+            }
+            if (queue.IsPaused)
+            {
+                pause();
+                return;
+            }
+            if (PlanAfterBlocks(library.Id, list))
+            {
+                logger.LogInformation("ISBN lookup of library {Library} via {Sources} stopped after {Done} books: every catalogue it asks wants us to slow down; it goes on at {At:u}",
+                    library.Name, sources, done, planned.PlannedAt(new LookupIsbnTask(library.Id).Key));
+                return;
+            }
+            var result = await LookupBookAsync(bookId, cancellationToken);
+            done++;
+            counts.Add(result);
+        }
+    }
+
+    /// <summary>The results of a run, counted by its groups side by side</summary>
+    private sealed class LookupCounts
+    {
+        private int _done, _filled, _failed, _partial;
+
+        public int Done => Volatile.Read(ref _done);
+        public int Filled => Volatile.Read(ref _filled);
+        public int Failed => Volatile.Read(ref _failed);
+        public int Partial => Volatile.Read(ref _partial);
+
+        public void Add(BookLookupResult result)
+        {
+            Interlocked.Increment(ref _done);
+            if (result.Fields.Count > 0)
+            {
+                Interlocked.Increment(ref _filled);
+            }
+            if (result.Result == IsbnLookupResults.Failed)
+            {
+                Interlocked.Increment(ref _failed);
+            }
+            else if (result.Result == IsbnLookupResults.Partial)
+            {
+                Interlocked.Increment(ref _partial);
             }
         }
     }
@@ -186,13 +229,13 @@ public sealed class IsbnLookupService(
     }
 
     /// <summary>
-    /// When every catalogue in use is blocked (rate limits, quotas, a refused Metron account): plans the library's lookup for the moment
-    /// the first block ends (<see cref="PlannedTasks"/>) and returns true
+    /// When every catalogue of <paramref name="sources"/> is blocked (rate limits, quotas, a refused Metron account): plans the
+    /// library's lookup for the moment the first of them is free again (<see cref="PlannedTasks"/>) and returns true
     /// </summary>
-    private bool PlanAfterBlocks(string libraryId)
+    private bool PlanAfterBlocks(string libraryId, IReadOnlyList<string> sources)
     {
         DateTimeOffset? first = null;
-        foreach (var source in catalogues.InUse)
+        foreach (var source in sources)
         {
             if (catalogues.BlockedUntil(source) is not { } until)
             {
