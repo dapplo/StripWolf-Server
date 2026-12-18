@@ -349,6 +349,165 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
         return command;
     }
 
+    /// <inheritdoc />
+    public Task<LibraryDetailStats?> DetailStatsAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            if (Get(session, libraryId) is null)
+            {
+                return null;
+            }
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var sizes = new List<long>();
+            var pages = new List<long>();
+            var extensions = new Dictionary<string, (List<long> Sizes, List<long> Pages, Dictionary<string, long> Contents)>(StringComparer.Ordinal);
+            var contents = new Dictionary<string, long>(StringComparer.Ordinal);
+            var statuses = new Dictionary<string, long>(StringComparer.Ordinal);
+            var perSeries = new Dictionary<string, long>(StringComparer.Ordinal);
+            var largest = new List<BookFigure>();
+            var most = new List<BookFigure>();
+            var fewest = new List<BookFigure>();
+            int comicInfo = 0, solid = 0, converted = 0, ignored = 0, trash = 0;
+            long convertedSize = 0;
+            using (var command = DetailBooksCommand(session, libraryId))
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    if (reader.Bool(12))
+                    {
+                        trash++;
+                        continue;
+                    }
+                    var url = reader.GetString(3);
+                    var size = reader.Long(4);
+                    var status = reader.GetString(5);
+                    var mediaType = reader.GetString(6);
+                    var pageCount = reader.Int(7);
+                    var extension = Path.GetExtension(url).TrimStart('.').ToLowerInvariant();
+                    var content = IgnoredFileRepository.Format(mediaType, url);
+                    var book = (Id: reader.GetString(0), Series: reader.GetString(1), Name: reader.GetString(2), Title: reader.Str(13));
+                    if (!extensions.TryGetValue(extension, out var group))
+                    {
+                        extensions[extension] = group = ([], [], new Dictionary<string, long>(StringComparer.Ordinal));
+                    }
+                    sizes.Add(size);
+                    group.Sizes.Add(size);
+                    group.Contents[content] = group.Contents.GetValueOrDefault(content) + 1;
+                    contents[content] = contents.GetValueOrDefault(content) + 1;
+                    statuses[status] = statuses.GetValueOrDefault(status) + 1;
+                    perSeries[book.Series] = perSeries.GetValueOrDefault(book.Series) + 1;
+                    Keep(largest, new BookFigure(book.Id, book.Series, book.Name, book.Title, size), descending: true);
+                    if (status == "READY" && pageCount > 0)
+                    {
+                        pages.Add(pageCount);
+                        group.Pages.Add(pageCount);
+                        Keep(most, new BookFigure(book.Id, book.Series, book.Name, book.Title, pageCount), descending: true);
+                        Keep(fewest, new BookFigure(book.Id, book.Series, book.Name, book.Title, pageCount), descending: false);
+                    }
+                    comicInfo += reader.Bool(8) ? 1 : 0;
+                    solid += reader.Bool(9) ? 1 : 0;
+                    if (reader.Bool(10))
+                    {
+                        converted++;
+                        convertedSize += reader.Long(11);
+                    }
+                    ignored += reader.Bool(14) ? 1 : 0;
+                }
+            }
+            var images = new List<PageImageStats>();
+            using (var command = DetailPagesCommand(session, libraryId))
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    images.Add(new PageImageStats(reader.GetString(0), reader.Long(1),
+                        new NumberSummary(reader.Long(2), reader.Long(3), reader.Long(4), reader.Long(5), null),
+                        new NumberSummary(reader.Long(6), reader.Long(7), reader.Long(8), reader.Long(9), null),
+                        new NumberSummary(reader.Long(6), reader.Long(10), reader.Long(11), reader.Long(12), null),
+                        reader.Long(13)));
+                }
+            }
+            var fileSizes = NumberSummary.Of(sizes);
+            var pageCounts = NumberSummary.Of(pages);
+            return new LibraryDetailStats(libraryId, perSeries.Count, fileSizes, pageCounts, NumberSummary.Of(perSeries.Values.ToList()),
+                extensions.Select(e => new FormatStats(e.Key, NumberSummary.Of(e.Value.Sizes), NumberSummary.Of(e.Value.Pages), Counts(e.Value.Contents)))
+                    .OrderByDescending(e => e.FileSizes.Count).ThenBy(e => e.Extension, StringComparer.Ordinal).ToList(),
+                Counts(contents), Counts(statuses),
+                LibraryDetails.Ranges(sizes, LibraryDetails.FileSizeBounds), LibraryDetails.Ranges(pages, LibraryDetails.PageCountBounds),
+                images.OrderByDescending(i => i.Pages).ThenBy(i => i.MediaType, StringComparer.Ordinal).ToList(),
+                largest, most, fewest, comicInfo, solid, converted, convertedSize, ignored, trash, Math.Round(watch.Elapsed.TotalSeconds, 3));
+        }, cancellationToken);
+
+        static IReadOnlyList<NamedCount> Counts(Dictionary<string, long> counts) =>
+            counts.Select(c => new NamedCount(c.Key, c.Value)).OrderByDescending(c => c.Count).ThenBy(c => c.Name, StringComparer.Ordinal).ToList();
+
+        // keeps the LibraryDetails.Standouts books with the largest (smallest) values, in that order; the first one found wins a tie
+        static void Keep(List<BookFigure> list, BookFigure book, bool descending)
+        {
+            var index = list.FindIndex(other => descending ? book.Value > other.Value : book.Value < other.Value);
+            if (index < 0)
+            {
+                if (list.Count < LibraryDetails.Standouts)
+                {
+                    list.Add(book);
+                }
+                return;
+            }
+            list.Insert(index, book);
+            if (list.Count > LibraryDetails.Standouts)
+            {
+                list.RemoveAt(list.Count - 1);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Every book of the library with its file and media, one row each (internal for the query plan test). Driven from the library's
+    /// books (<c>ux_book_library_url</c>), the rest by key: CROSS JOIN keeps that order also without planner statistics.
+    /// </summary>
+    internal static SqliteCommand DetailBooksCommand(DbSession session, string libraryId)
+    {
+        var command = session.NewCommand("""
+            SELECT b.id, b.series_id, b.name, b.url, b.file_size, md.status, md.media_type, md.page_count,
+                EXISTS (SELECT 1 FROM book_comicinfo c WHERE c.book_id = b.id), md.solid, b.converted_file IS NOT NULL, b.converted_file_size,
+                b.deleted_date IS NOT NULL, sm.title, b.ignored_reason IS NOT NULL
+            FROM book b
+            CROSS JOIN media md ON md.book_id = b.id
+            LEFT JOIN series_metadata sm ON sm.series_id = b.series_id
+            WHERE b.library_id = $library
+            """);
+        command.P("$library", libraryId);
+        return command;
+    }
+
+    /// <summary>
+    /// The pages of the library's books not in the trash per image type (internal for the query plan test): each book's pages by its
+    /// primary key, never a pass over every page of the server
+    /// </summary>
+    internal static SqliteCommand DetailPagesCommand(DbSession session, string libraryId)
+    {
+        var command = session.NewCommand("""
+            SELECT p.media_type, COUNT(*),
+                COUNT(p.file_size), SUM(p.file_size), MIN(p.file_size), MAX(p.file_size),
+                COUNT(CASE WHEN p.width > 0 AND p.height > 0 THEN 1 END),
+                SUM(CASE WHEN p.width > 0 AND p.height > 0 THEN p.width END),
+                MIN(CASE WHEN p.width > 0 AND p.height > 0 THEN p.width END),
+                MAX(CASE WHEN p.width > 0 AND p.height > 0 THEN p.width END),
+                SUM(CASE WHEN p.width > 0 AND p.height > 0 THEN p.height END),
+                MIN(CASE WHEN p.width > 0 AND p.height > 0 THEN p.height END),
+                MAX(CASE WHEN p.width > 0 AND p.height > 0 THEN p.height END),
+                COUNT(CASE WHEN p.width > p.height AND p.height > 0 THEN 1 END)
+            FROM book b
+            CROSS JOIN media_page p ON p.book_id = b.id
+            WHERE b.library_id = $library AND b.deleted_date IS NULL
+            GROUP BY p.media_type
+            """);
+        command.P("$library", libraryId);
+        return command;
+    }
+
     /// <summary>Records the end of a completed scan (the "last seen" of the library's ignored files)</summary>
     public Task SetLastScanAsync(string libraryId, CancellationToken cancellationToken = default)
     {

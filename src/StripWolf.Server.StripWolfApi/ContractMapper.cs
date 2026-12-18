@@ -78,6 +78,7 @@ public static partial class ContractMapper
     public static partial LibrarySeriesListDto ToDto(this LibrarySeriesList source);
     public static partial LibrarySeriesRowDto ToDto(this LibrarySeriesRow source);
     public static partial LibraryStatsDto ToDto(this LibraryStats source);
+    public static partial LibraryDetailStatsDto ToDto(this LibraryDetailStats source);
     public static partial LibraryUpdateDto ToDto(this LibraryUpdate source);
     public static partial MediaDto ToDto(this Media source);
     public static partial NotableEntityDto ToDto(this NotableEntity source);

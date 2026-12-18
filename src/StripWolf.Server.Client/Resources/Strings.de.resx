@@ -2000,4 +2000,57 @@
   <data name="BackgroundWorkConverting" xml:space="preserve"><value>1 wird umgewandelt</value></data>
   <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} warten</value></data>
   <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>1 wird umgewandelt, {0} warten</value></data>
+  <data name="DetailCountAgain" xml:space="preserve"><value>Neu zählen</value></data>
+  <data name="DetailIntro" xml:space="preserve"><value>Alles, was der Server über die Dateien dieser Bibliothek weiß: Formate, Dateigrößen, Seiten und Seitenbilder. Gezählt wird aus der Datenbank (keine Datei wird gelesen), aber über jedes Buch und jede Seite, daher kann es bei einer großen Bibliothek einen Moment dauern. Ignorierte Dateien zählen mit, Bücher im Papierkorb nicht.</value></data>
+  <data name="DetailFailed" xml:space="preserve"><value>Die Statistik konnte nicht geladen werden.</value></data>
+  <data name="DetailCounting" xml:space="preserve"><value>Jedes Buch und jede Seite wird gezählt…</value></data>
+  <data name="DetailEmpty" xml:space="preserve"><value>Diese Bibliothek hat noch keine Bücher.</value></data>
+  <data name="DetailAverageFile" xml:space="preserve"><value>Datei im Schnitt</value></data>
+  <data name="DetailAveragePages" xml:space="preserve"><value>Seiten im Schnitt</value></data>
+  <data name="DetailFormats" xml:space="preserve"><value>Dateiformate</value></data>
+  <data name="DetailFormatsHint" xml:space="preserve"><value>Nach Dateiendung. Die Analyse erkennt, was eine Datei wirklich ist: eine .cbr-Datei kann ein ZIP-Archiv (CBZ) sein. Seiten: der Durchschnitt der analysierten Bücher, in Klammern die wenigsten und meisten.</value></data>
+  <data name="DetailColumnFormat" xml:space="preserve"><value>Format</value></data>
+  <data name="DetailColumnBooks" xml:space="preserve"><value>Bücher</value></data>
+  <data name="DetailColumnTotal" xml:space="preserve"><value>Gesamt</value></data>
+  <data name="DetailColumnSmallest" xml:space="preserve"><value>Kleinste</value></data>
+  <data name="DetailColumnAverage" xml:space="preserve"><value>Schnitt</value></data>
+  <data name="DetailColumnLargest" xml:space="preserve"><value>Größte</value></data>
+  <data name="DetailColumnPages" xml:space="preserve"><value>Seiten</value></data>
+  <data name="DetailFileSizes" xml:space="preserve"><value>Dateigrößen</value></data>
+  <data name="DetailPageCounts" xml:space="preserve"><value>Seiten pro Buch</value></data>
+  <data name="DetailNotAnalyzed" xml:space="preserve"><value>Noch kein Buch wurde analysiert.</value></data>
+  <data name="DetailPageCountsHint" xml:space="preserve"><value>Nur analysierte Bücher zählen.</value></data>
+  <data name="DetailPageImages" xml:space="preserve"><value>Seitenbilder</value></data>
+  <data name="DetailPageImagesHint" xml:space="preserve"><value>Jede Seite der analysierten Bücher nach Bildtyp. Pixelgrößen gibt es nur in Bibliotheken mit eingeschaltetem „Seitenmaße analysieren“.</value></data>
+  <data name="DetailColumnImageType" xml:space="preserve"><value>Bildtyp</value></data>
+  <data name="DetailColumnAverageDimensions" xml:space="preserve"><value>Pixel im Schnitt</value></data>
+  <data name="DetailColumnLargestDimensions" xml:space="preserve"><value>Breiteste × höchste</value></data>
+  <data name="DetailColumnLandscape" xml:space="preserve"><value>Querformat</value></data>
+  <data name="DetailLandscapeHint" xml:space="preserve"><value>Seiten, die breiter als hoch sind, oft Doppelseiten</value></data>
+  <data name="DetailContents" xml:space="preserve"><value>Was die Dateien sind</value></data>
+  <data name="DetailDetected" xml:space="preserve"><value>Erkanntes Format</value></data>
+  <data name="DetailAnalysis" xml:space="preserve"><value>Analyse</value></data>
+  <data name="DetailBooksPerSeries" xml:space="preserve"><value>Bücher pro Serie</value></data>
+  <data name="DetailMore" xml:space="preserve"><value>Außerdem</value></data>
+  <data name="DetailStandouts" xml:space="preserve"><value>Auffällige Bücher</value></data>
+  <data name="DetailLargestFiles" xml:space="preserve"><value>Größte Dateien</value></data>
+  <data name="DetailMostPages" xml:space="preserve"><value>Meiste Seiten</value></data>
+  <data name="DetailFewestPages" xml:space="preserve"><value>Wenigste Seiten</value></data>
+  <data name="DetailNone" xml:space="preserve"><value>Keine</value></data>
+  <data name="DetailNoExtension" xml:space="preserve"><value>(keine Endung)</value></data>
+  <data name="DetailReallyIs_2" xml:space="preserve"><value>{0} eigentlich {1}</value></data>
+  <data name="DetailSummary_4" xml:space="preserve"><value>Kleinste {0} · Median {1} · Schnitt {2} · größte {3}</value></data>
+  <data name="DetailRangeUnder_1" xml:space="preserve"><value>unter {0}</value></data>
+  <data name="DetailRangeBetween_2" xml:space="preserve"><value>{0} bis {1}</value></data>
+  <data name="DetailRangeFrom_1" xml:space="preserve"><value>{0} und mehr</value></data>
+  <data name="DetailUnknownType" xml:space="preserve"><value>Unbekannt</value></data>
+  <data name="DetailDimensions_2" xml:space="preserve"><value>{0} × {1}</value></data>
+  <data name="DetailCountedIn_1" xml:space="preserve"><value>Gezählt in {0} s</value></data>
+  <data name="DetailPagesValue_1" xml:space="preserve"><value>1 Seite</value></data>
+  <data name="DetailPagesValue_2" xml:space="preserve"><value>{0} Seiten</value></data>
+  <data name="DetailComicInfo_2" xml:space="preserve"><value>{0} mit ComicInfo.xml ({1})</value></data>
+  <data name="DetailSolid_1" xml:space="preserve"><value>{0} solide Archive</value></data>
+  <data name="DetailConverted_2" xml:space="preserve"><value>{0} in CBZ umgewandelt ({1})</value></data>
+  <data name="DetailIgnored_1" xml:space="preserve"><value>{0} ignorierte Dateien</value></data>
+  <data name="DetailTrash_1" xml:space="preserve"><value>{0} im Papierkorb, nicht gezählt</value></data>
 </root>

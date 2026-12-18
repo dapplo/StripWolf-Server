@@ -139,6 +139,15 @@ public static class LibraryEndpoints
             return TypedResults.NoContent();
         });
 
+        // the library's detailed statistics (docs/stripwolf-api.md, "GET admin/libraries/{id}/details"): reads every book and page of
+        // the library, so only its own page asks for it
+        admin.MapGet("/{id}/details", async (string id, HttpContext context, ILibraryRepository libraries) =>
+        {
+            var stats = await libraries.DetailStatsAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(stats.ToDto());
+        });
+
         // scan speed (docs/scan-speed.md): the history of finished scans and test runs, and the scan test
         admin.MapGet("/{id}/scan-history", async (string id, int? size, HttpContext context, ILibraryRepository libraries, IScanHistoryRepository history) =>
         {

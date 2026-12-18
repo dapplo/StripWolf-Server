@@ -34,6 +34,12 @@ public interface ILibraryRepository
     /// </summary>
     Task<List<LibraryStats>> StatsAsync(string userId, LibraryAccess access, bool withDiskSize, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// <c>GET admin/libraries/{id}/details</c>: the detailed statistics of a library (file formats, file sizes, pages, page images) over
+    /// every file of it the server knows; null when the library does not exist. Reads every book and page of the library: on demand only.
+    /// </summary>
+    Task<LibraryDetailStats?> DetailStatsAsync(string libraryId, CancellationToken cancellationToken = default);
+
     /// <summary>Records the end of a completed scan (the "last seen" of the library's ignored files)</summary>
     Task SetLastScanAsync(string libraryId, CancellationToken cancellationToken = default);
 }

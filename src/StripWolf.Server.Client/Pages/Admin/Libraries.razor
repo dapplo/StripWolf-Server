@@ -201,6 +201,7 @@
                     <button type="button" class="btn small" @onclick='() => ActionAsync(library, "refresh-metadata", false)'>@Text.RefreshMetadata</button>
                     <button type="button" class="btn small" @onclick='() => ActionAsync(library, "empty-trash", false)'>@Text.EmptyTrash</button>
                     <a class="btn small" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/scan-speed")" data-testid="library-scan-speed">@Text.ScanSpeed</a>
+                    <a class="btn small" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/statistics")" data-testid="library-statistics">@Text.LibraryStatistics</a>
                     <span class="spacer"></span>
                     <button type="button" class="btn small" @onclick="() => { _editing = library; _editorOpen = true; }"><Icon Name="edit" /> @Text.Edit</button>
                     <button type="button" class="btn small danger" @onclick="() => _deleting = library"><Icon Name="delete" /> @Text.Delete</button>
