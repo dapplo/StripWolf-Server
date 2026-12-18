@@ -12,18 +12,18 @@ public static class SeriesEndpoints
         // the per-series tasks are server administration
         var admin = app.MapGroup(Api.AdminPrefix + "/series");
 
-        group.MapPost("/list", async (HttpContext context, ISeriesRepository series) =>
+        group.MapPost("/list", async (HttpContext context, ISeriesRepository series, IShelfRepository shelves) =>
         {
             var user = context.CurrentUser();
-            var search = SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Series);
+            var search = await ShelfEndpoints.ResolveAsync(SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Series), context, shelves);
             var page = await series.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted);
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
-        group.MapPost("/list/alphabetical-groups", async (HttpContext context, ISeriesRepository series) =>
+        group.MapPost("/list/alphabetical-groups", async (HttpContext context, ISeriesRepository series, IShelfRepository shelves) =>
         {
             var user = context.CurrentUser();
-            var search = SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Series);
+            var search = await ShelfEndpoints.ResolveAsync(SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Series), context, shelves);
             return TypedResults.Ok((await series.AlphabeticalGroupsAsync(search, user.Id, user.Access, context.RequestAborted)).ToDto(group => group.ToDto()));
         });
 

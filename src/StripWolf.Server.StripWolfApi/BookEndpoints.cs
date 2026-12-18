@@ -14,10 +14,10 @@ public static class BookEndpoints
         // the per-book tasks are server administration
         var admin = app.MapGroup(Api.AdminPrefix + "/books");
 
-        group.MapPost("/list", async (HttpContext context, IBookRepository books) =>
+        group.MapPost("/list", async (HttpContext context, IBookRepository books, IShelfRepository shelves) =>
         {
             var user = context.CurrentUser();
-            var search = SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Book);
+            var search = await ShelfEndpoints.ResolveAsync(SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Book), context, shelves);
             var page = await books.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted);
             return TypedResults.Ok(Http.Restrict(page, user));
         });

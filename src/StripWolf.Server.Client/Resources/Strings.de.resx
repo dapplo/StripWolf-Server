@@ -361,6 +361,10 @@
   <data name="SearchResults_1" xml:space="preserve"><value>Ergebnisse für „{0}“</value></data>
   <data name="SearchHint" xml:space="preserve"><value>Gib mindestens zwei Zeichen ein.</value></data>
   <data name="SeeAllResults" xml:space="preserve"><value>Alle Ergebnisse anzeigen</value></data>
+  <data name="SearchIn" xml:space="preserve"><value>Suchen in</value></data>
+  <data name="Everywhere" xml:space="preserve"><value>Überall</value></data>
+  <data name="SearchPlaceholderIn_1" xml:space="preserve"><value>In {0} suchen</value></data>
+  <data name="SearchResultsIn_2" xml:space="preserve"><value>Ergebnisse für „{0}“ in {1}</value></data>
   <data name="ChangePassword" xml:space="preserve"><value>Passwort ändern</value></data>
   <data name="PasswordChanged" xml:space="preserve"><value>Passwort geändert.</value></data>
   <data name="LostPasswordLink" xml:space="preserve"><value>Passwort vergessen?</value></data>

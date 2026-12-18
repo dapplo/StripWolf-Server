@@ -174,4 +174,63 @@ public class ShelfTests(ScannedServer server) : IClassFixture<ScannedServer>
         (await admin.DeleteAsync($"/api/stripwolf/v1/admin/shelves/{sfId}", Ct)).EnsureSuccessStatusCode();
         (await admin.DeleteAsync($"/api/stripwolf/v1/admin/shelves/{spaceId}", Ct)).EnsureSuccessStatusCode();
     }
+
+    private static object OnShelf(string id, string op = "is") => new { condition = new { shelfId = new { @operator = op, value = id } } };
+
+    [Fact]
+    public async Task Searches_can_be_limited_to_a_shelf_the_caller_may_see()
+    {
+        using var admin = server.Admin();
+        var alpha = (await server.SeriesAsync("Alpha Saga"))["id"]!.GetValue<string>();
+        var gamma = (await server.SeriesAsync("Gamma"))["id"]!.GetValue<string>();
+        var alphaShelf = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves", new { name = "Search A", labelsAny = new[] { "search-a" } }, Ct)))["id"]!.GetValue<string>();
+        var gammaShelf = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves", new { name = "Search G", labelsAny = new[] { "search-g" } }, Ct)))["id"]!.GetValue<string>();
+        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/shelves/{alphaShelf}/series", new { seriesIds = new[] { alpha } }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/shelves/{gammaShelf}/series", new { seriesIds = new[] { gamma } }, Ct)).EnsureSuccessStatusCode();
+        var alphaList = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/collections", new { name = "Search alpha", ordered = false, seriesIds = new[] { alpha } }, Ct)))["id"]!.GetValue<string>();
+        var bothList = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/collections", new { name = "Search both", ordered = false, seriesIds = new[] { alpha, gamma } }, Ct)))["id"]!.GetValue<string>();
+        try
+        {
+            // series and books on the shelf, or not on it; an unknown shelf holds nothing
+            Assert.Equal(["Gamma"], Titles(await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/series/list?unpaged=true", OnShelf(gammaShelf), Ct))));
+            var notOnIt = Titles(await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/series/list?unpaged=true", OnShelf(gammaShelf, "isNot"), Ct)));
+            Assert.Contains("Alpha Saga", notOnIt);
+            Assert.DoesNotContain("Gamma", notOnIt);
+            var books = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/books/list?unpaged=true", OnShelf(gammaShelf), Ct));
+            Assert.NotEmpty(books["content"]!.AsArray());
+            Assert.All(books["content"]!.AsArray(), b => Assert.Equal(gamma, b!["seriesId"]!.GetValue<string>()));
+            Assert.Empty((await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/series/list", OnShelf("nope"), Ct)))["content"]!.AsArray());
+            // the Komga API stays Komga: no shelfId
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/v1/series/list", OnShelf(gammaShelf), Ct)).StatusCode);
+
+            // collections with a series on the shelf, still showing all their series
+            var lists = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/collections?unpaged=true&search=search&shelf_id={gammaShelf}", Ct)))["content"]!.AsArray();
+            Assert.Equal([bothList], lists.Select(c => c!["id"]!.GetValue<string>()));
+            Assert.Equal(2, lists[0]!["seriesIds"]!.AsArray().Count);
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/stripwolf/v1/collections?shelf_id=nope", Ct)).StatusCode);
+
+            // a user limited to shelf A cannot narrow to shelf G: nothing is on it for them, and its lists are not found
+            var user = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users",
+                new { email = "search@example.com", password = "search-password-1", roles = new[] { "PAGE_STREAMING" } }, Ct));
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/stripwolf/v1/admin/users/{user["id"]!.GetValue<string>()}/shelves", new { shelfIds = new[] { alphaShelf } }, Ct)).StatusCode);
+            using var limited = server.WithBasic("search@example.com", "search-password-1");
+            Assert.Equal(["Alpha Saga"], Titles(await TestServer.JsonAsync(await limited.PostAsJsonAsync("/api/stripwolf/v1/series/list?unpaged=true", OnShelf(alphaShelf), Ct))));
+            Assert.Empty((await TestServer.JsonAsync(await limited.PostAsJsonAsync("/api/stripwolf/v1/series/list?unpaged=true", OnShelf(gammaShelf), Ct)))["content"]!.AsArray());
+            Assert.Empty((await TestServer.JsonAsync(await limited.PostAsJsonAsync("/api/stripwolf/v1/books/list?unpaged=true", OnShelf(gammaShelf), Ct)))["content"]!.AsArray());
+            Assert.Equal(HttpStatusCode.NotFound, (await limited.GetAsync($"/api/stripwolf/v1/collections?shelf_id={gammaShelf}", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await limited.GetAsync($"/api/stripwolf/v1/readlists?shelf_id={gammaShelf}", Ct)).StatusCode);
+            // "not on shelf A" leaves nothing for a user who only sees shelf A
+            Assert.Empty((await TestServer.JsonAsync(await limited.PostAsJsonAsync("/api/stripwolf/v1/series/list?unpaged=true", OnShelf(alphaShelf, "isNot"), Ct)))["content"]!.AsArray());
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/stripwolf/v1/admin/users/{user["id"]!.GetValue<string>()}/shelves", new { shelfIds = Array.Empty<string>() }, Ct)).StatusCode);
+        }
+        finally
+        {
+            await admin.DeleteAsync($"/api/stripwolf/v1/collections/{alphaList}", Ct);
+            await admin.DeleteAsync($"/api/stripwolf/v1/collections/{bothList}", Ct);
+            await admin.PatchAsJsonAsync($"/api/stripwolf/v1/series/{alpha}/metadata", new { sharingLabels = Array.Empty<string>() }, Ct);
+            await admin.PatchAsJsonAsync($"/api/stripwolf/v1/series/{gamma}/metadata", new { sharingLabels = Array.Empty<string>() }, Ct);
+            await admin.DeleteAsync($"/api/stripwolf/v1/admin/shelves/{alphaShelf}", Ct);
+            await admin.DeleteAsync($"/api/stripwolf/v1/admin/shelves/{gammaShelf}", Ct);
+        }
+    }
 }

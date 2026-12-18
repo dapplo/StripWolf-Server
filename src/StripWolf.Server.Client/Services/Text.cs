@@ -454,6 +454,10 @@ public static class Text
     public static string SearchResults(string q) => F("SearchResults_1", q);
     public static string SearchHint => L("SearchHint");
     public static string SeeAllResults => L("SeeAllResults");
+    public static string SearchIn => L("SearchIn");
+    public static string Everywhere => L("Everywhere");
+    public static string SearchPlaceholderIn(string place) => F("SearchPlaceholderIn_1", place);
+    public static string SearchResultsIn(string q, string place) => F("SearchResultsIn_2", q, place);
 
     // account and admin
     public static string UiLanguage => L("UiLanguage");
