@@ -16,11 +16,13 @@ public sealed record CatalogueFillRow(string Field, string Current, string Found
 /// <summary>
 /// What "Fetch details" offers to fill into the book editor from a picked edition (docs/isbn-lookup.md): the merged catalogue record
 /// of its ISBN, else the search's own record. Ticked by default: the ISBN, and every value the book does not have yet (a title that
-/// is only the file name counts as none). Links are added to the book's, never replace them.
+/// is only the file name counts as none). Links are added to the book's, never replace them. The series title is the series' own,
+/// shared by all its books: offered, but only ticked when the series has none.
 /// </summary>
 public static class CatalogueFill
 {
     public const string Isbn = "isbn";
+    public const string Series = "series";
     public const string Title = "title";
     public const string Number = "number";
     public const string ReleaseDate = "releaseDate";
@@ -29,7 +31,7 @@ public static class CatalogueFill
     public const string Links = "links";
 
     /// <summary>The fields, in the editor's order</summary>
-    public static IReadOnlyList<string> Fields { get; } = [Isbn, Title, Number, ReleaseDate, Summary, Authors, Links];
+    public static IReadOnlyList<string> Fields { get; } = [Isbn, Series, Title, Number, ReleaseDate, Summary, Authors, Links];
 
     /// <param name="current">The editor's values by field</param>
     /// <param name="titleIsPlaceholder">The book's title is only its file name (the search had no title of its own to look for)</param>
@@ -41,6 +43,7 @@ public static class CatalogueFill
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [Isbn] = candidate.Isbn,
+            [Series] = found?.Series ?? candidate.Series ?? "",
             [Title] = found?.Title ?? candidate.Title ?? "",
             // the number only from a record of the same series (the linked data of the KB has none: then the search's)
             [Number] = found?.Number ?? candidate.Number ?? "",

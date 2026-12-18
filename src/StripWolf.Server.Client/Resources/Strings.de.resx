@@ -1990,6 +1990,8 @@
   <data name="CatalogueFillFound" xml:space="preserve"><value>Aus dem Katalog</value></data>
   <data name="CatalogueFillNothing" xml:space="preserve"><value>Der Katalog kennt nichts, was dieses Buch nicht schon hat.</value></data>
   <data name="CatalogueFillEditionHint" xml:space="preserve"><value>Das ist eine Ausgabe des Albums, nicht unbedingt deine Auflage: nur der Barcode unterscheidet Auflagen. Ein später gelesener Barcode oder OCR-Fund ersetzt diese ISBN.</value></data>
+  <data name="CatalogueFillSeriesHint" xml:space="preserve"><value>Der Serientitel gehört zur Serie und ändert ihn für alle ihre Bücher. Kataloge nennen manchmal eine Verlagsreihe statt der Serie.</value></data>
+  <data name="BookSeriesTitleHint_1" xml:space="preserve"><value>Titel der Serie, gilt für alle ihre {0} Bücher.</value></data>
   <data name="CatalogueFillBack" xml:space="preserve"><value>Zurück zur Liste</value></data>
   <data name="CatalogueFillApply" xml:space="preserve"><value>Übernehmen</value></data>
   <data name="BackgroundWorkConversions" xml:space="preserve"><value>Umwandlungen in CBZ</value></data>
