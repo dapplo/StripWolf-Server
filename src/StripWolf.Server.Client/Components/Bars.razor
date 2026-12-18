@@ -1,0 +1,19 @@
+@* A horizontal bar per row, scaled to the largest count (the library statistics' ranges) *@
+<ul class="bars" role="list">
+    @{
+        var max = Rows.Count == 0 ? 0 : Rows.Max(row => row.Count);
+    }
+    @foreach (var (label, count) in Rows)
+    {
+        <li @key="label" data-testid="bar">
+            <span class="bar-label">@label</span>
+            <progress max="@max" value="@LibraryDetailsView.BarValue(count, max)" aria-hidden="true"></progress>
+            <span class="bar-count">@LibraryCardView.Count(count)</span>
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>The rows: what they count and how many</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<(string Label, long Count)> Rows { get; set; } = [];
+}

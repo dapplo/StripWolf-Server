@@ -748,6 +748,10 @@ public sealed class ApiClient(HttpClient http)
     public Task<ScanSettingValuesDto> ScanSettingsAsync(string libraryId, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/scan-settings", AdminJsonContext.Default.ScanSettingValuesDto, ct);
 
+    /// <summary>The detailed statistics of a library (<c>GET admin/libraries/{id}/details</c>): reads every book and page of it on the server</summary>
+    public Task<LibraryDetailStatsDto> LibraryDetailsAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/details", AdminJsonContext.Default.LibraryDetailStatsDto, ct);
+
     /// <summary>The newest finished scans and scan test runs of a library (<c>GET libraries/{id}/scan-history</c>)</summary>
     public Task<List<ScanHistoryEntryDto>> ScanHistoryAsync(string libraryId, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/scan-history", AdminJsonContext.Default.ListScanHistoryEntryDto, ct);

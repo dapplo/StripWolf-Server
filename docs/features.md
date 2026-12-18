@@ -175,6 +175,16 @@ and analyzed like a scan, once per setting tried and with the file cache dropped
 tries 1, 2, 4, 8 books read at once, then more workers, then larger or smaller reads, and goes on only while a step is at least
 5 % faster; the fastest settings can then be applied to the library with one click. Details: [scan-speed.md](scan-speed.md).
 
+**Library statistics.** Each library's "Statistics" page (Manage libraries, the library's "More" menu) shows what the library holds in detail: books, series,
+pages, size on disk, average file and pages as tiles; a table of the **file formats** by extension (books, share, total, smallest,
+average and largest file, pages on average with the fewest and most), noting files whose content is another format than their
+extension says (a `.cbr` that is a ZIP archive); bars of the **file sizes** and **pages per book** with smallest, median, average
+and largest; the **page images** per image type (pages, smallest, average and largest page in bytes, average and largest pixel
+size, landscape pages); what the files are (detected formats, analysis state, books per series, ComicInfo.xml, solid archives,
+converted CBZs, ignored files, books in the trash); and the **books that stand out** (largest files, most and fewest pages, each
+linking to its book). It counts from the database only, but over every book and page of the library, so it has its own page and
+is counted when the page opens or "Count again" is pressed (`GET /api/stripwolf/v1/admin/libraries/{id}/details`).
+
 **Hashing.** With the library option "Hash files" (on by default) each new or changed file gets an XXH128 hash, as in Komga.
 The hash is what finds [identical files](#duplicates).
 

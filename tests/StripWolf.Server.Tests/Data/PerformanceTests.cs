@@ -347,6 +347,59 @@ public sealed class PerformanceTests(ITestOutputHelper output)
     }
 
     /// <summary>The large library: <see cref="SeriesCount"/> series of <see cref="BooksPerSeries"/> books, as described on the class</summary>
+    /// <summary>
+    /// A library's statistics page (GET admin/libraries/{id}/details) reads every book and page of the library. Without planner
+    /// statistics (as after a first scan) the queries must still start from the library's books and read each book's pages by key,
+    /// never pass over the pages of every library.
+    /// </summary>
+    [Fact]
+    public async Task Library_details_are_fast_without_planner_statistics()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var user = await db.AddUserAsync();
+        await db.Database.WriteAsync(s =>
+        {
+            Seed(s, library.Id, user.Id);
+            s.Exec("DELETE FROM sqlite_stat1");
+        }, Ct);
+
+        var plans = await db.Database.ReadAsync(session =>
+        {
+            var details = new List<string>();
+            foreach (var command in new[] { LibraryRepository.DetailBooksCommand(session, library.Id), LibraryRepository.DetailPagesCommand(session, library.Id) })
+            {
+                using (command)
+                {
+                    command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+                    using var reader = command.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        details.Add(reader.GetString(3));
+                    }
+                }
+            }
+            return details;
+        }, Ct);
+        output.WriteLine(string.Join("\n", plans));
+        Assert.Equal(2, plans.Count(line => line.Contains("SEARCH b USING INDEX ux_book_library_url (library_id=?)", StringComparison.Ordinal)));
+        Assert.Contains(plans, line => line.Contains("SEARCH p USING PRIMARY KEY (book_id=?)", StringComparison.Ordinal));
+        Assert.DoesNotContain(plans, line => line.StartsWith("SCAN p", StringComparison.Ordinal) || line.StartsWith("SCAN md", StringComparison.Ordinal));
+
+        await db.Libraries.DetailStatsAsync(library.Id, Ct); // warm the page cache
+        var watch = Stopwatch.StartNew();
+        var stats = await db.Libraries.DetailStatsAsync(library.Id, Ct);
+        watch.Stop();
+        output.WriteLine($"details of 50,000 books with 500,000 pages: {watch.Elapsed.TotalMilliseconds:F1} ms");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"details took {watch.Elapsed.TotalMilliseconds} ms");
+        Assert.NotNull(stats);
+        Assert.Equal(SeriesCount * BooksPerSeries, stats.FileSizes.Count);
+        Assert.Equal(SeriesCount * BooksPerSeries * 10L, stats.PageCounts.Sum);
+        Assert.Equal(SeriesCount * BooksPerSeries * 10L, stats.PageImages.Single().Pages);
+        Assert.Equal(1_000_010, stats.LargestFiles[0].Value);
+        Assert.Equal(LibraryDetails.Standouts, stats.MostPages.Count);
+    }
+
     private static void Seed(DbSession s, string libraryId, string userId)
     {
         s.Command("""
