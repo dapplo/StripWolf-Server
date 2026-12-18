@@ -1066,6 +1066,14 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(Sw.CatalogueDetailsDto, ct))!;
     }
 
+    /// <summary>The details of a candidate known by its catalogue's own id (a Metron issue)</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.CatalogueDetailsDto> CatalogueRecordAsync(string catalogue, string recordId, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync($"api/stripwolf/v1/catalogue-records/{Esc(catalogue)}/{Esc(recordId)}", ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.CatalogueDetailsDto, ct))!;
+    }
+
     /// <summary>The book's last ISBN lookup with the catalogue of each filled field (admins), or null when never looked up</summary>
     /// <summary>The barcode the barcode search found in a book (admins); null when it found none</summary>
     public Task<BookBarcodeDto?> BookBarcodeAsync(string bookId, CancellationToken ct = default) =>

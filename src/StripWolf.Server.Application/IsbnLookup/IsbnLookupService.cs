@@ -324,7 +324,7 @@ public sealed class IsbnLookupService(
     }
 
     /// <summary>The catalogue pages of the records, as the book's links</summary>
-    private static List<WebLink> Links(IEnumerable<BookRecord> records) =>
+    public static List<WebLink> Links(IEnumerable<BookRecord> records) =>
         records.Where(r => r.Url is not null).Select(r => new WebLink(LinkLabels.GetValueOrDefault(r.Source, r.Source), r.Url!)).ToList();
 
     /// <summary>

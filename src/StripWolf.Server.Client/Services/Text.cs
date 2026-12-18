@@ -732,6 +732,8 @@ public static class Text
     public static string FetchedNote(string fields) => F("FetchedNote_1", fields);
     public static string CatalogueSearchHint(IReadOnlyList<string> catalogues) => F("CatalogueSearchHint_1", string.Join(", ", catalogues));
     public static string CatalogueSearchNoCatalogue => L("CatalogueSearchNoCatalogue");
+    public static string CatalogueSearchMetronHint => L("CatalogueSearchMetronHint");
+    public static string CatalogueSearchMetronMissing => L("CatalogueSearchMetronMissing");
     public static string CatalogueSearchNothing => L("CatalogueSearchNothing");
     public static string CatalogueFillTake => L("CatalogueFillTake");
     public static string CatalogueFillField => L("CatalogueFillField");

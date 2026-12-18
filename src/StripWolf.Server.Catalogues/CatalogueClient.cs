@@ -298,16 +298,55 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
     /// <summary>Least time a title search may take: the catalogues take several seconds to search titles (the BnF up to 15)</summary>
     public const int SearchTimeoutSeconds = 45;
 
+    /// <summary>Whether <paramref name="source"/> can be searched now: Metron only while an account is configured</summary>
+    public bool CanSearch(string source) => source != LookupSources.Metron || HasMetronAccount(_settings);
+
+    /// <summary>
+    /// Searches Metron for the issue with the book's series and number (docs/isbn-lookup.md, "Fetch details"): one request, the issue
+    /// list filtered by every series word (<see cref="CatalogueSearchSources.MetronSeriesWords"/>) and the exact number; nothing
+    /// without both. Metron has no title search: its issues are only found by series and number.
+    /// </summary>
+    private async Task<CatalogueSearchAnswer> SearchMetronAsync(CatalogueSearchQuery query, CancellationToken cancellationToken)
+    {
+        var words = CatalogueSearchSources.MetronSeriesWords(query.Series);
+        if (!HasMetronAccount(_settings) || words.Count == 0 || CatalogueSearchSources.MetronNumber(query.Number) is not { } number)
+        {
+            return new CatalogueSearchAnswer(CatalogueOutcome.NotFound, []);
+        }
+        return await SearchOneAsync(LookupSources.Metron, LookupSources.Metron,
+            "https://metron.cloud/api/issue/?series_name=" + Uri.EscapeDataString(string.Join(' ', words)) + "&number=" + Uri.EscapeDataString(number),
+            "application/json", body => MetronParser.ParseSearch(body), cancellationToken);
+    }
+
+    /// <summary>
+    /// The full record of a hit known by the catalogue's own id: a Metron issue (<c>/api/issue/{id}/</c>), one request paced and rate
+    /// limited with the UPC lookups. Not counted in the catalogue's health, like the searches.
+    /// </summary>
+    public async Task<CatalogueSearchAnswer> RecordAsync(string source, string recordId, CancellationToken cancellationToken)
+    {
+        if (source != LookupSources.Metron || !HasMetronAccount(_settings) || recordId.Length is 0 or > 12 || !recordId.All(char.IsAsciiDigit))
+        {
+            return new CatalogueSearchAnswer(CatalogueOutcome.NotFound, []);
+        }
+        return await SearchOneAsync(LookupSources.Metron, LookupSources.Metron, "https://metron.cloud/api/issue/" + recordId + "/", "application/json",
+            MetronParser.ParseIssueHit, cancellationToken);
+    }
+
     /// <summary>The state of the KB's SRU interface (another host than its linked data), used by title searches only</summary>
     private const string KbSru = "KB_SRU";
 
     /// <summary>
-    /// Searches a catalogue by title (docs/isbn-lookup.md, "Fetch details"): the DNB's and the BnF's SRU interfaces; for the KB both its
-    /// linked data and its SRU interface, at the same time, their records together. Unscored; the answers are not counted in the
+    /// Searches a catalogue by title (docs/isbn-lookup.md, "Fetch details"): the DNB's, the BnF's and the Library of Congress' SRU
+    /// interfaces; for the KB both its linked data and its SRU interface, at the same time, their records together; Metron by series
+    /// and number (<see cref="SearchMetronAsync"/>). Unscored; the answers are not counted in the
     /// catalogues' health (a search finding nothing says nothing about the catalogue).
     /// </summary>
     public async Task<CatalogueSearchAnswer> SearchAsync(string source, CatalogueSearchQuery query, CancellationToken cancellationToken)
     {
+        if (source == LookupSources.Metron)
+        {
+            return await SearchMetronAsync(query, cancellationToken);
+        }
         var words = query.SearchWords();
         if (words.Count == 0)
         {
@@ -315,6 +354,15 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         }
         switch (source)
         {
+            case LookupSources.Loc:
+            {
+                // the Library of Congress serves SRU over plain HTTP only (port 210): only the title words are sent, the answer is
+                // parsed as untrusted
+                var cql = string.Join(" and ", words.Select(w => "dc.title=" + w));
+                return await SearchOneAsync(LookupSources.Loc, LookupSources.Loc,
+                    "http://lx2.loc.gov:210/LCDB?version=1.1&operation=searchRetrieve&recordSchema=marcxml&maximumRecords=50&query=" + Uri.EscapeDataString(cql),
+                    "application/xml", body => Marc21Parser.ParseAll(body, LookupSources.Loc), cancellationToken);
+            }
             case LookupSources.Dnb:
             {
                 var cql = string.Join(" and ", words.Select(w => "tit=" + w)) + " and mat=books";
@@ -363,11 +411,18 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             }
         }
         await state.Gate.WaitAsync(cancellationToken);
+        var metron = source == LookupSources.Metron;
         try
         {
+            if (metron && state.BlockedFor is { } blockedFor && blockedFor != MetronAccount())
+            {
+                // the account was refused, and an admin has entered another one since
+                state.BlockedUntil = default;
+                state.BlockedFor = null;
+            }
             if (state.BlockedUntil > clock.GetUtcNow())
             {
-                return new CatalogueSearchAnswer(CatalogueOutcome.RateLimited, [], state.BlockedUntil);
+                return new CatalogueSearchAnswer(CatalogueOutcome.RateLimited, [], state.BlockedUntil, metron && state.BlockedFor is not null ? MetronSignInRefused : null);
             }
             List<CatalogueHit> hits = [];
             var answer = await RequestAsync(state, source, "a title search", url, cancellationToken, body =>
@@ -378,6 +433,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             if (answer.Outcome == CatalogueOutcome.RateLimited)
             {
                 state.BlockedUntil = answer.RetryAfter ?? clock.GetUtcNow() + MinBackoff;
+                state.BlockedFor = metron && answer.Problem == MetronSignInRefused ? MetronAccount() : null;
                 logger.LogWarning("Catalogue search: {Source} asked to slow down; not asked again before {Until:u}", source, state.BlockedUntil);
                 return new CatalogueSearchAnswer(CatalogueOutcome.RateLimited, [], state.BlockedUntil, answer.Problem);
             }

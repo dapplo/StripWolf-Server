@@ -180,7 +180,10 @@ public static class StripWolfEndpoints
                 new CatalogueSearchQueryDto(result.Query.Title, result.Query.Series, result.Query.Number),
                 result.Catalogues,
                 result.Candidates.Select(c => new CatalogueCandidateDto(c.Isbn, c.Record.Source, c.Record.Title, c.Record.Series, c.Record.Number,
-                    c.Record.Publisher, c.Record.ReleaseDate, c.Record.Language, c.Record.Authors.Select(a => new AuthorDto(a.Name, a.Role)).ToList(), c.Score)).ToList())
+                    c.Record.Publisher, c.Record.ReleaseDate, c.Record.Language, c.Record.Authors.Select(a => new AuthorDto(a.Name, a.Role)).ToList(), c.Score)
+                {
+                    RecordId = c.RecordId,
+                }).ToList())
             {
                 Unavailable = result.Unavailable.Select(UnavailableDto).ToList(),
             });
@@ -192,14 +195,25 @@ public static class StripWolfEndpoints
         {
             var code = global::StripWolf.Formats.Identifiers.Isbn.Normalize(isbn) ?? throw ServiceException.BadRequest("Not an ISBN");
             var details = await isbnLookup.DetailsAsync(code, context.RequestAborted);
-            var r = details.Record;
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(new CatalogueDetailsDto(code, r is not null, r?.Title, r?.Series, r?.Number, r?.Publisher, r?.ReleaseDate, r?.Summary,
-                r?.Language, r?.Authors.Select(a => new AuthorDto(a.Name, a.Role)).ToList() ?? [], details.Links.Select(l => new WebLinkDto(l.Label, l.Url)).ToList(),
-                details.FieldSources)
+            return TypedResults.Ok(DetailsDto(details));
+        }).RequireAuthorization(Policies.Admin);
+
+        // "Fetch details": the full record of a candidate known by its catalogue's own id (a Metron issue), as for an ISBN
+        // (docs/stripwolf-api.md, "ISBN lookup"); changes nothing
+        group.MapGet("/catalogue-records/{catalogue}/{id}", async (string catalogue, string id, HttpContext context, CatalogueSearchService search) =>
+        {
+            if (StripWolf.Server.Domain.Lookup.LookupSources.Parse(catalogue) != StripWolf.Server.Domain.Lookup.LookupSources.Metron)
             {
-                Unavailable = details.Unavailable.Select(UnavailableDto).ToList(),
-            });
+                throw ServiceException.BadRequest("Only METRON records can be asked for by id");
+            }
+            if (id.Length is 0 or > 12 || !id.All(char.IsAsciiDigit))
+            {
+                throw ServiceException.BadRequest("Not a record id");
+            }
+            var details = await search.RecordAsync(StripWolf.Server.Domain.Lookup.LookupSources.Metron, id, context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(DetailsDto(details));
         }).RequireAuthorization(Policies.Admin);
 
         // the barcode the barcode search found in a book, and what its first digits say (docs/stripwolf-api.md, "Barcodes")
@@ -407,6 +421,17 @@ public static class StripWolfEndpoints
     /// Strong ETag of a library's row list for one user: it covers everything the rows depend on (the library's change cursor,
     /// which includes the user's progress, the series cover setting and the user's access), so equal tags mean equal bodies.
     /// </summary>
+    private static CatalogueDetailsDto DetailsDto(CatalogueDetails details)
+    {
+        var r = details.Record;
+        return new CatalogueDetailsDto(details.Isbn, r is not null, r?.Title, r?.Series, r?.Number, r?.Publisher, r?.ReleaseDate, r?.Summary,
+            r?.Language, r?.Authors.Select(a => new AuthorDto(a.Name, a.Role)).ToList() ?? [], details.Links.Select(l => new WebLinkDto(l.Label, l.Url)).ToList(),
+            details.FieldSources)
+        {
+            Unavailable = details.Unavailable.Select(UnavailableDto).ToList(),
+        };
+    }
+
     private static IsbnUnavailableCatalogueDto UnavailableDto(UnavailableCatalogue catalogue) =>
         new(catalogue.Source, catalogue.Reason, catalogue.Problem, catalogue.Until);
 

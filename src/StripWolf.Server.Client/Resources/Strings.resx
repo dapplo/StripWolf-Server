@@ -2010,7 +2010,9 @@
   <data name="FetchDetailsClose" xml:space="preserve"><value>Back to the details</value></data>
   <data name="FetchedNote_1" xml:space="preserve"><value>Filled in from the catalogue: {0}. Check them, then save.</value></data>
   <data name="CatalogueSearchHint_1" xml:space="preserve"><value>Searched by title in {0}. Series and number only decide the order.</value></data>
-  <data name="CatalogueSearchNoCatalogue" xml:space="preserve"><value>No catalogue can be searched for this book's language. German, French and Dutch books can be: set the series' language or the library's file name languages.</value></data>
+  <data name="CatalogueSearchNoCatalogue" xml:space="preserve"><value>No catalogue can be searched for this book's language. German, French, Dutch and English books can be: set the series' language or the library's file name languages.</value></data>
+  <data name="CatalogueSearchMetronMissing" xml:space="preserve"><value>Single issues can also be found in Metron once a Metron API token is set in Settings.</value></data>
+  <data name="CatalogueSearchMetronHint" xml:space="preserve"><value>Metron is searched by series and number: it finds single issues, not titles.</value></data>
   <data name="CatalogueSearchNothing" xml:space="preserve"><value>Nothing found. Change the title (fewer words often help) and search again.</value></data>
   <data name="CatalogueFillTake" xml:space="preserve"><value>Take</value></data>
   <data name="CatalogueFillField" xml:space="preserve"><value>Field</value></data>

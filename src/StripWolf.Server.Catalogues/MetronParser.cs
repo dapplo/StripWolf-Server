@@ -45,7 +45,73 @@ public static class MetronParser
     public static BookRecord? ParseIssue(Stream json)
     {
         using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
+        return Issue(document.RootElement);
+    }
+
+    /// <summary>
+    /// One issue (<c>/api/issue/{id}/</c>) as a search hit (docs/isbn-lookup.md, "Fetch details"): its record (<see cref="ParseIssue"/>)
+    /// with its <c>isbn</c> (a collected edition's; empty for a single issue) and its id. Empty when the answer is not an issue.
+    /// Throws <see cref="JsonException"/> on malformed JSON.
+    /// </summary>
+    public static List<CatalogueHit> ParseIssueHit(Stream json)
+    {
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
         var issue = document.RootElement;
+        if (Issue(issue) is not { } record || !issue.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out var value))
+        {
+            return [];
+        }
+        var isbn = StripWolf.Formats.Identifiers.Isbn.Normalize(OpenLibraryParser.Str(issue, "isbn"));
+        return [new CatalogueHit(isbn is null ? [] : [isbn], record, RecordId: value.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+    }
+
+    /// <summary>
+    /// The issues of a search answer (<c>/api/issue/?series_name=…&amp;number=…</c>, docs/isbn-lookup.md "Fetch details"): each with
+    /// its id, <c>series.name</c> with the series' first year ("Batman (2016)": several series share a name) and <c>number</c>,
+    /// <c>cover_date</c> (else <c>store_date</c>); no title, credits or ISBN (Metron's list has none: <see cref="ParseIssueHit"/> reads them when one is picked). At most
+    /// <paramref name="max"/>. Throws <see cref="JsonException"/> on malformed JSON or an answer that is not a list.
+    /// </summary>
+    public static List<CatalogueHit> ParseSearch(Stream json, int max = 50)
+    {
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
+        if (document.RootElement.ValueKind != JsonValueKind.Object
+            || !document.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
+        {
+            throw new JsonException("not a Metron list (no results)");
+        }
+        var hits = new List<CatalogueHit>();
+        foreach (var issue in results.EnumerateArray())
+        {
+            if (hits.Count >= max)
+            {
+                break;
+            }
+            if (issue.ValueKind != JsonValueKind.Object || !issue.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.Number
+                || !id.TryGetInt64(out var value) || value <= 0)
+            {
+                continue;
+            }
+            var series = issue.TryGetProperty("series", out var s) && s.ValueKind == JsonValueKind.Object ? s : default;
+            var name = series.ValueKind == JsonValueKind.Object ? BookRecords.Clean(OpenLibraryParser.Str(series, "name")) : null;
+            if (name is null)
+            {
+                continue;
+            }
+            var began = series.TryGetProperty("year_began", out var y) && y.ValueKind == JsonValueKind.Number && y.TryGetInt32(out var year) ? year : (int?)null;
+            var record = new BookRecord
+            {
+                Source = LookupSources.Metron,
+                Series = began is { } b ? $"{name} ({b.ToString(System.Globalization.CultureInfo.InvariantCulture)})" : name,
+                Number = BookRecords.Clean(OpenLibraryParser.Str(issue, "number"), 20),
+                ReleaseDate = BookRecords.ParseDate(OpenLibraryParser.Str(issue, "cover_date")) ?? BookRecords.ParseDate(OpenLibraryParser.Str(issue, "store_date")),
+            };
+            hits.Add(new CatalogueHit([], record, RecordId: value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+        return hits;
+    }
+
+    private static BookRecord? Issue(JsonElement issue)
+    {
         if (issue.ValueKind != JsonValueKind.Object || !issue.TryGetProperty("id", out _))
         {
             return null;

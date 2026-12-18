@@ -448,16 +448,28 @@ words to the catalogue. Without parameters the book's own title (empty when it i
 ```
 
 - `catalogues`: the catalogues searched, by the series' language, else the library's file name languages (`namingLanguages`),
-  else all: `DNB` (German), `BNF` (French), `KB` (Dutch: its linked data and its SRU interface together). Empty when none fits
-  the book's language; `candidates` is then empty.
+  else all: `DNB` (German), `BNF` (French), `KB` (Dutch: its linked data and its SRU interface together), `METRON` (English, only
+  while a Metron account is configured: single issues by series and number) and `LOC` (English: collected editions by title).
+  Empty when none fits the book's language; `candidates` is then empty.
 - `candidates[].score`: how well the edition fits (title words, +2 the series, +3 the number, less for an omnibus, an audio book or
-  another language; `docs/isbn-lookup.md`). Records without an ISBN are left out; one entry per ISBN.
+  another language; `docs/isbn-lookup.md`). Records without an ISBN are left out, except Metron issues; one entry per ISBN.
+- `candidates[].recordId` (since Contracts 2.13.0): a Metron issue's id, for a candidate found without its ISBN and details
+  (Metron's search lists series, number and cover date only; `title` is null and `isbn` empty). Its details are at
+  `GET catalogue-records/METRON/{recordId}`. Absent for an ISBN.
 - `unavailable`: the catalogues that could not be asked, as in `POST books/{id}/isbn-lookup`.
 
 The pick is saved with `PATCH books/{id}/metadata` and `"isbnSource": "MATCHED"` (StripWolf addition to the body; `USER`, the
 default, or `MATCHED`; any other value is refused with 400): the ISBN of an edition of the album, not necessarily the printing in
 hand, so the barcode or OCR search of the book may still replace it while it is not locked. Sending the same ISBN again keeps its
 source.
+
+### GET catalogue-records/{catalogue}/{id}
+
+Admins only. The details of a candidate known by its catalogue's own id (`candidates[].recordId`; only `METRON` issues so far), in
+the shape of `GET isbn-lookup/{isbn}`: `isbn` is the issue's ISBN (a collected edition's), empty for a single issue; `links` holds
+the issue's Metron page; every `fieldSources` value is `METRON`. One request to Metron, paced and rate limited with the UPC
+lookups; `found` is false for an issue Metron does not know or while no Metron account is configured, and `unavailable` names
+Metron when it could not be asked. 400 for another catalogue or an id that is not a number. Changes nothing.
 
 ### GET isbn-lookup/{isbn}
 
