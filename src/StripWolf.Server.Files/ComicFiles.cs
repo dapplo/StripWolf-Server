@@ -48,5 +48,7 @@ public sealed class ComicFiles : IComicFiles
 
     public byte[] WriteComicInfo(ComicInfo info) => ComicInfoWriter.Write(info);
 
+    public ICbzComicInfoPatch? PrepareComicInfoPatch(string path) => CbzComicInfoPatch.Prepare(path);
+
     public ComicInfo ToComicInfo(EpubMetadata metadata) => EpubReader.ToComicInfo(metadata);
 }

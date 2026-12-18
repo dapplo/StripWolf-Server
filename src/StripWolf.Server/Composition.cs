@@ -172,6 +172,7 @@ public static class Composition
         services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
         services.AddSingleton<PageReader>();
         services.AddSingleton<PageService>();
+        services.AddSingleton<CbzDownloads>();
         services.AddSingleton<BarcodeService>();
         services.AddSingleton<ScanTestService>();
         services.AddSingleton<PageHashService>();

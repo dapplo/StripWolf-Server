@@ -274,7 +274,8 @@ public static class BookEndpoints
 
     /// <summary>
     /// Streams a rendition of the book (<c>?rendition=</c>, see <see cref="BookRenditions"/>; <c>?format=cbz</c> is the older name of
-    /// <c>?rendition=cbz</c>): by default the CBZ the server stored for it, else its own file (<see cref="BookDownloads"/>)
+    /// <c>?rendition=cbz</c>): by default the CBZ the server stored for it, else its own file (<see cref="BookDownloads"/>); a CBZ with the
+    /// book's details in its ComicInfo.xml, <c>?rendition=original</c> the file byte for byte
     /// </summary>
     private static async Task<IResult> File(string id, HttpContext context, PageService pages)
     {
@@ -302,7 +303,7 @@ public static class BookEndpoints
         }
         var user = context.CurrentUser();
         var book = await pages.ResolveAsync(id, Http.ById(user), context.RequestAborted);
-        return rendition.Length > 0 ? BookDownloads.Original(context, book) : BookDownloads.Default(context, book);
+        return rendition.Length > 0 ? BookDownloads.Original(context, book) : await BookDownloads.DefaultWithDetailsAsync(context, book);
     }
 
     private static async Task<IResult> Sibling(string id, bool next, HttpContext context, IBookRepository books)

@@ -1115,6 +1115,12 @@ book as CBZ (see `GET books/{id}/file?rendition=cbz` below: a CBZ not made yet a
 `Last-Modified`, `Range` support and `Content-Disposition` with the file name (`<book name>.cbz` for a CBZ). A stored CBZ that has
 gone missing is not sent: the default download is then the book's own file until the next conversion pass makes it again.
 
+A CBZ sent here (the default download of a CBZ book or of a book with a stored CBZ, and `?rendition=cbz`) carries the book's details
+in its ComicInfo.xml: what a catalogue found or a person edited after the file was made is written into the sent copy, see
+`docs/comicinfo.md`, "ComicInfo.xml in downloads". The file on disk is not changed, so such a download can be a few kilobytes larger
+than `sizeBytes`, and its `ETag` and `Last-Modified` change with the details. `?rendition=original` and the Komga API send the
+file byte for byte.
+
 ### GET books/{id}/renditions
 
 The ways to download a book, the default first (`Cache-Control: no-store`; nothing is converted or read):
