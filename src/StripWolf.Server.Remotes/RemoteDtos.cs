@@ -11,7 +11,7 @@ internal sealed record KomgaSeriesMetadata(string? Title, List<string>? SharingL
 
 internal sealed record KomgaSeries(string Id, string LibraryId, string Name, int BooksCount, KomgaSeriesMetadata? Metadata);
 
-internal sealed record KomgaBookMetadata(string? Isbn);
+internal sealed record KomgaBookMetadata(string? Isbn, string? Title, string? Number);
 
 internal sealed record KomgaBook(string Id, string SeriesId, string? SeriesTitle, string LibraryId, string Name, string? Url, long SizeBytes, string? FileHash,
     bool Oneshot, bool Deleted, KomgaBookMetadata? Metadata);

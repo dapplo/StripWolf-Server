@@ -17,12 +17,13 @@ namespace StripWolf.Server.Application.RemoteSync;
 public sealed class RemoteSyncService(
     IRemoteSyncRepository repository,
     IRemoteServers servers,
-    RemoteKeySealer sealer,
+    RemoteServerService remoteServers,
     ILibraryRepository libraries,
     UploadService uploads,
     TaskQueue tasks,
     BackgroundPause pause,
     SyncBandwidth bandwidth,
+    RemoteDownloader downloader,
     ServerPaths paths,
     DiskSpace disk,
     StripWolfOptions options,
@@ -32,16 +33,12 @@ public sealed class RemoteSyncService(
     /// <summary>The schedules an admin can pick (hours; 0: by hand only)</summary>
     public static readonly IReadOnlyList<int> Schedules = [0, 1, 6, 12, 24, 168];
 
-    /// <summary>Attempts per book download (a broken connection resumes where it stopped)</summary>
-    public const int DownloadAttempts = 3;
-
     /// <summary>Prefix of the temp files of downloads in <c>DataPath/uploads</c></summary>
     public const string TempPrefix = "sync-";
 
     /// <summary>How often a queued run looks again whether the local scans and file work are done</summary>
     public static readonly TimeSpan LocalWorkPoll = TimeSpan.FromSeconds(5);
 
-    private const int MaxNameLength = 100;
     private const int MaxLabelLength = 100;
     private const int MaxLabels = 50;
 
@@ -100,10 +97,13 @@ public sealed class RemoteSyncService(
 
     // ----- remotes -----
 
-    /// <summary>Every remote with its latest run (live while it runs), the next scheduled run and the number of excluded series</summary>
+    /// <summary>
+    /// Every remote server that syncs (<see cref="RemoteServer.Sync"/>) with its latest run (live while it runs), the next scheduled run
+    /// and the number of excluded series
+    /// </summary>
     public async Task<List<SyncRemoteOverview>> ListAsync(CancellationToken cancellationToken)
     {
-        var remotes = await repository.ListRemotesAsync(cancellationToken);
+        var remotes = (await repository.ListRemotesAsync(cancellationToken)).Where(remote => remote.Sync).ToList();
         var latest = await repository.LatestRunsAsync(cancellationToken);
         var starts = await repository.LastRealRunStartsAsync(cancellationToken);
         var waiting = await repository.CountReviewsAsync(cancellationToken);
@@ -128,36 +128,30 @@ public sealed class RemoteSyncService(
     }
 
     /// <summary>When the remote's schedule runs it next (one interval after the last real run, or after it was added)</summary>
-    private static DateTime? NextRun(SyncRemote remote, Dictionary<string, DateTime> starts) =>
-        remote.ScheduleHours > 0 ? (starts.TryGetValue(remote.Id, out var last) ? last : remote.CreatedDate).AddHours(remote.ScheduleHours) : null;
+    private static DateTime? NextRun(RemoteServer remote, Dictionary<string, DateTime> starts) =>
+        remote.Sync && remote.ScheduleHours > 0 ? (starts.TryGetValue(remote.Id, out var last) ? last : remote.CreatedDate).AddHours(remote.ScheduleHours) : null;
 
     private SyncRun? Seconds(SyncRun? run) =>
         run is { StartedDate: { } started, EndedDate: null } ? run with { Seconds = Math.Round((clock.GetUtcNow().UtcDateTime - started).TotalSeconds, 1) } : run;
 
-    public async Task<SyncRemote> CreateAsync(SyncRemoteRequest request, CancellationToken cancellationToken)
+    /// <summary>Adds a remote server that syncs (from the Sync page; the Remote servers page adds servers with <see cref="RemoteServerService"/>)</summary>
+    public async Task<RemoteServer> CreateAsync(SyncRemoteRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.ApiKey))
         {
             throw ServiceException.BadRequest("apiKey is required");
         }
-        var remote = await ValidateAsync(new SyncRemote(), request, cancellationToken);
-        // the key is bound to the id, which the repository assigns: store a placeholder, then seal with the real id
-        var created = await repository.AddRemoteAsync(remote with { KeyHint = RemoteKeySealer.Hint(request.ApiKey) }, [], cancellationToken);
-        return await repository.UpdateRemoteAsync(created, sealer.Seal(created.Id, request.ApiKey.Trim()), saveLibraries: false, cancellationToken) ?? created;
+        var remote = await ValidateAsync(new RemoteServer(), request, cancellationToken);
+        return await remoteServers.AddAsync(remote with { Sync = request.Sync ?? true }, request.ApiKey, cancellationToken);
     }
 
-    public async Task<SyncRemote> UpdateAsync(string id, SyncRemoteRequest request, CancellationToken cancellationToken)
+    /// <summary>Saves a remote's sync settings (and its address and key); <see cref="SyncRemoteRequest.Sync"/> null keeps whether it syncs</summary>
+    public async Task<RemoteServer> UpdateAsync(string id, SyncRemoteRequest request, CancellationToken cancellationToken)
     {
         var current = await repository.GetRemoteAsync(id, cancellationToken) ?? throw ServiceException.NotFound();
         var remote = await ValidateAsync(current, request, cancellationToken);
-        byte[]? sealedKey = null;
-        if (!string.IsNullOrWhiteSpace(request.ApiKey))
-        {
-            sealedKey = sealer.Seal(id, request.ApiKey.Trim());
-            remote = remote with { KeyHint = RemoteKeySealer.Hint(request.ApiKey.Trim()) };
-        }
         var saveLibraries = request.Libraries is not null || request.ExcludedLibraryIds.Count > 0;
-        return await repository.UpdateRemoteAsync(remote, sealedKey, saveLibraries, cancellationToken) ?? throw ServiceException.NotFound();
+        return await remoteServers.SaveAsync(remote with { Sync = request.Sync ?? current.Sync }, request.ApiKey, saveLibraries, cancellationToken);
     }
 
     public async Task DeleteAsync(string id, CancellationToken cancellationToken)
@@ -172,25 +166,9 @@ public sealed class RemoteSyncService(
         }
     }
 
-    private async Task<SyncRemote> ValidateAsync(SyncRemote current, SyncRemoteRequest request, CancellationToken cancellationToken)
+    private async Task<RemoteServer> ValidateAsync(RemoteServer current, SyncRemoteRequest request, CancellationToken cancellationToken)
     {
-        var name = request.Name?.Trim() ?? "";
-        if (name.Length is 0 or > MaxNameLength)
-        {
-            throw ServiceException.BadRequest($"name must have 1 to {MaxNameLength} characters");
-        }
-        if (!RemoteKinds.All.Contains(request.Kind))
-        {
-            throw ServiceException.BadRequest("kind must be KOMGA or STRIPWOLF");
-        }
-        if (!PairingAddress.TryNormalize(request.Url, out var url, out var error))
-        {
-            throw ServiceException.BadRequest(error ?? "Invalid url");
-        }
-        if (request.ApiKey is { Length: > 512 })
-        {
-            throw ServiceException.BadRequest("apiKey is too long");
-        }
+        var connection = RemoteServerService.Connection(current, request.Name, request.Kind, request.Url, request.ApiKey);
         if (!Schedules.Contains(request.ScheduleHours))
         {
             throw ServiceException.BadRequest("scheduleHours must be one of " + string.Join(", ", Schedules));
@@ -230,11 +208,8 @@ public sealed class RemoteSyncService(
         {
             throw ServiceException.BadRequest($"At most {MaxLabels} labels");
         }
-        return current with
+        return connection with
         {
-            Name = name,
-            Kind = request.Kind,
-            Url = url,
             LibraryId = libraryId,
             ScheduleHours = request.ScheduleHours,
             Libraries = maps,
@@ -269,41 +244,22 @@ public sealed class RemoteSyncService(
     }
 
     /// <summary>
-    /// Checks a remote before it is saved (or a saved one, with <paramref name="remoteId"/> and no key): reachable, the key works, the
-    /// kind is right (a StripWolf Server added as Komga is refused). Returns the libraries it offers.
+    /// Checks a remote before it is saved (or a saved one, with <paramref name="remoteId"/> and no key, <see cref="RemoteServerService.TestAsync"/>).
+    /// Returns the libraries it offers, with their mapping and a suggestion for each.
     /// </summary>
     public async Task<IReadOnlyList<RemoteLibraryChoice>> TestAsync(string kind, string url, string? apiKey, string? remoteId, CancellationToken cancellationToken)
     {
-        if (!RemoteKinds.All.Contains(kind))
-        {
-            throw ServiceException.BadRequest("kind must be KOMGA or STRIPWOLF");
-        }
-        if (!PairingAddress.TryNormalize(url, out var normalized, out var error))
-        {
-            throw ServiceException.BadRequest(error ?? "Invalid url");
-        }
-        var key = apiKey?.Trim();
-        if (string.IsNullOrEmpty(key))
-        {
-            key = remoteId is null ? null : await KeyOfAsync(remoteId, cancellationToken);
-            if (key is null)
-            {
-                throw ServiceException.BadRequest("apiKey is required");
-            }
-        }
-        var endpoint = new RemoteEndpoint(kind, normalized, key);
-        await CheckKindAsync(endpoint, cancellationToken);
+        var offered = await remoteServers.TestAsync(kind, url, apiKey, remoteId, cancellationToken);
         var stored = remoteId is null ? null : await repository.GetRemoteAsync(remoteId, cancellationToken);
-        return await ChoicesAsync(await servers.LibrariesAsync(endpoint, cancellationToken), stored?.Libraries ?? [], cancellationToken);
+        return await ChoicesAsync(offered, stored?.Libraries ?? [], cancellationToken);
     }
 
     /// <summary>The libraries a saved remote offers, with their mapping and a suggestion for each</summary>
     public async Task<IReadOnlyList<RemoteLibraryChoice>> RemoteLibrariesAsync(string id, CancellationToken cancellationToken)
     {
-        var endpoint = await EndpointAsync(id, cancellationToken);
-        await CheckKindAsync(endpoint, cancellationToken);
+        var offered = await remoteServers.LibrariesAsync(id, cancellationToken);
         var remote = await repository.GetRemoteAsync(id, cancellationToken) ?? throw ServiceException.NotFound();
-        return await ChoicesAsync(await servers.LibrariesAsync(endpoint, cancellationToken), remote.Libraries, cancellationToken);
+        return await ChoicesAsync(offered, remote.Libraries, cancellationToken);
     }
 
     private async Task<List<RemoteLibraryChoice>> ChoicesAsync(IReadOnlyList<RemoteLibrary> offered, IReadOnlyList<SyncLibraryMap> maps, CancellationToken cancellationToken)
@@ -320,7 +276,7 @@ public sealed class RemoteSyncService(
     /// <summary>A page of a saved remote's series, each with whether it is excluded</summary>
     public async Task<(List<RemoteSeriesChoice> Content, string? Next)> RemoteSeriesAsync(string id, string? libraryId, string? search, string? cursor, CancellationToken cancellationToken)
     {
-        var endpoint = await EndpointAsync(id, cancellationToken);
+        var endpoint = await remoteServers.EndpointAsync(id, cancellationToken);
         var excluded = (await repository.ListExclusionsAsync(id, cancellationToken)).Select(exclusion => exclusion.SeriesId).ToHashSet(StringComparer.Ordinal);
         var page = await servers.SeriesAsync(endpoint, libraryId, search, cursor, cancellationToken);
         return (page.Content.Select(series => new RemoteSeriesChoice(series, excluded.Contains(series.Id))).ToList(), page.Next);
@@ -429,6 +385,10 @@ public sealed class RemoteSyncService(
     public async Task<SyncRun> StartAsync(string id, string trigger, bool dryRun, CancellationToken cancellationToken)
     {
         var remote = await repository.GetRemoteAsync(id, cancellationToken) ?? throw ServiceException.NotFound();
+        if (!remote.Sync)
+        {
+            throw new ServiceException(ServiceError.Conflict, "Syncing is off for this server: turn it on on the Remote servers page");
+        }
         if (_live.TryGetValue(id, out var existing))
         {
             return existing.Run;
@@ -590,8 +550,8 @@ public sealed class RemoteSyncService(
             await repository.UpdateRunAsync(live.Run, CancellationToken.None);
             var remoteId = live.Run.RemoteId;
             var remote = await repository.GetRemoteAsync(remoteId, cancellationToken) ?? throw new RemoteException(RemoteErrors.NotFound, "The remote was deleted");
-            var endpoint = await EndpointAsync(remoteId, cancellationToken);
-            await CheckKindAsync(endpoint, cancellationToken);
+            var endpoint = await remoteServers.EndpointAsync(remoteId, cancellationToken);
+            await remoteServers.CheckKindAsync(endpoint, cancellationToken);
             var localLibraries = (await libraries.ListAsync(LibraryAccess.System, cancellationToken)).ToDictionary(library => library.Id, StringComparer.Ordinal);
             // where each remote library goes: its mapping, or (new on the remote) the remote's library for unmapped ones
             var maps = await repository.SeeLibrariesAsync(remoteId, await servers.LibrariesAsync(endpoint, cancellationToken), cancellationToken);
@@ -745,7 +705,7 @@ public sealed class RemoteSyncService(
     }
 
     /// <summary>Downloads one book and stores it; a book-level failure is recorded and the run goes on, a fatal one ends the run</summary>
-    private async Task CopyBookAsync(LiveRun live, SyncRemote remote, RemoteEndpoint endpoint, RemoteBook book, Placing target, HashSet<string> temps, CancellationToken cancellationToken)
+    private async Task CopyBookAsync(LiveRun live, RemoteServer remote, RemoteEndpoint endpoint, RemoteBook book, Placing target, HashSet<string> temps, CancellationToken cancellationToken)
     {
         var temp = Path.Join(paths.UploadsPath, $"{TempPrefix}{live.Id}-{Guid.NewGuid():N}.part");
         temps.Add(temp);
@@ -784,62 +744,9 @@ public sealed class RemoteSyncService(
         }
     }
 
-    private async Task DownloadAsync(LiveRun live, RemoteEndpoint endpoint, RemoteBook book, string temp, CancellationToken cancellationToken)
-    {
-        if (book.Size <= 0)
-        {
-            // the free-space check and the download bound both go by the size the remote lists
-            throw new RemoteException(RemoteErrors.BadAnswer, "The remote lists no size for this file");
-        }
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                var offset = File.Exists(temp) ? new FileInfo(temp).Length : 0;
-                if (offset >= book.Size && book.Size > 0)
-                {
-                    offset = 0;
-                }
-                using var download = await servers.OpenFileAsync(endpoint, book.Id, offset, cancellationToken);
-                var fileOptions = new FileStreamOptions { Mode = FileMode.OpenOrCreate, Access = FileAccess.Write, Share = FileShare.None, Options = FileOptions.Asynchronous };
-                if (!OperatingSystem.IsWindows())
-                {
-                    fileOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                }
-                await using var file = new FileStream(temp, fileOptions);
-                file.SetLength(download.Offset);
-                file.Position = download.Offset;
-                live.SetCurrent(new SyncCurrentBook(book.SeriesTitle, book.FileName, download.Offset, book.Size));
-                // never more than the listed size: the free-space check went by it, and a remote must not be able to fill the disk
-                var received = download.Offset;
-                await SyncBandwidth.CopyAsync(download.Content, file, bandwidth.Download, bytes =>
-                {
-                    live.AddBytes(bytes);
-                    received += bytes;
-                    if (received > book.Size)
-                    {
-                        throw new RemoteException(RemoteErrors.BadAnswer, $"The remote sends more than the {book.Size} bytes it listed for this file");
-                    }
-                }, cancellationToken);
-                await file.FlushAsync(cancellationToken);
-                if (file.Length < book.Size)
-                {
-                    throw new IOException($"The download ended after {file.Length} of {book.Size} bytes");
-                }
-                return;
-            }
-            catch (Exception exception) when (attempt < DownloadAttempts && !cancellationToken.IsCancellationRequested
-                && exception is IOException or HttpRequestException or RemoteException { Code: RemoteErrors.Unreachable or RemoteErrors.Http })
-            {
-                logger.LogInformation("Sync run {Run}: download of {File} broke ({Reason}), resuming", live.Id, book.FileName, exception.Message);
-                await Task.Delay(TimeSpan.FromSeconds(2 << attempt), clock, cancellationToken);
-            }
-            catch (IOException exception) when (!cancellationToken.IsCancellationRequested)
-            {
-                throw new RemoteException(RemoteErrors.Http, exception.Message, exception);
-            }
-        }
-    }
+    private Task DownloadAsync(LiveRun live, RemoteEndpoint endpoint, RemoteBook book, string temp, CancellationToken cancellationToken) =>
+        downloader.DownloadAsync(endpoint, book, temp, offset => live.SetCurrent(new SyncCurrentBook(book.SeriesTitle, book.FileName, offset, book.Size)), live.AddBytes,
+            $"Sync run {live.Id}", cancellationToken);
 
     private void CheckSpace(Library library, long size)
     {
@@ -857,10 +764,10 @@ public sealed class RemoteSyncService(
     /// Places the missing books of one run, series by series (docs/remote-sync.md, "Where books go"): a remembered placement first;
     /// one-shots into the mapped library; else the local series of the same name in the mapped library, or a new series there when no
     /// local series has that name. A series that matches series in other libraries, or several, waits for a decision
-    /// (<see cref="Reviews"/>), as does every new one with <see cref="SyncRemote.ReviewAll"/>. With <see cref="SyncRemote.KeepInTarget"/>
+    /// (<see cref="Reviews"/>), as does every new one with <see cref="RemoteServer.ReviewAll"/>. With <see cref="RemoteServer.KeepInTarget"/>
     /// other libraries are never looked at.
     /// </summary>
-    internal sealed class Placer(SyncRemote remote, Dictionary<string, Library> libraries, IEnumerable<LocalSeriesEntry> localSeries, Dictionary<string, SyncPlacement> placements)
+    internal sealed class Placer(RemoteServer remote, Dictionary<string, Library> libraries, IEnumerable<LocalSeriesEntry> localSeries, Dictionary<string, SyncPlacement> placements)
     {
         private readonly RemoteSyncMatching.SeriesIndex _index = new(localSeries);
         private readonly Dictionary<string, LocalSeriesEntry> _byId = localSeries.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
@@ -948,26 +855,6 @@ public sealed class RemoteSyncService(
         {
             keys.Hashes.Add(book.Hash);
         }
-    }
-
-    /// <summary>A remote added as Komga must not be a StripWolf Server: those are synced through their own API, where their permissions apply</summary>
-    private async Task CheckKindAsync(RemoteEndpoint endpoint, CancellationToken cancellationToken)
-    {
-        if (endpoint.Kind == RemoteKinds.Komga && await servers.IsStripWolfAsync(endpoint, cancellationToken))
-        {
-            throw new RemoteException(RemoteErrors.IsStripWolf, "This is a StripWolf Server: add it as StripWolf, so its sharing settings and permissions apply");
-        }
-    }
-
-    private async Task<string?> KeyOfAsync(string remoteId, CancellationToken cancellationToken) =>
-        await repository.GetSealedKeyAsync(remoteId, cancellationToken) is { } sealedKey ? sealer.Open(remoteId, sealedKey) : null;
-
-    private async Task<RemoteEndpoint> EndpointAsync(string id, CancellationToken cancellationToken)
-    {
-        var remote = await repository.GetRemoteAsync(id, cancellationToken) ?? throw ServiceException.NotFound();
-        var key = await KeyOfAsync(id, cancellationToken)
-            ?? throw new RemoteException(RemoteErrors.Unauthorized, "The stored API key cannot be read (the server secret changed): enter it again");
-        return new RemoteEndpoint(remote.Kind, remote.Url, key);
     }
 
     private void TryDelete(string path)

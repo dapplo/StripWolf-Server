@@ -222,6 +222,105 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
         }
     }
 
+    public async Task<IReadOnlyList<RemoteBook>> SeriesBooksAsync(RemoteEndpoint remote, string seriesId, CancellationToken cancellationToken)
+    {
+        if (!IsId(seriesId))
+        {
+            throw new RemoteException(RemoteErrors.NotFound, "Not a remote series id");
+        }
+        var list = new List<RemoteBook>();
+        if (remote.Kind == RemoteKinds.StripWolf)
+        {
+            string? after = null;
+            var pages = 0;
+            do
+            {
+                CheckPages(++pages);
+                var path = $"{SourcePath}/books?size={SourceBookPageSize}&seriesId={Uri.EscapeDataString(seriesId)}" + (after is null ? "" : "&after=" + Uri.EscapeDataString(after));
+                var page = await GetJsonAsync(remote, path, RemoteJsonContext.Default.SourcePageSourceBook, cancellationToken, notStripWolfOn404: true);
+                foreach (var book in page.Content)
+                {
+                    // an older StripWolf Server ignores seriesId and lists every book: only this series' count
+                    if (IsId(book.Id) && book.SeriesId == seriesId)
+                    {
+                        list.Add(new RemoteBook(book.Id, book.SeriesId, book.LibraryId, Cut(book.SeriesTitle), book.Oneshot || book.Folder is null ? null : Cut(book.Folder),
+                            Cut(book.FileName), book.Size, Hash(book.Hash), Isbn(book.Isbn), book.Oneshot));
+                    }
+                }
+                after = page.Content.Count == 0 ? null : page.Next;
+            }
+            while (after is not null);
+            return list.OrderBy(book => book.FileName, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        for (var number = 0; ; number++)
+        {
+            CheckPages(number + 1);
+            var page = await GetJsonAsync(remote, $"/api/v1/series/{Uri.EscapeDataString(seriesId)}/books?page={number}&size={KomgaBookPageSize}&deleted=false&sort=metadata.numberSort,asc",
+                RemoteJsonContext.Default.KomgaPageKomgaBook, cancellationToken);
+            foreach (var book in page.Content)
+            {
+                if (book.Deleted || !IsId(book.Id) || book.SeriesId != seriesId)
+                {
+                    continue;
+                }
+                var url = book.Url ?? "";
+                var fileName = FileName(url) is { Length: > 0 } name ? name : book.Name;
+                var folder = book.Oneshot ? null : FolderOf(url);
+                list.Add(new RemoteBook(book.Id, book.SeriesId, book.LibraryId, Cut(book.SeriesTitle ?? ""), folder is null ? null : Cut(folder), Cut(fileName), book.SizeBytes,
+                    Hash(book.FileHash), Isbn(book.Metadata?.Isbn), book.Oneshot, Cut(book.Metadata?.Title), book.Metadata?.Number is { Length: > 0 and <= 20 } bookNumber ? bookNumber : null));
+            }
+            if (page.Last || page.Content.Count == 0)
+            {
+                return list;
+            }
+        }
+    }
+
+    public async Task<RemoteImage?> ThumbnailAsync(RemoteEndpoint remote, bool series, string id, CancellationToken cancellationToken)
+    {
+        if (!IsId(id))
+        {
+            return null;
+        }
+        var kind = series ? "series" : "books";
+        var path = remote.Kind == RemoteKinds.StripWolf
+            ? $"{SourcePath}/{kind}/{Uri.EscapeDataString(id)}/thumbnail"
+            : $"/api/v1/{kind}/{Uri.EscapeDataString(id)}/thumbnail";
+        using var response = await SendAsync(remote, HttpMethod.Get, path, null, null, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            // no cover, or an older StripWolf Server without covers in its sync source API
+            return null;
+        }
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            throw Failure(response, false);
+        }
+        var type = response.Content.Headers.ContentType?.MediaType;
+        if (type is null || !type.StartsWith("image/", StringComparison.OrdinalIgnoreCase) || type.Contains("svg", StringComparison.OrdinalIgnoreCase)
+            || response.Content.Headers.ContentLength > RemoteImage.MaxBytes)
+        {
+            return null;
+        }
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            await using var bounded = new BoundedStream(stream, RemoteImage.MaxBytes);
+            using var buffer = new MemoryStream();
+            await bounded.CopyToAsync(buffer, cancellationToken);
+            return new RemoteImage(buffer.ToArray(), type.ToLowerInvariant());
+        }
+        catch (RemoteException)
+        {
+            // larger than allowed
+            return null;
+        }
+        catch (IOException exception)
+        {
+            throw new RemoteException(RemoteErrors.Unreachable, "The remote's answer broke off: " + exception.Message, exception);
+        }
+    }
+
     public async Task<RemoteDownload> OpenFileAsync(RemoteEndpoint remote, string bookId, long offset, CancellationToken cancellationToken)
     {
         var path = remote.Kind == RemoteKinds.StripWolf
@@ -308,7 +407,7 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
         using var request = new HttpRequestMessage(method, remote.Url.TrimEnd('/') + path) { Content = content };
         request.Headers.TryAddWithoutValidation("X-API-Key", remote.ApiKey);
         request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
-        request.Headers.Accept.ParseAdd(path.EndsWith("/file", StringComparison.Ordinal) ? "*/*" : "application/json");
+        request.Headers.Accept.ParseAdd(path.EndsWith("/file", StringComparison.Ordinal) ? "*/*" : path.EndsWith("/thumbnail", StringComparison.Ordinal) ? "image/*" : "application/json");
         request.Headers.Range = range;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(RequestTimeout);

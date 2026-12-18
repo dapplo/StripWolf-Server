@@ -926,6 +926,52 @@ public sealed class ApiClient(HttpClient http)
     public Task<ImportOriginalsDeletedDto> DeleteImportOriginalsAsync(string? libraryId) =>
         PostJsonTextAsync($"api/stripwolf/v1/admin/imports/originals/delete?libraryId={Esc(libraryId ?? "")}", "{}", AdminJsonContext.Default.ImportOriginalsDeletedDto);
 
+    // ----- remote servers (one list for the sync and for imports) -----
+
+    public Task<List<RemoteServerDto>> RemoteServersAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/remote-servers", AdminJsonContext.Default.ListRemoteServerDto, ct);
+
+    public Task<RemoteServerDto> CreateRemoteServerAsync(RemoteServerRequestDto body) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/remote-servers", body, AdminJsonContext.Default.RemoteServerRequestDto, AdminJsonContext.Default.RemoteServerDto);
+
+    public Task<RemoteServerDto> UpdateRemoteServerAsync(string id, RemoteServerRequestDto body) =>
+        SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/admin/remote-servers/{Esc(id)}", body, AdminJsonContext.Default.RemoteServerRequestDto, AdminJsonContext.Default.RemoteServerDto);
+
+    public Task DeleteRemoteServerAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/remote-servers/{Esc(id)}");
+
+    public Task<List<RemoteServerLibraryDto>> RemoteServerLibrariesAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/remote-servers/{Esc(id)}/libraries", AdminJsonContext.Default.ListRemoteServerLibraryDto, ct);
+
+    public Task<RemoteServerSeriesPageDto> RemoteServerSeriesAsync(string id, string? libraryId, string? search, string? cursor, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/remote-servers/{Esc(id)}/series?libraryId={Esc(libraryId ?? "")}&search={Esc(search ?? "")}" + (cursor is null ? "" : "&cursor=" + Esc(cursor)),
+            AdminJsonContext.Default.RemoteServerSeriesPageDto, ct);
+
+    public Task<List<RemoteBookPickDto>> RemoteSeriesBooksAsync(string id, string seriesId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/remote-servers/{Esc(id)}/series/{Esc(seriesId)}/books", AdminJsonContext.Default.ListRemoteBookPickDto, ct);
+
+    /// <summary>The cover of a remote series, read through this server</summary>
+    public static string RemoteSeriesCoverUrl(string remoteId, string seriesId) =>
+        $"api/stripwolf/v1/admin/remote-servers/{Esc(remoteId)}/series/{Esc(seriesId)}/thumbnail";
+
+    /// <summary>The cover of a remote book, read through this server</summary>
+    public static string RemoteBookCoverUrl(string remoteId, string bookId) =>
+        $"api/stripwolf/v1/admin/remote-servers/{Esc(remoteId)}/books/{Esc(bookId)}/thumbnail";
+
+    public Task<List<RemoteImportTargetDto>> RemoteImportTargetsAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/imports/remote/targets", AdminJsonContext.Default.ListRemoteImportTargetDto, ct);
+
+    public Task<List<RemoteImportDto>> RemoteImportsAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/imports/remote?size=200", AdminJsonContext.Default.ListRemoteImportDto, ct);
+
+    public Task<List<RemoteImportDto>> PickRemoteBooksAsync(RemoteImportRequestDto body) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/imports/remote", body, AdminJsonContext.Default.RemoteImportRequestDto, AdminJsonContext.Default.ListRemoteImportDto);
+
+    public Task<RemoteImportDto> RetryRemoteImportAsync(long id) =>
+        PostJsonTextAsync($"api/stripwolf/v1/admin/imports/remote/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/retry", "{}", AdminJsonContext.Default.RemoteImportDto);
+
+    public Task RemoveRemoteImportAsync(long id) =>
+        SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/imports/remote/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+
     /// <summary>The URL of the first page of an imported file (a small JPEG)</summary>
     public static string ImportCoverUrl(long id, DateTime changed) =>
         $"api/stripwolf/v1/admin/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/cover?v={changed.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)}";

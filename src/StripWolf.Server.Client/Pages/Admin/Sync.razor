@@ -9,7 +9,7 @@
         <h1 tabindex="-1">@Text.SyncTitle</h1>
         <button type="button" class="btn primary" data-testid="sync-add" @onclick="() => { _editing = null; _editorOpen = true; }"><Icon Name="plus" /> @Text.SyncAddServer</button>
     </div>
-    <p class="muted page-intro">@Text.SyncIntro</p>
+    <p class="muted page-intro">@Text.SyncIntro <a href="admin/remote-servers">@Text.SyncRemoteServersLink</a></p>
 
     @if (_remotes is null)
     {

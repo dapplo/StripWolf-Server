@@ -2059,4 +2059,49 @@
   <data name="WriteDetailsToFiles" xml:space="preserve"><value>Details selbst in die Dateien schreiben</value></data>
   <data name="WriteDetailsToFilesHint" xml:space="preserve"><value>Standardmäßig aus. Eingeschaltet ändert der Server deine Comic-Dateien: Sobald sich die Details eines Buches oder einer Serie ändern (Bearbeiten, Katalogsuche, Scans), schreibt er sie in die ComicInfo.xml des CBZ des Buches (nur wo er Dateien ändern darf) oder des CBZ, das er von anderen Formaten aufbewahrt. Die Seiten bleiben, wie sie sind, und die Dateien behalten, was sie schon sagen, außer du hast einen Wert gesperrt. Gut für eine Bibliothek, die ihre Details behalten soll, wenn du zu einer anderen App oder einem anderen Server wechselst; lass es aus, wenn andere Programme oder Personen die Dateien unverändert vorfinden müssen.</value></data>
   <data name="WriteDetailsToFilesNeedsPlace" xml:space="preserve"><value>Der Server ändert keine Datei dieser Bibliothek: Er braucht einen Schreibordner oder „Stammordner ist beschreibbar“ an. Ohne das wird nichts geschrieben.</value></data>
+  <data name="RemoteServersTitle" xml:space="preserve"><value>Andere Server</value></data>
+  <data name="RemoteServersIntro" xml:space="preserve"><value>Die Komga- und StripWolf-Server, von denen dieser Server liest, mit ihren Adressen und API-Schlüsseln an einem Ort. Wähle dort Comics zum Importieren aus (auf der Import-Seite) und synchronisiere, wenn du es einschaltest, die Comics eines Servers (auf der Sync-Seite). Die Schlüssel verlassen diesen Server nie.</value></data>
+  <data name="RemoteServersNone" xml:space="preserve"><value>Noch kein Server hinzugefügt.</value></data>
+  <data name="RemoteServerAdd" xml:space="preserve"><value>Server hinzufügen</value></data>
+  <data name="RemoteServerKomgaHint" xml:space="preserve"><value>Wird über die Komga-API gelesen: Der Benutzer des Schlüssels braucht dort die Rolle FILE_DOWNLOAD, um Comics herunterzuladen.</value></data>
+  <data name="RemoteServerSync" xml:space="preserve"><value>Comics dieses Servers synchronisieren</value></data>
+  <data name="RemoteServerSyncHint" xml:space="preserve"><value>Aus: Der Server dient nur zum Auswählen von Comics für den Import. An: Er erscheint auf der Sync-Seite, wo du festlegst, welche seiner Bibliotheken wohin gehen.</value></data>
+  <data name="RemoteServerSaved" xml:space="preserve"><value>Server gespeichert</value></data>
+  <data name="RemoteServerDelete" xml:space="preserve"><value>diesen Server löschen? Seine Sync-Einstellungen und Berichte und die zum Import ausgewählten Comics, die noch nicht heruntergeladen sind, gehen mit; schon kopierte Comics bleiben.</value></data>
+  <data name="RemoteServerUsedFor" xml:space="preserve"><value>Verwendet für</value></data>
+  <data name="SyncRemoteServersLink" xml:space="preserve"><value>Server und ihre Schlüssel stehen auf der Seite Andere Server.</value></data>
+  <data name="RemoteImportTitle" xml:space="preserve"><value>Von einem anderen Server importieren</value></data>
+  <data name="RemoteImportIntro" xml:space="preserve"><value>Suche auf einem Komga- oder StripWolf-Server nach Comics, hake die gewünschten an und wähle eine Bibliothek: Sie werden nacheinander in deren Import-Ordner heruntergeladen und von dort importiert wie jede Datei, die du dort ablegst. Comics, die dieser Server schon hat, sind markiert und nicht angehakt.</value></data>
+  <data name="RemoteImportNoServers" xml:space="preserve"><value>Füge zuerst einen Server hinzu:</value></data>
+  <data name="RemoteImportNoTargets" xml:space="preserve"><value>Gib zuerst einer Bibliothek einen Import-Ordner: Ausgewählte Comics werden dorthin heruntergeladen.</value></data>
+  <data name="RemoteImportRemoteLibrary" xml:space="preserve"><value>Seine Bibliothek</value></data>
+  <data name="RemoteImportAllLibraries" xml:space="preserve"><value>Alle Bibliotheken</value></data>
+  <data name="RemoteImportSearch" xml:space="preserve"><value>Serie</value></data>
+  <data name="RemoteImportSearchPlaceholder" xml:space="preserve"><value>Teil des Serientitels</value></data>
+  <data name="RemoteImportSearchButton" xml:space="preserve"><value>Suchen</value></data>
+  <data name="RemoteImportNoSeries" xml:space="preserve"><value>Keine Serie gefunden.</value></data>
+  <data name="RemoteImportBackToSeries" xml:space="preserve"><value>Alle Serien</value></data>
+  <data name="RemoteImportNoBooks" xml:space="preserve"><value>Diese Serie hat keine Bücher.</value></data>
+  <data name="RemoteImportSelectMissing" xml:space="preserve"><value>Fehlende anhaken</value></data>
+  <data name="RemoteImportSelectNone" xml:space="preserve"><value>Alle abwählen</value></data>
+  <data name="RemoteImportCover" xml:space="preserve"><value>Titelbild</value></data>
+  <data name="RemoteImportHere" xml:space="preserve"><value>Hier</value></data>
+  <data name="RemoteImportInto" xml:space="preserve"><value>Importieren in</value></data>
+  <data name="RemoteImportPick_1" xml:space="preserve"><value>1 Comic importieren</value></data>
+  <data name="RemoteImportPick_2" xml:space="preserve"><value>{0} Comics importieren</value></data>
+  <data name="RemoteImportDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="RemoteImportState" xml:space="preserve"><value>Stand</value></data>
+  <data name="RemoteImportDownloadedTo" xml:space="preserve"><value>Im Import-Ordner als {0}</value></data>
+  <data name="RemoteImportRetry" xml:space="preserve"><value>Erneut versuchen</value></data>
+  <data name="RemoteImportRemove" xml:space="preserve"><value>Aus der Liste entfernen</value></data>
+  <data name="RemoteImportUnreachable" xml:space="preserve"><value>Der Server kann nicht gelesen werden: {0}</value></data>
+  <data name="RemoteImportQueued_1" xml:space="preserve"><value>1 Comic wird heruntergeladen</value></data>
+  <data name="RemoteImportQueued_2" xml:space="preserve"><value>{0} Comics werden heruntergeladen</value></data>
+  <data name="RemoteImportQueued_0" xml:space="preserve"><value>Nichts Neues herunterzuladen: Diese Comics sind schon unterwegs</value></data>
+  <data name="RemoteBookStatus_NEW" xml:space="preserve"><value>Fehlt</value></data>
+  <data name="RemoteBookStatus_IN_LIBRARY" xml:space="preserve"><value>Schon da</value></data>
+  <data name="RemoteImportState_QUEUED" xml:space="preserve"><value>Wartet</value></data>
+  <data name="RemoteImportState_DOWNLOADING" xml:space="preserve"><value>Wird heruntergeladen</value></data>
+  <data name="RemoteImportState_DOWNLOADED" xml:space="preserve"><value>Heruntergeladen</value></data>
+  <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Fehlgeschlagen</value></data>
 </root>

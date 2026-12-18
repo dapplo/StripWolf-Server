@@ -23,9 +23,9 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
     private const string DownloadKey = "sync_download_bps";
     private const string UploadKey = "sync_upload_bps";
 
-    private const string RemoteColumns = "id, name, kind, url, key_hint, library_id, schedule_hours, keep_in_target, review_all, skip_labels, tag_label, created_date, last_modified_date";
+    private const string RemoteColumns = "id, name, kind, url, key_hint, library_id, schedule_hours, keep_in_target, review_all, skip_labels, tag_label, created_date, last_modified_date, sync";
 
-    private static SyncRemote ReadRemote(SqliteDataReader r) => new()
+    private static RemoteServer ReadRemote(SqliteDataReader r) => new()
     {
         Id = r.GetString(0),
         Name = r.GetString(1),
@@ -40,13 +40,14 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
         TagLabel = r.StrOrNull(10),
         CreatedDate = r.Time(11),
         LastModifiedDate = r.Time(12),
+        Sync = r.Bool(13),
     };
 
-    public Task<List<SyncRemote>> ListRemotesAsync(CancellationToken cancellationToken = default) =>
+    public Task<List<RemoteServer>> ListRemotesAsync(CancellationToken cancellationToken = default) =>
         database.ReadAsync(session =>
         {
             var command = session.Command($"SELECT {RemoteColumns} FROM sync_remote ORDER BY name COLLATE NOCASE, id");
-            var list = new List<SyncRemote>();
+            var list = new List<RemoteServer>();
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -57,14 +58,14 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
             return list.Select(remote => remote with { Libraries = Libraries(session, remote.Id) }).ToList();
         }, cancellationToken);
 
-    public Task<SyncRemote?> GetRemoteAsync(string id, CancellationToken cancellationToken = default) =>
+    public Task<RemoteServer?> GetRemoteAsync(string id, CancellationToken cancellationToken = default) =>
         database.ReadAsync(session => GetRemote(session, id), cancellationToken);
 
-    private static SyncRemote? GetRemote(DbSession session, string id)
+    private static RemoteServer? GetRemote(DbSession session, string id)
     {
         var command = session.Command($"SELECT {RemoteColumns} FROM sync_remote WHERE id = $id");
         command.P("$id", id);
-        SyncRemote remote;
+        RemoteServer remote;
         using (var reader = command.ExecuteReader())
         {
             if (!reader.Read())
@@ -100,15 +101,15 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
             return command.ExecuteScalar() as byte[];
         }, cancellationToken);
 
-    public Task<SyncRemote> AddRemoteAsync(SyncRemote remote, byte[] sealedKey, CancellationToken cancellationToken = default) =>
+    public Task<RemoteServer> AddRemoteAsync(RemoteServer remote, byte[] sealedKey, CancellationToken cancellationToken = default) =>
         database.WriteAsync(session =>
         {
             var id = Tsid.New();
             var now = session.Now();
             var insert = session.Command("""
                 INSERT INTO sync_remote (id, name, kind, url, api_key_sealed, key_hint, library_id, schedule_hours, keep_in_target, review_all,
-                    skip_labels, tag_label, created_date, last_modified_date)
-                VALUES ($id, $name, $kind, $url, $key, $hint, $lib, $hours, $keep, $all, $skip, $tag, $now, $now)
+                    skip_labels, tag_label, created_date, last_modified_date, sync)
+                VALUES ($id, $name, $kind, $url, $key, $hint, $lib, $hours, $keep, $all, $skip, $tag, $now, $now, $sync)
                 """);
             Bind(insert, remote).P("$id", id).P("$key", sealedKey).P("$now", now);
             insert.ExecuteNonQuery();
@@ -116,18 +117,18 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
             return GetRemote(session, id)!;
         }, cancellationToken);
 
-    private static SqliteCommand Bind(SqliteCommand command, SyncRemote remote) =>
+    private static SqliteCommand Bind(SqliteCommand command, RemoteServer remote) =>
         command.P("$name", remote.Name).P("$kind", remote.Kind).P("$url", remote.Url).P("$hint", remote.KeyHint).P("$lib", remote.LibraryId)
             .P("$hours", remote.ScheduleHours).P("$keep", remote.KeepInTarget).P("$all", remote.ReviewAll).P("$skip", Db.JsonArray(remote.SkipLabels))
-            .P("$tag", remote.TagLabel);
+            .P("$tag", remote.TagLabel).P("$sync", remote.Sync);
 
-    public Task<SyncRemote?> UpdateRemoteAsync(SyncRemote remote, byte[]? sealedKey, bool saveLibraries, CancellationToken cancellationToken = default) =>
+    public Task<RemoteServer?> UpdateRemoteAsync(RemoteServer remote, byte[]? sealedKey, bool saveLibraries, CancellationToken cancellationToken = default) =>
         database.WriteAsync(session =>
         {
             var update = session.Command("""
                 UPDATE sync_remote SET name = $name, kind = $kind, url = $url, api_key_sealed = COALESCE($key, api_key_sealed),
                     key_hint = CASE WHEN $key IS NULL THEN key_hint ELSE $hint END, library_id = $lib, schedule_hours = $hours,
-                    keep_in_target = $keep, review_all = $all, skip_labels = $skip, tag_label = $tag, last_modified_date = $now
+                    keep_in_target = $keep, review_all = $all, skip_labels = $skip, tag_label = $tag, sync = $sync, last_modified_date = $now
                 WHERE id = $id
                 """);
             Bind(update, remote).P("$id", remote.Id).P("$key", sealedKey).P("$now", session.Now());

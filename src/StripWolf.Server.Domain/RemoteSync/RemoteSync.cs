@@ -1,6 +1,6 @@
 namespace StripWolf.Server.Domain;
 
-/// <summary>What kind of server a sync remote is (<see cref="SyncRemote.Kind"/>)</summary>
+/// <summary>What kind of server a sync remote is (<see cref="RemoteServer.Kind"/>)</summary>
 public static class RemoteKinds
 {
     /// <summary>A Komga server, read through the Komga API (<c>/api/v1</c>): the key's user needs Komga's FILE_DOWNLOAD role</summary>
@@ -21,7 +21,7 @@ public static class SyncTriggers
     /// <summary>An admin pressed "Sync now"</summary>
     public const string Manual = "MANUAL";
 
-    /// <summary>The remote's schedule (<see cref="SyncRemote.ScheduleHours"/>)</summary>
+    /// <summary>The remote's schedule (<see cref="RemoteServer.ScheduleHours"/>)</summary>
     public const string Scheduled = "SCHEDULED";
 }
 
@@ -80,7 +80,7 @@ public static class SyncReviewReasons
     /// <summary>More than one local series has that name</summary>
     public const string Several = "SEVERAL";
 
-    /// <summary>The remote asks about every new series (<see cref="SyncRemote.ReviewAll"/>)</summary>
+    /// <summary>The remote asks about every new series (<see cref="RemoteServer.ReviewAll"/>)</summary>
     public const string AskAll = "ASK_ALL";
 }
 
@@ -103,12 +103,14 @@ public static class SyncReviewActions
 }
 
 /// <summary>
-/// A remote server whose books are copied into local libraries (admin feature, docs/remote-sync.md). Each remote library goes into the
-/// local library it is mapped to (<see cref="Libraries"/>), or is not synced; libraries the remote adds later go to
-/// <see cref="LibraryId"/>, or wait until they are mapped. Every series of a synced library is copied unless excluded
-/// (<see cref="SyncExclusion"/>); a series whose place is unclear waits for a decision (<see cref="SyncReview"/>).
+/// A remote Komga or StripWolf Server this server reads from (admin feature, the Remote servers page): its address and API key are kept
+/// in one place and used by the sync (docs/remote-sync.md, only when <see cref="Sync"/> is on) and by imports from a remote
+/// (docs/imports.md, "Import from a remote server"). With the sync on, each remote library goes into the local library it is mapped to
+/// (<see cref="Libraries"/>), or is not synced; libraries the remote adds later go to <see cref="LibraryId"/>, or wait until they are
+/// mapped. Every series of a synced library is copied unless excluded (<see cref="SyncExclusion"/>); a series whose place is unclear
+/// waits for a decision (<see cref="SyncReview"/>). Stored in the table <c>sync_remote</c> (its name from before imports used it).
 /// </summary>
-public sealed record SyncRemote
+public sealed record RemoteServer
 {
     public string Id { get; init; } = "";
 
@@ -123,6 +125,12 @@ public sealed record SyncRemote
 
     /// <summary>The last four characters of the remote API key (the key itself never leaves the server)</summary>
     public string KeyHint { get; init; } = "";
+
+    /// <summary>
+    /// Its books are synced (the Sync page lists it, its schedule runs, "Sync now" works); off: it is only used to pick books to import.
+    /// The sync settings below are kept either way.
+    /// </summary>
+    public bool Sync { get; init; } = true;
 
     /// <summary>
     /// The local library that remote libraries without a mapping go into (its write folder, or its root when writable); null: such
@@ -163,7 +171,7 @@ public sealed record SyncRemote
 /// <param name="RemoteLibraryId">The library id on the remote</param>
 /// <param name="Name">Its name on the remote (as last seen)</param>
 /// <param name="LocalLibraryId">The local library it is copied into, null: not synced</param>
-/// <param name="Decided">An admin chose; false: new on the remote, it follows <see cref="SyncRemote.LibraryId"/></param>
+/// <param name="Decided">An admin chose; false: new on the remote, it follows <see cref="RemoteServer.LibraryId"/></param>
 public sealed record SyncLibraryMap(string RemoteLibraryId, string Name, string? LocalLibraryId, bool Decided);
 
 /// <summary>A remote series that is never synced (remembered per remote)</summary>
@@ -285,7 +293,10 @@ public sealed record RemoteSeries(string Id, string LibraryId, string Title, int
 /// <param name="Hash">XXH3-128 of the file (lowercase hex), "" when the remote has not hashed it</param>
 /// <param name="Isbn">ISBN-13 of the book, "" when unknown</param>
 /// <param name="Oneshot">A one-shot (no series folder)</param>
-public sealed record RemoteBook(string Id, string SeriesId, string LibraryId, string SeriesTitle, string? Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot);
+/// <param name="Title">The book's title on the remote, "" when unknown (only the lists of one series have it)</param>
+/// <param name="Number">The book's number on the remote, null when unknown (only the lists of one series have it)</param>
+public sealed record RemoteBook(string Id, string SeriesId, string LibraryId, string SeriesTitle, string? Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot,
+    string Title = "", string? Number = null);
 
 /// <summary>A local series a remote series could join</summary>
 /// <param name="Id">The local series id</param>
@@ -346,10 +357,11 @@ public sealed record SyncSourceLibrary(string Id, string Name, int Books, long B
 /// <param name="LibraryId">Where libraries without a mapping go, null: not synced until mapped</param>
 /// <param name="Libraries">The mapping (null: keep the stored one; <paramref name="ExcludedLibraryIds"/> then marks libraries not to sync)</param>
 public sealed record SyncRemoteRequest(string Name, string Kind, string Url, string? ApiKey, string? LibraryId, int ScheduleHours, IReadOnlyList<string> ExcludedLibraryIds,
-    IReadOnlyList<SyncLibraryMap>? Libraries = null, bool KeepInTarget = false, bool ReviewAll = false, IReadOnlyList<string>? SkipLabels = null, string? TagLabel = null);
+    IReadOnlyList<SyncLibraryMap>? Libraries = null, bool KeepInTarget = false, bool ReviewAll = false, IReadOnlyList<string>? SkipLabels = null, string? TagLabel = null,
+    bool? Sync = null);
 
 /// <summary>A remote with its latest run (the live one while it runs), the next scheduled run and what waits for an admin</summary>
-public sealed record SyncRemoteOverview(SyncRemote Remote, SyncRun? LastRun, DateTime? NextRun, int Exclusions, int Waiting = 0);
+public sealed record SyncRemoteOverview(RemoteServer Remote, SyncRun? LastRun, DateTime? NextRun, int Exclusions, int Waiting = 0);
 
 /// <summary>A remote series with whether it is excluded</summary>
 public sealed record RemoteSeriesChoice(RemoteSeries Series, bool Excluded);

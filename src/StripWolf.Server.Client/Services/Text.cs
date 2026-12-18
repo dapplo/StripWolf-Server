@@ -1718,6 +1718,63 @@ public static class Text
         _ => key,
     };
 
+    // remote servers and imports from them (Pages/Admin/RemoteServers.razor, Components/RemoteImportPicker.razor)
+    public static string RemoteServersTitle => L("RemoteServersTitle");
+    public static string RemoteServersIntro => L("RemoteServersIntro");
+    public static string RemoteServersNone => L("RemoteServersNone");
+    public static string RemoteServerAdd => L("RemoteServerAdd");
+    public static string RemoteServerKomgaHint => L("RemoteServerKomgaHint");
+    public static string RemoteServerSync => L("RemoteServerSync");
+    public static string RemoteServerSyncHint => L("RemoteServerSyncHint");
+    public static string RemoteServerSaved => L("RemoteServerSaved");
+    public static string RemoteServerDelete => L("RemoteServerDelete");
+    public static string RemoteServerUsedFor => L("RemoteServerUsedFor");
+    public static string SyncRemoteServersLink => L("SyncRemoteServersLink");
+    public static string RemoteImportTitle => L("RemoteImportTitle");
+    public static string RemoteImportIntro => L("RemoteImportIntro");
+    public static string RemoteImportNoServers => L("RemoteImportNoServers");
+    public static string RemoteImportNoTargets => L("RemoteImportNoTargets");
+    public static string RemoteImportRemoteLibrary => L("RemoteImportRemoteLibrary");
+    public static string RemoteImportAllLibraries => L("RemoteImportAllLibraries");
+    public static string RemoteImportSearch => L("RemoteImportSearch");
+    public static string RemoteImportSearchPlaceholder => L("RemoteImportSearchPlaceholder");
+    public static string RemoteImportSearchButton => L("RemoteImportSearchButton");
+    public static string RemoteImportNoSeries => L("RemoteImportNoSeries");
+    public static string RemoteImportBackToSeries => L("RemoteImportBackToSeries");
+    public static string RemoteImportNoBooks => L("RemoteImportNoBooks");
+    public static string RemoteImportSelectMissing => L("RemoteImportSelectMissing");
+    public static string RemoteImportSelectNone => L("RemoteImportSelectNone");
+    public static string RemoteImportCover => L("RemoteImportCover");
+    public static string RemoteImportHere => L("RemoteImportHere");
+    public static string RemoteImportInto => L("RemoteImportInto");
+    public static string RemoteImportPick(int n) => n == 1 ? L("RemoteImportPick_1") : F("RemoteImportPick_2", N(n));
+    public static string RemoteImportDownloads => L("RemoteImportDownloads");
+    public static string RemoteImportState => L("RemoteImportState");
+    public static string RemoteImportDownloadedTo(string path) => F("RemoteImportDownloadedTo", path);
+    public static string RemoteImportRetry => L("RemoteImportRetry");
+    public static string RemoteImportRemove => L("RemoteImportRemove");
+    public static string RemoteImportUnreachable(string message) => F("RemoteImportUnreachable", message);
+    public static string RemoteImportQueued(int n) => n switch
+    {
+        0 => L("RemoteImportQueued_0"),
+        1 => L("RemoteImportQueued_1"),
+        _ => F("RemoteImportQueued_2", N(n)),
+    };
+    /// <summary>What became of a remote book here; a picked one by how far its download got</summary>
+    public static string RemoteBookStatus(string status, string? importState) => status switch
+    {
+        RemoteBookStatuses.InLibrary => L("RemoteBookStatus_IN_LIBRARY"),
+        RemoteBookStatuses.Picked when importState is not null => RemoteImportStateName(importState),
+        _ => L("RemoteBookStatus_NEW"),
+    };
+    public static string RemoteImportStateName(string state) => state switch
+    {
+        RemoteImportStates.Queued => L("RemoteImportState_QUEUED"),
+        RemoteImportStates.Downloading => L("RemoteImportState_DOWNLOADING"),
+        RemoteImportStates.Downloaded => L("RemoteImportState_DOWNLOADED"),
+        _ => L("RemoteImportState_FAILED"),
+    };
+
     // syncing from other servers (Pages/Admin/Sync*.razor)
     public static string Sync => L("Sync");
     public static string SyncTitle => L("SyncTitle");

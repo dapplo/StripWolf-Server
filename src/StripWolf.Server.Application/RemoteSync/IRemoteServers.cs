@@ -87,6 +87,22 @@ public interface IRemoteServers
     /// <summary>Every book of the libraries <paramref name="libraryIds"/> (none: no book), read page by page</summary>
     IAsyncEnumerable<RemoteBook> BooksAsync(RemoteEndpoint remote, IReadOnlyCollection<string> libraryIds, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The books of one remote series, in the remote's order (Komga: by number; StripWolf: by file name), with their titles and numbers
+    /// where the remote has them: for picking books to import
+    /// </summary>
+    Task<IReadOnlyList<RemoteBook>> SeriesBooksAsync(RemoteEndpoint remote, string seriesId, CancellationToken cancellationToken);
+
+    /// <summary>The cover of a remote series or book (at most <see cref="RemoteImage.MaxBytes"/>), null when the remote has none</summary>
+    Task<RemoteImage?> ThumbnailAsync(RemoteEndpoint remote, bool series, string id, CancellationToken cancellationToken);
+
     /// <summary>Opens a book file from <paramref name="offset"/> on (a resumed download)</summary>
     Task<RemoteDownload> OpenFileAsync(RemoteEndpoint remote, string bookId, long offset, CancellationToken cancellationToken);
+}
+
+/// <summary>A cover read from a remote: the image's bytes and media type (always an image type)</summary>
+public sealed record RemoteImage(byte[] Bytes, string ContentType)
+{
+    /// <summary>Larger covers are refused: a remote must not make this server buffer much</summary>
+    public const int MaxBytes = 2 * 1024 * 1024;
 }

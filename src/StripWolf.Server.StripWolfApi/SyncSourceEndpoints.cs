@@ -37,15 +37,37 @@ public static class SyncSourceEndpoints
                 list.Count == limit ? list[^1].Id : null));
         });
 
-        group.MapGet("/books", async (HttpContext context, ISyncSourceRepository source, string? after, int? size) =>
+        group.MapGet("/books", async (HttpContext context, ISyncSourceRepository source, string? seriesId, string? after, int? size) =>
         {
             var limit = Math.Clamp(size ?? MaxBookPage, 1, MaxBookPage);
-            var list = await source.BooksAsync(context.CurrentUser().Access, Http.Values(context, "libraryId"), after, limit, context.RequestAborted);
+            var list = await source.BooksAsync(context.CurrentUser().Access, Http.Values(context, "libraryId"), string.IsNullOrEmpty(seriesId) ? null : seriesId, after, limit,
+                context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new SyncSourcePageDto<SyncSourceBookDto>(
                 list.Select(book => new SyncSourceBookDto(book.Id, book.SeriesId, book.LibraryId, book.SeriesTitle, book.Folder, book.FileName, book.Size,
                     book.Hash, book.Isbn, book.Oneshot)).ToList(),
                 list.Count == limit ? list[^1].Id : null));
+        });
+
+        // covers, so an admin picking books to import sees them (only of what is shared, like the lists)
+        group.MapGet("/series/{id}/thumbnail", async Task<IResult> (string id, HttpContext context, ISyncSourceRepository source, IThumbnailRepository thumbnails) =>
+        {
+            var user = context.CurrentUser();
+            if (!await source.IsSharedSeriesAsync(id, user.Access, context.RequestAborted))
+            {
+                return ApiErrorResult.NotFound();
+            }
+            return Thumbnails.Serve(context, await thumbnails.GetSeriesCoverAsync(id, user.Id, user.Access, context.RequestAborted));
+        });
+
+        group.MapGet("/books/{id}/thumbnail", async Task<IResult> (string id, HttpContext context, ISyncSourceRepository source, IThumbnailRepository thumbnails) =>
+        {
+            var user = context.CurrentUser();
+            if (await source.FileAsync(id, user.Access, context.RequestAborted) is null)
+            {
+                return ApiErrorResult.NotFound();
+            }
+            return Thumbnails.Serve(context, await thumbnails.GetBookCoverAsync(id, Http.ById(user), context.RequestAborted));
         });
 
         group.MapGet("/books/{id}/file", async Task<IResult> (string id, HttpContext context, ISyncSourceRepository source, SyncBandwidth bandwidth, IComicFiles comicFiles, ILoggerFactory logs) =>

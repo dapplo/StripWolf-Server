@@ -1988,6 +1988,78 @@ applies again. The decision is stored by library and path relative to the librar
 changed or re-added file; it goes with the library. **204**, or **404** for an unknown id.
 
 
+## Remote servers
+
+One list of the remote Komga and StripWolf Servers this server reads from, with their addresses and sealed API keys
+(`docs/imports.md`, "Import from a remote server"): the sync uses the servers whose `sync` is on, the Import page picks books on any
+of them. A remote server is the same record as a sync remote (the same id), so `admin/remotes/...` and `admin/remote-servers/...`
+name the same servers; `GET admin/remotes` lists only those that sync. Every endpoint below needs the `ADMIN` role (**403**
+otherwise); a remote that cannot be read is **502** with the remote error code in the message (as under "Remote sync").
+
+### GET admin/remote-servers, POST admin/remote-servers
+
+`GET` lists every remote server: `[{"id", "name", "kind", "url", "keyHint", "sync", "createdDate", "lastModifiedDate"}]`. `POST`
+adds one: `{"name", "kind": "KOMGA" | "STRIPWOLF", "url", "apiKey", "sync": false}` (the same rules as `POST admin/remotes`; its sync
+settings start empty, so nothing is synced until its libraries are mapped on the Sync page). Answers the server, **400** for
+invalid fields. Use `POST admin/remotes/test` to check a server before saving.
+
+### GET / PATCH / DELETE admin/remote-servers/{id}
+
+`PATCH` with the body of `POST` changes the name, kind, address, key (empty: keeps the stored key) and whether it syncs; its sync
+settings stay. `DELETE` removes the server like `DELETE admin/remotes/{id}`, and also forgets its picks that are not downloaded yet
+(a running download stops). **404** for an unknown id.
+
+### GET admin/remote-servers/{id}/libraries
+
+The libraries the server offers to the stored key: `[{"id", "name"}]` (StripWolf: the shared ones the key's user sees).
+
+### GET admin/remote-servers/{id}/series
+
+Query: `libraryId`, `search` (part of the title, at most 200 characters), `cursor` (the previous page's `next`), all optional.
+Answers `{"content": [{"id", "libraryId", "title", "books"}], "next": "…"}` (Komga: `POST /api/v1/series/list`; StripWolf:
+`GET sync-source/series`).
+
+### GET admin/remote-servers/{id}/series/{seriesId}/books
+
+The books of one remote series (Komga: `GET /api/v1/series/{id}/books`, by number; StripWolf: `GET sync-source/books?seriesId=`, by
+file name), each with what became of it here: `[{"id", "seriesId", "fileName", "size", "title", "number", "isbn", "status",
+"import"}]`. `title` and `number` come from Komga's book metadata ("" and `null` from a StripWolf Server); `status` is `NEW`,
+`IN_LIBRARY` (this server has it: the same file hash, the same ISBN, or a file of the same name and size, in any library) or
+`PICKED` (`import` is the newest pick, `RemoteImportDto` below).
+
+### GET admin/remote-servers/{id}/series/{seriesId}/thumbnail, GET admin/remote-servers/{id}/books/{bookId}/thumbnail
+
+The remote's cover of a series or book, read through this server so the key never reaches the browser (Komga:
+`/api/v1/series|books/{id}/thumbnail`; StripWolf: `sync-source/series|books/{id}/thumbnail`). Only images of at most 2 MiB (no
+SVG); `Cache-Control: private, max-age=3600`. **404** when the remote has none or cannot be read.
+
+## Import from a remote server
+
+Books picked on a remote server are downloaded, one at a time and at most at the sync's download speed limit, into the import folder
+of a library, into a folder named after their series, and imported from there like any file put there (`docs/imports.md`). Every
+endpoint needs the `ADMIN` role.
+
+### GET admin/imports/remote/targets
+
+The libraries books can be imported into (those with an import folder): `[{"libraryId", "name", "problem"}]`; `problem` says why
+the import folder cannot be used now (in English), `null` when it works.
+
+### GET admin/imports/remote, POST admin/imports/remote
+
+`GET` (`?remoteId=` one server, `size` default 100, at most 500) lists the picks, those still to download first:
+`[RemoteImportDto]` = `{"id", "remoteId", "remoteBookId", "libraryId", "series", "fileName", "size", "state", "error", "path",
+"bytes", "createdDate", "endedDate"}`; `state` is `QUEUED`, `DOWNLOADING` (`bytes` so far), `DOWNLOADED` (`path` relative to the
+import folder; the import list shows what became of it) or `FAILED` (`error`). Picks that ended are kept 30 days.
+`POST` picks books: `{"remoteId", "libraryId", "seriesId", "bookIds": ["…"]}` (1 to 500 ids). The books are read from the remote
+again: ids that are not in that series are left out, names and sizes never come from the request; books that wait or download
+already are not picked twice. Answers the new picks; **409** when the library has no import folder, **404** when none of the ids
+is in the series.
+
+### POST admin/imports/remote/{id}/retry, DELETE admin/imports/remote/{id}
+
+`retry` queues a failed pick again (**409** for any other state). `DELETE` forgets a pick (**204**): one that waits is not
+downloaded, a running download stops and its partial file is deleted; a downloaded file stays in the import folder.
+
 ## Remote sync
 
 Copies the books this server lacks from another server (a friend's Komga or StripWolf Server) into local libraries. Design,
@@ -1999,7 +2071,8 @@ remote is a StripWolf Server: add it as `STRIPWOLF` so its own permissions apply
 
 ### GET admin/remotes, POST admin/remotes
 
-`GET` lists the remotes (`SyncRemoteDto`, the newest run in `lastRun`, live while it runs). `POST` adds one:
+`GET` lists the remotes that sync (`SyncRemoteDto`, the newest run in `lastRun`, live while it runs; servers kept only for imports
+are listed under "Remote servers"). `POST` adds one (it syncs; an optional `"sync": false` adds it for imports only):
 
 ```json
 { "name": "Jan's Komga", "kind": "KOMGA", "url": "https://komga.example.net", "apiKey": "…", "libraryId": null,
@@ -2029,7 +2102,8 @@ or `ok: false` with the remote error code and a message.
 
 ### GET / PATCH / DELETE admin/remotes/{id}
 
-`GET` one remote, `PATCH` with the body of `POST` (all fields; an empty `apiKey` keeps the stored key), `DELETE` removes the remote,
+`GET` one remote, `PATCH` with the body of `POST` (all fields; an empty `apiKey` keeps the stored key; `sync` absent keeps whether
+it syncs), `DELETE` removes the remote,
 its exclusions and its memory of copied books (**204**; the copied books stay, run reports stay until they age out). **404** for an
 unknown id.
 
@@ -2076,7 +2150,7 @@ forgets them; answers the new list.
 `run` with optional body `{"dryRun": false}` queues a run and answers **202** with the run (`Location: /api/stripwolf/v1/admin/remotes/runs/{id}`).
 A remote that already has a queued or running run answers that run instead of starting a second. Runs go one at a time across the
 server. `dryRun: true` ("Check only") compares, fills the waiting list and lists the books a sync would copy, without copying. `cancel` stops the queued or running
-run (**204**; **409** when there is none); books copied so far stay.
+run (**204**; **409** when there is none); books copied so far stay. A server whose `sync` is off cannot run (**409**).
 
 ### GET admin/remotes/runs, GET admin/remotes/runs/{id}
 
@@ -2115,9 +2189,15 @@ Query: `libraryId` (repeatable, optional), `search` (optional, at most 200 chara
 
 ### GET sync-source/books
 
-Query: `libraryId` (repeatable, optional), `after`, `size` (default and at most 1000). Answers `{"content": [{"id", "seriesId",
+Query: `libraryId` (repeatable, optional), `seriesId` (optional: the books of one series), `after`, `size` (default and at most
+1000). Answers `{"content": [{"id", "seriesId",
 "libraryId", "seriesTitle", "folder", "fileName", "size", "hash", "isbn", "oneshot"}], "next": "…"}` by id; `hash` is XXH3-128
 (lowercase hex, "" until hashed), `isbn` ISBN-13 or "".
+
+### GET sync-source/series/{id}/thumbnail, GET sync-source/books/{id}/thumbnail
+
+The cover of a shared series or book (as `series/{id}/thumbnail` and `books/{id}/thumbnail`), so an admin picking books to import on
+the other server sees them; **404** outside the shared libraries.
 
 ### GET sync-source/books/{id}/file
 

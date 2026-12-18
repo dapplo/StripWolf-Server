@@ -538,7 +538,7 @@ public sealed class RemoteSyncTests
         ];
         static RemoteBook Book(string series, string title) => new($"b-{series}", series, "R1", title, title, "x.cbz", 10, "", "", false);
 
-        var placer = new RemoteSyncService.Placer(new SyncRemote(), libraries, series, []);
+        var placer = new RemoteSyncService.Placer(new RemoteServer(), libraries, series, []);
         // the same name in the mapped library: join it; no such name anywhere: a new series in the mapped library
         Assert.Equal("/l1/Suske en Wiske", placer.Place(Book("r1", "SUSKE EN WISKE"), mapped)!.SeriesUrl);
         var fresh = placer.Place(Book("r2", "Nieuw"), mapped)!;
@@ -554,12 +554,12 @@ public sealed class RemoteSyncTests
         Assert.Equal((SyncReviewReasons.Several, (string?)null), (reviews["r5"].Reason, reviews["r5"].SuggestedSeriesId));
 
         // keep in target: other libraries are never looked at
-        var keep = new RemoteSyncService.Placer(new SyncRemote { KeepInTarget = true }, libraries, series, []);
+        var keep = new RemoteSyncService.Placer(new RemoteServer { KeepInTarget = true }, libraries, series, []);
         Assert.Equal(("L1", null), (keep.Place(Book("r4", "Asterix"), mapped)!.Library.Id, keep.Place(Book("r4", "Asterix"), mapped)!.SeriesUrl));
         Assert.Empty(keep.Reviews);
         // ask about everything: even a clear one waits; a remembered placement does not
         var placements = new Dictionary<string, SyncPlacement> { ["r1"] = new("r1", "Suske", null, "L2", false, null, "English", default) };
-        var ask = new RemoteSyncService.Placer(new SyncRemote { ReviewAll = true }, libraries, series, placements);
+        var ask = new RemoteSyncService.Placer(new RemoteServer { ReviewAll = true }, libraries, series, placements);
         Assert.Null(ask.Place(Book("r2", "Nieuw"), mapped));
         Assert.Equal(SyncReviewReasons.AskAll, Assert.Single(ask.Reviews).Reason);
         Assert.Equal("L2", ask.Place(Book("r1", "SUSKE EN WISKE"), mapped)!.Library.Id);

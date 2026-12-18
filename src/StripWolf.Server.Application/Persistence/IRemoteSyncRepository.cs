@@ -14,21 +14,21 @@ public sealed record LocalBookKeys(HashSet<string> Hashes, HashSet<string> Isbns
 /// <summary>Port: see the adapter <c>RemoteSyncRepository</c></summary>
 public interface IRemoteSyncRepository
 {
-    Task<List<SyncRemote>> ListRemotesAsync(CancellationToken cancellationToken = default);
+    Task<List<RemoteServer>> ListRemotesAsync(CancellationToken cancellationToken = default);
 
-    Task<SyncRemote?> GetRemoteAsync(string id, CancellationToken cancellationToken = default);
+    Task<RemoteServer?> GetRemoteAsync(string id, CancellationToken cancellationToken = default);
 
     /// <summary>The sealed (encrypted) API key of a remote, null when the remote is gone</summary>
     Task<byte[]?> GetSealedKeyAsync(string id, CancellationToken cancellationToken = default);
 
     /// <summary>Stores a new remote with its library mapping (its id and dates are set here)</summary>
-    Task<SyncRemote> AddRemoteAsync(SyncRemote remote, byte[] sealedKey, CancellationToken cancellationToken = default);
+    Task<RemoteServer> AddRemoteAsync(RemoteServer remote, byte[] sealedKey, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Replaces a remote's settings; <paramref name="sealedKey"/> null keeps the key; with <paramref name="saveLibraries"/> its
-    /// library mapping is replaced by <see cref="SyncRemote.Libraries"/> (every listed library decided, unlisted ones forgotten)
+    /// library mapping is replaced by <see cref="RemoteServer.Libraries"/> (every listed library decided, unlisted ones forgotten)
     /// </summary>
-    Task<SyncRemote?> UpdateRemoteAsync(SyncRemote remote, byte[]? sealedKey, bool saveLibraries, CancellationToken cancellationToken = default);
+    Task<RemoteServer?> UpdateRemoteAsync(RemoteServer remote, byte[]? sealedKey, bool saveLibraries, CancellationToken cancellationToken = default);
 
     /// <summary>Records the libraries a remote offers now: names are refreshed, unknown ones added as new (undecided). Returns the mapping.</summary>
     Task<List<SyncLibraryMap>> SeeLibrariesAsync(string remoteId, IReadOnlyList<RemoteLibrary> libraries, CancellationToken cancellationToken = default);
@@ -122,8 +122,14 @@ public interface ISyncSourceRepository
     /// </summary>
     Task<List<SyncSourceSeries>> SeriesAsync(LibraryAccess access, IReadOnlyCollection<string> libraryIds, string? search, string? after, int size, CancellationToken cancellationToken = default);
 
-    /// <summary>Books of the shared libraries <paramref name="access"/> can see, by id after <paramref name="after"/>, at most <paramref name="size"/></summary>
-    Task<List<SyncSourceBook>> BooksAsync(LibraryAccess access, IReadOnlyCollection<string> libraryIds, string? after, int size, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Books of the shared libraries <paramref name="access"/> can see (of one series when <paramref name="seriesId"/> is set), by id after
+    /// <paramref name="after"/>, at most <paramref name="size"/>
+    /// </summary>
+    Task<List<SyncSourceBook>> BooksAsync(LibraryAccess access, IReadOnlyCollection<string> libraryIds, string? seriesId, string? after, int size, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether a series is in a shared library <paramref name="access"/> can see (and not in the trash)</summary>
+    Task<bool> IsSharedSeriesAsync(string seriesId, LibraryAccess access, CancellationToken cancellationToken = default);
 
     /// <summary>The file of a shared book <paramref name="access"/> can see (path, size), null otherwise</summary>
     Task<(string Path, long Size, string FileName)?> FileAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken = default);
