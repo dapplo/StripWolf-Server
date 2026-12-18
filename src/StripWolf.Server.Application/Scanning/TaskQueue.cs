@@ -28,9 +28,11 @@ public abstract record ServerTask
     public virtual int LowestOrder => 1;
 
     /// <summary>
-    /// An admin's quick action that must not wait for the background work (emptying the trash): it runs at once on its own lane, beside
-    /// whatever task runs, even while the background work is paused (see <see cref="TaskWorker"/>); it waits only for a task that
-    /// holds the same <see cref="ExclusiveLibrary"/>
+    /// What a person asked for on one library, series or comic (emptying the trash, analyzing a comic or a series, refreshing its
+    /// metadata, writing a series' details into its files, reading a comic's imprint pages again): it must not wait for the background
+    /// work, so it runs at once on its own lane, beside whatever task runs, even while the background work is paused (a pause holds the
+    /// server's own work, not what a person asks for now; see <see cref="TaskWorker"/>); it waits only for a task that holds the same
+    /// <see cref="ExclusiveLibrary"/> (a scan of its library)
     /// </summary>
     public virtual bool Immediate => false;
 
@@ -97,10 +99,17 @@ public sealed record RefreshMetadataTask(string LibraryId) : ServerTask
     public override string Key => "metadata:" + LibraryId;
 }
 
-/// <summary>Re-analyze the books of one series, or one book (<see cref="BookId"/> set)</summary>
-public sealed record AnalyzeSeriesTask(string LibraryId, string SeriesId, string? BookId = null) : ServerTask
+/// <summary>
+/// Re-analyze the books of one series, or one book (<see cref="BookId"/> set); <see cref="Asked"/>: a person asked for it, so it runs
+/// at once (<see cref="ServerTask.Immediate"/>), not after the background work (an upload's analysis is the server's own)
+/// </summary>
+public sealed record AnalyzeSeriesTask(string LibraryId, string SeriesId, string? BookId = null, bool Asked = false) : ServerTask
 {
     public override string? OfLibrary => LibraryId;
+
+    public override bool Immediate => Asked;
+
+    public override string? ExclusiveLibrary => Asked ? LibraryId : null;
 
     public override string Key => BookId is null ? "analyze-series:" + SeriesId : BookKey(BookId);
 
@@ -108,10 +117,17 @@ public sealed record AnalyzeSeriesTask(string LibraryId, string SeriesId, string
     public static string BookKey(string bookId) => "analyze-book:" + bookId;
 }
 
-/// <summary>Re-read ComicInfo.xml of the books of one series, or of one book (<see cref="BookId"/> set)</summary>
-public sealed record RefreshSeriesMetadataTask(string LibraryId, string SeriesId, string? BookId = null) : ServerTask
+/// <summary>
+/// Re-read ComicInfo.xml of the books of one series, or of one book (<see cref="BookId"/> set); <see cref="Asked"/>: a person asked
+/// for it, so it runs at once (<see cref="ServerTask.Immediate"/>)
+/// </summary>
+public sealed record RefreshSeriesMetadataTask(string LibraryId, string SeriesId, string? BookId = null, bool Asked = false) : ServerTask
 {
     public override string? OfLibrary => LibraryId;
+
+    public override bool Immediate => Asked;
+
+    public override string? ExclusiveLibrary => Asked ? LibraryId : null;
 
     public override string Key => BookId is null ? "metadata-series:" + SeriesId : "metadata-book:" + BookId;
 }
@@ -233,6 +249,27 @@ public sealed record WriteDetailsTask(string LibraryId, string? SeriesId = null)
     public override string Key => SeriesId is null ? "write-details:" + LibraryId : "write-details-series:" + SeriesId;
 
     public override bool LowPriority => SeriesId is null;
+
+    /// <summary>A person's series runs at once</summary>
+    public override bool Immediate => SeriesId is not null;
+
+    public override string? ExclusiveLibrary => SeriesId is null ? null : LibraryId;
+}
+
+/// <summary>
+/// Read the imprint pages of one comic again, because a person asked for it (docs/ocr.md, "A book's search"): at once
+/// (<see cref="ServerTask.Immediate"/>), not after the library's whole OCR search, which waits for every other task
+/// </summary>
+public sealed record ReadBookIsbnTextTask(string LibraryId, string BookId) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => BookKey(BookId);
+
+    public override bool Immediate => true;
+
+    /// <summary>The key of the task of a book</summary>
+    public static string BookKey(string bookId) => "ocr-book:" + bookId;
 }
 
 /// <summary>
@@ -481,6 +518,17 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     /// <summary>Queues a task; false when the same task is already queued or the queue is full</summary>
     public bool Enqueue(ServerTask task)
     {
+        bool promoted;
+        lock (_lock)
+        {
+            // a person asks for what already waits as the server's own work: it moves to the lane that runs at once
+            promoted = _queuedKeys.Contains(task.Key) && task.Immediate && Promote(task);
+        }
+        if (promoted)
+        {
+            Changed?.Invoke();
+            return true;
+        }
         lock (_lock)
         {
             if (_queuedKeys.Contains(task.Key))
@@ -531,6 +579,34 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         (task.Immediate ? _immediateAvailable : task.NetworkOnly ? _networkAvailable : _available).Release();
         Changed?.Invoke();
         return true;
+    }
+
+    /// <summary>
+    /// Replaces a queued task of the main lane by <paramref name="task"/> (same key) on the immediate lane; false when it is not there
+    /// (it waits on another lane), or when the main lane already took the turn it was counted for (it runs soon anyway). Under the lock.
+    /// </summary>
+    private bool Promote(ServerTask task)
+    {
+        foreach (var list in new[] { _normal, _low, _lowest })
+        {
+            for (var node = list.First; node is not null; node = node.Next)
+            {
+                if (node.Value.Key != task.Key || node.Value.Immediate)
+                {
+                    continue;
+                }
+                // its turn on the main lane is given back first, so that lane never finds its lists empty
+                if (!_available.Wait(0))
+                {
+                    return false;
+                }
+                list.Remove(node);
+                _immediate.AddLast(task);
+                _immediateAvailable.Release();
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -628,6 +704,15 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         lock (_lock)
         {
             return _queuedKeys.Contains(key);
+        }
+    }
+
+    /// <summary>The task with this key waits or runs on the quick lane (<see cref="ServerTask.Immediate"/>), which a pause does not hold</summary>
+    public bool IsImmediate(string key)
+    {
+        lock (_lock)
+        {
+            return _immediate.Any(task => task.Key == key) || _runningTasks.Exists(task => task.Key == key && task.Immediate);
         }
     }
 

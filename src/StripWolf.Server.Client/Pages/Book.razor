@@ -209,14 +209,15 @@ else
                     @* what the OCR read on the imprint pages, so one can see why a comic has no ISBN (docs/ocr.md, "A book's search") *@
                     <dt title="@Text.BookOcrHint">@Text.BookOcr</dt>
                     <dd data-testid="book-ocr">
-                        <span data-testid="book-ocr-result">@Text.BookOcrResult(ocr.Result, ocr.TextPages)</span>@if (ocr is { Page: { } ocrPage }) { <span>, <a href="@ReaderHref(ocrPage)">@Text.BookBarcodePage(ocrPage)</a></span> }
-                        <span class="muted small">@($" ({Text.BookOcrDetails(ocr.ReadPages, ocr.FailedPages, ocr.ScannedDate, ocr.Seconds)})")</span>
-                        @if (_ocrQueued)
+                        @if (ocr.Reading is { } reading)
                         {
-                            <span class="muted small" data-testid="book-ocr-queued">@($" · {Text.BookOcrQueued}")</span>
+                            @* a person's "Read again" runs ahead of the background work (docs/ocr.md, "A book's search") *@
+                            <span data-testid="book-ocr-reading">@Text.BookOcrReading(reading)</span>
                         }
-                        else
+                        else if (ocr.Result is { } result)
                         {
+                            <span data-testid="book-ocr-result">@Text.BookOcrResult(result, ocr.TextPages)</span>@if (ocr is { Page: { } ocrPage }) { <span>, <a href="@ReaderHref(ocrPage)">@Text.BookBarcodePage(ocrPage)</a></span> }
+                            <span class="muted small">@($" ({Text.BookOcrDetails(ocr.ReadPages, ocr.FailedPages, ocr.ScannedDate, ocr.Seconds)})")</span>
                             @if (!ocr.Current && ocr.CanReadAgain)
                             {
                                 <span class="muted small">@($" · {Text.BookOcrOutdated}")</span>
@@ -329,7 +330,6 @@ else
     private StripWolf.Server.Contracts.Admin.BookBarcodeDto? _barcode;
     private StripWolf.Server.Contracts.Admin.BookOcrDto? _ocr;
     private bool _ocrReading;
-    private bool _ocrQueued;
     /// <summary>The titles of the book this one replaces and of the one that replaced it (for the notes)</summary>
     private string? _originalTitle, _replacementTitle;
     private string? _loadedKey;
@@ -462,7 +462,6 @@ else
             _isbnLookup = Session.IsAdmin && _book is not null ? await Api.BookIsbnLookupAsync(Id, token) : null;
             _barcode = Session.IsAdmin && _book is not null ? await Api.BookBarcodeAsync(Id, token) : null;
             _ocr = Session.IsAdmin && _book is not null ? await Api.BookOcrAsync(Id, token) : null;
-            _ocrQueued = false;
             _fileDetails = Session.IsAdmin && _book is not null ? await Api.FileDetailsAsync(Id, token) : null;
             _originalTitle = _file?.Supersedes is { } originalId ? (await Api.BookAsync(originalId, token))?.Metadata.Title : null;
             _replacementTitle = _file?.SupersededBy is { } replacementId ? (await Api.BookAsync(replacementId, token))?.Metadata.Title : null;
@@ -473,18 +472,55 @@ else
         {
             _ = PollConversionAsync(token);
         }
+        if (_ocr is { Reading: not null })
+        {
+            _ = PollOcrAsync(token);
+        }
     }
 
-    /// <summary>Forgets the book's OCR search and queues its library's, which reads the book again</summary>
+    /// <summary>Forgets the book's OCR search and reads it again at once, then follows the read until it is done</summary>
     private async Task ReadOcrAgainAsync()
     {
+        var token = Token;
         _ocrReading = true;
-        await TryAsync(async () =>
+        var started = await TryAsync(async () =>
         {
-            await Api.ReadBookOcrAgainAsync(Id, Token);
-            _ocrQueued = true;
+            await Api.ReadBookOcrAgainAsync(Id, token);
+            _ocr = await Api.BookOcrAsync(Id, token);
         });
         _ocrReading = false;
+        if (started && _ocr is { Reading: not null })
+        {
+            await PollOcrAsync(token);
+        }
+    }
+
+    /// <summary>Asks for the book's OCR state every two seconds while it is waiting or being read (at most ten minutes),
+    /// then loads the book again so a newly found ISBN shows</summary>
+    private async Task PollOcrAsync(CancellationToken token)
+    {
+        try
+        {
+            var until = DateTime.UtcNow.AddMinutes(10);
+            while (_ocr is { Reading: not null } && !token.IsCancellationRequested && DateTime.UtcNow < until)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                _ocr = await Api.BookOcrAsync(Id, token);
+                StateHasChanged();
+            }
+            if (_ocr is { Reading: null, Result: "FOUND" } && !token.IsCancellationRequested)
+            {
+                await LoadAsync();
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException)
+        {
+            // the next visit shows the state again
+        }
     }
 
     private async Task StartConversionAsync()

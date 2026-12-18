@@ -499,12 +499,20 @@ scan write is one short transaction per book step, so a request write (read prog
 default of 1000 pages) and passively after a scan.
 
 **Admin quick actions do not queue behind background work.** The task worker runs one background task at a time (scans,
-analysis, hashing, conversions queueing, barcode and OCR searches, maintenance), but a task marked `Immediate` ("Empty trash") waits
+analysis, hashing, conversions queueing, barcode and OCR searches, maintenance), but a task marked `Immediate` waits
 in a queue of its own and runs at once on a second lane of the same worker (`TaskWorker.RunLaneAsync`), also while the background
 work is paused. It waits only for a scan of its own library (`ServerTask.ExclusiveLibrary`, one lock per library), which restores,
 moves and soft-deletes that library's books. Emptying the trash deletes in small transactions (50 trashed series with their books,
 then 500 books of live series at a time, `ScanRepository.EmptyTrashAsync`), so a trash of thousands of books never holds the write
-lock for long. While someone reads, file hashing pauses after each file for as long as that file took (at most 5 s): a whole-file
+lock for long. `Immediate` is what a person asks for on one library, series or comic (Robin, 2026-12-18: "if I press somewhere
+to reread or do something else, directly on a comic or a series, as a user I expect this to be done as soon as possible"): Empty
+trash, "Read again" of a book's OCR (`ReadBookIsbnTextTask`, one book read with its own buffer, no library lock), Analyze and
+Refresh metadata of a series or book from its page or "Check again" of one ignored file (`Asked: true` on `AnalyzeSeriesTask` and
+`RefreshSeriesMetadataTask`; the same tasks queued by a scan or a bulk "Check all again" stay background work), and writing a
+series' details into its files. They ignore a pause like Empty trash, because a person asked for them directly: the quick lane
+names its task to `BackgroundPause.Track` as exempt, so no pause wait in its flow holds it, also the ones deep inside a series
+analysis or a details write; the background work such a task queues afterwards waits for the resume as usual. Asking for a task
+that already waits in the background moves it to the quick lane (`TaskQueue.Promote`) instead of queueing it twice. While someone reads, file hashing pauses after each file for as long as that file took (at most 5 s): a whole-file
 read competes with page reads on the same disks, and the low I/O priority helps only under the BFQ scheduler.
 
 ### Background priority of a library

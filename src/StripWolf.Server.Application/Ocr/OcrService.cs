@@ -191,9 +191,53 @@ public sealed class OcrService(
         {
             return false;
         }
+        // forgotten first: the library's run, which may reach the book meanwhile, reads it too, and the page shows no old result
         await ocr.ForgetAsync(book.Id, cancellationToken);
-        queue.Enqueue(new ReadIsbnTextTask(book.LibraryId));
+        queue.Enqueue(new ReadBookIsbnTextTask(book.LibraryId, book.Id));
         return true;
+    }
+
+    /// <summary>
+    /// Reads the imprint pages of one comic a person asked about (<see cref="ReadBookIsbnTextTask"/>), at once and beside whatever
+    /// runs: with models and a pixel buffer of its own (the pages still take turns with the library's run, see <see cref="_recognition"/>)
+    /// and without waiting for conversions, readers or the comic's barcode search. Its result is stored like the run's (an ISBN only
+    /// while the comic has none of its own, see <see cref="IOcrRepository.SaveAsync"/>).
+    /// </summary>
+    public async Task ReadBookAsync(string libraryId, string bookId, CancellationToken cancellationToken)
+    {
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is not { Unavailable: false, ImportOcrIsbn: true } || !engine.IsAvailable)
+        {
+            return;
+        }
+        ITextReader reader;
+        try
+        {
+            reader = await background.Run(engine.Load, cancellationToken);
+        }
+        catch (InvalidDataException exception)
+        {
+            logger.LogError("The OCR models could not be loaded: {Reason}", exception.Message);
+            return;
+        }
+        byte[]? own = null;
+        byte[] Buffer(int length) => own is not null && own.Length >= length ? own : own = new byte[length];
+        try
+        {
+            var order = await PageOrderAsync(libraryId, cancellationToken);
+            var known = new KnownUpcs(await ocr.KnownUpcsAsync(libraryId, cancellationToken));
+            var (isbn, upc, _) = await ScanAsync(reader, library.Root, bookId, order, cancellationToken, known, Buffer);
+            logger.LogInformation("Read the imprint pages of book {BookId} again by OCR: {Result}", bookId, isbn ? "ISBN found" : upc ? "issue UPC found" : "no ISBN");
+            if ((isbn || upc) && library.LookupIsbnMetadata)
+            {
+                queue.Enqueue(new LookupIsbnTask(libraryId));
+            }
+        }
+        finally
+        {
+            reader.Dispose();
+            NativeHeap.Trim();
+        }
     }
 
     /// <summary>The order the library's imprint page candidates are tried in (<see cref="ImprintPageOrder"/>)</summary>
@@ -207,9 +251,12 @@ public sealed class OcrService(
     /// Searches one book and stores the result: whether the book got an ISBN, whether, without one, a UPC with its add-on was read
     /// (<see cref="IssueCodes"/>, for the lookup), and the text pages read
     /// </summary>
+    /// <remarks><paramref name="buffer"/>: the pixel buffer of the caller (one comic read at a person's request beside the library's run),
+    /// else the run's</remarks>
     internal async Task<(bool Isbn, bool Upc, int TextPages)> ScanAsync(ITextReader reader, string root, string bookId, ImprintPageOrder order,
-        CancellationToken cancellationToken, KnownUpcs? known = null)
+        CancellationToken cancellationToken, KnownUpcs? known = null, Func<int, byte[]>? buffer = null)
     {
+        buffer ??= Pixels;
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
             || LibraryRoots.ResolveBookPath(info.Url, root) is not { } path || !File.Exists(path)
             || await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) is not { Count: > 0 } pageList)
@@ -253,7 +300,7 @@ public sealed class OcrService(
                 try
                 {
                     // the back cover: a picture, so read as a whole, and its numbers under the barcode (an ISBN-10 with hyphens counts)
-                    if (await ReadTextAsync(reader, book, page, cancellationToken, textOnly: !backCover,
+                    if (await ReadTextAsync(reader, book, page, buffer, cancellationToken, textOnly: !backCover,
                             zoom: codePages.Contains(page.Number)) is not { } lines)
                     {
                         continue;
@@ -292,7 +339,7 @@ public sealed class OcrService(
             {
                 try
                 {
-                    if (await ReadTextAsync(reader, book, pageList[0], cancellationToken, textOnly: false, zoom: true) is { } lines)
+                    if (await ReadTextAsync(reader, book, pageList[0], buffer, cancellationToken, textOnly: false, zoom: true) is { } lines)
                     {
                         readPages.Add(1);
                         TakeCode(lines, 1);
@@ -329,8 +376,8 @@ public sealed class OcrService(
 
     /// <summary>The lines of a page of text only, read by OCR; null when the page is not one (<paramref name="textOnly"/> false: any page)</summary>
     /// <remarks><paramref name="zoom"/>: a page a barcode may be printed on, where an add-on without its code is looked at closer (<see cref="IssueCodeZoom"/>)</remarks>
-    private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, ReadableBook book, BookPageInfo page, CancellationToken cancellationToken,
-        bool textOnly = true, bool zoom = false)
+    private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, ReadableBook book, BookPageInfo page, Func<int, byte[]> buffer,
+        CancellationToken cancellationToken, bool textOnly = true, bool zoom = false)
     {
         if (PdfPages.IsPdf(book.Info))
         {
@@ -338,7 +385,7 @@ public sealed class OcrService(
             {
                 if (converted is not null)
                 {
-                    return await ReadTextAsync(reader, converted, cancellationToken, textOnly, zoom: zoom);
+                    return await ReadTextAsync(reader, converted, cancellationToken, textOnly, buffer, zoom);
                 }
             }
             using var image = await pdf.GetPageImageAsync(book.Path, page.Number - 1, PdfRenderLongEdge, PdfPriority.Bulk, cancellationToken);
@@ -347,17 +394,17 @@ public sealed class OcrService(
                 await using var jpeg = new PooledBufferStream();
                 jpeg.Write(image.Jpeg.Span);
                 jpeg.Position = 0;
-                return await ReadTextAsync(reader, jpeg, cancellationToken, textOnly, zoom: zoom);
+                return await ReadTextAsync(reader, jpeg, cancellationToken, textOnly, buffer, zoom);
             }
             var textPage = await background.Run(() =>
             {
-                var grey = ImprintPages.FromPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel, Pixels(image.Width * image.Height));
+                var grey = ImprintPages.FromPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel, buffer(image.Width * image.Height));
                 return !textOnly || TextPage.IsText(ImprintPages.Reduce(grey, TextPage.MinLongEdge)) ? ImprintPages.Reduce(grey, OcrLongEdge) : (LuminanceImage?)null;
             }, cancellationToken);
             return textPage is { } text ? await RecognizeAsync(reader, text, zoom, cancellationToken) : null;
         }
         await using var bytes = await pages.ReadPageAsync(book, page, cancellationToken);
-        return await ReadTextAsync(reader, bytes, cancellationToken, textOnly, zoom: zoom);
+        return await ReadTextAsync(reader, bytes, cancellationToken, textOnly, buffer, zoom);
     }
 
     /// <summary>

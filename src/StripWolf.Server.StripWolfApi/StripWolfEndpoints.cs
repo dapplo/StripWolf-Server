@@ -241,14 +241,16 @@ public static class StripWolfEndpoints
 
         // the stored OCR search of a book: what it read and found, so one can see why a book has no ISBN (docs/ocr.md, "A book's search")
         admin.MapGet("/books/{id}/ocr", async Task<IResult> (string id, HttpContext context, IBookRepository books, IOcrRepository ocr,
-            ILibraryRepository libraries, ITextRecognition engine) =>
+            ILibraryRepository libraries, ITextRecognition engine, TaskQueue queue) =>
         {
             var user = context.CurrentUser();
             var book = await books.GetAsync(id, user.Id, Http.ById(user), context.RequestAborted) ?? throw ServiceException.NotFound();
             context.Response.Headers.CacheControl = "no-store";
+            var key = ReadBookIsbnTextTask.BookKey(id);
+            var reading = queue.IsRunning(key) ? "RUNNING" : queue.IsQueued(key) ? "QUEUED" : null;
             if (await ocr.GetAsync(id, context.RequestAborted) is not { } state)
             {
-                return TypedResults.NotFound();
+                return reading is null ? TypedResults.NotFound() : TypedResults.Ok(new BookOcrDto(null, null, 0, false, 0, 0, [], [], Reading: reading));
             }
             var file = await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             var current = await ocr.GetAsync(id, context.RequestAborted, file.FileSize, file.FileLastModified) is not null
@@ -257,7 +259,7 @@ public static class StripWolfEndpoints
             var canReadAgain = library is { Unavailable: false, ImportOcrIsbn: true } && engine.IsAvailable && !book.Metadata.IsbnLock
                 && (book.Metadata.Isbn.Length == 0 || book.Metadata.IsbnSource == IsbnSources.Matched);
             return TypedResults.Ok(new BookOcrDto(state.Result, state.ScannedDate, state.ReaderVersion, current, state.Pages, Math.Round(state.Seconds, 2),
-                [.. state.ReadPages], [.. state.FailedPages], state.Isbn, state.Page, state.Line, canReadAgain));
+                [.. state.ReadPages], [.. state.FailedPages], state.Isbn, state.Page, state.Line, canReadAgain, reading));
         }).RequireAuthorization(Policies.Admin);
 
         // reads a book's imprint pages again: forgets its stored search and queues its library's (docs/ocr.md, "A book's search")

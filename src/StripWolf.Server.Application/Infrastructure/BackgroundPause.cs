@@ -17,6 +17,7 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
 
     private readonly object _lock = new();
     private readonly AsyncLocal<object?> _work = new();
+    private readonly AsyncLocal<bool> _exempt = new();
     private readonly Dictionary<object, int> _held = new(ReferenceEqualityComparer.Instance);
     private TaskCompletionSource _resumed = Resumed();
     private Task? _loaded;
@@ -101,14 +102,21 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
     /// <summary>
     /// Names the work that runs in the current async flow (the task a worker lane took) until the result is disposed: while a
     /// <see cref="WaitAsync"/> of that flow waits for the resume, <see cref="IsHolding"/> says so, so the admin's list of background
-    /// work shows it as paused instead of running. Call it from a synchronous point of the flow (the value flows into what it awaits)
+    /// work shows it as paused instead of running. Call it from a synchronous point of the flow (the value flows into what it awaits).
+    /// <paramref name="exempt"/>: the work is something a person asked for directly (the quick lane, <c>ServerTask.Immediate</c>):
+    /// no <see cref="WaitAsync"/> of its flow waits, not even deep inside it (a series analysis, a series' details write)
     /// </summary>
-    public WorkScope Track(object work)
+    public WorkScope Track(object work, bool exempt = false)
     {
         var previous = _work.Value;
+        var previousExempt = _exempt.Value;
         _work.Value = work;
-        return new WorkScope(this, previous);
+        _exempt.Value = exempt;
+        return new WorkScope(this, previous, previousExempt);
     }
+
+    /// <summary>The pause holds the work of the current async flow: paused, and the flow is not exempt (see <see cref="Track"/>)</summary>
+    public bool HoldsThisFlow => IsPaused && !_exempt.Value;
 
     /// <summary>The pause holds <paramref name="work"/> (named with <see cref="Track"/>): it waits for the resume, nothing of it runs</summary>
     public bool IsHolding(object work)
@@ -120,13 +128,14 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
     }
 
     /// <summary>Restores the work named before <see cref="Track"/></summary>
-    public readonly struct WorkScope(BackgroundPause pause, object? previous) : IDisposable
+    public readonly struct WorkScope(BackgroundPause pause, object? previous, bool previousExempt) : IDisposable
     {
         public void Dispose()
         {
             if (pause is not null)
             {
                 pause._work.Value = previous;
+                pause._exempt.Value = previousExempt;
             }
         }
     }
@@ -134,6 +143,10 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
     /// <summary>Returns at once while the work runs, else when it is resumed (or <paramref name="cancellationToken"/> is cancelled)</summary>
     public async ValueTask WaitAsync(CancellationToken cancellationToken)
     {
+        if (_exempt.Value)
+        {
+            return;
+        }
         var loaded = LoadAsync(cancellationToken);
         if (!loaded.IsCompleted)
         {

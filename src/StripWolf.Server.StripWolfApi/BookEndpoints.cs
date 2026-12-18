@@ -224,7 +224,7 @@ public static class BookEndpoints
             // the file as it is now
             if (!queue.IsRunning(AnalyzeSeriesTask.BookKey(info.Id)))
             {
-                queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+                queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id, Asked: true));
             }
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
@@ -259,7 +259,7 @@ public static class BookEndpoints
         admin.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id));
+            queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id, Asked: true));
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
 

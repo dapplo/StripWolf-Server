@@ -63,7 +63,7 @@ public sealed class BackgroundThrottle
         {
             if (_pause is not null)
             {
-                if (_pause.IsPaused)
+                if (_pause.HoldsThisFlow)
                 {
                     Volatile.Write(ref _paused, 1);
                 }

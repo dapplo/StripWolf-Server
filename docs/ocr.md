@@ -78,7 +78,9 @@ took, the pages it read (`read_pages`: the text pages and the covers read whole,
 The book page shows admins what the OCR did with the comic ("Imprint OCR", `GET admin/books/{id}/ocr`): the result, the pages it
 read and could not read, when, and how long it took, so one can see why a comic with a readable ISBN has none (Robin's Adrianus 2,
 2026-12-18: page 4 holds "ISBN 9050560148", which the same search reads on any other machine). "Read again"
-(`POST admin/books/{id}/ocr`) forgets the stored search and queues the library's search, which reads the book once more; it is
+(`POST admin/books/{id}/ocr`) forgets the stored search and reads the book once more at once, on the quick lane ahead of the
+background work and also while it is paused (`ReadBookIsbnTextTask`, `docs/architecture.md`); the row shows "waiting" or "being
+read" meanwhile and the result afterwards, and a found ISBN is looked up in the catalogues like any other. It is
 offered while the library searches with OCR and the book has no ISBN of its own (none, or one picked from a catalogue search, and
 not locked), since a search never replaces any other ISBN. Searches stored before the page lists were kept show no page numbers.
 

@@ -227,7 +227,7 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
     }
 
     [Fact]
-    public async Task Check_again_shows_queued_paused_and_the_time_it_ran_and_queues_once()
+    public async Task Check_again_of_one_file_runs_at_once_also_while_paused_and_shows_the_time_it_ran()
     {
         using var admin = server.Admin();
         var broken = (await ListAsync(admin))["Broken.cbz"];
@@ -236,34 +236,32 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         Assert.True(readBefore > default(DateTime));
         Assert.Null(broken["check"]);
 
-        // paused, the check waits and says why; a second press queues nothing more
+        // a person asked for this one file: it runs on the quick lane, ahead of background work and through an admin's pause
         var pause = server.Services.GetRequiredService<BackgroundPause>();
         var queue = server.Services.GetRequiredService<TaskQueue>();
         await pause.PauseAsync(Ct);
         try
         {
-            Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{id}/analyze", null, Ct)).StatusCode);
-            Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{id}/analyze", null, Ct)).StatusCode);
-            Assert.Equal("PAUSED", (await ListAsync(admin))["Broken.cbz"]["check"]!.GetValue<string>());
-            Assert.Single(queue.Snapshot(), task => task.Key == AnalyzeSeriesTask.BookKey(id));
             // times are sent to the second: let the check run in a later one
             await Task.Delay(TimeSpan.FromSeconds(1.1), Ct);
+            Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{id}/analyze", null, Ct)).StatusCode);
+            Assert.NotEqual("PAUSED", (await ListAsync(admin))["Broken.cbz"]["check"]?.GetValue<string>());
+            // it runs while paused (background work it queues afterwards waits for the resume): no check waits any more, the file
+            // is still broken and its read time moved on
+            var key = AnalyzeSeriesTask.BookKey(id);
+            for (var i = 0; i < 300 && (queue.IsQueued(key) || queue.IsRunning(key)); i++)
+            {
+                await Task.Delay(100, Ct);
+            }
+            var after = (await ListAsync(admin))["Broken.cbz"];
+            Assert.Null(after["check"]);
+            Assert.Contains(after["reason"]!.GetValue<string>(), new[] { "UNREADABLE", "UNSUPPORTED" });
+            Assert.True(after["lastRead"]!.GetValue<DateTime>() > readBefore);
         }
         finally
         {
             await pause.ResumeAsync(Ct);
         }
-        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct))
-        {
-            timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            await queue.WaitForIdleAsync(timeout.Token);
-        }
-
-        // it ran: no check waits any more, the file is still broken and its read time moved on
-        var after = (await ListAsync(admin))["Broken.cbz"];
-        Assert.Null(after["check"]);
-        Assert.Contains(after["reason"]!.GetValue<string>(), new[] { "UNREADABLE", "UNSUPPORTED" });
-        Assert.True(after["lastRead"]!.GetValue<DateTime>() > readBefore);
     }
 
     [Fact]

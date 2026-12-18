@@ -222,10 +222,18 @@ public class OcrServerTests
         {
             Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
         }
+        // read at once, on the quick lane: the book page shows it waiting or being read (or already done), never an empty row
+        using (var reading = await admin.GetAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, reading.StatusCode);
+            var state = await TestServer.JsonAsync(reading);
+            Assert.True(state["reading"]?.GetValue<string>() is "QUEUED" or "RUNNING" || state["result"] is not null);
+        }
         await DocumentTests.SettleAsync(server);
         var reread = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", Ct));
         Assert.Equal("NO_TEXT_PAGE", reread["result"]!.GetValue<string>());
         Assert.True(reread["scannedDate"]!.GetValue<DateTime>() >= scanned);
+        Assert.Null(reread["reading"]);
         Assert.Empty(await server.Services.GetRequiredService<IOcrRepository>().ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
 
         // an older search of a book without an ISBN is not current: it is read again by the newer one

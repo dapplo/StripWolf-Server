@@ -38,7 +38,7 @@ public static class IgnoredEndpoints
             {
                 throw ServiceException.NotFound();
             }
-            return TypedResults.Ok((await CheckAgainAsync([info], context)).ToDto());
+            return TypedResults.Ok((await CheckAgainAsync([info], context, asked: true)).ToDto());
         });
 
         group.MapGet("/ignored/summary", async (HttpContext context, IIgnoredFileRepository ignored) =>
@@ -96,7 +96,9 @@ public static class IgnoredEndpoints
         return await CheckAgainAsync(infos, context);
     }
 
-    private static async Task<IgnoredCheckAgain> CheckAgainAsync(IReadOnlyList<BookFileInfo> books, HttpContext context)
+    /// <param name="asked">one file a person asked about: read at once (<see cref="ServerTask.Immediate"/>), not after the background
+    /// work; a whole list waits its turn like any analysis</param>
+    private static async Task<IgnoredCheckAgain> CheckAgainAsync(IReadOnlyList<BookFileInfo> books, HttpContext context, bool asked = false)
     {
         var services = context.RequestServices;
         var queue = services.GetRequiredService<TaskQueue>();
@@ -109,7 +111,7 @@ public static class IgnoredEndpoints
         {
             if (!queue.IsRunning(AnalyzeSeriesTask.BookKey(info.Id)))
             {
-                queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+                queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id, asked));
             }
             queued++;
             if (!PdfPages.IsPdf(info))
@@ -146,8 +148,8 @@ public static class IgnoredEndpoints
         {
             return null;
         }
-        // while paused the worker holds the task it took without running it
-        return pause.IsPaused ? Domain.IgnoredFileChecks.Paused : running ? Domain.IgnoredFileChecks.Running : Domain.IgnoredFileChecks.Queued;
+        // while paused the worker holds a background task it took without running it; a single "Check again" runs on the quick lane
+        return pause.IsPaused && !queue.IsImmediate(key) ? Domain.IgnoredFileChecks.Paused : running ? Domain.IgnoredFileChecks.Running : Domain.IgnoredFileChecks.Queued;
     }
 
     private static async Task<IResult> SetAsync(string id, FileOverride? action, HttpContext context, IIgnoredFileRepository ignored)

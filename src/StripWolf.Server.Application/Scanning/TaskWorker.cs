@@ -66,7 +66,8 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             }
             SemaphoreSlim? libraryLock = null;
             // names the task for the pause: while it waits for the resume (here or at its next book) the admin's list shows it paused
-            using var tracked = pause.Track(task);
+            // (a quick-lane task is exempt: what a person asked for on one comic or series runs also while paused)
+            using var tracked = pause.Track(task, exempt: !honourPause);
             try
             {
                 if (honourPause)
@@ -164,6 +165,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 break;
             case ReadPanelsTask readPanels:
                 await services.GetRequiredService<Panels.PanelService>().RunAsync(readPanels.LibraryId, cancellationToken);
+                break;
+            case ReadBookIsbnTextTask bookOcr:
+                await services.GetRequiredService<Ocr.OcrService>().ReadBookAsync(bookOcr.LibraryId, bookOcr.BookId, cancellationToken);
                 break;
             case ReadIsbnTextTask ocr:
                 await services.GetRequiredService<Ocr.OcrService>().RunAsync(ocr.LibraryId, cancellationToken);

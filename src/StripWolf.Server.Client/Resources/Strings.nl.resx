@@ -1079,7 +1079,8 @@
   <data name="BookOcrOutdated" xml:space="preserve"><value>wordt binnenkort opnieuw gelezen door de nieuwere zoekopdracht</value></data>
   <data name="BookOcrReadAgain" xml:space="preserve"><value>Opnieuw lezen</value></data>
   <data name="BookOcrReadAgainHint" xml:space="preserve"><value>Deze zoekopdracht vergeten en de colofonpagina's van deze strip opnieuw lezen</value></data>
-  <data name="BookOcrQueued" xml:space="preserve"><value>wordt binnenkort opnieuw gelezen</value></data>
+  <data name="BookOcrRunning" xml:space="preserve"><value>De colofonpagina's worden nu gelezen…</value></data>
+  <data name="BookOcrWaiting" xml:space="preserve"><value>Wacht om gelezen te worden, vóór het achtergrondwerk</value></data>
   <data name="BarcodeKind_ISBN" xml:space="preserve"><value>ISBN</value></data>
   <data name="BarcodeKind_ISSN" xml:space="preserve"><value>ISSN, een tijdschrift</value></data>
   <data name="BarcodeKind_UPC" xml:space="preserve"><value>UPC, Noord-Amerika</value></data>
@@ -2009,6 +2010,7 @@
   <data name="TaskType_ReadPanels" xml:space="preserve"><value>ACBF-panelen lezen</value></data>
   <data name="TaskType_WriteDetails" xml:space="preserve"><value>Gegevens in bestanden schrijven</value></data>
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>Tekstherkenning voor ISBN en UPC</value></data>
+  <data name="TaskType_ReadBookIsbnText" xml:space="preserve"><value>OCR van één strip</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogus raadplegen</value></data>
   <data name="TaskType_CropWideCovers" xml:space="preserve"><value>Brede covers bijsnijden</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Databaseonderhoud</value></data>
