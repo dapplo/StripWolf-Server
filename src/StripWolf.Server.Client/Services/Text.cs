@@ -1344,7 +1344,8 @@ public static class Text
     public static string RepeatedPagesMoreBooks(long more) => more == 1 ? L("RepeatedPagesMoreBooks_1") : F("RepeatedPagesMoreBooks_2", N(more));
     public static string DuplicatesIntro => L("DuplicatesIntro");
     public static string DuplicatesWhatHappens => L("DuplicatesWhatHappens");
-    public static string DuplicateWhy(string reason, string key, IEnumerable<string?> isbnSources, IEnumerable<string?>? gtinSources = null)
+    public static string DuplicateWhy(string reason, string key, IEnumerable<string?> isbnSources, IEnumerable<string?>? gtinSources = null,
+        bool otherIsbn = false)
     {
         if (reason == "GTIN")
         {
@@ -1363,8 +1364,13 @@ public static class Text
         var ocr = isbnSources.Contains("OCR");
         return F("DuplicateWhy_7", key)
             + (barcode ? L("DuplicateWhy_8") : "")
-            + (ocr ? L("DuplicateWhy_9") : "");
+            + (ocr ? L("DuplicateWhy_9") : "")
+            + (otherIsbn ? L("DuplicateWhy_12") : "");
     }
+    public static string DuplicateOtherIsbn(string ownIsbn) => F("DuplicateOtherIsbn_1", ownIsbn);
+    public static string DuplicateOtherIsbnHint => L("DuplicateOtherIsbnHint");
+    public static string OtherIsbns => L("OtherIsbns");
+    public static string OtherIsbnsHint => L("OtherIsbnsHint");
     public static string DuplicatesDecided => L("DuplicatesDecided");
     public static string DuplicatesUndecided => L("DuplicatesUndecided");
     public static string DuplicateKeep => L("DuplicateKeep");

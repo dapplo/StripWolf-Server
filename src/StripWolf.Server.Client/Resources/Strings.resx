@@ -920,6 +920,11 @@
   <data name="DuplicateWhy_7" xml:space="preserve"><value>Why: the books have the same ISBN {0}, but the files differ: the same edition in another scan, size or format. Compare pages and quality before you choose.</value></data>
   <data name="DuplicateWhy_8" xml:space="preserve"><value> At least one ISBN was read from a printed barcode; if two different albums ended up here, correct the ISBN on the book page.</value></data>
   <data name="DuplicateWhy_9" xml:space="preserve"><value> At least one ISBN was read by text recognition from an imprint page; check it on the book page if the albums differ.</value></data>
+  <data name="DuplicateWhy_12" xml:space="preserve"><value> Some copies print this ISBN only beside their own (for example a digital album naming its print edition): make sure they really are the same album before you clean up.</value></data>
+  <data name="DuplicateOtherIsbn_1" xml:space="preserve"><value>matched by another ISBN printed in it; its own ISBN is {0}</value></data>
+  <data name="DuplicateOtherIsbnHint" xml:space="preserve"><value>This book has the group’s ISBN only as one of its other ISBNs, read beside its own on the imprint page. It may be another edition of the album, or another album.</value></data>
+  <data name="OtherIsbns" xml:space="preserve"><value>Other ISBNs</value></data>
+  <data name="OtherIsbnsHint" xml:space="preserve"><value>Also printed in this book, beside its ISBN (for example the print and the PDF edition’s). The catalogue lookup tries them too and keeps the one it knows best; duplicates are found by them as well.</value></data>
   <data name="DuplicatesDecided" xml:space="preserve"><value>Decided</value></data>
   <data name="DuplicatesUndecided" xml:space="preserve"><value>Not decided</value></data>
   <data name="DuplicateKeep" xml:space="preserve"><value>Keep</value></data>

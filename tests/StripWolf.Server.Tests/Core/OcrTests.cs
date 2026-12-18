@@ -107,6 +107,14 @@ public class OcrTests
         Assert.False(IsbnText.FindAll(["Mehr online unter www.example.org · ISBN 978-3-16-148410-0"]).Single().Digital);
     }
 
+    [Fact]
+    public void Ranked_gives_every_different_isbn_in_the_order_of_choice()
+    {
+        string[] lines = ["ISBN (PDF): 978-3-98721-658-9", "ISBN der Printausgabe: 978-3-98721-372-4", "978-3-98721-372-4"];
+        Assert.Equal(["9783987213724", "9783987216589"], IsbnText.Ranked(lines).Select(found => found.Isbn));
+        Assert.Empty(IsbnText.Ranked(["Tel. 316148410X"]));
+    }
+
     [Theory]
     [InlineData("ISBN (PDF): 978-3-16-148410-0")]
     [InlineData("ISBN der Printausgabe: 978-3-16-148410-0")]

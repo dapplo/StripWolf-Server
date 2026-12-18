@@ -60,6 +60,10 @@ public sealed record DuplicateChoiceDto(string Reason, string Key, string KeptBo
 /// In a <c>GTIN</c> group: where this book's barcode number came from, <c>COMICINFO</c> (the ComicInfo.xml GTIN) or <c>BARCODE</c>
 /// (read from the back cover); null in other groups
 /// </param>
+/// <param name="OtherIsbn">
+/// In an <c>ISBN</c> group: the group's ISBN is only one of this book's other ISBNs (read beside its own on the imprint page, such as
+/// a digital album's print edition), its own ISBN (<paramref name="Isbn"/>) is another one: perhaps not the same album
+/// </param>
 public sealed record DuplicateBookDto(
     string Id,
     string SeriesId,
@@ -78,7 +82,8 @@ public sealed record DuplicateBookDto(
     bool Completed,
     bool Writable = false,
     bool Converted = false,
-    string? GtinSource = null);
+    string? GtinSource = null,
+    bool OtherIsbn = false);
 
 /// <summary>One series of a <see cref="SameNameSeriesGroupDto"/></summary>
 /// <param name="Id">The series</param>

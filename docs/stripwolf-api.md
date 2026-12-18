@@ -63,7 +63,8 @@ in the Komga API; `authors` here is Komga's v2 list. All paths below are relativ
 What these endpoints add to Komga's:
 
 - **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
-  `metadata.comicInfo` and `metadata.isbnSource` (`docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
+  `metadata.comicInfo`, `metadata.isbnSource` and `metadata.otherIsbns` (the book's ISBNs beside `isbn`, read-only;
+  `docs/isbn-lookup.md`, "Several ISBNs"; `docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
   `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable` and `acceptsUploads` (new books
   can be stored in it: it is writable or has a write folder, so it is a choice for uploads); in the admin API's `AdminLibraryDto`,
   after `writable`, the library settings `writePath`, `convertTextBooks`, `includeTextBooks`,
@@ -563,7 +564,8 @@ GET /api/stripwolf/v1/admin/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page
 - `books`: ordered by library name, series and number. `path`: relative to the library root. `format`: `CBZ`, `CBR`, `CB7`,
   `CBT`, `PDF`, `EPUB`. `pagesCount` `0` for books not analyzed. `readPage`/`completed`: the caller's own read progress (`null`/`false`
   when unread). `isbnSource` as in `BookMetadataDto` (`null` without an ISBN). `gtinSource` (`GTIN` groups only, else `null`):
-  where the book's number came from, `COMICINFO` or `BARCODE` (`COMICINFO` when both).
+  where the book's number came from, `COMICINFO` or `BARCODE` (`COMICINFO` when both). `otherIsbn` (`ISBN` groups): the book has the group's ISBN only as
+  one of its other ISBNs (`metadata.otherIsbns`), its own `isbn` is another one.
   `writable`: the book's library is writable. `converted`: a CBZ the server made by a conversion (`convertToCbz`); its source is
   superseded and never a member.
 - `keptBookId`: the copy an admin keeps (`PUT admin/duplicates/choice`), `null` while undecided or when that book is no longer one of the

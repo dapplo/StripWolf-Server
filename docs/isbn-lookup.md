@@ -133,6 +133,29 @@ that a PDF's document information filled (docs/architecture.md, "PDF metadata") 
 Filled values are not locked: a ComicInfo.xml added to the file later still replaces them, and an edit locks them as usual. The
 series title is never changed (it comes from the folder).
 
+## Several ISBNs
+
+A book can print more than one ISBN: a digital album names its own (PDF) edition and the print edition ("ISBN (PDF): …",
+"ISBN der Printausgabe: …", Splitter's PDFs), an album its hardcover and softcover. The book keeps **one primary ISBN**
+(`metadata.isbn`, the field Komga and the app know) and its **other ISBNs** beside it (`metadata.otherIsbns`, StripWolf API only;
+table `book_isbn`, per source in order of preference):
+
+- **Where they come from**: the OCR (docs/ocr.md, "Find the ISBN") keeps every different ISBN of the page it took the ISBN from, in
+  its order of choice (print before digital, labelled before bare, reading order); the first is the primary one. A barcode reads
+  one number, ComicInfo.xml holds one, so they give no others. A changed file is read again and its ISBNs replaced.
+- **Lookup**: a book whose primary ISBN came from the OCR (not locked, not edited) and that has others is looked up by each of them
+  (every answer cached per ISBN, as always). The merged record that **fits the book** and has the **most values** (title, series,
+  number, publisher, date, summary, language, authors) wins, ties going to the earlier ISBN (`IsbnChoices`, Domain). A record fits
+  unless both it and the book have a volume number and they differ: a page that lists another volume ("also available: Band 2,
+  ISBN …") must not give the book that volume's details. The winning ISBN becomes the primary one (source still `OCR`), the former
+  primary one an other ISBN; the details are filled from the winner as below. When a catalogue could not be asked about one of
+  them, the result is `PARTIAL` and the choice is made again later. An ISBN from ComicInfo.xml, a barcode or a person is never
+  replaced.
+- **Duplicates** match every ISBN of a book (docs/architecture.md, "Duplicates"): a paper scan with the print ISBN and the PDF that
+  prints it beside its own are one group. The Duplicates page marks a copy that has the group's ISBN only as an other ISBN, with its
+  own ISBN, since it may be another edition (or, rarely, another album).
+- **Shown** on the book page ("Other ISBNs", each a search link) and found by the search box.
+
 ## When it runs
 
 A `LookupIsbnTask` per library: after a scan that analyzed books, after a barcode or OCR search that found ISBNs or UPCs (in

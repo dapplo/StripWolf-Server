@@ -226,25 +226,33 @@ public sealed class OcrRepository(Database database) : IOcrRepository
             }
             // the barcode number read as text: duplicates and the UPC lookup see it like a scanned barcode's
             Writes.SetGtin(session, bookId, IsbnSources.Ocr, scan.Code);
-            if (scan.Isbn is null)
+            // every ISBN of the page: the book's other ISBNs beside the primary one (docs/isbn-lookup.md, "Several ISBNs")
+            var isbnsChanged = Writes.SetIsbns(session, bookId, IsbnSources.Ocr, scan.Isbn is null ? [] : scan.Isbns.Count > 0 ? scan.Isbns : [scan.Isbn]);
+            var applied = scan.Isbn is not null && Apply(session, bookId, scan.Isbn, now);
+            if (applied || isbnsChanged)
             {
-                return false;
+                Writes.Log(session, ChangeKind.Book, bookId);
+                Writes.IndexBook(session, bookId);
             }
-            var apply = session.Command($"""
-                UPDATE book_metadata SET isbn = $isbn, isbn_source = '{IsbnSources.Ocr}', last_modified_date = $now
-                WHERE book_id = $b AND (isbn = '' OR isbn_source = '{IsbnSources.Matched}') AND isbn_lock = 0
-                """);
-            apply.P("$isbn", scan.Isbn).P("$now", now).P("$b", bookId);
-            if (apply.ExecuteNonQuery() == 0)
-            {
-                return false;
-            }
-            var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
-            touch.P("$now", now).P("$b", bookId);
-            touch.ExecuteNonQuery();
-            Writes.Log(session, ChangeKind.Book, bookId);
-            Writes.IndexBook(session, bookId);
-            return true;
+            return applied;
         }, cancellationToken);
+    }
+
+    /// <summary>Sets the book's ISBN read by the OCR while it has none (or one matched by title) and it is not locked</summary>
+    private static bool Apply(DbSession session, string bookId, string isbn, DateTime now)
+    {
+        var apply = session.Command($"""
+            UPDATE book_metadata SET isbn = $isbn, isbn_source = '{IsbnSources.Ocr}', last_modified_date = $now
+            WHERE book_id = $b AND (isbn = '' OR isbn_source = '{IsbnSources.Matched}') AND isbn_lock = 0
+            """);
+        apply.P("$isbn", isbn).P("$now", now).P("$b", bookId);
+        if (apply.ExecuteNonQuery() == 0)
+        {
+            return false;
+        }
+        var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
+        touch.P("$now", now).P("$b", bookId);
+        touch.ExecuteNonQuery();
+        return true;
     }
 }

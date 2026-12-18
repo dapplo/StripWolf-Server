@@ -187,6 +187,12 @@ public sealed class IsbnLookupService(
         }
         var (isbn, name, libraryId) = book;
         var (records, failed) = await GatherAsync(isbn, cancellationToken);
+        if (await lookups.GetIsbnChoiceAsync(bookId, cancellationToken) is { } choice && choice.Isbns[0] == isbn)
+        {
+            // the OCR read several ISBNs on the page (a digital album's print and PDF edition): the one the catalogues describe best,
+            // and that fits the book, becomes its ISBN (docs/isbn-lookup.md, "Several ISBNs")
+            (isbn, records, failed) = await ChooseAsync(bookId, choice, records, failed, cancellationToken);
+        }
         var sources = records.Select(r => r.Source).ToList();
         if (failed && records.Count == 0)
         {
@@ -226,6 +232,35 @@ public sealed class IsbnLookupService(
             {
                 Unavailable = unavailable,
             };
+    }
+
+    /// <summary>
+    /// Asks the catalogues about every ISBN of <paramref name="choice"/> (the first, the book's ISBN, was asked already) and makes the
+    /// best one (<see cref="IsbnChoices.Best"/>) the book's ISBN. A catalogue that could not be asked about any of them makes the
+    /// result PARTIAL, so the choice is made again when it answers.
+    /// </summary>
+    private async Task<(string Isbn, List<BookRecord> Records, bool Failed)> ChooseAsync(string bookId, IsbnChoice choice, List<BookRecord> records,
+        bool failed, CancellationToken cancellationToken)
+    {
+        var gathered = new List<(List<BookRecord> Records, bool Failed)> { (records, failed) };
+        foreach (var other in choice.Isbns.Skip(1))
+        {
+            gathered.Add(await GatherAsync(other, cancellationToken));
+        }
+        var anyFailed = gathered.Exists(g => g.Failed);
+        var best = IsbnChoices.Best(gathered.ConvertAll(g => BookRecordMerge.Merge(g.Records)), choice.Number) ?? 0;
+        if (best == 0)
+        {
+            return (choice.Isbns[0], records, anyFailed);
+        }
+        var isbn = choice.Isbns[best];
+        if (!await lookups.SwitchIsbnAsync(bookId, choice.Isbns[0], isbn, cancellationToken))
+        {
+            // changed meanwhile (an edit, a lock): the book keeps its ISBN
+            return (choice.Isbns[0], records, anyFailed);
+        }
+        logger.LogInformation("Book {BookId}: the catalogues know its other ISBN {Isbn} better than {Previous}; it is the book's ISBN now", bookId, isbn, choice.Isbns[0]);
+        return (isbn, gathered[best].Records, anyFailed);
     }
 
     /// <summary>

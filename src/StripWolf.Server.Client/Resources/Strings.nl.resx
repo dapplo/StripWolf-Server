@@ -920,6 +920,11 @@
   <data name="DuplicateWhy_7" xml:space="preserve"><value>Waarom: de boeken hebben hetzelfde ISBN {0}, maar de bestanden verschillen: dezelfde editie in een andere scan, grootte of formaat. Vergelijk pagina's en kwaliteit voordat je kiest.</value></data>
   <data name="DuplicateWhy_8" xml:space="preserve"><value> Minstens één ISBN is gelezen van een gedrukte streepjescode; als hier twee verschillende albums terechtkwamen, corrigeer dan het ISBN op de boekpagina.</value></data>
   <data name="DuplicateWhy_9" xml:space="preserve"><value> Minstens één ISBN is met tekstherkenning van een colofonpagina gelezen; controleer het op de boekpagina als de albums verschillen.</value></data>
+  <data name="DuplicateWhy_12" xml:space="preserve"><value> Sommige exemplaren hebben dit ISBN alleen naast hun eigen ISBN (bijvoorbeeld een digitaal album dat zijn gedrukte uitgave noemt): controleer of het echt hetzelfde album is voordat je opruimt.</value></data>
+  <data name="DuplicateOtherIsbn_1" xml:space="preserve"><value>gevonden via een ander ISBN dat erin gedrukt staat; het eigen ISBN is {0}</value></data>
+  <data name="DuplicateOtherIsbnHint" xml:space="preserve"><value>Dit boek heeft het ISBN van de groep alleen als een van zijn andere ISBN’s, gelezen naast het eigen ISBN op de colofonpagina. Het kan een andere uitgave van het album zijn, of een ander album.</value></data>
+  <data name="OtherIsbns" xml:space="preserve"><value>Andere ISBN’s</value></data>
+  <data name="OtherIsbnsHint" xml:space="preserve"><value>Ook in dit boek gedrukt, naast zijn ISBN (bijvoorbeeld die van de gedrukte en de pdf-uitgave). Het opzoeken in catalogi probeert ze ook en houdt het ISBN dat het best bekend is; ook dubbele exemplaren worden ermee gevonden.</value></data>
   <data name="DuplicatesDecided" xml:space="preserve"><value>Beslist</value></data>
   <data name="DuplicatesUndecided" xml:space="preserve"><value>Niet beslist</value></data>
   <data name="DuplicateKeep" xml:space="preserve"><value>Houden</value></data>

@@ -242,9 +242,13 @@ public sealed class OcrService(
                     {
                         textPages++;
                     }
-                    if (IsbnText.Find(lines.Select(line => line.Text), backCover) is { } isbn)
+                    if (IsbnText.Ranked(lines.Select(line => line.Text), backCover) is [var isbn, ..] ranked)
                     {
-                        result = new OcrScan(OcrResults.Found, isbn.Isbn, page.Number, isbn.Line, textPages, watch.Elapsed.TotalSeconds);
+                        // the others too (a digital album prints its print edition's): the lookup tries each, the duplicates match them
+                        result = new OcrScan(OcrResults.Found, isbn.Isbn, page.Number, isbn.Line, textPages, watch.Elapsed.TotalSeconds)
+                        {
+                            Isbns = ranked.ConvertAll(found => found.Isbn),
+                        };
                         break;
                     }
                     TakeCode(lines, page.Number);

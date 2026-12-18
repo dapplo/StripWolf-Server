@@ -146,6 +146,7 @@ internal static class BookSql
         UNION ALL SELECT 3, book_id, name, NULL, position FROM book_character WHERE book_id IN ids
         UNION ALL SELECT 4, book_id, name, NULL, position FROM book_team WHERE book_id IN ids
         UNION ALL SELECT 5, book_id, name, NULL, position FROM book_location WHERE book_id IN ids
+        UNION ALL SELECT 6, book_id, isbn, NULL, position FROM book_isbn WHERE book_id IN ids
         ORDER BY 1, 2, 5, 3
         """;
 
@@ -174,6 +175,7 @@ internal static class BookSql
         var characters = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var teams = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var locations = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var isbns = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var command = session.Command(ChildrenSql);
         command.P("$ids", Db.JsonArray(list.Select(b => b.Id)));
         using (var reader = command.ExecuteReader())
@@ -189,6 +191,7 @@ internal static class BookSql
                     case 3: Get(characters, id).Add(reader.GetString(2)); break;
                     case 4: Get(teams, id).Add(reader.GetString(2)); break;
                     case 5: Get(locations, id).Add(reader.GetString(2)); break;
+                    case 6: Get(isbns, id).Add(reader.GetString(2)); break;
                 }
             }
         }
@@ -209,6 +212,12 @@ internal static class BookSql
                         Links = l ?? [],
                     },
                 };
+            }
+            if (isbns.TryGetValue(b.Id, out var found)
+                && found.Where(isbn => isbn != b.Metadata.Isbn).Distinct(StringComparer.Ordinal).ToList() is { Count: > 0 } others)
+            {
+                // the ISBNs found beside the primary one (docs/isbn-lookup.md, "Several ISBNs")
+                list[i] = b = b with { Metadata = b.Metadata with { OtherIsbns = others } };
             }
             if (b.Metadata.ComicInfo is { } comicInfo)
             {

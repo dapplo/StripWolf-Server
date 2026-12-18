@@ -65,7 +65,7 @@
                         <span class="chip tag-ok" data-testid="dup-state">@Text.DuplicateGroupState(others.Count)</span>
                     }
                 </h2>
-                <p class="muted small dup-why" data-testid="dup-why">@Text.DuplicateWhy(group.Reason, group.Key, group.Books.Select(b => b.IsbnSource), group.Books.Select(b => b.GtinSource))</p>
+                <p class="muted small dup-why" data-testid="dup-why">@Text.DuplicateWhy(group.Reason, group.Key, group.Books.Select(b => b.IsbnSource), group.Books.Select(b => b.GtinSource), group.Books.Any(b => b.OtherIsbn))</p>
                 <div class="table-wrap">
                     <table class="table ignored-table dup-table">
                         <thead>
@@ -100,7 +100,12 @@
                                         {
                                             <span class="muted small"> · ISBN @book.Isbn</span>
                                         }
-                                        @if (Text.IsbnFromShort(book.IsbnSource) is { Length: > 0 } from && group.Reason == DuplicateReasons.Isbn)
+                                        @if (group.Reason == DuplicateReasons.Isbn && book.OtherIsbn)
+                                        {
+                                            @* the group's ISBN is only one printed beside the book's own: perhaps not the same album *@
+                                            <span class="chip small-chip tag-warn" title="@Text.DuplicateOtherIsbnHint" data-testid="dup-other-isbn">@Text.DuplicateOtherIsbn(book.Isbn)</span>
+                                        }
+                                        else if (Text.IsbnFromShort(book.IsbnSource) is { Length: > 0 } from && group.Reason == DuplicateReasons.Isbn)
                                         {
                                             <span class="muted small"> · ISBN @from</span>
                                         }

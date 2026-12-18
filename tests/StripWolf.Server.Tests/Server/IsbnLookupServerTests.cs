@@ -1,6 +1,7 @@
 using StripWolf.Server.Application.Persistence;
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
@@ -467,5 +468,63 @@ public class IsbnLookupServerTests
         Assert.True(unavailable["until"]!.GetValue<DateTimeOffset>() < DateTimeOffset.UtcNow.AddHours(1));
         // the answers of the others are cached meanwhile
         Assert.NotNull(await server.Services.GetRequiredService<IIsbnLookupRepository>().GetCachedAsync(Known, "OPENLIBRARY", Ct));
+    }
+
+    [Fact]
+    public async Task Of_several_isbns_on_the_page_the_best_known_fitting_one_becomes_the_books()
+    {
+        var fake = new FakeCatalogues();
+        using var server = Server(fake);
+        var series = Path.Combine(server.LibraryPath, "Drachenritter");
+        // no ISBN in the files; different pictures, so different files
+        Directory.CreateDirectory(series);
+        CoreTestFiles.WriteZip(Path.Combine(series, "Drachenritter 01.cbz"), [("01.jpg", CoreTestFiles.Jpeg(200, 300)), ("02.jpg", CoreTestFiles.Jpeg(200, 300))]);
+        CoreTestFiles.WriteZip(Path.Combine(series, "Drachenritter 02.cbz"), [("01.jpg", CoreTestFiles.Jpeg(210, 300)), ("02.jpg", CoreTestFiles.Jpeg(210, 300))]);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false }, Ct))
+            .EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        var books = await BooksAsync(admin);
+        var first = books["Drachenritter 01"]["id"]!.GetValue<string>();
+        var second = books["Drachenritter 02"]["id"]!.GetValue<string>();
+
+        // as the OCR stores a digital album's imprint: the print edition first (only Google knows it), then the PDF's (every
+        // catalogue knows it, as volume 1)
+        var database = server.Services.GetRequiredService<StripWolf.Server.Persistence.Database>();
+        await database.WriteAsync(session =>
+        {
+            foreach (var id in new[] { first, second })
+            {
+                session.Command($"UPDATE book_metadata SET isbn = '{OnlyGoogle}', isbn_source = 'OCR' WHERE book_id = '{id}'").ExecuteNonQuery();
+                session.Command($"INSERT INTO book_isbn (book_id, source, isbn, position) VALUES ('{id}', 'OCR', '{OnlyGoogle}', 0), ('{id}', 'OCR', '{Known}', 1)")
+                    .ExecuteNonQuery();
+            }
+        }, Ct);
+        var book = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{first}", Ct));
+        Assert.Equal([Known], book["metadata"]!["otherIsbns"]!.AsArray().Select(isbn => isbn!.GetValue<string>()));
+
+        // volume 1: the other ISBN gives more and fits, so it becomes the book's ISBN, and its details are filled
+        var result = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/books/{first}/isbn-lookup", null, Ct));
+        Assert.Equal("APPLIED", result["result"]!.GetValue<string>());
+        Assert.Contains("DNB", result["sources"]!.AsArray().Select(source => source!.GetValue<string>()));
+        book = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{first}", Ct));
+        Assert.Equal((Known, "OCR"), (book["metadata"]!["isbn"]!.GetValue<string>(), book["metadata"]!["isbnSource"]!.GetValue<string>()));
+        Assert.Equal([OnlyGoogle], book["metadata"]!["otherIsbns"]!.AsArray().Select(isbn => isbn!.GetValue<string>()));
+        Assert.Equal("Jaina", book["metadata"]!["title"]!.GetValue<string>());
+
+        // volume 2: the record of the other ISBN is volume 1, so it does not fit; the book keeps its ISBN
+        await admin.PostAsync($"/api/stripwolf/v1/books/{second}/isbn-lookup", null, Ct);
+        book = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{second}", Ct));
+        Assert.Equal(OnlyGoogle, book["metadata"]!["isbn"]!.GetValue<string>());
+
+        // the duplicates match the other ISBNs too, and say which copy has the group's ISBN only beside its own
+        var groups = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/duplicates?unpaged=true", Ct)))["content"]!.AsArray();
+        var known = groups.Single(group => group!["key"]!.GetValue<string>() == Known)!;
+        Assert.Equal("ISBN", known["reason"]!.GetValue<string>());
+        var marked = known["books"]!.AsArray().ToDictionary(b => b!["id"]!.GetValue<string>(), b => b!["otherIsbn"]!.GetValue<bool>());
+        Assert.Equal((false, true), (marked[first], marked[second]));
+        // an upload with the print ISBN would duplicate both
+        var check = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/uploads/check", new { isbn = OnlyGoogle }, Ct));
+        Assert.Equal(2, check["duplicates"]!.AsArray().Count);
     }
 }
