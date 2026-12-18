@@ -1,9 +1,10 @@
 @page "/search"
 @inherits AppComponent
+@inject SearchScopes Scopes
 
 <PageTitle>@Text.Search · @Text.AppName</PageTitle>
 
-<div class="page-head"><h1 tabindex="-1">@(Filter is { } f ? Text.BooksWith(f.Kind, f.Value) : string.IsNullOrWhiteSpace(Q) ? Text.Search : Text.SearchResults(Q))</h1></div>
+<div class="page-head"><h1 tabindex="-1">@(Filter is { } f ? Text.BooksWith(f.Kind, f.Value) : string.IsNullOrWhiteSpace(Q) ? Text.Search : ScopeName is { } scopeName ? Text.SearchResultsIn(Q, scopeName) : Text.SearchResults(Q))</h1></div>
 
 @if (Filter is not null)
 {
@@ -73,6 +74,26 @@ else
     [SupplyParameterFromQuery(Name = "character")] public string? Character { get; set; }
     [SupplyParameterFromQuery(Name = "team")] public string? Team { get; set; }
     [SupplyParameterFromQuery(Name = "location")] public string? Location { get; set; }
+    // where the search looks (the picker beside the search box): one library or one shelf; the server narrows within what the user may see
+    [SupplyParameterFromQuery(Name = "library")] public string? Library { get; set; }
+    [SupplyParameterFromQuery(Name = "shelf")] public string? Shelf { get; set; }
+
+    private SearchScope Scope => SearchScope.FromQuery(Library, Shelf);
+
+    private string? ScopeName => Scope.LibraryId is { } library ? NullIfEmpty(Session.LibraryName(library))
+        : Scope.ShelfId is { } shelf ? Scopes.Shelves.FirstOrDefault(s => s.Id == shelf)?.Name : null;
+
+    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+
+    protected override void OnInitialized() => Scopes.Changed += OnScopesChanged;
+
+    private void OnScopesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public override void Dispose()
+    {
+        Scopes.Changed -= OnScopesChanged;
+        base.Dispose();
+    }
 
     private (string Kind, string Value)? Filter =>
         Clean(Character) is { } c ? ("character", c) : Clean(Team) is { } t ? ("team", t) : Clean(Location) is { } l ? ("location", l) : null;
@@ -110,16 +131,20 @@ else
             return;
         }
         var q = Q?.Trim() ?? "";
-        if (q == _loadedQ || q.Length < 2)
+        var scope = Scope;
+        Scopes.Set(scope);
+        if (q + "\n" + scope.Value == _loadedQ || q.Length < 2)
         {
             return;
         }
-        _loadedQ = q;
+        _loadedQ = q + "\n" + scope.Value;
+        // the heading names a shelf by its name (Changed re-renders once the shelves are there)
+        _ = Scopes.LoadAsync();
         _seriesLoading = _booksLoading = _listsLoading = true;
         _collections = [];
         _readLists = [];
         var token = RestartToken();
-        var body = new SearchBody().FullText(q).ToJson();
+        var body = scope.ApplyTo(new SearchBody().FullText(q)).ToJson();
         // four searches side by side; each fills in its own section when it answers instead of waiting for the slowest
         await Task.WhenAll(
             Section(async () =>
@@ -134,8 +159,8 @@ else
             }, () => _booksLoading = false, token),
             Section(async () =>
             {
-                var collections = Api.CollectionsAsync(q, token);
-                var readLists = Api.ReadListsAsync(q, token);
+                var collections = Api.CollectionsAsync(q, scope, token);
+                var readLists = Api.ReadListsAsync(q, scope, token);
                 _collections = (await collections).Content;
                 _readLists = (await readLists).Content;
             }, () => _listsLoading = false, token));

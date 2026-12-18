@@ -9,13 +9,15 @@ public static class CollectionEndpoints
     {
         var group = app.MapGroup("/api/stripwolf/v1/collections");
 
-        group.MapGet("", async (HttpContext context, ICollectionRepository collections) =>
+        group.MapGet("", async (HttpContext context, ICollectionRepository collections, IShelfRepository shelves) =>
         {
             var user = context.CurrentUser();
             var search = context.Request.Query["search"].ToString();
             var libraryIds = Http.Values(context, "library_id");
+            // StripWolf: shelf_id keeps the lists with a series on that shelf (one the caller may see)
+            var shelf = await ShelfEndpoints.FilterAsync(context, shelves);
             return TypedResults.Ok((await collections.ListAsync(user.Access, Http.Paging(context, withSort: false),
-                string.IsNullOrWhiteSpace(search) ? null : search, libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted)).ToDto(collection => collection.ToDto()));
+                string.IsNullOrWhiteSpace(search) ? null : search, libraryIds.Count > 0 ? libraryIds : null, shelf, context.RequestAborted)).ToDto(collection => collection.ToDto()));
         });
 
         group.MapGet("/{id}", async (string id, HttpContext context, ICollectionRepository collections) =>

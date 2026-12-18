@@ -360,6 +360,10 @@
   <data name="SearchResults_1" xml:space="preserve"><value>Results for “{0}”</value></data>
   <data name="SearchHint" xml:space="preserve"><value>Type at least two characters.</value></data>
   <data name="SeeAllResults" xml:space="preserve"><value>See all results</value></data>
+  <data name="SearchIn" xml:space="preserve"><value>Search in</value></data>
+  <data name="Everywhere" xml:space="preserve"><value>Everywhere</value></data>
+  <data name="SearchPlaceholderIn_1" xml:space="preserve"><value>Search in {0}</value></data>
+  <data name="SearchResultsIn_2" xml:space="preserve"><value>Results for “{0}” in {1}</value></data>
   <data name="ChangePassword" xml:space="preserve"><value>Change password</value></data>
   <data name="PasswordChanged" xml:space="preserve"><value>Password changed.</value></data>
   <data name="LostPasswordLink" xml:space="preserve"><value>Lost your password?</value></data>

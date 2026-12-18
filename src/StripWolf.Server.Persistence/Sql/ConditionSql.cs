@@ -46,6 +46,8 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
                 return ne.Operator == SearchOperator.Is ? "0" : null;
             case PosterCondition poster:
                 return Poster(poster);
+            case ShelfCondition shelf:
+                return Shelf(shelf);
             default:
                 throw new NotSupportedException("Unsupported search condition " + condition.GetType().Name);
         }
@@ -70,6 +72,20 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
     }
 
     private bool IsSeries => target == SearchTarget.Series;
+
+    // the same rule as for users limited to shelves (AccessSql); a book is on a shelf when its series is
+    private string? Shelf(ShelfCondition condition)
+    {
+        if (condition.Shelf is not { } shelf)
+        {
+            // unknown or not visible: nothing is on it
+            return condition.Operator == SearchOperator.Is ? "0" : null;
+        }
+        var predicate = IsSeries
+            ? AccessSql.ShelfPredicate(shelf, p, "s.library_id", "s.id")
+            : AccessSql.ShelfPredicate(shelf, p, "b.library_id", "b.series_id");
+        return condition.Operator == SearchOperator.Is ? predicate : "NOT " + predicate;
+    }
 
     private static string Exists(string subquery, bool exists) => (exists ? "EXISTS (" : "NOT EXISTS (") + subquery + ")";
 

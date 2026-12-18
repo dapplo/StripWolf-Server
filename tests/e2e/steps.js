@@ -1543,6 +1543,43 @@ step('shelves', async (state) => {
   await waitFor(() => imagesLoaded(page, '#main img'), 'genre shelf covers');
   await shot(page, 'shelf-genres');
 
+  // the search in the app bar, limited to a shelf or a library: the choices are the libraries and shelves the user can see
+  const bedtime = (await api(page, 'GET', '/api/stripwolf/v1/shelves')).json.find((x) => x.name === 'Bedtime');
+  await page.goto('/');
+  const scope = page.locator('select.search-scope');
+  const libraryNames = (await api(page, 'GET', '/api/stripwolf/v1/libraries')).json.map((l) => l.name).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  const shelfNames = (await api(page, 'GET', '/api/stripwolf/v1/shelves')).json.map((x) => x.name).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  await waitFor(async () => (await scope.locator('option').count()) === 1 + libraryNames.length + shelfNames.length, 'the search scope choices');
+  assert.deepEqual(await scope.locator('option').allTextContents(), ['Everywhere', ...libraryNames, ...shelfNames]);
+  await scope.selectOption({ label: 'Adventures' });
+  assert.equal(await page.locator('#app-search').getAttribute('placeholder'), 'Search in Adventures');
+  await page.fill('#app-search', 'kites');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(`**/search?q=kites&shelf=${adventures.id}`);
+  await page.getByRole('heading', { name: 'Results for “kites” in Adventures' }).waitFor();
+  await page.getByText('No results.').waitFor();
+  // a new choice on the results page searches again
+  await scope.selectOption({ label: 'Bedtime' });
+  await page.waitForURL(`**/search?q=kites&shelf=${bedtime.id}`);
+  await page.getByRole('heading', { name: 'Results for “kites” in Bedtime' }).waitFor();
+  const scopedSeries = page.locator('section:not([aria-busy])').filter({ has: page.getByRole('heading', { name: /^Series/ }) });
+  await scopedSeries.locator('.card-title').first().waitFor();
+  assert.deepEqual(await scopedSeries.locator('.card-title').allTextContents(), ['Paper Kites']);
+  await waitFor(() => imagesLoaded(page, '#main img'), 'scoped search covers');
+  await shot(page, 'search-scope-shelf');
+  // a library without kites; the suggestions follow the choice too
+  await scope.selectOption({ label: 'Kids' });
+  await page.waitForURL('**/search?q=kites&library=*');
+  await page.getByRole('heading', { name: 'Results for “kites” in Kids' }).waitFor();
+  await page.getByText('No results.').waitFor();
+  await scope.selectOption({ label: 'Comics' });
+  await page.locator('#app-search').focus();
+  await page.locator('#search-suggestions').getByText('Paper Kites').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '#search-suggestions img'), 'scoped suggestion thumbnails');
+  await shot(page, 'search-scope-suggestions');
+  await scope.selectOption({ label: 'Everywhere' });
+  await page.waitForURL('**/search?q=kites');
+
   // a user who sees only that shelf, in every library
   await page.goto('/admin/users');
   await page.getByRole('button', { name: 'New user' }).click();
@@ -1564,6 +1601,11 @@ step('shelves', async (state) => {
   await shelfPage.goto('/series');
   await shelfPage.locator('.result-count').waitFor();
   assert.deepEqual(await shelfPage.locator('.grid .card-title').allTextContents(), ['Paper Kites']);
+  // the search offers only what this user sees: their one library is no choice, their one shelf is
+  const readerScope = shelfPage.locator('select.search-scope');
+  await waitFor(async () => (await readerScope.count()) === 1 && (await readerScope.locator('option').count()) === 2, 'the shelf reader\'s search scope');
+  assert.deepEqual(await readerScope.locator('option').allTextContents(), ['Everywhere', 'Bedtime']);
+  await shot(shelfPage, 'search-scope-shelf-reader');
   // a library without anything on the shelf is not listed
   const libs = (await api(shelfPage, 'GET', '/api/stripwolf/v1/libraries')).json.map((l) => l.name);
   assert.deepEqual(libs, ['Comics']);

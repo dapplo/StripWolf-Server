@@ -9,7 +9,7 @@ source-generated `KomgaJsonContext` / `StripWolfJsonContext`, and for the admin 
 
 | Folder | Content |
 |---|---|
-| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `UploadQueue` (uploads, see below), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences and the file-locations choice in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
+| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `UploadQueue` (uploads, see below), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences and the file-locations choice in `localStorage`), `SearchBody` (Komga search JSON), `SearchScopes` (the search's library/shelf choice), `Text` (every UI string) |
 | `Logic/` | Pure, unit-tested logic: reader spreads, input zones, page URLs, safe links, browse URL state, metadata edit diffing, password strength, `Capabilities` (what the user may do, exactly the server's policies: ADMIN does not imply FILE_DOWNLOAD or PAGE_STREAMING, as in Komga) |
 | `Components/` | Reusable parts: cards, shelves, dialogs, editors, infinite-scroll sentinel |
 | `Layout/` | `MainLayout` (app bar and drawer), `BareLayout` (sign-in, claim), `ReaderLayout` |
@@ -202,6 +202,12 @@ closing a section keeps them. The e2e steps open a section with `openLibrarySect
   labels every page that is not a plain story page. Reaching the last shown page completes the book.
 - The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
   `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
+- The search in the app bar has a "Search in" choice at its right end (shown when the user sees more than one library or any
+  shelf): everywhere, one library or one shelf. The choices are `Session.Libraries` and `GET shelves`, both what the server lists
+  for the user (a user limited to shelves gets only theirs), held by `SearchScopes`; `Logic/SearchScope` adds `libraryId` or the
+  StripWolf `shelfId` condition to the suggestions and the results, and `library_id`/`shelf_id` to the collection and read list
+  search. The results page keeps it as `/search?q=…&library=…` or `&shelf=…`; changing it there searches again. The server
+  narrows within what the user may see, so a scope never widens a search (`docs/stripwolf-api.md`, "Searching on a shelf").
 - Panel by panel (`docs/panels.md`): the reader loads `GET /api/stripwolf/v1/books/{id}/panels` next to the pages; `ReaderPanels`
   keeps the reviewed pages, `Reader.razor` steps through the panels before turning a page, and `reader.js` (`showPanel`,
   `hidePanel`) zooms the page onto the panel with its pan and zoom code and lays a `.panel-mask` over the rest (placed through

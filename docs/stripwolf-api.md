@@ -80,7 +80,8 @@ What these endpoints add to Komga's:
   sections below.
 - **Roles** `UPLOAD` and `BOOK_REPLACE` in `UserDto.roles` (see "Uploads").
 - **Search conditions** of `POST books/list`: `character`, `team`, `location`, `pageType` and the advanced book search
-  (`docs/book-search.md`).
+  (`docs/book-search.md`); of `POST series/list` and `POST books/list`: `shelfId` (see "Searching on a shelf").
+- `shelf_id` on `GET collections` and `GET readlists` (see "Searching on a shelf").
 - `GET books?superseded=true` (admins): the books hidden by a replacement (see "Replacing a file").
 - `GET books/{id}/file`: the CBZ the server stored for the book when there is one, else its own file; `?rendition=original` its own
   file, `?rendition=cbz` (or `?format=cbz`) the book as CBZ; `GET books/{id}/renditions` lists them, and `BookDto.original` describes
@@ -2277,6 +2278,18 @@ Every user: admins and users without shelves get every shelf, a user limited to 
 
 `seriesCount` counts the series the caller can see; `userIds` (the users limited to this shelf) is empty for non-admins. The
 genre and tag fields are new in Contracts 2.2.0 (always present, empty when unused).
+
+### Searching on a shelf
+
+`POST series/list`, `POST series/list/alphabetical-groups` and `POST books/list` take the condition
+`{"shelfId": {"operator": "is", "value": "<shelf id>"}}` (also `isNot`, anywhere in `allOf`/`anyOf`): the series on that shelf by its
+rule, or the books of those series. Only the shelves the caller can list count (`GET shelves`): an unknown shelf, or one a user
+limited to shelves was not given, holds nothing (`is` finds nothing, `isNot` leaves everything), as an unknown `libraryId` does, so
+nothing about other shelves is revealed. As every search, it stays within what the caller may see. The Komga API refuses it (400).
+
+`GET collections` and `GET readlists` take `shelf_id` beside Komga's `library_id`: the lists with a series (a book) on that shelf.
+They still show all their series (books) the caller may see. An unknown or hidden shelf is **404**. The browser's search uses both
+for its "Search in" choice (`docs/client.md`).
 
 ### GET shelves/{id}/series
 

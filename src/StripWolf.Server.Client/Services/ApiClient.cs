@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using StripWolf.Server.Client.Logic;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
 
@@ -356,8 +357,15 @@ public sealed class ApiClient(HttpClient http)
 
     // ---------- collections and read lists ----------
 
-    public Task<KomgaPage<CollectionDto>> CollectionsAsync(string? search = null, CancellationToken ct = default) =>
-        GetAsync("api/stripwolf/v1/collections?unpaged=true" + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Esc(search)), Json.KomgaPageCollectionDto, ct);
+    public Task<KomgaPage<CollectionDto>> CollectionsAsync(string? search = null, CancellationToken ct = default) => CollectionsAsync(search, null, ct);
+
+    /// <summary>Collections by name, with a series in the <paramref name="scope"/>'s library or on its shelf</summary>
+    public Task<KomgaPage<CollectionDto>> CollectionsAsync(string? search, SearchScope? scope, CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/collections?unpaged=true" + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Esc(search)) + ListScope(scope), Json.KomgaPageCollectionDto, ct);
+
+    // library_id is Komga's filter of the lists, shelf_id the StripWolf one
+    private static string ListScope(SearchScope? scope) =>
+        scope?.LibraryId is { } library ? "&library_id=" + Esc(library) : scope?.ShelfId is { } shelf ? "&shelf_id=" + Esc(shelf) : "";
 
     public Task<CollectionDto?> CollectionAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/collections/{Esc(id)}", Json.CollectionDto, ct);
 
@@ -369,8 +377,11 @@ public sealed class ApiClient(HttpClient http)
 
     public Task DeleteCollectionAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/collections/{Esc(id)}");
 
-    public Task<KomgaPage<ReadListDto>> ReadListsAsync(string? search = null, CancellationToken ct = default) =>
-        GetAsync("api/stripwolf/v1/readlists?unpaged=true" + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Esc(search)), Json.KomgaPageReadListDto, ct);
+    public Task<KomgaPage<ReadListDto>> ReadListsAsync(string? search = null, CancellationToken ct = default) => ReadListsAsync(search, null, ct);
+
+    /// <summary>Read lists by name, with a book in the <paramref name="scope"/>'s library or on its shelf</summary>
+    public Task<KomgaPage<ReadListDto>> ReadListsAsync(string? search, SearchScope? scope, CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/readlists?unpaged=true" + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Esc(search)) + ListScope(scope), Json.KomgaPageReadListDto, ct);
 
     public Task<ReadListDto?> ReadListAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/readlists/{Esc(id)}", Json.ReadListDto, ct);
 

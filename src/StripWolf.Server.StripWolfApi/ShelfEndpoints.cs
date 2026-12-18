@@ -163,6 +163,43 @@ public static class ShelfEndpoints
         return new AllOfCondition(parts);
     }
 
+    /// <summary>The shelf of a <c>shelf_id</c> query parameter, null without one; an unknown shelf or one the caller may not see is a 404</summary>
+    public static async Task<Shelf?> FilterAsync(HttpContext context, IShelfRepository shelves)
+    {
+        var id = context.Request.Query["shelf_id"].ToString();
+        return string.IsNullOrEmpty(id) ? null : await GetVisibleAsync(id, context.CurrentUser(), shelves, context.RequestAborted);
+    }
+
+    /// <summary>
+    /// Turns the <c>shelfId</c> conditions of a StripWolf search into <see cref="ShelfCondition"/>s with the shelves the caller may see
+    /// (a user limited to shelves sees only those); an unknown or hidden shelf holds nothing, as an unknown library id does
+    /// </summary>
+    public static async Task<SearchRequest> ResolveAsync(SearchRequest search, HttpContext context, IShelfRepository shelves)
+    {
+        if (!HasShelf(search.Condition))
+        {
+            return search;
+        }
+        var visible = await VisibleAsync(context.CurrentUser(), shelves, context.RequestAborted);
+        return search with { Condition = Resolve(search.Condition!, visible) };
+    }
+
+    private static bool HasShelf(SearchCondition? condition) => condition switch
+    {
+        AllOfCondition all => all.Conditions.Any(HasShelf),
+        AnyOfCondition any => any.Conditions.Any(HasShelf),
+        StringCondition { Field: SearchField.ShelfId } => true,
+        _ => false,
+    };
+
+    private static SearchCondition Resolve(SearchCondition condition, List<Shelf> visible) => condition switch
+    {
+        AllOfCondition all => new AllOfCondition([.. all.Conditions.Select(c => Resolve(c, visible))]),
+        AnyOfCondition any => new AnyOfCondition([.. any.Conditions.Select(c => Resolve(c, visible))]),
+        StringCondition { Field: SearchField.ShelfId } leaf => new ShelfCondition(leaf.Operator, visible.FirstOrDefault(shelf => shelf.Id == leaf.Value)),
+        _ => condition,
+    };
+
     private static async Task<List<Shelf>> VisibleAsync(AuthenticatedUser user, IShelfRepository shelves, CancellationToken cancellationToken)
     {
         var all = await shelves.ListAsync(cancellationToken);

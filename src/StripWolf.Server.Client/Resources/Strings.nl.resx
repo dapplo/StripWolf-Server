@@ -360,6 +360,10 @@
   <data name="SearchResults_1" xml:space="preserve"><value>Resultaten voor ‘{0}’</value></data>
   <data name="SearchHint" xml:space="preserve"><value>Typ minstens twee tekens.</value></data>
   <data name="SeeAllResults" xml:space="preserve"><value>Alle resultaten tonen</value></data>
+  <data name="SearchIn" xml:space="preserve"><value>Zoeken in</value></data>
+  <data name="Everywhere" xml:space="preserve"><value>Overal</value></data>
+  <data name="SearchPlaceholderIn_1" xml:space="preserve"><value>Zoeken in {0}</value></data>
+  <data name="SearchResultsIn_2" xml:space="preserve"><value>Resultaten voor ‘{0}’ in {1}</value></data>
   <data name="ChangePassword" xml:space="preserve"><value>Wachtwoord wijzigen</value></data>
   <data name="PasswordChanged" xml:space="preserve"><value>Wachtwoord gewijzigd.</value></data>
   <data name="LostPasswordLink" xml:space="preserve"><value>Wachtwoord vergeten?</value></data>

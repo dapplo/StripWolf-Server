@@ -111,6 +111,8 @@ public static class SearchRequestParser
         new(SearchField.Converted, Family.Boolean, false, true, Extension: true),
         new(SearchField.Uploaded, Family.Boolean, false, true, Extension: true),
         new(SearchField.DoublePage, Family.Boolean, false, true, Extension: true),
+        // StripWolf extension for series and books: the API resolves the shelf with the caller's visible shelves
+        new(SearchField.ShelfId, Family.IdEquality, true, true, Extension: true),
     ];
 
     private static readonly string[] PosterTypes = ["GENERATED", "SIDECAR", "USER_UPLOADED"];
