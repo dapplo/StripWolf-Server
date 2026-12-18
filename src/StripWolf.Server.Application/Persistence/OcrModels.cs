@@ -21,7 +21,14 @@ public static class OcrResults
 /// One OCR search to store: what it found and where; <paramref name="Code"/> the barcode number read as text on a cover or indicia
 /// page (<c>IssueCodeInText.Stored</c>: a UPC with its add-on), on page <paramref name="CodePage"/>
 /// </summary>
-public sealed record OcrScan(string Result, string? Isbn, int? Page, string? Line, int Pages, double Seconds, string? Code = null, int? CodePage = null);
+public sealed record OcrScan(string Result, string? Isbn, int? Page, string? Line, int Pages, double Seconds, string? Code = null, int? CodePage = null)
+{
+    /// <summary>
+    /// Every different ISBN on the page <see cref="Isbn"/> was read from, <see cref="Isbn"/> first, the others in the order of
+    /// <c>IsbnText.Ranked</c> (docs/isbn-lookup.md, "Several ISBNs"); empty without an ISBN
+    /// </summary>
+    public IReadOnlyList<string> Isbns { get; init; } = [];
+}
 
 
 /// <summary>What a library's stored OCR searches with one result cost (<see cref="IOcrRepository.TimesAsync"/>)</summary>
@@ -35,3 +42,8 @@ public sealed record OcrTimes(string Result, int Books, int TextPages, double Se
 /// <summary>The stored OCR search of a book (<paramref name="ReaderVersion"/>: the <c>ImprintPages.Version</c> it was made with)</summary>
 public sealed record OcrScanState(string Result, string? Isbn, int? Page, string? Line, int Pages, double Seconds, DateTime ScannedDate, int ReaderVersion = 0,
     string? Code = null, int? CodePage = null);
+
+/// <summary>The ISBNs a book's lookup may choose from, the primary one first (<see cref="IIsbnLookupRepository.GetIsbnChoiceAsync"/>)</summary>
+/// <param name="Isbns">the primary ISBN, then the others in order of preference</param>
+/// <param name="Number">the book's number, empty when it has none</param>
+public sealed record IsbnChoice(IReadOnlyList<string> Isbns, string Number);

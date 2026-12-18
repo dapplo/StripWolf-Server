@@ -119,6 +119,13 @@ public sealed record BookMetadata
     /// page, <c>USER</c>: edited, <c>MATCHED</c>: picked from a catalogue search); null without an ISBN
     /// </summary>
     public string? IsbnSource { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: the book's other ISBNs (ISBN-13), found beside <see cref="Isbn"/>: the OCR read several on the imprint
+    /// page, such as a digital album's print and PDF edition. Read-only; the catalogue lookup tries them too, and the duplicates match
+    /// them (docs/isbn-lookup.md, "Several ISBNs")
+    /// </summary>
+    public IReadOnlyList<string> OtherIsbns { get; init; } = [];
 }
 
 /// <summary>Values of <see cref="BookMetadata.IsbnSource"/> (stored in <c>book_metadata.isbn_source</c>)</summary>

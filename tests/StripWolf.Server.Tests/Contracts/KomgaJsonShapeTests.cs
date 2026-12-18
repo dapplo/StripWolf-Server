@@ -66,7 +66,7 @@ public class KomgaJsonShapeTests
             ["title", "titleLock", "summary", "summaryLock", "number", "numberLock", "numberSort", "numberSortLock", "releaseDate", "releaseDateLock",
              "authors", "authorsLock", "notableEntities", "notableEntitiesLock", "tags", "tagsLock", "isbn", "isbnLock", "links", "linksLock", "created", "lastModified",
              // StripWolf additions after Komga's fields
-             "comicInfo", "isbnSource"],
+             "comicInfo", "isbnSource", "otherIsbns"],
             Keys(json["metadata"]!.AsObject()));
         // a book without ComicInfo.xml: an explicit null
         Assert.True(json["metadata"]!.AsObject().ContainsKey("comicInfo"));

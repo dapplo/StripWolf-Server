@@ -21,6 +21,19 @@ public interface IIsbnLookupRepository
     /// </summary>
     Task<(string Isbn, string Name, string LibraryId)?> GetIsbnAsync(string bookId, bool withUpcs, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The ISBNs the lookup may choose from (docs/isbn-lookup.md, "Several ISBNs"): the primary ISBN and the other ISBNs the OCR read
+    /// on the same page, in the OCR's order of preference, with the book's number; null when the book has fewer than two, or its ISBN
+    /// is not the OCR's (an ISBN from the file, a barcode or a person is never replaced) or is locked
+    /// </summary>
+    Task<IsbnChoice?> GetIsbnChoiceAsync(string bookId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Makes <paramref name="to"/>, one of the book's other ISBNs, its primary ISBN while it still is <paramref name="from"/>, read by
+    /// the OCR and not locked; true when it changed
+    /// </summary>
+    Task<bool> SwitchIsbnAsync(string bookId, string from, string to, CancellationToken cancellationToken = default);
+
     /// <summary>The ISBNs of the other books of a series (not deleted), at most 500: their publisher prefixes score catalogue search candidates</summary>
     Task<List<string>> SeriesIsbnsAsync(string seriesId, string exceptBookId, CancellationToken cancellationToken = default);
 

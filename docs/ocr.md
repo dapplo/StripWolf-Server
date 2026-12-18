@@ -56,6 +56,8 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
      one, then the first in reading order (the imprint of the book itself comes before the ones of other editions). A digital
      album (Splitter's PDFs print "ISBN (PDF): …" above "ISBN der Printausgabe: …") so gets the print ISBN, which the catalogues
      describe best and paper scans of the same album carry (Robin's choice, 2026-12-18).
+   - The page's other ISBNs are kept as the book's other ISBNs (`book_isbn`): the lookup tries them and keeps the one the
+     catalogues know best, the duplicates match them (`docs/isbn-lookup.md`, "Several ISBNs").
    - Search version 4 (`ImprintPages.Version`) made the number count without a label and added the edition labels: before it,
      a page with two such ISBNs gave none, so books without an ISBN are read again.
 6. At most `StripWolf:Ocr:MaxTextPages` (3) text pages per book are read; the search stops at the first page with an ISBN.

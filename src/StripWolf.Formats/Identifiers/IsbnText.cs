@@ -43,11 +43,17 @@ public static partial class IsbnText
     /// <summary>The ISBN of the lines, or null when there is none</summary>
     /// <param name="lines">the recognized lines, in reading order</param>
     /// <param name="backCover">true: the lines are a back cover's, where a bare ISBN-10 with hyphens is taken too</param>
-    public static IsbnInText? Find(IEnumerable<string> lines, bool backCover = false)
-    {
-        // OrderBy is stable: of equals, the first in reading order
-        return FindAll(lines, backCover).OrderBy(found => found.Digital).ThenBy(found => !found.Labelled).FirstOrDefault();
-    }
+    public static IsbnInText? Find(IEnumerable<string> lines, bool backCover = false) => Ranked(lines, backCover).FirstOrDefault();
+
+    /// <summary>
+    /// Every different ISBN in the lines, the one <see cref="Find"/> takes first and the others in the order it would choose them
+    /// (print before digital, labelled before bare, reading order): a page with the print and the PDF edition's ISBN gives both, so a
+    /// catalogue lookup can try each (docs/isbn-lookup.md, "Several ISBNs")
+    /// </summary>
+    public static List<IsbnInText> Ranked(IEnumerable<string> lines, bool backCover = false) =>
+        // OrderBy is stable: of equals, the first in reading order; of one ISBN read twice, its best reading
+        FindAll(lines, backCover).OrderBy(found => found.Digital).ThenBy(found => !found.Labelled)
+            .DistinctBy(found => found.Isbn, StringComparer.Ordinal).ToList();
 
     /// <summary>Every valid ISBN in the lines, in reading order (<paramref name="backCover"/>: as in <see cref="Find"/>)</summary>
     public static List<IsbnInText> FindAll(IEnumerable<string> lines, bool backCover = false)

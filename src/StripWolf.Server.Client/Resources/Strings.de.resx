@@ -920,6 +920,11 @@
   <data name="DuplicateWhy_7" xml:space="preserve"><value>Warum: Die Bücher haben dieselbe ISBN {0}, aber die Dateien unterscheiden sich: dieselbe Ausgabe in einem anderen Scan, einer anderen Größe oder einem anderen Format. Vergleiche Seiten und Qualität, bevor du wählst.</value></data>
   <data name="DuplicateWhy_8" xml:space="preserve"><value> Mindestens eine ISBN wurde von einem gedruckten Strichcode gelesen; wenn zwei verschiedene Alben hier gelandet sind, korrigiere die ISBN auf der Buchseite.</value></data>
   <data name="DuplicateWhy_9" xml:space="preserve"><value> Mindestens eine ISBN wurde per Texterkennung von einer Impressumsseite gelesen; prüfe sie auf der Buchseite, wenn sich die Alben unterscheiden.</value></data>
+  <data name="DuplicateWhy_12" xml:space="preserve"><value> Manche Exemplare tragen diese ISBN nur neben ihrer eigenen (etwa ein digitales Album, das seine Printausgabe nennt): prüfe, ob es wirklich dasselbe Album ist, bevor du aufräumst.</value></data>
+  <data name="DuplicateOtherIsbn_1" xml:space="preserve"><value>gefunden über eine weitere darin gedruckte ISBN; seine eigene ISBN ist {0}</value></data>
+  <data name="DuplicateOtherIsbnHint" xml:space="preserve"><value>Dieses Buch hat die ISBN der Gruppe nur als eine seiner weiteren ISBNs, gelesen neben der eigenen auf der Impressumsseite. Es kann eine andere Ausgabe des Albums sein oder ein anderes Album.</value></data>
+  <data name="OtherIsbns" xml:space="preserve"><value>Weitere ISBNs</value></data>
+  <data name="OtherIsbnsHint" xml:space="preserve"><value>Ebenfalls in diesem Buch gedruckt, neben seiner ISBN (etwa die der Print- und der PDF-Ausgabe). Die Katalogsuche probiert sie auch und behält die, die sie am besten kennt; auch Duplikate werden über sie gefunden.</value></data>
   <data name="DuplicatesDecided" xml:space="preserve"><value>Entschieden</value></data>
   <data name="DuplicatesUndecided" xml:space="preserve"><value>Nicht entschieden</value></data>
   <data name="DuplicateKeep" xml:space="preserve"><value>Behalten</value></data>
