@@ -19,7 +19,8 @@ internal static class BookSql
         bc.series_group, bc.imprint, bc.format, bc.notes, bc.scan_information, bc.review, bc.community_rating, bc.black_and_white, bc.manga,
         bc.age_rating, bc.language_iso, bc.gtin, bc.main_character_or_team, bc.page_count, md.content_kind, md.solid,
         (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1), bm.isbn_source,
-        CASE WHEN b.converted_source_stamp = b.file_size || ':' || b.file_last_modified THEN b.converted_file_size END
+        CASE WHEN b.converted_source_stamp = b.file_size || ':' || b.file_last_modified THEN b.converted_file_size END,
+        bm.reading_direction, bm.reading_direction_lock
         """;
 
     /// <summary>
@@ -124,6 +125,8 @@ internal static class BookSql
                     PageCount = r.IntOrNull(66),
                 },
                 IsbnSource = r.GetString(32).Length == 0 || r.GetString(70).Length == 0 ? null : r.GetString(70),
+                ReadingDirection = r.StrOrNull(72) ?? "",
+                ReadingDirectionLock = r.Bool(73),
             },
             ReadProgress = r.IsDBNull(37) ? null : new ReadProgress
             {

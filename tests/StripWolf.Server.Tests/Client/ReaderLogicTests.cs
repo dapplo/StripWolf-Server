@@ -120,6 +120,33 @@ public class ReaderSettingsTests
     }
 
     [Fact]
+    public void ABooksOwnDirectionWinsOverItsSeries()
+    {
+        var defaults = new ReaderSettings();
+        var seriesOwn = new ReaderSettings { Direction = ReaderDirection.RightToLeft, Fit = ReaderFit.Width };
+        // no direction of its own: the series' settings, else the series' direction
+        Assert.Equal(seriesOwn, ReaderSettings.ForBook(seriesOwn, defaults, "RIGHT_TO_LEFT", "", null, true));
+        Assert.Equal(ReaderDirection.RightToLeft, ReaderSettings.ForBook(null, defaults, "RIGHT_TO_LEFT", "", null, true).Direction);
+        // its own direction, keeping the series' other settings
+        var own = ReaderSettings.ForBook(seriesOwn, defaults, "RIGHT_TO_LEFT", "LEFT_TO_RIGHT", null, true);
+        Assert.Equal((ReaderDirection.LeftToRight, ReaderFit.Width), (own.Direction, own.Fit));
+        // a direction picked in the reader for this book wins
+        Assert.Equal(ReaderDirection.Vertical, ReaderSettings.ForBook(seriesOwn, defaults, "RIGHT_TO_LEFT", "LEFT_TO_RIGHT", ReaderDirection.Vertical, true).Direction);
+        // the user's option also flips a book that is right to left
+        Assert.Equal(ReaderDirection.LeftToRight, ReaderSettings.ForBook(null, defaults, "", "RIGHT_TO_LEFT", null, false).Direction);
+    }
+
+    [Fact]
+    public void RightToLeftSeriesOpenLeftToRightWhenTheUserTurnedItOff()
+    {
+        var defaults = new ReaderSettings { Mode = ReaderMode.Double };
+        var settings = ReaderSettings.ForSeries(defaults, "RIGHT_TO_LEFT", followRightToLeft: false);
+        Assert.Equal(ReaderDirection.LeftToRight, settings.Direction);
+        Assert.Equal(ReaderMode.Double, settings.Mode);
+        Assert.Equal(ReaderDirection.Vertical, ReaderSettings.ForSeries(defaults, "VERTICAL", followRightToLeft: false).Direction);
+    }
+
+    [Fact]
     public void InvalidStoredValuesAreNormalized()
     {
         var broken = new ReaderSettings { Mode = (ReaderMode)42, Fit = (ReaderFit)(-1) }.Normalized();

@@ -78,6 +78,28 @@ public static class DownloadComicInfo
             changes.Add(new ComicInfoElement("GTIN", NullIfEmpty(book.Isbn)));
         }
 
+        // the book's own reading direction, else its series'; left to right is what a comic without Manga is read as: only right to
+        // left (or a locked direction) is worth saying
+        var (direction, directionLock) = book.ReadingDirection.Length > 0
+            ? (book.ReadingDirection, book.ReadingDirectionLock)
+            : (series?.ReadingDirection ?? "", series?.ReadingDirectionLock ?? false);
+        var manga = direction switch
+        {
+            "RIGHT_TO_LEFT" => nameof(Manga.YesAndRightToLeft),
+            "LEFT_TO_RIGHT" when directionLock => nameof(Manga.No),
+            _ => null,
+        };
+        var fileManga = file?.Manga switch
+        {
+            Manga.YesAndRightToLeft => nameof(Manga.YesAndRightToLeft),
+            Manga.No => nameof(Manga.No),
+            _ => null,
+        };
+        if (manga is not null && manga != fileManga && (file?.Manga is null || directionLock))
+        {
+            changes.Add(new ComicInfoElement("Manga", manga));
+        }
+
         if (series is not null)
         {
             var fileSeries = file is null ? null : ComicInfoMapping.ToSeriesPatch(file, appendVolume);
@@ -91,23 +113,6 @@ public static class DownloadComicInfo
             if (file?.Count != series.TotalBookCount && Applies(file?.Count is not null, series.TotalBookCount is not null, series.TotalBookCountLock))
             {
                 changes.Add(new ComicInfoElement("Count", series.TotalBookCount?.ToString(CultureInfo.InvariantCulture)));
-            }
-            // left to right is what a comic without Manga is read as: only right to left (or a locked direction) is worth saying
-            var manga = series.ReadingDirection switch
-            {
-                "RIGHT_TO_LEFT" => nameof(Manga.YesAndRightToLeft),
-                "LEFT_TO_RIGHT" when series.ReadingDirectionLock => nameof(Manga.No),
-                _ => null,
-            };
-            var fileManga = file?.Manga switch
-            {
-                Manga.YesAndRightToLeft => nameof(Manga.YesAndRightToLeft),
-                Manga.No => nameof(Manga.No),
-                _ => null,
-            };
-            if (manga is not null && manga != fileManga && (file?.Manga is null || series.ReadingDirectionLock))
-            {
-                changes.Add(new ComicInfoElement("Manga", manga));
             }
         }
 

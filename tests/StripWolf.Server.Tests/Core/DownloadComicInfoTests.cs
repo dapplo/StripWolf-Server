@@ -97,6 +97,20 @@ public class DownloadComicInfoTests
     }
 
     [Fact]
+    public void A_books_own_reading_direction_wins_over_its_series()
+    {
+        var file = Parse("<ComicInfo><Title>T</Title></ComicInfo>");
+        var series = new SeriesMetadata { Title = "S", ReadingDirection = "RIGHT_TO_LEFT" };
+        var flipped = new BookMetadata { Title = "T", ReadingDirection = "LEFT_TO_RIGHT", ReadingDirectionLock = true };
+        Assert.Equal("No", AsDictionary(DownloadComicInfo.Changes(file, flipped, series, FileTitles, appendVolume: true))["Manga"]);
+        // without a direction of its own the series' counts
+        Assert.Equal("YesAndRightToLeft", AsDictionary(DownloadComicInfo.Changes(file, new BookMetadata { Title = "T" }, series, FileTitles, true))["Manga"]);
+        // a book read from its file says what the file says: nothing to change
+        var manga = Parse("<ComicInfo><Title>T</Title><Manga>YesAndRightToLeft</Manga></ComicInfo>");
+        Assert.Empty(DownloadComicInfo.Changes(manga, new BookMetadata { Title = "T", ReadingDirection = "RIGHT_TO_LEFT" }, null, FileTitles, true));
+    }
+
+    [Fact]
     public void A_UPC_in_the_file_is_never_replaced_by_an_ISBN()
     {
         var file = Parse("<ComicInfo><Title>T</Title><GTIN>76194134182400211</GTIN></ComicInfo>");

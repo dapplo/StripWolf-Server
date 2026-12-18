@@ -116,6 +116,13 @@ public sealed record BookMetadataDto
     /// them (docs/isbn-lookup.md, "Several ISBNs")
     /// </summary>
     public IReadOnlyList<string> OtherIsbns { get; init; } = [];
+    /// <summary>
+    /// StripWolf addition: the book's own reading direction (<c>LEFT_TO_RIGHT</c>, <c>RIGHT_TO_LEFT</c>, <c>VERTICAL</c>, <c>WEBTOON</c>),
+    /// from its file (ComicInfo <c>Manga</c>, an EPUB's <c>page-progression-direction</c>) or edited; "" when the book has none and the
+    /// series' <c>readingDirection</c> applies
+    /// </summary>
+    public string ReadingDirection { get; init; } = "";
+    public bool ReadingDirectionLock { get; init; }
 }
 
 /// <summary>Values of <see cref="BookMetadataDto.IsbnSource"/> (stored in <c>book_metadata.isbn_source</c>)</summary>

@@ -64,7 +64,10 @@ What these endpoints add to Komga's:
 
 - **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
   `metadata.comicInfo`, `metadata.isbnSource` and `metadata.otherIsbns` (the book's ISBNs beside `isbn`, read-only;
-  `docs/isbn-lookup.md`, "Several ISBNs"; `docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
+  `docs/isbn-lookup.md`, "Several ISBNs"; `docs/comicinfo.md`, "ISBN lookup" and "Uploads" below), `metadata.readingDirection` and
+  `metadata.readingDirectionLock` (the book's own reading direction in Komga's names, from its file's ComicInfo `Manga` or an EPUB's
+  `page-progression-direction`, or edited; "" when the series' `readingDirection` applies; `PATCH books/{id}/metadata` takes both,
+  `"readingDirection": null` clears it); the page fields
   `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable` and `acceptsUploads` (new books
   can be stored in it: it is writable or has a write folder, so it is a choice for uploads); in the admin API's `AdminLibraryDto`,
   after `writable`, the library settings `writePath`, `convertTextBooks`, `includeTextBooks`,

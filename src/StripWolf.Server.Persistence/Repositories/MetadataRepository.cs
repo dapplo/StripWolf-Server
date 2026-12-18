@@ -167,7 +167,8 @@ public sealed class MetadataRepository(Database database) : IMetadataRepository
                 number = $number, number_lock = $numberLock, number_sort = $numberSort, number_sort_lock = $numberSortLock,
                 number_source = CASE WHEN $numberPatched THEN 1 ELSE number_source END,
                 release_date = $release, release_date_lock = $releaseLock, authors_lock = $authorsLock, tags_lock = $tagsLock,
-                isbn = $isbn, isbn_lock = $isbnLock, isbn_source = $isbnSource, links_lock = $linksLock, last_modified_date = $now
+                isbn = $isbn, isbn_lock = $isbnLock, isbn_source = $isbnSource, links_lock = $linksLock,
+                reading_direction = $direction, reading_direction_lock = $directionLock, last_modified_date = $now
             WHERE book_id = $b
             """);
         var isbn = patch.Isbn.IsSet ? new string((patch.Isbn.Value ?? "").Where(char.IsAsciiDigit).ToArray()) : m.Isbn;
@@ -184,6 +185,10 @@ public sealed class MetadataRepository(Database database) : IMetadataRepository
             .P("$authorsLock", patch.AuthorsLock ?? m.AuthorsLock).P("$tagsLock", patch.TagsLock ?? m.TagsLock)
             .P("$isbn", isbn).P("$isbnSource", isbnSource)
             .P("$isbnLock", patch.IsbnLock ?? m.IsbnLock).P("$linksLock", patch.LinksLock ?? m.LinksLock)
+            .P("$direction", patch.ReadingDirection.IsSet
+                ? patch.ReadingDirection.Value is { } direction ? EnumNames.Of(direction) : null
+                : m.ReadingDirection.Length > 0 ? m.ReadingDirection : null)
+            .P("$directionLock", patch.ReadingDirectionLock ?? m.ReadingDirectionLock)
             .P("$now", session.Now()).P("$b", bookId);
         command.ExecuteNonQuery();
         if (patch.Authors.IsSet)
