@@ -105,6 +105,15 @@ public class ServerUnitTests
     }
 
     [Fact]
+    public void A_books_reading_direction_comes_from_Manga()
+    {
+        Assert.Equal(StripWolf.Server.Domain.ReadingDirection.RightToLeft, ComicInfoMapping.ToBookMetadata(new() { Manga = StripWolf.Formats.Metadata.Manga.YesAndRightToLeft }).ReadingDirection);
+        Assert.Equal(StripWolf.Server.Domain.ReadingDirection.LeftToRight, ComicInfoMapping.ToBookMetadata(new() { Manga = StripWolf.Formats.Metadata.Manga.No }).ReadingDirection);
+        Assert.Null(ComicInfoMapping.ToBookMetadata(new() { Manga = StripWolf.Formats.Metadata.Manga.Yes }).ReadingDirection);
+        Assert.Null(ComicInfoMapping.ToBookMetadata(new()).ReadingDirection);
+    }
+
+    [Fact]
     public void The_cleanup_csv_defuses_formulas_in_file_names()
     {
         var csv = StripWolf.Server.StripWolfApi.DuplicateCleanup.Csv(

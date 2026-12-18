@@ -42,6 +42,12 @@
     <p class="small muted">@Text.ShowBookCover3DHint</p>
 </section>
 
+<section class="panel" aria-labelledby="reading-head" data-testid="reading">
+    <h2 id="reading-head">@Text.Reading</h2>
+    <label class="check"><input type="checkbox" checked="@_followRightToLeft" @onchange="ToggleFollowRightToLeftAsync" data-testid="follow-right-to-left" /> @Text.FollowRightToLeft</label>
+    <p class="small muted">@Text.FollowRightToLeftHint</p>
+</section>
+
 <section class="panel" aria-labelledby="pw-head">
     <h2 id="pw-head">@Text.ChangePassword</h2>
     <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
@@ -153,6 +159,16 @@
     private bool _confirmEverywhere;
     private bool _showLocations;
     private bool _bookCover3D = true;
+    private bool _followRightToLeft = true;
+
+    private async Task ToggleFollowRightToLeftAsync(ChangeEventArgs e)
+    {
+        _followRightToLeft = e.Value is true;
+        if (Session.User is { } user)
+        {
+            await Prefs.SetFollowRightToLeftAsync(user, _followRightToLeft);
+        }
+    }
 
     private async Task ToggleBookCover3DAsync(ChangeEventArgs e)
     {
@@ -186,6 +202,7 @@
         _language = await Languages.ChosenAsync();
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
         _bookCover3D = await Prefs.ShowBookCover3DAsync(Session.User);
+        _followRightToLeft = await Prefs.FollowRightToLeftAsync(Session.User);
         await LoadKeysAsync();
     }
 

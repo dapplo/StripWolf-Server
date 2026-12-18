@@ -30,9 +30,11 @@ Tests live in `tests/StripWolf.Server.Tests/Client/`.
   goes to `returnUrl` only when it is a plain relative path of the app (`Logic/ReturnPath.cs`: no scheme, host, leading slash,
   whitespace or control character), so a sign-in link cannot send the user to another site.
 - Sign-out is `POST /api/stripwolf/v1/logout`.
-- `localStorage` only holds the theme, reader preferences, whether file locations are shown and whether the book page shows its
-  cover as a 3D book (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`, `sw.fileLocations.{userId}`,
-  `sw.bookCover3d.{userId}`).
+- `localStorage` only holds the theme, reader preferences, whether file locations are shown, whether the book page shows its
+  cover as a 3D book and whether right-to-left series open right to left (Account, "Reading", on by default; a series' own
+  reader settings win) (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`, `sw.fileLocations.{userId}`,
+  `sw.bookCover3d.{userId}`, `sw.reader.followRtl.{userId}`, `sw.reader.book.{id}`: the direction picked in the reader for a book
+  with its own reading direction).
 
 ## Plain HTTP on a host name
 

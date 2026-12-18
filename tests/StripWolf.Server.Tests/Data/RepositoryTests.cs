@@ -223,6 +223,26 @@ public sealed class RepositoryTests
         await db.Scan.SortBooksAsync(series.SeriesId, Ct);
         Assert.Equal("1a", (await db.Books.GetAsync(book, "u", LibraryAccess.All, Ct))!.Metadata.Number);
 
+        // a book's own reading direction: read from its file, edited and locked, cleared again
+        Assert.Equal("", m.ReadingDirection);
+        await db.Scan.ApplyBookMetadataAsync(book, new BookMetadataInput { ReadingDirection = ReadingDirection.RightToLeft }, Ct);
+        Assert.Equal("RIGHT_TO_LEFT", (await db.Books.GetAsync(book, "u", LibraryAccess.All, Ct))!.Metadata.ReadingDirection);
+        await db.Metadata.PatchBookAsync(book, new BookMetadataUpdate
+        {
+            ReadingDirection = new Optional<ReadingDirection?>(ReadingDirection.LeftToRight),
+            ReadingDirectionLock = true,
+        }, LibraryAccess.All, Ct);
+        await db.Scan.ApplyBookMetadataAsync(book, new BookMetadataInput { ReadingDirection = ReadingDirection.RightToLeft }, Ct);
+        m = (await db.Books.GetAsync(book, "u", LibraryAccess.All, Ct))!.Metadata;
+        Assert.Equal(("LEFT_TO_RIGHT", true), (m.ReadingDirection, m.ReadingDirectionLock));
+        await db.Metadata.PatchBookAsync(book, new BookMetadataUpdate { ReadingDirection = new Optional<ReadingDirection?>(null), ReadingDirectionLock = false }, LibraryAccess.All, Ct);
+        m = (await db.Books.GetAsync(book, "u", LibraryAccess.All, Ct))!.Metadata;
+        Assert.Equal(("", false), (m.ReadingDirection, m.ReadingDirectionLock));
+        // an edit of other fields keeps it
+        await db.Scan.ApplyBookMetadataAsync(book, new BookMetadataInput { ReadingDirection = ReadingDirection.Vertical }, Ct);
+        await db.Metadata.PatchBookAsync(book, new BookMetadataUpdate { Title = "Book title" }, LibraryAccess.All, Ct);
+        Assert.Equal("VERTICAL", (await db.Books.GetAsync(book, "u", LibraryAccess.All, Ct))!.Metadata.ReadingDirection);
+
         await Assert.ThrowsAsync<ArgumentException>(() => db.Metadata.PatchBookAsync(book, new BookMetadataUpdate { Isbn = "123" }, LibraryAccess.All, Ct));
         await db.Metadata.PatchBookAsync(book, new BookMetadataUpdate { ReleaseDate = new Optional<DateOnly?>(null) }, LibraryAccess.All, Ct);
         Assert.Null((await db.Books.GetAsync(book, "u", LibraryAccess.All, Ct))!.Metadata.ReleaseDate);

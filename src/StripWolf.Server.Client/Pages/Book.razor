@@ -172,6 +172,10 @@ else
                 {
                     <dt>@Text.Role(group.Key)</dt><dd>@string.Join(", ", group.Select(a => a.Name))</dd>
                 }
+                @if (EffectiveDirection is { Length: > 0 } direction)
+                {
+                    <dt>@Text.ReadingDirection</dt><dd data-testid="book-reading-direction">@Text.Direction(direction)@if (m.ReadingDirection.Length == 0) { <span class="muted small"> (@Text.FromTheSeries)</span> }</dd>
+                }
                 <dt>@Text.Pages</dt><dd>@pages</dd>
                 <dt>@Text.Size</dt><dd>@_book.Size</dd>
                 <dt>@Text.Format</dt><dd data-testid="format">@(_book.Original is { } converted ? Text.ConvertedFrom(converted.MediaType) : Text.FormatName(_book.Media))@(IsTextEpub ? "" : IsSolid && Readable ? $" ({Text.SolidState(_conversion?.State)})" : $" ({Text.MediaStatus(_book.Media.Status)})")</dd>
@@ -374,6 +378,11 @@ else
 
     private bool _showLocations;
     private bool _bookCover3D;
+    /// <summary>The series' reading direction, shown when the book has none of its own</summary>
+    private string _seriesDirection = "";
+
+    /// <summary>The direction the reader uses: the book's own, else its series'</summary>
+    private string EffectiveDirection => _book is { Metadata.ReadingDirection: { Length: > 0 } own } ? own : _seriesDirection;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -387,6 +396,7 @@ else
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
         _bookCover3D = await Prefs.ShowBookCover3DAsync(Session.User);
         _book = null;
+        _seriesDirection = "";
         _notFound = false;
         RestartToken();
         await LoadAsync();
@@ -407,6 +417,7 @@ else
             _notFound = _book is null;
             if (_book is not null)
             {
+                _seriesDirection = (await Api.SeriesAsync(_book.SeriesId, token))?.Metadata.ReadingDirection ?? "";
                 History.SetParent($"book/{Esc(Id)}", SeriesHref);
             }
             _previous = await previous;

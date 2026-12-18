@@ -58,8 +58,17 @@ public static partial class ComicInfoMapping
             Tags = tags is { Count: > 0 } ? tags : null,
             Isbn = ValidateIsbn(info.GTIN),
             Links = links.Count > 0 ? links : null,
+            ReadingDirection = DirectionOf(info),
         };
     }
+
+    /// <summary>The reading direction <c>Manga</c> states (as Komga): <c>No</c> left to right, <c>YesAndRightToLeft</c> right to left</summary>
+    public static ReadingDirection? DirectionOf(ComicInfo info) => info.Manga switch
+    {
+        Manga.No => ReadingDirection.LeftToRight,
+        Manga.YesAndRightToLeft => ReadingDirection.RightToLeft,
+        _ => null,
+    };
 
     /// <summary>Longest stored short text value (names, numbers, formats); longer values are cut</summary>
     public const int MaxShortText = 500;
@@ -184,12 +193,7 @@ public static partial class ComicInfoMapping
         var collections = info.SeriesGroup?.Split(',').Select(Short).OfType<string>().Distinct().Take(MaxNamedLists).ToList() ?? [];
         return new SeriesPatch(
             appendVolume ? SeriesWithVolume(Short(info.Series), info.Volume) : Short(info.Series),
-            info.Manga switch
-            {
-                Manga.No => ReadingDirection.LeftToRight,
-                Manga.YesAndRightToLeft => ReadingDirection.RightToLeft,
-                _ => null,
-            },
+            DirectionOf(info),
             Short(info.Publisher),
             info.GetAgeRating(),
             NormalizeLanguage(info.LanguageISO),

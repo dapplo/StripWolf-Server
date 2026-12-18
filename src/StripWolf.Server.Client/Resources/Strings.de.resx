@@ -1871,6 +1871,11 @@
   <data name="Covers" xml:space="preserve"><value>Cover</value></data>
   <data name="ShowBookCover3D" xml:space="preserve"><value>Buchcover als 3D-Buch zeigen</value></data>
   <data name="ShowBookCover3DHint" xml:space="preserve"><value>Auf der Seite eines Buchs steht das Cover wie ein echtes Buch mit seinen Seiten und dreht sich zu dir, wenn die Maus darüber ist. In voller Größe lässt sich das Buch umdrehen, um die Rückseite zu sehen. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="Reading" xml:space="preserve"><value>Lesen</value></data>
+  <data name="SameAsSeries" xml:space="preserve"><value>Wie die Serie</value></data>
+  <data name="FromTheSeries" xml:space="preserve"><value>von der Serie</value></data>
+  <data name="FollowRightToLeft" xml:space="preserve"><value>Manga von rechts nach links lesen</value></data>
+  <data name="FollowRightToLeftHint" xml:space="preserve"><value>Serien, deren Details „von rechts nach links“ (Manga) sagen, öffnen im Reader von rechts nach links. Schalte das aus, um sie wie andere Comics von links nach rechts zu lesen. Eine Serie, für die du im Reader schon eine Richtung gewählt hast, behält sie. Wird in diesem Browser für dein Konto gespeichert.</value></data>
   <data name="TurnOver" xml:space="preserve"><value>Umdrehen</value></data>
   <data name="ShowFront" xml:space="preserve"><value>Vorderseite zeigen</value></data>
   <data name="BackCoverOf_1" xml:space="preserve"><value>Rückseite von </value></data>

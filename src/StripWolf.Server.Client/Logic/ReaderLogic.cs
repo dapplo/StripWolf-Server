@@ -48,14 +48,34 @@ public sealed record ReaderSettings
     /// </summary>
     public bool PanelView { get; init; }
 
-    /// <summary>Defaults applied to a series without own settings: the direction comes from <c>metadata.readingDirection</c></summary>
-    public static ReaderSettings ForSeries(ReaderSettings defaults, string? komgaReadingDirection) => komgaReadingDirection switch
+    /// <summary>
+    /// Defaults applied to a series without own settings: the direction comes from <c>metadata.readingDirection</c>. A user who
+    /// turned off <paramref name="followRightToLeft"/> reads right-to-left (manga) series left to right.
+    /// </summary>
+    public static ReaderSettings ForSeries(ReaderSettings defaults, string? komgaReadingDirection, bool followRightToLeft = true) => komgaReadingDirection switch
     {
-        "RIGHT_TO_LEFT" => defaults with { Direction = ReaderDirection.RightToLeft, Mode = defaults.Mode == ReaderMode.Continuous ? ReaderMode.Single : defaults.Mode },
+        "RIGHT_TO_LEFT" when followRightToLeft => defaults with { Direction = ReaderDirection.RightToLeft, Mode = defaults.Mode == ReaderMode.Continuous ? ReaderMode.Single : defaults.Mode },
         "VERTICAL" => defaults with { Direction = ReaderDirection.Vertical, Mode = defaults.Mode == ReaderMode.Continuous ? ReaderMode.Single : defaults.Mode },
         "WEBTOON" => defaults with { Direction = ReaderDirection.Vertical, Mode = ReaderMode.Continuous, Fit = ReaderFit.Width },
         _ => defaults with { Direction = ReaderDirection.LeftToRight, Mode = defaults.Mode == ReaderMode.Continuous ? ReaderMode.Single : defaults.Mode },
     };
+
+    /// <summary>
+    /// The settings a book opens with. A book without its own direction (<paramref name="bookDirection"/> "") uses the series' own
+    /// settings, else the defaults with the series' direction. A book with its own direction keeps the series' other settings and
+    /// reads in the direction picked for it in the reader (<paramref name="bookChosen"/>), else in its own direction. Right to left
+    /// becomes left to right unless <paramref name="followRightToLeft"/>.
+    /// </summary>
+    public static ReaderSettings ForBook(ReaderSettings? seriesOwn, ReaderSettings defaults, string? seriesDirection, string? bookDirection,
+        ReaderDirection? bookChosen, bool followRightToLeft)
+    {
+        if (string.IsNullOrEmpty(bookDirection))
+        {
+            return seriesOwn ?? ForSeries(defaults, seriesDirection, followRightToLeft);
+        }
+        var basis = seriesOwn ?? defaults;
+        return bookChosen is { } chosen ? basis with { Direction = chosen } : ForSeries(basis, bookDirection, followRightToLeft);
+    }
 
     /// <summary>Invalid enum numbers from old/edited storage fall back to the defaults</summary>
     public ReaderSettings Normalized() => this with
