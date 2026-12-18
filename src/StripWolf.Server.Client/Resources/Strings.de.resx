@@ -759,12 +759,12 @@
   <data name="NotPreConverted_2" xml:space="preserve"><value>{0} Bücher</value></data>
   <data name="NotPreConverted_3" xml:space="preserve"><value> nicht vorab umgewandelt: Der Umwandlungs-Cache ist voll; erhöhe ConvertedCacheMaxBytes oder gib der Bibliothek einen Schreibordner. Sie werden beim ersten Lesen umgewandelt.</value></data>
   <data name="ConversionsPaused_1" xml:space="preserve"><value>Umwandlungen sind pausiert: nicht genug freier Speicherplatz in {0} ({1} frei, das nächste Buch braucht {2} inklusive Reserve, StripWolf:ConversionReserveBytes). In der Zwischenzeit schlägt nichts fehl; sie laufen von selbst weiter, sobald wieder Platz ist.</value></data>
-  <data name="PauseBackground" xml:space="preserve"><value>Scans und Umwandlungen pausieren</value></data>
-  <data name="PauseBackgroundHint" xml:space="preserve"><value>Hält Bibliotheks-Scans, Importe (Hashes, Strichcodes, OCR, ISBN-Suchen) und Umwandlungen in CBZ vor ihrem nächsten Buch an, bis du sie fortsetzt, auch über Neustarts hinweg. Das Lesen wird nicht pausiert.</value></data>
+  <data name="PauseBackground" xml:space="preserve"><value>Hintergrundarbeit pausieren</value></data>
+  <data name="PauseBackgroundHint" xml:space="preserve"><value>Hält Bibliotheks-Scans, Importe, Hashes, das Lesen von Strichcodes und OCR, Online-Katalogsuchen und Umwandlungen in CBZ an, sobald ihr aktuelles Buch fertig ist, bis du sie fortsetzt, auch über Neustarts hinweg. Das Lesen wird nicht pausiert.</value></data>
   <data name="ResumeBackground" xml:space="preserve"><value>Fortsetzen</value></data>
-  <data name="BackgroundPausedToast" xml:space="preserve"><value>Scans, Importe und Umwandlungen sind pausiert.</value></data>
-  <data name="BackgroundResumedToast" xml:space="preserve"><value>Scans, Importe und Umwandlungen laufen weiter.</value></data>
-  <data name="BackgroundPaused_1" xml:space="preserve"><value>Scans, Importe und Umwandlungen sind seit {0} pausiert. Neue Arbeit wartet in der Warteschlange, und alles geht dort weiter, wo es stand, sobald du fortsetzt; das Lesen ist nicht betroffen.</value></data>
+  <data name="BackgroundPausedToast" xml:space="preserve"><value>Die Hintergrundarbeit ist pausiert, Online-Katalogsuchen eingeschlossen.</value></data>
+  <data name="BackgroundResumedToast" xml:space="preserve"><value>Die Hintergrundarbeit läuft weiter.</value></data>
+  <data name="BackgroundPaused_1" xml:space="preserve"><value>Die Hintergrundarbeit ist seit {0} pausiert: Scans, Importe, Strichcodes und OCR, Online-Katalogsuchen und Umwandlungen. Neue Arbeit wartet in der Warteschlange, und alles geht dort weiter, wo es stand, sobald du fortsetzt; das Lesen ist nicht betroffen.</value></data>
   <data name="ConversionNow" xml:space="preserve"><value>Jetzt</value></data>
   <data name="ConversionIdle" xml:space="preserve"><value>Gerade gibt es nichts umzuwandeln.</value></data>
   <data name="ConversionWaiting_1" xml:space="preserve"><value>Kein Buch wartet.</value></data>
@@ -1988,6 +1988,7 @@
   <data name="BackgroundWork" xml:space="preserve"><value>Hintergrundarbeit</value></data>
   <data name="BackgroundWorkIntro" xml:space="preserve"><value>Was der Server neben dem Lesen erledigt, in der Reihenfolge, in der es läuft. Aufgaben warten, bis sie dran sind; Lesen geht immer vor.</value></data>
   <data name="BackgroundWorkRunningNow" xml:space="preserve"><value>Läuft gerade</value></data>
+  <data name="BackgroundWorkPausedNow" xml:space="preserve"><value>Pausiert, geht beim Fortsetzen weiter</value></data>
   <data name="BackgroundWorkWaiting" xml:space="preserve"><value>Wartet ({0})</value></data>
   <data name="BackgroundWorkMore" xml:space="preserve"><value>und {0} weitere</value></data>
   <data name="BackgroundWorkServer" xml:space="preserve"><value>ganzer Server</value></data>
@@ -2009,6 +2010,7 @@
   <data name="TaskType_WriteDetails" xml:space="preserve"><value>Details in Dateien schreiben</value></data>
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>Texterkennung für ISBN und UPC</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online-Katalogabfrage</value></data>
+  <data name="TaskType_CropWideCovers" xml:space="preserve"><value>Breite Cover zuschneiden</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Datenbankwartung</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Andere Aufgabe</value></data>
   <data name="TryAnyway" xml:space="preserve"><value>Trotzdem versuchen</value></data>

@@ -250,8 +250,10 @@ public sealed record TasksProgressDto(IReadOnlyList<ScanProgressDto> Scans, int 
 /// <param name="Type">The task's type, the names of the <c>TaskQueueStatus</c> event (<c>ScanLibrary</c>, <c>HashBooks</c>,
 /// <c>ReadBarcodes</c>, <c>ReadIsbnText</c>, <c>LookupIsbn</c>, ...)</param>
 /// <param name="LibraryId">The library it works on; null for a task of the whole server</param>
-/// <param name="Running">Taken by a worker lane (it may wait for an admin's resume); false while it waits in the queue</param>
-public sealed record BackgroundTaskDto(string Type, string? LibraryId, bool Running);
+/// <param name="Running">Taken by a worker lane (see <c>Paused</c> for one that waits for an admin's resume); false while it waits in the queue</param>
+/// <param name="Paused">Taken by a worker lane, but held by an admin's pause: nothing of it runs until the resume (a running task
+/// is held once its current book is done)</param>
+public sealed record BackgroundTaskDto(string Type, string? LibraryId, bool Running, bool Paused = false);
 
 /// <summary>
 /// Totals of one library for the admin's library list (<c>GET tasks/progress?libraries=true</c>), whether a scan runs or not: its

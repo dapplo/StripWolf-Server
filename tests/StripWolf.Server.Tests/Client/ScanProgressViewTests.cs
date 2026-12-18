@@ -91,6 +91,18 @@ public class ScanProgressViewTests
     }
 
     [Fact]
+    public void Every_server_task_type_has_a_name_in_the_task_list()
+    {
+        // the names the queue reports (TaskQueue.TypeName): a new task type without a TaskType_ key showed as "Other task"
+        var types = typeof(StripWolf.Server.Application.Scanning.ServerTask).Assembly.GetTypes()
+            .Where(type => type.IsSubclassOf(typeof(StripWolf.Server.Application.Scanning.ServerTask)) && !type.IsAbstract)
+            .Select(type => type.Name.EndsWith("Task", StringComparison.Ordinal) ? type.Name[..^4] : type.Name)
+            .ToList();
+        Assert.Contains("CropWideCovers", types);
+        Assert.All(types, type => Assert.NotEqual(Text.TaskType("SomethingNew"), Text.TaskType(type)));
+    }
+
+    [Fact]
     public void A_running_catch_up_task_shows_the_books_and_the_time_left()
     {
         var scan = Scan(ScanPhases.Done) with { Running = false };

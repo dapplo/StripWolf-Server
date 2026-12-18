@@ -420,7 +420,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         }
     }
 
-    private static BackgroundTaskInfo Info(ServerTask task, bool running) => new(TypeName(task), task.OfLibrary, running);
+    private BackgroundTaskInfo Info(ServerTask task, bool running) => new(TypeName(task), task.OfLibrary, running, running && pause?.IsHolding(task) == true);
 
     /// <summary>The simple type name of a task (<c>ScanLibrary</c>, <c>ReadBarcodes</c>, ...), as the <c>TaskQueueStatus</c> event names it</summary>
     private static string TypeName(ServerTask task)

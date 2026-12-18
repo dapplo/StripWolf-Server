@@ -759,12 +759,12 @@
   <data name="NotPreConverted_2" xml:space="preserve"><value>{0} boeken</value></data>
   <data name="NotPreConverted_3" xml:space="preserve"><value> niet vooraf omgezet: de omzettingscache is vol; verhoog ConvertedCacheMaxBytes of geef de bibliotheek een schrijfmap. Ze worden omgezet als ze voor het eerst gelezen worden.</value></data>
   <data name="ConversionsPaused_1" xml:space="preserve"><value>Omzettingen zijn gepauzeerd: niet genoeg vrije schijfruimte in {0} ({1} vrij, het volgende boek heeft {2} nodig inclusief de reserve, StripWolf:ConversionReserveBytes). Intussen mislukt er niets; ze gaan vanzelf verder zodra er weer ruimte is.</value></data>
-  <data name="PauseBackground" xml:space="preserve"><value>Scans en omzettingen pauzeren</value></data>
-  <data name="PauseBackgroundHint" xml:space="preserve"><value>Stopt bibliotheekscans, imports (hashen, streepjescodes, OCR, ISBN-opzoekingen) en omzettingen naar CBZ vóór hun volgende boek, tot je ze hervat, ook na een herstart. Lezen wordt niet gepauzeerd.</value></data>
+  <data name="PauseBackground" xml:space="preserve"><value>Achtergrondwerk pauzeren</value></data>
+  <data name="PauseBackgroundHint" xml:space="preserve"><value>Stopt bibliotheekscans, imports, hashen, het lezen van streepjescodes en OCR, online catalogusopzoekingen en omzettingen naar CBZ zodra hun huidige boek klaar is, tot je ze hervat, ook na een herstart. Lezen wordt niet gepauzeerd.</value></data>
   <data name="ResumeBackground" xml:space="preserve"><value>Hervatten</value></data>
-  <data name="BackgroundPausedToast" xml:space="preserve"><value>Scans, imports en omzettingen zijn gepauzeerd.</value></data>
-  <data name="BackgroundResumedToast" xml:space="preserve"><value>Scans, imports en omzettingen gaan verder.</value></data>
-  <data name="BackgroundPaused_1" xml:space="preserve"><value>Scans, imports en omzettingen zijn gepauzeerd sinds {0}. Nieuw werk wacht in de wachtrij en alles gaat verder waar het gebleven was zodra je hervat; lezen wordt niet beïnvloed.</value></data>
+  <data name="BackgroundPausedToast" xml:space="preserve"><value>Het achtergrondwerk is gepauzeerd, online catalogusopzoekingen inbegrepen.</value></data>
+  <data name="BackgroundResumedToast" xml:space="preserve"><value>Het achtergrondwerk gaat verder.</value></data>
+  <data name="BackgroundPaused_1" xml:space="preserve"><value>Het achtergrondwerk is gepauzeerd sinds {0}: scans, imports, streepjescodes en OCR, online catalogusopzoekingen en omzettingen. Nieuw werk wacht in de wachtrij en alles gaat verder waar het gebleven was zodra je hervat; lezen wordt niet beïnvloed.</value></data>
   <data name="ConversionNow" xml:space="preserve"><value>Nu</value></data>
   <data name="ConversionIdle" xml:space="preserve"><value>Er is nu niets om te zetten.</value></data>
   <data name="ConversionWaiting_1" xml:space="preserve"><value>Er wacht geen boek.</value></data>
@@ -1988,6 +1988,7 @@
   <data name="BackgroundWork" xml:space="preserve"><value>Achtergrondwerk</value></data>
   <data name="BackgroundWorkIntro" xml:space="preserve"><value>Wat de server naast het lezen doet, in de volgorde waarin het loopt. Taken wachten op hun beurt; lezen gaat altijd voor.</value></data>
   <data name="BackgroundWorkRunningNow" xml:space="preserve"><value>Loopt nu</value></data>
+  <data name="BackgroundWorkPausedNow" xml:space="preserve"><value>Gepauzeerd, gaat verder als je hervat</value></data>
   <data name="BackgroundWorkWaiting" xml:space="preserve"><value>Wacht ({0})</value></data>
   <data name="BackgroundWorkMore" xml:space="preserve"><value>en nog {0}</value></data>
   <data name="BackgroundWorkServer" xml:space="preserve"><value>hele server</value></data>
@@ -2009,6 +2010,7 @@
   <data name="TaskType_WriteDetails" xml:space="preserve"><value>Gegevens in bestanden schrijven</value></data>
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>Tekstherkenning voor ISBN en UPC</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogus raadplegen</value></data>
+  <data name="TaskType_CropWideCovers" xml:space="preserve"><value>Brede covers bijsnijden</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Databaseonderhoud</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Andere taak</value></data>
   <data name="TryAnyway" xml:space="preserve"><value>Toch proberen</value></data>
