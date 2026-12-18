@@ -24,9 +24,19 @@ else
         <a class="btn ghost @(_previous is null ? "hidden" : "")" href="@(_previous is null ? null : BookHref(_previous))" aria-label="@Text.PreviousBook"><Icon Name="chevron-left" /> <span class="nowrap">@Text.PreviousBook</span></a>
         <a class="btn ghost @(_next is null ? "hidden" : "")" href="@(_next is null ? null : BookHref(_next))" aria-label="@Text.NextBook"><span class="nowrap">@Text.NextBook</span> <Icon Name="chevron-right" /></a>
     </nav>
+    @if (_coverPreview is not null)
+    {
+        <ImageViewer Src="@_coverPreview" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null">
+            <Caption>@m.Title</Caption>
+        </ImageViewer>
+    }
     <div class="detail">
         <div class="cover"><div class="cover-art">
             <CoverImg Src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
+            @if (_book.ThumbnailId is not null)
+            {
+                <button type="button" class="cover-zoom" aria-label="@Text.ShowCoverFullSize" title="@Text.ShowCoverFullSize" @onclick="ShowCoverAsync" data-testid="cover-zoom"></button>
+            }
             @if (_book.ReadProgress is { Completed: false } rp && pages > 0)
             {
                 <progress max="@pages" value="@rp.Page" aria-label="@Text.ProgressText(rp.Page, pages)"></progress>
@@ -371,6 +381,7 @@ else
             return;
         }
         _loadedKey = key;
+        _coverPreview = null;
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
         _book = null;
         _notFound = false;
@@ -420,6 +431,42 @@ else
         if (await TryAsync(async () => _conversion = await Api.StartConversionAsync(Id, token)) && _conversion is { State: "queued" or "running" })
         {
             await PollConversionAsync(token);
+        }
+    }
+
+    private string? _coverPreview;
+
+    /// <summary>
+    /// Shows the cover over the whole screen (<see cref="CoverPreview"/>): the full cover page when the cover was made from one and the
+    /// user may see pages, an uploaded poster as it is, else the cover thumbnail itself. Nothing leaves the book page.
+    /// </summary>
+    private async Task ShowCoverAsync()
+    {
+        if (_book is not { } book)
+        {
+            return;
+        }
+        var url = Live.Cover("books", book.Id, book.ThumbnailId);
+        try
+        {
+            var thumbnails = await Api.BookThumbnailsAsync(book.Id);
+            if (CoverPreview.Poster(thumbnails) is { } poster)
+            {
+                url = CoverPreview.PosterUrl(book.Id, poster.Id);
+            }
+            else if (Readable && !IsTextEpub && Session.CanReadPages
+                     && CoverPreview.CoverPage(await Api.PagesAsync(book.Id)) is { } page)
+            {
+                url = PageImages.Url(book.Id, page.Number, page.MediaType, version: PageImages.Version(book));
+            }
+        }
+        catch (ApiException)
+        {
+            // the thumbnail is still a bigger cover than the page shows
+        }
+        if (_book == book && url is not null)
+        {
+            _coverPreview = url;
         }
     }
 

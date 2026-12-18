@@ -405,6 +405,10 @@ progress::-moz-progress-bar { background: var(--accent); }
 /* the detail pages show the cover in its own shape, as tall as it is: no tile around it */
 .detail .cover:not(.skeleton) { aspect-ratio: auto; container-type: normal; }
 .detail .cover-art > img { max-height: 80vh; }
+/* a click on the book page's cover shows it over the whole screen (ImageViewer); the button lies over the image */
+.cover-zoom { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; border-radius: inherit; background: none; cursor: zoom-in; }
+.cover-zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cover-art:has(> .cover-zoom:hover) > img { filter: brightness(1.06); }
 .detail h1 { margin-bottom: 4px; overflow-wrap: anywhere; }
 .detail .subtitle { color: var(--text-muted); margin-bottom: 12px; }
 @media (max-width: 640px) {

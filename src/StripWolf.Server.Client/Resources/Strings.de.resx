@@ -2164,4 +2164,5 @@
   <data name="RemoteImportState_DOWNLOADED" xml:space="preserve"><value>Heruntergeladen</value></data>
   <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Fehlgeschlagen</value></data>
   <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formate, Dateigrößen, Seiten und Seitenbilder dieser Bibliothek im Detail</value></data>
+  <data name="ShowCoverFullSize" xml:space="preserve"><value>Titelbild in voller Größe zeigen</value></data>
 </root>
