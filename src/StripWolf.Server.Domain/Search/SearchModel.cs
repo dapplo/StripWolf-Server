@@ -64,6 +64,9 @@ public enum SearchField
     Uploaded,
     DoublePage,
     Panels,
+
+    // StripWolf extension (series and books): on a shelf; the API resolves the id into a ShelfCondition before the search runs
+    ShelfId,
 }
 
 /// <summary>Komga's <c>SearchOperator</c>s (JSON names in <see cref="SearchFields"/>)</summary>
@@ -135,6 +138,13 @@ public sealed record NotableEntityCondition(SearchOperator Operator, string? Nam
 /// <summary>poster: is/isNot with an optional thumbnail type (GENERATED, SIDECAR, USER_UPLOADED) and selected flag</summary>
 public sealed record PosterCondition(SearchOperator Operator, string? Type, bool? Selected) : SearchCondition;
 
+/// <summary>
+/// StripWolf: the series (of books: their series) on <paramref name="Shelf"/>, by its rule (is) or not on it (isNot). The API turns a
+/// parsed <c>shelfId</c> into this with the shelves the caller may see: <paramref name="Shelf"/> null is a shelf that is unknown or not
+/// visible to the caller, which nothing is on.
+/// </summary>
+public sealed record ShelfCondition(SearchOperator Operator, Shelf? Shelf) : SearchCondition;
+
 /// <summary>The JSON names of fields and operators</summary>
 public static class SearchFields
 {
@@ -189,6 +199,7 @@ public static class SearchFields
         SearchField.Uploaded => "uploaded",
         SearchField.DoublePage => "doublePage",
         SearchField.Panels => "panels",
+        SearchField.ShelfId => "shelfId",
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 

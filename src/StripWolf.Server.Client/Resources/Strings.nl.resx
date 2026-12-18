@@ -189,7 +189,6 @@
   <data name="Locked" xml:space="preserve"><value>Vergrendeld (behouden bij opnieuw scannen)</value></data>
   <data name="LockField" xml:space="preserve"><value>Vergrendelen</value></data>
   <data name="Saved" xml:space="preserve"><value>Opgeslagen.</value></data>
-  <data name="OnePerLine" xml:space="preserve"><value>Eén per regel</value></data>
   <data name="LinksHint" xml:space="preserve"><value>Eén per regel: label | https://…</value></data>
   <data name="AlternateTitlesHint" xml:space="preserve"><value>Eén per regel: label | titel</value></data>
   <data name="AuthorsHint" xml:space="preserve"><value>Eén per regel: naam | rol (writer, penciller, inker, colorist, letterer, cover, editor, translator)</value></data>
@@ -361,6 +360,10 @@
   <data name="SearchResults_1" xml:space="preserve"><value>Resultaten voor ‘{0}’</value></data>
   <data name="SearchHint" xml:space="preserve"><value>Typ minstens twee tekens.</value></data>
   <data name="SeeAllResults" xml:space="preserve"><value>Alle resultaten tonen</value></data>
+  <data name="SearchIn" xml:space="preserve"><value>Zoeken in</value></data>
+  <data name="Everywhere" xml:space="preserve"><value>Overal</value></data>
+  <data name="SearchPlaceholderIn_1" xml:space="preserve"><value>Zoeken in {0}</value></data>
+  <data name="SearchResultsIn_2" xml:space="preserve"><value>Resultaten voor ‘{0}’ in {1}</value></data>
   <data name="ChangePassword" xml:space="preserve"><value>Wachtwoord wijzigen</value></data>
   <data name="PasswordChanged" xml:space="preserve"><value>Wachtwoord gewijzigd.</value></data>
   <data name="LostPasswordLink" xml:space="preserve"><value>Wachtwoord vergeten?</value></data>
@@ -433,7 +436,6 @@
   <data name="ScanInterval" xml:space="preserve"><value>Scaninterval</value></data>
   <data name="ScanOnStartup" xml:space="preserve"><value>Scannen bij opstarten</value></data>
   <data name="ScanFormats" xml:space="preserve"><value>Formaten</value></data>
-  <data name="ImportOptions" xml:space="preserve"><value>Metadata-import</value></data>
   <data name="ImportComicInfoBook" xml:space="preserve"><value>ComicInfo: boekmetadata</value></data>
   <data name="ImportComicInfoSeries" xml:space="preserve"><value>ComicInfo: seriemetadata</value></data>
   <data name="ImportComicInfoCollection" xml:space="preserve"><value>ComicInfo: collecties (SeriesGroup)</value></data>
@@ -2000,6 +2002,38 @@
   <data name="BackgroundWorkConverting" xml:space="preserve"><value>1 wordt omgezet</value></data>
   <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} wachten</value></data>
   <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>1 wordt omgezet, {0} wachten</value></data>
+  <data name="LibraryEditorIntro" xml:space="preserve"><value>Een bibliotheek heeft alleen een naam en een map nodig. De andere opties hebben standaardwaarden die bij de meeste collecties passen; open hieronder een onderdeel om ze te wijzigen.</value></data>
+  <data name="ScanFormatsHint" xml:space="preserve"><value>Welke soorten bestanden boeken worden. Andere bestanden in de map worden genegeerd.</value></data>
+  <data name="ScanIntervalHint" xml:space="preserve"><value>Hoe vaak de hele map wordt doorzocht op nieuwe, gewijzigde en verwijderde boeken. Met "Op wijzigingen letten" aan is een dagelijkse scan een goed vangnet.</value></data>
+  <data name="SeriesCoverHint" xml:space="preserve"><value>Welke boekomslag de serie in lijsten toont, zolang je zelf geen omslag voor de serie kiest.</value></data>
+  <data name="LibrarySectionDetails" xml:space="preserve"><value>Boekgegevens</value></data>
+  <data name="LibrarySectionDetailsIntro" xml:space="preserve"><value>Waar titels, nummers, auteurs en ISBN's vandaan komen: uit de bestanden zelf, uit barcodes, uit tekstherkenning en uit bibliotheekcatalogi.</value></data>
+  <data name="LibraryComicInfoLegend" xml:space="preserve"><value>ComicInfo.xml</value></data>
+  <data name="LibraryComicInfoHint" xml:space="preserve"><value>Een bestand in veel CBZ- en CBR-strips met hun gegevens. Boeken zonder dit bestand krijgen hun naam uit de bestands- en mapnamen.</value></data>
+  <data name="ImportComicInfoBookHint" xml:space="preserve"><value>Titel, nummer, samenvatting, verschijningsdatum, auteurs, personages en tags van elk boek.</value></data>
+  <data name="ImportComicInfoSeriesHint" xml:space="preserve"><value>Serietitel, uitgever, taal, leeftijdsclassificatie en genres.</value></data>
+  <data name="ImportComicInfoSeriesAppendVolumeHint" xml:space="preserve"><value>Voegt het veld Volume aan de serietitel toe, zoals "Batman (2016)", zodat series met dezelfde naam gescheiden blijven.</value></data>
+  <data name="ImportComicInfoCollectionHint" xml:space="preserve"><value>Series met dezelfde SeriesGroup komen samen in een collectie.</value></data>
+  <data name="ImportComicInfoReadListHint" xml:space="preserve"><value>Boeken met dezelfde StoryArc of AlternateSeries komen samen in een leeslijst. Uit voor nieuwe bibliotheken, omdat veel bestanden deze velden vullen en elke waarde een lijst oplevert.</value></data>
+  <data name="LibraryOtherSourcesLegend" xml:space="preserve"><value>EPUB's en omslagafbeeldingen</value></data>
+  <data name="ImportEpubBookHint" xml:space="preserve"><value>Titel, auteurs, samenvatting en datum uit de gegevens die elk EPUB bevat.</value></data>
+  <data name="ImportEpubSeriesHint" xml:space="preserve"><value>Serienaam en nummer uit de gegevens van het EPUB (zoals Calibre ze schrijft).</value></data>
+  <data name="ImportLocalArtworkHint" xml:space="preserve"><value>Afbeeldingen naast de boeken worden omslagen: cover.jpg in een seriemap voor de serie, een afbeelding met de naam van een boek voor dat boek.</value></data>
+  <data name="LibraryIsbnLegend" xml:space="preserve"><value>ISBN's en catalogi</value></data>
+  <data name="LibrarySectionFiles" xml:space="preserve"><value>Schrijfmap en omzettingen</value></data>
+  <data name="LibrarySectionFilesIntro" xml:space="preserve"><value>Of StripWolf bestanden mag schrijven, waar uploads en omgezette CBZ-bestanden komen en welke boeken worden omgezet.</value></data>
+  <data name="LibrarySectionScanning" xml:space="preserve"><value>Scannen</value></data>
+  <data name="LibrarySectionScanningIntro" xml:space="preserve"><value>Wanneer scans lopen, wat ze naast het vinden van boeken nog bepalen en welke mappen ze overslaan.</value></data>
+  <data name="ScanOnStartupHint" xml:space="preserve"><value>Scant deze bibliotheek bij elke start van de server, ook als de scan bij het starten in de serverinstellingen uit staat.</value></data>
+  <data name="EmptyTrashAfterScanHint" xml:space="preserve"><value>Boeken waarvan de bestanden weg zijn, worden aan het eind van elke volledige scan met hun leesvoortgang verwijderd. Uit: ze wachten in de prullenbak, zodat een schijf die even onbereikbaar was niets kwijtraakt.</value></data>
+  <data name="HashFilesHint" xml:space="preserve"><value>Berekent op de achtergrond een controlesom van elk bestand. Nodig om duplicaten te vinden en een verwijderd boek te herkennen als het terugkomt.</value></data>
+  <data name="AnalyzeDimensionsHint" xml:space="preserve"><value>Slaat de breedte en hoogte van elke pagina op, zodat lezers dubbele pagina's en paginaformaten kennen voordat de pagina's geladen zijn.</value></data>
+  <data name="ScanForceModifiedTimeHint" xml:space="preserve"><value>Dateert elke serie naar het nieuwste van haar map en haar boeken, zoals Komga. Nieuwe en gewijzigde boeken worden hoe dan ook gevonden.</value></data>
+  <data name="ExclusionsHint" xml:space="preserve"><value>Mappen met deze namen worden overgeslagen, één naam per regel, zoals @eaDir of #recycle op een Synology.</value></data>
+  <data name="OneshotsDirectoryHint" xml:space="preserve"><value>Elk boek in een map met deze naam is een eigen serie (een one-shot), in plaats van dat ze samen één serie vormen.</value></data>
+  <data name="LibrarySectionSpeed" xml:space="preserve"><value>Snelheid en serverbelasting</value></data>
+  <data name="LibrarySectionAdvanced" xml:space="preserve"><value>Gevorderd</value></data>
+  <data name="LibrarySectionSpeedIntro" xml:space="preserve"><value>Welke bibliotheek op de achtergrond voorgaat en hoe een scan de schijven leest. Laat dit staan zolang scans niet traag zijn; een testrun vindt de beste waarden.</value></data>
   <data name="Maintenance_FILE_DETAILS" xml:space="preserve"><value>Gegevens in bestanden schrijven: nog {0} van {1} boeken</value></data>
   <data name="WriteDetailsToFile" xml:space="preserve"><value>Gegevens in het bestand schrijven</value></data>
   <data name="WriteDetailsToFileHint" xml:space="preserve"><value>Het bestand mist gegevens die de server kent. Schrijft ze in zijn ComicInfo.xml: {0}</value></data>

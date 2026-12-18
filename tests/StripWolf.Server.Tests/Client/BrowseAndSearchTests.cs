@@ -85,3 +85,43 @@ public class BrowseQueryTests
         Assert.Empty(query.Toggle("genre", "Drama").Genres);
     }
 }
+
+public class SearchScopeTests
+{
+    [Theory]
+    [InlineData("", null, null)]
+    [InlineData("library:L1", "L1", null)]
+    [InlineData("shelf:S1", null, "S1")]
+    [InlineData("library:", null, null)]
+    [InlineData("other:X", null, null)]
+    public void The_picker_value_round_trips(string value, string? library, string? shelf)
+    {
+        var scope = SearchScope.Parse(value);
+        Assert.Equal((library, shelf), (scope.LibraryId, scope.ShelfId));
+        Assert.Equal(scope, SearchScope.Parse(scope.Value));
+    }
+
+    [Fact]
+    public void The_results_page_keeps_the_scope_in_its_url()
+    {
+        Assert.Equal("", SearchScope.Everywhere.Query);
+        Assert.Equal("&library=a%20b", SearchScope.Library("a b").Query);
+        Assert.Equal(SearchScope.Shelf("s"), SearchScope.FromQuery(null, "s"));
+        Assert.Equal(SearchScope.Library("l"), SearchScope.FromQuery("l", "s"));
+        Assert.True(SearchScope.FromQuery(" ", "").IsEverywhere);
+    }
+
+    [Fact]
+    public void A_shelf_scope_is_a_StripWolf_condition_for_series_and_books()
+    {
+        var json = SearchScope.Shelf("S1").ApplyTo(new SearchBody().FullText("wolf")).ToJson();
+        foreach (var target in new[] { SearchTarget.Series, SearchTarget.Book })
+        {
+            var request = SearchRequestParser.Parse(System.Text.Encoding.UTF8.GetBytes(json), target);
+            Assert.Equal(new StringCondition(SearchField.ShelfId, SearchOperator.Is, "S1"), Assert.Single(Assert.IsType<AllOfCondition>(request.Condition).Conditions));
+            Assert.Throws<SearchRequestException>(() => SearchRequestParser.Parse(System.Text.Encoding.UTF8.GetBytes(json), target, komgaOnly: true));
+        }
+        var library = SearchRequestParser.Parse(System.Text.Encoding.UTF8.GetBytes(SearchScope.Library("L1").ApplyTo(new SearchBody()).ToJson()), SearchTarget.Book, komgaOnly: true);
+        Assert.Equal(new StringCondition(SearchField.LibraryId, SearchOperator.Is, "L1"), Assert.Single(Assert.IsType<AllOfCondition>(library.Condition).Conditions));
+    }
+}

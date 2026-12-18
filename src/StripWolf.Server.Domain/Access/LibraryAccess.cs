@@ -45,7 +45,18 @@ public sealed record LibraryAccess
     public bool IncludeIgnored { get; private init; }
 
     /// <summary>This access with ignored files visible (an admin opening one by id)</summary>
-    public LibraryAccess WithIgnored() => IncludeIgnored ? this : new LibraryAccess(LibraryIds, Restrictions) { IncludeIgnored = true };
+    public LibraryAccess WithIgnored() => IncludeIgnored ? this : new LibraryAccess(LibraryIds, Restrictions) { IncludeIgnored = true, WithinShelves = WithinShelves };
+
+    /// <summary>
+    /// StripWolf: shelves the caller narrowed a request to (e.g. <c>shelf_id</c> on the collection and read list lists); a series must be on
+    /// every one of them, on top of everything else this access allows. Unlike <see cref="ContentRestrictions.Shelves"/> this is a filter
+    /// the caller chose, never a permission.
+    /// </summary>
+    public IReadOnlyList<Shelf> WithinShelves { get; private init; } = [];
+
+    /// <summary>This access narrowed to the series on <paramref name="shelf"/> (by its rule)</summary>
+    public LibraryAccess Within(Shelf shelf) =>
+        new LibraryAccess(LibraryIds, Restrictions) { IncludeIgnored = IncludeIgnored, WithinShelves = [.. WithinShelves, shelf] };
 
     /// <summary>Only these libraries (an empty set sees nothing)</summary>
     public static LibraryAccess Only(IEnumerable<string> libraryIds, ContentRestrictions? restrictions = null)
@@ -62,7 +73,7 @@ public sealed record LibraryAccess
     public ContentRestrictions Restrictions { get; }
 
     /// <summary>true when there is no restriction at all</summary>
-    public bool IsUnrestricted => LibraryIds is null && !Restrictions.IsRestricted;
+    public bool IsUnrestricted => LibraryIds is null && !Restrictions.IsRestricted && WithinShelves.Count == 0;
 
     /// <summary>Whether the library itself is visible (content restrictions apply to series, not libraries)</summary>
     public bool CanSeeLibrary(string libraryId) => LibraryIds is null || LibraryIds.Contains(libraryId);
@@ -73,7 +84,7 @@ public sealed record LibraryAccess
         var libraries = LibraryIds is null ? "*" : string.Join(',', LibraryIds.Order(StringComparer.Ordinal));
         var r = Restrictions;
         return string.Create(global::System.Globalization.CultureInfo.InvariantCulture,
-            $"{(IncludeIgnored ? "+" : "")}{libraries}|{r.AgeRestriction}|{r.AgeAllowOnly}|{string.Join(',', r.LabelsAllow.Order(StringComparer.Ordinal))}|{string.Join(',', r.LabelsExclude.Order(StringComparer.Ordinal))}|{string.Join(';', r.Shelves.Select(shelf => shelf.RuleText()).Order(StringComparer.Ordinal))}");
+            $"{(IncludeIgnored ? "+" : "")}{libraries}|{r.AgeRestriction}|{r.AgeAllowOnly}|{string.Join(',', r.LabelsAllow.Order(StringComparer.Ordinal))}|{string.Join(',', r.LabelsExclude.Order(StringComparer.Ordinal))}|{string.Join(';', r.Shelves.Select(shelf => shelf.RuleText()).Order(StringComparer.Ordinal))}|{string.Join(';', WithinShelves.Select(shelf => shelf.RuleText()).Order(StringComparer.Ordinal))}");
     }
 
     /// <summary>The intersection of this access with a library filter (e.g. <c>library_id</c> query parameters)</summary>
@@ -88,7 +99,7 @@ public sealed record LibraryAccess
         {
             set.IntersectWith(LibraryIds);
         }
-        return new LibraryAccess(set, Restrictions) { IncludeIgnored = IncludeIgnored };
+        return new LibraryAccess(set, Restrictions) { IncludeIgnored = IncludeIgnored, WithinShelves = WithinShelves };
     }
 }
 

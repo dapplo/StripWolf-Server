@@ -4,7 +4,7 @@ namespace StripWolf.Server.Application.Persistence;
 public interface ICollectionRepository
 {
     /// <summary>Visible collections sorted by name, optionally only those containing series of <paramref name="libraryIds"/> or whose name contains <paramref name="search"/></summary>
-    Task<ResultPage<Collection>> ListAsync(LibraryAccess access, PageRequest page, string? search = null, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default);
+    Task<ResultPage<Collection>> ListAsync(LibraryAccess access, PageRequest page, string? search = null, IReadOnlyCollection<string>? libraryIds = null, Shelf? shelf = null, CancellationToken cancellationToken = default);
 
     /// <summary>One collection, null when unknown or not visible</summary>
     Task<Collection?> GetAsync(string collectionId, LibraryAccess access, CancellationToken cancellationToken = default);
