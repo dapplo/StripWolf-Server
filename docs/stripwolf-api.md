@@ -330,6 +330,63 @@ are the admin's own). `Cache-Control: no-store`.
   joined by key; one over the series), plus the duplicate candidates (indexed) and, for admins, the pending barcode count;
   about 0.1 s for 50 000 books.
 
+## GET admin/libraries/{id}/details
+
+The detailed statistics of one library for its "Statistics" page (admins only, `Cache-Control: no-store`, 404 for an unknown
+library). Not part of `GET admin/libraries/stats` because it reads every book and page of the library: the library overview never
+asks for it.
+
+```json
+{
+  "libraryId": "0SFXV8STHA79N", "seriesCount": 112,
+  "fileSizes": { "count": 1834, "sum": 48213450752, "min": 412311, "max": 734003200, "average": 26288686.3, "median": 24117248 },
+  "pageCounts": { "count": 1830, "sum": 61210, "min": 1, "max": 612, "average": 33.4, "median": 48 },
+  "booksPerSeries": { "count": 112, "sum": 1834, "min": 1, "max": 120, "average": 16.4, "median": 9 },
+  "extensions": [
+    { "extension": "cbz", "fileSizes": { "count": 1500, "...": "..." }, "pageCounts": { "...": "..." },
+      "contents": [{ "name": "CBZ", "count": 1500 }] },
+    { "extension": "cbr", "fileSizes": { "...": "..." }, "pageCounts": { "...": "..." },
+      "contents": [{ "name": "CBR", "count": 290 }, { "name": "CBZ", "count": 31 }] }
+  ],
+  "contents": [{ "name": "CBZ", "count": 1531 }, { "name": "CBR", "count": 290 }, { "name": "PDF", "count": 13 }],
+  "statuses": [{ "name": "READY", "count": 1830 }, { "name": "UNSUPPORTED", "count": 4 }],
+  "fileSizeRanges": [{ "from": 0, "to": 10485760, "count": 210 }, "..."],
+  "pageCountRanges": [{ "from": 1, "to": 25, "count": 96 }, "..."],
+  "pageImages": [{ "mediaType": "image/jpeg", "pages": 58003,
+    "fileSizes": { "count": 58003, "sum": 45011234567, "min": 1024, "max": 9123456, "average": 776016.1, "median": null },
+    "widths": { "count": 58003, "sum": 115426000, "min": 600, "max": 6400, "average": 1990, "median": null },
+    "heights": { "count": 58003, "sum": 177329000, "min": 800, "max": 4800, "average": 3057.3, "median": null },
+    "landscape": 812 }],
+  "largestFiles": [{ "bookId": "0SFY...", "seriesId": "0SFX...", "name": "Saga 01", "seriesTitle": "Saga", "value": 734003200 }],
+  "mostPages": ["..."], "fewestPages": ["..."],
+  "comicInfoCount": 3, "solidCount": 12, "convertedCount": 25, "convertedSize": 1234567890, "ignoredCount": 2, "trashCount": 1,
+  "seconds": 0.21
+}
+```
+
+- Counts every file of the library the server knows, like `fileSizeOnDisk`: also ignored files, originals hidden by a replacement
+  and series a content restriction would hide. Books in the trash only count in `trashCount`. No file is read.
+- A summary (`fileSizes`, `pageCounts`, ...) has `count`, `sum`, `min`, `max`, `average` (one decimal) and `median` (the mean of
+  the two middle values for an even count); all `0` without values. The page image summaries have no median (`null`).
+- `fileSizes`: bytes of the files as stored by the last scan; its `count` is the number of books. `pageCounts`: the pages of the
+  analyzed books (media status `READY` with pages). `booksPerSeries`: over the series with a counted book.
+- `extensions`: per file extension (lower case, no dot, `""` for none), most books first. `contents` (there and at the top): what
+  the analysis found the files really are (`CBZ`, `CBR`, `CB7`, `CBT`, `PDF`, `EPUB`, `ACBF`; for a file not analyzed yet its
+  extension in upper case): a `.cbr` that is a ZIP archive counts as `CBZ`.
+- `statuses`: books per media status (`READY`, `UNKNOWN`, `OUTDATED`, `ERROR`, `UNSUPPORTED`), most first.
+- `fileSizeRanges` (bytes: under 10 MiB, 10 to 25, 25 to 50, 50 to 100, 100 to 250, 250 to 500, from 500 MiB) and
+  `pageCountRanges` (1 to 24, 25 to 49, 50 to 99, 100 to 199, 200 to 499, from 500): `from` included, `to` excluded (`null`: no
+  end), every range listed, also empty ones.
+- `pageImages`: the pages of the counted books per image type, most pages first. `fileSizes` over the pages whose size is known,
+  `widths` and `heights` over the pages whose dimensions are known (libraries with `analyzeDimensions`); `landscape`: of those, the
+  pages wider than high (often double pages).
+- `largestFiles`, `mostPages`, `fewestPages`: 5 books each (`value`: bytes or pages); `fewestPages` often finds an incomplete file.
+- `comicInfoCount`: books whose file holds a `ComicInfo.xml`. `solidCount`: solid RAR or 7z archives. `convertedCount`,
+  `convertedSize`: books the server keeps a converted CBZ of, and their bytes. `ignoredCount`: files kept out of the catalogue.
+- `seconds`: how long counting took. Cost: one pass over the library's books (with media, series title and ComicInfo by key) and
+  one over their pages (each book's pages by primary key), both started from the library's books even without planner statistics;
+  about 0.6 s for 50 000 books with 500 000 pages.
+
 ## ISBN lookup
 
 ### POST books/{id}/isbn-lookup

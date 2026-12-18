@@ -221,6 +221,9 @@
                                 <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/scan-speed")" data-testid="library-scan-speed">
                                     <span><strong>@Text.ScanSpeed</strong><small>@Text.ScanSpeedHint</small></span>
                                 </a>
+                                <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/statistics")" data-testid="library-statistics">
+                                    <span><strong>@Text.LibraryStatistics</strong><small>@Text.LibraryStatisticsHint</small></span>
+                                </a>
                             </div>
                         }
                     </div>
