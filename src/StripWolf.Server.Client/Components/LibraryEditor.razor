@@ -5,142 +5,195 @@
     <ChildContent>
         <form id="library-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
             @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
+            <p class="hint library-editor-intro">@Text.LibraryEditorIntro</p>
             <div class="grid-2">
                 <div class="field"><label for="lib-name">@Text.Name</label><input id="lib-name" @bind="_name" @bind:event="oninput" maxlength="200" required autofocus /></div>
                 <div class="field"><label for="lib-root">@Text.Root</label>
                     <div class="path-input"><input id="lib-root" @bind="_root" @bind:event="oninput" maxlength="1000" required placeholder="/comics" aria-describedby="lib-root-hint" data-testid="root-path" />
                         <button type="button" class="btn small" title="@Text.BrowseFoldersLabel" aria-expanded="@(_browse == BrowseRoot ? "true" : "false")" @onclick="() => ToggleBrowse(BrowseRoot)" data-testid="browse-root"><Icon Name="folder" /> @Text.BrowseFolders</button></div>
                     <span id="lib-root-hint" class="hint">@Text.RootHint</span></div>
-                <div class="field"><label for="lib-interval">@Text.ScanInterval</label>
-                    <select id="lib-interval" @bind="_interval">
-                        @foreach (var v in new[] { "DISABLED", "HOURLY", "EVERY_6H", "EVERY_12H", "DAILY", "WEEKLY" }) { <option value="@v">@Text.Interval(v)</option> }
-                    </select></div>
-                <div class="field"><label for="lib-cover">@Text.SeriesCover</label>
-                    <select id="lib-cover" @bind="_cover">
-                        @foreach (var v in new[] { "FIRST", "FIRST_UNREAD_OR_FIRST", "FIRST_UNREAD_OR_LAST", "LAST" }) { <option value="@v">@Text.Cover(v)</option> }
-                    </select></div>
-                <div class="field"><label for="lib-priority">@Text.BackgroundPriority</label>
-                    <select id="lib-priority" @bind="_priority" aria-describedby="lib-priority-hint" data-testid="background-priority">
-                        @foreach (var v in new[] { 1, 0, -1 }) { <option value="@v">@Text.BackgroundPriorityName(v)</option> }
-                    </select>
-                    <span id="lib-priority-hint" class="hint">@Text.BackgroundPriorityHint</span></div>
             </div>
             @if (_browse == BrowseRoot)
             {
                 <FolderPicker What="@Text.Root.ToLowerInvariant()" Start="@_root" TestId="folder-picker-root" OnPicked="path => Pick(BrowseRoot, path)" OnClose="() => _browse = null" />
             }
-            <fieldset class="naming-languages" aria-describedby="lib-languages-hint" data-testid="naming-languages">
-                <legend>@Text.NamingLanguages</legend>
-                @foreach (var code in Text.NamingLanguageCodes)
-                {
-                    <label class="check"><input type="checkbox" checked="@_languages.Contains(code)" @onchange="e => ToggleLanguage(code, e.Value is true)" data-testid="@("naming-language-" + code)" /> @Text.NamingLanguage(code)</label>
-                }
-                <span id="lib-languages-hint" class="hint">@(_languages.Count == 0 ? Text.NamingLanguagesFitsMost : Text.NamingLanguagesHint)</span>
-            </fieldset>
-            <div class="field watch-switch">
-                <label class="check"><input type="checkbox" role="switch" @bind="_watch" aria-describedby="lib-watch-hint" data-testid="watch-switch" /> @Text.WatchForChanges</label>
-                <span id="lib-watch-hint" class="hint">@Text.WatchForChangesHint</span>
-                @if (_watch)
-                {
-                    <div class="field"><label for="lib-settle">@Text.WatchSettleSeconds</label>
-                        <input id="lib-settle" type="number" min="2" max="3600" step="1" @bind="_settle" aria-describedby="lib-settle-hint" data-testid="watch-settle" />
-                        <span id="lib-settle-hint" class="hint">@Text.WatchSettleSecondsHint</span></div>
-                }
-            </div>
-            <div class="field"><label for="lib-disk-reads">@Text.ScanDiskReads</label>
-                <input id="lib-disk-reads" type="number" min="0" max="16" step="1" @bind="_diskReads" aria-describedby="lib-disk-reads-hint" data-testid="scan-disk-reads" />
-                <span id="lib-disk-reads-hint" class="hint">@Text.ScanDiskReadsHint</span></div>
-            <div class="field"><label for="lib-scan-workers">@Text.ScanWorkersLabel</label>
-                <input id="lib-scan-workers" type="number" min="0" max="16" step="1" @bind="_scanWorkers" aria-describedby="lib-scan-workers-hint" data-testid="scan-workers" />
-                <span id="lib-scan-workers-hint" class="hint">@Text.ScanWorkersHint</span></div>
-            <div class="field"><label for="lib-read-kb">@Text.ScanReadKilobytesLabel</label>
-                <input id="lib-read-kb" type="number" min="0" max="16384" step="64" @bind="_readKb" aria-describedby="lib-read-kb-hint" data-testid="scan-read-kb" />
-                <span id="lib-read-kb-hint" class="hint">@Text.ScanReadKilobytesHint</span></div>
-            <div class="field write-path">
-                <label for="lib-write-path">@Text.WritePath</label>
-                <div class="path-input"><input id="lib-write-path" @bind="_writePath" @bind:event="oninput" @bind:after="FollowPlace" maxlength="1000" placeholder="@Text.WritePathPlaceholder" aria-describedby="lib-write-path-hint" data-testid="write-path" />
-                    <button type="button" class="btn small" title="@Text.BrowseFoldersLabel" aria-expanded="@(_browse == BrowseWritePath ? "true" : "false")" @onclick="() => ToggleBrowse(BrowseWritePath)" data-testid="browse-write-path"><Icon Name="folder" /> @Text.BrowseFolders</button></div>
-                @if (_browse == BrowseWritePath)
-                {
-                    <FolderPicker What="@Text.WritePath.ToLowerInvariant()" Start="@(string.IsNullOrWhiteSpace(_writePath) ? _root : _writePath)" TestId="folder-picker-write-path" OnPicked="path => Pick(BrowseWritePath, path)" OnClose="() => _browse = null" />
-                }
-                <span id="lib-write-path-hint" class="hint">@Text.WritePathHint</span>
-            </div>
-            <div class="field writable-switch">
-                <label class="check"><input type="checkbox" role="switch" @bind="_writable" @bind:after="FollowPlace" aria-describedby="lib-writable-hint" data-testid="writable-switch" /> @Text.Writable</label>
-                <span id="lib-writable-hint" class="hint">@Text.WritableHint</span>
-            </div>
-            <div class="field write-details-switch">
-                @* docs/comicinfo.md, "Writing details into the files": off by default, it changes the comic files *@
-                <label class="check"><input type="checkbox" role="switch" @bind="_writeDetails" aria-describedby="lib-write-details-hint" data-testid="write-details-switch" /> @Text.WriteDetailsToFiles</label>
-                <span id="lib-write-details-hint" class="hint @(_writeDetails ? "warn" : "")" role="@(_writeDetails ? "status" : null)">@(_writeDetails && !HasPlace ? Text.WriteDetailsToFilesNeedsPlace : Text.WriteDetailsToFilesHint)</span>
-            </div>
-            <fieldset class="scan-test-fields" data-testid="library-scan-test">
-                <legend>@Text.ScanTest</legend>
-                @if (Library is null)
-                {
-                    <p class="hint">@Text.NewLibraryScanTestIntro</p>
-                    <ScanTestPanel IdPrefix="lib-scan-test" NewLibrary="true" Test="_test" Busy="_testBusy" @bind-SampleSize="_sampleSize"
-                                   StartBlocked="@(string.IsNullOrWhiteSpace(_root) ? Text.NewLibraryScanTestNeedsRoot : null)" OnStart="StartTestAsync" OnCancel="CancelTestAsync"
-                                   ApplyLabel="@Text.NewLibraryScanTestApply" Applied="_testApplied" AppliedText="@Text.NewLibraryScanTestApplied" OnApply="ApplyTest" />
-                }
-                else
-                {
-                    <p class="hint">@Text.ScanSpeedIntro</p>
-                    <div class="btn-row"><a class="btn small" href="@($"admin/libraries/{Uri.EscapeDataString(Library.Id)}/scan-speed")" data-testid="library-scan-speed-link">@Text.ScanSpeed</a></div>
-                }
-            </fieldset>
-            <fieldset class="convert-options">
-                <legend>@Text.ConvertLegend</legend>
-                <label class="check"><input type="checkbox" role="switch" @bind="_includeText" aria-describedby="lib-include-text-hint" data-testid="include-text-switch" /> @Text.IncludeTextBooks</label>
-                <span id="lib-include-text-hint" class="hint">@Text.IncludeTextBooksHint</span>
-                <label class="check"><input type="checkbox" role="switch" @bind="_convert" @bind:after="() => _convertTouched = true" aria-describedby="lib-convert-hint" data-testid="convert-switch" /> @Text.ConvertToCbz</label>
-                <span id="lib-convert-hint" class="hint">@Text.ConvertToCbzHint</span>
-                <label class="check"><input type="checkbox" role="switch" @bind="_convertSolid" aria-describedby="lib-convert-solid-hint" data-testid="convert-solid-switch" /> @Text.ConvertSolidArchives</label>
-                <span id="lib-convert-solid-hint" class="hint">@Text.ConvertSolidArchivesHint</span>
-                @if (_convert)
-                {
-                    <p class="hint @(HasPlace ? "" : "warn")" role="status" data-testid="convert-place">@Text.ConvertPlace(_writePath.Trim(), _writable)</p>
-                    <label class="check @(_includeText ? "" : "disabled")"><input type="checkbox" role="switch" @bind="_convertText" disabled="@(!_includeText)" aria-describedby="lib-convert-text-hint" data-testid="convert-text-switch" /> @Text.ConvertTextBooks</label>
-                    <span id="lib-convert-text-hint" class="hint">@(_includeText ? Text.ConvertTextBooksHint : Text.ConvertTextBooksNeedsInclude)</span>
-                }
-            </fieldset>
-            <div class="grid-2">
-                <fieldset>
-                    <legend>@Text.Scan</legend>
-                    <label class="check"><input type="checkbox" @bind="_scanOnStartup" /> @Text.ScanOnStartup</label>
-                    <label class="check"><input type="checkbox" @bind="_forceModified" /> @Text.ScanForceModifiedTime</label>
-                    <label class="check"><input type="checkbox" @bind="_emptyTrash" /> @Text.EmptyTrashAfterScan</label>
-                    <label class="check"><input type="checkbox" @bind="_hashFiles" /> @Text.HashFiles</label>
-                    <label class="check"><input type="checkbox" @bind="_hashPages" aria-describedby="lib-hash-pages-hint" data-testid="hash-pages-switch" /> @Text.HashPages</label>
-                    <span id="lib-hash-pages-hint" class="hint">@Text.HashPagesHint</span>
-                    <label class="check"><input type="checkbox" @bind="_dimensions" /> @Text.AnalyzeDimensions</label>
-                </fieldset>
-                <fieldset>
-                    <legend>@Text.ScanFormats</legend>
+            <fieldset class="library-formats">
+                <legend>@Text.ScanFormats</legend>
+                <span class="hint">@Text.ScanFormatsHint</span>
+                <div class="check-row">
                     <label class="check"><input type="checkbox" @bind="_cbx" /> CBZ / CBR / CB7 / CBT</label>
                     <label class="check"><input type="checkbox" @bind="_pdf" /> PDF</label>
                     <label class="check"><input type="checkbox" @bind="_epub" /> EPUB</label>
-                </fieldset>
-                <fieldset>
-                    <legend>@Text.ImportOptions</legend>
-                    <label class="check"><input type="checkbox" @bind="_ciBook" /> @Text.ImportComicInfoBook</label>
-                    <label class="check"><input type="checkbox" @bind="_ciSeries" /> @Text.ImportComicInfoSeries</label>
-                    <label class="check"><input type="checkbox" @bind="_ciCollection" /> @Text.ImportComicInfoCollection</label>
-                    <label class="check"><input type="checkbox" @bind="_ciReadList" /> @Text.ImportComicInfoReadList</label>
-                    <label class="check"><input type="checkbox" @bind="_ciAppendVolume" /> @Text.ImportComicInfoSeriesAppendVolume</label>
-                    <label class="check"><input type="checkbox" @bind="_epubBook" /> @Text.ImportEpubBook</label>
-                    <label class="check"><input type="checkbox" @bind="_epubSeries" /> @Text.ImportEpubSeries</label>
-                    <label class="check"><input type="checkbox" @bind="_artwork" /> @Text.ImportLocalArtwork</label>
-                    <label class="check" title="@Text.ImportBarcodeIsbnHint"><input type="checkbox" @bind="_barcode" data-testid="import-barcode-isbn" /> @Text.ImportBarcodeIsbn</label>
-                    <label class="check" title="@Text.ImportOcrIsbnHint"><input type="checkbox" @bind="_ocr" data-testid="import-ocr-isbn" /> @Text.ImportOcrIsbn</label>
-                    <label class="check" title="@Text.LookupIsbnMetadataHint"><input type="checkbox" @bind="_isbnLookup" data-testid="lookup-isbn-metadata" /> @Text.LookupIsbnMetadata</label>
-                </fieldset>
-                <div>
-                    <div class="field"><label for="lib-excl">@Text.Exclusions</label><textarea id="lib-excl" @bind="_exclusions"></textarea><span class="hint">@Text.OnePerLine</span></div>
-                    <div class="field"><label for="lib-oneshots">@Text.OneshotsDirectory</label><input id="lib-oneshots" @bind="_oneshots" maxlength="300" placeholder="_oneshots" /></div>
                 </div>
+            </fieldset>
+            <div class="grid-2">
+                <div class="field"><label for="lib-interval">@Text.ScanInterval</label>
+                    <select id="lib-interval" @bind="_interval" aria-describedby="lib-interval-hint">
+                        @foreach (var v in new[] { "DISABLED", "HOURLY", "EVERY_6H", "EVERY_12H", "DAILY", "WEEKLY" }) { <option value="@v">@Text.Interval(v)</option> }
+                    </select>
+                    <span id="lib-interval-hint" class="hint">@Text.ScanIntervalHint</span></div>
+                <div class="field"><label for="lib-cover">@Text.SeriesCover</label>
+                    <select id="lib-cover" @bind="_cover" aria-describedby="lib-cover-hint">
+                        @foreach (var v in new[] { "FIRST", "FIRST_UNREAD_OR_FIRST", "FIRST_UNREAD_OR_LAST", "LAST" }) { <option value="@v">@Text.Cover(v)</option> }
+                    </select>
+                    <span id="lib-cover-hint" class="hint">@Text.SeriesCoverHint</span></div>
             </div>
+            <div class="field watch-switch">
+                <label class="check"><input type="checkbox" role="switch" @bind="_watch" aria-describedby="lib-watch-hint" data-testid="watch-switch" /> @Text.WatchForChanges</label>
+                <span id="lib-watch-hint" class="hint">@Text.WatchForChangesHint</span>
+            </div>
+
+            <section class="library-section" data-testid="library-section-details">
+                <h3><button type="button" aria-expanded="@Expanded(SectionDetails)" aria-controls="lib-section-details" @onclick="() => Toggle(SectionDetails)" data-testid="library-section-details-toggle">
+                    <Icon Name="chevron-right" /><span class="title">@Text.LibrarySectionDetails</span><span class="intro">@Text.LibrarySectionDetailsIntro</span></button></h3>
+                @if (IsOpen(SectionDetails))
+                {
+                    <div id="lib-section-details" class="library-section-body">
+                        <fieldset>
+                            <legend>@Text.LibraryComicInfoLegend</legend>
+                            <span class="hint">@Text.LibraryComicInfoHint</span>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_ciBook" aria-describedby="lib-ci-book-hint" /> @Text.ImportComicInfoBook</label><span id="lib-ci-book-hint" class="hint">@Text.ImportComicInfoBookHint</span></div>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_ciSeries" aria-describedby="lib-ci-series-hint" /> @Text.ImportComicInfoSeries</label><span id="lib-ci-series-hint" class="hint">@Text.ImportComicInfoSeriesHint</span></div>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_ciAppendVolume" aria-describedby="lib-ci-volume-hint" /> @Text.ImportComicInfoSeriesAppendVolume</label><span id="lib-ci-volume-hint" class="hint">@Text.ImportComicInfoSeriesAppendVolumeHint</span></div>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_ciCollection" aria-describedby="lib-ci-collection-hint" /> @Text.ImportComicInfoCollection</label><span id="lib-ci-collection-hint" class="hint">@Text.ImportComicInfoCollectionHint</span></div>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_ciReadList" aria-describedby="lib-ci-readlist-hint" /> @Text.ImportComicInfoReadList</label><span id="lib-ci-readlist-hint" class="hint">@Text.ImportComicInfoReadListHint</span></div>
+                        </fieldset>
+                        <fieldset>
+                            <legend>@Text.LibraryOtherSourcesLegend</legend>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_epubBook" aria-describedby="lib-epub-book-hint" /> @Text.ImportEpubBook</label><span id="lib-epub-book-hint" class="hint">@Text.ImportEpubBookHint</span></div>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_epubSeries" aria-describedby="lib-epub-series-hint" /> @Text.ImportEpubSeries</label><span id="lib-epub-series-hint" class="hint">@Text.ImportEpubSeriesHint</span></div>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_artwork" aria-describedby="lib-artwork-hint" /> @Text.ImportLocalArtwork</label><span id="lib-artwork-hint" class="hint">@Text.ImportLocalArtworkHint</span></div>
+                        </fieldset>
+                        <fieldset>
+                            <legend>@Text.LibraryIsbnLegend</legend>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_barcode" aria-describedby="lib-barcode-hint" data-testid="import-barcode-isbn" /> @Text.ImportBarcodeIsbn</label><span id="lib-barcode-hint" class="hint">@Text.ImportBarcodeIsbnHint</span></div>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_ocr" aria-describedby="lib-ocr-hint" data-testid="import-ocr-isbn" /> @Text.ImportOcrIsbn</label><span id="lib-ocr-hint" class="hint">@Text.ImportOcrIsbnHint</span></div>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_isbnLookup" aria-describedby="lib-lookup-hint" data-testid="lookup-isbn-metadata" /> @Text.LookupIsbnMetadata</label><span id="lib-lookup-hint" class="hint">@Text.LookupIsbnMetadataHint</span></div>
+                        </fieldset>
+                        <fieldset class="naming-languages" aria-describedby="lib-languages-hint" data-testid="naming-languages">
+                            <legend>@Text.NamingLanguages</legend>
+                            <span id="lib-languages-hint" class="hint">@(_languages.Count == 0 ? Text.NamingLanguagesFitsMost : Text.NamingLanguagesHint)</span>
+                            <div class="check-row">
+                                @foreach (var code in Text.NamingLanguageCodes)
+                                {
+                                    <label class="check"><input type="checkbox" checked="@_languages.Contains(code)" @onchange="e => ToggleLanguage(code, e.Value is true)" data-testid="@("naming-language-" + code)" /> @Text.NamingLanguage(code)</label>
+                                }
+                            </div>
+                        </fieldset>
+                    </div>
+                }
+            </section>
+
+            <section class="library-section" data-testid="library-section-files">
+                <h3><button type="button" aria-expanded="@Expanded(SectionFiles)" aria-controls="lib-section-files" @onclick="() => Toggle(SectionFiles)" data-testid="library-section-files-toggle">
+                    <Icon Name="chevron-right" /><span class="title">@Text.LibrarySectionFiles</span><span class="intro">@Text.LibrarySectionFilesIntro</span></button></h3>
+                @if (IsOpen(SectionFiles))
+                {
+                    <div id="lib-section-files" class="library-section-body">
+                        <div class="field writable-switch">
+                            <label class="check"><input type="checkbox" role="switch" @bind="_writable" @bind:after="FollowPlace" aria-describedby="lib-writable-hint" data-testid="writable-switch" /> @Text.Writable</label>
+                            <span id="lib-writable-hint" class="hint">@Text.WritableHint</span>
+                        </div>
+                        <div class="field write-details-switch">
+                            @* docs/comicinfo.md, "Writing details into the files": off by default, it changes the comic files *@
+                            <label class="check"><input type="checkbox" role="switch" @bind="_writeDetails" aria-describedby="lib-write-details-hint" data-testid="write-details-switch" /> @Text.WriteDetailsToFiles</label>
+                            <span id="lib-write-details-hint" class="hint @(_writeDetails ? "warn" : "")" role="@(_writeDetails ? "status" : null)">@(_writeDetails && !HasPlace ? Text.WriteDetailsToFilesNeedsPlace : Text.WriteDetailsToFilesHint)</span>
+                        </div>
+                        <div class="field write-path">
+                            <label for="lib-write-path">@Text.WritePath</label>
+                            <div class="path-input"><input id="lib-write-path" @bind="_writePath" @bind:event="oninput" @bind:after="FollowPlace" maxlength="1000" placeholder="@Text.WritePathPlaceholder" aria-describedby="lib-write-path-hint" data-testid="write-path" />
+                                <button type="button" class="btn small" title="@Text.BrowseFoldersLabel" aria-expanded="@(_browse == BrowseWritePath ? "true" : "false")" @onclick="() => ToggleBrowse(BrowseWritePath)" data-testid="browse-write-path"><Icon Name="folder" /> @Text.BrowseFolders</button></div>
+                            @if (_browse == BrowseWritePath)
+                            {
+                                <FolderPicker What="@Text.WritePath.ToLowerInvariant()" Start="@(string.IsNullOrWhiteSpace(_writePath) ? _root : _writePath)" TestId="folder-picker-write-path" OnPicked="path => Pick(BrowseWritePath, path)" OnClose="() => _browse = null" />
+                            }
+                            <span id="lib-write-path-hint" class="hint">@Text.WritePathHint</span>
+                        </div>
+                        <fieldset class="convert-options">
+                            <legend>@Text.ConvertLegend</legend>
+                            <div class="option"><label class="check"><input type="checkbox" role="switch" @bind="_includeText" aria-describedby="lib-include-text-hint" data-testid="include-text-switch" /> @Text.IncludeTextBooks</label>
+                                <span id="lib-include-text-hint" class="hint">@Text.IncludeTextBooksHint</span></div>
+                            <div class="option"><label class="check"><input type="checkbox" role="switch" @bind="_convert" @bind:after="() => _convertTouched = true" aria-describedby="lib-convert-hint" data-testid="convert-switch" /> @Text.ConvertToCbz</label>
+                                <span id="lib-convert-hint" class="hint">@Text.ConvertToCbzHint</span></div>
+                            @if (_convert)
+                            {
+                                <p class="hint @(HasPlace ? "" : "warn")" role="status" data-testid="convert-place">@Text.ConvertPlace(_writePath.Trim(), _writable)</p>
+                                <div class="option"><label class="check @(_includeText ? "" : "disabled")"><input type="checkbox" role="switch" @bind="_convertText" disabled="@(!_includeText)" aria-describedby="lib-convert-text-hint" data-testid="convert-text-switch" /> @Text.ConvertTextBooks</label>
+                                    <span id="lib-convert-text-hint" class="hint">@(_includeText ? Text.ConvertTextBooksHint : Text.ConvertTextBooksNeedsInclude)</span></div>
+                            }
+                            <div class="option"><label class="check"><input type="checkbox" role="switch" @bind="_convertSolid" aria-describedby="lib-convert-solid-hint" data-testid="convert-solid-switch" /> @Text.ConvertSolidArchives</label>
+                                <span id="lib-convert-solid-hint" class="hint">@Text.ConvertSolidArchivesHint</span></div>
+                        </fieldset>
+                    </div>
+                }
+            </section>
+
+            <section class="library-section" data-testid="library-section-scanning">
+                <h3><button type="button" aria-expanded="@Expanded(SectionScanning)" aria-controls="lib-section-scanning" @onclick="() => Toggle(SectionScanning)" data-testid="library-section-scanning-toggle">
+                    <Icon Name="chevron-right" /><span class="title">@Text.LibrarySectionScanning</span><span class="intro">@Text.LibrarySectionScanningIntro</span></button></h3>
+                @if (IsOpen(SectionScanning))
+                {
+                    <div id="lib-section-scanning" class="library-section-body">
+                        @if (_watch)
+                        {
+                            <div class="field settle-field"><label for="lib-settle">@Text.WatchSettleSeconds</label>
+                                <input id="lib-settle" type="number" min="2" max="3600" step="1" @bind="_settle" aria-describedby="lib-settle-hint" data-testid="watch-settle" />
+                                <span id="lib-settle-hint" class="hint">@Text.WatchSettleSecondsHint</span></div>
+                        }
+                        <div class="option"><label class="check"><input type="checkbox" @bind="_scanOnStartup" aria-describedby="lib-startup-hint" /> @Text.ScanOnStartup</label><span id="lib-startup-hint" class="hint">@Text.ScanOnStartupHint</span></div>
+                        <div class="option"><label class="check"><input type="checkbox" @bind="_emptyTrash" aria-describedby="lib-trash-hint" /> @Text.EmptyTrashAfterScan</label><span id="lib-trash-hint" class="hint">@Text.EmptyTrashAfterScanHint</span></div>
+                        <div class="option"><label class="check"><input type="checkbox" @bind="_hashFiles" aria-describedby="lib-hash-files-hint" /> @Text.HashFiles</label><span id="lib-hash-files-hint" class="hint">@Text.HashFilesHint</span></div>
+                        <div class="option"><label class="check"><input type="checkbox" @bind="_hashPages" aria-describedby="lib-hash-pages-hint" data-testid="hash-pages-switch" /> @Text.HashPages</label><span id="lib-hash-pages-hint" class="hint">@Text.HashPagesHint</span></div>
+                        <div class="option"><label class="check"><input type="checkbox" @bind="_dimensions" aria-describedby="lib-dimensions-hint" /> @Text.AnalyzeDimensions</label><span id="lib-dimensions-hint" class="hint">@Text.AnalyzeDimensionsHint</span></div>
+                        <div class="option"><label class="check"><input type="checkbox" @bind="_forceModified" aria-describedby="lib-force-modified-hint" /> @Text.ScanForceModifiedTime</label><span id="lib-force-modified-hint" class="hint">@Text.ScanForceModifiedTimeHint</span></div>
+                        <div class="grid-2">
+                            <div class="field"><label for="lib-excl">@Text.Exclusions</label><textarea id="lib-excl" @bind="_exclusions" aria-describedby="lib-excl-hint"></textarea><span id="lib-excl-hint" class="hint">@Text.ExclusionsHint</span></div>
+                            <div class="field"><label for="lib-oneshots">@Text.OneshotsDirectory</label><input id="lib-oneshots" @bind="_oneshots" maxlength="300" placeholder="_oneshots" aria-describedby="lib-oneshots-hint" /><span id="lib-oneshots-hint" class="hint">@Text.OneshotsDirectoryHint</span></div>
+                        </div>
+                    </div>
+                }
+            </section>
+
+            <section class="library-section" data-testid="library-section-speed">
+                <h3><button type="button" aria-expanded="@Expanded(SectionSpeed)" aria-controls="lib-section-speed" @onclick="() => Toggle(SectionSpeed)" data-testid="library-section-speed-toggle">
+                    <Icon Name="chevron-right" /><span class="title">@Text.LibrarySectionSpeed <span class="chip">@Text.LibrarySectionAdvanced</span></span><span class="intro">@Text.LibrarySectionSpeedIntro</span></button></h3>
+                @if (IsOpen(SectionSpeed))
+                {
+                    <div id="lib-section-speed" class="library-section-body">
+                        <div class="field"><label for="lib-priority">@Text.BackgroundPriority</label>
+                            <select id="lib-priority" @bind="_priority" aria-describedby="lib-priority-hint" data-testid="background-priority">
+                                @foreach (var v in new[] { 1, 0, -1 }) { <option value="@v">@Text.BackgroundPriorityName(v)</option> }
+                            </select>
+                            <span id="lib-priority-hint" class="hint">@Text.BackgroundPriorityHint</span></div>
+                        <div class="grid-3">
+                            <div class="field"><label for="lib-disk-reads">@Text.ScanDiskReads</label>
+                                <input id="lib-disk-reads" type="number" min="0" max="16" step="1" @bind="_diskReads" aria-describedby="lib-disk-reads-hint" data-testid="scan-disk-reads" />
+                                <span id="lib-disk-reads-hint" class="hint">@Text.ScanDiskReadsHint</span></div>
+                            <div class="field"><label for="lib-scan-workers">@Text.ScanWorkersLabel</label>
+                                <input id="lib-scan-workers" type="number" min="0" max="16" step="1" @bind="_scanWorkers" aria-describedby="lib-scan-workers-hint" data-testid="scan-workers" />
+                                <span id="lib-scan-workers-hint" class="hint">@Text.ScanWorkersHint</span></div>
+                            <div class="field"><label for="lib-read-kb">@Text.ScanReadKilobytesLabel</label>
+                                <input id="lib-read-kb" type="number" min="0" max="16384" step="64" @bind="_readKb" aria-describedby="lib-read-kb-hint" data-testid="scan-read-kb" />
+                                <span id="lib-read-kb-hint" class="hint">@Text.ScanReadKilobytesHint</span></div>
+                        </div>
+                        <fieldset class="scan-test-fields" data-testid="library-scan-test">
+                            <legend>@Text.ScanTest</legend>
+                            @if (Library is null)
+                            {
+                                <p class="hint">@Text.NewLibraryScanTestIntro</p>
+                                <ScanTestPanel IdPrefix="lib-scan-test" NewLibrary="true" Test="_test" Busy="_testBusy" @bind-SampleSize="_sampleSize"
+                                               StartBlocked="@(string.IsNullOrWhiteSpace(_root) ? Text.NewLibraryScanTestNeedsRoot : null)" OnStart="StartTestAsync" OnCancel="CancelTestAsync"
+                                               ApplyLabel="@Text.NewLibraryScanTestApply" Applied="_testApplied" AppliedText="@Text.NewLibraryScanTestApplied" OnApply="ApplyTest" />
+                            }
+                            else
+                            {
+                                <p class="hint">@Text.ScanSpeedIntro</p>
+                                <div class="btn-row"><a class="btn small" href="@($"admin/libraries/{Uri.EscapeDataString(Library.Id)}/scan-speed")" data-testid="library-scan-speed-link">@Text.ScanSpeed</a></div>
+                            }
+                        </fieldset>
+                    </div>
+                }
+            </section>
         </form>
     </ChildContent>
     <Footer>
@@ -202,6 +255,32 @@
         _browse = null;
     }
     private bool _busy;
+
+    // the collapsible sections: closed until opened, or opened by a check that failed in them
+    private const string SectionDetails = "details", SectionFiles = "files", SectionScanning = "scanning", SectionSpeed = "speed";
+    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+
+    private bool IsOpen(string section) => _open.Contains(section);
+
+    private string Expanded(string section) => IsOpen(section) ? "true" : "false";
+
+    private void Toggle(string section)
+    {
+        if (!_open.Remove(section))
+        {
+            _open.Add(section);
+        }
+    }
+
+    /// <summary>Shows a failed check and opens the section with its field</summary>
+    private void Fail(string message, string? section = null)
+    {
+        _error = message;
+        if (section is not null)
+        {
+            _open.Add(section);
+        }
+    }
 
     /// <summary>The new library as the form has it now</summary>
     private LibraryCreationDto CreationBody() => new()
@@ -391,27 +470,27 @@
         }
         if (_diskReads is < 0 or > 16)
         {
-            _error = Text.ScanDiskReadsRange;
+            Fail(Text.ScanDiskReadsRange, SectionSpeed);
             return;
         }
         if (_scanWorkers is < 0 or > 16)
         {
-            _error = Text.ScanWorkersRange;
+            Fail(Text.ScanWorkersRange, SectionSpeed);
             return;
         }
         if (_readKb != 0 && _readKb is < 64 or > 16384)
         {
-            _error = Text.ScanReadKilobytesRange;
+            Fail(Text.ScanReadKilobytesRange, SectionSpeed);
             return;
         }
         if (_watch && _settle is < 2 or > 3600)
         {
-            _error = Text.WatchSettleSecondsRange;
+            Fail(Text.WatchSettleSecondsRange, SectionScanning);
             return;
         }
         if (_convert && !HasPlace)
         {
-            _error = Text.ConvertNeedsTarget;
+            Fail(Text.ConvertNeedsTarget, SectionFiles);
             return;
         }
         var writePath = string.IsNullOrWhiteSpace(_writePath) ? null : _writePath.Trim();

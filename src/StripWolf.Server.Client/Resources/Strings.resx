@@ -189,7 +189,6 @@
   <data name="Locked" xml:space="preserve"><value>Locked (keep on rescan)</value></data>
   <data name="LockField" xml:space="preserve"><value>Lock</value></data>
   <data name="Saved" xml:space="preserve"><value>Saved.</value></data>
-  <data name="OnePerLine" xml:space="preserve"><value>One per line</value></data>
   <data name="LinksHint" xml:space="preserve"><value>One per line: label | https://…</value></data>
   <data name="AlternateTitlesHint" xml:space="preserve"><value>One per line: label | title</value></data>
   <data name="AuthorsHint" xml:space="preserve"><value>One per line: name | role (writer, penciller, inker, colorist, letterer, cover, editor, translator)</value></data>
@@ -433,7 +432,6 @@
   <data name="ScanInterval" xml:space="preserve"><value>Scan interval</value></data>
   <data name="ScanOnStartup" xml:space="preserve"><value>Scan on startup</value></data>
   <data name="ScanFormats" xml:space="preserve"><value>Formats</value></data>
-  <data name="ImportOptions" xml:space="preserve"><value>Metadata import</value></data>
   <data name="ImportComicInfoBook" xml:space="preserve"><value>ComicInfo: book metadata</value></data>
   <data name="ImportComicInfoSeries" xml:space="preserve"><value>ComicInfo: series metadata</value></data>
   <data name="ImportComicInfoCollection" xml:space="preserve"><value>ComicInfo: collections (SeriesGroup)</value></data>
@@ -2000,6 +1998,38 @@
   <data name="BackgroundWorkConverting" xml:space="preserve"><value>converting 1</value></data>
   <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} waiting</value></data>
   <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>converting 1, {0} waiting</value></data>
+  <data name="LibraryEditorIntro" xml:space="preserve"><value>A name and a folder are all a library needs. The other options have defaults that suit most collections; open a section below to change them.</value></data>
+  <data name="ScanFormatsHint" xml:space="preserve"><value>Which kinds of files become books. Other files in the folder are left alone.</value></data>
+  <data name="ScanIntervalHint" xml:space="preserve"><value>How often the whole folder is checked for new, changed and removed books. With "Watch for changes" on, a daily scan is a good safety net.</value></data>
+  <data name="SeriesCoverHint" xml:space="preserve"><value>Which book's cover stands for the series in lists, unless you pick a cover for the series yourself.</value></data>
+  <data name="LibrarySectionDetails" xml:space="preserve"><value>Book details</value></data>
+  <data name="LibrarySectionDetailsIntro" xml:space="preserve"><value>Where titles, numbers, authors and ISBNs come from: the files themselves, barcodes, text recognition and library catalogues.</value></data>
+  <data name="LibraryComicInfoLegend" xml:space="preserve"><value>ComicInfo.xml</value></data>
+  <data name="LibraryComicInfoHint" xml:space="preserve"><value>A file inside many CBZ and CBR comics that holds their details. Books without one are named from their file and folder names.</value></data>
+  <data name="ImportComicInfoBookHint" xml:space="preserve"><value>Title, number, summary, release date, authors, characters and tags of each book.</value></data>
+  <data name="ImportComicInfoSeriesHint" xml:space="preserve"><value>Series title, publisher, language, age rating and genres.</value></data>
+  <data name="ImportComicInfoSeriesAppendVolumeHint" xml:space="preserve"><value>Adds the Volume field to the series title, such as "Batman (2016)", so series of the same name stay apart.</value></data>
+  <data name="ImportComicInfoCollectionHint" xml:space="preserve"><value>Series with the same SeriesGroup are put together in a collection.</value></data>
+  <data name="ImportComicInfoReadListHint" xml:space="preserve"><value>Books with the same StoryArc or AlternateSeries are put together in a read list. Off for new libraries, because many files fill these fields and every value makes a list.</value></data>
+  <data name="LibraryOtherSourcesLegend" xml:space="preserve"><value>EPUBs and cover images</value></data>
+  <data name="ImportEpubBookHint" xml:space="preserve"><value>Title, authors, summary and date from the details stored in each EPUB.</value></data>
+  <data name="ImportEpubSeriesHint" xml:space="preserve"><value>Series name and number from the EPUB's details (as Calibre writes them).</value></data>
+  <data name="ImportLocalArtworkHint" xml:space="preserve"><value>Images next to the books become covers: cover.jpg in a series folder for the series, an image named like a book for that book.</value></data>
+  <data name="LibraryIsbnLegend" xml:space="preserve"><value>ISBNs and catalogues</value></data>
+  <data name="LibrarySectionFiles" xml:space="preserve"><value>Write folder and conversions</value></data>
+  <data name="LibrarySectionFilesIntro" xml:space="preserve"><value>Whether StripWolf may write files, where uploads and converted CBZ files go, and which books it converts.</value></data>
+  <data name="LibrarySectionScanning" xml:space="preserve"><value>Scanning</value></data>
+  <data name="LibrarySectionScanningIntro" xml:space="preserve"><value>When scans run, what they work out besides finding books, and which folders they skip.</value></data>
+  <data name="ScanOnStartupHint" xml:space="preserve"><value>Scans this library each time the server starts, even when the server's own start scan is switched off.</value></data>
+  <data name="EmptyTrashAfterScanHint" xml:space="preserve"><value>Books whose files are gone are removed at the end of each full scan, with their read progress. Off: they wait in the trash, so a disk that was briefly unavailable loses nothing.</value></data>
+  <data name="HashFilesHint" xml:space="preserve"><value>Computes a checksum of each file in the background. Needed to find duplicates and to recognize a book that comes back after it was deleted.</value></data>
+  <data name="AnalyzeDimensionsHint" xml:space="preserve"><value>Stores the width and height of every page, so readers know double pages and page sizes before the pages load.</value></data>
+  <data name="ScanForceModifiedTimeHint" xml:space="preserve"><value>Dates each series by the newest of its folder and its books, as Komga does. New and changed books are found either way.</value></data>
+  <data name="ExclusionsHint" xml:space="preserve"><value>Folders with these names are skipped, one name per line, such as @eaDir or #recycle on a Synology.</value></data>
+  <data name="OneshotsDirectoryHint" xml:space="preserve"><value>Every book in a folder with this name is a series of its own (a one-shot), instead of all of them forming one series.</value></data>
+  <data name="LibrarySectionSpeed" xml:space="preserve"><value>Speed and server load</value></data>
+  <data name="LibrarySectionAdvanced" xml:space="preserve"><value>Advanced</value></data>
+  <data name="LibrarySectionSpeedIntro" xml:space="preserve"><value>Which library's background work goes first and how a scan reads the disks. Leave these alone unless scans are slow; a test run finds the best values.</value></data>
   <data name="Maintenance_FILE_DETAILS" xml:space="preserve"><value>Writing details into files: {0} of {1} books left</value></data>
   <data name="WriteDetailsToFile" xml:space="preserve"><value>Write details to file</value></data>
   <data name="WriteDetailsToFileHint" xml:space="preserve"><value>The file lacks details the server knows. Writes them into its ComicInfo.xml: {0}</value></data>

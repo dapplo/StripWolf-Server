@@ -256,7 +256,6 @@ public static class Text
     public static string Locked => L("Locked");
     public static string LockField => L("LockField");
     public static string Saved => L("Saved");
-    public static string OnePerLine => L("OnePerLine");
     public static string PillPlaceholder => L("PillPlaceholder");
     public static string PillRemove(string value) => F("PillRemove_1", value);
     public static string PillCreate(string value) => F("PillCreate_1", value);
@@ -571,7 +570,6 @@ public static class Text
     public static string ScanInterval => L("ScanInterval");
     public static string ScanOnStartup => L("ScanOnStartup");
     public static string ScanFormats => L("ScanFormats");
-    public static string ImportOptions => L("ImportOptions");
     public static string ImportComicInfoBook => L("ImportComicInfoBook");
     public static string ImportComicInfoSeries => L("ImportComicInfoSeries");
     public static string ImportComicInfoCollection => L("ImportComicInfoCollection");
@@ -2474,4 +2472,38 @@ public static class Text
             "COMICINFO" => L("LooseBookSource_COMICINFO"),
             _ => source,
         })));
+
+    // the library editor's sections and option hints
+    public static string LibraryEditorIntro => L("LibraryEditorIntro");
+    public static string ScanFormatsHint => L("ScanFormatsHint");
+    public static string ScanIntervalHint => L("ScanIntervalHint");
+    public static string SeriesCoverHint => L("SeriesCoverHint");
+    public static string LibrarySectionDetails => L("LibrarySectionDetails");
+    public static string LibrarySectionDetailsIntro => L("LibrarySectionDetailsIntro");
+    public static string LibraryComicInfoLegend => L("LibraryComicInfoLegend");
+    public static string LibraryComicInfoHint => L("LibraryComicInfoHint");
+    public static string ImportComicInfoBookHint => L("ImportComicInfoBookHint");
+    public static string ImportComicInfoSeriesHint => L("ImportComicInfoSeriesHint");
+    public static string ImportComicInfoSeriesAppendVolumeHint => L("ImportComicInfoSeriesAppendVolumeHint");
+    public static string ImportComicInfoCollectionHint => L("ImportComicInfoCollectionHint");
+    public static string ImportComicInfoReadListHint => L("ImportComicInfoReadListHint");
+    public static string LibraryOtherSourcesLegend => L("LibraryOtherSourcesLegend");
+    public static string ImportEpubBookHint => L("ImportEpubBookHint");
+    public static string ImportEpubSeriesHint => L("ImportEpubSeriesHint");
+    public static string ImportLocalArtworkHint => L("ImportLocalArtworkHint");
+    public static string LibraryIsbnLegend => L("LibraryIsbnLegend");
+    public static string LibrarySectionFiles => L("LibrarySectionFiles");
+    public static string LibrarySectionFilesIntro => L("LibrarySectionFilesIntro");
+    public static string LibrarySectionScanning => L("LibrarySectionScanning");
+    public static string LibrarySectionScanningIntro => L("LibrarySectionScanningIntro");
+    public static string ScanOnStartupHint => L("ScanOnStartupHint");
+    public static string EmptyTrashAfterScanHint => L("EmptyTrashAfterScanHint");
+    public static string HashFilesHint => L("HashFilesHint");
+    public static string AnalyzeDimensionsHint => L("AnalyzeDimensionsHint");
+    public static string ScanForceModifiedTimeHint => L("ScanForceModifiedTimeHint");
+    public static string ExclusionsHint => L("ExclusionsHint");
+    public static string OneshotsDirectoryHint => L("OneshotsDirectoryHint");
+    public static string LibrarySectionSpeed => L("LibrarySectionSpeed");
+    public static string LibrarySectionAdvanced => L("LibrarySectionAdvanced");
+    public static string LibrarySectionSpeedIntro => L("LibrarySectionSpeedIntro");
 }

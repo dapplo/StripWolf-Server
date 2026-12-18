@@ -181,6 +181,17 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
 
+## The library editor
+
+The library editor (`Components/LibraryEditor.razor`, new and edit) shows only the basics at first: name, root folder,
+formats, scan interval, series cover and "Watch for changes". Everything else sits in four sections that open on a click
+(a button with `aria-expanded` over a body that is rendered only while open): "Book details" (ComicInfo, EPUB, local
+artwork, barcode/OCR ISBNs, catalogue lookups, naming languages), "Write folder and conversions" (writable root, writing book details into the files, write
+folder, conversions), "Scanning" (settle time, start scan, trash, hashing, page sizes, excluded folders, one-shots) and
+"Speed and server load", marked "Advanced" (background priority, disk reads, workers, read size, the scan test). Every
+option has its explanation under it. A failed check opens the section of its field. The values live in the component, so
+closing a section keeps them. The e2e steps open a section with `openLibrarySection(dialog, name)`.
+
 ## ComicInfo in the client
 
 - The reader uses each page's `type`, `doublePage` and `bookmark` (`GET /api/stripwolf/v1/books/{id}/pages`, see `docs/comicinfo.md`):
