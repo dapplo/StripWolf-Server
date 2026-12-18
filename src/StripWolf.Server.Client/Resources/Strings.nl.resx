@@ -1429,6 +1429,7 @@
   <data name="ImportDiscarded" xml:space="preserve"><value>Opzijgezet in de map .rejected van de importmap.</value></data>
   <data name="ImportUndone" xml:space="preserve"><value>Plaatsing ongedaan gemaakt; het bestand staat weer in de importmap.</value></data>
   <data name="ImportSeriesSearch" xml:space="preserve"><value>Bestaande serie</value></data>
+  <data name="ImportSeriesOneshot" xml:space="preserve"><value>one-shot</value></data>
   <data name="ImportSeriesSearchPlaceholder" xml:space="preserve"><value>Typ om de series van de bibliotheek te doorzoeken</value></data>
   <data name="ImportOrNewSeries" xml:space="preserve"><value>of een nieuwe serie</value></data>
   <data name="ImportNumber" xml:space="preserve"><value>Nummer</value></data>

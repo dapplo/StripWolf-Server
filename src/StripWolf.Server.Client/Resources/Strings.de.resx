@@ -1429,6 +1429,7 @@
   <data name="ImportDiscarded" xml:space="preserve"><value>Im Ordner .rejected des Importordners beiseitegelegt.</value></data>
   <data name="ImportUndone" xml:space="preserve"><value>Ablage rückgängig gemacht; die Datei ist wieder im Importordner.</value></data>
   <data name="ImportSeriesSearch" xml:space="preserve"><value>Vorhandene Serie</value></data>
+  <data name="ImportSeriesOneshot" xml:space="preserve"><value>Einzelband</value></data>
   <data name="ImportSeriesSearchPlaceholder" xml:space="preserve"><value>Tippen, um die Serien der Bibliothek zu durchsuchen</value></data>
   <data name="ImportOrNewSeries" xml:space="preserve"><value>oder eine neue Serie</value></data>
   <data name="ImportNumber" xml:space="preserve"><value>Nummer</value></data>

@@ -98,6 +98,13 @@ comparison existed (with no `quality`) are identified once more by themselves.
 - **Where**: an existing series' folder at its relative path in the write folder (so it joins the series, also when the series lies
   in a sub-folder of the root, see `docs/architecture.md`, "Read-only libraries, write folders and writable roots"); a new series
   gets a folder named after it at the top of the write folder.
+- **A one-shot as the series**: the series search of the decision form also finds one-shots (loose books in the library's root or
+  one-shots folder, marked "one-shot"), for example a first album that lies in the root and that an admin gave the series' title.
+  A one-shot has no folder to join, so the file goes where a new series of the one-shot's title goes (or into the series of that
+  name, when the library has one), and the one-shot's book then joins that series as a loose book (`docs/loose-books.md`: its file is
+  not moved, its book keeps its id). The library then has one series instead of the one-shot beside a new series of the same name.
+  A series exists once: whenever a file starts a new series (an admin's new name, an accepted proposal or a sure placement), the
+  one-shots whose title is that series' name (compared as series names are) join it the same way.
 - **Name**: the series' naming, `Series 05 - Title.cbz` (`Series 05` without a title; numbers below 10 with a leading zero; the
   series' title as the library shows it), the extension from the detected format. Without number and title the name stays.
 - **ComicInfo.xml**: a CBZ (also a converted one) is placed with the series, number, title and ISBN of the plan and its page count
@@ -115,14 +122,16 @@ comparison existed (with no `quality`) are identified once more by themselves.
 - The converted CBZ in `DataPath/imports` is deleted once the file is placed, set aside, changed or gone (and hourly, for any an
   item no longer waits for); one that is missing when an admin places the file is made again.
 - **Journal**: every file operation is recorded in `import_operation` (`COPY` original to book file, `MOVE` original to
-  `.imported`, `DELETE`), with the file hash; `GET admin/imports/{id}/operations` lists them.
+  `.imported`, `DELETE`, `JOIN` a picked one-shot's book file to the series folder), with the file hash;
+  `GET admin/imports/{id}/operations` lists them.
 
 ## Undo, set aside, delete, delete originals
 
 - **Undo** (`PLACED` only): refused when the placed file was changed since (its hash differs). The original goes back from
   `.imported` to where it was in the import folder (when it was deleted already, the placed file is copied back instead: a
   converted CBZ under the original's name with `.cbz`), the book
-  and its file are deleted (with a stored CBZ and an emptied series folder), and the file waits as `HELD`.
+  and its file are deleted (with a stored CBZ and an emptied series folder), and the file waits as `HELD`. A one-shot the
+  placement joined is taken out of the series again when the series has no folder left (it was the placed file's alone).
 - **Set aside** (`discard`): the file moves to the import folder's `.rejected` folder (`DISCARDED`) and is never looked at again.
   The server never deletes it.
 - **Delete** (`delete`, asks first): an admin deletes a waiting, failed, duplicate or set-aside file for good, typically a

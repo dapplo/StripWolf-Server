@@ -2213,6 +2213,7 @@ public static class Text
     public static string ImportDiscarded => L("ImportDiscarded");
     public static string ImportUndone => L("ImportUndone");
     public static string ImportSeriesSearch => L("ImportSeriesSearch");
+    public static string ImportSeriesOneshot => L("ImportSeriesOneshot");
     public static string ImportSeriesSearchPlaceholder => L("ImportSeriesSearchPlaceholder");
     public static string ImportOrNewSeries => L("ImportOrNewSeries");
     public static string ImportNumber => L("ImportNumber");
