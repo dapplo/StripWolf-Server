@@ -155,7 +155,37 @@ public class OcrServerTests
         Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
         await database.WriteAsync(session => session.Command("UPDATE book_barcode SET reader_version = reader_version + 1").ExecuteNonQuery(), Ct);
         Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+        Assert.Equal((0, 1), Counts(await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct)));
+
+        // a book with a UPC from its barcode is a US issue without an ISBN: skipped, and not counted at all
+        await database.WriteAsync(session => session.Command(
+            $"INSERT INTO book_gtin (book_id, source, gtin) VALUES ('{bookId}', 'BARCODE', '0759606042029+00111')").ExecuteNonQuery(), Ct);
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+        Assert.Empty(await ocr.CountPendingAsync(ImprintPages.Version, ComicBarcodes.Version, Ct));
+        Assert.Equal((0, 0), Counts(await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct)));
+        // a European periodical's code with an add-on is no UPC: the book is still read
+        await database.WriteAsync(session => session.Command("UPDATE book_gtin SET gtin = '9771234567003+00111'").ExecuteNonQuery(), Ct);
+        Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+
+        // a UPC the OCR read itself counts as found: a newer reader does not read the book again, it stays searched
+        await database.WriteAsync(session =>
+        {
+            session.Command("UPDATE book_gtin SET source = 'OCR', gtin = '0759606042029+00111'").ExecuteNonQuery();
+            return session.Command($"""
+                INSERT INTO book_ocr (book_id, file_size, file_last_modified, reader_version, result, pages, seconds, scanned_date, code, code_page)
+                SELECT id, file_size, file_last_modified, {ImprintPages.Version - 1}, 'NO_TEXT_PAGE', 1, 1, '2026-12-18T00:00:00Z', '0759606042029 00111', 1
+                FROM book WHERE id = '{bookId}'
+                """).ExecuteNonQuery();
+        }, Ct);
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+        Assert.Equal((1, 0), Counts(await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct)));
+        // but its file changed: read again (the UPC may be gone)
+        await database.WriteAsync(session => session.Command("UPDATE book_ocr SET file_size = file_size + 1").ExecuteNonQuery(), Ct);
+        Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+        Assert.Equal((0, 1), Counts(await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct)));
     }
+
+    private static (int Done, int Pending) Counts(IsbnSearchCounts counts) => (counts.Done, counts.Pending);
 
     /// <summary>
     /// A text recognition that "reads" the numbers of a UPC box on the dark blue front cover of <see cref="WriteComic"/> (mean grey
