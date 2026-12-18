@@ -4,7 +4,7 @@ namespace StripWolf.Server.Application.Scanning;
 /// <summary>
 /// Which background tasks survive a restart, and how they are stored (<see cref="IPendingTaskRepository"/>). Saved are the tasks
 /// that nothing else would queue again: scans (a scan of watched changes becomes a scan of the library, the changed paths are kept
-/// in memory only), analyses, metadata refreshes and emptying the trash. Not saved are the tasks the server rebuilds from the
+/// in memory only), analyses, metadata refreshes, emptying the trash and a person's writing of a series' details into its files. Not saved are the tasks the server rebuilds from the
 /// database at every start: pending analysis, hashing, conversions, barcodes, ISBN lookups, maintenance.
 /// </summary>
 public static class PendingTasks
@@ -18,6 +18,8 @@ public static class PendingTasks
         AnalyzeSeriesTask analyze => new PendingTask("ANALYZE", analyze.LibraryId, analyze.SeriesId, analyze.BookId),
         RefreshSeriesMetadataTask refresh => new PendingTask("METADATA", refresh.LibraryId, refresh.SeriesId, refresh.BookId),
         EmptyTrashTask trash => new PendingTask("TRASH", trash.LibraryId),
+        // a person's series write (the library option's run is queued again at every start)
+        WriteDetailsTask { SeriesId: { } seriesId } write => new PendingTask("WRITE_DETAILS", write.LibraryId, seriesId),
         _ => null,
     };
 
@@ -30,6 +32,7 @@ public static class PendingTasks
         "METADATA" when task.SeriesId is not null => new RefreshSeriesMetadataTask(task.LibraryId, task.SeriesId, task.BookId),
         "METADATA" => new RefreshMetadataTask(task.LibraryId),
         "TRASH" => new EmptyTrashTask(task.LibraryId),
+        "WRITE_DETAILS" when task.SeriesId is not null => new WriteDetailsTask(task.LibraryId, task.SeriesId),
         _ => null,
     };
 

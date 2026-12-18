@@ -4,7 +4,7 @@ namespace StripWolf.Server.Application.Persistence;
 public interface IReadListRepository
 {
     /// <summary>Visible read lists sorted by name, optionally only those with books of <paramref name="libraryIds"/> or whose name contains <paramref name="search"/></summary>
-    Task<ResultPage<ReadList>> ListAsync(LibraryAccess access, PageRequest page, string? search = null, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default);
+    Task<ResultPage<ReadList>> ListAsync(LibraryAccess access, PageRequest page, string? search = null, IReadOnlyCollection<string>? libraryIds = null, Shelf? shelf = null, CancellationToken cancellationToken = default);
 
     /// <summary>One read list, null when unknown or not visible</summary>
     Task<ReadList?> GetAsync(string readListId, LibraryAccess access, CancellationToken cancellationToken = default);

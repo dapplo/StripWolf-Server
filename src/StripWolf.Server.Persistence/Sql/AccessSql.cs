@@ -16,6 +16,8 @@ internal static class AccessSql
         {
             parts.Add(ids.Count == 0 ? "0" : $"{library} IN (SELECT value FROM json_each({p.Add(Db.JsonArray(ids))}))");
         }
+        // StripWolf: the shelves the caller narrowed the request to, each one must hold the series
+        parts.AddRange(access.WithinShelves.Select(shelf => ShelfPredicate(shelf, p, library, seriesId)));
         var r = access.Restrictions;
         if (r.Shelves.Count > 0)
         {

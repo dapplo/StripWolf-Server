@@ -151,7 +151,7 @@ public sealed class FullTextAndInjectionTests
         Assert.Empty(books.Content);
         Assert.Null(await db.Series.GetAsync(payload, payload, LibraryAccess.All, Ct));
         Assert.Empty(await db.Referential.AuthorsAsync(payload, payload, new ReferentialScope(payload, payload, payload, payload), LibraryAccess.All, Ct));
-        Assert.Empty((await db.Collections.ListAsync(LibraryAccess.All, PageRequest.Of(0, 20), payload, [payload], Ct)).Content);
+        Assert.Empty((await db.Collections.ListAsync(LibraryAccess.All, PageRequest.Of(0, 20), payload, [payload], cancellationToken: Ct)).Content);
         Assert.Null(await db.Users.FindByEmailAsync(payload, Ct));
 
         // everything is still there

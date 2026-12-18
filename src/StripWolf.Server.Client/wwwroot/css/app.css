@@ -230,6 +230,13 @@ legend { padding: 0 6px; color: var(--text-muted); font-size: .875rem; }
 /* search box in the app bar */
 .search { position: relative; flex: 1; max-width: 560px; margin: 0 auto; }
 .search input { width: 100%; padding-left: 36px; border-radius: 20px; background: var(--bg-sunken); }
+/* the library/shelf picker sits at the right end of the search pill */
+.search.scoped { display: flex; }
+.search.scoped input { border-top-right-radius: 0; border-bottom-right-radius: 0; min-width: 0; }
+.search-scope {
+    flex: none; width: auto; max-width: 12rem; border-left: 0; border-radius: 0 20px 20px 0; background-color: var(--bg-sunken);
+    color: var(--text-muted); text-overflow: ellipsis; padding-right: 26px;
+}
 .search > svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-muted); pointer-events: none; }
 .suggestions {
     position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 60; margin: 0; padding: 6px; list-style: none;
@@ -261,6 +268,7 @@ legend { padding: 0 6px; color: var(--text-muted); font-size: .875rem; }
 
 @media (max-width: 600px) {
     .search input::placeholder { color: transparent; }
+    .search-scope { max-width: 5.5rem; padding-left: 8px; padding-right: 10px; }
 }
 
 /* toasts */
@@ -1134,3 +1142,29 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
     /* a phone: the menu sits at the bottom of the screen, so it never runs past the card's edge */
     .library-actions .action-menu { position: fixed; top: auto; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; max-height: 80vh; overflow-y: auto; }
 }
+
+/* Library editor: the basics on top, the rest in sections that open on a click, every option with its explanation under it */
+.library-editor-intro { display: block; margin: 0 0 14px; max-width: 75ch; }
+.check-row { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.library-section { border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 10px; }
+.library-section > h3 { margin: 0; font-size: 1rem; }
+.library-section > h3 > button {
+    display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; width: 100%; padding: 10px 14px;
+    background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius);
+}
+.library-section > h3 > button:hover { background: var(--bg-hover); }
+.library-section > h3 > button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.library-section > h3 > button > svg { grid-row: 1 / span 2; width: 18px; height: 18px; transition: transform .15s; }
+.library-section > h3 > button[aria-expanded=true] > svg { transform: rotate(90deg); }
+.library-section .title { font-weight: 600; display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.library-section .title .chip { font-size: .75rem; font-weight: 500; padding: 0 8px; }
+.library-section .intro { grid-column: 2; font-size: .85rem; font-weight: 400; color: var(--text-muted); }
+.library-section-body { padding: 4px 14px 4px; border-top: 1px solid var(--border); }
+.library-section-body > fieldset:first-child, .library-section-body > .field:first-child, .library-section-body > .option:first-child { margin-top: 12px; }
+.library-section-body .option { margin: 0 0 8px; max-width: 75ch; }
+.library-section-body .option > .check { margin-bottom: 0; }
+.library-section-body .option > .hint { display: block; font-size: .8rem; color: var(--text-muted); margin: 0 0 0 28px; }
+.library-section-body fieldset > .hint { margin: -2px 0 8px; max-width: 75ch; }
+.library-section-body .settle-field input { max-width: 12ch; }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; align-items: start; }
+@media (prefers-reduced-motion: reduce) { .library-section > h3 > button > svg { transition: none; } }

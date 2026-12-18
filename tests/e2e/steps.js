@@ -6,6 +6,15 @@ const shelfReader = { email: 'shelf@example.com', password: 'Shelf-password-1' }
 const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + a PDF without pages
 const state0 = {};
 
+// opens one of the library editor's collapsible sections (details, files, scanning, speed) unless it is open already
+async function openLibrarySection(dialog, section) {
+  const toggle = dialog.getByTestId(`library-section-${section}-toggle`);
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
+  }
+  await dialog.locator(`#lib-section-${section}`).waitFor();
+}
+
 // The client asks GET /api/stripwolf/v1/users/me on start to learn whether it is signed in: 401 is the documented "no" answer
 allow(401, /^\/api\/stripwolf\/v1\/users\/me$/);
 // Komga answers 404 when a book has no previous or next book in its series (first and last book); the book page asks both
@@ -71,13 +80,18 @@ step('create-library-and-scan', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Comics');
   await page.fill('#lib-root', libraryRoot);
+  // only the basics show at first: the other options wait in collapsed sections
+  assert.equal(await page.getByRole('dialog').getByTestId('convert-switch').count(), 0, 'the conversion options start collapsed');
+  await shot(page, 'library-editor-new');
   // a read-only library without a write folder: converting to CBZ says where the CBZs would go (only the cache) and what to do
+  await openLibrarySection(page.getByRole('dialog'), 'files');
   const convert = page.getByRole('dialog').getByTestId('convert-switch');
   assert.equal(await convert.isChecked(), false, 'no place for CBZs: not converting by default');
   await convert.check();
   await page.getByRole('dialog').getByTestId('convert-place').getByText('Set a write folder above').waitFor();
   await convert.uncheck();
   // new libraries skip ComicInfo read lists (StoryArc); this run reads them to check the read list pages
+  await openLibrarySection(page.getByRole('dialog'), 'details');
   const readLists = page.getByRole('dialog').getByLabel('ComicInfo: read lists (StoryArc, AlternateSeries)');
   assert.equal(await readLists.isChecked(), false, 'ComicInfo read lists are off for a new library');
   await readLists.check();
@@ -1529,6 +1543,43 @@ step('shelves', async (state) => {
   await waitFor(() => imagesLoaded(page, '#main img'), 'genre shelf covers');
   await shot(page, 'shelf-genres');
 
+  // the search in the app bar, limited to a shelf or a library: the choices are the libraries and shelves the user can see
+  const bedtime = (await api(page, 'GET', '/api/stripwolf/v1/shelves')).json.find((x) => x.name === 'Bedtime');
+  await page.goto('/');
+  const scope = page.locator('select.search-scope');
+  const libraryNames = (await api(page, 'GET', '/api/stripwolf/v1/libraries')).json.map((l) => l.name).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  const shelfNames = (await api(page, 'GET', '/api/stripwolf/v1/shelves')).json.map((x) => x.name).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  await waitFor(async () => (await scope.locator('option').count()) === 1 + libraryNames.length + shelfNames.length, 'the search scope choices');
+  assert.deepEqual(await scope.locator('option').allTextContents(), ['Everywhere', ...libraryNames, ...shelfNames]);
+  await scope.selectOption({ label: 'Adventures' });
+  assert.equal(await page.locator('#app-search').getAttribute('placeholder'), 'Search in Adventures');
+  await page.fill('#app-search', 'kites');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(`**/search?q=kites&shelf=${adventures.id}`);
+  await page.getByRole('heading', { name: 'Results for “kites” in Adventures' }).waitFor();
+  await page.getByText('No results.').waitFor();
+  // a new choice on the results page searches again
+  await scope.selectOption({ label: 'Bedtime' });
+  await page.waitForURL(`**/search?q=kites&shelf=${bedtime.id}`);
+  await page.getByRole('heading', { name: 'Results for “kites” in Bedtime' }).waitFor();
+  const scopedSeries = page.locator('section:not([aria-busy])').filter({ has: page.getByRole('heading', { name: /^Series/ }) });
+  await scopedSeries.locator('.card-title').first().waitFor();
+  assert.deepEqual(await scopedSeries.locator('.card-title').allTextContents(), ['Paper Kites']);
+  await waitFor(() => imagesLoaded(page, '#main img'), 'scoped search covers');
+  await shot(page, 'search-scope-shelf');
+  // a library without kites; the suggestions follow the choice too
+  await scope.selectOption({ label: 'Kids' });
+  await page.waitForURL('**/search?q=kites&library=*');
+  await page.getByRole('heading', { name: 'Results for “kites” in Kids' }).waitFor();
+  await page.getByText('No results.').waitFor();
+  await scope.selectOption({ label: 'Comics' });
+  await page.locator('#app-search').focus();
+  await page.locator('#search-suggestions').getByText('Paper Kites').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '#search-suggestions img'), 'scoped suggestion thumbnails');
+  await shot(page, 'search-scope-suggestions');
+  await scope.selectOption({ label: 'Everywhere' });
+  await page.waitForURL('**/search?q=kites');
+
   // a user who sees only that shelf, in every library
   await page.goto('/admin/users');
   await page.getByRole('button', { name: 'New user' }).click();
@@ -1550,6 +1601,11 @@ step('shelves', async (state) => {
   await shelfPage.goto('/series');
   await shelfPage.locator('.result-count').waitFor();
   assert.deepEqual(await shelfPage.locator('.grid .card-title').allTextContents(), ['Paper Kites']);
+  // the search offers only what this user sees: their one library is no choice, their one shelf is
+  const readerScope = shelfPage.locator('select.search-scope');
+  await waitFor(async () => (await readerScope.count()) === 1 && (await readerScope.locator('option').count()) === 2, 'the shelf reader\'s search scope');
+  assert.deepEqual(await readerScope.locator('option').allTextContents(), ['Everywhere', 'Bedtime']);
+  await shot(shelfPage, 'search-scope-shelf-reader');
   // a library without anything on the shelf is not listed
   const libs = (await api(shelfPage, 'GET', '/api/stripwolf/v1/libraries')).json.map((l) => l.name);
   assert.deepEqual(libs, ['Comics']);
@@ -1622,6 +1678,7 @@ step('uploads', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Uploads');
   await page.fill('#lib-root', uploadRoot);
+  await openLibrarySection(page.getByRole('dialog'), 'files');
   await page.getByLabel('Root is writable').check();
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/admin/libraries') && r.request().method() === 'POST'),
@@ -1818,6 +1875,7 @@ step('documents', async (state) => {
   await page.fill('#lib-name', 'Documents');
   await page.fill('#lib-root', docsRoot);
   // no write folder yet: this library converts ahead of time into the cache, not into a folder (other libraries are no place for its CBZs)
+  await openLibrarySection(page.getByRole('dialog'), 'files');
   const convertSwitch = page.getByRole('dialog').getByTestId('convert-switch');
   assert.equal(await convertSwitch.isChecked(), false);
   const [created] = await Promise.all([
@@ -2049,6 +2107,7 @@ step('solid-archives', async (state) => {
   await page.fill('#lib-root', solidRoot);
   const dialog = page.getByRole('dialog');
   // no write folder: nothing is stored, the conversions go into the cache
+  await openLibrarySection(dialog, 'files');
   assert.equal(await dialog.getByTestId('convert-switch').isChecked(), false);
   assert.ok(await dialog.getByTestId('convert-solid-switch').isChecked(), 'solid archives are converted by default');
   const [created] = await Promise.all([
@@ -2088,6 +2147,7 @@ step('solid-archives', async (state) => {
   await page.goto('/admin/libraries');
   const panel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Solid' }) });
   await panel.getByRole('button', { name: 'Edit' }).click();
+  await openLibrarySection(page.getByRole('dialog'), 'files');
   await page.getByRole('dialog').getByTestId('convert-solid-switch').waitFor();
   await page.getByRole('dialog').getByText('Solid RAR and 7z archives must be unpacked').waitFor();
   await shot(page, 'library-editor-solid');
@@ -2104,6 +2164,7 @@ step('library-convert', async (state) => {
   assert.equal(before.length, 2);
   await panel.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
+  await openLibrarySection(dialog, 'files');
   await dialog.getByTestId('convert-switch').check();
   await dialog.getByTestId('convert-place').getByText('Set a write folder above').waitFor();
   await dialog.getByTestId('write-path').fill(docsWriteRoot);
@@ -2190,6 +2251,8 @@ step('watch-for-changes', async (state) => {
   await card.getByTestId('library-watch').getByText('On, imports changes after 1 min of quiet').waitFor();
   await card.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
+  // the settle time is in the Scanning section and only there while watching is on
+  await openLibrarySection(dialog, 'scanning');
   const watch = dialog.getByTestId('watch-switch');
   assert.equal(await watch.isChecked(), true);
   await watch.uncheck();
@@ -2366,6 +2429,8 @@ step('barcodes-and-duplicates', async (state) => {
   await page.fill('#lib-name', 'Back Covers');
   await page.fill('#lib-root', barcodeRoot);
   const dialog = page.getByRole('dialog');
+  await openLibrarySection(dialog, 'details');
+  await openLibrarySection(dialog, 'files');
   assert.ok(await dialog.getByTestId('import-barcode-isbn').isChecked(), 'barcode ISBNs are read by default (as Komga)');
   const convertSwitch = dialog.getByTestId('convert-switch');
   if (await convertSwitch.isChecked()) {
@@ -2457,6 +2522,8 @@ step('ocr-imprint-isbn', async (state) => {
   await page.fill('#lib-name', 'Imprints');
   await page.fill('#lib-root', imprintRoot);
   const dialog = page.getByRole('dialog');
+  await openLibrarySection(dialog, 'details');
+  await openLibrarySection(dialog, 'files');
   const ocr = dialog.getByTestId('import-ocr-isbn');
   assert.ok(!(await ocr.isChecked()), 'OCR is off by default');
   await ocr.check();

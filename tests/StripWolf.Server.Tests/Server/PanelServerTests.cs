@@ -288,11 +288,13 @@ public class PanelServerTests
             }
             Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!, ".*"));
 
-            // the book is analyzed again: the person's panels stay, the file is the new one
+            // the book stays the same book: the person's panels stay, its hash too (clients see no replaced file), its size is the new file's
             await DocumentTests.SettleAsync(server);
             Assert.Equal([(2, "EDITED", 0), (3, "EDITED", 1)],
                 (await PagesAsync(admin, framed)).Select(p => (p!["number"]!.GetValue<int>(), p["source"]!.GetValue<string>(), p["panels"]!.AsArray().Count)));
-            Assert.NotEqual(hash, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{framed}", Ct)))["fileHash"]?.GetValue<string>());
+            var rewritten = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{framed}", Ct));
+            Assert.Equal(hash, rewritten["fileHash"]?.GetValue<string>());
+            Assert.Equal(new FileInfo(path).Length, rewritten["sizeBytes"]!.GetValue<long>());
 
             // a CBZ without ACBF gets a document of only panels: its metadata stays the file name's
             (await PutAsync(admin, plain, 1, new { reviewed = true, panels = new[] { new { x = 0, y = 0, width = 1, height = 0.5 } } })).EnsureSuccessStatusCode();

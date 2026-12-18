@@ -52,8 +52,8 @@ in the Komga API; `authors` here is Komga's v2 list. All paths below are relativ
 |---|---|
 | Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST admin/users`, `PATCH`/`DELETE admin/users/{id}`, `PATCH admin/users/{id}/password` (admins: any user's; a user changes their own with `users/me/password`) |
 | Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash`, `POST admin/filesystem` (the folder picker) |
-| Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `/metadata/refresh` |
-| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `/metadata/refresh` |
+| Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `/metadata/refresh`, `POST admin/series/{id}/file-details` |
+| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
 | Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
 | Thumbnails | for `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`: `GET .../thumbnail`, `GET`/`POST .../thumbnails`, `GET`/`DELETE .../thumbnails/{thumbnailId}`, `PUT .../thumbnails/{thumbnailId}/selected`; `GET readlists/{id}/thumbnail` and `collections/{id}/thumbnail` answer 404 when no poster is selected and no member has a cover (Komga sends an all-black mosaic) |
@@ -72,14 +72,16 @@ What these endpoints add to Komga's:
   (books a scan analyzes at the same time, 0 to 16; 0: the server setting `ScanWorkers`), `scanReadKilobytes` (size of each read
   of a scan's whole-file read, 0 or 64 to 16384 KiB; 0: the server setting `ScanReadKilobytes`; see "Scan speed"), `backgroundPriority` (1 high, 0 normal, -1 low: the order of
   the library's background work against other libraries, docs/architecture.md "Background priority of a library"; other values
-  400); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST admin/filesystem` entry (`false`:
+  400), `writeDetailsToFiles` (default false: the server writes the details of the library's books into their files by itself,
+  docs/comicinfo.md "Writing details into the files"); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST admin/filesystem` entry (`false`:
   the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
   server's user may not read; such a folder cannot be opened) and `truncated` of the listing (more than 2,000 entries, the rest
   left out). Their meaning: `docs/architecture.md` and the
   sections below.
 - **Roles** `UPLOAD` and `BOOK_REPLACE` in `UserDto.roles` (see "Uploads").
 - **Search conditions** of `POST books/list`: `character`, `team`, `location`, `pageType` and the advanced book search
-  (`docs/book-search.md`).
+  (`docs/book-search.md`); of `POST series/list` and `POST books/list`: `shelfId` (see "Searching on a shelf").
+- `shelf_id` on `GET collections` and `GET readlists` (see "Searching on a shelf").
 - `GET books?superseded=true` (admins): the books hidden by a replacement (see "Replacing a file").
 - `GET books/{id}/file`: the CBZ the server stored for the book when there is one, else its own file; `?rendition=original` its own
   file, `?rendition=cbz` (or `?format=cbz`) the book as CBZ; `GET books/{id}/renditions` lists them, and `BookDto.original` describes
@@ -637,9 +639,32 @@ in the write folder: the panels go there), `CONVERT` (the same, but that CBZ is 
 **202** with `CONVERTING`, and the conversion writes the panels), `CONVERTING`, `READ_ONLY`, `FORMAT` (not a CBZ and no stored CBZ),
 `MISSING` (the file is not there) or `NOTHING_REVIEWED`; `document` (null when no page had panels to write), `created` (the CBZ got
 a new `book.acbf`), `pages` (pages whose panels were written) and `pageTypes` (pages whose type went into its ComicInfo.xml) come
-with a `POST` that wrote the file. Only checked pages are written; a book's own CBZ is analyzed again afterwards. `POST`
+with a `POST` that wrote the file. Only checked pages are written; the book keeps its `fileHash` (docs/comicinfo.md, "Writing details into the files"). `POST`
 answers **409** for `READ_ONLY`, `FORMAT`, `MISSING`, `NOTHING_REVIEWED`, `CONVERTING` and when the file cannot be written, **422** when the CBZ (or its ACBF document)
 cannot be read, **404** for a book the user cannot see.
+
+## GET and POST admin/books/{id}/file-details
+
+The book's details in its file (`docs/comicinfo.md`, "Writing details into the files"; admins). `GET` says whether they can be
+written and which ComicInfo.xml elements the file lacks; `POST` (no body) writes them:
+
+```json
+{"state": "WRITABLE", "changes": ["Summary", "Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist", "Editor", "Translator"], "writtenDate": "2026-12-18T10:12:03Z"}
+```
+
+`state` is `WRITABLE` (a CBZ in a writable library or its write folder), `CONVERTED` (another format whose library keeps a CBZ of it in
+the write folder: the details go there), `CONVERT` (the same, but that CBZ is not made yet: `POST` starts the conversion, which writes
+the details, and answers **202** with `CONVERTING`), `CONVERTING`, `READ_ONLY` (a read-only library without a write folder that holds
+the file), `FORMAT` (not a CBZ and no CBZ kept of it), `MISSING` or `UNSUPPORTED` (a ZIP that cannot be changed safely, or a
+ComicInfo.xml that cannot be read). `changes` are the elements the file lacks or (for a locked value) has otherwise; after a `POST`
+the elements written, empty when the file had them all. `writtenDate` is when the server last wrote into the book's own file (null:
+never). The book keeps its id and `fileHash`; `sizeBytes` and `fileLastModified` are the new file's. `POST` answers **409** for
+`READ_ONLY`, `FORMAT`, `MISSING`, `UNSUPPORTED` and when the file cannot be written, **404** for a book the user cannot see.
+
+## POST admin/series/{id}/file-details
+
+Writes the details of every book of the series into its file, as above, in the background (**202**; **404** for a series the user
+cannot see). The task survives a restart; its progress shows on the library's card (`FILE_DETAILS`).
 
 ## GET series/{seriesId}/book-rows
 
@@ -2253,6 +2278,18 @@ Every user: admins and users without shelves get every shelf, a user limited to 
 
 `seriesCount` counts the series the caller can see; `userIds` (the users limited to this shelf) is empty for non-admins. The
 genre and tag fields are new in Contracts 2.2.0 (always present, empty when unused).
+
+### Searching on a shelf
+
+`POST series/list`, `POST series/list/alphabetical-groups` and `POST books/list` take the condition
+`{"shelfId": {"operator": "is", "value": "<shelf id>"}}` (also `isNot`, anywhere in `allOf`/`anyOf`): the series on that shelf by its
+rule, or the books of those series. Only the shelves the caller can list count (`GET shelves`): an unknown shelf, or one a user
+limited to shelves was not given, holds nothing (`is` finds nothing, `isNot` leaves everything), as an unknown `libraryId` does, so
+nothing about other shelves is revealed. As every search, it stays within what the caller may see. The Komga API refuses it (400).
+
+`GET collections` and `GET readlists` take `shelf_id` beside Komga's `library_id`: the lists with a series (a book) on that shelf.
+They still show all their series (books) the caller may see. An unknown or hidden shelf is **404**. The browser's search uses both
+for its "Search in" choice (`docs/client.md`).
 
 ### GET shelves/{id}/series
 
