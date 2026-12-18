@@ -99,6 +99,12 @@ else
                         @* a comic without an ISBN that was looked up by the UPC of its barcode (docs/isbn-lookup.md, "UPC lookup") *@
                         <button type="button" class="btn" title="@Text.LookupUpcHint" disabled="@_lookingUp" data-testid="lookup-upc" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupUpc</button>
                     }
+                    @if (_fileDetails is { State: "WRITABLE" or "CONVERTED", Changes.Count: > 0 } or { State: "CONVERT" })
+                    {
+                        @* docs/comicinfo.md, "Writing details into the files" *@
+                        <button type="button" class="btn" title="@Text.WriteDetailsToFileHint(_fileDetails.State, _fileDetails.Changes)" disabled="@_writingDetails"
+                                data-testid="write-file-details" @onclick="() => _confirmDetails = true"><Icon Name="save" /> @Text.WriteDetailsToFile</button>
+                    }
                 }
                 @if (_file is { CanReplace: true } && Session.CanUpload && Session.CanReplaceBooks)
                 {
@@ -236,6 +242,11 @@ else
     {
         <ConfirmDialog Title="@Text.DeleteFileTitle" ConfirmLabel="@Text.DeleteFile" Message="@Text.DeleteFileMessage(_book.Url)"
                        OnCancel="() => _deletingFile = false" OnConfirm="DeleteFileAsync" />
+    }
+    @if (_confirmDetails && _fileDetails is { } details)
+    {
+        <ConfirmDialog Title="@Text.WriteDetailsToFile" ConfirmLabel="@Text.WriteDetailsToFile" Message="@Text.WriteDetailsToFileConfirm(details.State, details.Changes)"
+                       OnCancel="() => _confirmDetails = false" OnConfirm="WriteFileDetailsAsync" />
     }
     @if (_ignoring)
     {
@@ -385,6 +396,7 @@ else
             // also without an ISBN: a comic may have been looked up by the UPC of its barcode
             _isbnLookup = Session.IsAdmin && _book is not null ? await Api.BookIsbnLookupAsync(Id, token) : null;
             _barcode = Session.IsAdmin && _book is not null ? await Api.BookBarcodeAsync(Id, token) : null;
+            _fileDetails = Session.IsAdmin && _book is not null ? await Api.FileDetailsAsync(Id, token) : null;
             _originalTitle = _file?.Supersedes is { } originalId ? (await Api.BookAsync(originalId, token))?.Metadata.Title : null;
             _replacementTitle = _file?.SupersededBy is { } replacementId ? (await Api.BookAsync(replacementId, token))?.Metadata.Title : null;
             // the state is readable by everyone who can see the book; a solid archive shows it in its format line
@@ -471,6 +483,28 @@ else
     }
 
     private bool _lookingUp;
+    private StripWolf.Server.Contracts.Admin.FileDetailsDto? _fileDetails;
+    private bool _writingDetails;
+    private bool _confirmDetails;
+
+    private async Task WriteFileDetailsAsync()
+    {
+        _confirmDetails = false;
+        _writingDetails = true;
+        StripWolf.Server.Contracts.Admin.FileDetailsDto? result = null;
+        try
+        {
+            if (await TryAsync(async () => result = await Api.WriteFileDetailsAsync(Id)) && result is not null)
+            {
+                Toaster.Info(Text.FileDetailsWritten(result.State, result.Changes));
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            _writingDetails = false;
+        }
+    }
 
     private async Task LookupIsbnAsync()
     {

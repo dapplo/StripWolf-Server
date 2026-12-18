@@ -778,12 +778,31 @@ public sealed class ScanRepository(Database database) : IScanRepository
 
     /// <summary>
     /// Stores the file hash (XXH128 hex) of a book; when a "gone from disk" record holds that hash, the book's series gets the
-    /// record's labels back and the record goes
+    /// record's labels back and the record goes. The hash of a file the server wrote into itself (<c>book_file_write</c>) keeps the
+    /// book's hash from before that write; any other hash means someone else replaced the file, and the record of the write goes.
     /// </summary>
     public Task<bool> SetFileHashAsync(string bookId, string fileHash, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
+            var written = session.Command("SELECT content_hash, written_hash FROM book_file_write WHERE book_id = $b AND content_hash <> ''");
+            written.P("$b", bookId);
+            string? content = null, writtenHash = null;
+            using (var reader = written.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    (content, writtenHash) = (reader.GetString(0), reader.GetString(1));
+                }
+            }
+            if (content is not null && writtenHash == fileHash)
+            {
+                fileHash = content;
+            }
+            else if (content is not null && content != fileHash)
+            {
+                session.Command("DELETE FROM book_file_write WHERE book_id = $b").P("$b", bookId).ExecuteNonQuery();
+            }
             var command = session.Command("UPDATE book SET file_hash = $h, last_modified_date = $now WHERE id = $b AND file_hash <> $h");
             command.P("$h", fileHash).P("$now", session.Now()).P("$b", bookId);
             var changed = command.ExecuteNonQuery() > 0;
@@ -844,7 +863,9 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 return null;
             }
             var twin = session.Command("""
-                SELECT id, series_id, name, file_title FROM book WHERE file_hash = $h AND deleted_date IS NOT NULL AND id <> $b ORDER BY deleted_date DESC LIMIT 1
+                SELECT id, series_id, name, file_title FROM book
+                WHERE (file_hash = $h OR id IN (SELECT book_id FROM book_file_write WHERE written_hash = $h)) AND deleted_date IS NOT NULL AND id <> $b
+                ORDER BY deleted_date DESC LIMIT 1
                 """);
             twin.P("$h", hash).P("$b", bookId);
             string twinId, twinSeries, twinName;
