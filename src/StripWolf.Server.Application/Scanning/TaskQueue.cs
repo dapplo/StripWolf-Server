@@ -235,6 +235,19 @@ public sealed record WriteDetailsTask(string LibraryId, string? SeriesId = null)
     public override bool LowPriority => SeriesId is null;
 }
 
+/// <summary>
+/// Make the covers of a library's wrap-around scans again from their front cover (docs/architecture.md, "Covers"), after the scans
+/// (see <see cref="Covers.CoverService"/>); nothing to do once every such cover is cropped
+/// </summary>
+public sealed record CropWideCoversTask(string LibraryId) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => "crop-covers:" + LibraryId;
+
+    public override bool LowPriority => true;
+}
+
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
 public sealed record MaintenanceTask : ServerTask
 {

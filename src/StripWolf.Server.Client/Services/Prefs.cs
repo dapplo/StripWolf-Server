@@ -7,13 +7,16 @@ namespace StripWolf.Server.Client.Services;
 
 /// <summary>
 /// Preferences in localStorage (nothing sensitive): the reader's global default and one entry per series, and per signed-in user
-/// whether series folders and book files are shown
+/// whether series folders and book files are shown and whether the book page shows its cover as a 3D book
 /// </summary>
 public sealed class Prefs(Interop interop)
 {
     private const string DefaultsKey = "sw.reader.defaults";
     private const string SeriesPrefix = "sw.reader.series.";
     private const string FileLocationsPrefix = "sw.fileLocations.";
+    private const string BookCover3DPrefix = "sw.bookCover3d.";
+    private const string FollowRightToLeftPrefix = "sw.reader.followRtl.";
+    private const string BookDirectionPrefix = "sw.reader.book.";
 
     /// <summary>
     /// Whether this user sees where series and books are stored (the series folder and the book file on the server). Saved per
@@ -36,21 +39,55 @@ public sealed class Prefs(Interop interop)
     /// <summary>Saves the user's choice for <see cref="ShowFileLocationsAsync"/> in this browser</summary>
     public Task SetShowFileLocationsAsync(UserDto user, bool show) => interop.SetItemAsync(FileLocationsPrefix + user.Id, show ? "1" : "0");
 
-    /// <summary>The settings for a series: its own, else the defaults with the series' reading direction</summary>
-    public async Task<ReaderSettings> ReaderSettingsAsync(string seriesId, string seriesReadingDirection)
+    /// <summary>
+    /// Whether the book page shows the cover as a 3D book (standing upright, turned a little, with page edges, turning towards the
+    /// reader under the mouse). Saved per user in this browser; on until the user turns it off.
+    /// </summary>
+    public async Task<bool> ShowBookCover3DAsync(UserDto? user) =>
+        user is null || await interop.GetItemAsync(BookCover3DPrefix + user.Id) != "0";
+
+    /// <summary>Saves the user's choice for <see cref="ShowBookCover3DAsync"/> in this browser</summary>
+    public Task SetShowBookCover3DAsync(UserDto user, bool show) => interop.SetItemAsync(BookCover3DPrefix + user.Id, show ? "1" : "0");
+
+    /// <summary>
+    /// Whether the reader opens series whose metadata says right to left (manga) right to left. Saved per user in this browser; on
+    /// until the user turns it off. A series with its own reader settings keeps them either way.
+    /// </summary>
+    public async Task<bool> FollowRightToLeftAsync(UserDto? user) =>
+        user is null || await interop.GetItemAsync(FollowRightToLeftPrefix + user.Id) != "0";
+
+    /// <summary>Saves the user's choice for <see cref="FollowRightToLeftAsync"/> in this browser</summary>
+    public Task SetFollowRightToLeftAsync(UserDto user, bool follow) => interop.SetItemAsync(FollowRightToLeftPrefix + user.Id, follow ? "1" : "0");
+
+    /// <summary>
+    /// The settings a book opens with (<see cref="ReaderSettings.ForBook"/>): the series' own settings or the defaults, the series'
+    /// or the book's own reading direction, a direction picked in the reader for that book, and the user's
+    /// <see cref="FollowRightToLeftAsync"/>
+    /// </summary>
+    public async Task<ReaderSettings> ReaderSettingsAsync(string seriesId, string seriesReadingDirection, string bookId, string bookReadingDirection,
+        bool followRightToLeft)
     {
-        var own = Parse(await interop.GetItemAsync(SeriesPrefix + seriesId));
-        if (own is not null)
-        {
-            return own.Normalized();
-        }
+        var own = Parse(await interop.GetItemAsync(SeriesPrefix + seriesId))?.Normalized();
         var defaults = Parse(await interop.GetItemAsync(DefaultsKey)) ?? new ReaderSettings();
-        return ReaderSettings.ForSeries(defaults, seriesReadingDirection).Normalized();
+        ReaderDirection? chosen = bookReadingDirection.Length > 0
+            && Enum.TryParse<ReaderDirection>(await interop.GetItemAsync(BookDirectionPrefix + bookId), out var direction) && Enum.IsDefined(direction)
+            ? direction
+            : null;
+        return ReaderSettings.ForBook(own, defaults, seriesReadingDirection, bookReadingDirection, chosen, followRightToLeft).Normalized();
     }
 
-    /// <summary>Saves for the series and makes mode, fit, background and cover option the new defaults</summary>
-    public async Task SaveReaderSettingsAsync(string seriesId, ReaderSettings settings)
+    /// <summary>
+    /// Saves for the series and makes mode, fit, background and cover option the new defaults. For a book with its own reading
+    /// direction (<paramref name="bookId"/> set) the direction is remembered for that book and the series keeps
+    /// <paramref name="seriesDirection"/>.
+    /// </summary>
+    public async Task SaveReaderSettingsAsync(string seriesId, ReaderSettings settings, string? bookId = null, ReaderDirection? seriesDirection = null)
     {
+        if (bookId is not null)
+        {
+            await interop.SetItemAsync(BookDirectionPrefix + bookId, settings.Direction.ToString());
+            settings = settings with { Direction = seriesDirection ?? ReaderDirection.LeftToRight };
+        }
         await interop.SetItemAsync(SeriesPrefix + seriesId, JsonSerializer.Serialize(settings, ClientJsonContext.Default.ReaderSettings));
         await interop.SetItemAsync(DefaultsKey, JsonSerializer.Serialize(settings with { Direction = ReaderDirection.LeftToRight }, ClientJsonContext.Default.ReaderSettings));
     }

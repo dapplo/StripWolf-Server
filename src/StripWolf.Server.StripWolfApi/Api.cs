@@ -44,6 +44,7 @@ public static class Api
         ShelfEndpoints.Map(app);
         ReferentialEndpoints.Map(app);
         ThumbnailEndpoints.Map(app);
+        CoverEndpoints.Map(app);
         StripWolfEndpoints.Map(app);
         UploadEndpoints.Map(app);
         ConversionEndpoints.Map(app);

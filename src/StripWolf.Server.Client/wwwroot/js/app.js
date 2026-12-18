@@ -1,5 +1,17 @@
 // Small browser helpers for the Blazor UI (imported as an ES module through JS interop).
 
+/* The book page's 3D book (.book-3d, and the full-size one in ImageViewer: .book-front) needs the cover's shape, which only the loaded image knows: an upright cover becomes a book,
+   a wide one (a wrap-around scan of back and front, a landscape album) stays flat. Load events don't bubble, so one capturing
+   listener sees every cover; the attribute is the browser's own, Blazor never renders it, so a re-render keeps it and a new src
+   sets it again. The module is loaded before the book page renders (the page reads its preferences through it first). */
+document.addEventListener('load', e => {
+    const img = e.target;
+    if (img instanceof HTMLImageElement
+        && (img.parentElement?.parentElement?.classList.contains('book-3d') || img.classList.contains('book-front'))) {
+        img.dataset.shape = img.naturalHeight >= img.naturalWidth ? 'upright' : 'wide';
+    }
+}, true);
+
 export function getItem(key) {
     try { return localStorage.getItem(key); } catch { return null; }
 }
@@ -353,6 +365,117 @@ export async function uploadFile(input, url) {
     } finally {
         input.value = '';
     }
+}
+
+// A poster upload (the cover dialog): the chosen file as a multipart field, shown at once (selected=true); null when it worked, else the error
+export async function uploadFormFile(input, url, field) {
+    const file = input && input.files && input.files[0];
+    if (!file) return 'no file';
+    try {
+        const form = new FormData();
+        form.append(field || 'file', file, file.name);
+        form.append('selected', 'true');
+        const response = await fetch(url, {
+            method: 'POST',
+            body: form,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+            cache: 'no-store',
+        });
+        if (response.ok) return null;
+        const data = await response.json().catch(() => null);
+        return (data && (data.message || data.error)) || ('HTTP ' + response.status);
+    } catch (error) {
+        return String(error);
+    } finally {
+        input.value = '';
+    }
+}
+
+/* The cover dialog's crop frame (.crop-stage holds the page image and .crop-frame): drag inside the frame to move it, a corner
+   (.crop-handle[data-handle]) to resize it, anywhere else on the page to draw a new one. Blazor renders the frame's place as fractions
+   in data-crop ("left top width height"; the CSP allows no style attributes) and this places it in percent through the CSSOM; while
+   dragging this moves it directly and reports the fractions to the dialog (CropChanged) on release. */
+export function cropFrame(stage, dotnet) {
+    const min = 0.05;
+    let drag = null;
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const frame = () => stage.querySelector('.crop-frame');
+    const box = () => {
+        const f = frame();
+        if (!f) return [0, 0, 1, 1];
+        return ['left', 'top', 'width', 'height'].map(k => (parseFloat(f.style[k]) || 0) / 100);
+    };
+    const show = ([l, t, w, h]) => {
+        const f = frame();
+        if (!f) return;
+        f.style.left = (l * 100) + '%'; f.style.top = (t * 100) + '%';
+        f.style.width = (w * 100) + '%'; f.style.height = (h * 100) + '%';
+    };
+    const at = e => {
+        const r = stage.getBoundingClientRect();
+        return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)];
+    };
+    const down = e => {
+        if (e.button !== 0 || !frame() || stage.dataset.locked === 'true') return;
+        const [x, y] = at(e);
+        const handle = e.target.closest('.crop-handle')?.dataset.handle;
+        drag = { kind: handle || (e.target.closest('.crop-frame') ? 'move' : 'draw'), x, y, start: box() };
+        stage.setPointerCapture(e.pointerId);
+        e.preventDefault();
+    };
+    const move = e => {
+        if (!drag) return;
+        const [x, y] = at(e);
+        const [l, t, w, h] = drag.start;
+        let r = l + w, b = t + h, nl = l, nt = t;
+        if (drag.kind === 'move') {
+            nl = clamp(l + x - drag.x, 0, 1 - w); nt = clamp(t + y - drag.y, 0, 1 - h);
+            show([nl, nt, w, h]);
+            return;
+        }
+        if (drag.kind === 'draw') {
+            nl = Math.min(drag.x, x); nt = Math.min(drag.y, y); r = Math.max(drag.x, x); b = Math.max(drag.y, y);
+        } else {
+            if (drag.kind.includes('w')) nl = clamp(x, 0, r - min);
+            if (drag.kind.includes('e')) r = clamp(x, l + min, 1);
+            if (drag.kind.includes('n')) nt = clamp(y, 0, b - min);
+            if (drag.kind.includes('s')) b = clamp(y, t + min, 1);
+        }
+        show([nl, nt, Math.max(min, r - nl), Math.max(min, b - nt)]);
+    };
+    const up = () => {
+        if (!drag) return;
+        drag = null;
+        let [l, t, w, h] = box();
+        w = Math.min(Math.max(w, min), 1); h = Math.min(Math.max(h, min), 1);
+        l = clamp(l, 0, 1 - w); t = clamp(t, 0, 1 - h);
+        show([l, t, w, h]);
+        dotnet.invokeMethodAsync('CropChanged', l, t, w, h);
+    };
+    // the place Blazor rendered (a new frame, another page, a preset): applied unless a drag is moving the frame
+    const sync = () => {
+        const f = frame();
+        if (!f || drag) return;
+        const parts = (f.dataset.crop || '').split(' ').map(Number);
+        if (parts.length === 4 && parts.every(Number.isFinite)) show(parts);
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-crop'] });
+    sync();
+    stage.addEventListener('pointerdown', down);
+    stage.addEventListener('pointermove', move);
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+    return {
+        dispose() {
+            observer.disconnect();
+            stage.removeEventListener('pointerdown', down);
+            stage.removeEventListener('pointermove', move);
+            stage.removeEventListener('pointerup', up);
+            stage.removeEventListener('pointercancel', up);
+        },
+    };
 }
 
 // Whether the server answers again after a restart (any answer without the recovery page's header); false while it is away

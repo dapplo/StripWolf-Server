@@ -1880,6 +1880,17 @@
   <data name="FileLocations" xml:space="preserve"><value>Speicherorte</value></data>
   <data name="ShowFileLocations" xml:space="preserve"><value>Zeigen, wo Serien und Bücher gespeichert sind</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Zeigt den Ordner einer Serie und die Datei eines Buchs auf dem Server. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="Covers" xml:space="preserve"><value>Cover</value></data>
+  <data name="ShowBookCover3D" xml:space="preserve"><value>Buchcover als 3D-Buch zeigen</value></data>
+  <data name="ShowBookCover3DHint" xml:space="preserve"><value>Auf der Seite eines Buchs steht das Cover wie ein echtes Buch mit seinen Seiten und dreht sich zu dir, wenn die Maus darüber ist. In voller Größe lässt sich das Buch umdrehen, um die Rückseite zu sehen. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="Reading" xml:space="preserve"><value>Lesen</value></data>
+  <data name="SameAsSeries" xml:space="preserve"><value>Wie die Serie</value></data>
+  <data name="FromTheSeries" xml:space="preserve"><value>von der Serie</value></data>
+  <data name="FollowRightToLeft" xml:space="preserve"><value>Manga von rechts nach links lesen</value></data>
+  <data name="FollowRightToLeftHint" xml:space="preserve"><value>Serien, deren Details „von rechts nach links“ (Manga) sagen, öffnen im Reader von rechts nach links. Schalte das aus, um sie wie andere Comics von links nach rechts zu lesen. Eine Serie, für die du im Reader schon eine Richtung gewählt hast, behält sie. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="TurnOver" xml:space="preserve"><value>Umdrehen</value></data>
+  <data name="ShowFront" xml:space="preserve"><value>Vorderseite zeigen</value></data>
+  <data name="BackCoverOf_1" xml:space="preserve"><value>Rückseite von </value></data>
   <data name="Folder" xml:space="preserve"><value>Ordner</value></data>
   <data name="EditPanels" xml:space="preserve"><value>Panels bearbeiten</value></data>
   <data name="PanelPagesReviewed_2" xml:space="preserve"><value>{0} von {1} Seiten geprüft</value></data>
@@ -2177,4 +2188,35 @@
   <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Fehlgeschlagen</value></data>
   <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formate, Dateigrößen, Seiten und Seitenbilder dieser Bibliothek im Detail</value></data>
   <data name="ShowCoverFullSize" xml:space="preserve"><value>Titelbild in voller Größe zeigen</value></data>
+  <data name="ChangeCover" xml:space="preserve"><value>Titelbild ändern</value></data>
+  <data name="CoverShown" xml:space="preserve"><value>Gezeigtes Titelbild</value></data>
+  <data name="CoverByLibrary_1" xml:space="preserve"><value>Automatisch: ein Titelbild neben den Dateien (cover.jpg), sonst wie in der Bibliothek „{0}“ eingestellt</value></data>
+  <data name="CoverByLibraryLabel" xml:space="preserve"><value>Automatisch</value></data>
+  <data name="PosterType_GENERATED" xml:space="preserve"><value>Aus einer Seite</value></data>
+  <data name="PosterType_SIDECAR" xml:space="preserve"><value>Bild neben den Dateien</value></data>
+  <data name="PosterType_USER_UPLOADED" xml:space="preserve"><value>Hochgeladen</value></data>
+  <data name="DeletePoster" xml:space="preserve"><value>Dieses hochgeladene Bild löschen</value></data>
+  <data name="PosterDeleted" xml:space="preserve"><value>Bild gelöscht</value></data>
+  <data name="UploadCoverImage" xml:space="preserve"><value>Bild hochladen</value></data>
+  <data name="UploadCoverImageHint" xml:space="preserve"><value>JPEG, PNG, WebP oder GIF; es wird sofort als Titelbild gezeigt, deine Dateien bleiben unverändert</value></data>
+  <data name="CoverUploaded" xml:space="preserve"><value>Bild hochgeladen und als Titelbild gezeigt</value></data>
+  <data name="CoverUploadFailed_1" xml:space="preserve"><value>Das Bild wurde nicht hochgeladen: {0}</value></data>
+  <data name="UseBookCover" xml:space="preserve"><value>Titelbild eines Bandes verwenden</value></data>
+  <data name="CoverFromPage" xml:space="preserve"><value>Titelbild aus einer Seite machen</value></data>
+  <data name="CoverPageLabel" xml:space="preserve"><value>Seite</value></data>
+  <data name="CoverOfPages_1" xml:space="preserve"><value>von {0}</value></data>
+  <data name="CurrentCoverPage" xml:space="preserve"><value>Das Titelbild wird jetzt aus dieser Seite gemacht</value></data>
+  <data name="CoverPart" xml:space="preserve"><value>Welcher Teil der Seite</value></data>
+  <data name="CoverModeAutomatic" xml:space="preserve"><value>Automatisch</value></data>
+  <data name="CoverModeWholePage" xml:space="preserve"><value>Ganze Seite</value></data>
+  <data name="CoverModeCrop" xml:space="preserve"><value>Teil der Seite</value></data>
+  <data name="CoverAutomaticFront" xml:space="preserve"><value>Diese Seite sieht aus wie ein Rundum-Scan (Rückseite, Buchrücken und Vorderseite nebeneinander): Das Titelbild zeigt die Vorderseite im Rahmen.</value></data>
+  <data name="CoverAutomaticWhole" xml:space="preserve"><value>Das Titelbild zeigt die ganze Seite. Ein Rundum-Scan (Rückseite, Buchrücken und Vorderseite nebeneinander) würde nur seine Vorderseite zeigen.</value></data>
+  <data name="CoverWholePageHint" xml:space="preserve"><value>Das Titelbild zeigt die ganze Seite, auch bei einem Rundum-Scan.</value></data>
+  <data name="CropHint" xml:space="preserve"><value>Ziehe den Rahmen, um ihn zu verschieben, eine Ecke, um seine Größe zu ändern, oder zeichne einen neuen Rahmen auf die Seite. Beim Lesen bleibt die ganze Seite sichtbar.</value></data>
+  <data name="CropRightHalf" xml:space="preserve"><value>Rechte Hälfte</value></data>
+  <data name="CropLeftHalf" xml:space="preserve"><value>Linke Hälfte</value></data>
+  <data name="CropFrontCover" xml:space="preserve"><value>Vorderseite ohne Buchrücken</value></data>
+  <data name="SaveCover" xml:space="preserve"><value>Diese Seite verwenden</value></data>
+  <data name="CoverSaved" xml:space="preserve"><value>Titelbild geändert</value></data>
 </root>

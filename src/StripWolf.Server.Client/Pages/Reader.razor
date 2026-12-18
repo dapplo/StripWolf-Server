@@ -290,6 +290,9 @@
     private List<PageDto> _pages = [];
     private ReaderSettings _settings = new();
     private string _seriesId = "";
+    /// <summary>The book's own reading direction ("" none, the series' applies) and the direction the series reads in</summary>
+    private string _bookDirection = "";
+    private ReaderDirection _seriesDirection;
     private IReadOnlyList<int[]> _spreads = [];
     private List<PageSize> _layout = [];
     private IReadOnlyList<ReaderBookmark> _bookmarks = [];
@@ -451,7 +454,11 @@
             var pages = _readable && pagesTask is not null ? await pagesTask : [];
             var readingDirection = (await series)?.Metadata.ReadingDirection ?? "";
             _seriesId = book.SeriesId;
-            _settings = await Prefs.ReaderSettingsAsync(book.SeriesId, readingDirection);
+            _bookDirection = book.Metadata.ReadingDirection;
+            var follow = await Prefs.FollowRightToLeftAsync(Session.User);
+            // what the series reads in without this book's own direction: kept for the series when the direction is changed here
+            _seriesDirection = (await Prefs.ReaderSettingsAsync(book.SeriesId, readingDirection, book.Id, "", follow)).Direction;
+            _settings = await Prefs.ReaderSettingsAsync(book.SeriesId, readingDirection, book.Id, _bookDirection, follow);
             _pages = pages;
             _bookmarks = ReaderPages.Bookmarks(pages.Select(p => (p.Number, p.Bookmark)).ToList());
             _panelPages = panelsTask is null ? [] : await panelsTask;
@@ -877,7 +884,9 @@
         _ = SaveSettingsAsync();
     }
 
-    private Task SaveSettingsAsync() => _seriesId.Length == 0 ? Task.CompletedTask : Prefs.SaveReaderSettingsAsync(_seriesId, _settings);
+    private Task SaveSettingsAsync() => _seriesId.Length == 0 ? Task.CompletedTask
+        : _bookDirection.Length > 0 && _book is { } book ? Prefs.SaveReaderSettingsAsync(_seriesId, _settings, book.Id, _seriesDirection)
+        : Prefs.SaveReaderSettingsAsync(_seriesId, _settings);
 
     private async Task ResetZoom() => await Interop.CallOnAsync(_reader, "resetZoom");
 

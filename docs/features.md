@@ -493,7 +493,12 @@ The **reader**:
 - **Modes**: single page, **double page** (two pages side by side; the cover alone, like a printed book, optional), and
   **continuous scroll** (vertical strip, for webtoons).
 - **Reading direction**: left to right, right to left (manga) and vertical. The default comes from the series metadata
-  (ComicInfo `Manga`); webtoon series open in continuous scroll.
+  (ComicInfo `Manga`, an EPUB's `page-progression-direction`; the series takes the direction most of its books state, shown
+  as "Reading direction" on the series page); webtoon series open in continuous scroll. A book can have its own direction (read
+  from its file, or set and locked in the book editor; empty: the series' applies), which wins over the series'; the book page shows
+  the direction the reader uses and whether it comes from the series. The account page's "Read manga right to left" (on by default,
+  saved per user in the browser) can open right-to-left series and books left to right instead. A direction picked in the reader is
+  remembered for the series (for a book with its own direction: for that book) and wins over all of these.
 - **Fit**: screen, width, height or original size; background black, gray or white.
 - **Double pages**: in double-page mode a page declared a double page in ComicInfo, or a landscape page, is shown alone.
 - **Page types**: pages typed `Deleted` are always skipped; advertisements are skipped with "Skip advertisements" (off by default).

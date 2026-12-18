@@ -298,6 +298,33 @@ default title, and its books' titles and numbers, are read from the names: `docs
 2. **Analyze** (per new or changed book, `ScanWorkers` books at a time): hash the file (XXH128, as Komga; one sequential read that leaves the file in the page cache, so analysis and cover do not read it from disk again), detect the real format by magic bytes, list the image entries in natural order, record page media types, whether a RAR/7z archive is solid, and dimensions (read by `StripWolf.Formats/Images/ImageHeaders.cs` from the first 16 KiB of each JPEG, PNG, GIF, WebP, BMP or QOI page without ImageSharp and without exceptions; a JPEG whose frame header lies behind large EXIF, ICC or Photoshop segments has those skipped in the stream, not buffered; other formats such as TIFF, and headers the parser calls malformed, go to ImageSharp with the whole entry), read `ComicInfo.xml`, generate the cover thumbnail (a JPEG is decoded with the scaled IDCT at 1/2, 1/4 or 1/8 of its size and then resized). The series aggregates are refreshed once per series after the books are done.
 3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga). Every other ComicInfo element is kept too (read-only `metadata.comicInfo` in the StripWolf API), and the `Pages` list gives each page its types, double-page flag and bookmark; the cover is the first `FrontCover` page. The mapping of every element: `docs/comicinfo.md`.
 
+### Covers
+
+A book's generated cover is made from its cover page (the first page typed `FrontCover`, else page 1) by `BookProcessor`. **Wrap-around
+scans** (back cover, spine and front cover side by side on page 1) show only their front cover: `StripWolf.Formats.Images.CoverCrop.Automatic`
+crops a page that is at least 1.2 times wider than high when the book's other pages are upright (their median width/height at most
+0.9): it keeps a strip at the right edge (left for a series read right to left, or a ComicInfo `Manga` of `YesAndRightToLeft`) as wide
+as a median page would be at the cover page's height, so the spine and the back stay out wherever the middle is. Landscape albums
+(every page wide) and pages of unknown size stay whole. The crop is applied after EXIF orientation; the page is decoded large enough
+(the cover box grown by the crop's share, at most 8 times) that the part still fills the cover box. Readers always get the whole page.
+
+A person (admin) can choose instead (`Covers/CoverService.cs`, `docs/stripwolf-api.md` "Covers", the browser's "Change cover"):
+
+- **a book's page**: it gets the page type `FrontCover` as a person's page type (table `page_edit`, the same as the panel editor; it
+  wins over ComicInfo's, also after a new analysis), other pages lose `FrontCover`, and the generated cover is made again and selected;
+- **a part of that page** (table `book_cover`: the crop as fractions; all NULL = the whole page; no row = the automatic choice). A
+  new analysis or a `ComicInfo` refresh uses the chosen crop;
+- **a series' book** (table `series_cover_book`): the series shows that book's selected cover. The series cover is, in order: the
+  series' own selected thumbnail (an upload or an artwork file), the chosen book's cover (while it is a live book of the series),
+  the book the library's `seriesCover` rule picks (`ThumbnailSql.SeriesCoverIdExpression`). Choosing a book unselects the series'
+  own posters (they stay offered), and an artwork file found later does not take the selection; selecting or uploading a series
+  poster drops the chosen book. Going back to automatic unselects uploads: an artwork file shows if there is one, else the library's rule.
+
+Covers made before the automatic crop existed are fixed by `CropWideCoversTask` (low priority, queued for every library at start):
+it lists books without a chosen crop whose cover page is wide and whose generated cover is still wider than high
+(`ThumbnailRepository.ListWideCoversAsync`), and makes the cover again where the automatic choice crops. Once a cover is cropped it
+is upright and drops out of the list; landscape albums are looked at again on each start (database reads only).
+
 ### Local artwork
 
 With the library option `importLocalArtwork` (default `true`, as Komga) image files next to the books become `SIDECAR` thumbnails,

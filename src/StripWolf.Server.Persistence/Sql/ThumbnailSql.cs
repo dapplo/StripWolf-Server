@@ -6,7 +6,8 @@ internal static class ThumbnailSql
 {
     /// <summary>
     /// Expression giving the id of the thumbnail series <c>s</c> shows (needs aliases s and l = its library):
-    /// its own selected thumbnail, otherwise the selected thumbnail of a book chosen by the library's seriesCover
+    /// its own selected thumbnail, otherwise the selected thumbnail of the book a person chose (<c>series_cover_book</c>, while that book
+    /// is still a live book of the series), otherwise the selected thumbnail of a book chosen by the library's seriesCover
     /// (FIRST, LAST, FIRST_UNREAD_OR_FIRST, FIRST_UNREAD_OR_LAST; "unread" = not completed by the user).
     /// The CROSS JOINs fix the join order (SQLite never reorders a CROSS JOIN): the series' books first, through ix_book_series.
     /// Without planner statistics (a database that was never analyzed) SQLite otherwise starts from every book thumbnail
@@ -15,6 +16,11 @@ internal static class ThumbnailSql
     public static string SeriesCoverIdExpression(string userParam) => $"""
         COALESCE(
             (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'series' AND t.owner_id = s.id AND t.selected = 1 LIMIT 1),
+            (SELECT t.id FROM series_cover_book scb
+                CROSS JOIN book cb ON cb.id = scb.book_id
+                CROSS JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = cb.id AND t.selected = 1
+                WHERE scb.series_id = s.id AND cb.series_id = s.id AND cb.deleted_date IS NULL AND cb.ignored_reason IS NULL
+                LIMIT 1),
             (SELECT t.id FROM book cb
                 CROSS JOIN book_metadata cbm ON cbm.book_id = cb.id
                 CROSS JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = cb.id AND t.selected = 1

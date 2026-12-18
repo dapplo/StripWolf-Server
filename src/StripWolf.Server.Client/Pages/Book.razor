@@ -26,12 +26,13 @@ else
     </nav>
     @if (_coverPreview is not null)
     {
-        <ImageViewer Src="@_coverPreview" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null">
+        <ImageViewer Src="@_coverPreview" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null"
+                     BackSrc="@_coverBack" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages)">
             <Caption>@m.Title</Caption>
         </ImageViewer>
     }
     <div class="detail">
-        <div class="cover"><div class="cover-art">
+        <div class="@(_bookCover3D ? "cover book-3d " + BookCover3D.DepthClass(pages) : "cover")"><div class="cover-art">
             <CoverImg Src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ThumbnailId is not null)
             {
@@ -100,6 +101,7 @@ else
                 {
                     <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
                     <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditDetails</button>
+                    <button type="button" class="btn" @onclick="() => _changingCover = true" data-testid="change-cover"><Icon Name="image" /> @Text.ChangeCover</button>
                     @if (_book.Metadata.Isbn.Length > 0)
                     {
                         <button type="button" class="btn" title="@Text.LookupIsbnHint" disabled="@_lookingUp" data-testid="lookup-isbn" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupIsbn</button>
@@ -170,6 +172,10 @@ else
                 @foreach (var group in m.Authors.GroupBy(a => a.Role))
                 {
                     <dt>@Text.Role(group.Key)</dt><dd>@string.Join(", ", group.Select(a => a.Name))</dd>
+                }
+                @if (EffectiveDirection is { Length: > 0 } direction)
+                {
+                    <dt>@Text.ReadingDirection</dt><dd data-testid="book-reading-direction">@Text.Direction(direction)@if (m.ReadingDirection.Length == 0) { <span class="muted small"> (@Text.FromTheSeries)</span> }</dd>
                 }
                 <dt>@Text.Pages</dt><dd>@pages</dd>
                 <dt>@Text.Size</dt><dd>@_book.Size</dd>
@@ -279,6 +285,10 @@ else
     {
         <BookMetadataEditor Book="_book" OnClose="() => _editing = false" OnSaved="LoadAsync" />
     }
+    @if (_changingCover)
+    {
+        <CoverDialog Book="_book" OnClose="() => _changingCover = false" OnChanged="LoadAsync" />
+    }
     @if (_deletingFile)
     {
         <ConfirmDialog Title="@Text.DeleteFileTitle" ConfirmLabel="@Text.DeleteFile" Message="@Text.DeleteFileMessage(_book.Url)"
@@ -310,6 +320,7 @@ else
     private List<ReadListDto> _readLists = [];
     private bool _notFound;
     private bool _editing;
+    private bool _changingCover;
     private bool _addToReadList;
     private bool _deletingFile;
     private bool _ignoring;
@@ -400,6 +411,12 @@ else
     }
 
     private bool _showLocations;
+    private bool _bookCover3D;
+    /// <summary>The series' reading direction, shown when the book has none of its own</summary>
+    private string _seriesDirection = "";
+
+    /// <summary>The direction the reader uses: the book's own, else its series'</summary>
+    private string EffectiveDirection => _book is { Metadata.ReadingDirection: { Length: > 0 } own } ? own : _seriesDirection;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -411,7 +428,9 @@ else
         _loadedKey = key;
         _coverPreview = null;
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
+        _bookCover3D = await Prefs.ShowBookCover3DAsync(Session.User);
         _book = null;
+        _seriesDirection = "";
         _notFound = false;
         RestartToken();
         await LoadAsync();
@@ -432,6 +451,7 @@ else
             _notFound = _book is null;
             if (_book is not null)
             {
+                _seriesDirection = (await Api.SeriesAsync(_book.SeriesId, token))?.Metadata.ReadingDirection ?? "";
                 History.SetParent($"book/{Esc(Id)}", SeriesHref);
             }
             _previous = await previous;
@@ -477,6 +497,8 @@ else
     }
 
     private string? _coverPreview;
+    // the back cover for turning the book over in the full-size view: only with the 3D book option and when the user may see pages
+    private string? _coverBack;
 
     /// <summary>
     /// Shows the cover over the whole screen (<see cref="CoverPreview"/>): the full cover page when the cover was made from one and the
@@ -489,17 +511,22 @@ else
             return;
         }
         var url = Live.Cover("books", book.Id, book.ThumbnailId);
+        string? back = null;
         try
         {
             var thumbnails = await Api.BookThumbnailsAsync(book.Id);
+            var pages = Readable && !IsTextEpub && Session.CanReadPages ? await Api.PagesAsync(book.Id) : [];
             if (CoverPreview.Poster(thumbnails) is { } poster)
             {
                 url = CoverPreview.PosterUrl(book.Id, poster.Id);
             }
-            else if (Readable && !IsTextEpub && Session.CanReadPages
-                     && CoverPreview.CoverPage(await Api.PagesAsync(book.Id)) is { } page)
+            else if (CoverPreview.CoverPage(pages) is { } page)
             {
                 url = PageImages.Url(book.Id, page.Number, page.MediaType, version: PageImages.Version(book));
+            }
+            if (_bookCover3D && CoverPreview.BackPage(pages) is { } backPage)
+            {
+                back = PageImages.Url(book.Id, backPage.Number, backPage.MediaType, version: PageImages.Version(book));
             }
         }
         catch (ApiException)
@@ -508,6 +535,7 @@ else
         }
         if (_book == book && url is not null)
         {
+            _coverBack = back;
             _coverPreview = url;
         }
     }

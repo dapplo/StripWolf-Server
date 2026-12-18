@@ -51,7 +51,7 @@ Rules:
 | `LanguageISO` | `series_metadata.language` (normalized BCP 47) and `book_comicinfo.language_iso` (as written) | `series.metadata.language`, `metadata.comicInfo.languageIso` | language filter |
 | `Format` | `book_comicinfo.format` | `metadata.comicInfo.format` | book details |
 | `BlackAndWhite` | `book_comicinfo.black_and_white` (`Yes`/`No`/`Unknown`) | `metadata.comicInfo.blackAndWhite` | book details |
-| `Manga` | series reading direction (`No` → LEFT_TO_RIGHT, `YesAndRightToLeft` → RIGHT_TO_LEFT) and `book_comicinfo.manga` (raw) | `series.metadata.readingDirection`, `metadata.comicInfo.manga` | reader direction; book details |
+| `Manga` | the book's own reading direction (`No` → LEFT_TO_RIGHT, `YesAndRightToLeft` → RIGHT_TO_LEFT, `book_metadata.reading_direction`, lockable), the series reading direction (the most frequent of its books') and `book_comicinfo.manga` (raw) | `metadata.readingDirection` (StripWolf API), `series.metadata.readingDirection`, `metadata.comicInfo.manga` | reader direction (the book's own, else the series'); book details |
 | `Characters` | `book_character` | `metadata.comicInfo.characters` | `character` search condition, full-text search, book details (links to the search) |
 | `Teams` | `book_team` | `metadata.comicInfo.teams` | `team` search condition, full-text search, book details (links) |
 | `Locations` | `book_location` | `metadata.comicInfo.locations` | `location` search condition, full-text search, book details (links) |
@@ -110,7 +110,8 @@ the value is locked (a person edited it). A locked empty value removes the file'
 them (tags and genres ignoring case, `Series` with `Volume`), so a scan of the download gives the same details again. The elements:
 `Title` (not a title the scanner made from the file name), `Summary`, `Number`, `Year`/`Month`/`Day`, the author roles (as a whole),
 `Tags`, `Web` (the links), `GTIN` (the ISBN; a `GTIN` that is no ISBN, such as a UPC, is never replaced or removed), and from the
-series `Series`, `Publisher`, `LanguageISO`, `Genre`, `Count` and `Manga` (only right to left, or a locked direction). Unlocked values
+series `Series`, `Publisher`, `LanguageISO`, `Genre`, `Count`, and `Manga` from the book's own reading direction, else the series'
+(only right to left, or a locked direction). Unlocked values
 that differ from what the file says come from a library that does not import ComicInfo: the file's own values are kept. A CBZ without
 a ComicInfo.xml gets one only when the server knows more than its file and folder names (number and series title). Element changes go
 through `ComicInfoRewriter.SetElements` (Formats), which keeps the rest of the document and puts new elements in schema order.

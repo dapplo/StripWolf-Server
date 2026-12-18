@@ -270,6 +270,10 @@ internal static class M0001Initial
             -- page), USER (edited); '' without an ISBN
             isbn_source TEXT NOT NULL DEFAULT '',
             links_lock INTEGER NOT NULL DEFAULT 0,
+            -- StripWolf: the book's own reading direction (Komga names), from its file (ComicInfo Manga, EPUB page-progression-direction)
+            -- or edited; NULL: the series' direction applies
+            reading_direction TEXT NULL,
+            reading_direction_lock INTEGER NOT NULL DEFAULT 0,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
@@ -737,6 +741,11 @@ internal static class M0001Initial
         if (!HasColumn(session, "media", "page_crcs"))
         {
             session.Exec("ALTER TABLE media ADD COLUMN page_crcs INTEGER NOT NULL DEFAULT 0;");
+        }
+        if (!HasColumn(session, "book_metadata", "reading_direction"))
+        {
+            // a book's own reading direction; a metadata refresh fills it for the books scanned before (docs/comicinfo.md, "Manga")
+            session.Exec("ALTER TABLE book_metadata ADD COLUMN reading_direction TEXT NULL; ALTER TABLE book_metadata ADD COLUMN reading_direction_lock INTEGER NOT NULL DEFAULT 0;");
         }
         if (!HasColumn(session, "media", "panels_read"))
         {
@@ -1487,5 +1496,30 @@ internal static class M0001Initial
             PRIMARY KEY (library_id, book_url)
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_loose_book_join_series ON loose_book_join (library_id, series_url);
+        """;
+
+    /// <summary>
+    /// Covers a person chose (docs/architecture.md, "Covers"); added in place before the first release and run on every open like
+    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string CoverChoiceSql = """
+        -- the part of a book's cover page its generated cover is made from, chosen by a person: fractions of the page (EXIF
+        -- orientation applied); all four NULL = the whole page. No row: the automatic choice (a wrap-around scan's front cover)
+        CREATE TABLE IF NOT EXISTS book_cover (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            crop_left REAL NULL,
+            crop_top REAL NULL,
+            crop_width REAL NULL,
+            crop_height REAL NULL,
+            chosen_date TEXT NOT NULL
+        ) WITHOUT ROWID;
+        -- the book whose cover a series shows, chosen by a person: wins over the library's seriesCover rule and over local artwork
+        -- (cover.jpg); an uploaded series poster that is selected wins over it (selecting one removes the row)
+        CREATE TABLE IF NOT EXISTS series_cover_book (
+            series_id TEXT PRIMARY KEY NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            chosen_date TEXT NOT NULL
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_series_cover_book_book ON series_cover_book (book_id);
         """;
 }

@@ -45,4 +45,21 @@ public class CoverPreviewTests
         Assert.Equal("t3", CoverPreview.Poster([Thumbnail("t3", "SIDECAR", true)])!.Id);
         Assert.Equal("api/stripwolf/v1/books/a%20b/thumbnails/t%2F2", CoverPreview.PosterUrl("a b", "t/2"));
     }
+    [Fact]
+    public void The_back_cover_is_the_last_BackCover_page_else_the_last_page_a_reader_shows()
+    {
+        Assert.Equal(2, CoverPreview.BackPage([Page(1), Page(2, "BackCover"), Page(3), Page(4, "Deleted")])!.Number);
+        Assert.Equal(3, CoverPreview.BackPage([Page(1), Page(2), Page(3), Page(4, "Deleted")])!.Number);
+        Assert.Equal(2, CoverPreview.BackPage([Page(1), Page(2), Page(3, "Deleted"), Page(4) with { Skip = true }])!.Number);
+    }
+
+    [Fact]
+    public void There_is_no_back_cover_without_another_page_or_when_the_front_shows_back_and_front()
+    {
+        Assert.Null(CoverPreview.BackPage([]));
+        Assert.Null(CoverPreview.BackPage([Page(1)]));
+        Assert.Null(CoverPreview.BackPage([Page(1), Page(2, "Deleted")]));
+        Assert.Null(CoverPreview.BackPage([Page(1) with { Width = 4573, Height = 3067 }, Page(2) with { Width = 2118, Height = 3067 }]));
+        Assert.Equal(2, CoverPreview.BackPage([Page(1) with { Width = 1920, Height = 2524 }, Page(2)])!.Number);
+    }
 }

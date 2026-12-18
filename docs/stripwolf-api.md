@@ -64,7 +64,10 @@ What these endpoints add to Komga's:
 
 - **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
   `metadata.comicInfo`, `metadata.isbnSource` and `metadata.otherIsbns` (the book's ISBNs beside `isbn`, read-only;
-  `docs/isbn-lookup.md`, "Several ISBNs"; `docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
+  `docs/isbn-lookup.md`, "Several ISBNs"; `docs/comicinfo.md`, "ISBN lookup" and "Uploads" below), `metadata.readingDirection` and
+  `metadata.readingDirectionLock` (the book's own reading direction in Komga's names, from its file's ComicInfo `Manga` or an EPUB's
+  `page-progression-direction`, or edited; "" when the series' `readingDirection` applies; `PATCH books/{id}/metadata` takes both,
+  `"readingDirection": null` clears it); the page fields
   `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable` and `acceptsUploads` (new books
   can be stored in it: it is writable or has a write folder, so it is a choice for uploads); in the admin API's `AdminLibraryDto`,
   after `writable`, the library settings `writePath`, `convertTextBooks`, `includeTextBooks`,
@@ -115,7 +118,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -149,7 +152,7 @@ fields of `GET admin/libraries/stats` and `GET admin/tasks/progress`). `isbnLook
 from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET admin/libraries/stats` and `GET admin/tasks/progress`);
 only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below. `serverSync`: "Sync source" below. `imports`: "Import folders" below.
 `repeatedPages`: pages carry `skip` and `page-hashes` exists (see "Repeated pages"). `uploadCheck`: `POST uploads/check` exists (see
-"Checking for duplicates before an upload").
+"Checking for duplicates before an upload"). `covers`: `books/{id}/cover` and `series/{id}/cover` (see "Covers").
 
 ## GET sync
 
@@ -772,6 +775,38 @@ X-API-Key: 4f0c...
 - `coverETag` is the id of the book's selected thumbnail (null before the first cover exists), the ETag that
   `GET /api/stripwolf/v1/books/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
 - 404 when the series does not exist or the caller cannot see it.
+
+## Covers
+
+Feature `covers` in `capabilities`. Reading is open to everyone who sees the book or series; changing needs an admin. Posters
+(uploads, local artwork) stay with the Komga thumbnail endpoints (`GET/POST books/{id}/thumbnails`, `PUT .../selected`, also for
+series); these endpoints choose what the generated cover is made from. Design: `docs/architecture.md`, "Covers".
+
+### GET books/{id}/cover, PUT books/{id}/cover
+
+```json
+{ "page": 1, "mode": "AUTOMATIC", "crop": { "left": 0.543, "top": 0, "width": 0.457, "height": 1 }, "automaticCrop": { "left": 0.543, "top": 0, "width": 0.457, "height": 1 } }
+```
+
+- `page`: the cover page (1-based; the first page typed `FrontCover`, else 1).
+- `mode`: `AUTOMATIC` (a wrap-around scan shows its front cover, any other page all of it), `WHOLE_PAGE` or `CROP` (a person chose).
+- `crop`: the part of the page the cover is made from now, as fractions of the page as shown (EXIF orientation applied); null: the
+  whole page. Also set in `AUTOMATIC` mode when the server crops.
+- `automaticCrop`: what `AUTOMATIC` would give for `?page=n` (default: the cover page), so a client can show it before choosing that page.
+  404 for a page the book does not have.
+
+`PUT` (admins) takes `{ "page": 3, "mode": "CROP", "crop": { "left": 0, "top": 0, "width": 0.5, "height": 1 } }` (`crop` only with
+`CROP`: inside the page, at least 5 % wide and high, else 400) and answers the new state. The page becomes the front cover (page
+type `FrontCover`, as `PUT books/{id}/pages/{number}/type`; other pages lose it), the cover is made again and selected (uploaded
+posters stay offered). 404 for a book the caller cannot see or a page it does not have, 409 when the file or page cannot be read.
+
+### GET series/{id}/cover, PUT series/{id}/cover
+
+`{ "bookId": "0SFXV9B3C4D5F" }`: the book whose cover the series shows, chosen by a person; null when none. `PUT` (admins) with one
+of the series' live books (else 400) shows that book's cover and unselects the series' own posters (they stay offered); with
+`null` it goes back to the automatic choice: uploaded posters are unselected, an image next to the files (`cover.jpg`) shows if there
+is one, else the book the library's `seriesCover` setting picks. Selecting or uploading a series poster drops the chosen book.
+404 for a series the caller cannot see.
 
 ## POST thumbnails
 

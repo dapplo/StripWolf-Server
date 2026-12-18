@@ -924,7 +924,8 @@ public sealed class ScanRepository(Database database) : IScanRepository
         return database.WriteAsync(session =>
         {
             var locks = session.Command("""
-                SELECT title_lock, summary_lock, number_lock, number_sort_lock, release_date_lock, authors_lock, tags_lock, isbn_lock, links_lock
+                SELECT title_lock, summary_lock, number_lock, number_sort_lock, release_date_lock, authors_lock, tags_lock, isbn_lock, links_lock,
+                       reading_direction_lock
                 FROM book_metadata WHERE book_id = $b
                 """);
             locks.P("$b", bookId);
@@ -935,7 +936,8 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 {
                     return false;
                 }
-                l = [reader.Bool(0), reader.Bool(1), reader.Bool(2), reader.Bool(3), reader.Bool(4), reader.Bool(5), reader.Bool(6), reader.Bool(7), reader.Bool(8)];
+                l = [reader.Bool(0), reader.Bool(1), reader.Bool(2), reader.Bool(3), reader.Bool(4), reader.Bool(5), reader.Bool(6), reader.Bool(7), reader.Bool(8),
+                    reader.Bool(9)];
             }
             var now = session.Now();
             var title = !l[0] && !string.IsNullOrWhiteSpace(input.Title) ? input.Title.Trim() : null;
@@ -949,6 +951,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                     release_date = CASE WHEN $hasRelease THEN $release ELSE release_date END,
                     isbn = COALESCE($isbn, isbn),
                     isbn_source = CASE WHEN $isbn IS NOT NULL THEN 'COMICINFO' ELSE isbn_source END,
+                    reading_direction = COALESCE($direction, reading_direction),
                     last_modified_date = $now
                 WHERE book_id = $b
                 """);
@@ -958,6 +961,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 .P("$numberSort", l[3] ? null : input.NumberSort)
                 .P("$hasRelease", !l[4] && input.ReleaseDate is not null).P("$release", input.ReleaseDate)
                 .P("$isbn", l[7] ? null : input.Isbn)
+                .P("$direction", l[9] || input.ReadingDirection is null ? null : EnumNames.Of(input.ReadingDirection.Value))
                 .P("$now", now).P("$b", bookId);
             update.ExecuteNonQuery();
             if (!l[5] && input.Authors is { } authors)

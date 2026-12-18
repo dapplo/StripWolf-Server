@@ -1,3 +1,4 @@
+using StripWolf.Formats.Images;
 using System.Runtime.InteropServices;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
@@ -72,18 +73,25 @@ public sealed class ImageService : IImageProcessor, IDisposable
     /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
     /// <exception cref="InvalidDataException">The source is not an image ImageSharp can decode.</exception>
     public async Task<ImageDetails> CreateThumbnailAsync(Stream source, Stream destination, int maxWidth, int maxHeight, CancellationToken cancellationToken = default,
-        WorkPriority priority = WorkPriority.Interactive)
+        WorkPriority priority = WorkPriority.Interactive, CoverCrop? crop = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxWidth, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxHeight, 1);
 
+        if (crop is { IsWholePage: true })
+        {
+            crop = null;
+        }
         return await RunAsync(source, destination, priority, cancellationToken, (input, info, output) =>
         {
+            // A crop is decoded large enough that the part still fills the box: the box grows by the part's share of the image
+            var (boxWidth, boxHeight) = crop is null ? (maxWidth, maxHeight) : CropBox(maxWidth, maxHeight, crop);
+
             // Let the decoder scale down while decoding (JPEG uses a scaled IDCT) instead of decoding a 4000x6000 scan
             // (~96 MB as Rgba32) and resizing afterwards. A square box, so an EXIF rotation can't make it too small.
-            var maxSide = Math.Max(maxWidth, maxHeight);
+            var maxSide = Math.Max(boxWidth, boxHeight);
             var decoderOptions = new DecoderOptions
             {
                 Configuration = _configuration,
@@ -101,24 +109,29 @@ public sealed class ImageService : IImageProcessor, IDisposable
                 using var rgb = decoderOptions.TargetSize is not null
                     ? JpegDecoder.Instance.Decode<Rgb24>(new JpegDecoderOptions
                     {
-                        GeneralOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1, TargetSize = JpegTarget(info, maxWidth, maxHeight) },
+                        GeneralOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1, TargetSize = JpegTarget(info, boxWidth, boxHeight) },
                         ResizeMode = JpegDecoderResizeMode.IdctOnly,
                     }, input)
                     : Image.Load<Rgb24>(decoderOptions, input);
-                return SaveThumbnail(rgb, output, maxWidth, maxHeight, flatten: false);
+                return SaveThumbnail(rgb, output, maxWidth, maxHeight, flatten: false, crop);
             }
             using var image = Image.Load<Rgba32>(decoderOptions, input);
-            return SaveThumbnail(image, output, maxWidth, maxHeight, flatten: true);
+            return SaveThumbnail(image, output, maxWidth, maxHeight, flatten: true, crop);
         }).ConfigureAwait(false);
     }
 
     /// <summary>Orients, fits into the box (Lanczos3, never larger), flattens onto white when asked and writes the JPEG</summary>
-    private ImageDetails SaveThumbnail<TPixel>(Image<TPixel> image, Stream output, int maxWidth, int maxHeight, bool flatten)
+    private ImageDetails SaveThumbnail<TPixel>(Image<TPixel> image, Stream output, int maxWidth, int maxHeight, bool flatten, CoverCrop? crop = null)
         where TPixel : unmanaged, IPixel<TPixel>
     {
         image.Mutate(context =>
         {
             context.AutoOrient();
+            if (crop is not null && context.GetCurrentSize() is var oriented)
+            {
+                var (x, y, width, height) = crop.ToPixels(oriented.Width, oriented.Height);
+                context.Crop(new Rectangle(x, y, width, height));
+            }
             if (context.GetCurrentSize() is var size && (size.Width > maxWidth || size.Height > maxHeight))
             {
                 context.Resize(new ResizeOptions { Mode = ResizeMode.Max, Size = new Size(maxWidth, maxHeight), Sampler = KnownResamplers.Lanczos3 });
@@ -596,6 +609,13 @@ public sealed class ImageService : IImageProcessor, IDisposable
             }
         }
     }
+
+    /// <summary>
+    /// The box to decode into for a thumbnail of <paramref name="crop"/>: each side of the thumbnail box grown by the part's share of
+    /// the image on that side (at most 8 times, the largest step of a JPEG's scaled decoding), so the part alone still fills the box
+    /// </summary>
+    internal static (int Width, int Height) CropBox(int maxWidth, int maxHeight, CoverCrop crop) =>
+        ((int)Math.Ceiling(maxWidth * Math.Min(8, 1 / crop.Width)), (int)Math.Ceiling(maxHeight * Math.Min(8, 1 / crop.Height)));
 
     /// <summary>
     /// The decode size for a JPEG thumbnail: the page scaled (keeping its aspect ratio) so that it covers the fitted thumbnail both

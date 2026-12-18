@@ -168,4 +168,10 @@ public sealed record BookMetadataUpdate
     /// <see cref="IsbnSources.Matched"/> (picked from a catalogue search, docs/isbn-lookup.md "Fetch details")
     /// </summary>
     public string? IsbnSource { get; init; }
+    /// <summary>
+    /// StripWolf addition (StripWolf API only): the book's own reading direction; null clears it, so the series' direction applies
+    /// </summary>
+    public Optional<ReadingDirection?> ReadingDirection { get; init; }
+
+    public bool? ReadingDirectionLock { get; init; }
 }
