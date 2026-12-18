@@ -524,7 +524,8 @@ UPCs"); 404 when neither found one or never ran (and for a book the caller canno
 ### GET admin/books/{id}/ocr, POST admin/books/{id}/ocr
 
 Admins only. `GET`: the stored OCR search of the book's imprint pages (`docs/ocr.md`, "A book's search"); 404 when it was never
-searched (and for a book the caller cannot see). `result` is `FOUND`, `NONE`, `NO_TEXT_PAGE` or `FAILED`; `current` is false when
+searched (and for a book the caller cannot see), unless it is being read again: `reading` is `QUEUED` or `RUNNING` while a
+"Read again" waits or runs (null otherwise), and without a stored search `result` and `scannedDate` are then null. `result` is `FOUND`, `NONE`, `NO_TEXT_PAGE` or `FAILED`; `current` is false when
 the search was made for another state of the file or, without an ISBN, by an older search version (the book is then read again);
 `textPages` the text pages read; `readPages` the pages read by OCR in the order read (text pages and the covers read whole) and
 `failedPages` those that could not be read (both empty for searches stored before they were kept); with `FOUND` the `isbn`, its
@@ -532,10 +533,11 @@ the search was made for another state of the file or, without an ISBN, by an old
 
 ```json
 { "result": "NONE", "scannedDate": "2026-12-18T19:12:03Z", "readerVersion": 5, "current": true, "textPages": 1, "seconds": 2.1,
-  "readPages": [52, 4], "failedPages": [], "isbn": null, "page": null, "line": null, "canReadAgain": true }
+  "readPages": [52, 4], "failedPages": [], "isbn": null, "page": null, "line": null, "canReadAgain": true,
+  "reading": null }
 ```
 
-`POST`: forgets the stored search and queues the library's OCR search, which reads the book again; 202. 400 when the library does
+`POST`: forgets the stored search and reads the book again at once (ahead of background work, also while it is paused); 202. 400 when the library does
 not search with OCR, the OCR cannot run on this server, or the book has an ISBN of its own (anything but none or `MATCHED`, or a
 locked one), which a search would not replace.
 
@@ -1994,8 +1996,11 @@ Admins (**403** otherwise); **204** with no body, also when nothing changes (pau
 server's own background work without cancelling or forgetting any of it, for whatever reason an admin has (the NAS is busy with a
 backup, the disks should sleep, a big copy into a library is not finished yet):
 
-- the task worker takes no new task: scans (also the scheduled ones, those at startup and those of the file watcher), analyses,
-  metadata refreshes, hashing, emptying the trash, the barcode and OCR searches and the ISBN lookup wait in the queue (`tasksPending`);
+- the task worker takes no new background task: scans (also the scheduled ones, those at startup and those of the file watcher),
+  analyses, metadata refreshes, hashing, the barcode and OCR searches and the ISBN lookup wait in the queue (`tasksPending`). What
+  an admin asks for on one library, series or comic still runs at once: emptying the trash, "Read again" of a book's OCR, Analyze
+  and Refresh metadata of one series or book (also "Check again" of one ignored file) and writing one series' details into its
+  files (`docs/architecture.md`, "Admin quick actions do not queue behind background work");
 - a running scan or analysis stops before its next book (the books being analyzed finish), hashing before its next file; the barcode
   and OCR searches and the ISBN lookup stop before their next book and queue themselves again, as when other work comes first;
 - the conversion worker starts no library or ahead-of-time conversion (the running one finishes); conversions someone asked for or
@@ -2083,8 +2088,8 @@ Komga page (`Cache-Control: no-store`) of:
 as `ERR_1002` translated), followed by what exactly went wrong where the analysis knows it: the exception and the archive entry the
 reader was at, or the pages that could not be read and why (stored in `media.comment_detail`, never part of the Komga API); `override` is `INCLUDE`, `IGNORE` or `null`; `lastSeen` is the end of the library's last scan.
 `lastRead` is when the file was last read (analyzed), so after a "Check again" it says when that check ran. `check` is the state of
-a requested re-read (`POST admin/books/{id}/analyze`): `QUEUED` (waits behind other background work), `RUNNING`, `PAUSED` (waits
-because an admin paused the background work), or `null` when none waits or runs. Pressing "Check again" again while one waits or
+a requested re-read (`POST admin/books/{id}/analyze`): `QUEUED` (waits; a single "Check again" runs ahead of the background work, a "Check all again"
+behind it), `RUNNING`, `PAUSED` (a "Check all again" that waits because an admin paused the background work), or `null` when none waits or runs. Pressing "Check again" again while one waits or
 runs queues nothing more. `pagesCount` is the number of pages the analysis found (0 for an unreadable file or a text EPUB
 without pages); `thumbnailId` is the book's selected cover (`GET books/{id}/thumbnail?v=<thumbnailId>`), or `null` while it has
 none. The browser keeps showing that state on the row until the check ran, then "Checked again …: still

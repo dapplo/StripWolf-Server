@@ -67,6 +67,25 @@ public sealed class BackgroundPauseTests
         queue.Done(lookup);
     }
 
+    [Fact]
+    public async Task What_a_person_asked_for_runs_through_a_pause_even_deep_inside()
+    {
+        var pause = NewPause(new MemorySettings());
+        await pause.PauseAsync(Ct);
+        var asked = new AnalyzeSeriesTask("lib", "s1", Asked: true);
+        using (pause.Track(asked, exempt: true))
+        {
+            // the quick lane's flow: no wait holds it, not the lane's nor one deep inside the task (a series analysis' turns)
+            await Task.Run(async () => await pause.WaitAsync(Ct), Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            Assert.False(pause.HoldsThisFlow);
+            Assert.False(pause.IsHolding(asked));
+        }
+        // outside it the pause holds again
+        Assert.True(pause.HoldsThisFlow);
+        Assert.False(pause.WaitAsync(Ct).AsTask().IsCompleted);
+        await pause.ResumeAsync(Ct);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         for (var i = 0; i < 200 && !condition(); i++)

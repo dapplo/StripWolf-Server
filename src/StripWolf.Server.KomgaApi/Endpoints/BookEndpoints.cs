@@ -148,14 +148,14 @@ public static class BookEndpoints
         group.MapPost("/{id}/analyze", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+            queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id, Asked: true));
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
 
         group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id));
+            queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id, Asked: true));
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
 

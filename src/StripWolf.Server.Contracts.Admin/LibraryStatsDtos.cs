@@ -131,10 +131,11 @@ public sealed record BookBarcodeDto(string Code, int Page, string Prefix, string
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/admin/books/{id}/ocr</c>: the stored OCR search of the book's imprint pages (docs/stripwolf-api.md,
-/// "OCR"); 404 when it was never searched
+/// "OCR"); 404 when it was never searched and is not being read
 /// </summary>
 /// <param name="Result"><c>FOUND</c>, <c>NONE</c> (text pages were read, no ISBN on them), <c>NO_TEXT_PAGE</c> (none of the pages looked
-/// at holds only text) or <c>FAILED</c> (a page could not be read)</param>
+/// at holds only text) or <c>FAILED</c> (a page could not be read); null while a comic without a stored search is being read
+/// (<paramref name="Reading"/>), and then the other fields are empty too</param>
 /// <param name="ScannedDate">When the search ran</param>
 /// <param name="ReaderVersion">The version of the OCR search it was made with</param>
 /// <param name="Current">Made with the current version for the book's file as it is now: false means the book is read again
@@ -149,5 +150,8 @@ public sealed record BookBarcodeDto(string Code, int Page, string Prefix, string
 /// <param name="Line">The line of text it was read from</param>
 /// <param name="CanReadAgain">True when <c>POST</c> on the same path would read the book again: its library searches with OCR and the
 /// book has no ISBN of its own</param>
-public sealed record BookOcrDto(string Result, DateTime ScannedDate, int ReaderVersion, bool Current, int TextPages, double Seconds,
-    List<int> ReadPages, List<int> FailedPages, string? Isbn = null, int? Page = null, string? Line = null, bool CanReadAgain = false);
+/// <param name="Reading">A person asked to read it again: <c>QUEUED</c> or <c>RUNNING</c> (it runs at once, beside the background
+/// work); null otherwise</param>
+public sealed record BookOcrDto(string? Result, DateTime? ScannedDate, int ReaderVersion, bool Current, int TextPages, double Seconds,
+    List<int> ReadPages, List<int> FailedPages, string? Isbn = null, int? Page = null, string? Line = null, bool CanReadAgain = false,
+    string? Reading = null);

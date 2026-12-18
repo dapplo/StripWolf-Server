@@ -30,6 +30,39 @@ public sealed class TaskQueueTests
     }
 
     [Fact]
+    public async Task What_a_person_asks_for_on_one_comic_or_series_runs_on_the_quick_lane()
+    {
+        var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
+        queue.Enqueue(new HashLibraryTask("lib"));
+        var hash = await queue.DequeueAsync(Ct);
+
+        // the scan's own series work stays in the background; the same ask from a person moves it to the quick lane
+        Assert.True(queue.Enqueue(new AnalyzeSeriesTask("lib", "s1")));
+        Assert.Null(new AnalyzeSeriesTask("lib", "s1").ExclusiveLibrary);
+        Assert.True(queue.Enqueue(new AnalyzeSeriesTask("lib", "s1", Asked: true)));
+        Assert.True(queue.Enqueue(new RefreshSeriesMetadataTask("lib", "s2", Asked: true)));
+        Assert.True(queue.Enqueue(new ReadBookIsbnTextTask("lib", "b1")));
+        Assert.True(queue.Enqueue(new WriteDetailsTask("lib", "s3")));
+        // asked twice: still once
+        Assert.False(queue.Enqueue(new ReadBookIsbnTextTask("lib", "b1")));
+
+        var quick = new List<ServerTask>();
+        for (var i = 0; i < 4; i++)
+        {
+            var task = await queue.DequeueImmediateAsync(Ct);
+            // series work waits for a running scan of its library; reading one comic's pages does not need to
+            Assert.Equal(task is ReadBookIsbnTextTask ? null : "lib", task.ExclusiveLibrary);
+            quick.Add(task);
+            queue.Done(task);
+        }
+        Assert.Equal(["AnalyzeSeriesTask", "RefreshSeriesMetadataTask", "ReadBookIsbnTextTask", "WriteDetailsTask"],
+            quick.Select(task => task.GetType().Name));
+        // the promoted analysis left the background lane: only the hashing is left there, and it is running
+        queue.Done(hash);
+        Assert.Empty(queue.CountByType());
+    }
+
+    [Fact]
     public async Task Conversions_report_what_they_start_after()
     {
         var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);

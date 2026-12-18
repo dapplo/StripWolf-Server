@@ -1531,6 +1531,7 @@ public static class Text
         "HashPages" => L("TaskType_HashPages"),
         "ReadPanels" => L("TaskType_ReadPanels"),
         "ReadIsbnText" => L("TaskType_ReadIsbnText"),
+        "ReadBookIsbnText" => L("TaskType_ReadBookIsbnText"),
         "LookupIsbn" => L("TaskType_LookupIsbn"),
         "WriteDetails" => L("TaskType_WriteDetails"),
         "CropWideCovers" => L("TaskType_CropWideCovers"),
@@ -1653,7 +1654,9 @@ public static class Text
     public static string BookOcrHint => L("BookOcrHint");
     public static string BookOcrReadAgain => L("BookOcrReadAgain");
     public static string BookOcrReadAgainHint => L("BookOcrReadAgainHint");
-    public static string BookOcrQueued => L("BookOcrQueued");
+
+    /// <summary>A book's OCR read that a person asked for (<c>BookOcrDto.Reading</c>): waiting or running</summary>
+    public static string BookOcrReading(string reading) => reading == "RUNNING" ? L("BookOcrRunning") : L("BookOcrWaiting");
     public static string BookOcrOutdated => L("BookOcrOutdated");
 
     /// <summary>What the stored OCR search of a book found (<c>BookOcrDto.Result</c>)</summary>
@@ -1667,7 +1670,7 @@ public static class Text
     };
 
     /// <summary>The pages the OCR read and could not read, when, and how long it took</summary>
-    public static string BookOcrDetails(IReadOnlyList<int> readPages, IReadOnlyList<int> failedPages, DateTime scanned, double seconds)
+    public static string BookOcrDetails(IReadOnlyList<int> readPages, IReadOnlyList<int> failedPages, DateTime? scanned, double seconds)
     {
         var parts = new List<string>();
         if (readPages.Count > 0)
@@ -1678,7 +1681,10 @@ public static class Text
         {
             parts.Add(F("BookOcrPagesFailed", string.Join(", ", failedPages)));
         }
-        parts.Add(DateAndTime(scanned));
+        if (scanned is { } date)
+        {
+            parts.Add(DateAndTime(date));
+        }
         parts.Add(seconds.ToString("0.0", CultureInfo.CurrentCulture) + " s");
         return string.Join(" · ", parts);
     }

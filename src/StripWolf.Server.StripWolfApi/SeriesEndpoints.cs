@@ -130,7 +130,7 @@ public static class SeriesEndpoints
         admin.MapPost("/{id}/analyze", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
         {
             var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new AnalyzeSeriesTask(libraryId, id));
+            queue.Enqueue(new AnalyzeSeriesTask(libraryId, id, Asked: true));
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
 
@@ -145,7 +145,7 @@ public static class SeriesEndpoints
         admin.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
         {
             var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new RefreshSeriesMetadataTask(libraryId, id));
+            queue.Enqueue(new RefreshSeriesMetadataTask(libraryId, id, Asked: true));
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
 
