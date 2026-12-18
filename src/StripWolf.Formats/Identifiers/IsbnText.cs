@@ -28,12 +28,28 @@ public static partial class IsbnText
     private static partial Regex CandidatePattern();
 
     /// <summary>
-    /// The label before a number: "ISBN", "ISBN-13", "ISBN 10", "I5BN" (read with confusions), the edition in brackets ("ISBN (PDF)",
-    /// "ISBN (Hardcover)") or in up to three words before a colon ("ISBN der Printausgabe:", "ISBN E-Book:"), and a colon
+    /// A number run straight into the word before it ("ISBN SOFTCOVER9789088862847", "ISBN9050560148"): real digits only (no
+    /// confusable letters, which would be the end of the word), taken as an ISBN-13, or as an ISBN-10 right after "ISBN"
     /// </summary>
-    [GeneratedRegex(@"[I1l|][S5]BN(?:[\s\-]*1[03])?(?:\s*\([^()]{1,24}\)|\s+[\p{L}\-]+(?:\s+[\p{L}\-]+){0,2}(?=\s*:))?[\s:.]*$",
+    [GeneratedRegex(@"(?<=\p{L})[0-9][0-9\-‐‑–—. ]{8,20}[0-9Xx](?![0-9A-Za-z])", RegexOptions.CultureInvariant)]
+    private static partial Regex GluedPattern();
+
+    /// <summary>
+    /// The label before a number: "ISBN", "ISBN-13", "ISBN 10", "I5BN" (read with confusions), a word after a slash ("ISBN/CIP"), the
+    /// edition in brackets ("ISBN (PDF)", "ISBN (Hardcover)") or in up to three words before a colon ("ISBN der Printausgabe:",
+    /// "ISBN E-Book:"), and a colon (also the full-width one the OCR reads now and then)
+    /// </summary>
+    [GeneratedRegex(@"[I1l|][S5]BN(?:[\s\-]*1[03])?(?:\s*/\s*\p{L}{1,10})?(?:\s*\([^()]{1,24}\)|\s+[\p{L}\-]+(?:\s+[\p{L}\-]+){0,2}(?=\s*[:：]))?[\s:：.]*$",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex LabelPattern();
+
+    /// <summary>"ISBN" (read with confusions) right in front of a number glued to it, its last word</summary>
+    [GeneratedRegex(@"(?<!\p{L})[I1l|][S5]BN$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex GluedLabelPattern();
+
+    /// <summary>What may stand left of a number whose label is the line before: nothing, a colon or a dot</summary>
+    [GeneratedRegex(@"^[\s:：.]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex LabelRestPattern();
 
     /// <summary>A digital edition named in a label: "PDF", "E-Book", "eBook", "EPUB", "eISBN", "digital", "Kindle", "numérique", "online"</summary>
     [GeneratedRegex(@"(?<![\p{L}])(?:PDF|E-?Books?|EPUB|e-?ISBN|digital\p{L}*|Digitalausgabe|Kindle|num[ée]rique|online|elektronisch\p{L}*)(?![\p{L}])",
@@ -72,7 +88,10 @@ public static partial class IsbnText
             previous = line;
             // where the label of the next number starts: the line's start, then the end of the number before
             var labelStart = 0;
-            foreach (Match match in CandidatePattern().Matches(line))
+            // the runs in reading order, the ones glued to a word among them
+            var runs = CandidatePattern().Matches(line).Select(match => (Match: match, Glued: false))
+                .Concat(GluedPattern().Matches(line).Select(match => (Match: match, Glued: true))).OrderBy(run => run.Match.Index);
+            foreach (var (match, glued) in runs)
             {
                 // the run may start with a number of its own ("ISBN-10 3-16-...", "2019 978-..."): then from the next group on
                 string? isbn = null;
@@ -92,13 +111,25 @@ public static partial class IsbnText
                     continue;
                 }
                 var before = line[..(match.Index + offset)];
-                var ownLabel = LabelPattern().Match(before);
-                var labelled = ownLabel.Success || (labelBefore && string.IsNullOrWhiteSpace(before));
+                if (glued && offset > 0)
+                {
+                    // glued to a word, the number starts at the word
+                    continue;
+                }
+                // glued: "ISBN" itself must be the word ("ISBN9050560148"), not a word after it
+                var ownLabel = glued ? GluedLabelPattern().Match(before) : LabelPattern().Match(before);
+                // the label as a line of its own, with only a colon or a dot left of the number (": 90-5033-018-5")
+                var labelled = ownLabel.Success || (labelBefore && !glued && LabelRestPattern().IsMatch(before));
                 // the label and a word or two in front of it ("E-Book-ISBN", "Digitalausgabe ISBN"), else the words just in front of
                 // the number ("PDF: 978-…"), never the number before
                 var label = ownLabel.Success ? before[Math.Max(labelStart, ownLabel.Index - LabelPrefix)..]
                     : labelled ? labelLine! : before[Math.Max(labelStart, before.Length - LabelPrefix)..];
                 labelStart = match.Index + match.Length;
+                if (tenDigits && glued && !labelled)
+                {
+                    // ten digits glued to a word that is not "ISBN": part of something else
+                    continue;
+                }
                 if (tenDigits && !labelled && !(backCover && match.Value[offset..].IndexOfAny(Hyphens) > 0))
                 {
                     // ten digits with a fitting check digit are one in eleven of all numbers (a phone number): only after "ISBN",

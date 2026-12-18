@@ -1068,6 +1068,18 @@
   <data name="BookBarcodeHint" xml:space="preserve"><value>De streepjescode die het zoeken naar streepjescodes las, met de aanvullende code; de eerste cijfers zeggen wat voor code het is</value></data>
   <data name="BookBarcodePage" xml:space="preserve"><value>pagina {0}</value></data>
   <data name="BookBarcodeByOcr" xml:space="preserve"><value>gelezen met tekstherkenning</value></data>
+  <data name="BookOcr" xml:space="preserve"><value>Colofon-tekstherkenning</value></data>
+  <data name="BookOcrHint" xml:space="preserve"><value>Wat de tekstherkenning op de colofonpagina's las bij het zoeken naar een ISBN</value></data>
+  <data name="BookOcr_FOUND" xml:space="preserve"><value>ISBN gevonden</value></data>
+  <data name="BookOcr_NONE" xml:space="preserve"><value>geen ISBN op de tekstpagina's ({0})</value></data>
+  <data name="BookOcr_NO_TEXT_PAGE" xml:space="preserve"><value>geen pagina met alleen tekst gevonden</value></data>
+  <data name="BookOcr_FAILED" xml:space="preserve"><value>pagina's konden niet worden gelezen</value></data>
+  <data name="BookOcrPagesRead" xml:space="preserve"><value>gelezen pagina's: {0}</value></data>
+  <data name="BookOcrPagesFailed" xml:space="preserve"><value>niet leesbaar: {0}</value></data>
+  <data name="BookOcrOutdated" xml:space="preserve"><value>wordt binnenkort opnieuw gelezen door de nieuwere zoekopdracht</value></data>
+  <data name="BookOcrReadAgain" xml:space="preserve"><value>Opnieuw lezen</value></data>
+  <data name="BookOcrReadAgainHint" xml:space="preserve"><value>Deze zoekopdracht vergeten en de colofonpagina's van deze strip opnieuw lezen</value></data>
+  <data name="BookOcrQueued" xml:space="preserve"><value>wordt binnenkort opnieuw gelezen</value></data>
   <data name="BarcodeKind_ISBN" xml:space="preserve"><value>ISBN</value></data>
   <data name="BarcodeKind_ISSN" xml:space="preserve"><value>ISSN, een tijdschrift</value></data>
   <data name="BarcodeKind_UPC" xml:space="preserve"><value>UPC, Noord-Amerika</value></data>

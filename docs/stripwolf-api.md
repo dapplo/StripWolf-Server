@@ -506,6 +506,24 @@ UPCs"); 404 when neither found one or never ran (and for a book the caller canno
 - `country`: only for `EAN`, the GS1 member organisation of the prefix as a two-letter code (`NL`, `BE`, `FR`, `DE`, ...), when
   known; it says where the code was registered, not where the comic was printed.
 
+### GET admin/books/{id}/ocr, POST admin/books/{id}/ocr
+
+Admins only. `GET`: the stored OCR search of the book's imprint pages (`docs/ocr.md`, "A book's search"); 404 when it was never
+searched (and for a book the caller cannot see). `result` is `FOUND`, `NONE`, `NO_TEXT_PAGE` or `FAILED`; `current` is false when
+the search was made for another state of the file or, without an ISBN, by an older search version (the book is then read again);
+`textPages` the text pages read; `readPages` the pages read by OCR in the order read (text pages and the covers read whole) and
+`failedPages` those that could not be read (both empty for searches stored before they were kept); with `FOUND` the `isbn`, its
+`page` and `line`. `canReadAgain`: whether `POST` would read the book again.
+
+```json
+{ "result": "NONE", "scannedDate": "2026-12-18T19:12:03Z", "readerVersion": 5, "current": true, "textPages": 1, "seconds": 2.1,
+  "readPages": [52, 4], "failedPages": [], "isbn": null, "page": null, "line": null, "canReadAgain": true }
+```
+
+`POST`: forgets the stored search and queues the library's OCR search, which reads the book again; 202. 400 when the library does
+not search with OCR, the OCR cannot run on this server, or the book has an ISBN of its own (anything but none or `MATCHED`, or a
+locked one), which a search would not replace.
+
 ### GET admin/isbn-lookup/catalogues
 
 Admins only. How each catalogue in use has answered since the server started (memory only), for the Server page:

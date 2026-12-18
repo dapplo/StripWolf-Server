@@ -1068,6 +1068,18 @@
   <data name="BookBarcodeHint" xml:space="preserve"><value>Der Strichcode, den die Strichcode-Suche gelesen hat, mit Zusatzcode; die ersten Ziffern sagen, welche Art Code es ist</value></data>
   <data name="BookBarcodePage" xml:space="preserve"><value>Seite {0}</value></data>
   <data name="BookBarcodeByOcr" xml:space="preserve"><value>per Texterkennung gelesen</value></data>
+  <data name="BookOcr" xml:space="preserve"><value>Impressum-Texterkennung</value></data>
+  <data name="BookOcrHint" xml:space="preserve"><value>Was die Texterkennung auf den Impressumseiten bei der Suche nach einer ISBN gelesen hat</value></data>
+  <data name="BookOcr_FOUND" xml:space="preserve"><value>ISBN gefunden</value></data>
+  <data name="BookOcr_NONE" xml:space="preserve"><value>keine ISBN auf den Textseiten ({0})</value></data>
+  <data name="BookOcr_NO_TEXT_PAGE" xml:space="preserve"><value>keine Seite nur mit Text gefunden</value></data>
+  <data name="BookOcr_FAILED" xml:space="preserve"><value>Seiten konnten nicht gelesen werden</value></data>
+  <data name="BookOcrPagesRead" xml:space="preserve"><value>gelesene Seiten: {0}</value></data>
+  <data name="BookOcrPagesFailed" xml:space="preserve"><value>nicht lesbar: {0}</value></data>
+  <data name="BookOcrOutdated" xml:space="preserve"><value>wird bald von der neueren Suche erneut gelesen</value></data>
+  <data name="BookOcrReadAgain" xml:space="preserve"><value>Erneut lesen</value></data>
+  <data name="BookOcrReadAgainHint" xml:space="preserve"><value>Diese Suche vergessen und die Impressumseiten dieses Comics erneut lesen</value></data>
+  <data name="BookOcrQueued" xml:space="preserve"><value>wird bald erneut gelesen</value></data>
   <data name="BarcodeKind_ISBN" xml:space="preserve"><value>ISBN</value></data>
   <data name="BarcodeKind_ISSN" xml:space="preserve"><value>ISSN, eine Zeitschrift</value></data>
   <data name="BarcodeKind_UPC" xml:space="preserve"><value>UPC, Nordamerika</value></data>

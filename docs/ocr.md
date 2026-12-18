@@ -60,13 +60,27 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
      catalogues know best, the duplicates match them (`docs/isbn-lookup.md`, "Several ISBNs").
    - Search version 4 (`ImprintPages.Version`) made the number count without a label and added the edition labels: before it,
      a page with two such ISBNs gave none, so books without an ISBN are read again.
+   - Search version 5 reads layouts found in Robin's Dutch albums: "ISBN" as a line of its own above a number that starts with a
+     colon ("ISBN" / ":90-5033-018-5"), a word after a slash and a full-width colon ("ISBN/CIP：90-6793-582-4"), and a number run
+     straight into the word before it ("ISBN SOFTCOVER9789088862847", "ISBN9050560148"). A run glued to a word is taken only
+     with real digits (a confusable letter there is the end of the word), as an ISBN-13, or as an ISBN-10 when the word is "ISBN".
 6. At most `StripWolf:Ocr:MaxTextPages` (3) text pages per book are read; the search stops at the first page with an ISBN.
 
 The ISBN is stored like the barcode's (`metadata.isbn`, ISBN-13) with `isbnSource` `OCR`, only while the book has no ISBN and it
 is not locked; a later barcode, ComicInfo or edit is never overwritten by it. `book_ocr` keeps, per book, the file state and reader
 version it searched, the result (`FOUND`, `NONE`: text pages read, no ISBN; `NO_TEXT_PAGE`: none of the pages looked at holds only
 text; `FAILED`: a page could not be read), the page and the line the ISBN was read from, the text pages read and the seconds it
-took, and the barcode number found as text (`code`, `code_page`, next section).
+took, the pages it read (`read_pages`: the text pages and the covers read whole, in the order read) and could not read
+(`failed_pages`), and the barcode number found as text (`code`, `code_page`, next section).
+
+### A book's search
+
+The book page shows admins what the OCR did with the comic ("Imprint OCR", `GET admin/books/{id}/ocr`): the result, the pages it
+read and could not read, when, and how long it took, so one can see why a comic with a readable ISBN has none (Robin's Adrianus 2,
+2026-12-18: page 4 holds "ISBN 9050560148", which the same search reads on any other machine). "Read again"
+(`POST admin/books/{id}/ocr`) forgets the stored search and queues the library's search, which reads the book once more; it is
+offered while the library searches with OCR and the book has no ISBN of its own (none, or one picked from a catalogue search, and
+not locked), since a search never replaces any other ISBN. Searches stored before the page lists were kept show no page numbers.
 
 ## Finding UPCs
 

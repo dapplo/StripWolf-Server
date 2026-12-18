@@ -47,4 +47,10 @@ public interface IOcrRepository
     /// (duplicates, the UPC lookup), or the one of an earlier search is removed.
     /// </summary>
     Task<bool> SaveAsync(string bookId, long fileSize, DateTime fileLastModified, int readerVersion, OcrScan scan, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Forgets the stored search of a book, so the next search of its library reads it again (when it still needs one: no ISBN, or one
+    /// matched by title); false when it had none
+    /// </summary>
+    Task<bool> ForgetAsync(string bookId, CancellationToken cancellationToken = default);
 }

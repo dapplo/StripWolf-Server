@@ -712,6 +712,11 @@ internal static class M0001Initial
             // the barcode number (a UPC with its add-on) the OCR read on a cover or indicia page, and that page (docs/ocr.md)
             session.Exec("ALTER TABLE book_ocr ADD COLUMN code TEXT NULL; ALTER TABLE book_ocr ADD COLUMN code_page INTEGER NULL;");
         }
+        if (!HasColumn(session, "book_ocr", "read_pages"))
+        {
+            // which pages the OCR read and which it could not read, shown on the book page (docs/ocr.md, "A book's search")
+            session.Exec("ALTER TABLE book_ocr ADD COLUMN read_pages TEXT NULL; ALTER TABLE book_ocr ADD COLUMN failed_pages TEXT NULL;");
+        }
         if (!HasColumn(session, "library", "write_path"))
         {
             session.Exec("ALTER TABLE library ADD COLUMN write_path TEXT NULL;");
@@ -988,7 +993,8 @@ internal static class M0001Initial
         -- reader is newer. result: FOUND (isbn holds it, page and line where it was read), NONE (text pages were read, no ISBN),
         -- NO_TEXT_PAGE (none of the pages looked at holds only text), FAILED (a page could not be read). pages: the text pages read.
         -- code: the barcode number read as text on a cover or indicia page (a UPC: 13 digits, a space and the 5-digit add-on, as
-        -- book_barcode.code), whatever the ISBN result; code_page: its page
+        -- book_barcode.code), whatever the ISBN result; code_page: its page. read_pages: the pages the OCR read, in the order read
+        -- (text pages and the covers read whole, comma-separated), failed_pages: the pages that could not be read
         CREATE TABLE IF NOT EXISTS book_ocr (
             book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
             file_size INTEGER NOT NULL,
@@ -1002,7 +1008,9 @@ internal static class M0001Initial
             seconds REAL NOT NULL DEFAULT 0,
             scanned_date TEXT NOT NULL,
             code TEXT NULL,
-            code_page INTEGER NULL
+            code_page INTEGER NULL,
+            read_pages TEXT NULL,
+            failed_pages TEXT NULL
         ) WITHOUT ROWID;
         """;
 

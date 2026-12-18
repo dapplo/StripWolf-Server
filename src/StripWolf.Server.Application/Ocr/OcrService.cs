@@ -178,6 +178,24 @@ public sealed class OcrService(
         }
     }
 
+    /// <summary>
+    /// Forgets the stored search of a book and queues its library's search, which reads the book again (docs/ocr.md, "A book's
+    /// search"). False when the library does not search with OCR, the OCR cannot run here, or the book has an ISBN of its own (from
+    /// its file, its barcode, a user or the OCR), which a search would not replace.
+    /// </summary>
+    public async Task<bool> ReadAgainAsync(Book book, CancellationToken cancellationToken)
+    {
+        var library = await libraries.GetAsync(book.LibraryId, LibraryAccess.All, cancellationToken);
+        if (library is not { Unavailable: false, ImportOcrIsbn: true } || !engine.IsAvailable
+            || !(book.Metadata.Isbn.Length == 0 || book.Metadata.IsbnSource == IsbnSources.Matched) || book.Metadata.IsbnLock)
+        {
+            return false;
+        }
+        await ocr.ForgetAsync(book.Id, cancellationToken);
+        queue.Enqueue(new ReadIsbnTextTask(book.LibraryId));
+        return true;
+    }
+
     /// <summary>The order the library's imprint page candidates are tried in (<see cref="ImprintPageOrder"/>)</summary>
     public async Task<ImprintPageOrder> PageOrderAsync(string libraryId, CancellationToken cancellationToken) =>
         ImprintPageOrder.From(await ocr.FoundPagesAsync(libraryId, cancellationToken));
@@ -204,6 +222,8 @@ public sealed class OcrService(
         var maxTextPages = Math.Max(1, options.Ocr.MaxTextPages);
         var textPages = 0;
         var failed = false;
+        // what was read and what could not be, kept with the result (shown on the book page)
+        List<int> readPages = [], failedPages = [];
         OcrScan? result = null;
         // the barcode numbers are only taken on the pages a barcode is printed on
         var codePages = BarcodePages.Candidates(pageList.Count);
@@ -238,6 +258,7 @@ public sealed class OcrService(
                     {
                         continue;
                     }
+                    readPages.Add(page.Number);
                     if (!backCover)
                     {
                         textPages++;
@@ -262,6 +283,7 @@ public sealed class OcrService(
                 {
                     logger.LogDebug("Page {Page} of book {BookId} could not be searched for an ISBN: {Reason}", page.Number, bookId, exception.Message);
                     failed = true;
+                    failedPages.Add(page.Number);
                 }
             }
             // the front cover, last and as a whole: where US comics print their UPC, when the barcode search found no barcode at all
@@ -272,12 +294,14 @@ public sealed class OcrService(
                 {
                     if (await ReadTextAsync(reader, book, pageList[0], cancellationToken, textOnly: false, zoom: true) is { } lines)
                     {
+                        readPages.Add(1);
                         TakeCode(lines, 1);
                     }
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
                     logger.LogDebug("The front cover of book {BookId} could not be searched for a barcode number: {Reason}", bookId, exception.Message);
+                    failedPages.Add(1);
                 }
             }
         }
@@ -292,7 +316,7 @@ public sealed class OcrService(
         }
         result ??= new OcrScan(textPages > 0 ? OcrResults.None : failed ? OcrResults.Failed : OcrResults.NoTextPage, null, null, null, textPages,
             watch.Elapsed.TotalSeconds);
-        result = result with { Code = code?.Stored, CodePage = code is null ? null : codePage };
+        result = result with { Code = code?.Stored, CodePage = code is null ? null : codePage, ReadPages = readPages, FailedPages = failedPages };
         if (code?.AddOn is not null)
         {
             // the next issues of the series can be completed from it
