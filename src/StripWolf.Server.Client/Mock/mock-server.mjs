@@ -568,6 +568,11 @@ async function route(req, res, p, q, user) {
         if (m[3]) return svg(res, pageSvg(b.title, n, pg.width, pg.height, 150));
         return svg(res, pageSvg(b.title, n, pg.width, pg.height), 60);
     }
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/thumbnails$/.exec(p))) {
+        // every mock cover is generated from page 1 (the book page shows that page full size)
+        const b = findBook(m[1]);
+        return b ? json(res, 200, [{ id: 'T' + b.id, bookId: b.id, type: 'GENERATED', selected: true, mediaType: 'image/jpeg', fileSize: 20000, width: 300, height: 450 }]) : error(res, 404, '', p);
+    }
     if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/thumbnail$/.exec(p))) { const b = findBook(m[1]); return b ? svg(res, coverSvg(series.find(s => s.id === b.seriesId).title, b.title)) : error(res, 404, '', p); }
     if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/file$/.exec(p))) {
         if (!user.roles.includes('FILE_DOWNLOAD')) return error(res, 403, '', p);

@@ -328,6 +328,10 @@ public sealed class ApiClient(HttpClient http)
             ? $"api/stripwolf/v1/books/{Esc(bookId)}/{(next ? "next" : "previous")}"
             : $"api/stripwolf/v1/readlists/{Esc(readListId)}/books/{Esc(bookId)}/{(next ? "next" : "previous")}", Json.BookDto, ct);
 
+    /// <summary>The posters of a book (<c>GET books/{id}/thumbnails</c>): which one is selected and whether it was made from a page</summary>
+    public Task<List<ThumbnailBookDto>> BookThumbnailsAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/books/{Esc(id)}/thumbnails", Json.ListThumbnailBookDto, ct);
+
     public Task<List<PageDto>> PagesAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/{Esc(id)}/pages", Json.ListPageDto, ct);
 
     /// <summary>The pages of a book that have panels (docs/panels.md); empty when it has none</summary>

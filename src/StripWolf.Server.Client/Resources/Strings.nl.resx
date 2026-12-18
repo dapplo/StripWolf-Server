@@ -2164,4 +2164,5 @@
   <data name="RemoteImportState_DOWNLOADED" xml:space="preserve"><value>Gedownload</value></data>
   <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Mislukt</value></data>
   <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formaten, bestandsgroottes, pagina's en paginabeelden van deze bibliotheek in detail</value></data>
+  <data name="ShowCoverFullSize" xml:space="preserve"><value>Omslag op volle grootte tonen</value></data>
 </root>

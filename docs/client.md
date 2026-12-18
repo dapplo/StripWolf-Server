@@ -167,6 +167,11 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   tile is a size container). The book and series pages show the cover in its own shape with no tile. The series stack
   (`CoverStack`) puts its tilted layers inside `.cover-art`, so they have the front cover's shape. List rows, member lists, search
   suggestions and the reader keep their fixed boxes with `object-fit: contain`. The e2e run checks this (`assertCoversWhole`).
+- A click on the book page's cover (or Enter on it) shows the cover over the whole screen (`ImageViewer`, closed by a click, the
+  close button or Escape) without opening the reader. `CoverPreview` asks `GET books/{id}/thumbnails`: a selected uploaded or
+  local poster is shown as stored (`.../thumbnails/{thumbnailId}`); a generated cover is shown as the full page it was made from
+  (the first `FrontCover` page, else page 1, from `GET books/{id}/pages`, with the reader's page URL) for users with
+  `PAGE_STREAMING`; otherwise, or when a request fails, the cover thumbnail itself.
 - A book card shows the book's number before its title ("12 De mysterieuze mijn") unless the title already starts with it
   (`Logic/BookNumber.cs`).
 - Scrolling: going back to a series page (browser back, or the book page's back arrow) puts the window where it was (`app.js`

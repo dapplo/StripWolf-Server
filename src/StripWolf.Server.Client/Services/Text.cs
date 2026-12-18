@@ -248,6 +248,7 @@ public static class Text
     public static string Save => L("Save");
     public static string Cancel => L("Cancel");
     public static string Close => L("Close");
+    public static string ShowCoverFullSize => L("ShowCoverFullSize");
     public static string Delete => L("Delete");
     public static string Create => L("Create");
     public static string Edit => L("Edit");
