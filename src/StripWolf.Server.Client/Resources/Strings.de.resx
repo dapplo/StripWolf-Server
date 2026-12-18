@@ -2010,7 +2010,9 @@
   <data name="FetchDetailsClose" xml:space="preserve"><value>Zurück zu den Angaben</value></data>
   <data name="FetchedNote_1" xml:space="preserve"><value>Aus dem Katalog übernommen: {0}. Bitte prüfen und speichern.</value></data>
   <data name="CatalogueSearchHint_1" xml:space="preserve"><value>Nach Titel gesucht in: {0}. Reihe und Nummer bestimmen nur die Reihenfolge.</value></data>
-  <data name="CatalogueSearchNoCatalogue" xml:space="preserve"><value>Für die Sprache dieses Buches gibt es keinen durchsuchbaren Katalog. Deutsche, französische und niederländische Bücher lassen sich suchen: Sprache der Reihe oder Dateinamen-Sprachen der Bibliothek einstellen.</value></data>
+  <data name="CatalogueSearchNoCatalogue" xml:space="preserve"><value>Für die Sprache dieses Buches gibt es keinen durchsuchbaren Katalog. Deutsche, französische, niederländische und englische Bücher lassen sich suchen: Sprache der Reihe oder Dateinamen-Sprachen der Bibliothek einstellen.</value></data>
+  <data name="CatalogueSearchMetronMissing" xml:space="preserve"><value>Einzelhefte lassen sich auch in Metron finden, sobald in den Einstellungen ein Metron-API-Token eingetragen ist.</value></data>
+  <data name="CatalogueSearchMetronHint" xml:space="preserve"><value>Metron wird nach Reihe und Nummer durchsucht: Es findet Einzelhefte, keine Titel.</value></data>
   <data name="CatalogueSearchNothing" xml:space="preserve"><value>Nichts gefunden. Titel ändern (weniger Wörter helfen oft) und erneut suchen.</value></data>
   <data name="CatalogueFillTake" xml:space="preserve"><value>Übernehmen</value></data>
   <data name="CatalogueFillField" xml:space="preserve"><value>Feld</value></data>

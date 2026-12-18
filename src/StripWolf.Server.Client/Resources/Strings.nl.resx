@@ -2010,7 +2010,9 @@
   <data name="FetchDetailsClose" xml:space="preserve"><value>Terug naar de gegevens</value></data>
   <data name="FetchedNote_1" xml:space="preserve"><value>Overgenomen uit de catalogus: {0}. Controleer ze en sla op.</value></data>
   <data name="CatalogueSearchHint_1" xml:space="preserve"><value>Op titel gezocht in: {0}. Reeks en nummer bepalen alleen de volgorde.</value></data>
-  <data name="CatalogueSearchNoCatalogue" xml:space="preserve"><value>Voor de taal van dit boek is geen catalogus te doorzoeken. Duitse, Franse en Nederlandse boeken wel: stel de taal van de reeks of de bestandsnaamtalen van de bibliotheek in.</value></data>
+  <data name="CatalogueSearchNoCatalogue" xml:space="preserve"><value>Voor de taal van dit boek is geen catalogus te doorzoeken. Duitse, Franse, Nederlandse en Engelse boeken wel: stel de taal van de reeks of de bestandsnaamtalen van de bibliotheek in.</value></data>
+  <data name="CatalogueSearchMetronMissing" xml:space="preserve"><value>Losse nummers (comics) zijn ook in Metron te vinden zodra er in de Instellingen een Metron-API-token is ingevuld.</value></data>
+  <data name="CatalogueSearchMetronHint" xml:space="preserve"><value>Metron wordt doorzocht op reeks en nummer: het vindt losse nummers (comics), geen titels.</value></data>
   <data name="CatalogueSearchNothing" xml:space="preserve"><value>Niets gevonden. Pas de titel aan (minder woorden helpt vaak) en zoek opnieuw.</value></data>
   <data name="CatalogueFillTake" xml:space="preserve"><value>Overnemen</value></data>
   <data name="CatalogueFillField" xml:space="preserve"><value>Veld</value></data>

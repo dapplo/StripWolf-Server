@@ -66,4 +66,22 @@ public class CatalogueFillTests
         // the same title in another case is not offered
         Assert.DoesNotContain(CatalogueFill.Rows(Current(series: "suske en wiske"), Candidate, none, titleIsPlaceholder: true), r => r.Field == "series");
     }
+
+    [Fact]
+    public void A_metron_issue_fills_from_its_details_and_has_no_isbn_unless_a_collected_edition()
+    {
+        var issue = new CatalogueCandidateDto("", "METRON", null, "Moon Knight (2021)", "1", null, new DateOnly(2021, 9, 1), null, [], 13) { RecordId = "113906" };
+        CatalogueDetailsDto Details(string isbn) => new(isbn, true, "The Midnight Mission", "Moon Knight", "1", "Marvel", new DateOnly(2021, 9, 1),
+            "Marc Spector opens the Midnight Mission.", "en", [new AuthorDto("Jed MacKay", "writer")],
+            [new WebLinkDto("Metron", "https://metron.cloud/issue/moon-knight-2021-1/")], new Dictionary<string, string>());
+        var current = Current(series: "Moon Knight", title: "Moon Knight 001", number: "1");
+
+        var rows = CatalogueFill.Rows(current, issue, Details(""), titleIsPlaceholder: true);
+        Assert.Equal(["title", "releaseDate", "summary", "authors", "links"], rows.Select(r => r.Field));
+        Assert.Equal("The Midnight Mission", rows.Single(r => r.Field == "title").Found);
+        Assert.Equal("Metron | https://metron.cloud/issue/moon-knight-2021-1/", rows.Single(r => r.Field == "links").Found);
+
+        // a trade paperback in Metron has an ISBN: offered with the rest
+        Assert.Equal("9781302932787", CatalogueFill.Rows(current, issue, Details("9781302932787"), titleIsPlaceholder: true).Single(r => r.Field == "isbn").Found);
+    }
 }

@@ -29,10 +29,20 @@ public interface IBookCatalogues
     IReadOnlyList<CatalogueHealth> Health();
 
     /// <summary>
-    /// Searches <paramref name="source"/> (one of <see cref="CatalogueSearchSources"/>: DNB, BnF, KB) by title (docs/isbn-lookup.md,
-    /// "Fetch details"): the records it finds, unscored. Paced and rate limited like the ISBN lookups of the same catalogue.
+    /// Searches <paramref name="source"/> (one of <see cref="CatalogueSearchSources"/>: DNB, BnF, KB, Metron, LoC) by title, Metron by
+    /// series and number (docs/isbn-lookup.md, "Fetch details"): the records it finds, unscored. Paced and rate limited like the ISBN
+    /// lookups of the same catalogue.
     /// </summary>
     Task<CatalogueSearchAnswer> SearchAsync(string source, CatalogueSearchQuery query, CancellationToken cancellationToken);
+
+    /// <summary>Whether <paramref name="source"/> can be searched now: Metron only while an account is configured</summary>
+    bool CanSearch(string source);
+
+    /// <summary>
+    /// The full record of a search hit known by the catalogue's own id (<see cref="CatalogueHit.RecordId"/>: a Metron issue), as one
+    /// hit with the edition's ISBNs (empty for a single issue); <see cref="CatalogueOutcome.NotFound"/> for an unknown id or catalogue
+    /// </summary>
+    Task<CatalogueSearchAnswer> RecordAsync(string source, string recordId, CancellationToken cancellationToken);
 }
 
 /// <summary>What a catalogue search answered</summary>

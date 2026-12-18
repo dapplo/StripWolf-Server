@@ -224,7 +224,8 @@ when an SRU server answers with a diagnostic (unsupported index or schema). Afte
 Many books have no ISBN at all: no ComicInfo.xml, no readable barcode, nothing for the OCR. For those, the book editor (admins) has
 **Fetch details**: it searches the album by its title in the national library of the book's language, lists the editions found,
 and fills the values of the one the person picks into the editor, where they can be checked before saving. Nothing is ever applied
-without that pick (`GET books/{id}/catalogue-search` and `GET isbn-lookup/{isbn}`, docs/stripwolf-api.md "ISBN lookup").
+without that pick (`GET books/{id}/catalogue-search`, `GET isbn-lookup/{isbn}` and `GET catalogue-records/{catalogue}/{id}`,
+docs/stripwolf-api.md "ISBN lookup").
 
 - **What is searched**: the book's title, not its file name or series: catalogues write series names in many ways or not at all,
   but always the album's title. A title that is only the file name ("Drachenritter 01", "Deel 02") or the series name counts as
@@ -234,8 +235,21 @@ without that pick (`GET books/{id}/catalogue-search` and `GET isbn-lookup/{isbn}
   `tit=` per word, books only), French → BnF (SRU, `bib.title all`, printed texts), Dutch → KB, both its linked data
   (`data.bibliotheken.nl`, a SPARQL filter on the three longest title words, a few seconds; it has the newer albums but no album
   numbers) and its SRU interface (`jsru.kb.nl`, collection GGC; it has the numbers, "Suske en Wiske ; 145", but misses many newer
-  albums). Other languages have no catalogue that can be searched by title (yet). Words keep their diacritics: the DNB finds
-  "schlüssel" but not "schlussel".
+  albums), English → Metron and the Library of Congress together (below). Other languages have no catalogue that can be searched
+  by title (yet). Words keep their diacritics: the DNB finds "schlüssel" but not "schlussel".
+- **English**: most English comics are US single issues, which no library catalogues, so two catalogues are searched side by side:
+  - **Metron** (only while a Metron account is configured, see "UPC lookup"): Metron has no title search, so it is asked for the
+    issues whose series name holds every word of the book's series (`series_name`, the series as written without bracketed parts
+    such as "(2016)") with exactly the book's number (`number`, leading zeros removed): one request, paced and rate limited with
+    the UPC lookups (20 a minute). Without a series or a number Metron is not asked. Its list holds only series, number and cover
+    date, no title, so these issues are ranked by their series instead of a title (the share of the series' words in the issue's
+    series name, 6 points, and their overlap, 4 points, +3 for the number, which must be the book's) and shown as "Moon Knight
+    (2021) #1" with the series' first year, as several series share a name. Picking one loads the issue (`/api/issue/{id}/`, one
+    more request): story titles, summary, credits, cover date, the Metron page as a link, and the ISBN when the issue is a
+    collected edition that has one (a single issue's UPC is not offered: the ISBN field holds ISBNs only).
+  - **Library of Congress** (SRU, `dc.title=` per word): collected editions and graphic novels with an ISBN, scored like the other
+    libraries' records. It is reached over plain HTTP only (port 210), so only the title words are sent.
+  Books without a known language search these two as well (Metron only with a series and a number).
 - **Ranking** (`CandidateScorer`): the share of the title's words in the record's title (words of the series do not count against a
   record that repeats it), +2 when the record names the series, +3 for the same album number and -2 for another, -5 for an omnibus
   (Sammelband, intégrale, bundeling, "3 in 1", several numbers in the title), -6 for audio books, e-books, films and dialect
@@ -281,3 +295,5 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
   without a person's pick ("Fetch details" does it with one).
 - Searching by title in the background, or for many books at once (a review list per series): "Fetch details" works on one book.
 - Further catalogues (ComicVine needs a key and matches by series, not ISBN; the Bedetheque has no API).
+- Metron candidates with their covers (Metron's list names a cover image, and its `cover_hash_near` search finds issues by the
+  cover's perceptual hash): the browser would load images from metron.cloud, so it is left for a server-side cover check.

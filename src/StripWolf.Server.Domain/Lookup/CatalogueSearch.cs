@@ -35,10 +35,14 @@ public sealed record CatalogueSearchQuery(string Title, string? Series, string? 
 
 /// <summary>A record a catalogue search found: the edition's ISBNs (ISBN-13 digits) and what the catalogue knows about it</summary>
 /// <param name="Notes">The record's format and edition notes ("Sammelband", "CD", "integrale"), only for scoring</param>
-public sealed record CatalogueHit(IReadOnlyList<string> Isbns, BookRecord Record, string Notes = "");
+/// <param name="RecordId">The catalogue's own id of the record (a Metron issue id), for a record found without its ISBNs: a single
+/// issue has none, and Metron's search lists issues without their details (<see cref="LookupSources.Metron"/>)</param>
+public sealed record CatalogueHit(IReadOnlyList<string> Isbns, BookRecord Record, string Notes = "", string? RecordId = null);
 
 /// <summary>A candidate edition for a book, with how well it fits the search</summary>
-public sealed record CatalogueCandidate(string Isbn, BookRecord Record, double Score);
+/// <param name="Isbn">Its ISBN-13, or empty for a record known only by <paramref name="RecordId"/></param>
+/// <param name="RecordId">The catalogue's own id, for a record without an ISBN (<see cref="CatalogueHit.RecordId"/>)</param>
+public sealed record CatalogueCandidate(string Isbn, BookRecord Record, double Score, string? RecordId = null);
 
 /// <summary>
 /// Words for catalogue searches and their comparison: lower case, diacritics kept for the catalogues (the DNB finds "schlüssel" but
@@ -114,6 +118,16 @@ public static partial class CandidateScorer
             {
                 continue;
             }
+            if (hit.Isbns.Count == 0 && hit.RecordId is { } recordId)
+            {
+                // a single issue (Metron): one candidate per issue
+                var key = hit.Record.Source + ":" + recordId;
+                if (!best.TryGetValue(key, out var same) || same.Score < score)
+                {
+                    best[key] = new CatalogueCandidate("", hit.Record, Math.Round(score, 2), recordId);
+                }
+                continue;
+            }
             foreach (var isbn in hit.Isbns)
             {
                 var total = Math.Round(score + PublisherBonus(isbn, seriesIsbns), 2);
@@ -123,14 +137,23 @@ public static partial class CandidateScorer
                 }
             }
         }
-        return [.. best.Values.OrderByDescending(c => c.Score).ThenBy(c => c.Isbn, StringComparer.Ordinal).Take(max)];
+        return [.. best.Values.OrderByDescending(c => c.Score).ThenBy(c => c.Isbn, StringComparer.Ordinal).ThenBy(c => c.RecordId, StringComparer.Ordinal).Take(max)];
     }
 
-    /// <summary>How well the record fits the search, or null when it cannot be the album (no title word in common; without a title: another or no number)</summary>
+    /// <summary>
+    /// How well the record fits the search, or null when it cannot be the album (no title word in common; without a title: another or
+    /// no number). A record without a title of its own (an issue of Metron's search, which lists series and number only) is scored
+    /// by its series instead: the share of the searched series' words in its series name (6 points) and their overlap (4 points), and
+    /// it must have the book's number.
+    /// </summary>
     public static double? Score(CatalogueSearchQuery query, CatalogueHit hit, IReadOnlyCollection<string> languages)
     {
         var record = hit.Record;
         var seriesTokens = SearchText.Tokens(query.Series);
+        if (record.Title is null && record.Series is not null)
+        {
+            return IssueScore(query, record, seriesTokens, languages);
+        }
         var wanted = SearchText.Tokens(query.Title);
         var found = SearchText.Tokens(record.Title);
         found.ExceptWith(seriesTokens.Except(wanted));
@@ -161,6 +184,24 @@ public static partial class CandidateScorer
         {
             score -= 6;
         }
+        if (languages.Count > 0 && record.Language is { } language && !languages.Contains(language))
+        {
+            score -= 5;
+        }
+        return score;
+    }
+
+    /// <summary>The score of a record known by series and number only (<see cref="Score"/>)</summary>
+    private static double? IssueScore(CatalogueSearchQuery query, BookRecord record, HashSet<string> seriesTokens, IReadOnlyCollection<string> languages)
+    {
+        var number = Number(query.Number);
+        var found = SearchText.Tokens(record.Series);
+        var common = found.Intersect(seriesTokens).Count();
+        if (number is null || Number(record.Number) != number || seriesTokens.Count == 0 || common == 0)
+        {
+            return null;
+        }
+        var score = 6.0 * common / seriesTokens.Count + 4.0 * common / Math.Max(found.Union(seriesTokens).Count(), 1) + 3;
         if (languages.Count > 0 && record.Language is { } language && !languages.Contains(language))
         {
             score -= 5;
@@ -201,26 +242,78 @@ public static partial class CandidateScorer
     private static partial Regex NotAnAlbum();
 }
 
-/// <summary>Which catalogues a title search asks, by the book's language (docs/isbn-lookup.md, "Fetch details")</summary>
+/// <summary>
+/// Which catalogues a title search asks, by the book's language (docs/isbn-lookup.md, "Fetch details"): German the DNB, French the
+/// BnF, Dutch the KB; English Metron (single issues, by series and number; only with a Metron account) and the Library of Congress
+/// (collected editions and graphic novels, by title)
+/// </summary>
 public static class CatalogueSearchSources
 {
     /// <summary>The languages with a catalogue that can be searched by title</summary>
-    public static IReadOnlyList<string> Languages { get; } = ["de", "fr", "nl"];
+    public static IReadOnlyList<string> Languages { get; } = ["de", "fr", "nl", "en"];
 
-    /// <summary>The catalogue of a language (ISO 639-1), or null</summary>
-    public static string? For(string language) => language switch
+    /// <summary>The catalogues of a language (ISO 639-1), in order; empty when there is none</summary>
+    public static IReadOnlyList<string> For(string language) => language switch
     {
-        "de" => LookupSources.Dnb,
-        "fr" => LookupSources.Bnf,
-        "nl" => LookupSources.Kb,
-        _ => null,
+        "de" => [LookupSources.Dnb],
+        "fr" => [LookupSources.Bnf],
+        "nl" => [LookupSources.Kb],
+        "en" => [LookupSources.Metron, LookupSources.Loc],
+        _ => [],
     };
 
     /// <summary>The catalogues to search for a book in <paramref name="languages"/>; with no language known, every one</summary>
     public static IReadOnlyList<string> ForLanguages(IReadOnlyCollection<string> languages)
     {
         var known = languages.Select(l => l.Trim().ToLowerInvariant()).Where(l => l.Length > 0).ToList();
-        return known.Count == 0 ? [.. Languages.Select(l => For(l)!)] : [.. known.Select(For).OfType<string>().Distinct()];
+        return [.. (known.Count == 0 ? Languages : known).SelectMany(For).Distinct()];
+    }
+
+    /// <summary>
+    /// The series words of a Metron search (each must be in the series name, accents ignored): the series as written, split at
+    /// spaces, without the punctuation around a word, without stop words and bracketed parts ("Batman (2016)" → "batman"), at most 6
+    /// </summary>
+    public static IReadOnlyList<string> MetronSeriesWords(string? series)
+    {
+        if (string.IsNullOrWhiteSpace(series))
+        {
+            return [];
+        }
+        var text = UnicodeComposition.Compose(series);
+        var words = new List<string>();
+        var depth = 0;
+        foreach (var raw in text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var bracketed = depth > 0 || raw[0] is '(' or '[';
+            depth += raw.Count(c => c is '(' or '[') - raw.Count(c => c is ')' or ']');
+            depth = Math.Max(depth, 0);
+            var word = raw.Trim(TrimmedPunctuation).ToLowerInvariant();
+            // letters, digits and the joiners inside a name ("spider-man", "x-men", "don't"): nothing else reaches the query
+            if (bracketed || word.Length == 0 || !word.All(c => char.IsLetterOrDigit(c) || c is '-' or '\'' or '.' or '&')
+                || SearchText.Tokens(word).Count == 0 && !word.Any(char.IsDigit))
+            {
+                continue;
+            }
+            if (!words.Contains(word))
+            {
+                words.Add(word);
+            }
+        }
+        return words.Take(6).ToList();
+    }
+
+    private static readonly char[] TrimmedPunctuation = [',', ':', ';', '.', '!', '?', '"', '\'', '(', ')', '[', ']', '-', '–', '—'];
+
+    /// <summary>An issue number for Metron's exact number filter: trimmed, leading zeros removed ("007" → "7"), or null</summary>
+    public static string? MetronNumber(string? number)
+    {
+        var n = number?.Trim();
+        if (string.IsNullOrEmpty(n) || n.Length > 10 || !n.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '½'))
+        {
+            return null;
+        }
+        var trimmed = n.TrimStart('0');
+        return trimmed.Length == 0 || !char.IsAsciiDigit(trimmed[0]) && char.IsAsciiDigit(n[0]) ? "0" + trimmed : trimmed;
     }
 
     /// <summary>A language as ISO 639-1 lower case ("nl-BE" → "nl"), or null</summary>

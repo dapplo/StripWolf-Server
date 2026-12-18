@@ -27,6 +27,20 @@ public class MetronParserTests
            "modified": "2024-01-02T10:00:00.000000-05:00"}]}
         """;
 
+    /// <summary>
+    /// A search (<c>/api/issue/?series_name=moon knight&amp;number=1</c>), shaped like Metron's issue list (IssueListSerializer): the
+    /// issue, an issue of another series whose name holds the words, and another number (as a filter that went wrong would list)
+    /// </summary>
+    public static string SearchAnswer() => $$"""
+        {"count": 3, "next": null, "previous": null, "results": [
+          {"id": {{IssueId}}, "series": {"id": 2894, "name": "Moon Knight", "volume": 10, "year_began": 2021}, "number": "1",
+           "issue": "Moon Knight (2021) #1", "cover_date": "2021-09-01", "store_date": "2021-07-07", "image": null, "cover_hash": "", "modified": "2024-01-02T10:00:00Z"},
+          {"id": 120001, "series": {"id": 3001, "name": "Vengeance of the Moon Knight", "volume": 2, "year_began": 2024}, "number": "1",
+           "issue": "Vengeance of the Moon Knight (2024) #1", "cover_date": "2024-05-01", "store_date": "2024-03-20", "image": null, "cover_hash": "", "modified": "2024-04-02T10:00:00Z"},
+          {"id": 113907, "series": {"id": 2894, "name": "Moon Knight", "volume": 10, "year_began": 2021}, "number": "2",
+           "issue": "Moon Knight (2021) #2", "cover_date": "2021-10-01", "store_date": "2021-08-04", "image": null, "cover_hash": "", "modified": "2024-01-02T10:00:00Z"}]}
+        """;
+
     /// <summary>One issue (<c>/api/issue/{id}/</c>), shortened from a real answer</summary>
     public static string IssueAnswer() => $$"""
         {"id": {{IssueId}},

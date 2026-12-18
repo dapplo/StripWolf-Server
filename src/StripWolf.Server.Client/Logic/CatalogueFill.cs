@@ -42,7 +42,8 @@ public static class CatalogueFill
         var authors = found is { Authors.Count: > 0 } ? found.Authors : candidate.Authors;
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            [Isbn] = candidate.Isbn,
+            // a Metron issue has none of its own in the search: a collected edition's comes with its details
+            [Isbn] = candidate.Isbn.Length > 0 ? candidate.Isbn : found?.Isbn ?? "",
             [Series] = found?.Series ?? candidate.Series ?? "",
             [Title] = found?.Title ?? candidate.Title ?? "",
             // the number only from a record of the same series (the linked data of the KB has none: then the search's)

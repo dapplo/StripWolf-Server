@@ -132,9 +132,11 @@ public class CatalogueSearchTests
     public void Languages_choose_the_catalogues()
     {
         Assert.Equal(["KB"], CatalogueSearchSources.ForLanguages(["nl"]));
-        Assert.Equal(["DNB", "BNF"], CatalogueSearchSources.ForLanguages(["de", "fr", "en"]));
-        Assert.Empty(CatalogueSearchSources.ForLanguages(["en"]));
-        Assert.Equal(["DNB", "BNF", "KB"], CatalogueSearchSources.ForLanguages([]));
+        Assert.Equal(["DNB", "BNF", "METRON", "LOC"], CatalogueSearchSources.ForLanguages(["de", "fr", "en"]));
+        // English: single issues in Metron, collected editions in the Library of Congress
+        Assert.Equal(["METRON", "LOC"], CatalogueSearchSources.ForLanguages(["en"]));
+        Assert.Empty(CatalogueSearchSources.ForLanguages(["ja"]));
+        Assert.Equal(["DNB", "BNF", "KB", "METRON", "LOC"], CatalogueSearchSources.ForLanguages([]));
         Assert.Equal("nl", CatalogueSearchSources.Normalize("nl-BE"));
         Assert.Equal("de", CatalogueSearchSources.Normalize("ger"));
     }
@@ -156,5 +158,62 @@ public class CatalogueSearchTests
         // an edited title is searched
         Assert.Equal("Bij de poorten van de hel",
             CatalogueSearchService.DefaultQuery(Book("Wunderwaffen 02", "Bij de poorten van de hel", "2", "Wunderwaffen"), null).Title);
+    }
+
+    [Fact]
+    public void Metron_is_searched_by_the_series_words_and_the_exact_number()
+    {
+        Assert.Equal(["amazing", "spider-man"], CatalogueSearchSources.MetronSeriesWords("The Amazing Spider-Man (2018)"));
+        Assert.Equal(["batman"], CatalogueSearchSources.MetronSeriesWords("Batman: [Rebirth]"));
+        Assert.Equal(["2000", "ad"], CatalogueSearchSources.MetronSeriesWords("2000 AD"));
+        // only letters, digits and the joiners of a name reach the query
+        Assert.Equal(["x-men"], CatalogueSearchSources.MetronSeriesWords("X-Men \"&number=1"));
+        Assert.Empty(CatalogueSearchSources.MetronSeriesWords("  "));
+        Assert.Equal("7", CatalogueSearchSources.MetronNumber("007"));
+        Assert.Equal("0", CatalogueSearchSources.MetronNumber("000"));
+        Assert.Equal("0.5", CatalogueSearchSources.MetronNumber("00.5"));
+        Assert.Equal("12a", CatalogueSearchSources.MetronNumber("12a"));
+        Assert.Null(CatalogueSearchSources.MetronNumber("1&series=2"));
+        Assert.Null(CatalogueSearchSources.MetronNumber(""));
+    }
+
+    [Fact]
+    public void Metron_issues_are_read_and_ranked_by_series_and_number()
+    {
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(MetronParserTests.SearchAnswer()));
+        var hits = MetronParser.ParseSearch(stream);
+        Assert.Equal(3, hits.Count);
+        var moon = hits[0];
+        Assert.Equal("113906", moon.RecordId);
+        Assert.Empty(moon.Isbns);
+        Assert.Null(moon.Record.Title);
+        Assert.Equal("Moon Knight (2021)", moon.Record.Series);
+        Assert.Equal("1", moon.Record.Number);
+        Assert.Equal(new DateOnly(2021, 9, 1), moon.Record.ReleaseDate);
+
+        var ranked = CandidateScorer.Rank(new CatalogueSearchQuery("", "Moon Knight", "001"), hits, ["en"], [], 8);
+        // the series of the same name first, the one with more words after it; the other number is no candidate
+        Assert.Equal(["113906", "120001"], ranked.Select(c => c.RecordId));
+        Assert.All(ranked, c => Assert.Equal("", c.Isbn));
+        Assert.True(ranked[0].Score > ranked[1].Score);
+        // a title of the book's own does not hide the issues (Metron's list has no titles)
+        Assert.Equal("113906", CandidateScorer.Rank(new CatalogueSearchQuery("The Midnight Mission", "Moon Knight", "1"), hits, ["en"], [], 8)[0].RecordId);
+        // the full issue: its record with the ISBN of a collected edition, none for a single issue
+        using var issue = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(MetronParserTests.IssueAnswer()));
+        var hit = Assert.Single(MetronParser.ParseIssueHit(issue));
+        Assert.Equal("113906", hit.RecordId);
+        Assert.Empty(hit.Isbns);
+        Assert.Equal("The Midnight Mission; Bonus Story", hit.Record.Title);
+    }
+
+    [Fact]
+    public void Loc_title_search_is_read_and_ranked()
+    {
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(NationalLibraryParserTests.LocAnswer().TrimStart()));
+        var hits = Marc21Parser.ParseAll(stream, LookupSources.Loc);
+        var saga = Assert.Single(hits);
+        Assert.Equal(LookupSources.Loc, saga.Record.Source);
+        var ranked = CandidateScorer.Rank(new CatalogueSearchQuery("", "Saga", "1"), hits, ["en"], [], 8);
+        Assert.Equal(NationalLibraryParserTests.EnglishIsbn, Assert.Single(ranked).Isbn);
     }
 }

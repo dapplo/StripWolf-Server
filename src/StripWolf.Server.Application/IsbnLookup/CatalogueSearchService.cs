@@ -31,7 +31,7 @@ public sealed class CatalogueSearchService(IBookRepository books, ISeriesReposit
         var library = await libraries.GetAsync(book.LibraryId, LibraryAccess.All, cancellationToken);
         query = Bounded(query ?? DefaultQuery(book, library));
         var languages = await LanguagesAsync(book, library, userId, access, cancellationToken);
-        var sources = CatalogueSearchSources.ForLanguages(languages);
+        var sources = CatalogueSearchSources.ForLanguages(languages).Where(catalogues.CanSearch).ToList();
         if (query.IsEmpty || sources.Count == 0)
         {
             return new CatalogueSearchResult(query, sources, [], []);
@@ -56,6 +56,29 @@ public sealed class CatalogueSearchService(IBookRepository books, ISeriesReposit
         logger.LogInformation("Catalogue search for book {Book} in {Catalogues}: {Hits} records, {Candidates} candidates",
             book.Id, string.Join(", ", sources), answers.Sum(a => a.Hits.Count), candidates.Count);
         return new CatalogueSearchResult(query, sources, candidates, unavailable);
+    }
+
+    /// <summary>
+    /// The details of a candidate known by its catalogue's own id (<see cref="CatalogueCandidate.RecordId"/>: a Metron issue), as
+    /// "Fetch details" shows a picked ISBN's: the record, its page, the catalogue of every value. The ISBN is the record's (empty for a
+    /// single issue). Changes nothing.
+    /// </summary>
+    public async Task<CatalogueDetails> RecordAsync(string source, string recordId, CancellationToken cancellationToken)
+    {
+        var answer = await catalogues.RecordAsync(source, recordId, cancellationToken);
+        var hit = answer.Hits.FirstOrDefault();
+        var isbn = hit?.Isbns.FirstOrDefault() ?? "";
+        if (answer.Outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
+        {
+            var reason = answer.Outcome == CatalogueOutcome.RateLimited ? UnavailableCatalogue.RateLimited : UnavailableCatalogue.Failed;
+            return new CatalogueDetails(isbn, null, [], new Dictionary<string, string>(), [new UnavailableCatalogue(source, reason, answer.Problem, answer.RetryAfter)]);
+        }
+        if (hit is null || hit.Record.IsEmpty)
+        {
+            return new CatalogueDetails(isbn, null, [], new Dictionary<string, string>(), []);
+        }
+        List<BookRecord> records = [hit.Record];
+        return new CatalogueDetails(isbn, hit.Record, IsbnLookupService.Links(records), BookRecordMerge.Origins(records), []);
     }
 
     /// <summary>The book's own values to search for</summary>

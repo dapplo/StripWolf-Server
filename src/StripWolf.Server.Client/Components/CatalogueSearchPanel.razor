@@ -14,7 +14,16 @@
         </form>
         @if (_result is { Catalogues.Count: > 0 } searched)
         {
-            <p class="hint">@Text.CatalogueSearchHint(searched.Catalogues.Select(Text.CatalogueName).ToList())</p>
+            <p class="hint">@Text.CatalogueSearchHint(searched.Catalogues.Where(c => c != "METRON").Select(Text.CatalogueName).ToList())</p>
+            @if (searched.Catalogues.Contains("METRON"))
+            {
+                <p class="hint">@Text.CatalogueSearchMetronHint</p>
+            }
+            else if (searched.Catalogues.Contains("LOC"))
+            {
+                @* LOC is searched for English books: single issues need Metron *@
+                <p class="hint">@Text.CatalogueSearchMetronMissing</p>
+            }
         }
         @if (_searching)
         {
@@ -41,9 +50,9 @@
                     {
                         <li>
                             <button type="button" class="cs-candidate" @onclick="() => PickAsync(candidate)">
-                                <span class="cs-title">@(candidate.Title ?? candidate.Isbn)</span>
+                                <span class="cs-title">@Heading(candidate)</span>
                                 <span class="cs-meta">@Meta(candidate)</span>
-                                <span class="cs-meta">@Text.Isbn @candidate.Isbn · @Text.CatalogueName(candidate.Catalogue)</span>
+                                <span class="cs-meta">@Identity(candidate)</span>
                             </button>
                         </li>
                     }
@@ -54,8 +63,8 @@
     else
     {
         <div class="cs-picked">
-            <p class="cs-title">@(_picked.Title ?? _picked.Isbn)</p>
-            <p class="cs-meta">@Meta(_picked) · @Text.Isbn @_picked.Isbn</p>
+            <p class="cs-title">@Heading(_picked)</p>
+            <p class="cs-meta">@Meta(_picked) · @Identity(_picked)</p>
         </div>
         @if (_rows is null)
         {
@@ -154,7 +163,10 @@
         _details = null;
         CatalogueDetailsDto? details = null;
         // without the catalogues' record of the ISBN, the search's own record still fills what it knows
-        await TryAsync(async () => details = await Api.CatalogueDetailsAsync(candidate.Isbn, Token));
+        // a Metron issue is known by its id: its title, credits and ISBN (a collected edition's) come with its details
+        await TryAsync(async () => details = candidate.RecordId is { } recordId
+            ? await Api.CatalogueRecordAsync(candidate.Catalogue, recordId, Token)
+            : await Api.CatalogueDetailsAsync(candidate.Isbn, Token));
         if (_picked != candidate)
         {
             return;
@@ -166,9 +178,18 @@
     private Task ApplyAsync() =>
         OnApply.InvokeAsync(_rows!.Where(r => r.Take).ToDictionary(r => r.Field, r => r.Found, StringComparer.Ordinal));
 
+    /// <summary>The candidate's title; a Metron issue found by series and number has none: its series and number</summary>
+    private static string Heading(CatalogueCandidateDto c) =>
+        c.Title ?? (c.Series is not null && c.Number is not null ? c.Series + " #" + c.Number : c.Series ?? c.Isbn);
+
+    /// <summary>Its ISBN and catalogue; only the catalogue for a record without an ISBN</summary>
+    private static string Identity(CatalogueCandidateDto c) =>
+        c.Isbn.Length == 0 ? Text.CatalogueName(c.Catalogue) : Text.Isbn + " " + c.Isbn + " · " + Text.CatalogueName(c.Catalogue);
+
     private static string Meta(CatalogueCandidateDto c) => string.Join(" · ", new[]
     {
-        c.Series is null ? null : c.Number is null ? c.Series : c.Series + " " + c.Number,
+        // without a title the heading already shows series and number
+        c.Series is null || c.Title is null ? null : c.Number is null ? c.Series : c.Series + " " + c.Number,
         c.Publisher,
         c.ReleaseDate?.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
         c.Authors.Count == 0 ? null : string.Join(", ", c.Authors.Select(a => a.Name).Distinct().Take(3)),
