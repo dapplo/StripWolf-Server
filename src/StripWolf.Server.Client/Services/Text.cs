@@ -569,7 +569,15 @@ public static class Text
     public static string ScanDeep => L("ScanDeep");
     public static string Analyze => L("Analyze");
     public static string RefreshMetadata => L("RefreshMetadata");
-    public static string EmptyTrash => L("EmptyTrash");
+    public static string EmptyTrashCount(int books) => F("EmptyTrash_1", N(books));
+    public static string EmptyTrashHint(int books) => F("EmptyTrashHint_1", N(books));
+    public static string ScanForChanges => L("ScanForChanges");
+    public static string ScanHint => L("ScanHint");
+    public static string LibraryMoreActions => L("LibraryMoreActions");
+    public static string ScanDeepHint => L("ScanDeepHint");
+    public static string AnalyzeHint => L("AnalyzeHint");
+    public static string RefreshMetadataHint => L("RefreshMetadataHint");
+    public static string ScanSpeedHint => L("ScanSpeedHint");
     public static string TaskQueued => L("TaskQueued");
     public static string ScanInterval => L("ScanInterval");
     public static string ScanOnStartup => L("ScanOnStartup");
