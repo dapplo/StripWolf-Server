@@ -56,6 +56,10 @@ Behaviour that differs from Komga although the Komga API sends no field Komga do
   so a multi-megabyte poster is not sent to list views. The file rules and selection are Komga's; a removed file is noticed by the
   next scan (Komga: when the cover is next requested). Details: `docs/architecture.md`, "Local artwork".
 - The book cover is generated from the first page typed `FrontCover` in ComicInfo.xml (else the first image, as Komga).
+- A wrap-around scan (back cover, spine and front cover on one wide first page of an otherwise upright book) gets a cover of its
+  front cover only (Komga: the whole page), and a series can show the cover of a book an admin chose before the library's
+  `seriesCover` rule (Komga: only uploaded posters). Both come through the Komga API as the usual thumbnails; choosing them is
+  StripWolf API only. Details: `docs/architecture.md`, "Covers".
 - `fileHash` of a book whose CBZ the server wrote into itself (its details or panels, `docs/comicinfo.md`, "Writing details into the
   files") stays the hash of the file before that write, not the hash of the file as it is now (Komga hashes the file again): the pages
   did not change, so clients that compare it must not see a replaced book. `sizeBytes` and `fileLastModified` are the file's own.

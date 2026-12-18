@@ -21,17 +21,21 @@ public class BookCover3DTests
     }
 
     [Fact]
-    public void The_style_uses_a_decimal_point_in_every_culture()
+    public void Every_depth_class_is_in_the_stylesheet()
     {
-        var before = CultureInfo.CurrentCulture;
-        try
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "StripWolf.Server.slnx")))
         {
-            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
-            Assert.Equal("--book-depth: 0.0255", BookCover3D.DepthStyle(48));
+            folder = folder.Parent;
         }
-        finally
+        Assert.NotNull(folder);
+        var css = File.ReadAllText(Path.Combine(folder.FullName, "src", "StripWolf.Server.Client", "wwwroot", "css", "app.css"));
+        foreach (var pages in new[] { 0, 1, 10, 48, 100, 200, 333, 400, 5000 })
         {
-            CultureInfo.CurrentCulture = before;
+            var name = BookCover3D.DepthClass(pages);
+            var thousandths = int.Parse(name["book-depth-".Length..], CultureInfo.InvariantCulture);
+            Assert.Contains($".{name} {{ --book-depth: .{thousandths:000}; }}", css);
         }
+        Assert.Equal("book-depth-25", BookCover3D.DepthClass(48));
     }
 }

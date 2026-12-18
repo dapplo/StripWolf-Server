@@ -1,3 +1,4 @@
+using StripWolf.Formats.Images;
 using StripWolf.Formats.Panels;
 using System.Diagnostics;
 
@@ -192,21 +193,25 @@ public sealed class BookProcessor(
         }
 
         var ready = analysis.Status == MediaStatus.Ready && analysis.Pages.Count > 0;
-        if (ready && path is not null && analysis.Format is BookFormat.Pdf)
+        if (ready && path is not null && analysis.Format is not null)
         {
+            // the first page typed FrontCover, else the first image; the part of it a person chose, else the automatic choice
             var cover = ComicInfoPages.CoverPage(pageData.Select(data => data.Type).ToList());
-            await GeneratePdfCoverAsync(book.Id, path, cover - 1, cancellationToken);
-        }
-        else if (ready && path is not null && analysis.Format is { } format)
-        {
-            // the first page typed FrontCover, else the first image
-            var cover = ComicInfoPages.CoverPage(pageData.Select(data => data.Type).ToList());
-            await GenerateCoverAsync(book.Id, path, format, analysis.Pages[cover - 1].FileName, cancellationToken);
+            var sizes = analysis.Pages.Select((page, i) => (page.Width ?? pageData[i].Width, page.Height ?? pageData[i].Height)).ToList();
+            var crop = await CoverCropAsync(book.Id, cover, sizes, analysis.ComicInfo?.GetReadingDirection() == ReadingDirections.RightToLeft, cancellationToken);
+            if (analysis.Format is BookFormat.Pdf)
+            {
+                await GeneratePdfCoverAsync(book.Id, path, cover - 1, crop, cancellationToken);
+            }
+            else
+            {
+                await GenerateCoverAsync(book.Id, path, analysis.Format, analysis.Pages[cover - 1].FileName, crop, cancellationToken);
+            }
         }
         else if (path is not null && analysis.Format is BookFormat.Epub && analysis.CoverEntryName is { } coverEntry)
         {
             // a text EPUB keeps its cover image
-            await GenerateCoverAsync(book.Id, path, BookFormat.Epub, coverEntry, cancellationToken);
+            await GenerateCoverAsync(book.Id, path, BookFormat.Epub, coverEntry, null, cancellationToken);
         }
         if (ready && (library.ConvertToCbz || options.ConvertOnScan) && (analysis.Format is BookFormat.Pdf or BookFormat.Epub || analysis.IsSolid))
         {
@@ -259,18 +264,61 @@ public sealed class BookProcessor(
         var result = await scans.ApplyPageMetadataAsync(bookId, ComicInfoMapping.ToPageMetadata(pages.Count, comicInfo), cancellationToken);
         if (result.Found && result.CoverPage != result.PreviousCoverPage && result.CoverPage <= pages.Count)
         {
-            await GenerateCoverAsync(bookId, path, null, pages[result.CoverPage - 1].FileName, cancellationToken);
+            await GenerateCoverAsync(bookId, path, pages, result.CoverPage, cancellationToken);
         }
     }
 
-    /// <summary>Makes the cover of a book from page <paramref name="coverPage"/> again (a person changed which page is the front cover)</summary>
-    public async Task RegenerateCoverAsync(BookFileInfo info, Library library, int coverPage, CancellationToken cancellationToken)
+    /// <summary>
+    /// Makes the cover of a book from page <paramref name="coverPage"/> again (a person changed which page is the front cover or which
+    /// part of it the cover shows), with the crop a person chose or the automatic one. False when the book's file or page is not there
+    /// (the cover stays as it was).
+    /// </summary>
+    public async Task<bool> RegenerateCoverAsync(BookFileInfo info, Library library, int coverPage, CancellationToken cancellationToken)
     {
         if (LibraryRoots.ResolveBookPath(info.Url, library) is { } path
             && await books.GetPageInfosAsync(info.Id, LibraryAccess.System, cancellationToken) is { } pages && coverPage >= 1 && coverPage <= pages.Count)
         {
-            await GenerateCoverAsync(info.Id, path, null, pages[coverPage - 1].FileName, cancellationToken);
+            return await GenerateCoverAsync(info.Id, path, pages, coverPage, cancellationToken, pdf: string.Equals(info.MediaType, "application/pdf", StringComparison.OrdinalIgnoreCase));
         }
+        return false;
+    }
+
+    /// <summary>
+    /// The part of the cover page (1-based <paramref name="coverPage"/> of <paramref name="sizes"/>) a book's cover is made from: the crop
+    /// a person chose (null: the whole page), else <see cref="CoverCrop.Automatic"/> (a wrap-around scan's front cover)
+    /// </summary>
+    private async Task<CoverCrop?> CoverCropAsync(string bookId, int coverPage, IReadOnlyList<(int? Width, int? Height)> sizes, bool rightToLeft,
+        CancellationToken cancellationToken)
+    {
+        var setting = await thumbnails.GetBookCoverSettingAsync(bookId, cancellationToken);
+        return ChooseCrop(setting, coverPage, sizes, rightToLeft);
+    }
+
+    /// <summary>
+    /// The crop of a cover: the one a person chose (<paramref name="setting"/>), else the automatic one from the page sizes (right to
+    /// left when the series or <paramref name="rightToLeft"/> says so)
+    /// </summary>
+    public static CoverCrop? ChooseCrop(BookCoverSetting? setting, int coverPage, IReadOnlyList<(int? Width, int? Height)> sizes, bool rightToLeft = false)
+    {
+        if (setting is { Chosen: true })
+        {
+            return setting.Crop;
+        }
+        if (coverPage < 1 || coverPage > sizes.Count)
+        {
+            return null;
+        }
+        var cover = sizes[coverPage - 1];
+        return CoverCrop.Automatic(cover.Width, cover.Height, sizes.Where((_, i) => i != coverPage - 1), rightToLeft || setting?.RightToLeft == true);
+    }
+
+    private async Task<bool> GenerateCoverAsync(string bookId, string path, IReadOnlyList<BookPageInfo> pages, int coverPage, CancellationToken cancellationToken,
+        bool pdf = false)
+    {
+        var crop = await CoverCropAsync(bookId, coverPage, pages.Select(page => (page.Width, page.Height)).ToList(), false, cancellationToken);
+        return pdf
+            ? await GeneratePdfCoverAsync(bookId, path, coverPage - 1, crop, cancellationToken)
+            : await GenerateCoverAsync(bookId, path, null, pages[coverPage - 1].FileName, crop, cancellationToken);
     }
 
     /// <summary>
@@ -340,46 +388,55 @@ public sealed class BookProcessor(
         }
     }
 
-    private async Task GeneratePdfCoverAsync(string bookId, string path, int pageIndex, CancellationToken cancellationToken)
+    private async Task<bool> GeneratePdfCoverAsync(string bookId, string path, int pageIndex, CoverCrop? crop, CancellationToken cancellationToken)
     {
         try
         {
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated,
-                destination => WritePdfCoverAsync(path, pageIndex, destination, cancellationToken), cancellationToken);
+                destination => WritePdfCoverAsync(path, pageIndex, crop, destination, cancellationToken), cancellationToken);
             var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
+            return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning("No cover for book {BookId}: {Reason}", bookId, exception.Message);
+            return false;
         }
     }
 
-    private async Task GenerateCoverAsync(string bookId, string path, BookFormat? format, string entryName, CancellationToken cancellationToken)
+    private async Task<bool> GenerateCoverAsync(string bookId, string path, BookFormat? format, string entryName, CoverCrop? crop, CancellationToken cancellationToken)
     {
         try
         {
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated,
-                destination => WriteCoverAsync(path, format, entryName, destination, cancellationToken), cancellationToken);
+                destination => WriteCoverAsync(path, format, entryName, crop, destination, cancellationToken), cancellationToken);
             var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
+            return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning("No cover for book {BookId}: {Reason}", bookId, exception.Message);
+            return false;
         }
     }
 
-    private async Task<ImageDetails> WritePdfCoverAsync(string path, int pageIndex, Stream destination, CancellationToken cancellationToken)
+    private async Task<ImageDetails> WritePdfCoverAsync(string path, int pageIndex, CoverCrop? crop, Stream destination, CancellationToken cancellationToken)
     {
         await using var page = new PooledBufferStream();
-        // Rendered at twice the cover box (enough for a sharp thumbnail; a page's own JPEG is used as it is)
-        await pdf.WritePageJpegAsync(path, pageIndex, Math.Max(options.ThumbnailWidth, options.ThumbnailHeight) * 2, 90, PdfPriority.Background, page, cancellationToken);
+        // Rendered at twice the cover box (enough for a sharp thumbnail; a page's own JPEG is used as it is), larger by the crop's share
+        var side = Math.Max(options.ThumbnailWidth, options.ThumbnailHeight) * 2;
+        if (crop is { IsWholePage: false })
+        {
+            side = (int)Math.Ceiling(side * Math.Min(4, 1 / Math.Min(crop.Width, crop.Height)));
+        }
+        await pdf.WritePageJpegAsync(path, pageIndex, side, 90, PdfPriority.Background, page, cancellationToken);
         page.Position = 0;
-        return await images.CreateThumbnailAsync(page, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background);
+        return await images.CreateThumbnailAsync(page, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background, crop);
     }
 
-    private async Task<ImageDetails> WriteCoverAsync(string path, BookFormat? format, string entryName, Stream destination, CancellationToken cancellationToken)
+    private async Task<ImageDetails> WriteCoverAsync(string path, BookFormat? format, string entryName, CoverCrop? crop, Stream destination, CancellationToken cancellationToken)
     {
         // opened and read on a background thread (the archive directory and the entry are file reads), decoded at background priority
         await using var source = await background.Run(() =>
@@ -396,7 +453,7 @@ public sealed class BookProcessor(
             buffer.Position = 0;
             return buffer;
         }, cancellationToken);
-        return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background);
+        return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background, crop);
     }
 
     /// <summary>
@@ -461,11 +518,11 @@ public sealed class BookProcessor(
                 {
                     if (format is BookFormat.Pdf)
                     {
-                        await WritePdfCoverAsync(path, cover - 1, Stream.Null, cancellationToken);
+                        await WritePdfCoverAsync(path, cover - 1, null, Stream.Null, cancellationToken);
                     }
                     else
                     {
-                        await WriteCoverAsync(path, format, analysis.Pages[cover - 1].FileName, Stream.Null, cancellationToken);
+                        await WriteCoverAsync(path, format, analysis.Pages[cover - 1].FileName, null, Stream.Null, cancellationToken);
                     }
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)

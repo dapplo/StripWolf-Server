@@ -12,12 +12,14 @@ public interface IImageProcessor
     /// <summary>
     /// Creates a cover thumbnail exactly like the StripWolf client: EXIF auto-orient, scaled with Lanczos3 to fit into
     /// <paramref name="maxWidth"/> × <paramref name="maxHeight"/> (keeping the aspect ratio, never upscaling), flattened on
-    /// white and written as JPEG (quality <see cref="ImageServiceOptions.ThumbnailJpegQuality"/>).
+    /// white and written as JPEG (quality <see cref="ImageServiceOptions.ThumbnailJpegQuality"/>). With <paramref name="crop"/> only that
+    /// part of the (oriented) image is used: it is decoded large enough that the part still fills the box.
     /// </summary>
     /// <returns>The size of the written thumbnail and its media type (<c>image/jpeg</c>).</returns>
     /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
     /// <exception cref="InvalidDataException">The source is not an image ImageSharp can decode.</exception>
-    Task<ImageDetails> CreateThumbnailAsync(Stream source, Stream destination, int maxWidth, int maxHeight, CancellationToken cancellationToken = default, WorkPriority priority = WorkPriority.Interactive);
+    Task<ImageDetails> CreateThumbnailAsync(Stream source, Stream destination, int maxWidth, int maxHeight, CancellationToken cancellationToken = default,
+        WorkPriority priority = WorkPriority.Interactive, StripWolf.Formats.Images.CoverCrop? crop = null);
 
     /// <summary>
     /// Converts an image to JPEG, PNG or WebP (for pages a browser cannot show, e.g. TIFF). The orientation is kept as stored

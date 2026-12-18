@@ -27,12 +27,12 @@ else
     @if (_coverPreview is not null)
     {
         <ImageViewer Src="@_coverPreview" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null"
-                     BackSrc="@_coverBack" BackLabel="@Text.BackCoverOf(m.Title)" BookStyle="@BookCover3D.DepthStyle(pages)">
+                     BackSrc="@_coverBack" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages)">
             <Caption>@m.Title</Caption>
         </ImageViewer>
     }
     <div class="detail">
-        <div class="@(_bookCover3D ? "cover book-3d" : "cover")" style="@(_bookCover3D ? BookCover3D.DepthStyle(pages) : null)"><div class="cover-art">
+        <div class="@(_bookCover3D ? "cover book-3d " + BookCover3D.DepthClass(pages) : "cover")"><div class="cover-art">
             <CoverImg Src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ThumbnailId is not null)
             {
@@ -101,6 +101,7 @@ else
                 {
                     <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
                     <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditDetails</button>
+                    <button type="button" class="btn" @onclick="() => _changingCover = true" data-testid="change-cover"><Icon Name="image" /> @Text.ChangeCover</button>
                     @if (_book.Metadata.Isbn.Length > 0)
                     {
                         <button type="button" class="btn" title="@Text.LookupIsbnHint" disabled="@_lookingUp" data-testid="lookup-isbn" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupIsbn</button>
@@ -259,6 +260,10 @@ else
     {
         <BookMetadataEditor Book="_book" OnClose="() => _editing = false" OnSaved="LoadAsync" />
     }
+    @if (_changingCover)
+    {
+        <CoverDialog Book="_book" OnClose="() => _changingCover = false" OnChanged="LoadAsync" />
+    }
     @if (_deletingFile)
     {
         <ConfirmDialog Title="@Text.DeleteFileTitle" ConfirmLabel="@Text.DeleteFile" Message="@Text.DeleteFileMessage(_book.Url)"
@@ -290,6 +295,7 @@ else
     private List<ReadListDto> _readLists = [];
     private bool _notFound;
     private bool _editing;
+    private bool _changingCover;
     private bool _addToReadList;
     private bool _deletingFile;
     private bool _ignoring;

@@ -249,6 +249,42 @@ public static class Text
     public static string Cancel => L("Cancel");
     public static string Close => L("Close");
     public static string ShowCoverFullSize => L("ShowCoverFullSize");
+
+    // the cover dialog (docs/client.md, "Covers")
+    public static string ChangeCover => L("ChangeCover");
+    public static string CoverShown => L("CoverShown");
+    public static string CoverByLibrary(string library) => F("CoverByLibrary_1", library);
+    public static string CoverByLibraryLabel => L("CoverByLibraryLabel");
+    public static string PosterType(string type) => type switch
+    {
+        "GENERATED" => L("PosterType_GENERATED"),
+        "SIDECAR" => L("PosterType_SIDECAR"),
+        _ => L("PosterType_USER_UPLOADED"),
+    };
+    public static string DeletePoster => L("DeletePoster");
+    public static string PosterDeleted => L("PosterDeleted");
+    public static string UploadCoverImage => L("UploadCoverImage");
+    public static string UploadCoverImageHint => L("UploadCoverImageHint");
+    public static string CoverUploaded => L("CoverUploaded");
+    public static string CoverUploadFailed(string error) => F("CoverUploadFailed_1", error);
+    public static string UseBookCover => L("UseBookCover");
+    public static string CoverFromPage => L("CoverFromPage");
+    public static string CoverPageLabel => L("CoverPageLabel");
+    public static string CoverOfPages(int total) => F("CoverOfPages_1", total);
+    public static string CurrentCoverPage => L("CurrentCoverPage");
+    public static string CoverPart => L("CoverPart");
+    public static string CoverModeAutomatic => L("CoverModeAutomatic");
+    public static string CoverModeWholePage => L("CoverModeWholePage");
+    public static string CoverModeCrop => L("CoverModeCrop");
+    public static string CoverAutomaticFront => L("CoverAutomaticFront");
+    public static string CoverAutomaticWhole => L("CoverAutomaticWhole");
+    public static string CoverWholePageHint => L("CoverWholePageHint");
+    public static string CropHint => L("CropHint");
+    public static string CropRightHalf => L("CropRightHalf");
+    public static string CropLeftHalf => L("CropLeftHalf");
+    public static string CropFrontCover => L("CropFrontCover");
+    public static string SaveCover => L("SaveCover");
+    public static string CoverSaved => L("CoverSaved");
     public static string Delete => L("Delete");
     public static string Create => L("Create");
     public static string Edit => L("Edit");
