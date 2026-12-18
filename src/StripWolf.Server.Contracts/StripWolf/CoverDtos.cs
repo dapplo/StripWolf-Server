@@ -45,3 +45,17 @@ public sealed record BookCoverUpdateDto(int Page, string Mode, CoverCropDto? Cro
 /// </summary>
 /// <param name="BookId">One of the series' books, or null</param>
 public sealed record SeriesCoverDto(string? BookId);
+
+/// <summary>
+/// <c>POST /api/stripwolf/v1/covers/automatic</c> (admins): the covers of many books go back to the automatic choice, as mode AUTOMATIC
+/// on their cover page in <c>PUT books/{id}/cover</c> (a wrap-around scan shows its front cover, any other page all of it; the generated
+/// cover becomes the shown one again, uploaded posters stay offered). The books given and every book of the series given, at most 1000
+/// ids in all; ids the caller cannot see are skipped.
+/// </summary>
+/// <param name="BookIds">Books</param>
+/// <param name="SeriesIds">Series, for all their books</param>
+public sealed record AutomaticCoversDto(IReadOnlyList<string>? BookIds = null, IReadOnlyList<string>? SeriesIds = null);
+
+/// <summary>The answer of <c>POST covers/automatic</c> (202): how many books' covers are made again in the background</summary>
+/// <param name="Books">The books queued</param>
+public sealed record AutomaticCoversResultDto(int Books);

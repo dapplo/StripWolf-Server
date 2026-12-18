@@ -172,7 +172,10 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   (multipart through `uploadFormFile` in app.js); for a series "Automatic" and every book's cover; for a book a page picker with
   "Automatic", "Whole page" and "Part of the page", where the frame (`cropFrame` in app.js: drag to move, corners to resize, draw a
   new one) shows the part, with "Right half", "Left half" and "Front cover without the spine" (the server's automatic choice). The
-  automatic frame of each page comes from `GET books/{id}/cover?page=n`.
+  automatic frame of each page comes from `GET books/{id}/cover?page=n`. While the page image is on its way (a full page of a big scan
+  or a RAR can take seconds) the page area shows a spinner with "Loading the page…" and no frame (`img` `load`/`error`).
+- "Automatic cover" in the multi-select bar (admins, books and series): after a confirmation the selected books' covers, or those of
+  every book of the selected series, go back to "Automatic" (`POST covers/automatic`, made in the background at once).
 - Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
   is about 2:3). Cards keep a tile of a fixed 2:3 shape, so grids line up and don't jump while images load, but the cover inside
   it (`.cover-art`) has the image's own shape and sits on the tile's bottom edge (next to the title): a Franco-Belgian album

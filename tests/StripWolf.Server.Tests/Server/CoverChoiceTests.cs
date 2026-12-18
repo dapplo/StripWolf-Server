@@ -123,6 +123,49 @@ public class CoverChoiceTests
     }
 
     [Fact]
+    public async Task Many_books_go_back_to_the_automatic_cover_at_once()
+    {
+        using var server = new TestServer();
+        var root = server.LibraryPath;
+        Directory.CreateDirectory(Path.Combine(root, "Wrap"));
+        Directory.CreateDirectory(Path.Combine(root, "Solo"));
+        CoreTestFiles.WriteZip(Path.Combine(root, "Wrap", "Wrap 1.cbz"),
+            [("01.jpg", WrapAround()), ("02.jpg", CoreTestFiles.Jpeg(640, 1000, Inside)), ("03.jpg", CoreTestFiles.Jpeg(640, 1000, Inside))]);
+        CoreTestFiles.WriteZip(Path.Combine(root, "Wrap", "Wrap 2.cbz"),
+            [("01.jpg", WrapAround()), ("02.jpg", CoreTestFiles.Jpeg(640, 1000, Inside)), ("03.jpg", CoreTestFiles.Jpeg(640, 1000, Inside))]);
+        CoreTestFiles.WriteZip(Path.Combine(root, "Solo", "Solo 1.cbz"),
+            [("01.jpg", WrapAround()), ("02.jpg", CoreTestFiles.Jpeg(640, 1000, Inside)), ("03.jpg", CoreTestFiles.Jpeg(640, 1000, Inside))]);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root }, Ct)).EnsureSuccessStatusCode();
+        await server.WaitForIdleAsync();
+        var books = await BookIdsAsync(admin);
+        var series = await SeriesIdsAsync(admin);
+
+        // chosen by hand: the back cover of each, and an uploaded poster on one
+        foreach (var id in books.Values)
+        {
+            await PutAsync(admin, $"/api/stripwolf/v1/books/{id}/cover", new { page = 1, mode = "CROP", crop = new { left = 0.0, top = 0.0, width = 0.45, height = 1.0 } });
+        }
+        await UploadAsync(admin, $"/api/stripwolf/v1/books/{books["Wrap 2"]}", CoreTestFiles.Png(100, 150, Inside));
+
+        // a series and a book: all three books, an unknown id is skipped
+        var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/covers/automatic",
+            new { seriesIds = new[] { series["Wrap"], "0NOSUCHSERIES" }, bookIds = new[] { books["Solo 1"], books["Wrap 1"] } }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal(3, (await TestServer.JsonAsync(response))["books"]!.GetValue<int>());
+        await server.WaitForIdleAsync();
+        foreach (var id in books.Values)
+        {
+            var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{id}/cover", Ct));
+            Assert.Equal("AUTOMATIC", state["mode"]!.GetValue<string>());
+            var (cover, color) = await CoverAsync(admin, $"/api/stripwolf/v1/books/{id}");
+            Assert.True(cover.Height > cover.Width && IsClose(color, Front), $"{id}: {cover.Width}x{cover.Height} {color}");
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/stripwolf/v1/covers/automatic", new { bookIds = Array.Empty<string>() }, Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task A_series_shows_the_cover_of_the_book_a_person_chose_until_a_poster_is_chosen()
     {
         using var server = new TestServer();

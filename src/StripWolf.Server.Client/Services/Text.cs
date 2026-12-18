@@ -272,6 +272,12 @@ public static class Text
     public static string CoverPageLabel => L("CoverPageLabel");
     public static string CoverOfPages(int total) => F("CoverOfPages_1", total);
     public static string CurrentCoverPage => L("CurrentCoverPage");
+    public static string CoverPageLoading => L("CoverPageLoading");
+    public static string AutomaticCovers => L("AutomaticCovers");
+    public static string ConfirmAutomaticCoversTitle => L("ConfirmAutomaticCoversTitle");
+    public static string ConfirmAutomaticCoversSeries(int n) => F("ConfirmAutomaticCoversSeries_1", SeriesCount(n));
+    public static string ConfirmAutomaticCoversBooks(int n) => F("ConfirmAutomaticCoversBooks_1", BooksCount(n));
+    public static string AutomaticCoversQueued(int n) => F("AutomaticCoversQueued_1", BooksCount(n));
     public static string CoverPart => L("CoverPart");
     public static string CoverModeAutomatic => L("CoverModeAutomatic");
     public static string CoverModeWholePage => L("CoverModeWholePage");
@@ -1534,6 +1540,7 @@ public static class Text
         "ReadBookIsbnText" => L("TaskType_ReadBookIsbnText"),
         "LookupIsbn" => L("TaskType_LookupIsbn"),
         "WriteDetails" => L("TaskType_WriteDetails"),
+        "AutomaticCovers" => L("TaskType_AutomaticCovers"),
         "CropWideCovers" => L("TaskType_CropWideCovers"),
         "Maintenance" => L("TaskType_Maintenance"),
         _ => L("TaskType_Other"),

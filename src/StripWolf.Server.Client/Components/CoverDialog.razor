@@ -10,7 +10,7 @@
 <Modal Title="@Text.ChangeCover" Wide="true" OnClose="OnClose">
     @if (_loading)
     {
-        <div class="spinner"></div>
+        <div class="spinner" role="status" data-testid="cover-loading"><span class="visually-hidden">@Text.Loading</span></div>
     }
     else
     {
@@ -118,10 +118,19 @@
                         }
                     </div>
                 }
-                <div class="crop-wrap">
+                @{
+                    var pageUrl = PageImages.Url(Book.Id, _page, _pages[_page - 1].MediaType, version: PageImages.Version(Book));
+                    var pageLoading = pageUrl != _shownPageUrl;
+                }
+                <div class="crop-wrap @(pageLoading ? "loading" : "")" aria-busy="@(pageLoading ? "true" : "false")">
+                    @if (pageLoading)
+                    {
+                        @* a full page can take a few seconds to arrive (a big scan, a RAR to unpack): say so instead of an empty space *@
+                        <div class="crop-loading" role="status" data-testid="crop-loading"><div class="spinner"></div><span>@Text.CoverPageLoading</span></div>
+                    }
                     <div class="crop-stage" @ref="_stage" data-locked="@(_mode == BookCoverModes.Crop ? "false" : "true")" data-testid="crop-stage">
-                        <img src="@PageImages.Url(Book.Id, _page, _pages[_page - 1].MediaType, version: PageImages.Version(Book))" alt="@Text.PageOf(_page, _pages.Count)" draggable="false" />
-                        @if (Frame is { } frame)
+                        <img src="@pageUrl" alt="@Text.PageOf(_page, _pages.Count)" draggable="false" @onload="() => _shownPageUrl = pageUrl" @onerror="() => _shownPageUrl = pageUrl" />
+                        @if (!pageLoading && Frame is { } frame)
                         {
                             <div class="crop-frame @(_mode == BookCoverModes.Crop ? "" : "fixed")" data-testid="crop-frame"
                                  data-crop="@FormattableString.Invariant($"{frame.Left:0.#####} {frame.Top:0.#####} {frame.Width:0.#####} {frame.Height:0.#####}")">
@@ -170,6 +179,8 @@
     private string _mode = BookCoverModes.Automatic;
     private CoverCropDto? _crop;
     private CoverCropDto? _automatic;
+    /// <summary>The page image the browser has shown (loaded or failed); another URL in the stage is still on its way</summary>
+    private string? _shownPageUrl;
     private ElementReference _file;
     private ElementReference _stage;
     private IJSObjectReference? _cropper;

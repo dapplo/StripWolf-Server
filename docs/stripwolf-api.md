@@ -822,6 +822,14 @@ of the series' live books (else 400) shows that book's cover and unselects the s
 is one, else the book the library's `seriesCover` setting picks. Selecting or uploading a series poster drops the chosen book.
 404 for a series the caller cannot see.
 
+### POST covers/automatic
+
+`{ "bookIds": ["0SFXZ4M8W2K7T"], "seriesIds": ["0SFXV9A0B1C2D"] }` (admins, 1 to 1000 ids together, else 400): the covers of the
+books and of every book of the series go back to `AUTOMATIC` on their cover page, as `PUT books/{id}/cover` with that mode (the
+generated cover is made again and selected; uploaded posters stay offered). Books and series the caller cannot see are skipped. The
+covers are made in the background, at once (a task per library beside the background work, not kept over a restart); the answer is
+`202` with `{ "books": 42 }`, the number of books queued. The browser's multi-select offers it as "Automatic cover".
+
 ## POST thumbnails
 
 Several covers in one response. Request (JSON, at most 100 items, otherwise 400):
