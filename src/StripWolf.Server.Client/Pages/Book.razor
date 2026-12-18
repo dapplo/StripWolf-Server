@@ -26,12 +26,13 @@ else
     </nav>
     @if (_coverPreview is not null)
     {
-        <ImageViewer Src="@_coverPreview" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null">
+        <ImageViewer Src="@_coverPreview" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null"
+                     BackSrc="@_coverBack" BackLabel="@Text.BackCoverOf(m.Title)" BookStyle="@BookCover3D.DepthStyle(pages)">
             <Caption>@m.Title</Caption>
         </ImageViewer>
     }
     <div class="detail">
-        <div class="cover"><div class="cover-art">
+        <div class="@(_bookCover3D ? "cover book-3d" : "cover")" style="@(_bookCover3D ? BookCover3D.DepthStyle(pages) : null)"><div class="cover-art">
             <CoverImg Src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ThumbnailId is not null)
             {
@@ -372,6 +373,7 @@ else
     }
 
     private bool _showLocations;
+    private bool _bookCover3D;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -383,6 +385,7 @@ else
         _loadedKey = key;
         _coverPreview = null;
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
+        _bookCover3D = await Prefs.ShowBookCover3DAsync(Session.User);
         _book = null;
         _notFound = false;
         RestartToken();
@@ -435,6 +438,8 @@ else
     }
 
     private string? _coverPreview;
+    // the back cover for turning the book over in the full-size view: only with the 3D book option and when the user may see pages
+    private string? _coverBack;
 
     /// <summary>
     /// Shows the cover over the whole screen (<see cref="CoverPreview"/>): the full cover page when the cover was made from one and the
@@ -447,17 +452,22 @@ else
             return;
         }
         var url = Live.Cover("books", book.Id, book.ThumbnailId);
+        string? back = null;
         try
         {
             var thumbnails = await Api.BookThumbnailsAsync(book.Id);
+            var pages = Readable && !IsTextEpub && Session.CanReadPages ? await Api.PagesAsync(book.Id) : [];
             if (CoverPreview.Poster(thumbnails) is { } poster)
             {
                 url = CoverPreview.PosterUrl(book.Id, poster.Id);
             }
-            else if (Readable && !IsTextEpub && Session.CanReadPages
-                     && CoverPreview.CoverPage(await Api.PagesAsync(book.Id)) is { } page)
+            else if (CoverPreview.CoverPage(pages) is { } page)
             {
                 url = PageImages.Url(book.Id, page.Number, page.MediaType, version: PageImages.Version(book));
+            }
+            if (_bookCover3D && CoverPreview.BackPage(pages) is { } backPage)
+            {
+                back = PageImages.Url(book.Id, backPage.Number, backPage.MediaType, version: PageImages.Version(book));
             }
         }
         catch (ApiException)
@@ -466,6 +476,7 @@ else
         }
         if (_book == book && url is not null)
         {
+            _coverBack = back;
             _coverPreview = url;
         }
     }

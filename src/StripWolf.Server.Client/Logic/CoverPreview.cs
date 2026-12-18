@@ -34,10 +34,29 @@ public static class CoverPreview
         {
             return null;
         }
-        return pages.FirstOrDefault(page => page.Type is { } type
-                   && type.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("FrontCover", StringComparer.OrdinalIgnoreCase))
-               ?? pages.MinBy(page => page.Number);
+        return pages.FirstOrDefault(page => HasType(page, "FrontCover")) ?? pages.MinBy(page => page.Number);
     }
+
+    /// <summary>
+    /// The back cover among <paramref name="pages"/>, for turning the book over in the full-size view: the last BackCover page, else
+    /// the last page a reader shows (not Deleted, not a skipped repeated page such as a scanner's credit page). Null when there is no
+    /// such page apart from the front cover, or when the front cover page is wider than tall: a scan of back and front together
+    /// already shows the back.
+    /// </summary>
+    public static PageDto? BackPage(IReadOnlyList<PageDto> pages)
+    {
+        var front = CoverPage(pages);
+        if (front is null || front.Width > front.Height)
+        {
+            return null;
+        }
+        var shown = pages.Where(page => !page.Skip && !HasType(page, "Deleted")).ToList();
+        var back = shown.LastOrDefault(page => HasType(page, "BackCover")) ?? shown.MaxBy(page => page.Number);
+        return back is null || back.Number == front.Number ? null : back;
+    }
+
+    private static bool HasType(PageDto page, string type) =>
+        page.Type is { } types && types.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(type, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The URL of a poster that is not a page (<c>GET books/{id}/thumbnails/{thumbnailId}</c>, the stored file as it was uploaded)</summary>
     public static string PosterUrl(string bookId, string thumbnailId) =>

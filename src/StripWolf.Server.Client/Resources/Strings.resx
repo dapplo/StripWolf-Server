@@ -1868,6 +1868,12 @@
   <data name="FileLocations" xml:space="preserve"><value>File locations</value></data>
   <data name="ShowFileLocations" xml:space="preserve"><value>Show where series and books are stored</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Shows the folder of a series and the file of a book on the server. Saved in this browser for your account.</value></data>
+  <data name="Covers" xml:space="preserve"><value>Covers</value></data>
+  <data name="ShowBookCover3D" xml:space="preserve"><value>Show the book cover as a 3D book</value></data>
+  <data name="ShowBookCover3DHint" xml:space="preserve"><value>On a book's page the cover stands upright like a real book with its pages, and turns towards you when the mouse is over it. Shown full size, the book can be turned over to see its back cover. Saved in this browser for your account.</value></data>
+  <data name="TurnOver" xml:space="preserve"><value>Turn over</value></data>
+  <data name="ShowFront" xml:space="preserve"><value>Show the front</value></data>
+  <data name="BackCoverOf_1" xml:space="preserve"><value>Back cover of </value></data>
   <data name="Folder" xml:space="preserve"><value>Folder</value></data>
   <data name="EditPanels" xml:space="preserve"><value>Edit panels</value></data>
   <data name="PanelPagesReviewed_2" xml:space="preserve"><value>{0} of {1} pages checked</value></data>

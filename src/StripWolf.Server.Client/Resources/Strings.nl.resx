@@ -1868,6 +1868,12 @@
   <data name="FileLocations" xml:space="preserve"><value>Opslaglocaties</value></data>
   <data name="ShowFileLocations" xml:space="preserve"><value>Tonen waar series en boeken zijn opgeslagen</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Toont de map van een serie en het bestand van een boek op de server. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="Covers" xml:space="preserve"><value>Omslagen</value></data>
+  <data name="ShowBookCover3D" xml:space="preserve"><value>De boekomslag als 3D-boek tonen</value></data>
+  <data name="ShowBookCover3DHint" xml:space="preserve"><value>Op de pagina van een boek staat de omslag rechtop als een echt boek met zijn bladzijden en draait naar je toe als de muis erboven is. Op volle grootte kun je het boek omdraaien om de achterkant te zien. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="TurnOver" xml:space="preserve"><value>Omdraaien</value></data>
+  <data name="ShowFront" xml:space="preserve"><value>Voorkant tonen</value></data>
+  <data name="BackCoverOf_1" xml:space="preserve"><value>Achterkant van </value></data>
   <data name="Folder" xml:space="preserve"><value>Map</value></data>
   <data name="EditPanels" xml:space="preserve"><value>Panelen bewerken</value></data>
   <data name="PanelPagesReviewed_2" xml:space="preserve"><value>{0} van {1} pagina's gecontroleerd</value></data>
