@@ -177,6 +177,9 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   little away, with a page block on the right as thick as the page count asks (`Logic/BookCover3D.cs`) and a back cover, and
   turned to face the reader under the mouse; pure CSS (`.book-3d`). A wide cover (a scan of back and front, a landscape album)
   stays flat: `app.js` sets `data-shape` from the loaded image's own size.
+  With the option on, the full-size cover is the same 3D book and turns over to its back cover ("Turn over", or a click on the
+  book): the last `BackCover` page, else the last page a reader shows (`CoverPreview.BackPage`), only for users who may see
+  pages and not when the front page is wider than tall (a scan of back and front already shows the back).
 - A book card shows the book's number before its title ("12 De mysterieuze mijn") unless the title already starts with it
   (`Logic/BookNumber.cs`).
 - Scrolling: going back to a series page (browser back, or the book page's back arrow) puts the window where it was (`app.js`

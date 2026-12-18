@@ -1,12 +1,13 @@
 // Small browser helpers for the Blazor UI (imported as an ES module through JS interop).
 
-/* The book page's 3D book (.book-3d) needs the cover's shape, which only the loaded image knows: an upright cover becomes a book,
+/* The book page's 3D book (.book-3d, and the full-size one in ImageViewer: .book-front) needs the cover's shape, which only the loaded image knows: an upright cover becomes a book,
    a wide one (a wrap-around scan of back and front, a landscape album) stays flat. Load events don't bubble, so one capturing
    listener sees every cover; the attribute is the browser's own, Blazor never renders it, so a re-render keeps it and a new src
    sets it again. The module is loaded before the book page renders (the page reads its preferences through it first). */
 document.addEventListener('load', e => {
     const img = e.target;
-    if (img instanceof HTMLImageElement && img.parentElement?.parentElement?.classList.contains('book-3d')) {
+    if (img instanceof HTMLImageElement
+        && (img.parentElement?.parentElement?.classList.contains('book-3d') || img.classList.contains('book-front'))) {
         img.dataset.shape = img.naturalHeight >= img.naturalWidth ? 'upright' : 'wide';
     }
 }, true);

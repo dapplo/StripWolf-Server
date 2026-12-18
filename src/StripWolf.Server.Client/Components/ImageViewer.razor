@@ -1,6 +1,7 @@
 @implements IAsyncDisposable
 @inject Interop Interop
-@* A picture over the whole screen: a click anywhere, the close button or Escape closes it, focus returns afterwards *@
+@* A picture over the whole screen: a click anywhere, the close button or Escape closes it, focus returns afterwards. With a back
+   cover (BackSrc) the picture is a 3D book: a click on it or the button turns it over. *@
 
 <div class="image-viewer" role="dialog" aria-modal="true" aria-label="@Label" @ref="_root" @onclick="Close" data-testid="image-viewer">
     <button type="button" class="icon-btn image-viewer-close" aria-label="@Text.Close" @onclick="Close" @onclick:stopPropagation data-testid="image-viewer-close"><Icon Name="close" /></button>
@@ -8,7 +9,22 @@
     {
         <div class="spinner"></div>
     }
-    <img src="@Src" alt="@Label" class="@(_loaded ? "" : "loading")" @onload="() => _loaded = true" @onerror="() => _loaded = true" />
+    @if (BackSrc is null)
+    {
+        <img src="@Src" alt="@Label" class="@(_loaded ? "" : "loading")" @onload="() => _loaded = true" @onerror="() => _loaded = true" />
+    }
+    else
+    {
+        @* the cover as a 3D book that turns over to its back cover (the book page's 3D option); a click on the book turns it *@
+        <div class="viewer-stage">
+            <div class="viewer-book @(_turned ? "turned" : "") @(_loaded ? "" : "loading")" style="@BookStyle" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-book">
+                <img class="book-front" src="@Src" alt="@Label" @onload="() => _loaded = true" @onerror="() => _loaded = true" />
+                <span class="book-pages"></span>
+                <img class="book-back" src="@BackSrc" alt="@BackLabel" />
+            </div>
+        </div>
+        <button type="button" class="btn viewer-turn" aria-pressed="@(_turned ? "true" : "false")" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-turn">@(_turned ? Text.ShowFront : Text.TurnOver)</button>
+    }
     @if (Caption is not null)
     {
         <div class="image-viewer-caption">@Caption</div>
@@ -19,7 +35,7 @@
     private ElementReference _root;
     private IJSObjectReference? _trap;
     private DotNetObjectReference<ImageViewer>? _self;
-    private bool _disposed, _loaded;
+    private bool _disposed, _loaded, _turned;
     private string? _shownSrc;
 
     [Parameter, EditorRequired] public string Src { get; set; } = "";
@@ -27,12 +43,24 @@
     [Parameter] public RenderFragment? Caption { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
+    /// <summary>The back cover: with it the picture is shown as a 3D book that turns over to it; null for a plain picture</summary>
+    [Parameter] public string? BackSrc { get; set; }
+
+    /// <summary>The back cover's alternative text</summary>
+    [Parameter] public string? BackLabel { get; set; }
+
+    /// <summary>The book's thickness (<see cref="Logic.BookCover3D.DepthStyle"/>)</summary>
+    [Parameter] public string? BookStyle { get; set; }
+
+    private void Turn() => _turned = !_turned;
+
     protected override void OnParametersSet()
     {
         if (_shownSrc != Src)
         {
             _shownSrc = Src;
             _loaded = false;
+            _turned = false;
         }
     }
 
