@@ -268,7 +268,7 @@ legend { padding: 0 6px; color: var(--text-muted); font-size: .875rem; }
 
 @media (max-width: 600px) {
     .search input::placeholder { color: transparent; }
-    .search-scope { max-width: 6.5rem; }
+    .search-scope { max-width: 5.5rem; padding-left: 8px; padding-right: 10px; }
 }
 
 /* toasts */
