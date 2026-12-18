@@ -1,0 +1,343 @@
+@inherits AppComponent
+@implements IAsyncDisposable
+@using StripWolf.Server.Contracts.StripWolf
+
+@* "Change cover" for a book or a series (docs/client.md, "Covers"): pick one of the posters (made from a page, an image next to the
+   files, an upload), upload an image, and for a book make the cover from any page, the whole of it, automatically or a part of it;
+   for a series show one of its books' covers. The crop frame is placed and moved with the pointer by cropFrame in app.js: the CSP
+   allows no style attributes, so the frame carries its place in data-crop and the script sets it through the CSSOM. *@
+
+<Modal Title="@Text.ChangeCover" Wide="true" OnClose="OnClose">
+    @if (_loading)
+    {
+        <div class="spinner"></div>
+    }
+    else
+    {
+        <section class="cover-section" aria-labelledby="cover-shown-title">
+            <h3 id="cover-shown-title">@Text.CoverShown</h3>
+            <div class="poster-grid" data-testid="poster-grid">
+                @if (Series is not null)
+                {
+                    var libraryRule = _coverBook is null && !_seriesPosters.Any(p => p.Selected);
+                    <div class="poster @(libraryRule ? "selected" : "")">
+                        <button type="button" class="poster-pick" aria-pressed="@(libraryRule ? "true" : "false")" disabled="@_busy" @onclick="UseLibraryRuleAsync" data-testid="cover-library-rule">
+                            <span class="poster-text">@Text.CoverByLibrary(Session.LibraryName(Series.LibraryId))</span>
+                        </button>
+                        <span class="poster-label">@Text.CoverByLibraryLabel</span>
+                    </div>
+                    @foreach (var poster in _seriesPosters)
+                    {
+                        <div class="poster @(poster.Selected ? "selected" : "")">
+                            <button type="button" class="poster-pick" aria-pressed="@(poster.Selected ? "true" : "false")" disabled="@_busy" @onclick="() => SelectAsync(poster.Id)">
+                                <img src="@ApiClient.PosterUrl("series", Series.Id, poster.Id)" alt="@Text.PosterType(poster.Type)" loading="lazy" />
+                            </button>
+                            <span class="poster-label">@Text.PosterType(poster.Type)</span>
+                            @if (poster.Type == "USER_UPLOADED")
+                            {
+                                <button type="button" class="icon-btn poster-delete" aria-label="@Text.DeletePoster" title="@Text.DeletePoster" disabled="@_busy" @onclick="() => DeleteAsync(poster.Id)"><Icon Name="delete" /></button>
+                            }
+                        </div>
+                    }
+                }
+                else if (Book is not null)
+                {
+                    @foreach (var poster in _bookPosters)
+                    {
+                        <div class="poster @(poster.Selected ? "selected" : "")">
+                            <button type="button" class="poster-pick" aria-pressed="@(poster.Selected ? "true" : "false")" disabled="@_busy" @onclick="() => SelectAsync(poster.Id)">
+                                <img src="@ApiClient.PosterUrl("books", Book.Id, poster.Id)" alt="@Text.PosterType(poster.Type)" loading="lazy" />
+                            </button>
+                            <span class="poster-label">@Text.PosterType(poster.Type)</span>
+                            @if (poster.Type == "USER_UPLOADED")
+                            {
+                                <button type="button" class="icon-btn poster-delete" aria-label="@Text.DeletePoster" title="@Text.DeletePoster" disabled="@_busy" @onclick="() => DeleteAsync(poster.Id)"><Icon Name="delete" /></button>
+                            }
+                        </div>
+                    }
+                }
+                <label class="poster upload @(_busy ? "busy" : "")" title="@Text.UploadCoverImageHint">
+                    <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" @ref="_file" @onchange="UploadAsync" disabled="@_busy" data-testid="cover-upload" />
+                    <span class="poster-text"><Icon Name="upload" /> @Text.UploadCoverImage</span>
+                </label>
+            </div>
+        </section>
+
+        @if (Series is not null && _books.Count > 0)
+        {
+            <section class="cover-section" aria-labelledby="cover-books-title">
+                <h3 id="cover-books-title">@Text.UseBookCover</h3>
+                <div class="poster-grid books" data-testid="cover-books">
+                    @foreach (var book in _books)
+                    {
+                        var chosen = _coverBook == book.Id;
+                        <div class="poster @(chosen ? "selected" : "")">
+                            <button type="button" class="poster-pick" aria-pressed="@(chosen ? "true" : "false")" disabled="@_busy" @onclick="() => UseBookAsync(book.Id)" title="@book.Metadata.Title">
+                                <img src="@Live.Cover("books", book.Id, book.ThumbnailId)" alt="@Text.CoverOf(book.Metadata.Title)" loading="lazy" />
+                            </button>
+                            <span class="poster-label">#@book.Metadata.Number</span>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        @if (Book is not null && _pages.Count > 0)
+        {
+            <section class="cover-section" aria-labelledby="cover-page-title">
+                <h3 id="cover-page-title">@Text.CoverFromPage</h3>
+                <div class="field-row cover-page-row">
+                    <button type="button" class="icon-btn" aria-label="@Text.Previous" disabled="@(_page <= 1)" @onclick="() => GoToAsync(_page - 1)"><Icon Name="chevron-left" /></button>
+                    <label class="nowrap">@Text.CoverPageLabel <input type="number" class="page-input" min="1" max="@_pages.Count" value="@_page" @onchange="PageInputAsync" data-testid="cover-page" /></label>
+                    <span class="muted nowrap">@Text.CoverOfPages(_pages.Count)</span>
+                    <button type="button" class="icon-btn" aria-label="@Text.Next" disabled="@(_page >= _pages.Count)" @onclick="() => GoToAsync(_page + 1)"><Icon Name="chevron-right" /></button>
+                    @if (_page == _coverPage)
+                    {
+                        <span class="muted small" data-testid="current-cover-page">@Text.CurrentCoverPage</span>
+                    }
+                </div>
+                <div class="cover-modes" role="radiogroup" aria-label="@Text.CoverPart">
+                    <label class="check"><input type="radio" name="cover-mode" checked="@(_mode == BookCoverModes.Automatic)" @onchange="() => SetMode(BookCoverModes.Automatic)" data-testid="cover-mode-auto" /> @Text.CoverModeAutomatic</label>
+                    <label class="check"><input type="radio" name="cover-mode" checked="@(_mode == BookCoverModes.WholePage)" @onchange="() => SetMode(BookCoverModes.WholePage)" data-testid="cover-mode-whole" /> @Text.CoverModeWholePage</label>
+                    <label class="check"><input type="radio" name="cover-mode" checked="@(_mode == BookCoverModes.Crop)" @onchange="() => SetMode(BookCoverModes.Crop)" data-testid="cover-mode-crop" /> @Text.CoverModeCrop</label>
+                </div>
+                <p class="hint">@(_mode switch
+                {
+                    BookCoverModes.Automatic => _automatic is null ? Text.CoverAutomaticWhole : Text.CoverAutomaticFront,
+                    BookCoverModes.Crop => Text.CropHint,
+                    _ => Text.CoverWholePageHint,
+                })</p>
+                @if (_mode == BookCoverModes.Crop)
+                {
+                    <div class="btn-row">
+                        <button type="button" class="btn small" @onclick="() => SetCrop(new CoverCropDto(0.5, 0, 0.5, 1))" data-testid="crop-right">@Text.CropRightHalf</button>
+                        <button type="button" class="btn small" @onclick="() => SetCrop(new CoverCropDto(0, 0, 0.5, 1))" data-testid="crop-left">@Text.CropLeftHalf</button>
+                        @if (_automatic is not null)
+                        {
+                            <button type="button" class="btn small" @onclick="() => SetCrop(_automatic)" data-testid="crop-front">@Text.CropFrontCover</button>
+                        }
+                    </div>
+                }
+                <div class="crop-wrap">
+                    <div class="crop-stage" @ref="_stage" data-locked="@(_mode == BookCoverModes.Crop ? "false" : "true")" data-testid="crop-stage">
+                        <img src="@PageImages.Url(Book.Id, _page, _pages[_page - 1].MediaType, version: PageImages.Version(Book))" alt="@Text.PageOf(_page, _pages.Count)" draggable="false" />
+                        @if (Frame is { } frame)
+                        {
+                            <div class="crop-frame @(_mode == BookCoverModes.Crop ? "" : "fixed")" data-testid="crop-frame"
+                                 data-crop="@FormattableString.Invariant($"{frame.Left:0.#####} {frame.Top:0.#####} {frame.Width:0.#####} {frame.Height:0.#####}")">
+                                @if (_mode == BookCoverModes.Crop)
+                                {
+                                    <span class="crop-handle nw" data-handle="nw"></span>
+                                    <span class="crop-handle ne" data-handle="ne"></span>
+                                    <span class="crop-handle sw" data-handle="sw"></span>
+                                    <span class="crop-handle se" data-handle="se"></span>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="btn-row end">
+                    <button type="button" class="btn primary" disabled="@_busy" @onclick="SaveBookCoverAsync" data-testid="cover-save"><Icon Name="check" /> @Text.SaveCover</button>
+                </div>
+            </section>
+        }
+    }
+</Modal>
+
+@code {
+    /// <summary>The book whose cover is changed (or <see cref="Series"/>)</summary>
+    [Parameter] public BookDto? Book { get; set; }
+
+    /// <summary>The series whose cover is changed (or <see cref="Book"/>), with its books in <see cref="Books"/></summary>
+    [Parameter] public SeriesDto? Series { get; set; }
+
+    [Parameter] public IReadOnlyList<BookDto>? Books { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>The shown cover changed (the page shows it again)</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool _loading = true;
+    private bool _busy;
+    private List<ThumbnailBookDto> _bookPosters = [];
+    private List<ThumbnailSeriesDto> _seriesPosters = [];
+    private List<BookDto> _books = [];
+    private string? _coverBook;
+    private List<PageDto> _pages = [];
+    private int _page = 1;
+    private int _coverPage = 1;
+    private string _mode = BookCoverModes.Automatic;
+    private CoverCropDto? _crop;
+    private CoverCropDto? _automatic;
+    private ElementReference _file;
+    private ElementReference _stage;
+    private IJSObjectReference? _cropper;
+    private DotNetObjectReference<CoverDialog>? _self;
+
+    /// <summary>The frame drawn on the page: the part the cover is made from (none for the whole page)</summary>
+    private CoverCropDto? Frame => _mode switch
+    {
+        BookCoverModes.Crop => _crop ?? new CoverCropDto(0, 0, 1, 1),
+        BookCoverModes.Automatic => _automatic,
+        _ => null,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await TryAsync(LoadAsync);
+        _loading = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        if (Series is not null)
+        {
+            var posters = Api.SeriesThumbnailsAsync(Series.Id, Token);
+            var cover = Api.SeriesCoverAsync(Series.Id, Token);
+            _seriesPosters = (await posters).Where(p => p.Type != "GENERATED").ToList();
+            _coverBook = (await cover).BookId;
+            _books = Books?.Where(b => b.ThumbnailId is not null).ToList() ?? [];
+        }
+        else if (Book is not null)
+        {
+            var posters = Api.BookThumbnailsAsync(Book.Id, Token);
+            var cover = Api.BookCoverAsync(Book.Id, null, Token);
+            var pages = _pages.Count == 0 ? Api.PagesAsync(Book.Id, Token) : Task.FromResult(_pages);
+            _bookPosters = await posters;
+            var state = await cover;
+            _pages = await pages;
+            _coverPage = state.Page;
+            _page = state.Page;
+            _mode = state.Mode;
+            _crop = state.Mode == BookCoverModes.Crop ? state.Crop : null;
+            _automatic = state.AutomaticCrop;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_cropper is null && Book is not null && _pages.Count > 0 && !IsDisposed)
+        {
+            _self ??= DotNetObjectReference.Create(this);
+            _cropper = await Interop.CallForObjectAsync("cropFrame", _stage, _self);
+        }
+    }
+
+    [JSInvokable]
+    public void CropChanged(double left, double top, double width, double height)
+    {
+        _crop = new CoverCropDto(left, top, width, height);
+        StateHasChanged();
+    }
+
+    private void SetMode(string mode)
+    {
+        _mode = mode;
+        if (mode == BookCoverModes.Crop && _crop is null)
+        {
+            // a start the person moves: the front cover when the server sees one, else the right half
+            _crop = _automatic ?? new CoverCropDto(0.5, 0, 0.5, 1);
+        }
+    }
+
+    private void SetCrop(CoverCropDto crop) => _crop = crop;
+
+    private async Task PageInputAsync(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var page))
+        {
+            await GoToAsync(page);
+        }
+    }
+
+    private async Task GoToAsync(int page)
+    {
+        _page = Math.Clamp(page, 1, Math.Max(1, _pages.Count));
+        if (Book is null)
+        {
+            return;
+        }
+        // the automatic choice for this page (a wrap-around scan's front cover), so it shows before saving
+        await TryAsync(async () => _automatic = (await Api.BookCoverAsync(Book.Id, _page, Token)).AutomaticCrop);
+    }
+
+    private async Task SaveBookCoverAsync()
+    {
+        if (Book is null)
+        {
+            return;
+        }
+        var crop = _mode == BookCoverModes.Crop ? _crop ?? new CoverCropDto(0, 0, 1, 1) : null;
+        await RunAsync(async () =>
+        {
+            var state = await Api.SetBookCoverAsync(Book.Id, new BookCoverUpdateDto(_page, _mode, crop));
+            _coverPage = state.Page;
+            _automatic = state.AutomaticCrop;
+            _bookPosters = await Api.BookThumbnailsAsync(Book.Id, Token);
+        }, Text.CoverSaved);
+    }
+
+    private Task UseBookAsync(string bookId) => Series is null ? Task.CompletedTask : RunAsync(async () =>
+    {
+        await Api.SetSeriesCoverAsync(Series.Id, bookId);
+        await LoadAsync();
+    }, Text.CoverSaved);
+
+    private Task UseLibraryRuleAsync() => Series is null ? Task.CompletedTask : RunAsync(async () =>
+    {
+        await Api.SetSeriesCoverAsync(Series.Id, null);
+        await LoadAsync();
+    }, Text.CoverSaved);
+
+    private Task SelectAsync(string thumbnailId) => RunAsync(async () =>
+    {
+        await Api.SelectPosterAsync(Owner, OwnerId, thumbnailId);
+        await LoadAsync();
+    }, Text.CoverSaved);
+
+    private Task DeleteAsync(string thumbnailId) => RunAsync(async () =>
+    {
+        await Api.DeletePosterAsync(Owner, OwnerId, thumbnailId);
+        await LoadAsync();
+    }, Text.PosterDeleted);
+
+    private async Task UploadAsync()
+    {
+        _busy = true;
+        var error = await Interop.UploadFormFileAsync(_file, ApiClient.PosterUploadUrl(Owner, OwnerId));
+        if (error is null)
+        {
+            Toaster.Info(Text.CoverUploaded);
+            await TryAsync(LoadAsync);
+            await OnChanged.InvokeAsync();
+        }
+        else
+        {
+            Toaster.Error(Text.CoverUploadFailed(error));
+        }
+        _busy = false;
+    }
+
+    private string Owner => Series is not null ? "series" : "books";
+
+    private string OwnerId => Series?.Id ?? Book?.Id ?? "";
+
+    private async Task RunAsync(Func<Task> action, string success)
+    {
+        _busy = true;
+        if (await TryAsync(action, success))
+        {
+            await OnChanged.InvokeAsync();
+        }
+        _busy = false;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Interop.DisposeObjectAsync(_cropper);
+        _cropper = null;
+        _self?.Dispose();
+        Dispose();
+    }
+}

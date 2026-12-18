@@ -170,6 +170,22 @@ public sealed class Interop(IJSRuntime js) : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// POSTs the file chosen in <paramref name="input"/> as the multipart field <paramref name="field"/> to <paramref name="url"/> (a
+    /// poster upload: <c>selected=true</c> goes with it); null when it worked, else the error
+    /// </summary>
+    public async Task<string?> UploadFormFileAsync(Microsoft.AspNetCore.Components.ElementReference input, string url, string field = "file")
+    {
+        try
+        {
+            return await (await ModuleAsync()).InvokeAsync<string?>("uploadFormFile", input, url, field);
+        }
+        catch (JSException exception)
+        {
+            return exception.Message;
+        }
+    }
+
     /// <summary>True once the server answers normally again (after a restart into a restored backup)</summary>
     public async Task<bool> ServerIsUpAsync()
     {

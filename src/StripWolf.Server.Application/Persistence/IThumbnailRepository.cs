@@ -56,4 +56,33 @@ public interface IThumbnailRepository
     /// remaining one becomes selected.
     /// </summary>
     Task<string?> DeleteAsync(ThumbnailOwner owner, string ownerId, string thumbnailId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The cover choice of a book: the crop a person chose (<see cref="BookCoverSetting.Chosen"/>; a null crop is the whole page) and
+    /// whether its series reads from right to left (for the automatic crop). Null when the book does not exist.
+    /// </summary>
+    Task<BookCoverSetting?> GetBookCoverSettingAsync(string bookId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores the crop a person chose for a book's cover (<paramref name="crop"/> null: the whole page), or with
+    /// <paramref name="chosen"/> false goes back to the automatic choice. False when the book does not exist.
+    /// </summary>
+    Task<bool> SetBookCoverSettingAsync(string bookId, bool chosen, StripWolf.Formats.Images.CoverCrop? crop, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Books of a library (ids after <paramref name="afterBookId"/>, in id order, at most <paramref name="limit"/>) whose cover may still
+    /// show a whole wrap-around scan: no crop chosen, the cover page wide, the generated cover wider than high
+    /// </summary>
+    Task<List<string>> ListWideCoversAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>The book a person chose for a series' cover (null: none)</summary>
+    Task<string?> GetSeriesCoverBookAsync(string seriesId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Makes the cover of <paramref name="bookId"/> the series' cover (its own posters and artwork files are unselected, they stay
+    /// offered), or with null goes back to the automatic choice (uploaded posters are unselected, the series' artwork file shows if it has
+    /// one, else the book the library's rule picks). Selecting or
+    /// uploading a series poster drops the chosen book. False when the series does not exist or the book is not one of its live books.
+    /// </summary>
+    Task<bool> SetSeriesCoverBookAsync(string seriesId, string? bookId, CancellationToken cancellationToken = default);
 }

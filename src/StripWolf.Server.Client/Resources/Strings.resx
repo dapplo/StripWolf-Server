@@ -2171,4 +2171,35 @@
   <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Failed</value></data>
   <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formats, file sizes, pages and page images of this library in detail</value></data>
   <data name="ShowCoverFullSize" xml:space="preserve"><value>Show the cover full size</value></data>
+  <data name="ChangeCover" xml:space="preserve"><value>Change cover</value></data>
+  <data name="CoverShown" xml:space="preserve"><value>Cover shown</value></data>
+  <data name="CoverByLibrary_1" xml:space="preserve"><value>Automatic: a cover image next to the files (cover.jpg), else as set in the library “{0}”</value></data>
+  <data name="CoverByLibraryLabel" xml:space="preserve"><value>Automatic</value></data>
+  <data name="PosterType_GENERATED" xml:space="preserve"><value>From a page</value></data>
+  <data name="PosterType_SIDECAR" xml:space="preserve"><value>Image next to the files</value></data>
+  <data name="PosterType_USER_UPLOADED" xml:space="preserve"><value>Uploaded</value></data>
+  <data name="DeletePoster" xml:space="preserve"><value>Delete this uploaded image</value></data>
+  <data name="PosterDeleted" xml:space="preserve"><value>Image deleted</value></data>
+  <data name="UploadCoverImage" xml:space="preserve"><value>Upload an image</value></data>
+  <data name="UploadCoverImageHint" xml:space="preserve"><value>JPEG, PNG, WebP or GIF; it is shown as the cover at once, your files stay as they are</value></data>
+  <data name="CoverUploaded" xml:space="preserve"><value>Image uploaded and shown as the cover</value></data>
+  <data name="CoverUploadFailed_1" xml:space="preserve"><value>The image was not uploaded: {0}</value></data>
+  <data name="UseBookCover" xml:space="preserve"><value>Use the cover of a book</value></data>
+  <data name="CoverFromPage" xml:space="preserve"><value>Make the cover from a page</value></data>
+  <data name="CoverPageLabel" xml:space="preserve"><value>Page</value></data>
+  <data name="CoverOfPages_1" xml:space="preserve"><value>of {0}</value></data>
+  <data name="CurrentCoverPage" xml:space="preserve"><value>The cover is made from this page now</value></data>
+  <data name="CoverPart" xml:space="preserve"><value>Which part of the page</value></data>
+  <data name="CoverModeAutomatic" xml:space="preserve"><value>Automatic</value></data>
+  <data name="CoverModeWholePage" xml:space="preserve"><value>Whole page</value></data>
+  <data name="CoverModeCrop" xml:space="preserve"><value>Part of the page</value></data>
+  <data name="CoverAutomaticFront" xml:space="preserve"><value>This page looks like a wrap-around scan (back cover, spine and front cover side by side): the cover shows the front cover in the frame.</value></data>
+  <data name="CoverAutomaticWhole" xml:space="preserve"><value>The cover shows the whole page. A wrap-around scan (back cover, spine and front cover side by side) would show only its front cover.</value></data>
+  <data name="CoverWholePageHint" xml:space="preserve"><value>The cover shows the whole page, also when it is a wrap-around scan.</value></data>
+  <data name="CropHint" xml:space="preserve"><value>Drag the frame to move it, a corner to change its size, or draw a new frame on the page. Readers still see the whole page.</value></data>
+  <data name="CropRightHalf" xml:space="preserve"><value>Right half</value></data>
+  <data name="CropLeftHalf" xml:space="preserve"><value>Left half</value></data>
+  <data name="CropFrontCover" xml:space="preserve"><value>Front cover without the spine</value></data>
+  <data name="SaveCover" xml:space="preserve"><value>Use this page</value></data>
+  <data name="CoverSaved" xml:space="preserve"><value>Cover changed</value></data>
 </root>

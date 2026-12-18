@@ -332,6 +332,44 @@ public sealed class ApiClient(HttpClient http)
     public Task<List<ThumbnailBookDto>> BookThumbnailsAsync(string id, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/books/{Esc(id)}/thumbnails", Json.ListThumbnailBookDto, ct);
 
+    // ---------- covers (docs/stripwolf-api.md, "Covers") ----------
+
+    /// <summary>The posters of a series (<c>GET series/{id}/thumbnails</c>): uploads and local artwork, which one is selected</summary>
+    public Task<List<ThumbnailSeriesDto>> SeriesThumbnailsAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/series/{Esc(id)}/thumbnails", Json.ListThumbnailSeriesDto, ct);
+
+    /// <summary>The URL of one poster of a book or series (<paramref name="owner"/>: <c>books</c> or <c>series</c>), versioned by its id</summary>
+    public static string PosterUrl(string owner, string ownerId, string thumbnailId) =>
+        $"api/stripwolf/v1/{owner}/{Esc(ownerId)}/thumbnails/{Esc(thumbnailId)}?v={Esc(thumbnailId)}";
+
+    /// <summary>Shows one of the posters of a book or series (admins)</summary>
+    public Task SelectPosterAsync(string owner, string ownerId, string thumbnailId) =>
+        SendAsync(HttpMethod.Put, $"api/stripwolf/v1/{owner}/{Esc(ownerId)}/thumbnails/{Esc(thumbnailId)}/selected");
+
+    /// <summary>Deletes an uploaded poster of a book or series (admins)</summary>
+    public Task DeletePosterAsync(string owner, string ownerId, string thumbnailId) =>
+        SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/{owner}/{Esc(ownerId)}/thumbnails/{Esc(thumbnailId)}");
+
+    /// <summary>Where a poster for a book or series is uploaded (<c>POST .../thumbnails</c>, multipart field <c>file</c>; admins)</summary>
+    public static string PosterUploadUrl(string owner, string ownerId) => $"api/stripwolf/v1/{owner}/{Esc(ownerId)}/thumbnails";
+
+    /// <summary>The page a book's cover is made from and the part of it (<c>GET books/{id}/cover</c>)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.BookCoverDto> BookCoverAsync(string id, int? page = null, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/books/{Esc(id)}/cover" + (page is { } n ? $"?page={n}" : ""), StripWolfJsonContext.Default.BookCoverDto, ct);
+
+    /// <summary>Makes a book's cover from a page, the whole of it or a part (admins)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.BookCoverDto> SetBookCoverAsync(string id, StripWolf.Server.Contracts.StripWolf.BookCoverUpdateDto body) =>
+        SendAsync(HttpMethod.Put, $"api/stripwolf/v1/books/{Esc(id)}/cover", body, StripWolfJsonContext.Default.BookCoverUpdateDto, StripWolfJsonContext.Default.BookCoverDto);
+
+    /// <summary>The book whose cover a series shows, chosen by a person (<c>GET series/{id}/cover</c>)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.SeriesCoverDto> SeriesCoverAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/series/{Esc(id)}/cover", StripWolfJsonContext.Default.SeriesCoverDto, ct);
+
+    /// <summary>Shows a book's cover as the series' cover, or with null the library's choice again (admins)</summary>
+    public Task SetSeriesCoverAsync(string id, string? bookId) =>
+        SendAsync(HttpMethod.Put, $"api/stripwolf/v1/series/{Esc(id)}/cover", new StripWolf.Server.Contracts.StripWolf.SeriesCoverDto(bookId),
+            StripWolfJsonContext.Default.SeriesCoverDto);
+
     public Task<List<PageDto>> PagesAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/{Esc(id)}/pages", Json.ListPageDto, ct);
 
     /// <summary>The pages of a book that have panels (docs/panels.md); empty when it has none</summary>
