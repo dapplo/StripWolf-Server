@@ -16,6 +16,8 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
     public const string SettingName = "background_paused_since";
 
     private readonly object _lock = new();
+    private readonly AsyncLocal<object?> _work = new();
+    private readonly Dictionary<object, int> _held = new(ReferenceEqualityComparer.Instance);
     private TaskCompletionSource _resumed = Resumed();
     private Task? _loaded;
     private DateTime? _since;
@@ -96,6 +98,39 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
         logger.LogInformation("Scans, imports and conversions resumed by an admin");
     }
 
+    /// <summary>
+    /// Names the work that runs in the current async flow (the task a worker lane took) until the result is disposed: while a
+    /// <see cref="WaitAsync"/> of that flow waits for the resume, <see cref="IsHolding"/> says so, so the admin's list of background
+    /// work shows it as paused instead of running. Call it from a synchronous point of the flow (the value flows into what it awaits)
+    /// </summary>
+    public WorkScope Track(object work)
+    {
+        var previous = _work.Value;
+        _work.Value = work;
+        return new WorkScope(this, previous);
+    }
+
+    /// <summary>The pause holds <paramref name="work"/> (named with <see cref="Track"/>): it waits for the resume, nothing of it runs</summary>
+    public bool IsHolding(object work)
+    {
+        lock (_lock)
+        {
+            return _held.ContainsKey(work);
+        }
+    }
+
+    /// <summary>Restores the work named before <see cref="Track"/></summary>
+    public readonly struct WorkScope(BackgroundPause pause, object? previous) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (pause is not null)
+            {
+                pause._work.Value = previous;
+            }
+        }
+    }
+
     /// <summary>Returns at once while the work runs, else when it is resumed (or <paramref name="cancellationToken"/> is cancelled)</summary>
     public async ValueTask WaitAsync(CancellationToken cancellationToken)
     {
@@ -109,9 +144,42 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
         {
             resumed = _resumed.Task;
         }
-        if (!resumed.IsCompleted)
+        if (resumed.IsCompleted)
+        {
+            return;
+        }
+        // several waits of one task at once (a scan's parallel turns) count each
+        var work = _work.Value;
+        if (work is not null)
+        {
+            Hold(work, 1);
+        }
+        try
         {
             await resumed.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (work is not null)
+            {
+                Hold(work, -1);
+            }
+        }
+    }
+
+    private void Hold(object work, int change)
+    {
+        lock (_lock)
+        {
+            var count = _held.GetValueOrDefault(work) + change;
+            if (count > 0)
+            {
+                _held[work] = count;
+            }
+            else
+            {
+                _held.Remove(work);
+            }
         }
     }
 

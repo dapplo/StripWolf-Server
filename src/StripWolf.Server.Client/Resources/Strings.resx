@@ -759,12 +759,12 @@
   <data name="NotPreConverted_2" xml:space="preserve"><value>{0} books</value></data>
   <data name="NotPreConverted_3" xml:space="preserve"><value> not pre-converted: the conversion cache is full; raise ConvertedCacheMaxBytes or give the library a write folder. They are converted when first read.</value></data>
   <data name="ConversionsPaused_1" xml:space="preserve"><value>Conversions are paused: not enough free disk space in {0} ({1} free, the next book needs {2} including the reserve, StripWolf:ConversionReserveBytes). Nothing fails meanwhile; they go on by themselves once there is room again.</value></data>
-  <data name="PauseBackground" xml:space="preserve"><value>Pause scans and conversions</value></data>
-  <data name="PauseBackgroundHint" xml:space="preserve"><value>Stops library scans, imports (hashing, barcodes, OCR, ISBN lookups) and conversions to CBZ before their next book, until you resume them, also across restarts. Reading is not paused.</value></data>
+  <data name="PauseBackground" xml:space="preserve"><value>Pause background work</value></data>
+  <data name="PauseBackgroundHint" xml:space="preserve"><value>Stops library scans, imports, file hashing, barcode and OCR reading, online catalogue lookups and conversions to CBZ once their current book is done, until you resume them, also across restarts. Reading is not paused.</value></data>
   <data name="ResumeBackground" xml:space="preserve"><value>Resume</value></data>
-  <data name="BackgroundPausedToast" xml:space="preserve"><value>Scans, imports and conversions are paused.</value></data>
-  <data name="BackgroundResumedToast" xml:space="preserve"><value>Scans, imports and conversions go on.</value></data>
-  <data name="BackgroundPaused_1" xml:space="preserve"><value>Scans, imports and conversions are paused since {0}. New work waits in the queue and everything goes on where it stopped once you resume; reading is not affected.</value></data>
+  <data name="BackgroundPausedToast" xml:space="preserve"><value>Background work is paused, online catalogue lookups included.</value></data>
+  <data name="BackgroundResumedToast" xml:space="preserve"><value>Background work goes on.</value></data>
+  <data name="BackgroundPaused_1" xml:space="preserve"><value>Background work is paused since {0}: scans, imports, barcode and OCR reading, online catalogue lookups and conversions. New work waits in the queue and everything goes on where it stopped once you resume; reading is not affected.</value></data>
   <data name="ConversionNow" xml:space="preserve"><value>Now</value></data>
   <data name="ConversionIdle" xml:space="preserve"><value>Nothing to convert right now.</value></data>
   <data name="ConversionWaiting_1" xml:space="preserve"><value>No book is waiting.</value></data>
@@ -1988,6 +1988,7 @@
   <data name="BackgroundWork" xml:space="preserve"><value>Background work</value></data>
   <data name="BackgroundWorkIntro" xml:space="preserve"><value>What the server does besides serving readers, in the order it runs. Tasks wait their turn; reading always goes first.</value></data>
   <data name="BackgroundWorkRunningNow" xml:space="preserve"><value>Running now</value></data>
+  <data name="BackgroundWorkPausedNow" xml:space="preserve"><value>Paused, goes on when you resume</value></data>
   <data name="BackgroundWorkWaiting" xml:space="preserve"><value>Waiting ({0})</value></data>
   <data name="BackgroundWorkMore" xml:space="preserve"><value>and {0} more</value></data>
   <data name="BackgroundWorkServer" xml:space="preserve"><value>whole server</value></data>
@@ -2009,6 +2010,7 @@
   <data name="TaskType_WriteDetails" xml:space="preserve"><value>Writing details into files</value></data>
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>OCR for ISBNs and UPCs</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogue lookup</value></data>
+  <data name="TaskType_CropWideCovers" xml:space="preserve"><value>Cropping wide covers</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Database maintenance</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Other task</value></data>
   <data name="TryAnyway" xml:space="preserve"><value>Try anyway</value></data>

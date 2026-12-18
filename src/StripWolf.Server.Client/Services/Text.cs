@@ -1502,6 +1502,7 @@ public static class Text
     public static string BackgroundWork => L("BackgroundWork");
     public static string BackgroundWorkIntro => L("BackgroundWorkIntro");
     public static string BackgroundWorkRunningNow => L("BackgroundWorkRunningNow");
+    public static string BackgroundWorkPausedNow => L("BackgroundWorkPausedNow");
     public static string BackgroundWorkWaiting(int n) => F("BackgroundWorkWaiting", N(n));
     public static string BackgroundWorkMore(int n) => F("BackgroundWorkMore", N(n));
     public static string BackgroundWorkServer => L("BackgroundWorkServer");
@@ -1532,6 +1533,7 @@ public static class Text
         "ReadIsbnText" => L("TaskType_ReadIsbnText"),
         "LookupIsbn" => L("TaskType_LookupIsbn"),
         "WriteDetails" => L("TaskType_WriteDetails"),
+        "CropWideCovers" => L("TaskType_CropWideCovers"),
         "Maintenance" => L("TaskType_Maintenance"),
         _ => L("TaskType_Other"),
     };

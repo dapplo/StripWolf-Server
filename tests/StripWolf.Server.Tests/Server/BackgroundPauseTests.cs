@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
@@ -33,6 +34,47 @@ public sealed class BackgroundPauseTests
     }
 
     private static BackgroundPause NewPause(MemorySettings settings) => new(settings, TimeProvider.System, NullLogger<BackgroundPause>.Instance);
+
+    [Fact]
+    public async Task A_task_shows_paused_only_while_the_pause_holds_it()
+    {
+        var pause = NewPause(new MemorySettings());
+        var queue = new TaskQueue(NullLogger<TaskQueue>.Instance, pause);
+        queue.Enqueue(new LookupIsbnTask("en"));
+        var lookup = await queue.DequeueNetworkAsync(Ct);
+        await pause.PauseAsync(Ct);
+        // still working on its current book: running, not held yet
+        Assert.Equal([new BackgroundTaskInfo("LookupIsbn", "en", true, false)], queue.Describe());
+
+        Task waiting;
+        using (pause.Track(lookup))
+        {
+            // as a worker lane does: the wait of its flow (here or deep inside the task) holds the task
+            waiting = Task.Run(async () =>
+            {
+                await pause.WaitAsync(Ct);
+                await pause.WaitAsync(Ct);
+            }, Ct);
+        }
+        await WaitUntilAsync(() => pause.IsHolding(lookup));
+        Assert.Equal([new BackgroundTaskInfo("LookupIsbn", "en", true, true)], queue.Describe());
+        Assert.False(pause.IsHolding(new LookupIsbnTask("en")));
+
+        await pause.ResumeAsync(Ct);
+        await waiting;
+        Assert.False(pause.IsHolding(lookup));
+        Assert.Equal([new BackgroundTaskInfo("LookupIsbn", "en", true, false)], queue.Describe());
+        queue.Done(lookup);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++)
+        {
+            await Task.Delay(10, Ct);
+        }
+        Assert.True(condition());
+    }
 
     [Fact]
     public async Task Waiting_ends_with_the_resume_and_the_pause_is_saved()

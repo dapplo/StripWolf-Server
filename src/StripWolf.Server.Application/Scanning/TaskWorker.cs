@@ -65,6 +65,8 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 break;
             }
             SemaphoreSlim? libraryLock = null;
+            // names the task for the pause: while it waits for the resume (here or at its next book) the admin's list shows it paused
+            using var tracked = pause.Track(task);
             try
             {
                 if (honourPause)

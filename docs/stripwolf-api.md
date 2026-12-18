@@ -1884,9 +1884,9 @@ the server is busy with. Tasks of libraries the admin cannot see are left out.
 
 ```json
 "tasks": [
-  { "type": "LookupIsbn", "libraryId": "0SG4X9P7Q1AB2", "running": true },
-  { "type": "ReadBarcodes", "libraryId": "0SG4X9P7Q1AB3", "running": false },
-  { "type": "Maintenance", "libraryId": null, "running": false }
+  { "type": "LookupIsbn", "libraryId": "0SG4X9P7Q1AB2", "running": true, "paused": false },
+  { "type": "ReadBarcodes", "libraryId": "0SG4X9P7Q1AB3", "running": false, "paused": false },
+  { "type": "Maintenance", "libraryId": null, "running": false, "paused": false }
 ]
 ```
 
@@ -1895,6 +1895,9 @@ the server is busy with. Tasks of libraries the admin cannot see are left out.
   `ReadBarcodes`, `HashPages`, `ReadPanels`, `ReadIsbnText`, `LookupIsbn`, `Maintenance` (more may come: show an unknown one as a task).
 - `libraryId`: the library it works on, `null` for a task of the whole server.
 - `running`: taken by a worker lane (while the background work is paused a taken task waits for the resume).
+- `paused`: taken by a worker lane (`running` is `true`) but held by the admin's pause: nothing of it runs until the resume. A task
+  that was running when the admin paused stays `paused: false` until its current book is done, and a task that ignores the pause
+  (emptying the trash) never becomes `paused`; the browser lists the held ones under "Paused" instead of "Running now".
 
 `scans` holds the running scan or analysis of each library and otherwise its last finished one (for a day, in memory: a restart
 forgets them), running first, only libraries the admin can see. Tracked are scans (`kind` `SCAN`, `DEEP_SCAN`), scans of the folders the file

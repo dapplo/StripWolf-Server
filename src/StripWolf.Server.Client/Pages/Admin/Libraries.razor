@@ -22,7 +22,8 @@
     @if (_tasks.Count > 0 || _libraries.Any(l => _counts.TryGetValue(l.Id, out var c) && BackgroundWorkView.Conversions(c) is not null))
     {
         var names = _libraries.ToDictionary(l => l.Id, l => l.Name, StringComparer.Ordinal);
-        var runningTasks = _tasks.Where(t => t.Running).ToList();
+        var runningTasks = _tasks.Where(t => t.Running && !t.Paused).ToList();
+        var pausedTasks = _tasks.Where(t => t.Running && t.Paused).ToList();
         var waitingTasks = _tasks.Where(t => !t.Running).ToList();
         var converting = _libraries.Select(l => (Library: l, Counts: _counts.GetValueOrDefault(l.Id)))
             .Where(x => x.Counts is not null && BackgroundWorkView.Conversions(x.Counts) is not null)
@@ -39,6 +40,17 @@
                         var (type, library) = BackgroundWorkView.Line(task, names);
                         var progress = BackgroundWorkView.Progress(task, task.LibraryId is { } taskLibrary ? Live.Scans.GetValueOrDefault(taskLibrary) : null);
                         <li><span class="task-dot" aria-hidden="true"></span> <strong>@type</strong> <span class="muted">· @library</span>@if (progress is not null) { <span class="muted" data-testid="task-progress"> · @progress</span> }</li>
+                    }
+                </ul>
+            }
+            @if (pausedTasks.Count > 0)
+            {
+                <h3>@Text.BackgroundWorkPausedNow</h3>
+                <ul class="task-list" data-testid="tasks-paused">
+                    @foreach (var task in pausedTasks)
+                    {
+                        var (type, library) = BackgroundWorkView.Line(task, names);
+                        <li><Icon Name="pause" /> <strong>@type</strong> <span class="muted">· @library</span></li>
                     }
                 </ul>
             }
@@ -364,7 +376,8 @@
 
     /// <summary>
     /// While conversions wait or run (or a scan does), the counts are loaded again every few seconds: conversions that no scan
-    /// queued send no event
+    /// queued send no event. While paused, the same until every taken task waits for the resume: a running task stops only once
+    /// its current book is done, which sends no event either
     /// </summary>
     private async Task RefreshWhileConvertingAsync()
     {
@@ -373,7 +386,7 @@
             using var timer = new PeriodicTimer(CountsInterval);
             while (await timer.WaitForNextTickAsync(_closed.Token))
             {
-                if ((_counts.Values.Any(ScanProgressView.Converting) || Live.RunningScans.Any() || _tasksDue) && DateTime.UtcNow - _lastLoad >= CountsInterval)
+                if ((_counts.Values.Any(ScanProgressView.Converting) || Live.RunningScans.Any() || _tasksDue || StoppingForPause) && DateTime.UtcNow - _lastLoad >= CountsInterval)
                 {
                     _tasksDue = false;
                     await InvokeAsync(ReloadAsync);
@@ -490,6 +503,9 @@
     /// <summary>A task was queued, taken or finished: the "Background work" list is loaded again by the timer (tasks that give way
     /// queue themselves again often, so not at every change)</summary>
     private void OnTasksChanged() => _tasksDue = true;
+
+    /// <summary>Paused, but a task still runs (it finishes its current book first, or ignores the pause like emptying the trash)</summary>
+    private bool StoppingForPause => _pausedSince is not null && _tasks.Any(task => task.Running && !task.Paused);
 
     public override void Dispose()
     {
