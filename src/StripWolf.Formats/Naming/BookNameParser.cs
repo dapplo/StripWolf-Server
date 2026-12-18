@@ -25,7 +25,7 @@ public sealed record ParsedBookName(string? Series, string? Number, float? Numbe
 /// <c>Die Schiffbrüchigen von Ythaq 12 - Die Schlüssel des Nichts (Splitter 2015-02) (2560-600) (T_Cecc)</c>.
 /// Dots and underscores are word separators (a dot between digits is a decimal point); bracket groups are metadata (publisher and
 /// year) or release tags (dropped); the book's number is the number followed by a separator (<c>--</c>, <c> - </c>, <c>:</c>),
-/// else the one at the end, else the first standalone one; a word like "Band" or "Tome" before it (<see cref="NamingRules"/>)
+/// else the one at the end, else the first standalone one, and a number in the title after a separated number counts only when written with '#'; a word like "Band" or "Tome" before it (<see cref="NamingRules"/>)
 /// belongs to neither series nor title. Names written all in lower case get a capital first letter.
 /// </summary>
 public static partial class BookNameParser
@@ -61,14 +61,23 @@ public static partial class BookNameParser
         main = TrimSeparators(main);
         var cleanName = FixCase(main);
 
+        // Numbers come left to right: once one is followed by a separator ("LTB 177 - Die Jagd auf Karte Nr. 1"), the rest is
+        // its title, and a number in that title is not the book's, even after a word like "Nr." or "Deel" ("Bob Morane - 45 -
+        // De Tanden Van De Tijger Deel 1"). Only an issue number written with '#' ("11 - House of M #01") still counts there.
         var best = default(Candidate?);
+        var inTitle = false;
         foreach (Match match in NumberToken().Matches(main))
         {
+            if (inTitle && !match.Value.StartsWith('#'))
+            {
+                continue;
+            }
             var candidate = Rate(main, match, rules);
             if (candidate is not null && (best is null || candidate.Value.Score > best.Value.Score))
             {
                 best = candidate;
             }
+            inTitle |= candidate is { Separated: true };
         }
         if (best is not { } chosen)
         {
@@ -81,7 +90,8 @@ public static partial class BookNameParser
             publisher, year, month, cleanName.Length > 0 ? cleanName : text.Trim());
     }
 
-    private readonly record struct Candidate(int Score, int SeriesEnd, int TitleStart, string Number, float Sort);
+    /// <param name="Separated">The number is followed by a separator, so what comes after it is the title</param>
+    private readonly record struct Candidate(int Score, int SeriesEnd, int TitleStart, string Number, float Sort, bool Separated);
 
     private static Candidate? Rate(string main, Match match, NamingRules rules)
     {
@@ -108,6 +118,7 @@ public static partial class BookNameParser
         }
 
         var trimmed = rest.TrimStart();
+        var separated = false;
         int score;
         int titleStart;
         if (trimmed.Length == 0)
@@ -118,6 +129,7 @@ public static partial class BookNameParser
         else if (trimmed.StartsWith('-') || trimmed.StartsWith(':'))
         {
             score = 3;
+            separated = true;
             titleStart = main.Length - trimmed.Length;
         }
         else if (rest.Length > 0 && rest[0] == ' ')
@@ -144,7 +156,7 @@ public static partial class BookNameParser
         {
             return null;
         }
-        return new Candidate(score, seriesEnd, titleStart, TrimZeros(digits) + suffix.ToLowerInvariant(), (float)value);
+        return new Candidate(score, seriesEnd, titleStart, TrimZeros(digits) + suffix.ToLowerInvariant(), (float)value, separated);
     }
 
     private static string TrimZeros(string digits)
@@ -199,6 +211,6 @@ public static partial class BookNameParser
     [GeneratedRegex(@"(?<![0-9])((?:19|20)[0-9]{2})(?:[-.]((?:0[1-9]|1[0-2])))?(?![0-9])")]
     private static partial Regex YearMonth();
 
-    [GeneratedRegex(@"(?<![\p{L}\p{N}.,])#?(?<num>[0-9]{1,7}(?:[.,][0-9]+)?)(?<suffix>[a-zA-Z])?(?![\p{L}\p{N}])")]
+    [GeneratedRegex(@"(?<![\p{L}\p{N}.,'’])#?(?<num>[0-9]{1,7}(?:[.,][0-9]+)?)(?<suffix>[a-zA-Z])?(?![\p{L}\p{N}])")]
     private static partial Regex NumberToken();
 }
