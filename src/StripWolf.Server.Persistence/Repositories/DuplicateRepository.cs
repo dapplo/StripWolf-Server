@@ -292,6 +292,9 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
                     UNION ALL
                     SELECT '{DuplicateReasons.File}', b.id FROM book_received_hash rh JOIN book b ON b.id = rh.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
                     WHERE rh.file_hash = {h} AND b.file_hash <> {h} AND {visible}
+                    UNION ALL
+                    SELECT '{DuplicateReasons.File}', b.id FROM book_file_write fw JOIN book b ON b.id = fw.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
+                    WHERE fw.written_hash = {h} AND b.file_hash <> {h} AND {visible}
                     """);
             }
             if (!string.IsNullOrEmpty(isbn))

@@ -85,6 +85,7 @@ public static class Composition
         services.AddSingleton<ISyncSourceRepository, SyncSourceRepository>();
         services.AddSingleton<IImportRepository, ImportRepository>();
         services.AddSingleton<ILooseBookRepository, LooseBookRepository>();
+        services.AddSingleton<IFileWriteRepository, FileWriteRepository>();
 
         // Core
         // What the server is doing (requests, background work) and the low-priority threads background work computes on
@@ -173,6 +174,9 @@ public static class Composition
         services.AddSingleton<PageReader>();
         services.AddSingleton<PageService>();
         services.AddSingleton<CbzDownloads>();
+        services.AddSingleton<StripWolf.Server.Application.FileDetails.WriteTargets>();
+        services.AddSingleton<StripWolf.Server.Application.FileDetails.BookFileWriter>();
+        services.AddSingleton<StripWolf.Server.Application.FileDetails.FileDetailsService>();
         services.AddSingleton<BarcodeService>();
         services.AddSingleton<ScanTestService>();
         services.AddSingleton<PageHashService>();

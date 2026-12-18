@@ -186,7 +186,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
 The library editor (`Components/LibraryEditor.razor`, new and edit) shows only the basics at first: name, root folder,
 formats, scan interval, series cover and "Watch for changes". Everything else sits in four sections that open on a click
 (a button with `aria-expanded` over a body that is rendered only while open): "Book details" (ComicInfo, EPUB, local
-artwork, barcode/OCR ISBNs, catalogue lookups, naming languages), "Write folder and conversions" (writable root, write
+artwork, barcode/OCR ISBNs, catalogue lookups, naming languages), "Write folder and conversions" (writable root, writing book details into the files, write
 folder, conversions), "Scanning" (settle time, start scan, trash, hashing, page sizes, excluded folders, one-shots) and
 "Speed and server load", marked "Advanced" (background priority, disk reads, workers, read size, the scan test). Every
 option has its explanation under it. A failed check opens the section of its field. The values live in the component, so

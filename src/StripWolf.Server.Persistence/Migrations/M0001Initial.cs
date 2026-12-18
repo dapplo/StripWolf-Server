@@ -43,6 +43,9 @@ internal static class M0001Initial
             scan_read_kilobytes INTEGER NOT NULL DEFAULT 0,
             -- order of the library's background work against other libraries: 1 high, 0 normal, -1 low
             background_priority INTEGER NOT NULL DEFAULT 0,
+            -- 1: the server writes the books' details into their files by itself (docs/comicinfo.md, "Writing details into the files");
+            -- off by default: it changes the comic files
+            write_details_to_files INTEGER NOT NULL DEFAULT 0,
             scan_force_modified_time INTEGER NOT NULL DEFAULT 0,
             scan_interval TEXT NOT NULL DEFAULT 'EVERY_6H',
             scan_on_startup INTEGER NOT NULL DEFAULT 0,
@@ -759,6 +762,10 @@ internal static class M0001Initial
         {
             session.Exec("ALTER TABLE library ADD COLUMN background_priority INTEGER NOT NULL DEFAULT 0;");
         }
+        if (!HasColumn(session, "library", "write_details_to_files"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN write_details_to_files INTEGER NOT NULL DEFAULT 0;");
+        }
         PatchSyncRemote(session);
         if (!HasColumn(session, "sync_run", "books_waiting"))
         {
@@ -1390,6 +1397,26 @@ internal static class M0001Initial
             file_hash TEXT NOT NULL
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_book_received_hash_hash ON book_received_hash (file_hash);
+        """;
+
+    /// <summary>
+    /// Book files the server wrote into (details or panels, docs/comicinfo.md "Writing details into the files"); added in place before
+    /// the first release and run on every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string BookFileWriteSql = """
+        -- the server's own writes into a book file: content_hash is the file's hash before the first of them, which book.file_hash
+        -- keeps (a write changes details, not pages: clients must not see a replaced file, duplicates still match);
+        -- written_hash is the hash of the file as the server last wrote it, so a hash read later tells the server's write
+        -- (book.file_hash stays) from a file replaced by someone else (the row goes). details_checked_date: when the
+        -- automatic write-back last compared the book's details with its file (library option write_details_to_files)
+        CREATE TABLE IF NOT EXISTS book_file_write (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            content_hash TEXT NOT NULL DEFAULT '',
+            written_hash TEXT NOT NULL DEFAULT '',
+            written_date TEXT NULL,
+            details_checked_date TEXT NULL
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_book_file_write_hash ON book_file_write (written_hash) WHERE written_hash <> '';
         """;
 
     internal const string LooseBookJoinSql = """

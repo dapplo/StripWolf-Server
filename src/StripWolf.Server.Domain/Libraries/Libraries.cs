@@ -152,6 +152,13 @@ public sealed record Library
     /// goes before any hashing) and does not touch what people ask for (reading, a requested conversion). Default 0 (normal).
     /// </summary>
     public int BackgroundPriority { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: the server writes the details of the library's books and series into the books' files by itself
+    /// (docs/comicinfo.md, "Writing details into the files"): the ComicInfo.xml of each CBZ it may change (the write folder, or a
+    /// writable library), or of the CBZ it keeps of another format. Default false: it changes the comic files.
+    /// </summary>
+    public bool WriteDetailsToFiles { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -232,6 +239,9 @@ public sealed record LibraryCreation
 
     /// <summary>StripWolf addition: see <see cref="Library.BackgroundPriority"/> (default 0: normal)</summary>
     public int BackgroundPriority { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="Library.WriteDetailsToFiles"/> (default false)</summary>
+    public bool WriteDetailsToFiles { get; init; }
 }
 
 /// <summary>
@@ -311,6 +321,9 @@ public sealed record LibraryUpdate
 
     /// <summary>StripWolf addition: see <see cref="Library.BackgroundPriority"/></summary>
     public int? BackgroundPriority { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="Library.WriteDetailsToFiles"/></summary>
+    public bool? WriteDetailsToFiles { get; init; }
 }
 
 /// <summary>The values of <see cref="Library.BackgroundPriority"/></summary>

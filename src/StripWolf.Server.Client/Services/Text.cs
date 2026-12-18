@@ -888,6 +888,27 @@ public static class Text
     public static string WritePath => L("WritePath");
     public static string WritePathPlaceholder => L("WritePathPlaceholder");
     public static string WritePathHint => L("WritePathHint");
+
+    // details written into the comic files (docs/comicinfo.md, "Writing details into the files")
+    public static string WriteDetailsToFile => L("WriteDetailsToFile");
+    public static string WriteDetailsToFileHint(string state, IReadOnlyList<string> changes) =>
+        state == "CONVERT" ? L("WriteDetailsToFileConvertHint") : F("WriteDetailsToFileHint", string.Join(", ", changes));
+    public static string WriteDetailsToFileConfirm(string state, IReadOnlyList<string> changes) =>
+        state switch
+        {
+            "CONVERT" => L("WriteDetailsToFileConfirmConvert"),
+            "CONVERTED" => F("WriteDetailsToFileConfirmConverted", string.Join(", ", changes)),
+            _ => F("WriteDetailsToFileConfirm", string.Join(", ", changes)),
+        };
+    public static string FileDetailsWritten(string state, IReadOnlyList<string> changes) =>
+        state == "CONVERTING" ? L("FileDetailsConverting") : changes.Count == 0 ? L("FileDetailsUpToDate") : F("FileDetailsWritten", string.Join(", ", changes));
+    public static string WriteSeriesDetails => L("WriteSeriesDetails");
+    public static string WriteSeriesDetailsHint => L("WriteSeriesDetailsHint");
+    public static string WriteSeriesDetailsConfirm => L("WriteSeriesDetailsConfirm");
+    public static string WriteSeriesDetailsQueued => L("WriteSeriesDetailsQueued");
+    public static string WriteDetailsToFiles => L("WriteDetailsToFiles");
+    public static string WriteDetailsToFilesHint => L("WriteDetailsToFilesHint");
+    public static string WriteDetailsToFilesNeedsPlace => L("WriteDetailsToFilesNeedsPlace");
     public static string ReadOnly => L("ReadOnly");
     public static string ReadOnlyHint => L("ReadOnlyHint");
     public static string WritableBadge => L("WritableBadge");
@@ -1258,6 +1279,7 @@ public static class Text
         "PAGE_CHECKSUMS" => F("Maintenance_PAGE_CHECKSUMS", N(Left(done, total)), N(total)),
         "PAGE_HASHES" => F("Maintenance_PAGE_HASHES", N(Left(done, total)), N(total)),
         "PANELS" => F("Maintenance_PANELS", N(Left(done, total)), N(total)),
+        "FILE_DETAILS" => F("Maintenance_FILE_DETAILS", N(Left(done, total)), N(total)),
         _ => F("Maintenance_Other", N(Left(done, total)), N(total)),
     };
     public static string MaintenanceHint => L("MaintenanceHint");
