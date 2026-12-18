@@ -405,6 +405,8 @@ internal static class M0001Initial
             comment TEXT NOT NULL DEFAULT '',
             -- what exactly went wrong for an admin (exception, failed pages and why); StripWolf only, never in the Komga API
             comment_detail TEXT NULL,
+            -- PDFs: JSON of the pages sampled to decide content_kind and what each looked like (why a file needs a look); StripWolf only
+            content_samples TEXT NULL,
             epub_divina_compatible INTEGER NOT NULL DEFAULT 0,
             epub_is_kepub INTEGER NOT NULL DEFAULT 0,
             -- PDF and EPUB: COMIC (image pages), TEXT (a text book), UNKNOWN; NULL for comic archives
@@ -750,6 +752,11 @@ internal static class M0001Initial
         if (!HasColumn(session, "media", "comment_detail"))
         {
             session.Exec("ALTER TABLE media ADD COLUMN comment_detail TEXT NULL;");
+        }
+        if (!HasColumn(session, "media", "content_samples"))
+        {
+            // filled by the next analysis of a PDF ("Check again" on the ignored files list)
+            session.Exec("ALTER TABLE media ADD COLUMN content_samples TEXT NULL;");
         }
         session.Exec("""
             CREATE INDEX IF NOT EXISTS ix_media_page_crc ON media_page (crc32, file_size, book_id) WHERE crc32 IS NOT NULL;

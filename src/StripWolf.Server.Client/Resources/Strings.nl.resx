@@ -2176,4 +2176,17 @@
   <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Mislukt</value></data>
   <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formaten, bestandsgroottes, pagina's en paginabeelden van deze bibliotheek in detail</value></data>
   <data name="ShowCoverFullSize" xml:space="preserve"><value>Omslag op volle grootte tonen</value></data>
+  <data name="SamplesSummary_4" xml:space="preserve"><value>{0} pagina's bekeken: {1} strip, {2} tekst, {3} onduidelijk.</value></data>
+  <data name="SamplesComicNeeds_1" xml:space="preserve"><value>Een strip heeft {0} strippagina's nodig.</value></data>
+  <data name="SamplesTextNeeds_2" xml:space="preserve"><value>Een tekstboek heeft {0} tekstpagina's en hoogstens {1} strippagina's nodig.</value></data>
+  <data name="SamplesPages" xml:space="preserve"><value>Bekeken pagina's</value></data>
+  <data name="SamplePage_1" xml:space="preserve"><value>Pagina {0}</value></data>
+  <data name="SampleKind_COMIC" xml:space="preserve"><value>strippagina</value></data>
+  <data name="SampleKind_TEXT" xml:space="preserve"><value>tekstpagina</value></data>
+  <data name="SampleKind_UNKNOWN" xml:space="preserve"><value>onduidelijk</value></data>
+  <data name="SamplePictures_1" xml:space="preserve"><value>afbeeldingen bedekken {0}</value></data>
+  <data name="SampleTextOnPicture_1" xml:space="preserve"><value>{0} tekens tekst op een paginavullende afbeelding</value></data>
+  <data name="SampleSmallPictures_2" xml:space="preserve"><value>afbeeldingen bedekken maar {0}, {1} tekens tekst</value></data>
+  <data name="SamplesLetteringHint_1" xml:space="preserve"><value>Tekst op paginavullende afbeeldingen is vaak de belettering van een digitale strip. Is dit bestand een strip, kies dan ‘{0}’.</value></data>
+  <data name="SamplesMissing" xml:space="preserve"><value>Opnieuw controleren om te zien welke pagina's de server bekeken heeft en wat hij vond.</value></data>
 </root>

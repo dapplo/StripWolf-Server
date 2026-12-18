@@ -1,3 +1,4 @@
+using System.Text.Json;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
@@ -588,12 +589,13 @@ public sealed class ScanRepository(Database database) : IScanRepository
         {
             var now = session.Now();
             var media = session.Command("""
-                UPDATE media SET status = $status, media_type = $type, page_count = $count, comment = $comment, comment_detail = $detail,
+                UPDATE media SET status = $status, media_type = $type, page_count = $count, comment = $comment, comment_detail = $detail, content_samples = $samples,
                     epub_divina_compatible = $divina, epub_is_kepub = $kepub, content_kind = $kind, solid = $solid, page_crcs = 1, panels_read = 1, last_modified_date = $now
                 WHERE book_id = $b AND (NOT $pending OR status IN ('UNKNOWN', 'OUTDATED'))
                 """);
             media.P("$pending", onlyIfPending).P("$status", analysis.Status).P("$type", analysis.MediaType).P("$count", analysis.Pages.Count).P("$comment", analysis.Comment)
                 .P("$detail", Truncate(analysis.Detail, MaxDetailLength))
+                .P("$samples", analysis.ContentSamples is { } samples ? JsonSerializer.Serialize(samples, DataJsonContext.Default.IReadOnlyListContentSample) : null)
                 .P("$divina", analysis.EpubDivinaCompatible).P("$kepub", analysis.EpubIsKepub).P("$kind", analysis.ContentKind).P("$solid", analysis.Solid).P("$now", now).P("$b", bookId);
             if (media.ExecuteNonQuery() == 0)
             {

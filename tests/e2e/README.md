@@ -33,7 +33,7 @@ server again, counted with the DevTools protocol), "Check again" on the ignored 
 `/tmp/e2e-lib/repair`, repaired in place with the same size and modification time: a scan leaves it unreadable; "Check again" while the background work is paused shows "Queued" with the pause as the reason and keeps the button disabled, after resuming "Checked again …: still failing"; after the repair "Check again"
 reads it, the row goes and a note says it can be read now), "Check all again" (a PDF that needs a look and two text PDFs in the
 library `/tmp/e2e-lib/recheck`: "Check again" on each row, the button's count with one reason chosen, the confirmation, "3 files
-queued", every row "Queued" while paused and "Checked again …: no change" afterwards), panel by panel (a CBZ with an ACBF document in the library
+queued", every row "Queued" while paused and "Checked again …: no change" afterwards), why a file needs a look (a digital comic lettered as text over its art in the library `/tmp/e2e-lib/lettered`: its `samples`, "Looked at 6 pages: 3 comic, 2 text, 1 unclear", the lettering hint, "Pages looked at" with a page link opening the reader there, the list on a phone), panel by panel (a CBZ with an ACBF document in the library
 `/tmp/e2e-lib/panels`: its panels from `GET books/{id}/panels` and the `panels` search, key P zooming to each panel with the
 rest dimmed, a page without panels shown whole, back to the last panel of the previous page, a click zone, the button turning it off), the panel editor (opened from the book page, two panels drawn with the mouse on a page without
 panels, O sorting them, the page saved as EDITED and Enter checking it, S and Ctrl+Z on the slanted ACBF panel, the drawn panels read
@@ -52,7 +52,7 @@ It is not part of `dotnet test`: it needs a published server, a generated librar
 #    plus /tmp/e2e-lib/upload-src (files for the upload step), /tmp/e2e-lib/docs (PDFs and EPUBs, written with tests/Shared/TestDocuments.cs)
 #    /tmp/e2e-lib/solid (the solid CB7 and CBR fixtures), /tmp/e2e-lib/barcodes (back covers with an ISBN barcode) and
 #    /tmp/e2e-lib/panels (a CBZ with ACBF panel frames) and
-#    /tmp/e2e-lib/recheck (a PDF that needs a look and two text PDFs).
+#    /tmp/e2e-lib/recheck (a PDF that needs a look and two text PDFs) and /tmp/e2e-lib/lettered (a PDF lettered as text over its art).
 #    The run creates the writable library /tmp/e2e-lib/uploads and the write folder /tmp/e2e-lib/docs-write itself.
 dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
 

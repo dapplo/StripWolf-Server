@@ -1519,6 +1519,23 @@ public static class Text
     public static string IgnoredLook => L("IgnoredLook");
     public static string IgnoredLookHint => L("IgnoredLookHint");
     public static string IgnoredOpenBookHint => L("IgnoredOpenBookHint");
+    public static string SamplesSummary(int sampled, int comic, int text, int unclear) => F("SamplesSummary_4", N(sampled), N(comic), N(text), N(unclear));
+    public static string SamplesComicNeeds(int pages) => F("SamplesComicNeeds_1", N(pages));
+    public static string SamplesTextNeeds(int textPages, int comicPages) => F("SamplesTextNeeds_2", N(textPages), N(comicPages));
+    public static string SamplesPages => L("SamplesPages");
+    public static string SamplePage(int page) => F("SamplePage_1", N(page));
+    /// <summary>What a sampled page looked like: COMIC, TEXT or UNKNOWN</summary>
+    public static string SampleKind(string kind) => kind switch
+    {
+        "COMIC" => L("SampleKind_COMIC"),
+        "TEXT" => L("SampleKind_TEXT"),
+        _ => L("SampleKind_UNKNOWN"),
+    };
+    public static string SamplePictures(int percent) => F("SamplePictures_1", Percent(percent));
+    public static string SampleTextOnPicture(int letters) => F("SampleTextOnPicture_1", N(letters));
+    public static string SampleSmallPictures(int percent, int letters) => F("SampleSmallPictures_2", Percent(percent), N(letters));
+    public static string SamplesLetteringHint(string button) => F("SamplesLetteringHint_1", button);
+    public static string SamplesMissing => L("SamplesMissing");
     public static string CheckStateName(string check) => check switch
     {
         Contracts.Admin.IgnoredFileChecks.Running => L("CheckState_RUNNING"),

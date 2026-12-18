@@ -2176,4 +2176,17 @@
   <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Failed</value></data>
   <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formats, file sizes, pages and page images of this library in detail</value></data>
   <data name="ShowCoverFullSize" xml:space="preserve"><value>Show the cover full size</value></data>
+  <data name="SamplesSummary_4" xml:space="preserve"><value>Looked at {0} pages: {1} comic, {2} text, {3} unclear.</value></data>
+  <data name="SamplesComicNeeds_1" xml:space="preserve"><value>A comic needs {0} comic pages.</value></data>
+  <data name="SamplesTextNeeds_2" xml:space="preserve"><value>A text book needs {0} text pages and at most {1} comic pages.</value></data>
+  <data name="SamplesPages" xml:space="preserve"><value>Pages looked at</value></data>
+  <data name="SamplePage_1" xml:space="preserve"><value>Page {0}</value></data>
+  <data name="SampleKind_COMIC" xml:space="preserve"><value>comic page</value></data>
+  <data name="SampleKind_TEXT" xml:space="preserve"><value>text page</value></data>
+  <data name="SampleKind_UNKNOWN" xml:space="preserve"><value>unclear</value></data>
+  <data name="SamplePictures_1" xml:space="preserve"><value>pictures cover {0}</value></data>
+  <data name="SampleTextOnPicture_1" xml:space="preserve"><value>{0} characters of text on a full-page picture</value></data>
+  <data name="SampleSmallPictures_2" xml:space="preserve"><value>pictures cover only {0}, {1} characters of text</value></data>
+  <data name="SamplesLetteringHint_1" xml:space="preserve"><value>Text on full-page pictures is often the lettering of a digital comic. If this file is a comic, choose “{0}”.</value></data>
+  <data name="SamplesMissing" xml:space="preserve"><value>Check again to see which pages the server looked at and what it found.</value></data>
 </root>

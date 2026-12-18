@@ -1,3 +1,4 @@
+using System.Text.Json;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
@@ -25,7 +26,7 @@ public sealed class IgnoredFileRepository(Database database) : IIgnoredFileRepos
             md.status, {Reason} AS reason, md.comment, md.content_kind, fo.action, b.created_date,
             CASE WHEN l.last_scan_date > b.created_date THEN l.last_scan_date ELSE b.created_date END AS last_seen, md.comment_detail,
             md.last_modified_date AS last_read, md.page_count,
-            (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1) AS thumbnail_id
+            (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1) AS thumbnail_id, md.content_samples
         FROM book b JOIN media md ON md.book_id = b.id JOIN library l ON l.id = b.library_id
         JOIN series_metadata sm ON sm.series_id = b.series_id
         LEFT JOIN file_override fo ON fo.library_id = b.library_id AND fo.path = {IgnoreSql.RelativePath("b", "l")}
@@ -79,13 +80,30 @@ public sealed class IgnoredFileRepository(Database database) : IIgnoredFileRepos
                         reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetInt64(5),
                         Format(reader.GetString(6), reader.GetString(7)), reader.GetString(8), reader.GetString(9),
                         reader.GetString(9) == IgnoredReasons.TextBook ? null : IgnoredReasons.Describe(reader.Str(10), reader.StrOrNull(15)), reader.StrOrNull(11), reader.StrOrNull(12), reader.Time(13), reader.Time(14),
-                        !IgnoredReasons.OutOfCatalogue(reader.GetString(9)), reader.Time(16), null, reader.GetInt32(17), reader.StrOrNull(18)));
+                        !IgnoredReasons.OutOfCatalogue(reader.GetString(9)), reader.Time(16), null, reader.GetInt32(17), reader.StrOrNull(18), Samples(reader.StrOrNull(19))));
                 }
             }
             return page.Unpaged
                 ? ResultPage.Create<IgnoredFile>(content, 0, (int)Math.Max(total, 20), total, true)
                 : ResultPage.Create<IgnoredFile>(content, page.Page, page.Size, total, true);
         }, cancellationToken);
+    }
+
+    /// <summary>The sampled pages of a PDF stored by the analysis; null when there are none or they cannot be read</summary>
+    private static IReadOnlyList<ContentSample>? Samples(string? json)
+    {
+        if (string.IsNullOrEmpty(json))
+        {
+            return null;
+        }
+        try
+        {
+            return JsonSerializer.Deserialize(json, DataJsonContext.Default.IReadOnlyListContentSample);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Counts per reason of the files <paramref name="access"/> can see</summary>

@@ -2176,4 +2176,17 @@
   <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Fehlgeschlagen</value></data>
   <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formate, Dateigrößen, Seiten und Seitenbilder dieser Bibliothek im Detail</value></data>
   <data name="ShowCoverFullSize" xml:space="preserve"><value>Titelbild in voller Größe zeigen</value></data>
+  <data name="SamplesSummary_4" xml:space="preserve"><value>{0} Seiten angesehen: {1} Comic, {2} Text, {3} unklar.</value></data>
+  <data name="SamplesComicNeeds_1" xml:space="preserve"><value>Ein Comic braucht {0} Comicseiten.</value></data>
+  <data name="SamplesTextNeeds_2" xml:space="preserve"><value>Ein Textbuch braucht {0} Textseiten und höchstens {1} Comicseiten.</value></data>
+  <data name="SamplesPages" xml:space="preserve"><value>Angesehene Seiten</value></data>
+  <data name="SamplePage_1" xml:space="preserve"><value>Seite {0}</value></data>
+  <data name="SampleKind_COMIC" xml:space="preserve"><value>Comicseite</value></data>
+  <data name="SampleKind_TEXT" xml:space="preserve"><value>Textseite</value></data>
+  <data name="SampleKind_UNKNOWN" xml:space="preserve"><value>unklar</value></data>
+  <data name="SamplePictures_1" xml:space="preserve"><value>Bilder bedecken {0}</value></data>
+  <data name="SampleTextOnPicture_1" xml:space="preserve"><value>{0} Zeichen Text auf einem seitenfüllenden Bild</value></data>
+  <data name="SampleSmallPictures_2" xml:space="preserve"><value>Bilder bedecken nur {0}, {1} Zeichen Text</value></data>
+  <data name="SamplesLetteringHint_1" xml:space="preserve"><value>Text auf seitenfüllenden Bildern ist oft das Lettering eines digitalen Comics. Ist die Datei ein Comic, dann „{0}“.</value></data>
+  <data name="SamplesMissing" xml:space="preserve"><value>Erneut prüfen, um zu sehen, welche Seiten der Server angesehen hat und was er gefunden hat.</value></data>
 </root>

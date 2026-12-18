@@ -228,6 +228,12 @@ File.WriteAllBytes(Path.Combine(recheck, "Odd Shapes", "Odd Shapes 01.pdf"), Tes
 File.WriteAllBytes(Path.Combine(recheck, "Notes", "Field Notes.pdf"), TestPdf.Text(3, title: "Field Notes"));
 File.WriteAllBytes(Path.Combine(recheck, "Notes", "Travel Log.pdf"), TestPdf.Text(2, title: "Travel Log"));
 
+// the "why it needs a look" library: a digital comic whose cover title and balloons are lettered as text over the art
+var lettered = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "lettered", "Night Shift");
+Directory.CreateDirectory(lettered);
+File.WriteAllBytes(Path.Combine(lettered, "Night Shift 01.pdf"), TestPdf.Scans(
+    [.. Enumerable.Range(1, 6).Select(p => (Page(7, 1, p, false), 800, 1200))], ocrLayer: false, lettering: [1, 0, 4, 0, 6, 0]));
+
 // the solid archive library: a solid 7z (CB7) and a solid RAR 5 (CBR), converted to CBZ after the scan
 var solid = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "solid");
 Directory.CreateDirectory(Path.Combine(solid, "Solid Saga"));

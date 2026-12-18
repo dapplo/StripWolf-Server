@@ -198,6 +198,13 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         Assert.Equal(("TEXT_BOOK", "PDF", false), (all["Comics/Notes.pdf"]["reason"]!.GetValue<string>(), all["Comics/Notes.pdf"]["format"]!.GetValue<string>(), all["Comics/Notes.pdf"]["inCatalogue"]!.GetValue<bool>()));
         Assert.Equal(("TEXT_BOOK", "EPUB", "Mixed"), (all["Novels/Novel.epub"]["reason"]!.GetValue<string>(), all["Novels/Novel.epub"]["format"]!.GetValue<string>(), all["Novels/Novel.epub"]["libraryName"]!.GetValue<string>()));
         Assert.Equal(("NEEDS_A_LOOK", true, "UNKNOWN"), (all["Shapes/Shapes.pdf"]["reason"]!.GetValue<string>(), all["Shapes/Shapes.pdf"]["inCatalogue"]!.GetValue<bool>(), all["Shapes/Shapes.pdf"]["contentKind"]!.GetValue<string>()));
+        // the pages the classification looked at say why: vector drawings (no pictures, no text) and text pages; none for an EPUB
+        var shapes = all["Shapes/Shapes.pdf"]["samples"]!.AsArray();
+        Assert.NotEmpty(shapes);
+        Assert.All(shapes, sample => Assert.Equal(("UNKNOWN", 0, 0), (sample!["kind"]!.GetValue<string>(), sample["pictures"]!.GetValue<int>(), sample["letters"]!.GetValue<int>())));
+        Assert.Equal(1, shapes[0]!["page"]!.GetValue<int>());
+        Assert.All(all["Comics/Notes.pdf"]["samples"]!.AsArray(), sample => Assert.Equal("TEXT", sample!["kind"]!.GetValue<string>()));
+        Assert.Null(all["Novels/Novel.epub"]["samples"]);
         Assert.Contains(all["Broken.cbz"]["reason"]!.GetValue<string>(), new[] { "UNREADABLE", "UNSUPPORTED" });
         Assert.True(all["Broken.cbz"]["inCatalogue"]!.GetValue<bool>());
         // the stored detail says what exactly was wrong, not only the media comment's code
