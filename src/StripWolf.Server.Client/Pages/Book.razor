@@ -27,12 +27,12 @@ else
     @if (_coverPreview is not null)
     {
         <ImageViewer Src="@_coverPreview" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null"
-                     BackSrc="@_coverBack" BackLabel="@Text.BackCoverOf(m.Title)" BookStyle="@BookCover3D.DepthStyle(pages)">
+                     BackSrc="@_coverBack" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages)">
             <Caption>@m.Title</Caption>
         </ImageViewer>
     }
     <div class="detail">
-        <div class="@(_bookCover3D ? "cover book-3d" : "cover")" style="@(_bookCover3D ? BookCover3D.DepthStyle(pages) : null)"><div class="cover-art">
+        <div class="@(_bookCover3D ? "cover book-3d " + BookCover3D.DepthClass(pages) : "cover")"><div class="cover-art">
             <CoverImg Src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ThumbnailId is not null)
             {
@@ -172,6 +172,10 @@ else
                 @foreach (var group in m.Authors.GroupBy(a => a.Role))
                 {
                     <dt>@Text.Role(group.Key)</dt><dd>@string.Join(", ", group.Select(a => a.Name))</dd>
+                }
+                @if (EffectiveDirection is { Length: > 0 } direction)
+                {
+                    <dt>@Text.ReadingDirection</dt><dd data-testid="book-reading-direction">@Text.Direction(direction)@if (m.ReadingDirection.Length == 0) { <span class="muted small"> (@Text.FromTheSeries)</span> }</dd>
                 }
                 <dt>@Text.Pages</dt><dd>@pages</dd>
                 <dt>@Text.Size</dt><dd>@_book.Size</dd>
@@ -380,6 +384,11 @@ else
 
     private bool _showLocations;
     private bool _bookCover3D;
+    /// <summary>The series' reading direction, shown when the book has none of its own</summary>
+    private string _seriesDirection = "";
+
+    /// <summary>The direction the reader uses: the book's own, else its series'</summary>
+    private string EffectiveDirection => _book is { Metadata.ReadingDirection: { Length: > 0 } own } ? own : _seriesDirection;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -393,6 +402,7 @@ else
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
         _bookCover3D = await Prefs.ShowBookCover3DAsync(Session.User);
         _book = null;
+        _seriesDirection = "";
         _notFound = false;
         RestartToken();
         await LoadAsync();
@@ -413,6 +423,7 @@ else
             _notFound = _book is null;
             if (_book is not null)
             {
+                _seriesDirection = (await Api.SeriesAsync(_book.SeriesId, token))?.Metadata.ReadingDirection ?? "";
                 History.SetParent($"book/{Esc(Id)}", SeriesHref);
             }
             _previous = await previous;

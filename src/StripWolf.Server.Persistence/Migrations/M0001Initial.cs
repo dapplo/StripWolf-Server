@@ -270,6 +270,10 @@ internal static class M0001Initial
             -- page), USER (edited); '' without an ISBN
             isbn_source TEXT NOT NULL DEFAULT '',
             links_lock INTEGER NOT NULL DEFAULT 0,
+            -- StripWolf: the book's own reading direction (Komga names), from its file (ComicInfo Manga, EPUB page-progression-direction)
+            -- or edited; NULL: the series' direction applies
+            reading_direction TEXT NULL,
+            reading_direction_lock INTEGER NOT NULL DEFAULT 0,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
@@ -732,6 +736,11 @@ internal static class M0001Initial
         if (!HasColumn(session, "media", "page_crcs"))
         {
             session.Exec("ALTER TABLE media ADD COLUMN page_crcs INTEGER NOT NULL DEFAULT 0;");
+        }
+        if (!HasColumn(session, "book_metadata", "reading_direction"))
+        {
+            // a book's own reading direction; a metadata refresh fills it for the books scanned before (docs/comicinfo.md, "Manga")
+            session.Exec("ALTER TABLE book_metadata ADD COLUMN reading_direction TEXT NULL; ALTER TABLE book_metadata ADD COLUMN reading_direction_lock INTEGER NOT NULL DEFAULT 0;");
         }
         if (!HasColumn(session, "media", "panels_read"))
         {

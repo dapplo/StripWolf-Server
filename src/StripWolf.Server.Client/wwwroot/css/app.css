@@ -416,6 +416,28 @@ progress::-moz-progress-bar { background: var(--accent); }
    alike. Until the image has loaded, and for a wide cover (a scan of back and front, a landscape album: app.js sets data-shape), the
    cover stays flat. */
 .detail .cover.book-3d { container-type: inline-size; perspective: 1400px; --d: calc(var(--book-depth, .03) * 100cqw); }
+/* The thickness classes of BookCover3D.DepthClass (a class, as the CSP ignores style attributes), in steps of 0.005. */
+.book-depth-20 { --book-depth: .020; }
+.book-depth-25 { --book-depth: .025; }
+.book-depth-30 { --book-depth: .030; }
+.book-depth-35 { --book-depth: .035; }
+.book-depth-40 { --book-depth: .040; }
+.book-depth-45 { --book-depth: .045; }
+.book-depth-50 { --book-depth: .050; }
+.book-depth-55 { --book-depth: .055; }
+.book-depth-60 { --book-depth: .060; }
+.book-depth-65 { --book-depth: .065; }
+.book-depth-70 { --book-depth: .070; }
+.book-depth-75 { --book-depth: .075; }
+.book-depth-80 { --book-depth: .080; }
+.book-depth-85 { --book-depth: .085; }
+.book-depth-90 { --book-depth: .090; }
+.book-depth-95 { --book-depth: .095; }
+.book-depth-100 { --book-depth: .100; }
+.book-depth-105 { --book-depth: .105; }
+.book-depth-110 { --book-depth: .110; }
+.book-depth-115 { --book-depth: .115; }
+.book-depth-120 { --book-depth: .120; }
 .book-3d .cover-art { transition: transform .8s ease; }
 .book-3d .cover-art:has(> img[data-shape="upright"]) {
     transform-style: preserve-3d; transform: rotateY(-26deg); box-shadow: none; background: none;

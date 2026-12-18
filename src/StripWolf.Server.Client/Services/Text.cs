@@ -504,6 +504,11 @@ public static class Text
     public static string Covers => L("Covers");
     public static string ShowBookCover3D => L("ShowBookCover3D");
     public static string ShowBookCover3DHint => L("ShowBookCover3DHint");
+    public static string Reading => L("Reading");
+    public static string SameAsSeries => L("SameAsSeries");
+    public static string FromTheSeries => L("FromTheSeries");
+    public static string FollowRightToLeft => L("FollowRightToLeft");
+    public static string FollowRightToLeftHint => L("FollowRightToLeftHint");
     public static string TurnOver => L("TurnOver");
     public static string ShowFront => L("ShowFront");
     public static string BackCoverOf(string title) => L("BackCoverOf_1") + title;

@@ -17,7 +17,7 @@
     {
         @* the cover as a 3D book that turns over to its back cover (the book page's 3D option); a click on the book turns it *@
         <div class="viewer-stage">
-            <div class="viewer-book @(_turned ? "turned" : "") @(_loaded ? "" : "loading")" style="@BookStyle" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-book">
+            <div class="viewer-book @BookClass @(_turned ? "turned" : "") @(_loaded ? "" : "loading")" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-book">
                 <img class="book-front" src="@Src" alt="@Label" @onload="() => _loaded = true" @onerror="() => _loaded = true" />
                 <span class="book-pages"></span>
                 <img class="book-back" src="@BackSrc" alt="@BackLabel" />
@@ -49,8 +49,8 @@
     /// <summary>The back cover's alternative text</summary>
     [Parameter] public string? BackLabel { get; set; }
 
-    /// <summary>The book's thickness (<see cref="Logic.BookCover3D.DepthStyle"/>)</summary>
-    [Parameter] public string? BookStyle { get; set; }
+    /// <summary>The book's thickness (<see cref="Logic.BookCover3D.DepthClass"/>)</summary>
+    [Parameter] public string? BookClass { get; set; }
 
     private void Turn() => _turned = !_turned;
 

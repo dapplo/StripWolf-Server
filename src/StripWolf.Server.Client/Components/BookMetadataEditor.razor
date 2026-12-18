@@ -24,6 +24,10 @@
                 <div class="field"><label for="be-numbersort">@Text.Number (sort)</label><div class="field-row"><input id="be-numbersort" type="number" step="any" @bind="_numberSort.Value" @bind:event="oninput" /><LockToggle Field="_numberSort" /></div></div>
                 <div class="field"><label for="be-release">@Text.ReleaseDate</label><div class="field-row"><input id="be-release" type="date" value="@_release.Value" @onchange="@(e => _release.Value = e.Value as string ?? "")" /><LockToggle Field="_release" /></div></div>
                 <div class="field"><label for="be-isbn">@Text.Isbn</label><div class="field-row"><input id="be-isbn" @bind="_isbn.Value" @bind:event="oninput" maxlength="20" /><LockToggle Field="_isbn" /></div></div>
+                <div class="field"><label for="be-dir">@Text.ReadingDirection</label><div class="field-row">
+                    <select id="be-dir" @bind="_direction.Value" data-testid="book-reading-direction">
+                        @foreach (var d in new[] { "", "LEFT_TO_RIGHT", "RIGHT_TO_LEFT", "VERTICAL", "WEBTOON" }) { <option value="@d">@(d.Length == 0 ? Text.SameAsSeries : Text.Direction(d))</option> }
+                    </select><LockToggle Field="_direction" /></div></div>
             </div>
             <div class="field"><label for="be-summary">@Text.Summary</label><textarea id="be-summary" @bind="_summary.Value" @bind:event="oninput" maxlength="20000"></textarea><LockToggle Field="_summary" /></div>
             <div class="grid-2">
@@ -55,7 +59,7 @@
     private EditField _series = default!;
     private int _seriesBooks;
     private EditField _title = default!, _number = default!, _numberSort = default!, _release = default!, _isbn = default!, _summary = default!,
-        _authors = default!, _tags = default!, _links = default!;
+        _authors = default!, _tags = default!, _links = default!, _direction = default!;
     private string? _error;
     private bool _busy;
     private bool _fetching;
@@ -98,6 +102,7 @@
         _numberSort = new(m.NumberSort.ToString(CultureInfo.InvariantCulture), m.NumberSortLock);
         _release = new(Text.Date(m.ReleaseDate), m.ReleaseDateLock);
         _isbn = new(m.Isbn, m.IsbnLock);
+        _direction = new(m.ReadingDirection, m.ReadingDirectionLock);
         _summary = new(m.Summary, m.SummaryLock);
         _authors = new(EditField.JoinLines(m.Authors.Select(a => $"{a.Name} | {a.Role}")), m.AuthorsLock);
         _tags = new(EditField.JoinLines(m.Tags), m.TagsLock);
@@ -199,6 +204,17 @@
             TagsLock = _tags.LockPatch,
             Links = _links.Changed ? new Optional<IReadOnlyList<WebLinkUpdateDto>?>(_links.Pairs.Select(p => new WebLinkUpdateDto(p.Left.Length > 0 ? p.Left : p.Right, p.Right)).ToList()) : default,
             LinksLock = _links.LockPatch,
+            ReadingDirection = _direction.Changed
+                ? new Optional<ReadingDirection?>(_direction.Value switch
+                {
+                    "LEFT_TO_RIGHT" => ReadingDirection.LeftToRight,
+                    "RIGHT_TO_LEFT" => ReadingDirection.RightToLeft,
+                    "VERTICAL" => ReadingDirection.Vertical,
+                    "WEBTOON" => ReadingDirection.Webtoon,
+                    _ => null,
+                })
+                : default,
+            ReadingDirectionLock = _direction.LockPatch,
         };
         _busy = true;
         var seriesPatch = _series.LockPatch is null ? null : new SeriesMetadataUpdateDto

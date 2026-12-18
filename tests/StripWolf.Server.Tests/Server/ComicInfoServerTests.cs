@@ -106,15 +106,17 @@ public class ComicInfoServerTests
         // the cover is the FrontCover page (green), not the first image (red)
         AssertNear(Green, await CoverColorAsync(client, typedId));
 
-        // metadata.comicInfo, after Komga's fields (then isbnSource, otherIsbns); null for the book without ComicInfo.xml
+        // metadata.comicInfo, after Komga's fields (then isbnSource, otherIsbns, readingDirection); null for the book without ComicInfo.xml
         var metadata = typed["metadata"]!.AsObject();
-        Assert.Equal(["comicInfo", "isbnSource", "otherIsbns"], metadata.Select(p => p.Key).TakeLast(3));
+        Assert.Equal(["comicInfo", "isbnSource", "otherIsbns", "readingDirection", "readingDirectionLock"], metadata.Select(p => p.Key).TakeLast(5));
         var comicInfo = metadata["comicInfo"]!;
         Assert.Equal("Wolf Imprint", comicInfo["imprint"]!.GetValue<string>());
         Assert.Equal("Trade Paperback", comicInfo["format"]!.GetValue<string>());
         Assert.Equal(4.5m, comicInfo["communityRating"]!.GetValue<decimal>());
         Assert.Equal("No", comicInfo["blackAndWhite"]!.GetValue<string>());
         Assert.Equal("No", comicInfo["manga"]!.GetValue<string>());
+        // the book's own reading direction from Manga
+        Assert.Equal("LEFT_TO_RIGHT", metadata["readingDirection"]!.GetValue<string>());
         Assert.Equal(1, comicInfo["volume"]!.GetValue<int>());
         Assert.Equal(4, comicInfo["pageCount"]!.GetValue<int>());
         Assert.Equal("Typed", comicInfo["series"]!.GetValue<string>());

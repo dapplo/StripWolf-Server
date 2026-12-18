@@ -219,4 +219,14 @@ public sealed record BookMetadataUpdateDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? IsbnSource { get; init; }
+
+    /// <summary>
+    /// StripWolf addition (StripWolf API only): the book's own reading direction; null clears it, so the series' direction applies
+    /// </summary>
+    [JsonConverter(typeof(OptionalConverter<ReadingDirection?>))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<ReadingDirection?> ReadingDirection { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ReadingDirectionLock { get; init; }
 }
