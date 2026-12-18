@@ -144,6 +144,15 @@ public sealed class ConversionService(
         public long Sequence = sequence;
         public bool Running;
 
+        /// <summary>
+        /// Picked by the worker, which is still checking the free disk space: it is not converting yet, and while the disk is too
+        /// full it goes back to the queue, so the admin views show it as waiting
+        /// </summary>
+        public bool CheckingSpace;
+
+        /// <summary>Converting right now (what the admin views and the book status call running)</summary>
+        public bool Converting => Running && !CheckingSpace;
+
         /// <summary>An admin asked to try anyway: PDF pages are rendered with <see cref="PdfLimits.Raised"/></summary>
         public bool RaisedLimits;
         public int PagesDone;
@@ -303,7 +312,7 @@ public sealed class ConversionService(
             {
                 if (_jobs.TryGetValue(key, out var job))
                 {
-                    return new ConversionStatus(info.Id, job.Running ? StateRunning : StateQueued, job.PagesDone, job.PagesTotal > 0 ? job.PagesTotal : info.PageCount);
+                    return new ConversionStatus(info.Id, job.Converting ? StateRunning : StateQueued, job.PagesDone, job.PagesTotal > 0 ? job.PagesTotal : info.PageCount);
                 }
             }
             if (_failures.TryGetValue(CacheKey(info.Id), out var failure) && DateTime.UtcNow - failure.Time < FailureMemory)
@@ -674,9 +683,9 @@ public sealed class ConversionService(
         ConversionPause? paused;
         lock (_lock)
         {
-            var running = _jobs.Values.FirstOrDefault(job => job.Running);
-            var next = _jobs.Values.Where(job => !job.Running && libraryVisible(job.LibraryId)).OrderBy(job => job.Priority).ThenByDescending(LibraryPriorityOf).ThenBy(job => job.Sequence).Take(10);
-            shown = (running is null || !libraryVisible(running.LibraryId) ? next : next.Prepend(running)).Select(job => (job, job.Running, job.PagesDone, job.PagesTotal)).ToList();
+            var running = _jobs.Values.FirstOrDefault(job => job.Converting);
+            var next = _jobs.Values.Where(job => !job.Converting && libraryVisible(job.LibraryId)).OrderBy(job => job.Priority).ThenByDescending(LibraryPriorityOf).ThenBy(job => job.Sequence).Take(10);
+            shown = (running is null || !libraryVisible(running.LibraryId) ? next : next.Prepend(running)).Select(job => (job, job.Converting, job.PagesDone, job.PagesTotal)).ToList();
             waiting = _jobs.Count - (running is null ? 0 : 1);
             failures = _failureLog.Values.Where(failure => libraryVisible(failure.LibraryId)).OrderByDescending(failure => failure.Time).ToList();
             notPreConverted = _notPreConverted.Count;
@@ -726,7 +735,7 @@ public sealed class ConversionService(
     {
         lock (_lock)
         {
-            var running = _jobs.Values.Any(job => job.Running);
+            var running = _jobs.Values.Any(job => job.Converting);
             return (_jobs.Count - (running ? 1 : 0), running);
         }
     }
@@ -746,7 +755,7 @@ public sealed class ConversionService(
             foreach (var job in _jobs.Values)
             {
                 var counts = queue.GetValueOrDefault(job.LibraryId);
-                queue[job.LibraryId] = job.Running ? counts with { Running = counts.Running + 1 } : counts with { Waiting = counts.Waiting + 1 };
+                queue[job.LibraryId] = job.Converting ? counts with { Running = counts.Running + 1 } : counts with { Waiting = counts.Waiting + 1 };
             }
             foreach (var failure in _failureLog.Values)
             {
@@ -901,6 +910,7 @@ public sealed class ConversionService(
                     continue;
                 }
                 job.Running = true;
+                job.CheckingSpace = true;
             }
             var pause = await CheckSpaceAsync(job, stoppingToken);
             if (pause is { Short: true })
@@ -915,6 +925,7 @@ public sealed class ConversionService(
             Resume();
             lock (_lock)
             {
+                job.CheckingSpace = false;
                 job.Scan?.ConversionStarted(job);
             }
             using var work = activity.Begin();
@@ -1094,6 +1105,7 @@ public sealed class ConversionService(
                 job.Scan?.ConversionStopped();
             }
             job.Running = false;
+            job.CheckingSpace = false;
             job.PagesDone = 0;
             log = _paused is null || _paused.Folder != pause.Folder;
             _paused = pause with { Since = _paused?.Since ?? pause.Since };
