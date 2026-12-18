@@ -2000,4 +2000,21 @@
   <data name="BackgroundWorkConverting" xml:space="preserve"><value>1 wordt omgezet</value></data>
   <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} wachten</value></data>
   <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>1 wordt omgezet, {0} wachten</value></data>
+  <data name="Maintenance_FILE_DETAILS" xml:space="preserve"><value>Gegevens in bestanden schrijven: nog {0} van {1} boeken</value></data>
+  <data name="WriteDetailsToFile" xml:space="preserve"><value>Gegevens in het bestand schrijven</value></data>
+  <data name="WriteDetailsToFileHint" xml:space="preserve"><value>Het bestand mist gegevens die de server kent. Schrijft ze in zijn ComicInfo.xml: {0}</value></data>
+  <data name="WriteDetailsToFileConvertHint" xml:space="preserve"><value>Dit boek is geen CBZ. Zijn bibliotheek bewaart er een CBZ van, die nog niet gemaakt is: schrijven maakt die, met de gegevens.</value></data>
+  <data name="WriteDetailsToFileConfirm" xml:space="preserve"><value>Schrijft {0} in de ComicInfo.xml van het bestand van het boek. Alleen de ComicInfo.xml verandert, de pagina's blijven zoals ze zijn, en het boek blijft hetzelfde boek (leesvoortgang, lijsten en bestandshash). Waarden die het bestand al heeft blijven; alleen vergrendelde waarden vervangen ze.</value></data>
+  <data name="WriteDetailsToFileConfirmConverted" xml:space="preserve"><value>Schrijft {0} in de ComicInfo.xml van de CBZ die de server van dit boek bewaart. Het originele bestand blijft zoals het is.</value></data>
+  <data name="WriteDetailsToFileConfirmConvert" xml:space="preserve"><value>Maakt de CBZ die de server van dit boek bewaart (in de schrijfmap), met de gegevens van het boek in zijn ComicInfo.xml. Het originele bestand blijft zoals het is.</value></data>
+  <data name="FileDetailsWritten" xml:space="preserve"><value>In het bestand geschreven: {0}</value></data>
+  <data name="FileDetailsUpToDate" xml:space="preserve"><value>Het bestand heeft al alle gegevens.</value></data>
+  <data name="FileDetailsConverting" xml:space="preserve"><value>Het boek wordt omgezet naar CBZ; de gegevens gaan erin.</value></data>
+  <data name="WriteSeriesDetails" xml:space="preserve"><value>Gegevens in de bestanden schrijven</value></data>
+  <data name="WriteSeriesDetailsHint" xml:space="preserve"><value>Schrijft de gegevens van elk boek van deze serie, en van de serie, in de bestanden van de boeken waar de server ze mag wijzigen</value></data>
+  <data name="WriteSeriesDetailsConfirm" xml:space="preserve"><value>Schrijft de gegevens van elk boek van deze serie, en die van de serie, in de ComicInfo.xml van de CBZ van elk boek (in een beschrijfbare bibliotheek of haar schrijfmap), of van de CBZ die de server van andere formaten bewaart. Alleen de ComicInfo.xml verandert; waarden die de bestanden al hebben blijven, alleen vergrendelde waarden vervangen ze. Het loopt op de achtergrond, één boek tegelijk.</value></data>
+  <data name="WriteSeriesDetailsQueued" xml:space="preserve"><value>De gegevens worden op de achtergrond in de bestanden van deze serie geschreven.</value></data>
+  <data name="WriteDetailsToFiles" xml:space="preserve"><value>Gegevens zelf in de bestanden schrijven</value></data>
+  <data name="WriteDetailsToFilesHint" xml:space="preserve"><value>Standaard uit. Aan wijzigt de server je stripbestanden: zodra de gegevens van een boek of serie veranderen (bewerken, catalogus opzoeken, scans), schrijft hij ze in de ComicInfo.xml van de CBZ van het boek (alleen waar hij bestanden mag wijzigen) of van de CBZ die hij van andere formaten bewaart. De pagina's blijven zoals ze zijn en de bestanden houden wat ze al zeggen, tenzij je een waarde vergrendeld hebt. Goed voor een bibliotheek die haar gegevens moet houden als je naar een andere app of server overstapt; laat het uit als andere programma's of mensen de bestanden ongewijzigd moeten vinden.</value></data>
+  <data name="WriteDetailsToFilesNeedsPlace" xml:space="preserve"><value>De server wijzigt geen bestand van deze bibliotheek: hij heeft een schrijfmap nodig, of „Hoofdmap is beschrijfbaar” aan. Zonder dat wordt niets geschreven.</value></data>
 </root>

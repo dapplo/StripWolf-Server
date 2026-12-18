@@ -221,6 +221,20 @@ public sealed record LookupIsbnTask(string LibraryId) : ServerTask
     public override bool NetworkOnly => true;
 }
 
+/// <summary>
+/// Write the details of the books into their files (docs/comicinfo.md, "Writing details into the files"): every book of one series
+/// (<see cref="SeriesId"/> set, a person asked for it), else the books of the library whose details changed since their file was last
+/// compared with them (the library option <see cref="Library.WriteDetailsToFiles"/>, after the other work)
+/// </summary>
+public sealed record WriteDetailsTask(string LibraryId, string? SeriesId = null) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => SeriesId is null ? "write-details:" + LibraryId : "write-details-series:" + SeriesId;
+
+    public override bool LowPriority => SeriesId is null;
+}
+
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
 public sealed record MaintenanceTask : ServerTask
 {

@@ -2000,4 +2000,21 @@
   <data name="BackgroundWorkConverting" xml:space="preserve"><value>1 wird umgewandelt</value></data>
   <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} warten</value></data>
   <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>1 wird umgewandelt, {0} warten</value></data>
+  <data name="Maintenance_FILE_DETAILS" xml:space="preserve"><value>Details in Dateien schreiben: noch {0} von {1} Büchern</value></data>
+  <data name="WriteDetailsToFile" xml:space="preserve"><value>Details in die Datei schreiben</value></data>
+  <data name="WriteDetailsToFileHint" xml:space="preserve"><value>Der Datei fehlen Details, die der Server kennt. Schreibt sie in ihre ComicInfo.xml: {0}</value></data>
+  <data name="WriteDetailsToFileConvertHint" xml:space="preserve"><value>Dieses Buch ist kein CBZ. Seine Bibliothek bewahrt ein CBZ davon auf, das noch nicht erstellt ist: Schreiben erstellt es, mit den Details.</value></data>
+  <data name="WriteDetailsToFileConfirm" xml:space="preserve"><value>Schreibt {0} in die ComicInfo.xml der Datei des Buches. Nur die ComicInfo.xml ändert sich, die Seiten bleiben, wie sie sind, und das Buch bleibt dasselbe Buch (Lesefortschritt, Listen und Datei-Hash). Werte, die die Datei schon hat, bleiben; nur gesperrte Werte ersetzen sie.</value></data>
+  <data name="WriteDetailsToFileConfirmConverted" xml:space="preserve"><value>Schreibt {0} in die ComicInfo.xml des CBZ, das der Server von diesem Buch aufbewahrt. Die Originaldatei bleibt, wie sie ist.</value></data>
+  <data name="WriteDetailsToFileConfirmConvert" xml:space="preserve"><value>Erstellt das CBZ, das der Server von diesem Buch aufbewahrt (im Schreibordner), mit den Details des Buches in seiner ComicInfo.xml. Die Originaldatei bleibt, wie sie ist.</value></data>
+  <data name="FileDetailsWritten" xml:space="preserve"><value>In die Datei geschrieben: {0}</value></data>
+  <data name="FileDetailsUpToDate" xml:space="preserve"><value>Die Datei hat schon alle Details.</value></data>
+  <data name="FileDetailsConverting" xml:space="preserve"><value>Das Buch wird in CBZ umgewandelt; die Details kommen hinein.</value></data>
+  <data name="WriteSeriesDetails" xml:space="preserve"><value>Details in die Dateien schreiben</value></data>
+  <data name="WriteSeriesDetailsHint" xml:space="preserve"><value>Schreibt die Details jedes Buches dieser Serie und der Serie in die Dateien der Bücher, wo der Server sie ändern darf</value></data>
+  <data name="WriteSeriesDetailsConfirm" xml:space="preserve"><value>Schreibt die Details jedes Buches dieser Serie und die Details der Serie in die ComicInfo.xml des CBZ jedes Buches (in einer beschreibbaren Bibliothek oder ihrem Schreibordner) oder des CBZ, das der Server von anderen Formaten aufbewahrt. Nur die ComicInfo.xml ändert sich; Werte, die die Dateien schon haben, bleiben, nur gesperrte Werte ersetzen sie. Es läuft im Hintergrund, ein Buch nach dem anderen.</value></data>
+  <data name="WriteSeriesDetailsQueued" xml:space="preserve"><value>Die Details werden im Hintergrund in die Dateien dieser Serie geschrieben.</value></data>
+  <data name="WriteDetailsToFiles" xml:space="preserve"><value>Details selbst in die Dateien schreiben</value></data>
+  <data name="WriteDetailsToFilesHint" xml:space="preserve"><value>Standardmäßig aus. Eingeschaltet ändert der Server deine Comic-Dateien: Sobald sich die Details eines Buches oder einer Serie ändern (Bearbeiten, Katalogsuche, Scans), schreibt er sie in die ComicInfo.xml des CBZ des Buches (nur wo er Dateien ändern darf) oder des CBZ, das er von anderen Formaten aufbewahrt. Die Seiten bleiben, wie sie sind, und die Dateien behalten, was sie schon sagen, außer du hast einen Wert gesperrt. Gut für eine Bibliothek, die ihre Details behalten soll, wenn du zu einer anderen App oder einem anderen Server wechselst; lass es aus, wenn andere Programme oder Personen die Dateien unverändert vorfinden müssen.</value></data>
+  <data name="WriteDetailsToFilesNeedsPlace" xml:space="preserve"><value>Der Server ändert keine Datei dieser Bibliothek: Er braucht einen Schreibordner oder „Stammordner ist beschreibbar“ an. Ohne das wird nichts geschrieben.</value></data>
 </root>

@@ -2000,4 +2000,21 @@
   <data name="BackgroundWorkConverting" xml:space="preserve"><value>converting 1</value></data>
   <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} waiting</value></data>
   <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>converting 1, {0} waiting</value></data>
+  <data name="Maintenance_FILE_DETAILS" xml:space="preserve"><value>Writing details into files: {0} of {1} books left</value></data>
+  <data name="WriteDetailsToFile" xml:space="preserve"><value>Write details to file</value></data>
+  <data name="WriteDetailsToFileHint" xml:space="preserve"><value>The file lacks details the server knows. Writes them into its ComicInfo.xml: {0}</value></data>
+  <data name="WriteDetailsToFileConvertHint" xml:space="preserve"><value>This book is no CBZ. Its library keeps a CBZ of it, which is not made yet: writing makes it, with the details.</value></data>
+  <data name="WriteDetailsToFileConfirm" xml:space="preserve"><value>Writes {0} into the ComicInfo.xml of the book's file. Only the ComicInfo.xml changes, the pages stay as they are, and the book stays the same book (its reading progress, lists and file hash). Values the file has already are kept; only locked values replace them.</value></data>
+  <data name="WriteDetailsToFileConfirmConverted" xml:space="preserve"><value>Writes {0} into the ComicInfo.xml of the CBZ the server keeps of this book. The original file stays as it is.</value></data>
+  <data name="WriteDetailsToFileConfirmConvert" xml:space="preserve"><value>Makes the CBZ the server keeps of this book (in the write folder), with the book's details in its ComicInfo.xml. The original file stays as it is.</value></data>
+  <data name="FileDetailsWritten" xml:space="preserve"><value>Written into the file: {0}</value></data>
+  <data name="FileDetailsUpToDate" xml:space="preserve"><value>The file already has all details.</value></data>
+  <data name="FileDetailsConverting" xml:space="preserve"><value>The book is being converted to CBZ; the details go into it.</value></data>
+  <data name="WriteSeriesDetails" xml:space="preserve"><value>Write details to files</value></data>
+  <data name="WriteSeriesDetailsHint" xml:space="preserve"><value>Writes the details of every book of this series, and of the series, into the books' files where the server may change them</value></data>
+  <data name="WriteSeriesDetailsConfirm" xml:space="preserve"><value>Writes the details of every book of this series, and the series' details, into the ComicInfo.xml of each book's CBZ (in a writable library or its write folder), or of the CBZ the server keeps of other formats. Only the ComicInfo.xml changes; values the files have already are kept, only locked values replace them. It runs in the background, one book at a time.</value></data>
+  <data name="WriteSeriesDetailsQueued" xml:space="preserve"><value>The details are being written into the files of this series in the background.</value></data>
+  <data name="WriteDetailsToFiles" xml:space="preserve"><value>Write details into the files by itself</value></data>
+  <data name="WriteDetailsToFilesHint" xml:space="preserve"><value>Off by default. When on, the server changes your comic files: whenever the details of a book or series change (edits, catalogue lookups, scans), it writes them into the ComicInfo.xml of the book's CBZ (only where it may change files) or of the CBZ it keeps of other formats. The pages stay as they are and the files keep what they say already, unless you locked a value. Good for a library that should keep its details when you move to another app or server; leave it off when other programs or people must find the files unchanged.</value></data>
+  <data name="WriteDetailsToFilesNeedsPlace" xml:space="preserve"><value>The server changes no file of this library: it needs a write folder, or "Root is writable" on. Without one, nothing is written.</value></data>
 </root>

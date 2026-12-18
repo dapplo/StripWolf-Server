@@ -114,3 +114,46 @@ series `Series`, `Publisher`, `LanguageISO`, `Genre`, `Count` and `Manga` (only 
 that differ from what the file says come from a library that does not import ComicInfo: the file's own values are kept. A CBZ without
 a ComicInfo.xml gets one only when the server knows more than its file and folder names (number and series title). Element changes go
 through `ComicInfoRewriter.SetElements` (Formats), which keeps the rest of the document and puts new elements in schema order.
+
+## Writing details into the files
+
+The server can also write those details into the files themselves, so a library keeps everything it knows when it moves to another
+server or app (back to Komga, for example): the book's ComicInfo.xml then says what the server says, without the server.
+`StripWolf.Server.Application/FileDetails/FileDetailsService.cs`, on three ways:
+
+- **One book**: "Write details to file" on the book page (admins), `POST /api/stripwolf/v1/admin/books/{id}/file-details`
+  (`docs/stripwolf-api.md`). `GET` on the same path says whether the file can take them and which elements it lacks; the button
+  shows only when it lacks some, and asks before it writes.
+- **A series**: "Write details to files" on the series page, `POST /api/stripwolf/v1/admin/series/{id}/file-details`: every book of the
+  series, in the background (a task that survives a restart).
+- **By itself**: the library option `writeDetailsToFiles` (library editor: "Write details into the files by itself", **off by
+  default**, with a warning: it changes the comic files). Every 10 minutes (and at every start) a run looks for the books whose details
+  or series details changed since their file was last compared with them (edits, catalogue lookups, scans) and writes what their files
+  lack, at low priority, one book at a time, pausing with the background work and while someone reads. A book whose file cannot take
+  them is not looked at again until its details change.
+
+Which values go in is the rule of the downloads above: what the file lacks, and what a person locked; the file's own values stay
+(unknown elements and `Pages` too). Only the ComicInfo.xml entry changes: the CBZ is put together as for a download
+(`CbzComicInfoPatch`: every other entry is copied byte for byte, compressed or not) into a hidden temp file in the same folder, flushed
+and renamed over the file (`LibraryFiles.Replace`), so a failure leaves the file as it was. One file is written at a time.
+
+Which file: a CBZ where the server may change files (in the library's write folder, or anywhere in a library whose root is
+writable). Another format (PDF, EPUB, RAR, 7z) is never changed: when its library converts to CBZ, the details go into the CBZ the
+server keeps of it in the write folder (`CONVERTED`); when that CBZ is not made yet, writing one book starts its conversion, which writes
+the details anyway (`CONVERT`, `CONVERTING`). A CBZ of a read-only library without such a folder (`READ_ONLY`), a book of another format
+whose library does not convert (`FORMAT`), and a ZIP the patch cannot change safely or a ComicInfo.xml it cannot read
+(`UNSUPPORTED`) stay as they are.
+
+**The same book afterwards**: a written CBZ is not a new or replaced book. The book keeps its id, reading progress, lists and edited
+details, and its file hash: `fileHash` (both APIs) stays the hash from before the server's first write (table `book_file_write`,
+`content_hash`), so the StripWolf app, which compares `fileHash` to notice a replaced file, keeps syncing its reading progress, and the
+duplicates still match the book. The book takes the file's new size and time at once, so a scan sees no changed file and no new
+analysis runs. The table also keeps the written file's hash (`written_hash`): when the file is hashed again later (a new analysis, a
+move), that hash keeps the book's; any other hash means someone else replaced the file, and the book takes it as usual. A file the
+server wrote and then found under a new path (a move) is matched by that hash too, as is an upload of it (`uploads/check`). When the
+library imports ComicInfo, the ComicInfo values the book's details do not hold (`Count`, `LanguageISO`, `GTIN`, `Manga`) are stored
+as the file has them now. Saving panels into the file (`docs/panels.md`) records its writes the same way.
+
+Not done yet: writing into a CBZ that the patch cannot change (a full repack would be needed), and the values a library that does not
+import ComicInfo holds differently from the file (they are left as the file has them, as in downloads).
+
