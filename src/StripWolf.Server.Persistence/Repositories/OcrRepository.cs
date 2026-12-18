@@ -10,7 +10,8 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// like for the barcode search (READY with pages, in the catalogue, no ISBN or one picked from a catalogue search, none locked, no
 /// GTIN in ComicInfo.xml), its last page was searched for a barcode already when the library reads barcodes (the barcode is cheaper
 /// and comes first: by the current barcode reader, so a book waits for the retry when a better barcode reader came, like reader
-/// version 2), and it was never read by OCR, its file changed since, or nothing was found by an older reader.
+/// version 2), it has no issue UPC (a US comic: the UPC is its number, it carries no ISBN, and the UPC lookup gives its details), and it
+/// was never read by OCR, its file changed since, or nothing was found by an older reader (a UPC the OCR read itself counts as found).
 /// </summary>
 public sealed class OcrRepository(Database database) : IOcrRepository
 {
@@ -22,19 +23,28 @@ public sealed class OcrRepository(Database database) : IOcrRepository
              OR (bc.book_id IS NOT NULL AND bc.file_size = b.file_size AND bc.file_last_modified = b.file_last_modified
                  AND (bc.result = '{BarcodeResults.Found}' OR bc.reader_version >= {barcodeVersion})))
         AND (bo.book_id IS NULL OR bo.file_size <> b.file_size OR bo.file_last_modified <> b.file_last_modified
-             OR (bo.result <> '{OcrResults.Found}' AND bo.reader_version < {version}))
+             OR (bo.result <> '{OcrResults.Found}' AND bo.reader_version < {version} AND NOT {OcrUpc}))
+        AND NOT {OtherUpc}
         """;
+
+    /// <summary>The book has a UPC from its barcode or ComicInfo.xml: the OCR skips it (aliases b)</summary>
+    private static readonly string OtherUpc = UpcSql.BookHasUpc($"g.source <> '{IsbnSources.Ocr}'");
+
+    /// <summary>The OCR read a UPC in the book (at its current file state, the GTIN goes when the file changes; alias b)</summary>
+    private static readonly string OcrUpc = UpcSql.BookHasUpc($"g.source = '{IsbnSources.Ocr}'");
 
     /// <summary>
     /// A book of the catalogue whose imprint pages were searched already (aliases b, md, bm, ci, bo), like
     /// <see cref="BarcodeRepository.Searched"/>: by the current reader or with an ISBN found, at the file state it has now, and its
-    /// ISBN does not come from the file or its barcode (those make the search moot)
+    /// ISBN does not come from the file or its barcode, nor its UPC unless the OCR found its ISBN (those make the search moot,
+    /// <see cref="Pending"/> skips them). A book whose UPC the OCR read stays searched like one with an ISBN found.
     /// </summary>
     internal static string Searched(string version) => $"""
         {BarcodeRepository.InCatalogue}
         AND bm.isbn_source NOT IN ('{IsbnSources.ComicInfo}', '{IsbnSources.Barcode}') AND COALESCE(ci.gtin, '') = ''
+        AND (bm.isbn_source = '{IsbnSources.Ocr}' OR NOT {OtherUpc})
         AND bo.book_id IS NOT NULL AND bo.file_size = b.file_size AND bo.file_last_modified = b.file_last_modified
-        AND (bo.result = '{OcrResults.Found}' OR bo.reader_version >= {version})
+        AND (bo.result = '{OcrResults.Found}' OR bo.reader_version >= {version} OR {OcrUpc})
         """;
 
     private const string PendingFrom = """
