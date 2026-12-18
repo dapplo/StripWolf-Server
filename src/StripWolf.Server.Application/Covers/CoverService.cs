@@ -90,6 +90,75 @@ public sealed class CoverService(
         return true;
     }
 
+    /// <summary>
+    /// Queues making the covers of <paramref name="bookIds"/> and of every book of <paramref name="seriesIds"/> again from the
+    /// automatic choice (<see cref="AutomaticCoversTask"/>, one per library); books and series the caller cannot see are skipped.
+    /// Answers how many books were queued.
+    /// </summary>
+    public async Task<int> QueueAutomaticCoversAsync(IReadOnlyList<string> bookIds, IReadOnlyList<string> seriesIds, string userId,
+        LibraryAccess access, CancellationToken cancellationToken)
+    {
+        var byLibrary = new Dictionary<string, List<string>>();
+        var seen = new HashSet<string>();
+        void Add(string libraryId, string bookId)
+        {
+            if (seen.Add(bookId))
+            {
+                (byLibrary.TryGetValue(libraryId, out var list) ? list : byLibrary[libraryId] = []).Add(bookId);
+            }
+        }
+        foreach (var id in bookIds)
+        {
+            if (await books.GetFileInfoAsync(id, access, cancellationToken) is { } info)
+            {
+                Add(info.LibraryId, info.Id);
+            }
+        }
+        foreach (var seriesId in seriesIds)
+        {
+            if (await books.SeriesRowsAsync(seriesId, userId, access, cancellationToken) is not { } list)
+            {
+                continue;
+            }
+            foreach (var row in list.Books)
+            {
+                if (await books.GetFileInfoAsync(row.Id, access, cancellationToken) is { } info)
+                {
+                    Add(info.LibraryId, info.Id);
+                }
+            }
+        }
+        var request = Guid.NewGuid();
+        foreach (var (libraryId, ids) in byLibrary)
+        {
+            queue.Enqueue(new AutomaticCoversTask(libraryId, ids, request));
+        }
+        return seen.Count;
+    }
+
+    /// <summary>
+    /// A run of <see cref="AutomaticCoversTask"/>: each book's cover again from the automatic choice of its cover page, as mode
+    /// AUTOMATIC in the "Change cover" dialog (the generated cover is selected again); a book that is gone or unreadable is skipped
+    /// </summary>
+    public async Task MakeAutomaticCoversAsync(AutomaticCoversTask task, CancellationToken cancellationToken)
+    {
+        var made = 0;
+        foreach (var id in task.BookIds)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await books.GetPageInfosAsync(id, LibraryAccess.System, cancellationToken) is not { Count: > 0 } pages)
+            {
+                continue;
+            }
+            var page = ComicInfoPages.CoverPage(pages.Select(p => p.PageType).ToList());
+            if (await SetBookCoverAsync(id, page, automatic: true, crop: null, LibraryAccess.System, cancellationToken) == true)
+            {
+                made++;
+            }
+        }
+        logger.LogInformation("Automatic covers: {Made} of {Count} books made again", made, task.BookIds.Count);
+    }
+
     /// <summary>The book a person chose for a series' cover; null when there is none (the series is checked by the caller)</summary>
     public Task<string?> GetSeriesCoverBookAsync(string seriesId, CancellationToken cancellationToken) =>
         thumbnails.GetSeriesCoverBookAsync(seriesId, cancellationToken);

@@ -1322,6 +1322,11 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .crop-stage { position: relative; display: inline-block; max-width: 100%; overflow: hidden; touch-action: none; user-select: none; line-height: 0; }
 .crop-stage img { display: block; max-width: 100%; max-height: 55vh; width: auto; height: auto; pointer-events: none; }
 .crop-stage[data-locked="false"] { cursor: crosshair; }
+.crop-wrap { position: relative; }
+.crop-wrap.loading { min-height: 240px; }
+.crop-wrap.loading .crop-stage img { opacity: .35; }
+.crop-loading { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--text-muted); pointer-events: none; }
+.crop-loading .spinner { margin: 0; }
 .crop-frame { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgb(0 0 0 / 55%); cursor: move; box-sizing: border-box; }
 .crop-frame.fixed { cursor: default; border-style: dashed; }
 .crop-handle { position: absolute; width: 18px; height: 18px; background: var(--accent); border: 2px solid var(--bg-raised); border-radius: 50%; }

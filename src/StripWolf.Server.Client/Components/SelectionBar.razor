@@ -29,6 +29,7 @@
                     <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _dialog = Dialog.List" title="@Text.AddToCollection" aria-label="@Text.AddToCollection"><Icon Name="collections" /> <span class="action-label">@Text.AddToCollection</span></button>
                     <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _dialog = Dialog.Shelves" title="@Text.ShelvesButton" aria-label="@Text.ShelvesButton"><Icon Name="shelf" /> <span class="action-label">@Text.ShelvesButton</span></button>
                 }
+                <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _confirmCovers = true" title="@Text.AutomaticCovers" aria-label="@Text.AutomaticCovers" data-testid="bulk-automatic-covers"><Icon Name="image" /> <span class="action-label">@Text.AutomaticCovers</span></button>
                 <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _dialog = Dialog.Edit" title="@Text.EditMetadata" aria-label="@Text.EditMetadata"><Icon Name="edit" /> <span class="action-label">@Text.EditMetadata</span></button>
             }
         </div>
@@ -40,6 +41,11 @@
 {
     <ConfirmDialog Title="@Text.ConfirmUnreadTitle" Message="@(Books ? Text.ConfirmUnreadBooks(Selection.Count) : Text.ConfirmUnreadSeries(Selection.Count))"
                    ConfirmLabel="@Text.MarkUnread" OnCancel="() => _confirmUnread = false" OnConfirm="ConfirmUnreadAsync" />
+}
+@if (_confirmCovers)
+{
+    <ConfirmDialog Title="@Text.ConfirmAutomaticCoversTitle" Message="@(Books ? Text.ConfirmAutomaticCoversBooks(Selection.Count) : Text.ConfirmAutomaticCoversSeries(Selection.Count))"
+                   ConfirmLabel="@Text.AutomaticCovers" OnCancel="() => _confirmCovers = false" OnConfirm="AutomaticCoversAsync" />
 }
 @switch (_dialog)
 {
@@ -74,6 +80,7 @@
     private bool _busy;
     private bool _selectingAll;
     private bool _confirmUnread;
+    private bool _confirmCovers;
     private IJSObjectReference? _handlers;
     private DotNetObjectReference<SelectionBar>? _self;
     private bool _gone;
@@ -147,6 +154,26 @@
     {
         _confirmUnread = false;
         await MarkAsync(false);
+    }
+
+    /// <summary>The covers of the selected books (or of every book of the selected series) back to the automatic choice, in the background</summary>
+    private async Task AutomaticCoversAsync()
+    {
+        _confirmCovers = false;
+        _busy = true;
+        var queued = 0;
+        if (await TryAsync(async () =>
+        {
+            foreach (var chunk in Selection.Chunks())
+            {
+                queued += await (Books ? Api.AutomaticCoversAsync(chunk, null) : Api.AutomaticCoversAsync(null, chunk));
+            }
+        }))
+        {
+            Toaster.Info(Text.AutomaticCoversQueued(queued));
+            await DoneAsync();
+        }
+        _busy = false;
     }
 
     private void CloseDialog() => _dialog = Dialog.None;

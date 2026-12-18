@@ -285,6 +285,20 @@ public sealed record CropWideCoversTask(string LibraryId) : ServerTask
     public override bool LowPriority => true;
 }
 
+/// <summary>
+/// Make the covers of books a person selected again from the automatic choice (docs/architecture.md, "Covers"; <c>POST covers/automatic</c>):
+/// at once (<see cref="ServerTask.Immediate"/>), one task per library and request. Not kept over a restart: the person sees the covers
+/// unchanged and asks again.
+/// </summary>
+public sealed record AutomaticCoversTask(string LibraryId, IReadOnlyList<string> BookIds, Guid Request) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => "auto-covers:" + LibraryId + ":" + Request.ToString("N");
+
+    public override bool Immediate => true;
+}
+
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
 public sealed record MaintenanceTask : ServerTask
 {

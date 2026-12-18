@@ -2012,6 +2012,7 @@
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>Texterkennung für ISBN und UPC</value></data>
   <data name="TaskType_ReadBookIsbnText" xml:space="preserve"><value>OCR eines Comics</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online-Katalogabfrage</value></data>
+  <data name="TaskType_AutomaticCovers" xml:space="preserve"><value>Gewählte Titelbilder automatisch machen</value></data>
   <data name="TaskType_CropWideCovers" xml:space="preserve"><value>Breite Cover zuschneiden</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Datenbankwartung</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Andere Aufgabe</value></data>
@@ -2223,6 +2224,12 @@
   <data name="CoverPageLabel" xml:space="preserve"><value>Seite</value></data>
   <data name="CoverOfPages_1" xml:space="preserve"><value>von {0}</value></data>
   <data name="CurrentCoverPage" xml:space="preserve"><value>Das Titelbild wird jetzt aus dieser Seite gemacht</value></data>
+  <data name="CoverPageLoading" xml:space="preserve"><value>Seite wird geladen…</value></data>
+  <data name="AutomaticCovers" xml:space="preserve"><value>Automatisches Titelbild</value></data>
+  <data name="ConfirmAutomaticCoversTitle" xml:space="preserve"><value>Titelbilder automatisch machen?</value></data>
+  <data name="ConfirmAutomaticCoversSeries_1" xml:space="preserve"><value>Das Titelbild jedes Buchs in {0} wird wieder automatisch gemacht: ein Rundum-Scan zeigt seine Vorderseite, jede andere Titelseite ganz. Ein von Hand gewählter Seitenausschnitt wird ersetzt; hochgeladene Titelbilder bleiben verfügbar.</value></data>
+  <data name="ConfirmAutomaticCoversBooks_1" xml:space="preserve"><value>Die Titelbilder von {0} werden wieder automatisch gemacht: ein Rundum-Scan zeigt seine Vorderseite, jede andere Titelseite ganz. Ein von Hand gewählter Seitenausschnitt wird ersetzt; hochgeladene Titelbilder bleiben verfügbar.</value></data>
+  <data name="AutomaticCoversQueued_1" xml:space="preserve"><value>Die Titelbilder von {0} werden neu gemacht.</value></data>
   <data name="CoverPart" xml:space="preserve"><value>Welcher Teil der Seite</value></data>
   <data name="CoverModeAutomatic" xml:space="preserve"><value>Automatisch</value></data>
   <data name="CoverModeWholePage" xml:space="preserve"><value>Ganze Seite</value></data>

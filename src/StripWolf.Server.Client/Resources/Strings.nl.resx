@@ -2012,6 +2012,7 @@
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>Tekstherkenning voor ISBN en UPC</value></data>
   <data name="TaskType_ReadBookIsbnText" xml:space="preserve"><value>OCR van één strip</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogus raadplegen</value></data>
+  <data name="TaskType_AutomaticCovers" xml:space="preserve"><value>Gekozen omslagen automatisch maken</value></data>
   <data name="TaskType_CropWideCovers" xml:space="preserve"><value>Brede covers bijsnijden</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Databaseonderhoud</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Andere taak</value></data>
@@ -2223,6 +2224,12 @@
   <data name="CoverPageLabel" xml:space="preserve"><value>Pagina</value></data>
   <data name="CoverOfPages_1" xml:space="preserve"><value>van {0}</value></data>
   <data name="CurrentCoverPage" xml:space="preserve"><value>Het omslag wordt nu van deze pagina gemaakt</value></data>
+  <data name="CoverPageLoading" xml:space="preserve"><value>Pagina wordt geladen…</value></data>
+  <data name="AutomaticCovers" xml:space="preserve"><value>Automatisch omslag</value></data>
+  <data name="ConfirmAutomaticCoversTitle" xml:space="preserve"><value>Omslagen automatisch maken?</value></data>
+  <data name="ConfirmAutomaticCoversSeries_1" xml:space="preserve"><value>Het omslag van elk boek in {0} wordt weer automatisch gemaakt: een rondom-scan toont zijn voorkant, elke andere omslagpagina helemaal. Een met de hand gekozen paginadeel wordt vervangen; geüploade omslagen blijven beschikbaar.</value></data>
+  <data name="ConfirmAutomaticCoversBooks_1" xml:space="preserve"><value>De omslagen van {0} worden weer automatisch gemaakt: een rondom-scan toont zijn voorkant, elke andere omslagpagina helemaal. Een met de hand gekozen paginadeel wordt vervangen; geüploade omslagen blijven beschikbaar.</value></data>
+  <data name="AutomaticCoversQueued_1" xml:space="preserve"><value>De omslagen van {0} worden opnieuw gemaakt.</value></data>
   <data name="CoverPart" xml:space="preserve"><value>Welk deel van de pagina</value></data>
   <data name="CoverModeAutomatic" xml:space="preserve"><value>Automatisch</value></data>
   <data name="CoverModeWholePage" xml:space="preserve"><value>Hele pagina</value></data>

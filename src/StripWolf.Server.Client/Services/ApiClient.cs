@@ -365,6 +365,11 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.SeriesCoverDto> SeriesCoverAsync(string id, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/series/{Esc(id)}/cover", StripWolfJsonContext.Default.SeriesCoverDto, ct);
 
+    /// <summary>Makes the covers of books, and of every book of series, automatic again (admins, at most 1000 ids); answers how many books</summary>
+    public async Task<int> AutomaticCoversAsync(IReadOnlyList<string>? bookIds, IReadOnlyList<string>? seriesIds) =>
+        (await SendAsync(HttpMethod.Post, "api/stripwolf/v1/covers/automatic", new StripWolf.Server.Contracts.StripWolf.AutomaticCoversDto(bookIds, seriesIds),
+            StripWolfJsonContext.Default.AutomaticCoversDto, StripWolfJsonContext.Default.AutomaticCoversResultDto)).Books;
+
     /// <summary>Shows a book's cover as the series' cover, or with null the library's choice again (admins)</summary>
     public Task SetSeriesCoverAsync(string id, string? bookId) =>
         SendAsync(HttpMethod.Put, $"api/stripwolf/v1/series/{Esc(id)}/cover", new StripWolf.Server.Contracts.StripWolf.SeriesCoverDto(bookId),

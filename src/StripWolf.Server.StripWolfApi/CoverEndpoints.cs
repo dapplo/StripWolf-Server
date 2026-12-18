@@ -6,7 +6,8 @@ namespace StripWolf.Server.StripWolfApi;
 
 /// <summary>
 /// Chosen covers (docs/stripwolf-api.md, "Covers"): <c>GET/PUT books/{id}/cover</c> (the cover page and the part of it the generated
-/// cover is made from) and <c>GET/PUT series/{id}/cover</c> (the book whose cover a series shows). Reading is open to everyone who sees
+/// cover is made from) and <c>GET/PUT series/{id}/cover</c> (the book whose cover a series shows) and
+/// <c>POST covers/automatic</c> (many books back to the automatic cover). Reading is open to everyone who sees
 /// the book or series, changing needs an admin (like uploading a poster).
 /// </summary>
 public static class CoverEndpoints
@@ -76,7 +77,24 @@ public static class CoverEndpoints
             }
             return TypedResults.Ok(new SeriesCoverDto(bookId));
         }).RequireAuthorization(Policies.Admin);
+
+        group.MapPost("/covers/automatic", async Task<IResult> (HttpContext context, CoverService covers) =>
+        {
+            var body = await Http.ReadJsonAsync<AutomaticCoversDto>(context);
+            var bookIds = body.BookIds ?? [];
+            var seriesIds = body.SeriesIds ?? [];
+            if (bookIds.Count + seriesIds.Count is 0 or > MaxAutomaticIds)
+            {
+                throw ServiceException.BadRequest($"bookIds and seriesIds must hold 1 to {MaxAutomaticIds} ids together");
+            }
+            var user = context.CurrentUser();
+            var queued = await covers.QueueAutomaticCoversAsync(bookIds, seriesIds, user.Id, user.Access, context.RequestAborted);
+            return TypedResults.Accepted((string?)null, new AutomaticCoversResultDto(queued));
+        }).RequireAuthorization(Policies.Admin);
     }
+
+    /// <summary>Most ids (books and series together) one <c>POST covers/automatic</c> takes</summary>
+    private const int MaxAutomaticIds = 1000;
 
     private static BookCoverDto ToDto(BookCoverState state) => new(
         state.Page,

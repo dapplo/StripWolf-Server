@@ -320,6 +320,9 @@ A person (admin) can choose instead (`Covers/CoverService.cs`, `docs/stripwolf-a
   own posters (they stay offered), and an artwork file found later does not take the selection; selecting or uploading a series
   poster drops the chosen book. Going back to automatic unselects uploads: an artwork file shows if there is one, else the library's rule.
 
+Many books at once go back to the automatic choice with `POST covers/automatic` (the browser's multi-select): an `AutomaticCoversTask`
+per library (immediate, beside the background work, not kept over a restart) sets each book's cover page to `AUTOMATIC`, as the dialog does.
+
 Covers made before the automatic crop existed are fixed by `CropWideCoversTask` (low priority, queued for every library at start):
 it lists books without a chosen crop whose cover page is wide and whose generated cover is still wider than high
 (`ThumbnailRepository.ListWideCoversAsync`), and makes the cover again where the automatic choice crops. Once a cover is cropped it

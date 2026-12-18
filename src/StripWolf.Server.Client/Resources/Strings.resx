@@ -2012,6 +2012,7 @@
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>OCR for ISBNs and UPCs</value></data>
   <data name="TaskType_ReadBookIsbnText" xml:space="preserve"><value>OCR of one comic</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogue lookup</value></data>
+  <data name="TaskType_AutomaticCovers" xml:space="preserve"><value>Making chosen covers automatic</value></data>
   <data name="TaskType_CropWideCovers" xml:space="preserve"><value>Cropping wide covers</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Database maintenance</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Other task</value></data>
@@ -2223,6 +2224,12 @@
   <data name="CoverPageLabel" xml:space="preserve"><value>Page</value></data>
   <data name="CoverOfPages_1" xml:space="preserve"><value>of {0}</value></data>
   <data name="CurrentCoverPage" xml:space="preserve"><value>The cover is made from this page now</value></data>
+  <data name="CoverPageLoading" xml:space="preserve"><value>Loading the page…</value></data>
+  <data name="AutomaticCovers" xml:space="preserve"><value>Automatic cover</value></data>
+  <data name="ConfirmAutomaticCoversTitle" xml:space="preserve"><value>Make the covers automatic?</value></data>
+  <data name="ConfirmAutomaticCoversSeries_1" xml:space="preserve"><value>The cover of every book in {0} is made automatically again: a wrap-around scan shows its front cover, any other cover page all of it. A page part chosen by hand is replaced; uploaded covers stay available.</value></data>
+  <data name="ConfirmAutomaticCoversBooks_1" xml:space="preserve"><value>The covers of {0} are made automatically again: a wrap-around scan shows its front cover, any other cover page all of it. A page part chosen by hand is replaced; uploaded covers stay available.</value></data>
+  <data name="AutomaticCoversQueued_1" xml:space="preserve"><value>The covers of {0} are being made again.</value></data>
   <data name="CoverPart" xml:space="preserve"><value>Which part of the page</value></data>
   <data name="CoverModeAutomatic" xml:space="preserve"><value>Automatic</value></data>
   <data name="CoverModeWholePage" xml:space="preserve"><value>Whole page</value></data>
