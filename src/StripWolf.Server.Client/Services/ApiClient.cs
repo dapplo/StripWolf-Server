@@ -984,6 +984,10 @@ public sealed class ApiClient(HttpClient http)
     public static string ImportCoverUrl(long id, DateTime changed) =>
         $"api/stripwolf/v1/admin/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/cover?v={changed.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 
+    /// <summary>The cover of the book a placed import became (<c>GET books/{id}/thumbnail</c>), versioned by when it was placed</summary>
+    public static string ImportedBookCoverUrl(string bookId, DateTime placed) =>
+        $"api/stripwolf/v1/books/{Esc(bookId)}/thumbnail?v={placed.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
     /// <summary>"Treat as a comic anyway"</summary>
     public Task IncludeFileAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/ignored/{Esc(bookId)}/include");
 
