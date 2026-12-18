@@ -83,9 +83,9 @@ public static class RemoteSyncEndpoints
             return TypedResults.Ok(ToDto(await sync.GetAsync(id, context.RequestAborted)));
         });
 
-        group.MapDelete("/{id}", async (string id, HttpContext context, RemoteSyncService sync) =>
+        group.MapDelete("/{id}", async (string id, HttpContext context, RemoteSyncService sync, RemoteImportService remoteImports) =>
         {
-            await sync.DeleteAsync(id, context.RequestAborted);
+            await DeleteRemoteAsync(id, sync, remoteImports, context.RequestAborted);
             return TypedResults.NoContent();
         });
 
@@ -161,8 +161,15 @@ public static class RemoteSyncEndpoints
             await sync.CancelAsync(id) ? Results.NoContent() : throw new ServiceException(ServiceError.Conflict, "No sync of this remote is queued or running"));
     }
 
+    /// <summary>Deletes a remote server: its sync run and downloads stop, its sync settings, reports and picks go with it</summary>
+    internal static async Task DeleteRemoteAsync(string id, RemoteSyncService sync, RemoteImportService remoteImports, CancellationToken cancellationToken)
+    {
+        await remoteImports.ForgetRemoteAsync(id, cancellationToken);
+        await sync.DeleteAsync(id, cancellationToken);
+    }
+
     /// <summary>A remote that cannot be read is a 502 with its error code</summary>
-    private static async Task<T> Remote<T>(Func<Task<T>> call)
+    internal static async Task<T> Remote<T>(Func<Task<T>> call)
     {
         try
         {
@@ -177,7 +184,7 @@ public static class RemoteSyncEndpoints
     private static SyncRemoteRequest ToDomain(SyncRemoteRequestDto body) =>
         new(body.Name ?? "", body.Kind ?? "", body.Url ?? "", body.ApiKey, body.LibraryId, body.ScheduleHours, body.ExcludedLibraryIds ?? [],
             body.Libraries?.Select(map => new SyncLibraryMap(map.RemoteLibraryId ?? "", map.Name ?? "", map.LocalLibraryId, true)).ToList(),
-            body.KeepInTarget, body.ReviewAll, body.SkipLabels, body.TagLabel);
+            body.KeepInTarget, body.ReviewAll, body.SkipLabels, body.TagLabel, body.Sync);
 
     private static RemoteLibraryDto ToDto(RemoteLibraryChoice choice) =>
         new(choice.Library.Id, choice.Library.Name, choice.LocalLibraryId, !choice.Decided, choice.SuggestedLibraryId);

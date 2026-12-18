@@ -767,6 +767,11 @@ internal static class M0001Initial
             session.Exec("ALTER TABLE library ADD COLUMN write_details_to_files INTEGER NOT NULL DEFAULT 0;");
         }
         PatchSyncRemote(session);
+        if (!HasColumn(session, "sync_remote", "sync"))
+        {
+            // remote servers are also used to pick books to import (docs/imports.md): the remotes added before all sync
+            session.Exec("ALTER TABLE sync_remote ADD COLUMN sync INTEGER NOT NULL DEFAULT 1;");
+        }
         if (!HasColumn(session, "sync_run", "books_waiting"))
         {
             session.Exec("""
@@ -1044,7 +1049,8 @@ internal static class M0001Initial
             skip_labels TEXT NOT NULL DEFAULT '[]',
             tag_label TEXT NULL,
             created_date TEXT NOT NULL,
-            last_modified_date TEXT NOT NULL
+            last_modified_date TEXT NOT NULL,
+            sync INTEGER NOT NULL DEFAULT 1
         );
         -- where each remote library goes: local_library_id NULL = not synced; decided 0 = new on the remote (follows
         -- sync_remote.library_id until an admin maps it)
@@ -1205,6 +1211,28 @@ internal static class M0001Initial
             undone_date TEXT NULL
         );
         CREATE INDEX IF NOT EXISTS ix_import_operation_item ON import_operation (item_id, id);
+        -- a book an admin picked on a remote server to import: downloaded one at a time into the import folder of library_id, then
+        -- imported like any file put there; path: where it is written, relative to that folder (set once its download starts)
+        CREATE TABLE IF NOT EXISTS remote_import (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            remote_id TEXT NOT NULL REFERENCES sync_remote (id) ON DELETE CASCADE,
+            remote_book_id TEXT NOT NULL,
+            library_id TEXT NOT NULL REFERENCES import_folder (library_id) ON DELETE CASCADE,
+            series TEXT NOT NULL,
+            folder TEXT NULL,
+            file_name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            hash TEXT NOT NULL DEFAULT '',
+            isbn TEXT NOT NULL DEFAULT '',
+            oneshot INTEGER NOT NULL DEFAULT 0,
+            state TEXT NOT NULL,
+            error TEXT NULL,
+            path TEXT NULL,
+            created_date TEXT NOT NULL,
+            ended_date TEXT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_remote_import_remote ON remote_import (remote_id, remote_book_id);
+        CREATE INDEX IF NOT EXISTS ix_remote_import_state ON remote_import (state, id);
         """;
 
     internal const string ShelfSql = """

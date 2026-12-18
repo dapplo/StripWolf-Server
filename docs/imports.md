@@ -145,6 +145,34 @@ comparison existed (with no `quality`) are identified once more by themselves.
   created).
 - A file removed from the import folder by hand is forgotten; one put back is a new file.
 
+## Import from a remote server
+
+Comics can also come from another Komga or StripWolf Server (a friend's, an old Komga): the Import page's section **Import from a
+remote server** searches a server's series (by a part of the title, in one of its libraries or all), shows a series' books with
+their covers, and marks each as **Missing**, **Already here** (this server has the same file, the same ISBN, or a file of the same
+name and size, in any library, like the sync) or how far an earlier pick got. The admin ticks books ("Tick the missing ones" is the
+default when a series opens), picks a library with an import folder, and presses **Import**.
+
+Each picked book is downloaded, one at a time and at most at the sync's download speed limit (both share it), into that import
+folder, into a folder named after its series (the remote's folder name when it tells it, else the series title; one-shots at the
+top), under its remote file name (sanitized; " (2)" when taken). While it downloads it is `<name>.part`, which the import folder
+walk skips; a broken connection resumes, a stopped server resumes the download on its next start, and the background pause holds
+new downloads. Once renamed it is an import like any other file put there: checked, converted when the library converts, identified
+(the folder name is the series clue), compared with the library, placed when the server is sure (or offered), and undone the same
+way. So a library needs an import folder to take picks (and a write folder to place them).
+
+The servers come from the admin page **Remote servers** (`/admin/remote-servers`), one list for the sync and for imports: a server's
+address and API key are kept once, sealed (`docs/remote-sync.md`, "Security"), and the browser sees the remote's lists and covers
+only through this server. "Sync this server's comics" is a choice per server (off by default there): off, it is only used to pick
+books to import, never synced. The key's user needs Komga's `FILE_DOWNLOAD` role, or `SERVER_SYNC` on a StripWolf Server with the
+libraries shared there (as for the sync); a StripWolf Server added as Komga is refused.
+
+The list of picks (**Downloads**) shows waiting, running (with progress), downloaded (with the path in the import folder) and failed
+ones ("Try again"); "Remove from the list" forgets a pick and stops its download (a downloaded file stays in the import folder).
+Picks that ended are kept 30 days. Code: `Application/Imports/RemoteImportService.cs`, `Application/RemoteSync/RemoteServerService.cs`
+(the servers and browsing), `RemoteDownloader.cs` (shared with the sync), table `remote_import`; API: `docs/stripwolf-api.md`,
+"Remote servers" and "Import from a remote server".
+
 ## Configuration
 
 | Setting | Default | |

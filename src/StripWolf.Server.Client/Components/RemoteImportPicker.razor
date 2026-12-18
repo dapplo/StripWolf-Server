@@ -1,0 +1,390 @@
+@inherits AppComponent
+
+@* Picking books on a remote Komga or StripWolf Server to import (docs/imports.md, "Import from a remote server") *@
+<section class="panel remote-import" id="remote" data-testid="remote-import">
+    <h2>@Text.RemoteImportTitle</h2>
+    <p class="muted">@Text.RemoteImportIntro</p>
+    @if (_servers is null || _targets is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_servers.Count == 0)
+    {
+        <p class="empty" data-testid="remote-import-no-servers">@Text.RemoteImportNoServers <a href="admin/remote-servers">@Text.RemoteServersTitle</a></p>
+    }
+    else if (_targets.Count == 0)
+    {
+        <p class="empty" data-testid="remote-import-no-targets">@Text.RemoteImportNoTargets</p>
+    }
+    else
+    {
+        <form class="remote-import-search" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+            <div class="field">
+                <label for="remote-import-server">@Text.SyncServer</label>
+                <select id="remote-import-server" value="@_serverId" @onchange="e => SetServerAsync(e.Value as string)" data-testid="remote-import-server">
+                    @foreach (var server in _servers) { <option value="@server.Id">@server.Name</option> }
+                </select>
+            </div>
+            @if (_libraries is { Count: > 1 })
+            {
+                <div class="field">
+                    <label for="remote-import-library">@Text.RemoteImportRemoteLibrary</label>
+                    <select id="remote-import-library" @bind="_remoteLibraryId" data-testid="remote-import-remote-library">
+                        <option value="">@Text.RemoteImportAllLibraries</option>
+                        @foreach (var library in _libraries) { <option value="@library.Id">@library.Name</option> }
+                    </select>
+                </div>
+            }
+            <div class="field grow">
+                <label for="remote-import-query">@Text.RemoteImportSearch</label>
+                <input id="remote-import-query" type="search" @bind="_query" placeholder="@Text.RemoteImportSearchPlaceholder" data-testid="remote-import-query" />
+            </div>
+            <button type="submit" class="btn primary" disabled="@_searching" data-testid="remote-import-go"><Icon Name="search" /> @Text.RemoteImportSearchButton</button>
+        </form>
+        @if (_error is not null) { <p class="form-error" role="alert" data-testid="remote-import-error">@_error</p> }
+
+        @if (_series is { } series && _seriesId is null)
+        {
+            @if (series.Count == 0)
+            {
+                <p class="empty" data-testid="remote-import-no-series">@Text.RemoteImportNoSeries</p>
+            }
+            else
+            {
+                <ul class="remote-series" data-testid="remote-import-series">
+                    @foreach (var item in series)
+                    {
+                        <li @key="item.Id">
+                            <button type="button" class="remote-series-card" @onclick="() => OpenAsync(item)" data-testid="remote-import-series-card">
+                                <img src="@ApiClient.RemoteSeriesCoverUrl(_serverId!, item.Id)" alt="" loading="lazy" width="120" height="180" />
+                                <span class="remote-series-title">@item.Title</span>
+                                <span class="muted small">@Text.BooksCount(item.Books)</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+                @if (_next is not null)
+                {
+                    <button type="button" class="btn small" disabled="@_searching" @onclick="MoreAsync">@Text.LoadMore</button>
+                }
+            }
+        }
+
+        @if (_seriesId is not null)
+        {
+            <div class="remote-books" data-testid="remote-import-books">
+                <div class="remote-books-head">
+                    <button type="button" class="btn small" @onclick="() => { _seriesId = null; _books = null; }"><Icon Name="back" /> @Text.RemoteImportBackToSeries</button>
+                    <h3>@_seriesTitle</h3>
+                </div>
+                @if (_books is null)
+                {
+                    <div class="spinner"></div>
+                }
+                else if (_books.Count == 0)
+                {
+                    <p class="empty">@Text.RemoteImportNoBooks</p>
+                }
+                else
+                {
+                    <div class="form-actions">
+                        <button type="button" class="btn small" @onclick="SelectMissing" data-testid="remote-import-select-missing">@Text.RemoteImportSelectMissing</button>
+                        <button type="button" class="btn small" @onclick="() => _picked.Clear()">@Text.RemoteImportSelectNone</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table remote-book-table">
+                            <thead><tr><th scope="col"><span class="visually-hidden">@Text.Select</span></th><th scope="col"><span class="visually-hidden">@Text.RemoteImportCover</span></th><th scope="col">@Text.Book</th><th scope="col">@Text.Size</th><th scope="col">@Text.RemoteImportHere</th></tr></thead>
+                            <tbody>
+                                @foreach (var book in _books)
+                                {
+                                    var id = book.Id;
+                                    var open = book.Import is { State: RemoteImportStates.Queued or RemoteImportStates.Downloading };
+                                    <tr @key="id" data-testid="remote-import-book" data-status="@book.Status">
+                                        <td><input type="checkbox" aria-label="@book.FileName" checked="@_picked.Contains(id)" disabled="@open" @onchange="() => Toggle(id)" data-testid="remote-import-tick" /></td>
+                                        <td><img class="remote-book-cover" src="@ApiClient.RemoteBookCoverUrl(_serverId!, id)" alt="" loading="lazy" width="48" height="72" /></td>
+                                        <td>
+                                            <strong>@(book.Number is { } number ? $"{number}. " : "")@(book.Title.Length > 0 ? book.Title : book.FileName)</strong>
+                                            @if (book.Title.Length > 0) { <div class="muted small">@book.FileName</div> }
+                                            @if (book.Isbn.Length > 0) { <div class="muted small">ISBN @book.Isbn</div> }
+                                        </td>
+                                        <td class="small">@Text.Bytes(book.Size)</td>
+                                        <td class="small"><span class="chip @StatusClass(book)">@Text.RemoteBookStatus(book.Status, book.Import?.State)</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="form-actions">
+                        <div class="field">
+                            <label for="remote-import-target">@Text.RemoteImportInto</label>
+                            <select id="remote-import-target" @bind="_targetId" data-testid="remote-import-target">
+                                @foreach (var target in _targets) { <option value="@target.LibraryId">@target.Name</option> }
+                            </select>
+                            @if (_targets.FirstOrDefault(target => target.LibraryId == _targetId)?.Problem is { } problem) { <span class="form-error">@problem</span> }
+                        </div>
+                        <button type="button" class="btn primary" disabled="@(_picked.Count == 0 || _busy)" @onclick="ImportAsync" data-testid="remote-import-pick">
+                            <Icon Name="download" /> @Text.RemoteImportPick(_picked.Count)
+                        </button>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (_imports is { Count: > 0 } imports)
+        {
+            <h3>@Text.RemoteImportDownloads</h3>
+            <div class="table-wrap">
+                <table class="table" data-testid="remote-import-downloads">
+                    <thead><tr><th scope="col">@Text.Book</th><th scope="col">@Text.Library</th><th scope="col">@Text.RemoteImportState</th><th scope="col"><span class="visually-hidden">@Text.Edit</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var import in imports)
+                        {
+                            <tr @key="import.Id" data-testid="remote-import-download" data-state="@import.State">
+                                <td><strong>@import.FileName</strong><div class="muted small">@import.Series · @ServerName(import.RemoteId)</div></td>
+                                <td class="small">@TargetName(import.LibraryId)</td>
+                                <td class="small">
+                                    <span class="chip @ImportClass(import.State)">@Text.RemoteImportStateName(import.State)</span>
+                                    @if (import.State == RemoteImportStates.Downloading)
+                                    {
+                                        <progress max="@Math.Max(1, import.Size)" value="@import.Bytes" aria-label="@import.FileName"></progress>
+                                        <div class="muted">@Text.SyncDownloading(import.FileName, import.Bytes, import.Size)</div>
+                                    }
+                                    else if (import.State == RemoteImportStates.Downloaded && import.Path is { } path)
+                                    {
+                                        <div class="muted">@Text.RemoteImportDownloadedTo(path)</div>
+                                    }
+                                    @if (import.Error is { } error) { <div class="form-error">@error</div> }
+                                </td>
+                                <td class="actions">
+                                    @if (import.State == RemoteImportStates.Failed)
+                                    {
+                                        <button type="button" class="btn small" @onclick="() => RetryAsync(import)" data-testid="remote-import-retry"><Icon Name="refresh" /> @Text.RemoteImportRetry</button>
+                                    }
+                                    <button type="button" class="btn small" aria-label="@($"{Text.RemoteImportRemove}: {import.FileName}")" title="@Text.RemoteImportRemove" @onclick="() => RemoveAsync(import)"><Icon Name="close" /></button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    /// <summary>Told when a download finished (the import list has a new file soon)</summary>
+    [Parameter] public EventCallback OnDownloaded { get; set; }
+
+    private List<RemoteServerDto>? _servers;
+    private List<RemoteImportTargetDto>? _targets;
+    private List<RemoteServerLibraryDto>? _libraries;
+    private List<RemoteServerSeriesDto>? _series;
+    private List<RemoteBookPickDto>? _books;
+    private List<RemoteImportDto>? _imports;
+    private readonly HashSet<string> _picked = new(StringComparer.Ordinal);
+    private string? _serverId, _seriesId, _seriesTitle, _next, _error;
+    private string _query = "", _remoteLibraryId = "", _targetId = "";
+    private bool _searching, _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await TryAsync(async () =>
+        {
+            _servers = await Api.RemoteServersAsync(Token);
+            _targets = await Api.RemoteImportTargetsAsync(Token);
+            _imports = await Api.RemoteImportsAsync(Token);
+        });
+        _targetId = _targets?.FirstOrDefault()?.LibraryId ?? "";
+        if (_servers?.FirstOrDefault() is { } first)
+        {
+            await SetServerAsync(first.Id);
+        }
+        _ = PollAsync(Token);
+    }
+
+    private async Task SetServerAsync(string? id)
+    {
+        _serverId = id;
+        _series = null;
+        _seriesId = null;
+        _books = null;
+        _libraries = null;
+        _remoteLibraryId = "";
+        _error = null;
+        if (id is null)
+        {
+            return;
+        }
+        try
+        {
+            _libraries = await Api.RemoteServerLibrariesAsync(id, Token);
+        }
+        catch (ApiException e)
+        {
+            _error = Text.RemoteImportUnreachable(e.Message);
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        _seriesId = null;
+        _books = null;
+        _series = [];
+        _next = null;
+        await LoadSeriesAsync(null);
+    }
+
+    private Task MoreAsync() => LoadSeriesAsync(_next);
+
+    private async Task LoadSeriesAsync(string? cursor)
+    {
+        if (_serverId is null)
+        {
+            return;
+        }
+        _searching = true;
+        _error = null;
+        try
+        {
+            var page = await Api.RemoteServerSeriesAsync(_serverId, _remoteLibraryId, _query.Trim(), cursor, Token);
+            (_series ??= []).AddRange(page.Content);
+            _next = page.Next;
+        }
+        catch (ApiException e)
+        {
+            _error = Text.RemoteImportUnreachable(e.Message);
+        }
+        _searching = false;
+    }
+
+    private async Task OpenAsync(RemoteServerSeriesDto series)
+    {
+        _seriesId = series.Id;
+        _seriesTitle = series.Title;
+        _books = null;
+        _picked.Clear();
+        await LoadBooksAsync();
+        SelectMissing();
+    }
+
+    private async Task LoadBooksAsync()
+    {
+        if (_serverId is null || _seriesId is null)
+        {
+            return;
+        }
+        try
+        {
+            _books = await Api.RemoteSeriesBooksAsync(_serverId, _seriesId, Token);
+        }
+        catch (ApiException e)
+        {
+            _error = Text.RemoteImportUnreachable(e.Message);
+            _books = [];
+        }
+    }
+
+    /// <summary>Ticks the books this server has not got and that were not picked yet</summary>
+    private void SelectMissing()
+    {
+        _picked.Clear();
+        foreach (var book in _books ?? [])
+        {
+            if (book.Status == RemoteBookStatuses.New || book is { Status: RemoteBookStatuses.Picked, Import.State: RemoteImportStates.Failed })
+            {
+                _picked.Add(book.Id);
+            }
+        }
+    }
+
+    private void Toggle(string id)
+    {
+        if (!_picked.Remove(id))
+        {
+            _picked.Add(id);
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        if (_serverId is null || _seriesId is null || string.IsNullOrEmpty(_targetId))
+        {
+            return;
+        }
+        _busy = true;
+        List<RemoteImportDto>? added = null;
+        if (await TryAsync(async () => added = await Api.PickRemoteBooksAsync(new RemoteImportRequestDto(_serverId, _targetId, _seriesId, [.. _picked]))))
+        {
+            Toaster.Info(Text.RemoteImportQueued(added?.Count ?? 0));
+            _picked.Clear();
+            await LoadBooksAsync();
+            await TryAsync(async () => _imports = await Api.RemoteImportsAsync(Token));
+        }
+        _busy = false;
+    }
+
+    private async Task RetryAsync(RemoteImportDto import)
+    {
+        if (await TryAsync(() => Api.RetryRemoteImportAsync(import.Id)))
+        {
+            await TryAsync(async () => _imports = await Api.RemoteImportsAsync(Token));
+        }
+    }
+
+    private async Task RemoveAsync(RemoteImportDto import)
+    {
+        if (await TryAsync(() => Api.RemoveRemoteImportAsync(import.Id)))
+        {
+            await TryAsync(async () => _imports = await Api.RemoteImportsAsync(Token));
+            await LoadBooksAsync();
+        }
+    }
+
+    /// <summary>Refreshes the downloads every two seconds while one waits or runs</summary>
+    private async Task PollAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                if (_imports?.Any(import => import.State is RemoteImportStates.Queued or RemoteImportStates.Downloading) != true)
+                {
+                    continue;
+                }
+                var before = _imports.Count(import => import.State == RemoteImportStates.Downloaded);
+                _imports = await Api.RemoteImportsAsync(token);
+                if (_imports.Count(import => import.State == RemoteImportStates.Downloaded) != before)
+                {
+                    await OnDownloaded.InvokeAsync();
+                    await LoadBooksAsync();
+                }
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+        }
+    }
+
+    private string ServerName(string id) => _servers?.FirstOrDefault(server => server.Id == id)?.Name ?? "";
+
+    private string TargetName(string id) => _targets?.FirstOrDefault(target => target.LibraryId == id)?.Name ?? Session.LibraryName(id);
+
+    private static string StatusClass(RemoteBookPickDto book) => book.Status switch
+    {
+        RemoteBookStatuses.InLibrary => "ok",
+        RemoteBookStatuses.Picked => ImportClass(book.Import?.State),
+        _ => "",
+    };
+
+    private static string ImportClass(string? state) => state switch
+    {
+        RemoteImportStates.Downloaded => "ok",
+        RemoteImportStates.Failed => "warn",
+        _ => "accent",
+    };
+}

@@ -96,6 +96,8 @@
         }
     </section>
 
+    <RemoteImportPicker OnDownloaded="LoadAsync" />
+
     <div class="chips reason-chips" role="group" aria-label="@Text.Import">
         @foreach (var (tab, label) in Tabs)
         {

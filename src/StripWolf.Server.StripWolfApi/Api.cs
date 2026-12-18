@@ -59,6 +59,8 @@ public static class Api
         PageHashEndpoints.Map(app);
         RemoteSyncEndpoints.Map(app);
         ImportEndpoints.Map(app);
+        RemoteServerEndpoints.Map(app);
+        RemoteImportEndpoints.Map(app);
         LooseBookEndpoints.Map(app);
         SyncSourceEndpoints.Map(app);
         SseEndpoints.Map(app);

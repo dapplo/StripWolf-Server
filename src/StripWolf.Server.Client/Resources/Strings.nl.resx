@@ -2118,5 +2118,50 @@
   <data name="WriteDetailsToFiles" xml:space="preserve"><value>Gegevens zelf in de bestanden schrijven</value></data>
   <data name="WriteDetailsToFilesHint" xml:space="preserve"><value>Standaard uit. Aan wijzigt de server je stripbestanden: zodra de gegevens van een boek of serie veranderen (bewerken, catalogus opzoeken, scans), schrijft hij ze in de ComicInfo.xml van de CBZ van het boek (alleen waar hij bestanden mag wijzigen) of van de CBZ die hij van andere formaten bewaart. De pagina's blijven zoals ze zijn en de bestanden houden wat ze al zeggen, tenzij je een waarde vergrendeld hebt. Goed voor een bibliotheek die haar gegevens moet houden als je naar een andere app of server overstapt; laat het uit als andere programma's of mensen de bestanden ongewijzigd moeten vinden.</value></data>
   <data name="WriteDetailsToFilesNeedsPlace" xml:space="preserve"><value>De server wijzigt geen bestand van deze bibliotheek: hij heeft een schrijfmap nodig, of „Hoofdmap is beschrijfbaar” aan. Zonder dat wordt niets geschreven.</value></data>
+  <data name="RemoteServersTitle" xml:space="preserve"><value>Andere servers</value></data>
+  <data name="RemoteServersIntro" xml:space="preserve"><value>De Komga- en StripWolf-servers waar deze server van leest, met hun adressen en API-sleutels, op één plek. Kies er strips uit om te importeren (op de pagina Importeren) en synchroniseer, als je dat aanzet, de strips van een server (op de pagina Synchroniseren). De sleutels verlaten deze server nooit.</value></data>
+  <data name="RemoteServersNone" xml:space="preserve"><value>Nog geen server toegevoegd.</value></data>
+  <data name="RemoteServerAdd" xml:space="preserve"><value>Server toevoegen</value></data>
+  <data name="RemoteServerKomgaHint" xml:space="preserve"><value>Wordt gelezen via de API van Komga: de gebruiker van de sleutel heeft daar de rol FILE_DOWNLOAD nodig om strips te downloaden.</value></data>
+  <data name="RemoteServerSync" xml:space="preserve"><value>Strips van deze server synchroniseren</value></data>
+  <data name="RemoteServerSyncHint" xml:space="preserve"><value>Uit: de server wordt alleen gebruikt om strips te kiezen om te importeren. Aan: hij verschijnt op de pagina Synchroniseren, waar je kiest welke van zijn bibliotheken waarheen gaan.</value></data>
+  <data name="RemoteServerSaved" xml:space="preserve"><value>Server opgeslagen</value></data>
+  <data name="RemoteServerDelete" xml:space="preserve"><value>deze server verwijderen? Zijn synchronisatie-instellingen en rapporten en de strips die voor import gekozen zijn maar nog niet gedownload, verdwijnen ook; al gekopieerde strips blijven.</value></data>
+  <data name="RemoteServerUsedFor" xml:space="preserve"><value>Gebruikt voor</value></data>
+  <data name="SyncRemoteServersLink" xml:space="preserve"><value>Servers en hun sleutels staan op de pagina Andere servers.</value></data>
+  <data name="RemoteImportTitle" xml:space="preserve"><value>Importeren van een andere server</value></data>
+  <data name="RemoteImportIntro" xml:space="preserve"><value>Zoek op een Komga- of StripWolf-server naar strips, vink aan wat je wilt en kies een bibliotheek: ze worden een voor een gedownload in haar importmap en vanaf daar geïmporteerd zoals elk bestand dat je daar neerzet. Strips die deze server al heeft, zijn gemarkeerd en niet aangevinkt.</value></data>
+  <data name="RemoteImportNoServers" xml:space="preserve"><value>Voeg eerst een server toe:</value></data>
+  <data name="RemoteImportNoTargets" xml:space="preserve"><value>Geef eerst een bibliotheek een importmap: gekozen strips worden daarin gedownload.</value></data>
+  <data name="RemoteImportRemoteLibrary" xml:space="preserve"><value>Zijn bibliotheek</value></data>
+  <data name="RemoteImportAllLibraries" xml:space="preserve"><value>Alle bibliotheken</value></data>
+  <data name="RemoteImportSearch" xml:space="preserve"><value>Serie</value></data>
+  <data name="RemoteImportSearchPlaceholder" xml:space="preserve"><value>Deel van de serietitel</value></data>
+  <data name="RemoteImportSearchButton" xml:space="preserve"><value>Zoeken</value></data>
+  <data name="RemoteImportNoSeries" xml:space="preserve"><value>Geen serie gevonden.</value></data>
+  <data name="RemoteImportBackToSeries" xml:space="preserve"><value>Alle series</value></data>
+  <data name="RemoteImportNoBooks" xml:space="preserve"><value>Deze serie heeft geen boeken.</value></data>
+  <data name="RemoteImportSelectMissing" xml:space="preserve"><value>Ontbrekende aanvinken</value></data>
+  <data name="RemoteImportSelectNone" xml:space="preserve"><value>Alles uitvinken</value></data>
+  <data name="RemoteImportCover" xml:space="preserve"><value>Omslag</value></data>
+  <data name="RemoteImportHere" xml:space="preserve"><value>Hier</value></data>
+  <data name="RemoteImportInto" xml:space="preserve"><value>Importeren in</value></data>
+  <data name="RemoteImportPick_1" xml:space="preserve"><value>1 strip importeren</value></data>
+  <data name="RemoteImportPick_2" xml:space="preserve"><value>{0} strips importeren</value></data>
+  <data name="RemoteImportDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="RemoteImportState" xml:space="preserve"><value>Stand</value></data>
+  <data name="RemoteImportDownloadedTo" xml:space="preserve"><value>In de importmap als {0}</value></data>
+  <data name="RemoteImportRetry" xml:space="preserve"><value>Opnieuw proberen</value></data>
+  <data name="RemoteImportRemove" xml:space="preserve"><value>Uit de lijst verwijderen</value></data>
+  <data name="RemoteImportUnreachable" xml:space="preserve"><value>De server kan niet gelezen worden: {0}</value></data>
+  <data name="RemoteImportQueued_1" xml:space="preserve"><value>1 strip wordt gedownload</value></data>
+  <data name="RemoteImportQueued_2" xml:space="preserve"><value>{0} strips worden gedownload</value></data>
+  <data name="RemoteImportQueued_0" xml:space="preserve"><value>Niets nieuws om te downloaden: die strips komen al</value></data>
+  <data name="RemoteBookStatus_NEW" xml:space="preserve"><value>Ontbreekt</value></data>
+  <data name="RemoteBookStatus_IN_LIBRARY" xml:space="preserve"><value>Al aanwezig</value></data>
+  <data name="RemoteImportState_QUEUED" xml:space="preserve"><value>Wacht</value></data>
+  <data name="RemoteImportState_DOWNLOADING" xml:space="preserve"><value>Wordt gedownload</value></data>
+  <data name="RemoteImportState_DOWNLOADED" xml:space="preserve"><value>Gedownload</value></data>
+  <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Mislukt</value></data>
   <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formaten, bestandsgroottes, pagina's en paginabeelden van deze bibliotheek in detail</value></data>
 </root>

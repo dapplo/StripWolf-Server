@@ -1188,3 +1188,18 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .library-section-body .settle-field input { max-width: 12ch; }
 .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; align-items: start; }
 @media (prefers-reduced-motion: reduce) { .library-section > h3 > button > svg { transition: none; } }
+
+/* Import from a remote server (Components/RemoteImportPicker.razor) */
+.remote-import-search { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.remote-import-search .field { margin: 0; }
+.remote-import-search .field.grow { flex: 1 1 220px; }
+.remote-series { list-style: none; padding: 0; margin: 16px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 16px; }
+.remote-series-card { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.remote-series-card img { width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; background: var(--bg-hover); }
+.remote-series-card:hover img, .remote-series-card:focus-visible img { outline: 2px solid var(--accent); outline-offset: 2px; }
+.remote-series-title { font-weight: 600; overflow-wrap: anywhere; }
+.remote-books { margin-top: 16px; }
+.remote-books-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.remote-books-head h3 { margin: 0; }
+.remote-book-cover { width: 48px; height: 72px; object-fit: cover; border-radius: 4px; background: var(--bg-hover); display: block; }
+.remote-book-table td { vertical-align: middle; }

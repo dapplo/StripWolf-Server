@@ -136,8 +136,10 @@ public sealed record SyncLibraryMapDto(string RemoteLibraryId, string Name, stri
 /// <param name="ReviewAll">Every new remote series waits for a decision</param>
 /// <param name="SkipLabels">Remote series with one of these labels are not synced</param>
 /// <param name="TagLabel">A label to put on series a sync creates, null or empty: none</param>
+/// <param name="Sync">Whether the server syncs; null: on for a new one, kept on a change (a saved server that does not sync yet starts syncing with true)</param>
 public sealed record SyncRemoteRequestDto(string Name, string Kind, string Url, string? ApiKey, string? LibraryId, int ScheduleHours, IReadOnlyList<string>? ExcludedLibraryIds,
-    IReadOnlyList<SyncLibraryMapDto>? Libraries = null, bool KeepInTarget = false, bool ReviewAll = false, IReadOnlyList<string>? SkipLabels = null, string? TagLabel = null);
+    IReadOnlyList<SyncLibraryMapDto>? Libraries = null, bool KeepInTarget = false, bool ReviewAll = false, IReadOnlyList<string>? SkipLabels = null, string? TagLabel = null,
+    bool? Sync = null);
 
 /// <summary>Body of <c>POST remotes/test</c>: checks a remote before (or after) it is saved</summary>
 /// <param name="Kind">One of <see cref="RemoteKinds"/></param>

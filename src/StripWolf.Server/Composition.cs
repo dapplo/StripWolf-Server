@@ -82,6 +82,7 @@ public static class Composition
         services.AddSingleton<IPairingRepository, PairingRepository>();
         services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
         services.AddSingleton<IRemoteSyncRepository, RemoteSyncRepository>();
+        services.AddSingleton<IRemoteImportRepository, RemoteImportRepository>();
         services.AddSingleton<ISyncSourceRepository, SyncSourceRepository>();
         services.AddSingleton<IImportRepository, ImportRepository>();
         services.AddSingleton<ILooseBookRepository, LooseBookRepository>();
@@ -201,6 +202,8 @@ public static class Composition
         // Syncs from other servers (docs/remote-sync.md): one run at a time, schedules checked every minute
         services.AddSingleton<SyncBandwidth>();
         services.AddSingleton<RemoteKeySealer>();
+        services.AddSingleton<RemoteServerService>();
+        services.AddSingleton<RemoteDownloader>();
         services.AddSingleton<RemoteSyncService>();
         services.AddHostedService(provider => provider.GetRequiredService<RemoteSyncService>());
         // Import folders (docs/imports.md): walked every 15 seconds, one file at a time
@@ -208,6 +211,9 @@ public static class Composition
         services.AddSingleton<ImportService>();
         services.AddSingleton<StripWolf.Server.Application.Duplicates.SameNameSeriesService>();
         services.AddHostedService(provider => provider.GetRequiredService<ImportService>());
+        // Books picked on remote servers (docs/imports.md): downloaded one at a time into import folders
+        services.AddSingleton<RemoteImportService>();
+        services.AddHostedService(provider => provider.GetRequiredService<RemoteImportService>());
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());

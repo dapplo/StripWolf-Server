@@ -3,13 +3,19 @@
 Copies the comics this server does not have yet from another server, for example a friend's Komga or StripWolf Server, into this
 server's libraries (each remote library into the local library it is mapped to). Admin page **Sync**; API: `docs/stripwolf-api.md`, "Remote sync" and "Sync source".
 
+The servers themselves (name, kind, address, API key) are kept on the admin page **Remote servers**, one list for the sync and for
+imports of hand-picked books (`docs/imports.md`, "Import from a remote server"). A server syncs only when "Sync this server's comics"
+is on (`RemoteServer.Sync`, column `sync_remote.sync`): only those are on the Sync page, have a schedule and can run. Servers added on
+the Sync page sync; servers added on the Remote servers page do not until it is turned on (their sync settings start empty, so
+nothing is synced before their libraries are mapped). Every server added before this choice existed syncs.
+
 ## Two kinds of remotes
 
 The admin picks the kind when adding a remote; it is never guessed.
 
 | Kind | Read through | The API key's user on the remote needs |
 |---|---|---|
-| `KOMGA` | Komga's own API: `GET /api/v1/libraries`, `POST /api/v1/series/list`, `POST /api/v1/books/list`, `GET /api/v1/books/{id}/file` | `FILE_DOWNLOAD` (and access to the libraries) |
+| `KOMGA` | Komga's own API: `GET /api/v1/libraries`, `POST /api/v1/series/list`, `POST /api/v1/books/list`, `GET /api/v1/books/{id}/file` (imports also `GET /api/v1/series/{id}/books` and the thumbnails) | `FILE_DOWNLOAD` (and access to the libraries) |
 | `STRIPWOLF` | the sync source API of the other StripWolf Server (`/api/stripwolf/v1/sync-source/...`) | `SERVER_SYNC` (admins have it), and the libraries must be shared there |
 
 A StripWolf Server cannot be synced through its Komga API: before every run (and on "Test connection") a `KOMGA` remote is asked for
@@ -114,7 +120,8 @@ The newest 500 runs are kept, up to 10,000 books each.
 
 ## Speed limits
 
-**Sync** > **Settings** sets two server-wide limits in KB/s (0: none): downloads of all this server's syncs together, and the book
+**Sync** > **Settings** sets two server-wide limits in KB/s (0: none): downloads of all this server's syncs and imports from remote
+servers together, and the book
 files this server sends to other servers' syncs. They apply at once, also to running transfers. Sync traffic does not count as
 reading activity, so it does not slow down scans.
 

@@ -1,0 +1,86 @@
+@page "/admin/remote-servers"
+@inherits AppComponent
+
+<PageTitle>@Text.RemoteServersTitle · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.RemoteServersTitle</h1>
+        <button type="button" class="btn primary" data-testid="remote-add" @onclick="() => { _editing = null; _editorOpen = true; }"><Icon Name="plus" /> @Text.RemoteServerAdd</button>
+    </div>
+    <p class="muted page-intro">@Text.RemoteServersIntro</p>
+
+    @if (_servers is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_servers.Count == 0)
+    {
+        <p class="empty" data-testid="remote-empty">@Text.RemoteServersNone</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table" data-testid="remote-servers">
+                <thead><tr><th scope="col">@Text.SyncServer</th><th scope="col">@Text.RemoteServerUsedFor</th><th scope="col"><span class="visually-hidden">@Text.Edit</span></th></tr></thead>
+                <tbody>
+                    @foreach (var server in _servers)
+                    {
+                        <tr @key="server.Id" data-testid="remote-server">
+                            <td>
+                                <strong>@server.Name</strong>
+                                <div class="muted small">@Text.SyncKindName(server.Kind) · @server.Url @if (SyncAddress.IsUnencrypted(server.Url)) { <span class="chip warn" title="@Text.SyncUrlInsecure">@Text.SyncUnencrypted</span> }</div>
+                                <div class="muted small">@Text.SyncApiKeyKeep(server.KeyHint)</div>
+                            </td>
+                            <td class="small">
+                                <a href="admin/import#remote" class="chip">@Text.Import</a>
+                                @if (server.Sync)
+                                {
+                                    <a href="@($"admin/sync/{server.Id}")" class="chip accent" data-testid="remote-syncs">@Text.Sync</a>
+                                }
+                            </td>
+                            <td class="actions">
+                                <button type="button" class="btn small" aria-label="@($"{Text.Edit}: {server.Name}")" @onclick="() => { _editing = server; _editorOpen = true; }"><Icon Name="edit" /></button>
+                                <button type="button" class="btn small danger" aria-label="@($"{Text.Delete}: {server.Name}")" @onclick="() => _deleting = server"><Icon Name="delete" /></button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (_editorOpen)
+    {
+        <RemoteServerEditor Server="_editing" OnClose="() => _editorOpen = false" OnSaved="LoadAsync" />
+    }
+    @if (_deleting is { } deleting)
+    {
+        <ConfirmDialog Message="@($"{deleting.Name}: {Text.RemoteServerDelete}")" OnCancel="() => _deleting = null" OnConfirm="DeleteAsync" />
+    }
+</AdminOnly>
+
+@code {
+    private List<RemoteServerDto>? _servers;
+    private RemoteServerDto? _editing, _deleting;
+    private bool _editorOpen;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.IsAdmin)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync() => await TryAsync(async () => _servers = await Api.RemoteServersAsync(Token));
+
+    private async Task DeleteAsync()
+    {
+        if (_deleting is { } server && await TryAsync(() => Api.DeleteRemoteServerAsync(server.Id), Text.SyncRemoteDeleted))
+        {
+            _deleting = null;
+            await LoadAsync();
+        }
+    }
+}

@@ -78,15 +78,17 @@ public sealed class SyncSourceRepository(Database database) : ISyncSourceReposit
             return list;
         }, cancellationToken);
 
-    public Task<List<SyncSourceBook>> BooksAsync(LibraryAccess access, IReadOnlyCollection<string> libraryIds, string? after, int size, CancellationToken cancellationToken = default) =>
+    public Task<List<SyncSourceBook>> BooksAsync(LibraryAccess access, IReadOnlyCollection<string> libraryIds, string? seriesId, string? after, int size,
+        CancellationToken cancellationToken = default) =>
         database.ReadAsync(session =>
         {
             var p = new SqlParams();
+            var seriesSql = seriesId is null ? "" : $" AND b.series_id = {p.Add(seriesId)}";
             var command = session.Command($"""
                 SELECT b.id, b.series_id, b.library_id, sm.title, s.url, b.url, b.file_size, b.file_hash, COALESCE(bm.isbn, ''), b.oneshot
                 FROM book b JOIN series s ON s.id = b.series_id JOIN series_metadata sm ON sm.series_id = b.series_id
                     LEFT JOIN book_metadata bm ON bm.book_id = b.id
-                WHERE b.id > {p.Add(after ?? "")} AND {BookFilter(access, libraryIds, p)}
+                WHERE b.id > {p.Add(after ?? "")} AND {BookFilter(access, libraryIds, p)}{seriesSql}
                 ORDER BY b.id LIMIT {p.Add(size)}
                 """);
             p.ApplyTo(command);
@@ -113,5 +115,17 @@ public sealed class SyncSourceRepository(Database database) : ISyncSourceReposit
             p.ApplyTo(command);
             using var reader = command.ExecuteReader();
             return reader.Read() ? (reader.GetString(0), reader.Long(1), Path.GetFileName(reader.GetString(0))) : null;
+        }, cancellationToken);
+
+    public Task<bool> IsSharedSeriesAsync(string seriesId, LibraryAccess access, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            var command = session.Command($"""
+                SELECT COUNT(*) FROM series s JOIN series_metadata sm ON sm.series_id = s.id
+                WHERE s.id = {p.Add(seriesId)} AND s.deleted_date IS NULL AND {Shared(access, [], p, "s.library_id")} AND {AccessSql.Series(access, p)}
+                """);
+            p.ApplyTo(command);
+            return command.ScalarLong() > 0;
         }, cancellationToken);
 }
