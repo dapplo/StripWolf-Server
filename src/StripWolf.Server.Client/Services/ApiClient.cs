@@ -1079,6 +1079,17 @@ public sealed class ApiClient(HttpClient http)
     public Task<BookBarcodeDto?> BookBarcodeAsync(string bookId, CancellationToken ct = default) =>
         GetOrNullAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/barcode", AdminJsonContext.Default.BookBarcodeDto, ct);
 
+    /// <summary>The stored OCR search of a book's imprint pages (admins); null when it was never searched</summary>
+    public Task<BookOcrDto?> BookOcrAsync(string bookId, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/ocr", AdminJsonContext.Default.BookOcrDto, ct);
+
+    /// <summary>Reads a book's imprint pages again (admins): its stored OCR search is forgotten and its library's search queued</summary>
+    public async Task ReadBookOcrAgainAsync(string bookId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/ocr", null, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
     public async Task<StripWolf.Server.Contracts.StripWolf.BookIsbnLookupDto?> BookIsbnLookupAsync(string bookId, CancellationToken ct = default)
     {
         using var response = await http.GetAsync($"api/stripwolf/v1/books/{Esc(bookId)}/isbn-lookup", ct);

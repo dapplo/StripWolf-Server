@@ -239,6 +239,39 @@ public static class StripWolfEndpoints
                 prefix == "EAN" ? global::StripWolf.Formats.Identifiers.Gtin.Country(main) : null, source));
         });
 
+        // the stored OCR search of a book: what it read and found, so one can see why a book has no ISBN (docs/ocr.md, "A book's search")
+        admin.MapGet("/books/{id}/ocr", async Task<IResult> (string id, HttpContext context, IBookRepository books, IOcrRepository ocr,
+            ILibraryRepository libraries, ITextRecognition engine) =>
+        {
+            var user = context.CurrentUser();
+            var book = await books.GetAsync(id, user.Id, Http.ById(user), context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            if (await ocr.GetAsync(id, context.RequestAborted) is not { } state)
+            {
+                return TypedResults.NotFound();
+            }
+            var file = await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var current = await ocr.GetAsync(id, context.RequestAborted, file.FileSize, file.FileLastModified) is not null
+                && (state.ReaderVersion >= ImprintPages.Version || state.Result == OcrResults.Found);
+            var library = await libraries.GetAsync(book.LibraryId, LibraryAccess.All, context.RequestAborted);
+            var canReadAgain = library is { Unavailable: false, ImportOcrIsbn: true } && engine.IsAvailable && !book.Metadata.IsbnLock
+                && (book.Metadata.Isbn.Length == 0 || book.Metadata.IsbnSource == IsbnSources.Matched);
+            return TypedResults.Ok(new BookOcrDto(state.Result, state.ScannedDate, state.ReaderVersion, current, state.Pages, Math.Round(state.Seconds, 2),
+                [.. state.ReadPages], [.. state.FailedPages], state.Isbn, state.Page, state.Line, canReadAgain));
+        }).RequireAuthorization(Policies.Admin);
+
+        // reads a book's imprint pages again: forgets its stored search and queues its library's (docs/ocr.md, "A book's search")
+        admin.MapPost("/books/{id}/ocr", async Task<IResult> (string id, HttpContext context, IBookRepository books, OcrService ocr) =>
+        {
+            var user = context.CurrentUser();
+            var book = await books.GetAsync(id, user.Id, Http.ById(user), context.RequestAborted) ?? throw ServiceException.NotFound();
+            if (!await ocr.ReadAgainAsync(book, context.RequestAborted))
+            {
+                throw ServiceException.BadRequest("The book is not searched with OCR: its library does not search, the OCR cannot run here, or it has an ISBN of its own.");
+            }
+            return TypedResults.Accepted((string?)null);
+        }).RequireAuthorization(Policies.Admin);
+
         // where the OCR found each library's ISBNs, and whether it tries the likely pages first (docs/ocr.md, "Which pages")
         admin.MapGet("/ocr/page-order", async (HttpContext context, ILibraryRepository libraries, OcrService ocr) =>
         {

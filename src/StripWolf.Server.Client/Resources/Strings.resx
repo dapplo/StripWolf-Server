@@ -1068,6 +1068,18 @@
   <data name="BookBarcodeHint" xml:space="preserve"><value>The barcode the barcode search read, with its add-on; the first digits say what kind of code it is</value></data>
   <data name="BookBarcodePage" xml:space="preserve"><value>page {0}</value></data>
   <data name="BookBarcodeByOcr" xml:space="preserve"><value>read by text recognition</value></data>
+  <data name="BookOcr" xml:space="preserve"><value>Imprint OCR</value></data>
+  <data name="BookOcrHint" xml:space="preserve"><value>What the text recognition read on the imprint pages when it looked for an ISBN</value></data>
+  <data name="BookOcr_FOUND" xml:space="preserve"><value>ISBN found</value></data>
+  <data name="BookOcr_NONE" xml:space="preserve"><value>no ISBN on the text pages ({0})</value></data>
+  <data name="BookOcr_NO_TEXT_PAGE" xml:space="preserve"><value>no page with only text found</value></data>
+  <data name="BookOcr_FAILED" xml:space="preserve"><value>pages could not be read</value></data>
+  <data name="BookOcrPagesRead" xml:space="preserve"><value>pages read: {0}</value></data>
+  <data name="BookOcrPagesFailed" xml:space="preserve"><value>could not read: {0}</value></data>
+  <data name="BookOcrOutdated" xml:space="preserve"><value>read again by the newer search soon</value></data>
+  <data name="BookOcrReadAgain" xml:space="preserve"><value>Read again</value></data>
+  <data name="BookOcrReadAgainHint" xml:space="preserve"><value>Forget this search and read the imprint pages of this comic again</value></data>
+  <data name="BookOcrQueued" xml:space="preserve"><value>will be read again soon</value></data>
   <data name="BarcodeKind_ISBN" xml:space="preserve"><value>ISBN</value></data>
   <data name="BarcodeKind_ISSN" xml:space="preserve"><value>ISSN, a magazine or periodical</value></data>
   <data name="BarcodeKind_UPC" xml:space="preserve"><value>UPC, North America</value></data>

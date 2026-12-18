@@ -185,6 +185,62 @@ public class OcrServerTests
         Assert.Equal((0, 1), Counts(await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct)));
     }
 
+    [Fact]
+    public async Task The_book_page_shows_a_books_search_and_reads_it_again()
+    {
+        using var server = new TestServer();
+        var harbor = Path.Combine(server.LibraryPath, "Harbor");
+        WriteComic(Path.Combine(harbor, "Harbor 1.cbz"), PanelPage(), Imprint());
+        WriteComic(Path.Combine(harbor, "Harbor 2.cbz"), PanelPage());
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Comics", root = server.LibraryPath, importOcrIsbn = true }, Ct);
+        var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        var books = await BooksAsync(admin);
+        string found = books["Harbor 1"]["id"]!.GetValue<string>(), none = books["Harbor 2"]["id"]!.GetValue<string>();
+
+        // the find: where, and the pages read (the likely ones first, the search stops at the ISBN)
+        var first = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/books/{found}/ocr", Ct));
+        Assert.Equal(("FOUND", Isbn, 4, true, ImprintPages.Version), (first["result"]!.GetValue<string>(), first["isbn"]!.GetValue<string>(),
+            first["page"]!.GetValue<int>(), first["current"]!.GetValue<bool>(), first["readerVersion"]!.GetValue<int>()));
+        Assert.Equal([4], first["readPages"]!.AsArray().Select(page => page!.GetValue<int>()));
+        Assert.Empty(first["failedPages"]!.AsArray());
+        // its ISBN came from the OCR: a search would not replace it, so it is not read again
+        Assert.False(first["canReadAgain"]!.GetValue<bool>());
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{found}/ocr", null, Ct)).StatusCode);
+
+        // no text page: only the back cover (and the front cover, for a barcode number) were read
+        var second = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", Ct));
+        Assert.Equal("NO_TEXT_PAGE", second["result"]!.GetValue<string>());
+        Assert.Contains(5, second["readPages"]!.AsArray().Select(page => page!.GetValue<int>()));
+        Assert.True(second["canReadAgain"]!.GetValue<bool>());
+        var scanned = second["scannedDate"]!.GetValue<DateTime>();
+
+        // read again: forgotten, queued and read once more
+        using (var again = await admin.PostAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
+        }
+        await DocumentTests.SettleAsync(server);
+        var reread = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", Ct));
+        Assert.Equal("NO_TEXT_PAGE", reread["result"]!.GetValue<string>());
+        Assert.True(reread["scannedDate"]!.GetValue<DateTime>() >= scanned);
+        Assert.Empty(await server.Services.GetRequiredService<IOcrRepository>().ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+
+        // an older search of a book without an ISBN is not current: it is read again by the newer one
+        await server.Services.GetRequiredService<Database>().WriteAsync(session =>
+            session.Command($"UPDATE book_ocr SET reader_version = reader_version - 1 WHERE book_id = '{none}'").ExecuteNonQuery(), Ct);
+        Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", Ct)))["current"]!.GetValue<bool>());
+
+        // a library that does not search with OCR: nothing to read again
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { importOcrIsbn = false }, Ct)).EnsureSuccessStatusCode();
+        Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", Ct)))["canReadAgain"]!.GetValue<bool>());
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", null, Ct)).StatusCode);
+        // never searched, and books the caller cannot see: 404
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/stripwolf/v1/admin/books/nothing/ocr", Ct)).StatusCode);
+    }
+
     private static (int Done, int Pending) Counts(IsbnSearchCounts counts) => (counts.Done, counts.Pending);
 
     /// <summary>

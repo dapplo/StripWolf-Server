@@ -204,6 +204,31 @@ else
                     <dt title="@Text.BookBarcodeHint">@Text.BookBarcode</dt>
                     <dd data-testid="book-barcode"><span class="mono">@barcode.Code</span> <span class="muted small">(@Text.BarcodeKind(barcode.Prefix, barcode.Country), <a href="@ReaderHref(barcode.Page)">@Text.BookBarcodePage(barcode.Page)</a>@if (barcode.Source == "OCR") { <span data-testid="book-barcode-ocr">, @Text.BookBarcodeByOcr</span> })</span></dd>
                 }
+                @if (_ocr is { } ocr)
+                {
+                    @* what the OCR read on the imprint pages, so one can see why a comic has no ISBN (docs/ocr.md, "A book's search") *@
+                    <dt title="@Text.BookOcrHint">@Text.BookOcr</dt>
+                    <dd data-testid="book-ocr">
+                        <span data-testid="book-ocr-result">@Text.BookOcrResult(ocr.Result, ocr.TextPages)</span>@if (ocr is { Page: { } ocrPage }) { <span>, <a href="@ReaderHref(ocrPage)">@Text.BookBarcodePage(ocrPage)</a></span> }
+                        <span class="muted small">@($" ({Text.BookOcrDetails(ocr.ReadPages, ocr.FailedPages, ocr.ScannedDate, ocr.Seconds)})")</span>
+                        @if (_ocrQueued)
+                        {
+                            <span class="muted small" data-testid="book-ocr-queued">@($" · {Text.BookOcrQueued}")</span>
+                        }
+                        else
+                        {
+                            @if (!ocr.Current && ocr.CanReadAgain)
+                            {
+                                <span class="muted small">@($" · {Text.BookOcrOutdated}")</span>
+                            }
+                            @if (ocr.CanReadAgain)
+                            {
+                                @(" ")<button type="button" class="btn small" title="@Text.BookOcrReadAgainHint" disabled="@_ocrReading" data-testid="book-ocr-read-again"
+                                        @onclick="ReadOcrAgainAsync">@Text.BookOcrReadAgain</button>
+                            }
+                        }
+                    </dd>
+                }
                 @if (_isbnLookup is { } lookup)
                 {
                     <dt title="@Text.FromCataloguesHint">@Text.FromCatalogues</dt><dd class="small" data-testid="book-isbn-lookup">@Text.IsbnLookupOrigin(lookup)</dd>
@@ -302,6 +327,9 @@ else
     private StripWolf.Server.Contracts.StripWolf.BookFileStateDto? _file;
     private StripWolf.Server.Contracts.StripWolf.BookIsbnLookupDto? _isbnLookup;
     private StripWolf.Server.Contracts.Admin.BookBarcodeDto? _barcode;
+    private StripWolf.Server.Contracts.Admin.BookOcrDto? _ocr;
+    private bool _ocrReading;
+    private bool _ocrQueued;
     /// <summary>The titles of the book this one replaces and of the one that replaced it (for the notes)</summary>
     private string? _originalTitle, _replacementTitle;
     private string? _loadedKey;
@@ -433,6 +461,8 @@ else
             // also without an ISBN: a comic may have been looked up by the UPC of its barcode
             _isbnLookup = Session.IsAdmin && _book is not null ? await Api.BookIsbnLookupAsync(Id, token) : null;
             _barcode = Session.IsAdmin && _book is not null ? await Api.BookBarcodeAsync(Id, token) : null;
+            _ocr = Session.IsAdmin && _book is not null ? await Api.BookOcrAsync(Id, token) : null;
+            _ocrQueued = false;
             _fileDetails = Session.IsAdmin && _book is not null ? await Api.FileDetailsAsync(Id, token) : null;
             _originalTitle = _file?.Supersedes is { } originalId ? (await Api.BookAsync(originalId, token))?.Metadata.Title : null;
             _replacementTitle = _file?.SupersededBy is { } replacementId ? (await Api.BookAsync(replacementId, token))?.Metadata.Title : null;
@@ -443,6 +473,18 @@ else
         {
             _ = PollConversionAsync(token);
         }
+    }
+
+    /// <summary>Forgets the book's OCR search and queues its library's, which reads the book again</summary>
+    private async Task ReadOcrAgainAsync()
+    {
+        _ocrReading = true;
+        await TryAsync(async () =>
+        {
+            await Api.ReadBookOcrAgainAsync(Id, Token);
+            _ocrQueued = true;
+        });
+        _ocrReading = false;
     }
 
     private async Task StartConversionAsync()

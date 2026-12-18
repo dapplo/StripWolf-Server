@@ -1,3 +1,4 @@
+using System.Globalization;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
@@ -184,7 +185,7 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         return database.ReadAsync(session =>
         {
             var command = session.Command("""
-                SELECT result, isbn, page, line, pages, seconds, scanned_date, reader_version, code, code_page FROM book_ocr
+                SELECT result, isbn, page, line, pages, seconds, scanned_date, reader_version, code, code_page, read_pages, failed_pages FROM book_ocr
                 WHERE book_id = $b AND ($size IS NULL OR file_size = $size) AND ($mod IS NULL OR file_last_modified = $mod)
                 """);
             command.P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
@@ -192,6 +193,10 @@ public sealed class OcrRepository(Database database) : IOcrRepository
             return reader.Read()
                 ? new OcrScanState(reader.GetString(0), reader.StrOrNull(1), reader.IsDBNull(2) ? null : reader.GetInt32(2), reader.StrOrNull(3), reader.GetInt32(4),
                     reader.GetDouble(5), reader.Time(6), reader.GetInt32(7), reader.StrOrNull(8), reader.IsDBNull(9) ? null : reader.GetInt32(9))
+                {
+                    ReadPages = PageList(reader.StrOrNull(10)),
+                    FailedPages = PageList(reader.StrOrNull(11)),
+                }
                 : null;
         }, cancellationToken);
     }
@@ -209,17 +214,18 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         {
             var now = session.Now();
             var save = session.Command("""
-                INSERT INTO book_ocr (book_id, file_size, file_last_modified, reader_version, result, isbn, page, line, pages, seconds, scanned_date, code, code_page)
-                SELECT id, file_size, file_last_modified, $v, $r, $isbn, $p, $line, $pages, $seconds, $now, $code, $cp FROM book
+                INSERT INTO book_ocr (book_id, file_size, file_last_modified, reader_version, result, isbn, page, line, pages, seconds, scanned_date, code, code_page,
+                    read_pages, failed_pages)
+                SELECT id, file_size, file_last_modified, $v, $r, $isbn, $p, $line, $pages, $seconds, $now, $code, $cp, $read, $failed FROM book
                 WHERE id = $b AND file_size = $size AND file_last_modified = $mod
                 ON CONFLICT (book_id) DO UPDATE SET file_size = excluded.file_size, file_last_modified = excluded.file_last_modified,
                     reader_version = excluded.reader_version, result = excluded.result, isbn = excluded.isbn, page = excluded.page,
                     line = excluded.line, pages = excluded.pages, seconds = excluded.seconds, scanned_date = excluded.scanned_date,
-                    code = excluded.code, code_page = excluded.code_page
+                    code = excluded.code, code_page = excluded.code_page, read_pages = excluded.read_pages, failed_pages = excluded.failed_pages
                 """);
             save.P("$v", readerVersion).P("$r", scan.Result).P("$isbn", scan.Isbn).P("$p", scan.Page).P("$line", scan.Line).P("$pages", scan.Pages)
                 .P("$seconds", Math.Round(scan.Seconds, 2)).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified)
-                .P("$code", scan.Code).P("$cp", scan.CodePage);
+                .P("$code", scan.Code).P("$cp", scan.CodePage).P("$read", PageList(scan.ReadPages)).P("$failed", PageList(scan.FailedPages));
             if (save.ExecuteNonQuery() == 0)
             {
                 return false;
@@ -237,6 +243,26 @@ public sealed class OcrRepository(Database database) : IOcrRepository
             return applied;
         }, cancellationToken);
     }
+
+    /// <summary>
+    /// Forgets the stored search of a book, so the next search of its library reads it again (when it still needs one); false when it
+    /// had none
+    /// </summary>
+    public Task<bool> ForgetAsync(string bookId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var command = session.Command("DELETE FROM book_ocr WHERE book_id = $b");
+            command.P("$b", bookId);
+            return command.ExecuteNonQuery() > 0;
+        }, cancellationToken);
+    }
+
+    /// <summary>Page numbers as stored: comma-separated, null for none</summary>
+    private static string? PageList(IReadOnlyList<int> pages) => pages.Count == 0 ? null : string.Join(',', pages);
+
+    private static List<int> PageList(string? stored) =>
+        stored is null ? [] : [.. stored.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(page => int.Parse(page, CultureInfo.InvariantCulture))];
 
     /// <summary>Sets the book's ISBN read by the OCR while it has none (or one matched by title) and it is not locked</summary>
     private static bool Apply(DbSession session, string bookId, string isbn, DateTime now)

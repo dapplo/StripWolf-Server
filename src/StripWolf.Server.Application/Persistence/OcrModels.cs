@@ -28,6 +28,12 @@ public sealed record OcrScan(string Result, string? Isbn, int? Page, string? Lin
     /// <c>IsbnText.Ranked</c> (docs/isbn-lookup.md, "Several ISBNs"); empty without an ISBN
     /// </summary>
     public IReadOnlyList<string> Isbns { get; init; } = [];
+
+    /// <summary>The pages the OCR read, in the order read: the text pages and the covers read as a whole</summary>
+    public IReadOnlyList<int> ReadPages { get; init; } = [];
+
+    /// <summary>The pages that could not be read (not decodable, too large)</summary>
+    public IReadOnlyList<int> FailedPages { get; init; } = [];
 }
 
 
@@ -41,7 +47,14 @@ public sealed record OcrTimes(string Result, int Books, int TextPages, double Se
 
 /// <summary>The stored OCR search of a book (<paramref name="ReaderVersion"/>: the <c>ImprintPages.Version</c> it was made with)</summary>
 public sealed record OcrScanState(string Result, string? Isbn, int? Page, string? Line, int Pages, double Seconds, DateTime ScannedDate, int ReaderVersion = 0,
-    string? Code = null, int? CodePage = null);
+    string? Code = null, int? CodePage = null)
+{
+    /// <summary>The pages the OCR read, in the order read (<see cref="OcrScan.ReadPages"/>); empty for searches stored before it was kept</summary>
+    public IReadOnlyList<int> ReadPages { get; init; } = [];
+
+    /// <summary>The pages that could not be read (<see cref="OcrScan.FailedPages"/>)</summary>
+    public IReadOnlyList<int> FailedPages { get; init; } = [];
+}
 
 /// <summary>The ISBNs a book's lookup may choose from, the primary one first (<see cref="IIsbnLookupRepository.GetIsbnChoiceAsync"/>)</summary>
 /// <param name="Isbns">the primary ISBN, then the others in order of preference</param>

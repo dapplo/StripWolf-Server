@@ -1647,6 +1647,39 @@ public static class Text
     public static string BookBarcode => L("BookBarcode");
     public static string BookBarcodeHint => L("BookBarcodeHint");
     public static string BookBarcodePage(int page) => F("BookBarcodePage", page);
+    public static string BookOcr => L("BookOcr");
+    public static string BookOcrHint => L("BookOcrHint");
+    public static string BookOcrReadAgain => L("BookOcrReadAgain");
+    public static string BookOcrReadAgainHint => L("BookOcrReadAgainHint");
+    public static string BookOcrQueued => L("BookOcrQueued");
+    public static string BookOcrOutdated => L("BookOcrOutdated");
+
+    /// <summary>What the stored OCR search of a book found (<c>BookOcrDto.Result</c>)</summary>
+    public static string BookOcrResult(string result, int textPages) => result switch
+    {
+        "FOUND" => L("BookOcr_FOUND"),
+        "NONE" => F("BookOcr_NONE", textPages),
+        "NO_TEXT_PAGE" => L("BookOcr_NO_TEXT_PAGE"),
+        "FAILED" => L("BookOcr_FAILED"),
+        _ => result,
+    };
+
+    /// <summary>The pages the OCR read and could not read, when, and how long it took</summary>
+    public static string BookOcrDetails(IReadOnlyList<int> readPages, IReadOnlyList<int> failedPages, DateTime scanned, double seconds)
+    {
+        var parts = new List<string>();
+        if (readPages.Count > 0)
+        {
+            parts.Add(F("BookOcrPagesRead", string.Join(", ", readPages)));
+        }
+        if (failedPages.Count > 0)
+        {
+            parts.Add(F("BookOcrPagesFailed", string.Join(", ", failedPages)));
+        }
+        parts.Add(DateAndTime(scanned));
+        parts.Add(seconds.ToString("0.0", CultureInfo.CurrentCulture) + " s");
+        return string.Join(" · ", parts);
+    }
 
     /// <summary>What the first digits of a barcode say (<c>BookBarcodeDto.Prefix</c>), with the country of a national product code</summary>
     public static string BarcodeKind(string prefix, string? country) => prefix switch

@@ -84,6 +84,25 @@ public class OcrTests
         Assert.Equal(Isbn, IsbnText.Find(["Printed in Germany", "ISBN:", "3-16-148410-X"])?.Isbn);
 
     [Fact]
+    public void Layouts_of_real_dutch_imprints_are_read()
+    {
+        // the label as a line of its own, the number with a colon in front (André van Duin 4, Land Productions 1989)
+        var own = IsbnText.Find(["André van Duin is een uitgave van uitgeverij Land Productions", "ISBN", ":90-5033-018-5", "NUGI 340"]);
+        Assert.Equal(("9789050330183", true), (own?.Isbn, own?.Labelled));
+        // "ISBN/CIP" and a full-width colon, after a legal deposit number (Wayne Shelton 1, Dargaud Benelux 2001)
+        var cip = IsbnText.Find(["Wettelijk depot : d/2001/0086/198•ISBN/CIP：90-6793-582-4"]);
+        Assert.Equal(("9789067935821", true), (cip?.Isbn, cip?.Labelled));
+        // the edition run straight into the number (Elsje 10, 2016): the softcover's first
+        Assert.Equal("9789088862847", IsbnText.Find(["Alle rechten voorbehouden", "ISBN SOFTCOVER9789088862847", "ISBN HARDCOVER9789088862854"])?.Isbn);
+        // "ISBN" run into an ISBN-10
+        var glued = IsbnText.Find(["ISBN9050560148"]);
+        Assert.Equal(("9789050560146", true), (glued?.Isbn, glued?.Labelled));
+        // ten digits run into another word, or with words between the label line and the number, are no ISBN
+        Assert.Null(IsbnText.Find(["Bestelnummer9050560148"]));
+        Assert.Null(IsbnText.Find(["ISBN", "Tel. 9050560148"]));
+    }
+
+    [Fact]
     public void A_digital_album_gets_the_isbn_of_its_print_edition()
     {
         // Splitter's PDF albums (Bellatrix 1, last page): the PDF's ISBN first, the print edition's below
