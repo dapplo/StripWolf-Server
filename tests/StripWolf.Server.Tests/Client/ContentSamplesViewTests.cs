@@ -28,21 +28,19 @@ public class ContentSamplesViewTests
     [Fact]
     public void Each_page_says_what_kept_it_from_being_a_comic_page()
     {
-        // Robin's shop-bought comics: a cover with its title as text, balloons lettered as text over the art
-        var cover = new ContentSampleDto(1, "UNKNOWN", 100, false, 98);
+        // Robin's shop-bought comics: balloons lettered as text over the art; an afterword printed over a background picture
+        var lettered = new ContentSampleDto(13, "COMIC", 100, false, 521, 0);
         var page = new ContentSampleDto(3, "COMIC", 100, false, 0);
-        var lettered = new ContentSampleDto(13, "TEXT", 100, false, 521);
+        var afterword = new ContentSampleDto(25, "TEXT", 100, false, 1297, 9);
         var spread = new ContentSampleDto(10, "UNKNOWN", 67, false, 0);
         var fitted = new ContentSampleDto(4, "COMIC", 77, true, 0);
 
-        Assert.Equal("98 characters of text on a full-page picture", ContentSamplesView.Describe(cover));
+        Assert.Equal("lettering: 521 characters in short lines", ContentSamplesView.Describe(lettered));
         Assert.Equal("pictures cover 100 %", ContentSamplesView.Describe(page));
-        Assert.Equal("521 characters of text on a full-page picture", ContentSamplesView.Describe(lettered));
+        Assert.Equal("9 lines of running text (1,297 characters) on a full-page picture", ContentSamplesView.Describe(afterword));
         Assert.Equal("pictures cover only 67 %, 0 characters of text", ContentSamplesView.Describe(spread));
         Assert.Equal("pictures cover 77 %", ContentSamplesView.Describe(fitted));
-        Assert.Equal((2, 1, 2), ContentSamplesView.Count([cover, page, lettered, spread, fitted]));
-        Assert.True(ContentSamplesView.LetteringLikely([cover, page]));
-        Assert.False(ContentSamplesView.LetteringLikely([page, spread]));
+        Assert.Equal((3, 1, 1), ContentSamplesView.Count([lettered, page, afterword, spread, fitted]));
     }
 
     [Fact]

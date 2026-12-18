@@ -1572,9 +1572,9 @@ public static class Text
         _ => L("SampleKind_UNKNOWN"),
     };
     public static string SamplePictures(int percent) => F("SamplePictures_1", Percent(percent));
-    public static string SampleTextOnPicture(int letters) => F("SampleTextOnPicture_1", N(letters));
+    public static string SampleRunningText(int lines, int letters) => F("SampleRunningText_2", N(lines), N(letters));
+    public static string SampleLettering(int letters) => F("SampleLettering_1", N(letters));
     public static string SampleSmallPictures(int percent, int letters) => F("SampleSmallPictures_2", Percent(percent), N(letters));
-    public static string SamplesLetteringHint(string button) => F("SamplesLetteringHint_1", button);
     public static string SamplesMissing => L("SamplesMissing");
     public static string CheckStateName(string check) => check switch
     {

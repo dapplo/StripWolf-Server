@@ -114,8 +114,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; "Check again" for every file the server sorted by itself
   (needs a look, text book, unreadable, encrypted, unsupported; `ignored/{id}/check-again`); for a PDF that needs a look or is a
   text book, why (from `samples`, `Logic/ContentSamplesView`): the sampled pages counted as comic, text and unclear, what a comic
-  (or text book) needs, a "Pages looked at" list with a reader link per page, the pictures' share and the text on it, and for text
-  on full-page pictures a hint that this is often a digital comic's lettering ("Keep"); "Check again to see …" for PDFs analyzed
+  (or text book) needs, a "Pages looked at" list with a reader link per page, the pictures' share and the text on it (lettering in
+  short lines, or lines of running text); "Check again to see …" for PDFs analyzed
   before samples were kept; and "Check all again" above the list
   for every such file the filters show (`ignored/check-again`, after a confirmation; the count is shown when one reason is chosen;
   the toast says how many stored CBZs of PDFs are made again; the row then shows "Queued", "Checking now…" or "Queued, background work is paused" from the list's `check` until the check ran, polling every 3 s besides the book's live change, then "Checked again …: still failing" ("…: no change" for a file that needs a look or a text book), or a toast that the file can be read now (or, for those, that it is no longer listed); the button stays disabled while a check waits; other failed rows show when they were last read); for a file with pages (`pagesCount`) a small cover, its name linking to the book page and a "Look" button opening the reader (primary for "Needs a look"), which work for files kept out of the catalogue too because admins reach them by id; a download link; a card layout on

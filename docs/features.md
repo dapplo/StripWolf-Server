@@ -604,8 +604,8 @@ books, files an admin ignored) and files that need a decision (PDFs the server c
 unsupported files), with library, path, size, format, reason and dates. Per file: "Treat as comic" (include it), "Keep", "Ignore",
 "Undo", and a download link. A PDF that needs a look (or is a text book) says why: how many of the sampled pages looked like comic
 pages, text or neither, how many a comic needs, and per page (with a link into the reader) how much of it pictures cover and how
-much text is on it; text on full-page pictures, the lettering of many shop-bought digital comics, gets a hint to keep the file as a
-comic. Every file the server sorted by itself (needs a look, text book, unreadable, encrypted, unsupported) also gets "Check again",
+much text is on it (lettering in short lines, or lines of running text). Shop-bought digital comics, whose balloons are real text
+over the art, count as comics by themselves. Every file the server sorted by itself (needs a look, text book, unreadable, encrypted, unsupported) also gets "Check again",
 which reads just that file again with today's rules (`POST admin/ignored/{id}/check-again`): for a file that was repaired or
 replaced (a normal scan already re-reads a file whose size or modification time changed, but not one whose repair kept both), or
 after an update that recognizes more files, such as PDF scans fitted to a page with margins or PDFs with an invisible OCR text

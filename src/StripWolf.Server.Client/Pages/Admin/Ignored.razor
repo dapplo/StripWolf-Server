@@ -118,10 +118,6 @@
                                                 @(" " + Text.SamplesComicNeeds(ContentSamplesView.ComicPagesNeeded(samples.Count)))
                                             }
                                         </span>
-                                        @if (file.Override is null && file.Reason == IgnoredReasons.NeedsALook && ContentSamplesView.LetteringLikely(samples))
-                                        {
-                                            <span class="samples-hint" data-testid="lettering-hint">@Text.SamplesLetteringHint(file.InCatalogue ? Text.Keep : Text.Include)</span>
-                                        }
                                         <details>
                                             <summary>@Text.SamplesPages</summary>
                                             <ul class="sample-pages">

@@ -2201,9 +2201,7 @@
   <data name="SampleKind_TEXT" xml:space="preserve"><value>Textseite</value></data>
   <data name="SampleKind_UNKNOWN" xml:space="preserve"><value>unklar</value></data>
   <data name="SamplePictures_1" xml:space="preserve"><value>Bilder bedecken {0}</value></data>
-  <data name="SampleTextOnPicture_1" xml:space="preserve"><value>{0} Zeichen Text auf einem seitenfüllenden Bild</value></data>
   <data name="SampleSmallPictures_2" xml:space="preserve"><value>Bilder bedecken nur {0}, {1} Zeichen Text</value></data>
-  <data name="SamplesLetteringHint_1" xml:space="preserve"><value>Text auf seitenfüllenden Bildern ist oft das Lettering eines digitalen Comics. Ist die Datei ein Comic, dann „{0}“.</value></data>
   <data name="SamplesMissing" xml:space="preserve"><value>Erneut prüfen, um zu sehen, welche Seiten der Server angesehen hat und was er gefunden hat.</value></data>
   <data name="ChangeCover" xml:space="preserve"><value>Titelbild ändern</value></data>
   <data name="CoverShown" xml:space="preserve"><value>Gezeigtes Titelbild</value></data>
@@ -2236,4 +2234,6 @@
   <data name="CropFrontCover" xml:space="preserve"><value>Vorderseite ohne Buchrücken</value></data>
   <data name="SaveCover" xml:space="preserve"><value>Diese Seite verwenden</value></data>
   <data name="CoverSaved" xml:space="preserve"><value>Titelbild geändert</value></data>
+  <data name="SampleRunningText_2" xml:space="preserve"><value>{0} Zeilen Fließtext ({1} Zeichen) auf einem seitenfüllenden Bild</value></data>
+  <data name="SampleLettering_1" xml:space="preserve"><value>Lettering: {0} Zeichen in kurzen Zeilen</value></data>
 </root>

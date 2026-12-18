@@ -509,9 +509,18 @@ public sealed class PdfService : IPdfRenderer, IDisposable
 
     /// <summary>
     /// Comic: images (one, or strips of one scan) cover most of the page, or one image fitted to the page fills its height or width,
-    /// and there is (almost) no visible text (an invisible OCR layer does not count); Text: a lot of text; Unknown otherwise.
+    /// and there is (almost) no visible text (an invisible OCR layer does not count) or only lettering: text in short lines, as in
+    /// the balloons of a digital comic; Text: a lot of text; Unknown otherwise.
     /// The sample says what the page looked like, so an admin can see why a book needs a look.
     /// </summary>
+    private const double WideTextShare = 0.4;
+
+    /// <summary>
+    /// A page covered by pictures with at most this many visible text lines of <see cref="WideTextShare"/> of its width or more is
+    /// a comic page whatever its amount of text (balloon lines are a fifth of the page wide at most; a wide caption or two may pass)
+    /// </summary>
+    private const int MaxLetteringWideLines = 2;
+
     private unsafe (BookContentKind Kind, ContentSample Sample) ClassifyPage(IntPtr document, int index)
     {
         var page = Native.LoadPage(document, index);
@@ -524,7 +533,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             var pageWidth = Math.Max(1.0, Native.GetPageWidthF(page));
             var pageHeight = Math.Max(1.0, Native.GetPageHeightF(page));
             var area = pageWidth * pageHeight;
-            var stats = new ObjectStats(Math.Min(_options.MaxPageObjects, 20_000));
+            var stats = new ObjectStats(Math.Min(_options.MaxPageObjects, 20_000)) { WideTextWidth = pageWidth * WideTextShare };
             Walk(page, IntPtr.Zero, 0, ref stats);
             var chars = 0;
             var text = Native.LoadTextPage(page);
@@ -543,12 +552,15 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             // a scan fitted to a page of another shape (a comic page on US Letter) fills its height or its width and leaves margins
             var fitted = stats.LargestImageArea >= area * 0.5
                 && (stats.LargestImageHeight >= pageHeight * 0.9 || stats.LargestImageWidth >= pageWidth * 0.9);
-            var kind = (imageArea >= area * 0.85 || fitted) && chars <= 40 ? BookContentKind.Comic
+            // the lettering of a digital comic (balloons, captions, a cover title) is text drawn over the picture in short lines;
+            // running text (an afterword, a novel over a background picture) has lines across much of the page
+            var lettering = stats.WideTextLines <= MaxLetteringWideLines;
+            var kind = (imageArea >= area * 0.85 || fitted) && (chars <= 40 || lettering) ? BookContentKind.Comic
                 : chars >= 200 ? BookContentKind.Text
                 : BookContentKind.Unknown;
             // overlapping images (a cover drawn over a background) add up to more than the page
             var pictures = (int)Math.Clamp(Math.Floor(imageArea * 100 / area), 0, 100);
-            return (kind, new ContentSample(index + 1, kind.ToApiName(), pictures, fitted, chars));
+            return (kind, new ContentSample(index + 1, kind.ToApiName(), pictures, fitted, chars, stats.WideTextLines));
         }
         finally
         {
@@ -571,6 +583,10 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         public int TextObjects;
         /// <summary>Text objects not drawn invisibly (render mode 3 is an OCR layer under a scanned page)</summary>
         public int VisibleTextObjects;
+        /// <summary>A visible text object at least this wide (in points) counts as a line of running text; 0: not counted</summary>
+        public double WideTextWidth;
+        /// <summary>Visible text objects at least <see cref="WideTextWidth"/> wide: lines of running text, not balloon lettering</summary>
+        public int WideTextLines;
         public long LargestImagePixels;
         /// <summary>The largest image above <see cref="FullDecodeThreshold"/> that PDFium decodes into memory in full</summary>
         public long LargestFullDecodePixels;
@@ -625,6 +641,11 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 if (Native.GetTextRenderMode(item) != Native.TextRenderInvisible)
                 {
                     stats.VisibleTextObjects++;
+                    float l, b, r, t;
+                    if (stats.WideTextWidth > 0 && Native.GetObjectBounds(item, &l, &b, &r, &t) != 0 && r - l >= stats.WideTextWidth)
+                    {
+                        stats.WideTextLines++;
+                    }
                 }
             }
             else if (type == Native.ObjectForm && depth < 8)

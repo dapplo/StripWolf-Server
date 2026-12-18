@@ -2692,27 +2692,35 @@ const letteredRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'lettere
 
 step('needs-a-look-why', async (state) => {
   const page = state.page;
-  // a digital comic lettered as text over its art (written by libgen): the ignored files list says why it needs a look
+  // a digital comic lettered as text over its art is a comic; its extras with running text over pictures need a look, and the
+  // ignored files list says why (both written by libgen)
   const created = await api(page, 'POST', '/api/stripwolf/v1/admin/libraries', { name: 'Lettered', root: letteredRoot, convertToCbz: false });
   assert.equal(created.status, 200);
   const library = created.json.id;
+  const books = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    return list.length === 2 && list.every((b) => b.media.status === 'READY') && list;
+  }, 'the lettered library scan', 30000);
+  const comic = books.find((b) => b.name === 'Night Shift 01');
+  assert.equal(comic.media.contentKind, 'COMIC', 'the lettered comic is a comic');
   const file = await waitFor(async () => {
     const list = (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${library}`)).json?.content ?? [];
     return list.length === 1 && list[0].samples && list[0];
-  }, 'the lettered PDF on the ignored files list', 30000);
+  }, 'only the extras on the ignored files list', 30000);
+  assert.equal(file.path, 'Night Shift/Night Shift Extras.pdf');
   assert.equal(file.reason, 'NEEDS_A_LOOK');
-  assert.deepEqual(file.samples.map((s) => [s.page, s.kind, s.pictures]),
-    [[1, 'UNKNOWN', 100], [2, 'COMIC', 100], [3, 'TEXT', 100], [4, 'COMIC', 100], [5, 'TEXT', 100], [6, 'COMIC', 100]]);
+  assert.deepEqual(file.samples.map((s) => [s.page, s.kind, s.pictures, s.wideLines]),
+    [[1, 'COMIC', 100, 0], [2, 'COMIC', 100, 0], [3, 'TEXT', 100, 8], [4, 'COMIC', 100, 0], [5, 'TEXT', 100, 12], [6, 'COMIC', 100, 0]]);
 
   await page.goto(`/admin/ignored?library=${library}`);
-  const row = page.getByTestId('ignored-table').locator('tr[data-path="Night Shift/Night Shift 01.pdf"]');
+  const row = page.getByTestId('ignored-table').locator('tr[data-path="Night Shift/Night Shift Extras.pdf"]');
   const samples = row.getByTestId('samples');
-  await samples.getByText('Looked at 6 pages: 3 comic, 2 text, 1 unclear. A comic needs 5 comic pages.').waitFor();
-  await row.getByTestId('lettering-hint').getByText('choose “Keep”').waitFor();
+  await samples.getByText('Looked at 6 pages: 4 comic, 2 text, 0 unclear. A comic needs 5 comic pages.').waitFor();
   await samples.getByText('Pages looked at').click();
-  const first = samples.locator('li').first();
-  assert.match(await first.innerText(), /^Page 1\s*unclear\s*\d+ characters of text on a full-page picture$/);
-  assert.equal(await first.getByRole('link').getAttribute('href'), `book/${file.id}/read?page=1`);
+  const items = samples.locator('li');
+  assert.match(await items.nth(0).innerText(), /^Page 1\s*comic page\s*lettering: \d+ characters in short lines$/);
+  assert.match(await items.nth(2).innerText(), /^Page 3\s*text page\s*8 lines of running text \(\d+ characters\) on a full-page picture$/);
+  assert.equal(await items.nth(2).getByRole('link').getAttribute('href'), `book/${file.id}/read?page=3`);
   await shot(page, 'ignored-needs-a-look-why');
 
   const mobile = await newPage(state.browser, 'needs-a-look-why-phone', { width: 390, height: 844 });
@@ -2728,8 +2736,8 @@ step('needs-a-look-why', async (state) => {
     await mobile.context().close();
   }
 
-  await first.getByRole('link').click();
-  await waitFor(async () => (await readerState(page)).label?.startsWith('1 / 6'), 'the reader on page 1');
+  await items.nth(2).getByRole('link').click();
+  await waitFor(async () => (await readerState(page)).label?.startsWith('3 / 6'), 'the reader on page 3');
   assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${library}`)).status, 204);
 });
 
