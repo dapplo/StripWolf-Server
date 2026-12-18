@@ -134,6 +134,14 @@ public static class SeriesEndpoints
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
 
+        // StripWolf extra: writes the details of every book of the series into its file, in the background (docs/comicinfo.md)
+        admin.MapPost("/{id}/file-details", async (string id, HttpContext context, StripWolf.Server.Application.FileDetails.FileDetailsService fileDetails) =>
+        {
+            var user = context.CurrentUser();
+            _ = await fileDetails.QueueSeriesAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            return Results.Accepted();
+        }).RequireAuthorization(Policies.Admin);
+
         admin.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
         {
             var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();

@@ -14,8 +14,9 @@ public sealed class LibraryWriteException(string message, bool conflict = false)
 /// writable library, under its root. Every method refuses a library without such a folder and any path whose canonical form (all
 /// links resolved) is not strictly inside it, and never follows a symbolic link at the final component. Series folders must be
 /// plain folders directly in the write folder: a linked folder is refused even when it points inside it, so the path the scanner
-/// sees is the path that was written. Book files there are only ever changed as a whole (<see cref="Replace"/>, the panel editor's
-/// "Save panels into the file"). Nothing else in the server creates, changes, moves or deletes files of a library (the scanner and the
+/// sees is the path that was written. Book files there are only ever changed as a whole (<see cref="Replace"/>, through
+/// <see cref="FileDetails.BookFileWriter"/>: the panel editor's "Save panels into the file" and the book details written into the
+/// files). Nothing else in the server creates, changes, moves or deletes files of a library (the scanner and the
 /// readers only read).
 /// </summary>
 public static class LibraryFiles

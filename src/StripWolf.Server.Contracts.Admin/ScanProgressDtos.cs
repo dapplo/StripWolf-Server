@@ -51,6 +51,9 @@ public static class MaintenanceTasks
 
     /// <summary>Reading the ACBF panels of the books</summary>
     public const string Panels = "PANELS";
+
+    /// <summary>Writing the books' details into their files (docs/comicinfo.md, "Writing details into the files")</summary>
+    public const string FileDetails = "FILE_DETAILS";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressDto.Phase"/>), in this order</summary>

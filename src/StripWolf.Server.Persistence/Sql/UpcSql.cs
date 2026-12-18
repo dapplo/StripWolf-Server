@@ -10,4 +10,8 @@ internal static class UpcSql
     /// national product code) group duplicates but no catalogue knows them. Matches <c>IssueCodes.IsUpc</c>.
     /// </summary>
     internal const string IsUpc = "(length(g.gtin) = 19 AND substr(g.gtin, 1, 1) IN ('0', '1'))";
+
+    /// <summary>The book (alias b) has an issue UPC in <c>book_gtin</c> from a source <paramref name="sourceCondition"/> (on the alias g)</summary>
+    internal static string BookHasUpc(string sourceCondition) =>
+        $"EXISTS (SELECT 1 FROM book_gtin g WHERE g.book_id = b.id AND {sourceCondition} AND {IsUpc})";
 }

@@ -996,6 +996,17 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>Queues a new analysis of one book (admins), e.g. after its file was repaired with the same size and date</summary>
     public Task AnalyzeBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/books/{Esc(bookId)}/analyze");
 
+    /// <summary>Whether the book's details can go into its file and which ComicInfo.xml elements it lacks (admins)</summary>
+    public Task<FileDetailsDto> FileDetailsAsync(string bookId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/file-details", AdminJsonContext.Default.FileDetailsDto, ct);
+
+    /// <summary>Writes the book's details into its file (admins); the answer lists the elements written</summary>
+    public Task<FileDetailsDto> WriteFileDetailsAsync(string bookId) =>
+        PostJsonTextAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/file-details", "{}", AdminJsonContext.Default.FileDetailsDto);
+
+    /// <summary>Queues the writing of the details of every book of a series into its file (admins)</summary>
+    public Task WriteSeriesFileDetailsAsync(string seriesId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/series/{Esc(seriesId)}/file-details");
+
     public Task IgnoreBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/books/{Esc(bookId)}/ignore");
 
     /// <summary>The default download of a book: the CBZ the server stored for it, else its own file (admins also reach ignored files)</summary>

@@ -1,5 +1,6 @@
 // The domain and the use cases' own namespaces (the persistence ports are imported where used)
 global using StripWolf.Server.Application.ComicFiles;
+global using StripWolf.Server.Application.FileDetails;
 global using StripWolf.Server.Application.IO;
 global using StripWolf.Server.Application.Imaging;
 global using StripWolf.Server.Application.IsbnLookup;
