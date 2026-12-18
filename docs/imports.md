@@ -141,6 +141,9 @@ comparison existed (with no `quality`) are identified once more by themselves.
 - **Originals**: kept in `.imported` for `ImportKeepOriginalsDays` (10) days after placing, then deleted (checked hourly).
   "Delete originals now" on the Import page (`POST admin/imports/originals/delete`) deletes them at once. Only files inside
   `.imported` are deleted, never through a link. Placed entries whose original is gone are listed 90 days.
+- **Covers**: a file still in the import folder shows its first page (`GET admin/imports/{id}/cover`, comic archives and
+  converted CBZs, not a PDF or ACBF file); a placed file shows the cover of its book (`GET books/{id}/thumbnail`), as the library
+  does, also for a converted PDF or solid archive. A set-aside file shows none.
 - **Check again**: a waiting or failed file is identified again (after ComicInfo was added, a catalogue answered, a series was
   created).
 - A file removed from the import folder by hand is forgotten; one put back is a new file.

@@ -126,13 +126,13 @@
         @foreach (var item in _items)
         {
             <section class="panel import-item" @key="item.Id" data-testid="import-item" data-state="@item.State" data-path="@item.Path">
-                @if (_noCover.Contains(item.Id) || !HasCover(item))
+                @if (_noCover.Contains(item.Id) || ImportCover.Url(item) is not { } cover)
                 {
                     <div class="import-cover"></div>
                 }
                 else
                 {
-                    <img class="import-cover" src="@ApiClient.ImportCoverUrl(item.Id, item.LastModifiedDate)" alt="" loading="lazy" @onerror="() => _noCover.Add(item.Id)" />
+                    <img class="import-cover" src="@cover" alt="" loading="lazy" data-testid="import-cover" @onerror="() => _noCover.Add(item.Id)" />
                 }
                 <div class="import-body">
                     <h2 class="import-name">@item.Path</h2>
@@ -268,12 +268,8 @@
 </AdminOnly>
 
 @code {
-    /// <summary>Items without a cover (PDF, solid archives, placed files): an empty box instead of a broken image</summary>
+    /// <summary>Items without a cover (PDF, solid archives, a book whose cover is not made yet): an empty box instead of a broken image</summary>
     private readonly HashSet<long> _noCover = [];
-
-    /// <summary>The server makes covers only of files still in the import folder, and not of PDFs or ACBF files (unless converted to CBZ)</summary>
-    private static bool HasCover(ImportItemDto item) =>
-        item.State is not (ImportStates.Placed or ImportStates.Discarded) && (item.Converted || item.Format is not ("PDF" or "ACBF")) && item.Pages > 0;
 
     private const string ActionCheckAgain = "check-again", ActionDiscard = "discard";
 
