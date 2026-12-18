@@ -15,6 +15,12 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// </summary>
 public sealed class DuplicateRepository(Database database) : IDuplicateRepository
 {
+    /// <summary>
+    /// Every ISBN of every book (<c>book_id</c>, <c>isbn</c>): its own (<c>book_metadata.isbn</c>) and its other ISBNs
+    /// (<c>book_isbn</c>, docs/isbn-lookup.md "Several ISBNs"), each once
+    /// </summary>
+    private const string AllIsbns = "(SELECT book_id, isbn FROM book_metadata WHERE isbn <> '' UNION SELECT book_id, isbn FROM book_isbn)";
+
     /// <summary>The members of every group the caller sees: rows (reason, key, book id, library id, file hash)</summary>
     private static string Members(LibraryAccess access, SqlParams p)
     {
@@ -25,10 +31,10 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
             WHERE b.file_hash IN (SELECT file_hash FROM book WHERE file_hash <> '' AND deleted_date IS NULL GROUP BY file_hash HAVING COUNT(*) > 1)
               AND {visible}
             UNION ALL
-            SELECT '{DuplicateReasons.Isbn}', bm.isbn, b.id, b.library_id, CASE WHEN b.file_hash = '' THEN b.id ELSE b.file_hash END
-            FROM book_metadata bm JOIN book b ON b.id = bm.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
-            WHERE bm.isbn IN (SELECT m.isbn FROM book_metadata m JOIN book x ON x.id = m.book_id
-                              WHERE m.isbn <> '' AND x.deleted_date IS NULL GROUP BY m.isbn HAVING COUNT(*) > 1)
+            SELECT '{DuplicateReasons.Isbn}', bi.isbn, b.id, b.library_id, CASE WHEN b.file_hash = '' THEN b.id ELSE b.file_hash END
+            FROM {AllIsbns} bi JOIN book b ON b.id = bi.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
+            WHERE bi.isbn IN (SELECT i.isbn FROM {AllIsbns} i JOIN book x ON x.id = i.book_id
+                              WHERE x.deleted_date IS NULL GROUP BY i.isbn HAVING COUNT(DISTINCT i.book_id) > 1)
               AND {visible}
             UNION ALL
             SELECT DISTINCT '{DuplicateReasons.Gtin}', bg.gtin, b.id, b.library_id, CASE WHEN b.file_hash = '' THEN b.id ELSE b.file_hash END
@@ -196,6 +202,9 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
         }, cancellationToken);
     }
 
+    /// <summary>The last column of an ISBN group's book that has the group's ISBN only as one of its other ISBNs</summary>
+    private const string OtherIsbnMark = "OTHER_ISBN";
+
     /// <summary>The visible books of the given groups, with library, path, format and the caller's read state</summary>
     private static Dictionary<(string, string), List<DuplicateBook>> Books(DbSession session, LibraryAccess access, string userId, List<(string Reason, string Key)> keys)
     {
@@ -225,8 +234,9 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
             SELECT '{DuplicateReasons.File}', b.file_hash, {rel}, {Columns}, NULL {from}
             WHERE b.file_hash IN (SELECT value FROM json_each({hashes})) AND {visible}
             UNION ALL
-            SELECT '{DuplicateReasons.Isbn}', bm.isbn, {rel}, {Columns}, NULL {from}
-            WHERE bm.isbn IN (SELECT value FROM json_each({isbns})) AND {visible}
+            SELECT '{DuplicateReasons.Isbn}', bi.isbn, {rel}, {Columns}, CASE WHEN bi.isbn = bm.isbn THEN NULL ELSE '{OtherIsbnMark}' END {from}
+            JOIN {AllIsbns} bi ON bi.book_id = b.id
+            WHERE bi.isbn IN (SELECT value FROM json_each({isbns})) AND {visible}
             UNION ALL
             SELECT '{DuplicateReasons.Gtin}', bg.gtin, {rel}, {Columns}, bg.source {from}
             JOIN (SELECT gtin, book_id, MAX(source) AS source FROM book_gtin WHERE gtin IN (SELECT value FROM json_each({gtins})) GROUP BY gtin, book_id) bg
@@ -248,7 +258,8 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
                 reader.GetString(3), reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetString(7), reader.GetString(8),
                 reader.GetString(9), reader.GetString(2), reader.Long(10), IgnoredFileRepository.Format(reader.GetString(11), reader.GetString(12)),
                 reader.Int(13), isbn, isbn.Length == 0 ? null : reader.StrOrNull(15) is { Length: > 0 } source ? source : null,
-                reader.IntOrNull(16), reader.Bool(17), reader.Bool(21), reader.Bool(22), reader.StrOrNull(23)));
+                reader.IntOrNull(16), reader.Bool(17), reader.Bool(21), reader.Bool(22),
+                reader.GetString(0) == DuplicateReasons.Gtin ? reader.StrOrNull(23) : null, reader.StrOrNull(23) == OtherIsbnMark));
         }
         return result;
     }
@@ -300,8 +311,8 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
             if (!string.IsNullOrEmpty(isbn))
             {
                 parts.Add($"""
-                    SELECT '{DuplicateReasons.Isbn}' AS reason, b.id AS id FROM book_metadata bm JOIN book b ON b.id = bm.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
-                    WHERE bm.isbn = {p.Add(isbn)} AND {visible}
+                    SELECT DISTINCT '{DuplicateReasons.Isbn}' AS reason, b.id AS id FROM {AllIsbns} bi JOIN book b ON b.id = bi.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
+                    WHERE bi.isbn = {p.Add(isbn)} AND {visible}
                     """);
             }
             if (!string.IsNullOrEmpty(gtin))

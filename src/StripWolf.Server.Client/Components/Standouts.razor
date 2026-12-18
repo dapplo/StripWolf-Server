@@ -1,0 +1,25 @@
+@* Books that stand out on the library statistics page, each linking to its book page *@
+@if (Books.Count == 0)
+{
+    <p class="muted">@Text.DetailNone</p>
+}
+else
+{
+    <ol class="standouts">
+        @foreach (var book in Books)
+        {
+            <li @key="book.BookId" data-testid="standout">
+                <a href="@($"book/{Uri.EscapeDataString(book.BookId)}")" class="standout-name">@book.Name</a>
+                <span class="muted small">@book.SeriesTitle</span>
+                <span class="standout-value">@Value(book)</span>
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<BookFigureDto> Books { get; set; } = [];
+
+    /// <summary>The value the book stands out by, as text</summary>
+    [Parameter, EditorRequired] public Func<BookFigureDto, string> Value { get; set; } = _ => "";
+}

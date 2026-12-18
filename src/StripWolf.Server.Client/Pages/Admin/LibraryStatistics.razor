@@ -1,0 +1,263 @@
+@page "/admin/libraries/{LibraryId}/statistics"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Komga
+
+<PageTitle>@Text.LibraryStatistics · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.LibraryStatistics@(_library is { } named ? ": " + named.Name : "")</h1>
+        <div class="actions">
+            <button type="button" class="btn small" disabled="@_loading" @onclick="ReloadAsync" data-testid="details-reload"><Icon Name="refresh" /> @Text.DetailCountAgain</button>
+            <a class="btn small" href="admin/libraries"><Icon Name="back" /> @Text.AdminLibraries</a>
+        </div>
+    </div>
+    <p class="muted page-intro">@Text.DetailIntro</p>
+
+    @if (_stats is null)
+    {
+        @if (_failed)
+        {
+            <div class="empty" role="alert" data-testid="details-failed">
+                <p>@Text.DetailFailed</p>
+                <button type="button" class="btn" @onclick="ReloadAsync">@Text.Retry</button>
+            </div>
+        }
+        else
+        {
+            <div class="empty muted" data-testid="details-loading">@Text.DetailCounting</div>
+        }
+    }
+    else if (_stats.FileSizes.Count == 0)
+    {
+        <div class="empty" data-testid="details-empty">@Text.DetailEmpty</div>
+    }
+    else
+    {
+        var stats = _stats;
+        <dl class="library-stats" data-testid="details-totals">
+            <div><dt>@Text.StatBooks</dt><dd data-testid="details-books">@LibraryCardView.Count(stats.FileSizes.Count)</dd></div>
+            <div><dt>@Text.StatSeries</dt><dd>@LibraryCardView.Count(stats.SeriesCount)</dd></div>
+            <div><dt>@Text.StatPages</dt><dd>@LibraryCardView.Count(stats.PageCounts.Sum)</dd></div>
+            <div><dt>@Text.StatOnDisk</dt><dd>@Text.Bytes(stats.FileSizes.Sum)</dd></div>
+            <div><dt>@Text.DetailAverageFile</dt><dd>@Text.Bytes((long)Math.Round(stats.FileSizes.Average))</dd></div>
+            <div><dt>@Text.DetailAveragePages</dt><dd>@LibraryDetailsView.Decimal(stats.PageCounts.Average)</dd></div>
+        </dl>
+        <p class="muted small" data-testid="details-time">@LibraryDetailsView.CountedIn(stats.Seconds)</p>
+
+        <section class="panel" data-testid="details-formats">
+            <h2>@Text.DetailFormats</h2>
+            <p class="muted small">@Text.DetailFormatsHint</p>
+            <div class="table-wrap">
+                <table class="table details-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">@Text.DetailColumnFormat</th>
+                            <th scope="col" class="num">@Text.DetailColumnBooks</th>
+                            <th scope="col" class="num">@Text.DetailColumnTotal</th>
+                            <th scope="col" class="num">@Text.DetailColumnSmallest</th>
+                            <th scope="col" class="num">@Text.DetailColumnAverage</th>
+                            <th scope="col" class="num">@Text.DetailColumnLargest</th>
+                            <th scope="col" class="num">@Text.DetailColumnPages</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var format in stats.Extensions)
+                        {
+                            <tr @key="format.Extension" data-testid="details-format-row" data-format="@format.Extension">
+                                <th scope="row">
+                                    <span class="mono">@LibraryDetailsView.Extension(format.Extension)</span>
+                                    @if (LibraryDetailsView.Really(format) is { } really)
+                                    {
+                                        <br /><span class="muted small" data-testid="details-really">@really</span>
+                                    }
+                                </th>
+                                <td class="num">@LibraryCardView.Count(format.FileSizes.Count) <span class="muted small">@LibraryDetailsView.Share(format.FileSizes.Count, stats.FileSizes.Count)</span></td>
+                                <td class="num">@Text.Bytes(format.FileSizes.Sum)</td>
+                                <td class="num">@Text.Bytes(format.FileSizes.Min)</td>
+                                <td class="num">@Text.Bytes((long)Math.Round(format.FileSizes.Average))</td>
+                                <td class="num">@Text.Bytes(format.FileSizes.Max)</td>
+                                <td class="num">
+                                    @if (format.PageCounts.Count > 0)
+                                    {
+                                        @LibraryDetailsView.Decimal(format.PageCounts.Average) <span class="muted small">(@LibraryCardView.Count(format.PageCounts.Min)–@LibraryCardView.Count(format.PageCounts.Max))</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">–</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="details-grid">
+            <section class="panel" data-testid="details-sizes">
+                <h2>@Text.DetailFileSizes</h2>
+                <p class="small">@LibraryDetailsView.SizeSummary(stats.FileSizes)</p>
+                <Bars Rows="stats.FileSizeRanges.Select(r => (LibraryDetailsView.SizeRange(r), r.Count)).ToList()" />
+            </section>
+
+            <section class="panel" data-testid="details-pages">
+                <h2>@Text.DetailPageCounts</h2>
+                @if (stats.PageCounts.Count > 0)
+                {
+                    <p class="small">@LibraryDetailsView.CountSummary(stats.PageCounts)</p>
+                    <Bars Rows="stats.PageCountRanges.Select(r => (LibraryDetailsView.CountRange(r), r.Count)).ToList()" />
+                }
+                else
+                {
+                    <p class="muted">@Text.DetailNotAnalyzed</p>
+                }
+                <p class="muted small">@Text.DetailPageCountsHint</p>
+            </section>
+        </div>
+
+        <section class="panel" data-testid="details-images">
+            <h2>@Text.DetailPageImages</h2>
+            <p class="muted small">@Text.DetailPageImagesHint</p>
+            @if (stats.PageImages.Count == 0)
+            {
+                <p class="muted">@Text.DetailNotAnalyzed</p>
+            }
+            else
+            {
+                var pages = stats.PageImages.Sum(image => image.Pages);
+                <div class="table-wrap">
+                    <table class="table details-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@Text.DetailColumnImageType</th>
+                                <th scope="col" class="num">@Text.StatPages</th>
+                                <th scope="col" class="num">@Text.DetailColumnSmallest</th>
+                                <th scope="col" class="num">@Text.DetailColumnAverage</th>
+                                <th scope="col" class="num">@Text.DetailColumnLargest</th>
+                                <th scope="col" class="num">@Text.DetailColumnAverageDimensions</th>
+                                <th scope="col" class="num">@Text.DetailColumnLargestDimensions</th>
+                                <th scope="col" class="num" title="@Text.DetailLandscapeHint">@Text.DetailColumnLandscape</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var image in stats.PageImages)
+                            {
+                                <tr @key="image.MediaType" data-testid="details-image-row">
+                                    <th scope="row">@LibraryDetailsView.ImageType(image.MediaType)</th>
+                                    <td class="num">@LibraryCardView.Count(image.Pages) <span class="muted small">@LibraryDetailsView.Share(image.Pages, pages)</span></td>
+                                    @if (image.FileSizes.Count > 0)
+                                    {
+                                        <td class="num">@Text.Bytes(image.FileSizes.Min)</td>
+                                        <td class="num">@Text.Bytes((long)Math.Round(image.FileSizes.Average))</td>
+                                        <td class="num">@Text.Bytes(image.FileSizes.Max)</td>
+                                    }
+                                    else
+                                    {
+                                        <td class="num muted">–</td>
+                                        <td class="num muted">–</td>
+                                        <td class="num muted">–</td>
+                                    }
+                                    @if (image.Widths.Count > 0)
+                                    {
+                                        <td class="num">@LibraryDetailsView.Dimensions(image.Widths.Average, image.Heights.Average)</td>
+                                        <td class="num">@LibraryDetailsView.Dimensions(image.Widths.Max, image.Heights.Max)</td>
+                                        <td class="num">@LibraryCardView.Count(image.Landscape) <span class="muted small">@LibraryDetailsView.Share(image.Landscape, image.Widths.Count)</span></td>
+                                    }
+                                    else
+                                    {
+                                        <td class="num muted">–</td>
+                                        <td class="num muted">–</td>
+                                        <td class="num muted">–</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <section class="panel" data-testid="details-contents">
+            <h2>@Text.DetailContents</h2>
+            <dl class="library-facts">
+                <div class="fact">
+                    <dt>@Text.DetailDetected</dt>
+                    <dd>
+                        <ul class="chips">
+                            @foreach (var content in stats.Contents)
+                            {
+                                <li class="chip" @key="content.Name">@content.Name: @LibraryCardView.Count(content.Count)</li>
+                            }
+                        </ul>
+                    </dd>
+                </div>
+                <div class="fact">
+                    <dt>@Text.DetailAnalysis</dt>
+                    <dd>
+                        <ul class="chips">
+                            @foreach (var status in stats.Statuses)
+                            {
+                                <li class="chip @(status.Name is "ERROR" or "UNSUPPORTED" ? "error-text" : null)" @key="status.Name">@Text.MediaStatus(status.Name): @LibraryCardView.Count(status.Count)</li>
+                            }
+                        </ul>
+                    </dd>
+                </div>
+                <div class="fact"><dt>@Text.DetailBooksPerSeries</dt><dd>@LibraryDetailsView.CountSummary(stats.BooksPerSeries)</dd></div>
+                <div class="fact">
+                    <dt>@Text.DetailMore</dt>
+                    <dd data-testid="details-facts">@string.Join(" · ", LibraryDetailsView.Facts(stats))</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="panel" data-testid="details-standouts">
+            <h2>@Text.DetailStandouts</h2>
+            <div class="details-grid three">
+                <div>
+                    <h3>@Text.DetailLargestFiles</h3>
+                    <Standouts Books="stats.LargestFiles" Value="book => Text.Bytes(book.Value)" />
+                </div>
+                <div>
+                    <h3>@Text.DetailMostPages</h3>
+                    <Standouts Books="stats.MostPages" Value="book => LibraryDetailsView.Pages(book.Value)" />
+                </div>
+                <div>
+                    <h3>@Text.DetailFewestPages</h3>
+                    <Standouts Books="stats.FewestPages" Value="book => LibraryDetailsView.Pages(book.Value)" />
+                </div>
+            </div>
+        </section>
+    }
+</AdminOnly>
+
+@code {
+    [Parameter] public string LibraryId { get; set; } = "";
+
+    private LibraryDto? _library;
+    private LibraryDetailStatsDto? _stats;
+    private bool _loading;
+    private bool _failed;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        _stats = null;
+        var token = RestartToken();
+        await TryAsync(async () => _library = (await Api.LibrariesAsync(token)).FirstOrDefault(library => library.Id == LibraryId));
+        await LoadAsync(token);
+    }
+
+    private Task ReloadAsync() => LoadAsync(Token);
+
+    private async Task LoadAsync(CancellationToken token)
+    {
+        _loading = true;
+        _failed = false;
+        _failed = !await TryAsync(async () => _stats = await Api.LibraryDetailsAsync(LibraryId, token));
+        _loading = false;
+    }
+}

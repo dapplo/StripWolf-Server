@@ -920,6 +920,11 @@
   <data name="DuplicateWhy_7" xml:space="preserve"><value>Waarom: de boeken hebben hetzelfde ISBN {0}, maar de bestanden verschillen: dezelfde editie in een andere scan, grootte of formaat. Vergelijk pagina's en kwaliteit voordat je kiest.</value></data>
   <data name="DuplicateWhy_8" xml:space="preserve"><value> Minstens één ISBN is gelezen van een gedrukte streepjescode; als hier twee verschillende albums terechtkwamen, corrigeer dan het ISBN op de boekpagina.</value></data>
   <data name="DuplicateWhy_9" xml:space="preserve"><value> Minstens één ISBN is met tekstherkenning van een colofonpagina gelezen; controleer het op de boekpagina als de albums verschillen.</value></data>
+  <data name="DuplicateWhy_12" xml:space="preserve"><value> Sommige exemplaren hebben dit ISBN alleen naast hun eigen ISBN (bijvoorbeeld een digitaal album dat zijn gedrukte uitgave noemt): controleer of het echt hetzelfde album is voordat je opruimt.</value></data>
+  <data name="DuplicateOtherIsbn_1" xml:space="preserve"><value>gevonden via een ander ISBN dat erin gedrukt staat; het eigen ISBN is {0}</value></data>
+  <data name="DuplicateOtherIsbnHint" xml:space="preserve"><value>Dit boek heeft het ISBN van de groep alleen als een van zijn andere ISBN’s, gelezen naast het eigen ISBN op de colofonpagina. Het kan een andere uitgave van het album zijn, of een ander album.</value></data>
+  <data name="OtherIsbns" xml:space="preserve"><value>Andere ISBN’s</value></data>
+  <data name="OtherIsbnsHint" xml:space="preserve"><value>Ook in dit boek gedrukt, naast zijn ISBN (bijvoorbeeld die van de gedrukte en de pdf-uitgave). Het opzoeken in catalogi probeert ze ook en houdt het ISBN dat het best bekend is; ook dubbele exemplaren worden ermee gevonden.</value></data>
   <data name="DuplicatesDecided" xml:space="preserve"><value>Beslist</value></data>
   <data name="DuplicatesUndecided" xml:space="preserve"><value>Niet beslist</value></data>
   <data name="DuplicateKeep" xml:space="preserve"><value>Houden</value></data>
@@ -1978,6 +1983,7 @@
   <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Streepjescodes lezen</value></data>
   <data name="TaskType_HashPages" xml:space="preserve"><value>Herhaalde pagina's zoeken</value></data>
   <data name="TaskType_ReadPanels" xml:space="preserve"><value>ACBF-panelen lezen</value></data>
+  <data name="TaskType_WriteDetails" xml:space="preserve"><value>Gegevens in bestanden schrijven</value></data>
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>Tekstherkenning voor ISBN en UPC</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogus raadplegen</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Databaseonderhoud</value></data>
@@ -2010,6 +2016,59 @@
   <data name="BackgroundWorkConverting" xml:space="preserve"><value>1 wordt omgezet</value></data>
   <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} wachten</value></data>
   <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>1 wordt omgezet, {0} wachten</value></data>
+  <data name="DetailCountAgain" xml:space="preserve"><value>Opnieuw tellen</value></data>
+  <data name="DetailIntro" xml:space="preserve"><value>Alles wat de server weet over de bestanden van deze bibliotheek: formaten, bestandsgroottes, pagina's en paginabeelden. Er wordt geteld uit de database (er wordt geen bestand gelezen), maar over elk boek en elke pagina, dus bij een grote bibliotheek kan het even duren. Genegeerde bestanden tellen mee, boeken in de prullenbak niet.</value></data>
+  <data name="DetailFailed" xml:space="preserve"><value>De statistieken konden niet worden geladen.</value></data>
+  <data name="DetailCounting" xml:space="preserve"><value>Elk boek en elke pagina wordt geteld…</value></data>
+  <data name="DetailEmpty" xml:space="preserve"><value>Deze bibliotheek heeft nog geen boeken.</value></data>
+  <data name="DetailAverageFile" xml:space="preserve"><value>Gemiddeld bestand</value></data>
+  <data name="DetailAveragePages" xml:space="preserve"><value>Gemiddeld pagina's</value></data>
+  <data name="DetailFormats" xml:space="preserve"><value>Bestandsformaten</value></data>
+  <data name="DetailFormatsHint" xml:space="preserve"><value>Per bestandsextensie. De analyse herkent wat een bestand echt is: een .cbr-bestand kan een ZIP-archief (CBZ) zijn. Pagina's: het gemiddelde van de geanalyseerde boeken, tussen haakjes de minste en de meeste.</value></data>
+  <data name="DetailColumnFormat" xml:space="preserve"><value>Formaat</value></data>
+  <data name="DetailColumnBooks" xml:space="preserve"><value>Boeken</value></data>
+  <data name="DetailColumnTotal" xml:space="preserve"><value>Totaal</value></data>
+  <data name="DetailColumnSmallest" xml:space="preserve"><value>Kleinste</value></data>
+  <data name="DetailColumnAverage" xml:space="preserve"><value>Gemiddeld</value></data>
+  <data name="DetailColumnLargest" xml:space="preserve"><value>Grootste</value></data>
+  <data name="DetailColumnPages" xml:space="preserve"><value>Pagina's</value></data>
+  <data name="DetailFileSizes" xml:space="preserve"><value>Bestandsgroottes</value></data>
+  <data name="DetailPageCounts" xml:space="preserve"><value>Pagina's per boek</value></data>
+  <data name="DetailNotAnalyzed" xml:space="preserve"><value>Er is nog geen boek geanalyseerd.</value></data>
+  <data name="DetailPageCountsHint" xml:space="preserve"><value>Alleen geanalyseerde boeken tellen.</value></data>
+  <data name="DetailPageImages" xml:space="preserve"><value>Paginabeelden</value></data>
+  <data name="DetailPageImagesHint" xml:space="preserve"><value>Elke pagina van de geanalyseerde boeken per beeldtype. Afmetingen in pixels zijn alleen bekend in bibliotheken met „Paginaformaten analyseren” aan.</value></data>
+  <data name="DetailColumnImageType" xml:space="preserve"><value>Beeldtype</value></data>
+  <data name="DetailColumnAverageDimensions" xml:space="preserve"><value>Gemiddeld pixels</value></data>
+  <data name="DetailColumnLargestDimensions" xml:space="preserve"><value>Breedste × hoogste</value></data>
+  <data name="DetailColumnLandscape" xml:space="preserve"><value>Liggend</value></data>
+  <data name="DetailLandscapeHint" xml:space="preserve"><value>Pagina's die breder dan hoog zijn, vaak dubbele pagina's</value></data>
+  <data name="DetailContents" xml:space="preserve"><value>Wat de bestanden zijn</value></data>
+  <data name="DetailDetected" xml:space="preserve"><value>Herkend formaat</value></data>
+  <data name="DetailAnalysis" xml:space="preserve"><value>Analyse</value></data>
+  <data name="DetailBooksPerSeries" xml:space="preserve"><value>Boeken per serie</value></data>
+  <data name="DetailMore" xml:space="preserve"><value>Verder</value></data>
+  <data name="DetailStandouts" xml:space="preserve"><value>Opvallende boeken</value></data>
+  <data name="DetailLargestFiles" xml:space="preserve"><value>Grootste bestanden</value></data>
+  <data name="DetailMostPages" xml:space="preserve"><value>Meeste pagina's</value></data>
+  <data name="DetailFewestPages" xml:space="preserve"><value>Minste pagina's</value></data>
+  <data name="DetailNone" xml:space="preserve"><value>Geen</value></data>
+  <data name="DetailNoExtension" xml:space="preserve"><value>(geen extensie)</value></data>
+  <data name="DetailReallyIs_2" xml:space="preserve"><value>{0} eigenlijk {1}</value></data>
+  <data name="DetailSummary_4" xml:space="preserve"><value>Kleinste {0} · mediaan {1} · gemiddeld {2} · grootste {3}</value></data>
+  <data name="DetailRangeUnder_1" xml:space="preserve"><value>onder {0}</value></data>
+  <data name="DetailRangeBetween_2" xml:space="preserve"><value>{0} tot {1}</value></data>
+  <data name="DetailRangeFrom_1" xml:space="preserve"><value>{0} en meer</value></data>
+  <data name="DetailUnknownType" xml:space="preserve"><value>Onbekend</value></data>
+  <data name="DetailDimensions_2" xml:space="preserve"><value>{0} × {1}</value></data>
+  <data name="DetailCountedIn_1" xml:space="preserve"><value>Geteld in {0} s</value></data>
+  <data name="DetailPagesValue_1" xml:space="preserve"><value>1 pagina</value></data>
+  <data name="DetailPagesValue_2" xml:space="preserve"><value>{0} pagina's</value></data>
+  <data name="DetailComicInfo_2" xml:space="preserve"><value>{0} met ComicInfo.xml ({1})</value></data>
+  <data name="DetailSolid_1" xml:space="preserve"><value>{0} solide archieven</value></data>
+  <data name="DetailConverted_2" xml:space="preserve"><value>{0} omgezet naar CBZ ({1})</value></data>
+  <data name="DetailIgnored_1" xml:space="preserve"><value>{0} genegeerde bestanden</value></data>
+  <data name="DetailTrash_1" xml:space="preserve"><value>{0} in de prullenbak, niet geteld</value></data>
   <data name="LibraryEditorIntro" xml:space="preserve"><value>Een bibliotheek heeft alleen een naam en een map nodig. De andere opties hebben standaardwaarden die bij de meeste collecties passen; open hieronder een onderdeel om ze te wijzigen.</value></data>
   <data name="ScanFormatsHint" xml:space="preserve"><value>Welke soorten bestanden boeken worden. Andere bestanden in de map worden genegeerd.</value></data>
   <data name="ScanIntervalHint" xml:space="preserve"><value>Hoe vaak de hele map wordt doorzocht op nieuwe, gewijzigde en verwijderde boeken. Met "Op wijzigingen letten" aan is een dagelijkse scan een goed vangnet.</value></data>
@@ -2104,4 +2163,5 @@
   <data name="RemoteImportState_DOWNLOADING" xml:space="preserve"><value>Wordt gedownload</value></data>
   <data name="RemoteImportState_DOWNLOADED" xml:space="preserve"><value>Gedownload</value></data>
   <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Mislukt</value></data>
+  <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formaten, bestandsgroottes, pagina's en paginabeelden van deze bibliotheek in detail</value></data>
 </root>

@@ -61,6 +61,10 @@ public sealed record DuplicateChoice(string Reason, string Key, string KeptBookI
 /// In a <c>GTIN</c> group: where this book's barcode number came from, <c>COMICINFO</c> (the ComicInfo.xml GTIN) or <c>BARCODE</c>
 /// (read from the back cover); null in other groups
 /// </param>
+/// <param name="OtherIsbn">
+/// In an <c>ISBN</c> group: the group's ISBN is only one of this book's other ISBNs (read beside its own on the imprint page, such as
+/// a digital album's print edition), its own ISBN (<paramref name="Isbn"/>) is another one: perhaps not the same album
+/// </param>
 public sealed record DuplicateBook(
     string Id,
     string SeriesId,
@@ -79,7 +83,8 @@ public sealed record DuplicateBook(
     bool Completed,
     bool Writable = false,
     bool Converted = false,
-    string? GtinSource = null);
+    string? GtinSource = null,
+    bool OtherIsbn = false);
 
 /// <summary><c>POST /api/stripwolf/v1/uploads/check</c>: a book the upload would duplicate, and why (one of <see cref="DuplicateReasons"/>)</summary>
 public sealed record DuplicateMatch(string Reason, string BookId);

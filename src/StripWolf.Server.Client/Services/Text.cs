@@ -1344,7 +1344,8 @@ public static class Text
     public static string RepeatedPagesMoreBooks(long more) => more == 1 ? L("RepeatedPagesMoreBooks_1") : F("RepeatedPagesMoreBooks_2", N(more));
     public static string DuplicatesIntro => L("DuplicatesIntro");
     public static string DuplicatesWhatHappens => L("DuplicatesWhatHappens");
-    public static string DuplicateWhy(string reason, string key, IEnumerable<string?> isbnSources, IEnumerable<string?>? gtinSources = null)
+    public static string DuplicateWhy(string reason, string key, IEnumerable<string?> isbnSources, IEnumerable<string?>? gtinSources = null,
+        bool otherIsbn = false)
     {
         if (reason == "GTIN")
         {
@@ -1363,8 +1364,13 @@ public static class Text
         var ocr = isbnSources.Contains("OCR");
         return F("DuplicateWhy_7", key)
             + (barcode ? L("DuplicateWhy_8") : "")
-            + (ocr ? L("DuplicateWhy_9") : "");
+            + (ocr ? L("DuplicateWhy_9") : "")
+            + (otherIsbn ? L("DuplicateWhy_12") : "");
     }
+    public static string DuplicateOtherIsbn(string ownIsbn) => F("DuplicateOtherIsbn_1", ownIsbn);
+    public static string DuplicateOtherIsbnHint => L("DuplicateOtherIsbnHint");
+    public static string OtherIsbns => L("OtherIsbns");
+    public static string OtherIsbnsHint => L("OtherIsbnsHint");
     public static string DuplicatesDecided => L("DuplicatesDecided");
     public static string DuplicatesUndecided => L("DuplicatesUndecided");
     public static string DuplicateKeep => L("DuplicateKeep");
@@ -1475,6 +1481,7 @@ public static class Text
         "ReadPanels" => L("TaskType_ReadPanels"),
         "ReadIsbnText" => L("TaskType_ReadIsbnText"),
         "LookupIsbn" => L("TaskType_LookupIsbn"),
+        "WriteDetails" => L("TaskType_WriteDetails"),
         "Maintenance" => L("TaskType_Maintenance"),
         _ => L("TaskType_Other"),
     };
@@ -2392,6 +2399,45 @@ public static class Text
     public static string NoShelvesYet => L("NoShelvesYet");
     // scan speed (admin/libraries/{id}/scan-speed)
     public static string ScanSpeed => L("ScanSpeed");
+    // a library's statistics page
+    public static string LibraryStatisticsHint => L("LibraryStatisticsHint");
+    public static string DetailCountAgain => L("DetailCountAgain");
+    public static string DetailIntro => L("DetailIntro");
+    public static string DetailFailed => L("DetailFailed");
+    public static string DetailCounting => L("DetailCounting");
+    public static string DetailEmpty => L("DetailEmpty");
+    public static string DetailAverageFile => L("DetailAverageFile");
+    public static string DetailAveragePages => L("DetailAveragePages");
+    public static string DetailFormats => L("DetailFormats");
+    public static string DetailFormatsHint => L("DetailFormatsHint");
+    public static string DetailColumnFormat => L("DetailColumnFormat");
+    public static string DetailColumnBooks => L("DetailColumnBooks");
+    public static string DetailColumnTotal => L("DetailColumnTotal");
+    public static string DetailColumnSmallest => L("DetailColumnSmallest");
+    public static string DetailColumnAverage => L("DetailColumnAverage");
+    public static string DetailColumnLargest => L("DetailColumnLargest");
+    public static string DetailColumnPages => L("DetailColumnPages");
+    public static string DetailFileSizes => L("DetailFileSizes");
+    public static string DetailPageCounts => L("DetailPageCounts");
+    public static string DetailNotAnalyzed => L("DetailNotAnalyzed");
+    public static string DetailPageCountsHint => L("DetailPageCountsHint");
+    public static string DetailPageImages => L("DetailPageImages");
+    public static string DetailPageImagesHint => L("DetailPageImagesHint");
+    public static string DetailColumnImageType => L("DetailColumnImageType");
+    public static string DetailColumnAverageDimensions => L("DetailColumnAverageDimensions");
+    public static string DetailColumnLargestDimensions => L("DetailColumnLargestDimensions");
+    public static string DetailColumnLandscape => L("DetailColumnLandscape");
+    public static string DetailLandscapeHint => L("DetailLandscapeHint");
+    public static string DetailContents => L("DetailContents");
+    public static string DetailDetected => L("DetailDetected");
+    public static string DetailAnalysis => L("DetailAnalysis");
+    public static string DetailBooksPerSeries => L("DetailBooksPerSeries");
+    public static string DetailMore => L("DetailMore");
+    public static string DetailStandouts => L("DetailStandouts");
+    public static string DetailLargestFiles => L("DetailLargestFiles");
+    public static string DetailMostPages => L("DetailMostPages");
+    public static string DetailFewestPages => L("DetailFewestPages");
+    public static string DetailNone => L("DetailNone");
     public static string ScanSpeedIntro => L("ScanSpeedIntro");
     public static string ScanSettingsNow => L("ScanSettingsNow");
     public static string ScanSettingsLine(int workers, int diskReads, int readKilobytes) =>

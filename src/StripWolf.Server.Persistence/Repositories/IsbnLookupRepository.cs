@@ -95,6 +95,65 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
         }, cancellationToken);
     }
 
+    public Task<IsbnChoice?> GetIsbnChoiceAsync(string bookId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync<IsbnChoice?>(session =>
+        {
+            var command = session.Command($"""
+                SELECT bm.isbn, bm.number, bi.isbn FROM book b JOIN book_metadata bm ON bm.book_id = b.id
+                JOIN book_isbn bi ON bi.book_id = b.id AND bi.source = '{IsbnSources.Ocr}'
+                WHERE b.id = $b AND b.deleted_date IS NULL AND bm.isbn <> '' AND bm.isbn_source = '{IsbnSources.Ocr}' AND bm.isbn_lock = 0
+                ORDER BY bi.position
+                """);
+            command.P("$b", bookId);
+            string? primary = null, number = null;
+            var others = new List<string>();
+            var withPrimary = false;
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    primary = reader.GetString(0);
+                    number = reader.GetString(1);
+                    if (reader.GetString(2) == primary)
+                    {
+                        withPrimary = true;
+                    }
+                    else
+                    {
+                        others.Add(reader.GetString(2));
+                    }
+                }
+            }
+            // the primary ISBN must be one the OCR read with the others (a later edit of the ISBN is the person's)
+            return primary is null || others.Count == 0 || !withPrimary ? null : new IsbnChoice([primary, .. others], number!);
+        }, cancellationToken);
+    }
+
+    public Task<bool> SwitchIsbnAsync(string bookId, string from, string to, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var now = session.Now();
+            var update = session.Command($"""
+                UPDATE book_metadata SET isbn = $to, last_modified_date = $now
+                WHERE book_id = $b AND isbn = $from AND isbn_source = '{IsbnSources.Ocr}' AND isbn_lock = 0
+                  AND EXISTS (SELECT 1 FROM book_isbn WHERE book_id = $b AND source = '{IsbnSources.Ocr}' AND isbn = $to)
+                """);
+            update.P("$to", to).P("$now", now).P("$b", bookId).P("$from", from);
+            if (update.ExecuteNonQuery() == 0)
+            {
+                return false;
+            }
+            var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
+            touch.P("$now", now).P("$b", bookId);
+            touch.ExecuteNonQuery();
+            Writes.Log(session, ChangeKind.Book, bookId);
+            Writes.IndexBook(session, bookId);
+            return true;
+        }, cancellationToken);
+    }
+
     /// <summary>The ISBNs of the other books of a series (not deleted), at most 500</summary>
     public Task<List<string>> SeriesIsbnsAsync(string seriesId, string exceptBookId, CancellationToken cancellationToken = default)
     {

@@ -176,6 +176,12 @@ else
                 {
                     <dt>@Text.Isbn</dt><dd data-testid="book-isbn"><a href="@($"search?q={Esc(m.Isbn)}")">@m.Isbn</a>@if (Text.IsbnFrom(m.IsbnSource) is { Length: > 0 } from) { <span class="muted small" data-testid="book-isbn-source"> (@from)</span> }</dd>
                 }
+                @if (m.OtherIsbns.Count > 0)
+                {
+                    @* the other ISBNs printed beside it, such as a digital album's print edition (docs/isbn-lookup.md, "Several ISBNs") *@
+                    <dt title="@Text.OtherIsbnsHint">@Text.OtherIsbns</dt>
+                    <dd data-testid="book-other-isbns">@for (var i = 0; i < m.OtherIsbns.Count; i++) { var other = m.OtherIsbns[i]; @(i > 0 ? ", " : "")<a href="@($"search?q={Esc(other)}")">@other</a> }</dd>
+                }
                 @if (_barcode is { } barcode && barcode.Code.Replace(" ", "") != m.Isbn)
                 {
                     @* the code the barcode search read when it is no ISBN, or has an add-on: says why a comic has a UPC (or none) *@

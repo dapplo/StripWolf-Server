@@ -74,6 +74,38 @@ internal static class Writes
         }
     }
 
+    /// <summary>
+    /// Replaces the ISBNs <paramref name="source"/> found for a book (<c>book_isbn</c>, in order of preference; docs/isbn-lookup.md,
+    /// "Several ISBNs"); true when they changed
+    /// </summary>
+    public static bool SetIsbns(DbSession session, string bookId, string source, IReadOnlyList<string> isbns)
+    {
+        var current = new List<string>();
+        var read = session.Command("SELECT isbn FROM book_isbn WHERE book_id = $b AND source = $s ORDER BY position");
+        read.P("$b", bookId).P("$s", source);
+        using (var reader = read.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                current.Add(reader.GetString(0));
+            }
+        }
+        if (current.SequenceEqual(isbns, StringComparer.Ordinal))
+        {
+            return false;
+        }
+        var delete = session.Command("DELETE FROM book_isbn WHERE book_id = $b AND source = $s");
+        delete.P("$b", bookId).P("$s", source);
+        delete.ExecuteNonQuery();
+        for (var position = 0; position < isbns.Count; position++)
+        {
+            var insert = session.Command("INSERT OR IGNORE INTO book_isbn (book_id, source, isbn, position) VALUES ($b, $s, $i, $p)");
+            insert.P("$b", bookId).P("$s", source).P("$i", isbns[position]).P("$p", position);
+            insert.ExecuteNonQuery();
+        }
+        return true;
+    }
+
     public static void IndexBook(DbSession session, string bookId)
     {
         var doc = EnsureDoc(session, "book", bookId);
@@ -84,6 +116,7 @@ internal static class Writes
             INSERT INTO search_fts (rowid, title, extra)
             SELECT $r, bm.title || ' ' || b.name,
                    bm.number || ' ' || bm.isbn
+                   || COALESCE((SELECT ' ' || group_concat(isbn, ' ') FROM book_isbn WHERE book_id = $b AND isbn <> bm.isbn), '')
                    || COALESCE((SELECT ' ' || group_concat(tag, ' ') FROM book_tag WHERE book_id = $b), '')
                    || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_author WHERE book_id = $b), '')
                    || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_character WHERE book_id = $b), '')

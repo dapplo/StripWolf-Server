@@ -920,6 +920,11 @@
   <data name="DuplicateWhy_7" xml:space="preserve"><value>Why: the books have the same ISBN {0}, but the files differ: the same edition in another scan, size or format. Compare pages and quality before you choose.</value></data>
   <data name="DuplicateWhy_8" xml:space="preserve"><value> At least one ISBN was read from a printed barcode; if two different albums ended up here, correct the ISBN on the book page.</value></data>
   <data name="DuplicateWhy_9" xml:space="preserve"><value> At least one ISBN was read by text recognition from an imprint page; check it on the book page if the albums differ.</value></data>
+  <data name="DuplicateWhy_12" xml:space="preserve"><value> Some copies print this ISBN only beside their own (for example a digital album naming its print edition): make sure they really are the same album before you clean up.</value></data>
+  <data name="DuplicateOtherIsbn_1" xml:space="preserve"><value>matched by another ISBN printed in it; its own ISBN is {0}</value></data>
+  <data name="DuplicateOtherIsbnHint" xml:space="preserve"><value>This book has the group’s ISBN only as one of its other ISBNs, read beside its own on the imprint page. It may be another edition of the album, or another album.</value></data>
+  <data name="OtherIsbns" xml:space="preserve"><value>Other ISBNs</value></data>
+  <data name="OtherIsbnsHint" xml:space="preserve"><value>Also printed in this book, beside its ISBN (for example the print and the PDF edition’s). The catalogue lookup tries them too and keeps the one it knows best; duplicates are found by them as well.</value></data>
   <data name="DuplicatesDecided" xml:space="preserve"><value>Decided</value></data>
   <data name="DuplicatesUndecided" xml:space="preserve"><value>Not decided</value></data>
   <data name="DuplicateKeep" xml:space="preserve"><value>Keep</value></data>
@@ -1978,6 +1983,7 @@
   <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Reading barcodes</value></data>
   <data name="TaskType_HashPages" xml:space="preserve"><value>Finding repeated pages</value></data>
   <data name="TaskType_ReadPanels" xml:space="preserve"><value>Reading ACBF panels</value></data>
+  <data name="TaskType_WriteDetails" xml:space="preserve"><value>Writing details into files</value></data>
   <data name="TaskType_ReadIsbnText" xml:space="preserve"><value>OCR for ISBNs and UPCs</value></data>
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogue lookup</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Database maintenance</value></data>
@@ -2010,6 +2016,59 @@
   <data name="BackgroundWorkConverting" xml:space="preserve"><value>converting 1</value></data>
   <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} waiting</value></data>
   <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>converting 1, {0} waiting</value></data>
+  <data name="DetailCountAgain" xml:space="preserve"><value>Count again</value></data>
+  <data name="DetailIntro" xml:space="preserve"><value>Everything the server knows about the files of this library: formats, file sizes, pages and page images. It is counted from the database (no file is read), but over every book and page, so a large library can take a moment. Ignored files count too; books in the trash do not.</value></data>
+  <data name="DetailFailed" xml:space="preserve"><value>The statistics could not be loaded.</value></data>
+  <data name="DetailCounting" xml:space="preserve"><value>Counting every book and page…</value></data>
+  <data name="DetailEmpty" xml:space="preserve"><value>This library has no books yet.</value></data>
+  <data name="DetailAverageFile" xml:space="preserve"><value>Average file</value></data>
+  <data name="DetailAveragePages" xml:space="preserve"><value>Average pages</value></data>
+  <data name="DetailFormats" xml:space="preserve"><value>File formats</value></data>
+  <data name="DetailFormatsHint" xml:space="preserve"><value>By file extension. The analysis tells what a file really is: a .cbr file can be a ZIP archive (CBZ). Pages: the average of the analyzed books, with the fewest and most in brackets.</value></data>
+  <data name="DetailColumnFormat" xml:space="preserve"><value>Format</value></data>
+  <data name="DetailColumnBooks" xml:space="preserve"><value>Books</value></data>
+  <data name="DetailColumnTotal" xml:space="preserve"><value>Total</value></data>
+  <data name="DetailColumnSmallest" xml:space="preserve"><value>Smallest</value></data>
+  <data name="DetailColumnAverage" xml:space="preserve"><value>Average</value></data>
+  <data name="DetailColumnLargest" xml:space="preserve"><value>Largest</value></data>
+  <data name="DetailColumnPages" xml:space="preserve"><value>Pages</value></data>
+  <data name="DetailFileSizes" xml:space="preserve"><value>File sizes</value></data>
+  <data name="DetailPageCounts" xml:space="preserve"><value>Pages per book</value></data>
+  <data name="DetailNotAnalyzed" xml:space="preserve"><value>No book has been analyzed yet.</value></data>
+  <data name="DetailPageCountsHint" xml:space="preserve"><value>Only analyzed books count.</value></data>
+  <data name="DetailPageImages" xml:space="preserve"><value>Page images</value></data>
+  <data name="DetailPageImagesHint" xml:space="preserve"><value>Every page of the analyzed books by image type. Pixel sizes are known only for libraries with "Analyze page dimensions" on.</value></data>
+  <data name="DetailColumnImageType" xml:space="preserve"><value>Image type</value></data>
+  <data name="DetailColumnAverageDimensions" xml:space="preserve"><value>Average pixels</value></data>
+  <data name="DetailColumnLargestDimensions" xml:space="preserve"><value>Widest × highest</value></data>
+  <data name="DetailColumnLandscape" xml:space="preserve"><value>Landscape</value></data>
+  <data name="DetailLandscapeHint" xml:space="preserve"><value>Pages wider than high, often double pages</value></data>
+  <data name="DetailContents" xml:space="preserve"><value>What the files are</value></data>
+  <data name="DetailDetected" xml:space="preserve"><value>Detected format</value></data>
+  <data name="DetailAnalysis" xml:space="preserve"><value>Analysis</value></data>
+  <data name="DetailBooksPerSeries" xml:space="preserve"><value>Books per series</value></data>
+  <data name="DetailMore" xml:space="preserve"><value>More</value></data>
+  <data name="DetailStandouts" xml:space="preserve"><value>Books that stand out</value></data>
+  <data name="DetailLargestFiles" xml:space="preserve"><value>Largest files</value></data>
+  <data name="DetailMostPages" xml:space="preserve"><value>Most pages</value></data>
+  <data name="DetailFewestPages" xml:space="preserve"><value>Fewest pages</value></data>
+  <data name="DetailNone" xml:space="preserve"><value>None</value></data>
+  <data name="DetailNoExtension" xml:space="preserve"><value>(no extension)</value></data>
+  <data name="DetailReallyIs_2" xml:space="preserve"><value>{0} really {1}</value></data>
+  <data name="DetailSummary_4" xml:space="preserve"><value>Smallest {0} · median {1} · average {2} · largest {3}</value></data>
+  <data name="DetailRangeUnder_1" xml:space="preserve"><value>under {0}</value></data>
+  <data name="DetailRangeBetween_2" xml:space="preserve"><value>{0} to {1}</value></data>
+  <data name="DetailRangeFrom_1" xml:space="preserve"><value>{0} and more</value></data>
+  <data name="DetailUnknownType" xml:space="preserve"><value>Unknown</value></data>
+  <data name="DetailDimensions_2" xml:space="preserve"><value>{0} × {1}</value></data>
+  <data name="DetailCountedIn_1" xml:space="preserve"><value>Counted in {0} s</value></data>
+  <data name="DetailPagesValue_1" xml:space="preserve"><value>1 page</value></data>
+  <data name="DetailPagesValue_2" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="DetailComicInfo_2" xml:space="preserve"><value>{0} with ComicInfo.xml ({1})</value></data>
+  <data name="DetailSolid_1" xml:space="preserve"><value>{0} solid archives</value></data>
+  <data name="DetailConverted_2" xml:space="preserve"><value>{0} converted to CBZ ({1})</value></data>
+  <data name="DetailIgnored_1" xml:space="preserve"><value>{0} ignored files</value></data>
+  <data name="DetailTrash_1" xml:space="preserve"><value>{0} in the trash, not counted</value></data>
   <data name="LibraryEditorIntro" xml:space="preserve"><value>A name and a folder are all a library needs. The other options have defaults that suit most collections; open a section below to change them.</value></data>
   <data name="ScanFormatsHint" xml:space="preserve"><value>Which kinds of files become books. Other files in the folder are left alone.</value></data>
   <data name="ScanIntervalHint" xml:space="preserve"><value>How often the whole folder is checked for new, changed and removed books. With "Watch for changes" on, a daily scan is a good safety net.</value></data>
@@ -2104,4 +2163,5 @@
   <data name="RemoteImportState_DOWNLOADING" xml:space="preserve"><value>Downloading</value></data>
   <data name="RemoteImportState_DOWNLOADED" xml:space="preserve"><value>Downloaded</value></data>
   <data name="RemoteImportState_FAILED" xml:space="preserve"><value>Failed</value></data>
+  <data name="LibraryStatisticsHint" xml:space="preserve"><value>Formats, file sizes, pages and page images of this library in detail</value></data>
 </root>

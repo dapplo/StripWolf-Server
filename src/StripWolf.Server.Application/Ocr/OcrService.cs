@@ -205,10 +205,6 @@ public sealed class OcrService(
         var textPages = 0;
         var failed = false;
         OcrScan? result = null;
-        // a search by the version that looked for ISBNs only, without one: its text pages are not read again, only the covers for
-        // the barcode numbers
-        var previous = await ocr.GetAsync(bookId, cancellationToken, info.FileSize, info.FileLastModified);
-        var coversOnly = previous is { ReaderVersion: ImprintPages.IsbnOnlyVersion, Result: OcrResults.None or OcrResults.NoTextPage };
         // the barcode numbers are only taken on the pages a barcode is printed on
         var codePages = BarcodePages.Candidates(pageList.Count);
         IssueCodeInText? code = null;
@@ -228,7 +224,7 @@ public sealed class OcrService(
             foreach (var (number, backCover) in order.Plan(pageList.Count))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!backCover && (coversOnly || textPages >= maxTextPages))
+                if (!backCover && textPages >= maxTextPages)
                 {
                     // enough text pages read; the back cover may still come
                     continue;
@@ -246,9 +242,13 @@ public sealed class OcrService(
                     {
                         textPages++;
                     }
-                    if (IsbnText.Find(lines.Select(line => line.Text), backCover) is { } isbn)
+                    if (IsbnText.Ranked(lines.Select(line => line.Text), backCover) is [var isbn, ..] ranked)
                     {
-                        result = new OcrScan(OcrResults.Found, isbn.Isbn, page.Number, isbn.Line, textPages, watch.Elapsed.TotalSeconds);
+                        // the others too (a digital album prints its print edition's): the lookup tries each, the duplicates match them
+                        result = new OcrScan(OcrResults.Found, isbn.Isbn, page.Number, isbn.Line, textPages, watch.Elapsed.TotalSeconds)
+                        {
+                            Isbns = ranked.ConvertAll(found => found.Isbn),
+                        };
                         break;
                     }
                     TakeCode(lines, page.Number);
@@ -289,11 +289,6 @@ public sealed class OcrService(
                 // file leaves the operating system's cache
                 archives.ReleaseAfterBackgroundWork(book.Path);
             }
-        }
-        if (coversOnly && result is null)
-        {
-            // the text pages of the earlier search stand: its result, and the time of both searches
-            result = new OcrScan(previous!.Result, null, null, null, previous.Pages, previous.Seconds + watch.Elapsed.TotalSeconds);
         }
         result ??= new OcrScan(textPages > 0 ? OcrResults.None : failed ? OcrResults.Failed : OcrResults.NoTextPage, null, null, null, textPages,
             watch.Elapsed.TotalSeconds);

@@ -63,7 +63,8 @@ in the Komga API; `authors` here is Komga's v2 list. All paths below are relativ
 What these endpoints add to Komga's:
 
 - **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
-  `metadata.comicInfo` and `metadata.isbnSource` (`docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
+  `metadata.comicInfo`, `metadata.isbnSource` and `metadata.otherIsbns` (the book's ISBNs beside `isbn`, read-only;
+  `docs/isbn-lookup.md`, "Several ISBNs"; `docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
   `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable` and `acceptsUploads` (new books
   can be stored in it: it is writable or has a write folder, so it is a choice for uploads); in the admin API's `AdminLibraryDto`,
   after `writable`, the library settings `writePath`, `convertTextBooks`, `includeTextBooks`,
@@ -330,6 +331,63 @@ are the admin's own). `Cache-Control: no-store`.
   joined by key; one over the series), plus the duplicate candidates (indexed) and, for admins, the pending barcode count;
   about 0.1 s for 50 000 books.
 
+## GET admin/libraries/{id}/details
+
+The detailed statistics of one library for its "Statistics" page (admins only, `Cache-Control: no-store`, 404 for an unknown
+library). Not part of `GET admin/libraries/stats` because it reads every book and page of the library: the library overview never
+asks for it.
+
+```json
+{
+  "libraryId": "0SFXV8STHA79N", "seriesCount": 112,
+  "fileSizes": { "count": 1834, "sum": 48213450752, "min": 412311, "max": 734003200, "average": 26288686.3, "median": 24117248 },
+  "pageCounts": { "count": 1830, "sum": 61210, "min": 1, "max": 612, "average": 33.4, "median": 48 },
+  "booksPerSeries": { "count": 112, "sum": 1834, "min": 1, "max": 120, "average": 16.4, "median": 9 },
+  "extensions": [
+    { "extension": "cbz", "fileSizes": { "count": 1500, "...": "..." }, "pageCounts": { "...": "..." },
+      "contents": [{ "name": "CBZ", "count": 1500 }] },
+    { "extension": "cbr", "fileSizes": { "...": "..." }, "pageCounts": { "...": "..." },
+      "contents": [{ "name": "CBR", "count": 290 }, { "name": "CBZ", "count": 31 }] }
+  ],
+  "contents": [{ "name": "CBZ", "count": 1531 }, { "name": "CBR", "count": 290 }, { "name": "PDF", "count": 13 }],
+  "statuses": [{ "name": "READY", "count": 1830 }, { "name": "UNSUPPORTED", "count": 4 }],
+  "fileSizeRanges": [{ "from": 0, "to": 10485760, "count": 210 }, "..."],
+  "pageCountRanges": [{ "from": 1, "to": 25, "count": 96 }, "..."],
+  "pageImages": [{ "mediaType": "image/jpeg", "pages": 58003,
+    "fileSizes": { "count": 58003, "sum": 45011234567, "min": 1024, "max": 9123456, "average": 776016.1, "median": null },
+    "widths": { "count": 58003, "sum": 115426000, "min": 600, "max": 6400, "average": 1990, "median": null },
+    "heights": { "count": 58003, "sum": 177329000, "min": 800, "max": 4800, "average": 3057.3, "median": null },
+    "landscape": 812 }],
+  "largestFiles": [{ "bookId": "0SFY...", "seriesId": "0SFX...", "name": "Saga 01", "seriesTitle": "Saga", "value": 734003200 }],
+  "mostPages": ["..."], "fewestPages": ["..."],
+  "comicInfoCount": 3, "solidCount": 12, "convertedCount": 25, "convertedSize": 1234567890, "ignoredCount": 2, "trashCount": 1,
+  "seconds": 0.21
+}
+```
+
+- Counts every file of the library the server knows, like `fileSizeOnDisk`: also ignored files, originals hidden by a replacement
+  and series a content restriction would hide. Books in the trash only count in `trashCount`. No file is read.
+- A summary (`fileSizes`, `pageCounts`, ...) has `count`, `sum`, `min`, `max`, `average` (one decimal) and `median` (the mean of
+  the two middle values for an even count); all `0` without values. The page image summaries have no median (`null`).
+- `fileSizes`: bytes of the files as stored by the last scan; its `count` is the number of books. `pageCounts`: the pages of the
+  analyzed books (media status `READY` with pages). `booksPerSeries`: over the series with a counted book.
+- `extensions`: per file extension (lower case, no dot, `""` for none), most books first. `contents` (there and at the top): what
+  the analysis found the files really are (`CBZ`, `CBR`, `CB7`, `CBT`, `PDF`, `EPUB`, `ACBF`; for a file not analyzed yet its
+  extension in upper case): a `.cbr` that is a ZIP archive counts as `CBZ`.
+- `statuses`: books per media status (`READY`, `UNKNOWN`, `OUTDATED`, `ERROR`, `UNSUPPORTED`), most first.
+- `fileSizeRanges` (bytes: under 10 MiB, 10 to 25, 25 to 50, 50 to 100, 100 to 250, 250 to 500, from 500 MiB) and
+  `pageCountRanges` (1 to 24, 25 to 49, 50 to 99, 100 to 199, 200 to 499, from 500): `from` included, `to` excluded (`null`: no
+  end), every range listed, also empty ones.
+- `pageImages`: the pages of the counted books per image type, most pages first. `fileSizes` over the pages whose size is known,
+  `widths` and `heights` over the pages whose dimensions are known (libraries with `analyzeDimensions`); `landscape`: of those, the
+  pages wider than high (often double pages).
+- `largestFiles`, `mostPages`, `fewestPages`: 5 books each (`value`: bytes or pages); `fewestPages` often finds an incomplete file.
+- `comicInfoCount`: books whose file holds a `ComicInfo.xml`. `solidCount`: solid RAR or 7z archives. `convertedCount`,
+  `convertedSize`: books the server keeps a converted CBZ of, and their bytes. `ignoredCount`: files kept out of the catalogue.
+- `seconds`: how long counting took. Cost: one pass over the library's books (with media, series title and ComicInfo by key) and
+  one over their pages (each book's pages by primary key), both started from the library's books even without planner statistics;
+  about 0.6 s for 50 000 books with 500 000 pages.
+
 ## ISBN lookup
 
 ### POST books/{id}/isbn-lookup
@@ -506,7 +564,8 @@ GET /api/stripwolf/v1/admin/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page
 - `books`: ordered by library name, series and number. `path`: relative to the library root. `format`: `CBZ`, `CBR`, `CB7`,
   `CBT`, `PDF`, `EPUB`. `pagesCount` `0` for books not analyzed. `readPage`/`completed`: the caller's own read progress (`null`/`false`
   when unread). `isbnSource` as in `BookMetadataDto` (`null` without an ISBN). `gtinSource` (`GTIN` groups only, else `null`):
-  where the book's number came from, `COMICINFO` or `BARCODE` (`COMICINFO` when both).
+  where the book's number came from, `COMICINFO` or `BARCODE` (`COMICINFO` when both). `otherIsbn` (`ISBN` groups): the book has the group's ISBN only as
+  one of its other ISBNs (`metadata.otherIsbns`), its own `isbn` is another one.
   `writable`: the book's library is writable. `converted`: a CBZ the server made by a conversion (`convertToCbz`); its source is
   superseded and never a member.
 - `keptBookId`: the copy an admin keeps (`PUT admin/duplicates/choice`), `null` while undecided or when that book is no longer one of the
@@ -1818,11 +1877,14 @@ search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when
   other task, so it can stop and be continued later.
 - `ocrTotal`, `ocrDone`, `ocrFound` (after `conversionsEtaSeconds`): the same for the OCR search of imprint pages (library option
   `importOcrIsbn`, `docs/ocr.md`), which runs after the barcode search; a task of its own has `kind` `OCR`.
-- `barcodesUpcs`, `ocrUpcs` (last): of the books searched by the barcode search and by the OCR, those without an ISBN that got an
+- `barcodesUpcs`, `ocrUpcs` (after `throttledByAddress`): of the books searched by the barcode search and by the OCR, those without an ISBN that got an
   issue UPC with its add-on (`docs/ocr.md`, "Finding UPCs"), counted like the ISBNs.
+- `maintenanceEtaSeconds` (last): seconds until the running catch-up task (`maintenance`) is done, at its average speed since it
+  started or last resumed (it gives way to other work and resumes later, counting from there); `null` while none runs and during
+  its first 10 seconds or 3 books.
 - `maintenance`, `maintenanceDone`, `maintenanceTotal` (after `ocrFound`): the catch-up task of the library that runs now,
   `PAGE_CHECKSUMS` (page checksums from the archives' entry lists, for the repeated pages), `PAGE_HASHES` (hashing the repeated
-  pages, counted in books) or `PANELS` (ACBF panels), with the books it has to go through and has done; `null`, 0, `null` when
+  pages, counted in books), `PANELS` (ACBF panels) or `FILE_DETAILS` (writing details into the files), with the books it has to go through and has done; `null`, 0, `null` when
   none runs. They read books analyzed before the server stored this (a scan stores it for new books) and can take hours on a
   large library, so they are shown. A task of its own has `kind` `MAINTENANCE`. They run after the barcode search and before the
   OCR (`docs/architecture.md`, "Barcodes").

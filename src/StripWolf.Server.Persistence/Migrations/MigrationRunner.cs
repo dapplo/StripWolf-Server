@@ -46,6 +46,7 @@ internal static class MigrationRunner
         session.Exec(M0001Initial.PendingTaskSql);
         session.Exec(M0001Initial.DuplicateChoiceSql);
         session.Exec(M0001Initial.BookOcrSql);
+        session.Exec(M0001Initial.BookIsbnSql);
         session.Exec(M0001Initial.RemoteSyncSql);
         session.Exec(M0001Initial.ShelfSql);
         session.Exec(M0001Initial.BookPdfMetadataSql);

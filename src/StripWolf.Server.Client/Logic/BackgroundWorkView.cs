@@ -30,6 +30,22 @@ public static class BackgroundWorkView
         (Text.TaskType(task.Type), task.LibraryId is null ? Text.BackgroundWorkServer : libraryNames.GetValueOrDefault(task.LibraryId, task.LibraryId));
 
     /// <summary>
+    /// How far a running task is, from its library's progress: a catch-up task (finding repeated pages, reading ACBF panels, writing
+    /// details into files) with the books it has left and the time left; null for other tasks and before the task reports
+    /// </summary>
+    public static string? Progress(BackgroundTaskDto task, ScanProgressDto? scan) =>
+        task.Running && scan?.Maintenance is { } maintenance && TaskOf(maintenance) == task.Type ? ScanProgressView.Maintenance(scan) : null;
+
+    /// <summary>The task type that runs a catch-up task (<see cref="MaintenanceTasks"/>)</summary>
+    private static string? TaskOf(string maintenance) => maintenance switch
+    {
+        MaintenanceTasks.PageChecksums or MaintenanceTasks.PageHashes => "HashPages",
+        MaintenanceTasks.Panels => "ReadPanels",
+        MaintenanceTasks.FileDetails => "WriteDetails",
+        _ => null,
+    };
+
+    /// <summary>
     /// A library's conversions to CBZ (their own queue, beside the tasks): "converting 1, 12 waiting"; null when none waits or runs
     /// </summary>
     public static string? Conversions(LibraryCountsDto counts) => (counts.ConversionsRunning > 0, counts.ConversionsWaiting) switch

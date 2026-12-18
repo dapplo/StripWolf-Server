@@ -629,7 +629,7 @@ internal static class M0001Initial
 
         """ + ConversionHistorySql + PendingTaskSql + """
 
-        """ + DuplicateChoiceSql + BookOcrSql + RemoteSyncSql + ShelfSql + BookPdfMetadataSql + ImportSql + """
+        """ + DuplicateChoiceSql + BookOcrSql + BookIsbnSql + RemoteSyncSql + ShelfSql + BookPdfMetadataSql + ImportSql + """
 
         -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
         -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
@@ -1004,6 +1004,25 @@ internal static class M0001Initial
             code TEXT NULL,
             code_page INTEGER NULL
         ) WITHOUT ROWID;
+        """;
+
+    /// <summary>
+    /// Every ISBN found for a book, the primary one (book_metadata.isbn) among them (added in place before the first release, run on
+    /// every open like <see cref="BookOcrSql"/>, so it must stay idempotent)
+    /// </summary>
+    internal const string BookIsbnSql = """
+        -- the ISBNs a source found for a book (docs/isbn-lookup.md, "Several ISBNs"), per source in its order of preference
+        -- (position 0 first): OCR (every ISBN on the page the OCR took its ISBN from, the print and the PDF edition's). The primary
+        -- ISBN stays book_metadata.isbn; the others are the book's other ISBNs: shown on the book, tried by the catalogue lookup,
+        -- and matched by the duplicates
+        CREATE TABLE IF NOT EXISTS book_isbn (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            source TEXT NOT NULL,
+            isbn TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            PRIMARY KEY (book_id, source, isbn)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_book_isbn_isbn ON book_isbn (isbn, book_id);
         """;
 
     /// <summary>
