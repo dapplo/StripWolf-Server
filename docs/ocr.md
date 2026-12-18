@@ -44,13 +44,20 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
    model (PP-OCRv6 tiny, CTC), six lines per run; lines whose characters are on average less likely than 0.5 are dropped.
 5. **Find the ISBN.** `IsbnText` looks for runs of 10 to 13 digits with hyphens, spaces or dots, reading the usual OCR confusions
    inside a run (`O`/`o` as 0, `I`/`l`/`|` as 1, `S` as 5, `B` as 8, `Z` as 2). A run counts when it is a valid ISBN-13 with 978 or
-   979, or a valid ISBN-10 (converted to ISBN-13). Rules against false hits:
-   - A labelled ISBN ("ISBN", "ISBN-13:", "ISBN 10", also when the label is a box of its own left of the number) wins.
+   979, or a valid ISBN-10 (converted to ISBN-13). The number is what counts; the label only helps:
+   - A valid ISBN-13 is taken with or without "ISBN" in front of it: 978/979 and the check digit together are rare enough.
    - An ISBN-10 is taken only after a label: one in eleven of all ten-digit numbers (a phone number) has a fitting check digit.
      On the back cover a bare ISBN-10 with hyphens counts too, as printed under the barcode ("90-6969-345-3"); OCR reads those
      numbers well, while the 13 digits beside the bars come out garbled.
-   - Several different labelled ISBNs (hardcover and softcover, the original edition): the first one. Several different
-     unlabelled ISBN-13s: none.
+   - Labels are "ISBN", "ISBN-13:", "ISBN 10", also as a box of their own left of the number, and with the edition in brackets or
+     in up to three words before a colon ("ISBN (PDF):", "ISBN der Printausgabe:").
+   - Several different ISBNs on a page choose in this order: a printed edition before a digital one (the label or the words in
+     front of the number name "PDF", "E-Book", "eISBN", "EPUB", "digital", "Kindle", "numérique"), a labelled one before a bare
+     one, then the first in reading order (the imprint of the book itself comes before the ones of other editions). A digital
+     album (Splitter's PDFs print "ISBN (PDF): …" above "ISBN der Printausgabe: …") so gets the print ISBN, which the catalogues
+     describe best and paper scans of the same album carry (Robin's choice, 2026-12-18).
+   - Search version 4 (`ImprintPages.Version`) made the number count without a label and added the edition labels: before it,
+     a page with two such ISBNs gave none, so books without an ISBN are read again.
 6. At most `StripWolf:Ocr:MaxTextPages` (3) text pages per book are read; the search stops at the first page with an ISBN.
 
 The ISBN is stored like the barcode's (`metadata.isbn`, ISBN-13) with `isbnSource` `OCR`, only while the book has no ISBN and it
@@ -94,8 +101,6 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
   Metron for it when the library looks up details. The book page shows it as the book's barcode ("read by text recognition") when
   the barcode search read none (`GET admin/books/{id}/barcode`, `source` `OCR`). A changed file is searched again and loses the
   old code.
-- **Books searched before**: a book that version 2 searched without an ISBN gets only its covers read again (back cover, front
-  cover), not its text pages; its result and text pages stay, the time adds up.
 - **Counted**: the scan panel shows the UPCs found by the barcode search and by the OCR next to the ISBNs (`barcodesUpcs`,
   `ocrUpcs` in `ScanProgressDto`), "What the OCR costs" a column of UPCs per result (`upcs`).
 

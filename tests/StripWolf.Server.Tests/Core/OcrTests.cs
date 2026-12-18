@@ -54,7 +54,8 @@ public class OcrTests
         Assert.Equal("9789069693453", IsbnText.Find(lines, backCover: true)?.Isbn);
         // without hyphens it may be any number, also on a back cover
         Assert.Null(IsbnText.Find(["Tel. 9069693453"], backCover: true));
-        Assert.Null(IsbnText.Find(["90-6969-3453", "3-16-148410-X"], backCover: true));
+        // of two, the first, as everywhere
+        Assert.Equal("9789069693453", IsbnText.Find(["90-6969-3453", "3-16-148410-X"], backCover: true)?.Isbn);
     }
 
     [Fact]
@@ -83,11 +84,43 @@ public class OcrTests
         Assert.Equal(Isbn, IsbnText.Find(["Printed in Germany", "ISBN:", "3-16-148410-X"])?.Isbn);
 
     [Fact]
-    public void The_first_labelled_isbn_wins_and_different_bare_ones_are_not_taken()
+    public void A_digital_album_gets_the_isbn_of_its_print_edition()
+    {
+        // Splitter's PDF albums (Bellatrix 1, last page): the PDF's ISBN first, the print edition's below
+        string[] lines =
+        [
+            "Herstellung: Horst Gotta", "ISBN (PDF): 978-3-98721-658-9", "ISBN der Printausgabe: 978-3-98721-372-4",
+            "Weitere Infos und den Newsletter zu unserem Verlagsprogramm unter:",
+        ];
+        var all = IsbnText.FindAll(lines);
+        Assert.Equal([(true, true), (true, false)], all.Select(found => (found.Labelled, found.Digital)));
+        Assert.Equal("9783987213724", IsbnText.Find(lines)?.Isbn);
+        // the other way round, and other spellings of a digital edition
+        Assert.Equal(Isbn, IsbnText.Find(["Print-ISBN: 978-3-16-148410-0", "E-Book-ISBN: 978-0-306-40615-7"])?.Isbn);
+        Assert.Equal(Isbn, IsbnText.Find(["eISBN 978-0-306-40615-7", "ISBN (Hardcover): 978-3-16-148410-0"])?.Isbn);
+        Assert.Equal(Isbn, IsbnText.Find(["ISBN EPUB: 978-0-306-40615-7 · ISBN 978-3-16-148410-0"])?.Isbn);
+        // without any label: the print one
+        Assert.Equal("9783987213724", IsbnText.Find(["PDF: 978-3-98721-658-9", "Printausgabe: 978-3-98721-372-4"])?.Isbn);
+        // only a digital edition's: taken
+        Assert.Equal(Isbn, IsbnText.Find(["Digitalausgabe", "ISBN (PDF): 978-3-16-148410-0"])?.Isbn);
+        // "online" elsewhere in the line is no edition
+        Assert.False(IsbnText.FindAll(["Mehr online unter www.example.org · ISBN 978-3-16-148410-0"]).Single().Digital);
+    }
+
+    [Theory]
+    [InlineData("ISBN (PDF): 978-3-16-148410-0")]
+    [InlineData("ISBN der Printausgabe: 978-3-16-148410-0")]
+    [InlineData("ISBN Softcover: 3-16-148410-X")]
+    public void A_label_may_name_the_edition(string line) => Assert.True(IsbnText.Find([line])?.Labelled);
+
+    [Fact]
+    public void A_labelled_isbn_wins_over_a_bare_one_and_of_bare_ones_the_first()
     {
         Assert.Equal(Isbn, IsbnText.Find(["Hardcover ISBN 978-3-16-148410-0", "Softcover ISBN 978-0-306-40615-7"])?.Isbn);
         Assert.Equal("9780306406157", IsbnText.Find(["Original edition 978-3-16-148410-0", "ISBN 978-0-306-40615-7"])?.Isbn);
-        Assert.Null(IsbnText.Find(["978-3-16-148410-0", "978-0-306-40615-7"]));
+        // the number alone counts: of different bare ones the first, a digital edition's last
+        Assert.Equal(Isbn, IsbnText.Find(["978-3-16-148410-0", "978-0-306-40615-7"])?.Isbn);
+        Assert.Equal("9780306406157", IsbnText.Find(["PDF 978-3-16-148410-0", "Print 978-0-306-40615-7"])?.Isbn);
         Assert.Equal(Isbn, IsbnText.Find(["978-3-16-148410-0", "again 9783161484100"])?.Isbn);
     }
 

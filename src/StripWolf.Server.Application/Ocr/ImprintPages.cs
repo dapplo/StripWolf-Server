@@ -11,14 +11,12 @@ public static class ImprintPages
     /// The version of the OCR search. Stored with every result, so a book searched without success by an older version is searched
     /// once more by a better one; raise it when the page choice, the text page test, the models or the ISBN rules improve.
     /// </summary>
-    public const int Version = 3;
-
-    /// <summary>
-    /// The last version that looked for ISBNs only. Version 3 also reads the barcode numbers (UPCs) on the covers and indicia pages and
-    /// reads the front cover; a book that version 2 searched without an ISBN gets only its covers read again, for the numbers
-    /// (<see cref="OcrService"/>), not its text pages.
-    /// </summary>
-    public const int IsbnOnlyVersion = 2;
+    /// <remarks>
+    /// 3 also reads the barcode numbers (UPCs) on the covers and indicia pages; 4 takes an ISBN-13 without a label and labels that
+    /// name the edition ("ISBN (PDF):", "ISBN der Printausgabe:"), so books with two ISBNs, which earlier versions left without
+    /// one, are read again
+    /// </remarks>
+    public const int Version = 4;
 
     /// <summary>The front pages looked at, after the cover: German and Dutch albums have the imprint on page 2 to about 6</summary>
     public const int FrontPages = 12;
