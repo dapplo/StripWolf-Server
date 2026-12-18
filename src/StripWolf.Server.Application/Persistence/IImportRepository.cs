@@ -48,6 +48,15 @@ public interface IImportRepository
     /// <summary>The series of a library a file may join (not one-shots, not deleted), with their urls</summary>
     Task<List<(ImportSeriesCandidate Candidate, string Url)>> SeriesAsync(string libraryId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// A one-shot series of a library (not deleted) with the file of its book, which an admin may pick as the series of an imported file:
+    /// the file then starts a series folder of that title and the one-shot joins it (docs/imports.md); null when it is none
+    /// </summary>
+    Task<ImportOneshot?> OneshotAsync(string libraryId, string seriesId, CancellationToken cancellationToken = default);
+
+    /// <summary>The one-shot series of a library (not deleted) with the file of their book</summary>
+    Task<List<ImportOneshot>> OneshotsAsync(string libraryId, CancellationToken cancellationToken = default);
+
     /// <summary>The numbers of a series' books (from ComicInfo or edits, else from the file names), not normalized</summary>
     Task<List<string>> NumbersAsync(string seriesId, CancellationToken cancellationToken = default);
 
@@ -63,6 +72,11 @@ public interface IImportRepository
     /// <summary>Deletes placed items whose original is gone, changed before <paramref name="before"/></summary>
     Task<int> PruneAsync(DateTime before, CancellationToken cancellationToken = default);
 }
+
+/// <summary>A one-shot series of a library with its book (<see cref="IImportRepository.OneshotAsync"/>)</summary>
+/// <param name="Title">The series' title as the library shows it (an admin's edit included)</param>
+/// <param name="BookUrl">The book's file (in the library's root or one-shots folder)</param>
+public sealed record ImportOneshot(string SeriesId, string Title, string BookId, string BookUrl);
 
 /// <summary>A book of a library an imported file duplicates (<see cref="IImportRepository.LibraryBookAsync"/>)</summary>
 /// <param name="Url">The book's file</param>

@@ -180,11 +180,25 @@ public class MetronLookupServerTests
             .Single(c => c!["source"]!.GetValue<string>() == "METRON")!;
         Assert.Equal("RATE_LIMITED", metron["status"]!.GetValue<string>());
         Assert.Equal(StripWolf.Server.Catalogues.CatalogueClient.MetronSignInRefused, metron["lastProblem"]!.GetValue<string>());
-        // the books are tried again later, and their page says why not now
+        // the book asked about is tried again later and its page says why not now; the others (Metron is the only catalogue of a
+        // UPC) wait unasked for the block to end, when the lookup is planned to go on
         var books = await BooksAsync(admin);
-        var lookup = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Moon Knight 002"]["id"]!.GetValue<string>()}/isbn-lookup", Ct));
-        Assert.Equal("FAILED", lookup["result"]!.GetValue<string>());
-        Assert.Equal("METRON", lookup["unavailable"]![0]!["source"]!.GetValue<string>());
+        var asked = 0;
+        foreach (var book in books.Values)
+        {
+            using var response = await admin.GetAsync($"/api/stripwolf/v1/books/{book["id"]!.GetValue<string>()}/isbn-lookup", Ct);
+            if (response.StatusCode == HttpStatusCode.NoContent)
+            {
+                continue;
+            }
+            var lookup = await TestServer.JsonAsync(response);
+            Assert.Equal("FAILED", lookup["result"]!.GetValue<string>());
+            Assert.Equal("METRON", lookup["unavailable"]![0]!["source"]!.GetValue<string>());
+            asked++;
+        }
+        Assert.Equal(1, asked);
+        var libraryId = books.Values.First()["libraryId"]!.GetValue<string>();
+        Assert.NotNull(server.Services.GetRequiredService<PlannedTasks>().PlannedAt(new LookupIsbnTask(libraryId).Key));
     }
 
     [Fact]

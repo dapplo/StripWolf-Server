@@ -234,6 +234,12 @@ public static class ImportOperationKinds
 
     /// <summary>The file was deleted (Source: the deleted path)</summary>
     public const string Delete = "DELETE";
+
+    /// <summary>
+    /// A one-shot the admin picked as the file's series was joined to the series the file started (docs/loose-books.md; Source: the
+    /// one-shot's book file, Destination: the series' folder)
+    /// </summary>
+    public const string Join = "JOIN";
 }
 
 /// <summary>One recorded file operation of an import item (the journal)</summary>

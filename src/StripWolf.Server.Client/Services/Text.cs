@@ -681,6 +681,8 @@ public static class Text
     public static string CatalogueFillFound => L("CatalogueFillFound");
     public static string CatalogueFillNothing => L("CatalogueFillNothing");
     public static string CatalogueFillEditionHint => L("CatalogueFillEditionHint");
+    public static string CatalogueFillSeriesHint => L("CatalogueFillSeriesHint");
+    public static string BookSeriesTitleHint(int books) => F("BookSeriesTitleHint_1", books);
     public static string CatalogueFillBack => L("CatalogueFillBack");
     public static string CatalogueFillApply => L("CatalogueFillApply");
 
@@ -688,6 +690,7 @@ public static class Text
     public static string CatalogueFillFieldName(string field) => field switch
     {
         Logic.CatalogueFill.Isbn => Isbn,
+        Logic.CatalogueFill.Series => Series,
         Logic.CatalogueFill.Title => Title,
         Logic.CatalogueFill.Number => Number,
         Logic.CatalogueFill.ReleaseDate => ReleaseDate,
@@ -2210,6 +2213,7 @@ public static class Text
     public static string ImportDiscarded => L("ImportDiscarded");
     public static string ImportUndone => L("ImportUndone");
     public static string ImportSeriesSearch => L("ImportSeriesSearch");
+    public static string ImportSeriesOneshot => L("ImportSeriesOneshot");
     public static string ImportSeriesSearchPlaceholder => L("ImportSeriesSearchPlaceholder");
     public static string ImportOrNewSeries => L("ImportOrNewSeries");
     public static string ImportNumber => L("ImportNumber");

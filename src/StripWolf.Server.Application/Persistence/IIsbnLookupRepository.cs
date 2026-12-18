@@ -6,11 +6,11 @@ namespace StripWolf.Server.Application.Persistence;
 public interface IIsbnLookupRepository
 {
     /// <summary>
-    /// The ids of the books of a library that need a lookup, oldest first: never looked up, the ISBN changed since, the last lookup
+    /// The books of a library that need a lookup, with the code they are looked up by, oldest first: never looked up, the ISBN changed since, the last lookup
     /// failed before <paramref name="retryFailedBefore"/>, or found nothing before <paramref name="retryNoneBefore"/>; with
     /// <paramref name="withUpcs"/> also books without an ISBN that have an issue UPC (<see cref="IssueCodes"/>), looked up by that
     /// </summary>
-    Task<List<string>> ListPendingAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, bool withUpcs, CancellationToken cancellationToken = default);
+    Task<List<(string Id, string Code)>> ListPendingAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, bool withUpcs, CancellationToken cancellationToken = default);
 
     /// <summary>Books that need a lookup per library, of the libraries with the option on (libraries without such books are left out)</summary>
     Task<Dictionary<string, int>> CountPendingAsync(DateTime retryFailedBefore, DateTime retryNoneBefore, bool withUpcs, CancellationToken cancellationToken = default);

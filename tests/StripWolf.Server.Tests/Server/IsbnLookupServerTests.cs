@@ -43,10 +43,22 @@ public class IsbnLookupServerTests
         /// <summary>Google Books (as a tampered answer would) redirects to this address</summary>
         public string? GoogleRedirect { get; set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        /// <summary>The DNB answers this late (a slow or rate-limited catalogue)</summary>
+        public TimeSpan DnbDelay { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var uri = request.RequestUri!;
             Requests.Enqueue(uri);
+            if (uri.Host == "services.dnb.de" && DnbDelay > TimeSpan.Zero)
+            {
+                await Task.Delay(DnbDelay, cancellationToken);
+            }
+            return await Answer(request, uri);
+        }
+
+        private Task<HttpResponseMessage> Answer(HttpRequestMessage request, Uri uri)
+        {
             Assert.StartsWith("StripWolf-Server/", request.Headers.UserAgent.ToString());
             var query = Uri.UnescapeDataString(uri.Query);
             string body;
@@ -142,6 +154,33 @@ public class IsbnLookupServerTests
             services.AddSingleton(new StripWolf.Server.Catalogues.CatalogueTransport(fake));
         };
         return server;
+    }
+
+    [Fact]
+    public async Task Books_for_another_catalogue_do_not_wait_for_a_slow_one()
+    {
+        // three German books (DNB first, answering slowly) and a Dutch one (KB first): the KB is asked at once, beside the DNB
+        var fake = new FakeCatalogues { DnbDelay = TimeSpan.FromMilliseconds(700) };
+        using var server = Server(fake);
+        WriteComic(Path.Combine(server.LibraryPath, "Drachenritter", "Drachenritter 01.cbz"), Known);
+        WriteComic(Path.Combine(server.LibraryPath, "Drachenritter", "Drachenritter 02.cbz"), OnlyGoogle);
+        WriteComic(Path.Combine(server.LibraryPath, "Drachenritter", "Drachenritter 03.cbz"), Unknown);
+        WriteComic(Path.Combine(server.LibraryPath, "Suske", "Suske 350.cbz"), NationalLibraryParserTests.DutchIsbn);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false, lookupIsbnMetadata = true }, Ct))
+        {
+            created.EnsureSuccessStatusCode();
+        }
+        await DocumentTests.SettleAsync(server);
+
+        var hosts = fake.Requests.Select(uri => uri.Host).ToList();
+        Assert.Equal(3, hosts.Count(host => host == "services.dnb.de"));
+        // with one book at a time, the Dutch book would wait behind 0 to 3 slow DNB books; side by side it is among the first two
+        Assert.InRange(hosts.FindIndex(host => host == "data.bibliotheken.nl"), 0, 1);
+        var books = await BooksAsync(admin);
+        Assert.Equal("De gezanten van Ghana", books["Suske 350"]["metadata"]!["title"]!.GetValue<string>());
+        Assert.Equal("Jaina", books["Drachenritter 01"]["metadata"]!["title"]!.GetValue<string>());
     }
 
     [Fact]

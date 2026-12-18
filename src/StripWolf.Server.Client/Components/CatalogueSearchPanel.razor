@@ -91,6 +91,10 @@
                     </table>
                 </div>
             }
+            @if (_rows.Any(r => r.Field == CatalogueFill.Series))
+            {
+                <p class="hint">@Text.CatalogueFillSeriesHint</p>
+            }
             <p class="hint">@Text.CatalogueFillEditionHint</p>
             <div class="btn-row">
                 <button type="button" class="btn" @onclick="() => { _picked = null; _rows = null; _details = null; }">@Text.CatalogueFillBack</button>

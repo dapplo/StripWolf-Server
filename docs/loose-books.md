@@ -22,7 +22,8 @@ in the next look at the page.
 
 ## Joins
 
-Nothing is joined by itself. A join is a row of `loose_book_join` (library, book path, series url): no file is moved, copied,
+Nothing is joined by itself: an admin joins a loose book here, or an imported file starts or picks the series of a one-shot's
+title (`docs/imports.md`, "Placing"). A join is a row of `loose_book_join` (library, book path, series url): no file is moved, copied,
 renamed or written, so read-only libraries work. After the row is written the series folder is compared again
 (`LibraryScanner.ScanSeriesFolderAsync`) with the joined file added to its books; `ScanSeriesAsync` finds the book by its path and
 moves it into the series (same id: read progress, metadata, thumbnails, list memberships stay), and the emptied one-shot series is

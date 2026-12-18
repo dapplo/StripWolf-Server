@@ -38,6 +38,7 @@ public sealed class ImportService(
     ThumbnailFiles thumbnails,
     BookIdentifier identifier,
     BookPreparer preparer,
+    LooseBookService looseBooks,
     IImageProcessor images,
     BackgroundPause pause,
     ServerActivity activity,
@@ -218,6 +219,8 @@ public sealed class ImportService(
             var rules = NamingRules.For(library.NamingLanguages);
             var baseName = BookIdentifier.BaseName(item.Path);
             ImportTarget target;
+            // a one-shot the admin picked as the series: it joins the series the file starts
+            ImportOneshot? joins = null;
             var replaces = decision.SeriesId is null && decision.NewSeries is null && decision.Number is null && decision.Title is null
                 ? item.ReplacesBookId
                 : null;
@@ -236,13 +239,20 @@ public sealed class ImportService(
             else if (!string.IsNullOrEmpty(decision.SeriesId))
             {
                 var (candidate, url) = (await repository.SeriesAsync(library.Id, cancellationToken)).FirstOrDefault(entry => entry.Candidate.Id == decision.SeriesId);
-                if (candidate is null)
+                if (candidate is not null)
                 {
-                    throw ServiceException.BadRequest("The series is not a series of this library");
+                    var relative = UploadService.RelativeSeriesFolder(library, url)
+                        ?? throw new ServiceException(ServiceError.Conflict, "The series' folder has a name the server cannot write a twin of; pick another series or a new one");
+                    target = ImportPlanner.Target(candidate.Id, candidate.Title, relative, Number(decision, item), Title(decision, item), baseName, rules);
                 }
-                var relative = UploadService.RelativeSeriesFolder(library, url)
-                    ?? throw new ServiceException(ServiceError.Conflict, "The series' folder has a name the server cannot write a twin of; pick another series or a new one");
-                target = ImportPlanner.Target(candidate.Id, candidate.Title, relative, Number(decision, item), Title(decision, item), baseName, rules);
+                else
+                {
+                    // a one-shot (a loose book in the root or the one-shots folder) has no folder to join: the file starts the series of
+                    // its title (or joins a series of that name) and the one-shot joins it, so there is one series, not two
+                    joins = await repository.OneshotAsync(library.Id, decision.SeriesId, cancellationToken)
+                        ?? throw ServiceException.BadRequest("The series is not a series of this library");
+                    target = await NamedSeriesTargetAsync(library, joins.Title, decision, item, baseName, rules, cancellationToken);
+                }
             }
             else if (!string.IsNullOrWhiteSpace(decision.NewSeries))
             {
@@ -251,14 +261,7 @@ public sealed class ImportService(
                 {
                     throw ServiceException.BadRequest("The series name is too long");
                 }
-                var key = ImportPlanner.Key(name, rules);
-                var (existing, url) = (await repository.SeriesAsync(library.Id, cancellationToken))
-                    .FirstOrDefault(entry => ImportPlanner.Key(entry.Candidate.Title, rules) == key || ImportPlanner.Key(entry.Candidate.Name, rules) == key);
-                // a "new" series that exists already is that series (its folder is the one to join)
-                target = existing is not null && UploadService.RelativeSeriesFolder(library, url) is { } relative
-                    ? ImportPlanner.Target(existing.Id, existing.Title, relative, Number(decision, item), Title(decision, item), baseName, rules)
-                    : ImportPlanner.Target(null, name, FileNameSanitizer.Sanitize(ImportPlanner.NewFolder(name), "Imported"), Number(decision, item),
-                        Title(decision, item), baseName, rules);
+                target = await NamedSeriesTargetAsync(library, name, decision, item, baseName, rules, cancellationToken);
             }
             else
             {
@@ -277,11 +280,60 @@ public sealed class ImportService(
             {
                 throw new ServiceException(ServiceError.Conflict, placed.Detail ?? placed.Reason ?? "The file could not be placed");
             }
+            if (joins is not null && target.SeriesId is not null)
+            {
+                // the one-shot's title named a series the library has: the one-shot joins it (a new series joins it when placed)
+                await JoinOneshotsAsync(library, placed, [joins], cancellationToken);
+            }
             return placed;
         }
         finally
         {
             _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Where a file goes into the series named <paramref name="name"/>: a series of the library with that name or title (its folder is
+    /// the one to join), else a new folder of that name
+    /// </summary>
+    private async Task<ImportTarget> NamedSeriesTargetAsync(Library library, string name, ImportDecision decision, ImportItem item, string baseName,
+        NamingRules rules, CancellationToken cancellationToken)
+    {
+        var key = ImportPlanner.Key(name, rules);
+        var (existing, url) = (await repository.SeriesAsync(library.Id, cancellationToken))
+            .FirstOrDefault(entry => ImportPlanner.Key(entry.Candidate.Title, rules) == key || ImportPlanner.Key(entry.Candidate.Name, rules) == key);
+        return existing is not null && UploadService.RelativeSeriesFolder(library, url) is { } relative
+            ? ImportPlanner.Target(existing.Id, existing.Title, relative, Number(decision, item), Title(decision, item), baseName, rules)
+            : ImportPlanner.Target(null, name, FileNameSanitizer.Sanitize(ImportPlanner.NewFolder(name), "Imported"), Number(decision, item),
+                Title(decision, item), baseName, rules);
+    }
+
+    /// <summary>
+    /// Joins one-shots to the series a placed file is in (docs/loose-books.md: their files are not moved) and records each in the
+    /// journal, so an undo takes it out again. A join that fails leaves the file placed: the Loose books page offers it.
+    /// </summary>
+    private async Task JoinOneshotsAsync(Library library, ImportItem placed, IReadOnlyCollection<ImportOneshot> oneshots, CancellationToken cancellationToken)
+    {
+        if (oneshots.Count == 0)
+        {
+            return;
+        }
+        if (placed.BookId is null || await repository.LibraryBookAsync(placed.BookId, cancellationToken) is not { Oneshot: false } book)
+        {
+            logger.LogWarning("Import {Item}: one-shots not joined: the placed book is not in a series", placed.Id);
+            return;
+        }
+        foreach (var oneshot in oneshots)
+        {
+            var result = await looseBooks.JoinAsync(library.Id, [(oneshot.BookId, book.SeriesId)], null, LibraryAccess.All, cancellationToken);
+            if (result is not { Joined: 1 })
+            {
+                logger.LogWarning("Import {Item}: the one-shot {Path} could not be joined to series {Series}", placed.Id, oneshot.BookUrl, book.SeriesTitle);
+                continue;
+            }
+            await repository.AddOperationAsync(placed.Id, ImportOperationKinds.Join, oneshot.BookUrl, book.SeriesUrl, null, cancellationToken);
+            logger.LogInformation("Import {Item}: the one-shot {Path} joined series {Series}", placed.Id, oneshot.BookUrl, book.SeriesTitle);
         }
     }
 
@@ -547,6 +599,7 @@ public sealed class ImportService(
             {
                 LibraryFiles.DeleteFolderIfEmpty(library, placedFolder);
             }
+            await UnjoinOneshotsAsync(library, item, cancellationToken);
             var info = new FileInfo(back);
             logger.LogInformation("Import {Item}: placement of {Path} undone", item.Id, item.Path);
             return await repository.UpdateItemAsync(item with
@@ -573,6 +626,27 @@ public sealed class ImportService(
         finally
         {
             _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Takes the one-shots the placement joined to its series out again when that series has no folder left (the placed file was its only
+    /// book): they become one-shots again. A series that lives on keeps them.
+    /// </summary>
+    private async Task UnjoinOneshotsAsync(Library library, ImportItem item, CancellationToken cancellationToken)
+    {
+        var folders = LibraryFolders.Of(library);
+        foreach (var join in (await repository.OperationsAsync(item.Id, cancellationToken))
+            .Where(operation => operation is { Kind: ImportOperationKinds.Join, UndoneDate: null, Destination: not null }))
+        {
+            if (Directory.Exists(join.Destination) || folders.Twin(join.Destination!) is { } twin && Directory.Exists(twin))
+            {
+                continue;
+            }
+            if (await looseBooks.UnjoinAsync(library.Id, join.Source, LibraryAccess.All, cancellationToken))
+            {
+                logger.LogInformation("Import {Item}: the one-shot {Path} is a one-shot again", item.Id, join.Source);
+            }
         }
     }
 
@@ -1127,6 +1201,18 @@ public sealed class ImportService(
                 PlacedDate = clock.GetUtcNow().UtcDateTime,
                 PlacedHash = placedHash == item.FileHash ? null : placedHash,
             }, cancellationToken);
+            if (target.SeriesId is null)
+            {
+                // a series exists once: a one-shot of the new series' title (a first album loose in the root, say) joins it
+                var rules = NamingRules.For(library.NamingLanguages);
+                var key = ImportPlanner.Key(target.Series, rules);
+                if (key.Length > 0)
+                {
+                    var named = (await repository.OneshotsAsync(library.Id, cancellationToken))
+                        .Where(oneshot => ImportPlanner.Key(oneshot.Title, rules) == key).ToList();
+                    await JoinOneshotsAsync(library, done, named, cancellationToken);
+                }
+            }
             if (options.ImportKeepOriginalsDays <= 0 && kept is not null)
             {
                 await DeleteOriginalsAsync(library.Id, null, cancellationToken);

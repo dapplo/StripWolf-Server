@@ -142,8 +142,14 @@ scans, conversions and the barcode and OCR searches: they never stop for a looku
 allows one request every 3.1 s) never holds them up. The lookups of several libraries take turns on that lane, the library with
 the higher background priority first. An admin's pause stops it between books; it goes on after the resume.
 
-When every catalogue in use is blocked (a rate limit, a daily quota, a refused Metron account), the lookup stops and plans itself
-for the moment the first block ends (`PlannedTasks`, a timer, no polling), so it goes on right then instead of waiting for the
+Within a run the books are grouped by their list of catalogues (an issue UPC asks Metron, a 978-90 ISBN the KB, a 978-3 one the
+DNB, ...), and the groups run side by side, each one book at a time. Every catalogue still gets one request at a time at its own
+pace (a gate per catalogue in the client, `RequestIntervalMilliseconds`, Metron's 3.1 s), so no catalogue is asked faster than
+before; only a book for one catalogue no longer waits for another's. Lists that share a catalogue (Open Library, Google Books as
+fallbacks) take turns at its gate.
+
+When every catalogue of a group is blocked (a rate limit, a daily quota, a refused Metron account), that group stops (its books
+are not marked failed) and the lookup plans itself for the moment the first block ends (`PlannedTasks`, a timer, no polling), so it goes on right then instead of waiting for the
 hourly retry check. A lookup queued meanwhile by a search returns at once without asking anything.
 
 An admin can also look up one book at once: the book page's "Fill in by ISBN" button (`POST /api/stripwolf/v1/books/{id}/isbn-lookup`,
@@ -219,6 +225,9 @@ without that pick (`GET books/{id}/catalogue-search` and `GET isbn-lookup/{isbn}
   ticked values into the editor; Save stores them as an edit. The ISBN gets the source `MATCHED` ("picked from a catalogue
   search"): an edition of the right album, not necessarily the printing in hand (only the barcode tells printings apart), so it is
   not locked, and the barcode and OCR searches still replace it when they read the book's own ISBN.
+- **Series**: the book editor shows the title of the book's series (the series' own, shared by all its books; Save stores a change
+  on the series). The picked record's series is offered too, but ticked only when the series has no title: it renames the series
+  for all its books, and catalogues sometimes name a publisher's collection ("Carlsen Comics", "Collection Pilote") instead.
 - Searches are paced and rate limited with the lookups of the same catalogue, may take up to 45 s (the BnF searches titles
   slowly), and are not counted in the catalogue health.
 

@@ -10,10 +10,11 @@ public class CatalogueFillTests
     private static readonly CatalogueCandidateDto Candidate = new("9789002242052", "KB", "De stalen bloempot", "Suske en Wiske", "145", "Standaard",
         new DateOnly(2010, 1, 1), "nl", [new AuthorDto("Willy Vandersteen", "writer")], 15);
 
-    private static Dictionary<string, string> Current(string title = "Suske en Wiske 145", string isbn = "", string number = "145", string summary = "",
+    private static Dictionary<string, string> Current(string series = "Suske en Wiske", string title = "Suske en Wiske 145", string isbn = "", string number = "145", string summary = "",
         string links = "") => new()
     {
         [CatalogueFill.Isbn] = isbn,
+        [CatalogueFill.Series] = series,
         [CatalogueFill.Title] = title,
         [CatalogueFill.Number] = number,
         [CatalogueFill.ReleaseDate] = "",
@@ -52,5 +53,17 @@ public class CatalogueFillTests
         var links = rows.Single(r => r.Field == "links");
         Assert.True(links.Take);
         Assert.Equal("Eigen | https://example.org/a\nKB, nationale bibliotheek | https://data.bibliotheken.nl/id/nbt/p362740828", links.Found);
+    }
+
+    [Fact]
+    public void Another_series_title_is_offered_but_only_ticked_when_the_series_has_none()
+    {
+        var none = new CatalogueDetailsDto("9789002242052", false, null, null, null, null, null, null, null, [], [], new Dictionary<string, string>());
+        var renamed = CatalogueFill.Rows(Current(series: "Suske & Wiske (ic) 1-150"), Candidate, none, titleIsPlaceholder: true).Single(r => r.Field == "series");
+        Assert.False(renamed.Take);
+        Assert.Equal("Suske en Wiske", renamed.Found);
+        Assert.True(CatalogueFill.Rows(Current(series: ""), Candidate, none, titleIsPlaceholder: true).Single(r => r.Field == "series").Take);
+        // the same title in another case is not offered
+        Assert.DoesNotContain(CatalogueFill.Rows(Current(series: "suske en wiske"), Candidate, none, titleIsPlaceholder: true), r => r.Field == "series");
     }
 }
