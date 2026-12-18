@@ -280,7 +280,8 @@ by different people in different styles. A folder `Comic  die.schiffbruechigen.v
 
 - Dots and underscores are spaces (a dot between digits is a decimal point, `12.5`); `--`, ` - ` and `:` separate number and
   title; a name written all in lower case gets a capital first letter (nothing else is guessed: `Der spiegel der luegen` stays).
-- The **number** is the one before such a separator, else the one at the end, else the first standalone one. Leading zeros go
+- The **number** is the one before such a separator, else the one at the end, else the first standalone one; a number in the
+  title after the separator (`LTB 177 - Die Jagd auf Karte Nr. 1`) only counts when written with `#`. Leading zeros go
   (`01` is 1), `12a` sorts after 12, a year (`1989`) is never a number. Words like `Band`, `Bd.`, `Heft`, `Tome`, `Vol.`, `#` before
   it belong to neither series nor title.
 - **Bracket groups** with a year are publisher and date (`(Splitter 2015-02)`); all other groups are release or scanner tags

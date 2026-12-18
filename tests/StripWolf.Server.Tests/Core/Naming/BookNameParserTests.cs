@@ -79,6 +79,41 @@ public class BookNameParserTests
         Assert.Equal(title, parsed.Title);
     }
 
+    // Robin's real file names: a number in the title after "<number> - " is part of the title, even after "Nr." or "Deel"
+    [Theory]
+    [InlineData("LTB_177_-_Die_Jagd_auf_Karte_Nr.1_(1.Auflage_Ehapa_1992)", "de", "LTB", "177", "Die Jagd auf Karte Nr 1")]
+    [InlineData("LTB_002_-_Das_Ewige_Feuer_1._Auflage", "de", "LTB", "2", "Das Ewige Feuer 1 Auflage")]
+    [InlineData("Bob Morane - 45 - De Tanden Van De Tijger Deel 1", "nl", "Bob Morane", "45", "De Tanden Van De Tijger Deel 1")]
+    [InlineData("Robert En Bertrand - 067 - Jacht Op Nr 17", "nl", "Robert En Bertrand", "67", "Jacht Op Nr 17")]
+    [InlineData("Terug Naar Aldebaran - 01 - Episode 1", "en", "Terug Naar Aldebaran", "1", "Episode 1")]
+    [InlineData("Prometheus - 09 - In Der Dunkelheit Teil 1 (Splitter 2014)", "de", "Prometheus", "9", "In Der Dunkelheit Teil 1")]
+    public void A_number_in_the_title_is_not_the_books(string name, string language, string series, string number, string title)
+    {
+        var parsed = BookNameParser.Parse(name, NamingRules.For([language]));
+
+        Assert.Equal(series, parsed.Series);
+        Assert.Equal(number, parsed.Number);
+        Assert.Equal(title, parsed.Title);
+    }
+
+    [Fact]
+    public void An_issue_number_with_hash_still_counts_after_a_separator()
+    {
+        // Reading-order prefixes: the issue number written with '#' is the book's
+        Assert.Equal("1", BookNameParser.Parse("11 - Fantastic Four - House of M #01").Number);
+        Assert.Equal("58", BookNameParser.Parse("001X-men #058").Number);
+    }
+
+    [Fact]
+    public void A_year_written_with_an_apostrophe_is_not_a_number()
+    {
+        var parsed = BookNameParser.Parse("Showcase '93 002 Catwoman Blue Devil Cyborg");
+
+        Assert.Equal("2", parsed.Number);
+        Assert.Equal("Showcase '93", parsed.Series);
+        Assert.Equal("1", BookNameParser.Parse("Batman '66 - The Lost Episode 001 (2015) (digital)").Number);
+    }
+
     [Fact]
     public void A_name_without_number_keeps_its_readable_name()
     {
