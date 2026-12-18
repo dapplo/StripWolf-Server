@@ -1124,3 +1124,13 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .cs-fill tbody th { font-weight: 500; white-space: nowrap; }
 .cs-fill input[type="checkbox"] { width: 18px; height: 18px; }
 .cs-value { white-space: pre-line; overflow-wrap: anywhere; min-width: 8ch; }
+
+/* library card: the "More" actions menu, each action with a line on what it does */
+.library-actions .action-menu { left: 0; right: auto; width: min(360px, calc(100vw - 32px)); }
+.action-menu a, .action-menu button { align-items: flex-start; }
+.action-menu span { display: grid; gap: 2px; }
+.action-menu small { color: var(--text-muted); font-size: .8125rem; line-height: 1.35; white-space: normal; }
+@media (max-width: 600px) {
+    /* a phone: the menu sits at the bottom of the screen, so it never runs past the card's edge */
+    .library-actions .action-menu { position: fixed; top: auto; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; max-height: 80vh; overflow-y: auto; }
+}

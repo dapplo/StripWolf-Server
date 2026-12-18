@@ -428,7 +428,15 @@
   <data name="ScanDeep" xml:space="preserve"><value>Diepe scan</value></data>
   <data name="Analyze" xml:space="preserve"><value>Analyseren</value></data>
   <data name="RefreshMetadata" xml:space="preserve"><value>Metadata vernieuwen</value></data>
-  <data name="EmptyTrash" xml:space="preserve"><value>Prullenbak legen</value></data>
+  <data name="ScanForChanges" xml:space="preserve"><value>Zoeken naar wijzigingen</value></data>
+  <data name="ScanHint" xml:space="preserve"><value>Zoekt nieuwe, gewijzigde en verwijderde bestanden en leest alleen die. Snel; gebruik het na het toevoegen of verplaatsen van strips.</value></data>
+  <data name="LibraryMoreActions" xml:space="preserve"><value>Meer</value></data>
+  <data name="ScanDeepHint" xml:space="preserve"><value>Zoekt naar wijzigingen en leest daarna elk boek opnieuw, ook de ongewijzigde. Traag: gebruik het na een StripWolf-update, of als covers of paginaaantallen niet kloppen.</value></data>
+  <data name="AnalyzeHint" xml:space="preserve"><value>Leest elk boek opnieuw (pagina's, paginaformaten, cover, ComicInfo.xml), zonder te zoeken naar nieuwe of verwijderde bestanden. Traag.</value></data>
+  <data name="RefreshMetadataHint" xml:space="preserve"><value>Leest alleen de boekgegevens opnieuw: ComicInfo.xml in de bestanden en coverafbeeldingen in de mappen. Snel: de pagina's worden niet gelezen.</value></data>
+  <data name="ScanSpeedHint" xml:space="preserve"><value>Hoe snel scans deze bibliotheek lezen, en een test die de snelste instellingen voor de schijven vindt.</value></data>
+  <data name="EmptyTrash_1" xml:space="preserve"><value>Prullenbak legen ({0})</value></data>
+  <data name="EmptyTrashHint_1" xml:space="preserve"><value>{0} boeken waarvan het bestand weg is. Verwijdert ze uit StripWolf, met hun leesvoortgang; de bestanden zijn al weg.</value></data>
   <data name="TaskQueued" xml:space="preserve"><value>Taak in de wachtrij gezet.</value></data>
   <data name="ScanInterval" xml:space="preserve"><value>Scaninterval</value></data>
   <data name="ScanOnStartup" xml:space="preserve"><value>Scannen bij opstarten</value></data>

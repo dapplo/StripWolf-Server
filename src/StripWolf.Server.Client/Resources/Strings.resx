@@ -428,7 +428,15 @@
   <data name="ScanDeep" xml:space="preserve"><value>Deep scan</value></data>
   <data name="Analyze" xml:space="preserve"><value>Analyze</value></data>
   <data name="RefreshMetadata" xml:space="preserve"><value>Refresh metadata</value></data>
-  <data name="EmptyTrash" xml:space="preserve"><value>Empty trash</value></data>
+  <data name="ScanForChanges" xml:space="preserve"><value>Scan for changes</value></data>
+  <data name="ScanHint" xml:space="preserve"><value>Looks for new, changed and removed files and reads only those. Quick; use it after adding or moving comics.</value></data>
+  <data name="LibraryMoreActions" xml:space="preserve"><value>More</value></data>
+  <data name="ScanDeepHint" xml:space="preserve"><value>Scans for changes, then reads every book again, also the unchanged ones. Slow: use it after a StripWolf update, or when covers or page counts look wrong.</value></data>
+  <data name="AnalyzeHint" xml:space="preserve"><value>Reads every book again (pages, page sizes, cover, ComicInfo.xml), without looking for new or removed files. Slow.</value></data>
+  <data name="RefreshMetadataHint" xml:space="preserve"><value>Reads only the book details again: ComicInfo.xml in the files and cover images in the folders. Quick: the pages are not read.</value></data>
+  <data name="ScanSpeedHint" xml:space="preserve"><value>How fast scans read this library, and a test that finds the fastest settings for its disks.</value></data>
+  <data name="EmptyTrash_1" xml:space="preserve"><value>Empty trash ({0})</value></data>
+  <data name="EmptyTrashHint_1" xml:space="preserve"><value>{0} books whose file is gone. Removes them from StripWolf, with their reading progress; the files are already gone.</value></data>
   <data name="TaskQueued" xml:space="preserve"><value>Task queued.</value></data>
   <data name="ScanInterval" xml:space="preserve"><value>Scan interval</value></data>
   <data name="ScanOnStartup" xml:space="preserve"><value>Scan on startup</value></data>

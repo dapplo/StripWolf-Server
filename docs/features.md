@@ -127,7 +127,7 @@ root's: `Saga/` in the write folder is the same series as `Saga/` in the root. W
 these files.
 
 **When a scan runs**: at server start (`ScanOnStartup`, on by default), on each library's scan interval (hourly, every 6 hours
-(default), every 12 hours, daily or weekly, or disabled), and when an admin presses "Scan" (or "Deep scan") on the libraries page, and by itself when files change (below).
+(default), every 12 hours, daily or weekly, or disabled), and when an admin presses "Scan for changes" (or "More › Deep scan") on the libraries page, and by itself when files change (below).
 
 **Watching for changes** (library option "Watch for changes", on by default). The server notices new, changed, moved, renamed
 and deleted files on its own, without waiting for the next scan, and scans only the folders where something changed. It does not
@@ -233,7 +233,9 @@ names the library, the books and the time left) instead of the task count. The n
 library's "Empty trash after scan"). When a library's root folder is missing (an unmounted disk), the library is marked
 unavailable and nothing is deleted.
 
-Admins also have per library: "Analyze" (re-read every book), "Refresh metadata" and "Empty trash", plus Komga's library options
+Admins also have per library, under the card's "More" menu with a line on what each does: "Deep scan" (a scan that reads every
+book again, also unchanged ones), "Analyze" (re-read every book, no walk), "Refresh metadata" (ComicInfo.xml and local artwork
+again, no pages read) and "Scan speed". "Empty trash (n)" appears on the card only while books wait in the trash. Plus Komga's library options
 (scan interval, scan on startup, excluded folder names, one-shots folder, series cover, formats to scan, ComicInfo and EPUB import
 switches, local artwork, "series time from its newest file" (Komga's "force modified time"), hashing, image dimensions, empty trash
 after scan, barcode ISBNs), and StripWolf's "Watch for changes" with its settle time and "Books read from disk at once" (how many

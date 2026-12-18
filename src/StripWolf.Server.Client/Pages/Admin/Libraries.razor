@@ -195,12 +195,35 @@
                     }
                 </dl>
                 <div class="btn-row">
-                    <button type="button" class="btn small" @onclick='() => ActionAsync(library, "scan", false)'><Icon Name="refresh" /> @Text.Scan</button>
-                    <button type="button" class="btn small" @onclick='() => ActionAsync(library, "scan", true)'>@Text.ScanDeep</button>
-                    <button type="button" class="btn small" @onclick='() => ActionAsync(library, "analyze", false)'>@Text.Analyze</button>
-                    <button type="button" class="btn small" @onclick='() => ActionAsync(library, "refresh-metadata", false)'>@Text.RefreshMetadata</button>
-                    <button type="button" class="btn small" @onclick='() => ActionAsync(library, "empty-trash", false)'>@Text.EmptyTrash</button>
-                    <a class="btn small" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/scan-speed")" data-testid="library-scan-speed">@Text.ScanSpeed</a>
+                    <button type="button" class="btn small" title="@Text.ScanHint" data-testid="library-scan" @onclick='() => ActionAsync(library, "scan", false)'><Icon Name="refresh" /> @Text.ScanForChanges</button>
+                    @if (stats is { BooksInTrashCount: > 0 } trashStats)
+                    {
+                        @* only when there is something to empty: the books whose file is gone *@
+                        <button type="button" class="btn small" title="@Text.EmptyTrashHint(trashStats.BooksInTrashCount)" data-testid="library-empty-trash"
+                                @onclick='() => ActionAsync(library, "empty-trash", false)'><Icon Name="delete" /> @Text.EmptyTrashCount(trashStats.BooksInTrashCount)</button>
+                    }
+                    <div class="account-menu library-actions">
+                        <button type="button" class="btn small" aria-haspopup="menu" aria-expanded="@(_actionsOpen == library.Id ? "true" : "false")" data-testid="library-more"
+                                @onclick="() => _actionsOpen = _actionsOpen == library.Id ? null : library.Id"><Icon Name="tune" /> @Text.LibraryMoreActions</button>
+                        @if (_actionsOpen == library.Id)
+                        {
+                            <div class="menu-dismiss" @onclick="() => _actionsOpen = null"></div>
+                            <div class="menu-popup action-menu" role="menu" @onkeydown="ActionsKey">
+                                <button type="button" role="menuitem" data-testid="library-deep-scan" @onclick='() => MenuActionAsync(library, "scan", true)'>
+                                    <span><strong>@Text.ScanDeep</strong><small>@Text.ScanDeepHint</small></span>
+                                </button>
+                                <button type="button" role="menuitem" data-testid="library-analyze" @onclick='() => MenuActionAsync(library, "analyze", false)'>
+                                    <span><strong>@Text.Analyze</strong><small>@Text.AnalyzeHint</small></span>
+                                </button>
+                                <button type="button" role="menuitem" data-testid="library-refresh-metadata" @onclick='() => MenuActionAsync(library, "refresh-metadata", false)'>
+                                    <span><strong>@Text.RefreshMetadata</strong><small>@Text.RefreshMetadataHint</small></span>
+                                </button>
+                                <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/scan-speed")" data-testid="library-scan-speed">
+                                    <span><strong>@Text.ScanSpeed</strong><small>@Text.ScanSpeedHint</small></span>
+                                </a>
+                            </div>
+                        }
+                    </div>
                     <span class="spacer"></span>
                     <button type="button" class="btn small" @onclick="() => { _editing = library; _editorOpen = true; }"><Icon Name="edit" /> @Text.Edit</button>
                     <button type="button" class="btn small danger" @onclick="() => _deleting = library"><Icon Name="delete" /> @Text.Delete</button>
@@ -471,6 +494,23 @@
         Live.StatusChanged -= OnTasksChanged;
         _closed.Cancel();
         base.Dispose();
+    }
+
+    /// <summary>The library whose "More" menu is open (null: none)</summary>
+    private string? _actionsOpen;
+
+    private Task MenuActionAsync(AdminLibraryDto library, string action, bool deep)
+    {
+        _actionsOpen = null;
+        return ActionAsync(library, action, deep);
+    }
+
+    private void ActionsKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            _actionsOpen = null;
+        }
     }
 
     private async Task ActionAsync(AdminLibraryDto library, string action, bool deep)

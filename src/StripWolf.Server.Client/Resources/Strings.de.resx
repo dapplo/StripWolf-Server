@@ -428,7 +428,15 @@
   <data name="ScanDeep" xml:space="preserve"><value>Tiefenscan</value></data>
   <data name="Analyze" xml:space="preserve"><value>Analysieren</value></data>
   <data name="RefreshMetadata" xml:space="preserve"><value>Metadaten aktualisieren</value></data>
-  <data name="EmptyTrash" xml:space="preserve"><value>Papierkorb leeren</value></data>
+  <data name="ScanForChanges" xml:space="preserve"><value>Nach Änderungen suchen</value></data>
+  <data name="ScanHint" xml:space="preserve"><value>Sucht neue, geänderte und entfernte Dateien und liest nur diese. Schnell; nach dem Hinzufügen oder Verschieben von Comics verwenden.</value></data>
+  <data name="LibraryMoreActions" xml:space="preserve"><value>Mehr</value></data>
+  <data name="ScanDeepHint" xml:space="preserve"><value>Sucht nach Änderungen und liest danach jedes Buch neu, auch unveränderte. Langsam: nach einem StripWolf-Update verwenden oder wenn Cover oder Seitenzahlen falsch aussehen.</value></data>
+  <data name="AnalyzeHint" xml:space="preserve"><value>Liest jedes Buch neu (Seiten, Seitengrößen, Cover, ComicInfo.xml), ohne nach neuen oder entfernten Dateien zu suchen. Langsam.</value></data>
+  <data name="RefreshMetadataHint" xml:space="preserve"><value>Liest nur die Buchdetails neu: ComicInfo.xml in den Dateien und Coverbilder in den Ordnern. Schnell: die Seiten werden nicht gelesen.</value></data>
+  <data name="ScanSpeedHint" xml:space="preserve"><value>Wie schnell Scans diese Bibliothek lesen, und ein Test, der die schnellsten Einstellungen für ihre Festplatten findet.</value></data>
+  <data name="EmptyTrash_1" xml:space="preserve"><value>Papierkorb leeren ({0})</value></data>
+  <data name="EmptyTrashHint_1" xml:space="preserve"><value>{0} Bücher, deren Datei fehlt. Entfernt sie aus StripWolf, mit ihrem Lesefortschritt; die Dateien sind schon weg.</value></data>
   <data name="TaskQueued" xml:space="preserve"><value>Aufgabe eingereiht.</value></data>
   <data name="ScanInterval" xml:space="preserve"><value>Scan-Intervall</value></data>
   <data name="ScanOnStartup" xml:space="preserve"><value>Beim Serverstart scannen</value></data>
