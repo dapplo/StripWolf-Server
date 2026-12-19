@@ -241,7 +241,7 @@ public static class StripWolfEndpoints
 
         // the stored OCR search of a book: what it read and found, so one can see why a book has no ISBN (docs/ocr.md, "A book's search")
         admin.MapGet("/books/{id}/ocr", async Task<IResult> (string id, HttpContext context, IBookRepository books, IOcrRepository ocr,
-            ILibraryRepository libraries, ITextRecognition engine, TaskQueue queue) =>
+            ILibraryRepository libraries, ITextRecognition engine, TaskQueue queue, IBarcodeRepository barcodes) =>
         {
             var user = context.CurrentUser();
             var book = await books.GetAsync(id, user.Id, Http.ById(user), context.RequestAborted) ?? throw ServiceException.NotFound();
@@ -259,8 +259,11 @@ public static class StripWolfEndpoints
                     : TypedResults.Ok(new BookOcrDto(null, null, 0, false, 0, 0, [], [], CanReadAgain: canReadAgain, Reading: reading));
             }
             var file = await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            // a book its barcode names (a UPC, a press code with its issue add-on) is not read again by a newer search
+            var named = await barcodes.GetFoundAsync(id, context.RequestAborted) is { } barcode
+                && global::StripWolf.Formats.Identifiers.Gtin.DuplicateKey(barcode.Code) is not null;
             var current = await ocr.GetAsync(id, context.RequestAborted, file.FileSize, file.FileLastModified) is not null
-                && (state.ReaderVersion >= ImprintPages.Version || state.Result == OcrResults.Found);
+                && (state.ReaderVersion >= ImprintPages.Version || state.Result == OcrResults.Found || named);
             return TypedResults.Ok(new BookOcrDto(state.Result, state.ScannedDate, state.ReaderVersion, current, state.Pages, Math.Round(state.Seconds, 2),
                 [.. state.ReadPages], [.. state.FailedPages], state.Isbn, state.Page, state.Line, canReadAgain, reading));
         }).RequireAuthorization(Policies.Admin);

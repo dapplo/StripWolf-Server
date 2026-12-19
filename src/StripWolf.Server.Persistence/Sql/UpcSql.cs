@@ -14,4 +14,12 @@ internal static class UpcSql
     /// <summary>The book (alias b) has an issue UPC in <c>book_gtin</c> from a source <paramref name="sourceCondition"/> (on the alias g)</summary>
     internal static string BookHasUpc(string sourceCondition) =>
         $"EXISTS (SELECT 1 FROM book_gtin g WHERE g.book_id = b.id AND {sourceCondition} AND {IsUpc})";
+
+    /// <summary>
+    /// The book (alias b) has a code in <c>book_gtin</c> from a source <paramref name="sourceCondition"/> (on the alias g): a code that
+    /// names this one issue or product (<c>Gtin.DuplicateKey</c>: a UPC or periodical code only with its add-on, a shop's EAN-13), so
+    /// the book is identified without an ISBN
+    /// </summary>
+    internal static string BookHasCode(string sourceCondition) =>
+        $"EXISTS (SELECT 1 FROM book_gtin g WHERE g.book_id = b.id AND {sourceCondition})";
 }
