@@ -14,6 +14,99 @@
     </div>
     <p class="muted page-intro">@Text.ServerIntro</p>
 
+    @if (_update is { } u)
+    {
+        var install = u.Install;
+        <section class="panel" data-testid="server-update">
+            <h2>@Text.UpdateTitle</h2>
+            @if (install.Phase is "DOWNLOADING" or "PREPARING" or "RESTARTING" && install.Version is { } installing)
+            {
+                <div class="notice" role="status" data-testid="update-progress">
+                    <p>@(install.Phase switch
+                    {
+                        "DOWNLOADING" => Text.UpdateDownloading(installing, install.Bytes, install.TotalBytes),
+                        "PREPARING" => Text.UpdatePreparing(installing),
+                        _ => Text.UpdateRestarting(installing),
+                    })</p>
+                    @if (install.Phase == "DOWNLOADING" && install.TotalBytes > 0)
+                    {
+                        <progress max="@install.TotalBytes" value="@install.Bytes"></progress>
+                    }
+                    else
+                    {
+                        <div class="spinner"></div>
+                    }
+                </div>
+            }
+            else if (u.UpdateAvailable && u.Newer.Count > 0)
+            {
+                var newest = u.Newer[0];
+                <div class="notice ok" data-testid="update-available">
+                    <p><strong>@Text.UpdateAvailable(newest.Version)</strong>@(newest.PreRelease ? " (" + Text.UpdatePreRelease + ")" : "")@(newest.Published is { } published ? " · " + Text.DateAndTime(published.UtcDateTime) : "")</p>
+                    @if (u.CanInstall)
+                    {
+                        <button type="button" class="btn primary" disabled="@_busy" data-testid="update-install" @onclick="() => _confirmInstall = newest.Version">
+                            <Icon Name="download" /> @Text.UpdateInstall(newest.Version)
+                        </button>
+                    }
+                    else
+                    {
+                        <p class="small" data-testid="update-hint">@Text.UpdateHint(u.Problem, u.Folder)</p>
+                    }
+                </div>
+            }
+            else if (u.LastCheckError is null && u.LastCheck is not null)
+            {
+                <p data-testid="update-current">@(u.Latest is { } latest ? Text.UpdateUpToDate(latest.Version) : Text.UpdateNoneFound)</p>
+            }
+            else if (u.LastCheck is null)
+            {
+                <p class="muted">@Text.UpdateNotChecked</p>
+            }
+            @if (install.Phase == "FAILED" && install.Version is { } failed)
+            {
+                <div class="notice warn" role="alert" data-testid="update-failed"><p>@Text.UpdateFailed(failed, install.Error ?? "")</p></div>
+            }
+            @if (u.LastCheckError is { } problem)
+            {
+                <div class="notice warn" data-testid="update-check-failed"><p>@Text.UpdateCheckFailed(problem)</p></div>
+            }
+            @if (u.LastUpdate is { } last)
+            {
+                <p class="@(last.Error is null ? "small" : "notice warn")" data-testid="update-last">
+                    @(last.Error is { } error ? Text.UpdateLastUpdateFailed(last.FromVersion, last.ToVersion, last.At, error) : Text.UpdateLastUpdate(last.FromVersion, last.ToVersion, last.At))
+                </p>
+            }
+            <p class="muted small">
+                @(u.LastCheck is { } at ? Text.UpdateLastCheck(at) + " " : "")@(u.CheckEnabled ? Text.UpdateChecksOn : Text.UpdateChecksOff)
+                @(u.PreReleases ? Text.UpdatePreReleasesOn : Text.UpdateStableOnly)
+            </p>
+            <div class="actions">
+                <button type="button" class="btn" disabled="@(_busy || u.Checking)" data-testid="update-check" @onclick="CheckForUpdatesAsync"><Icon Name="refresh" /> @Text.UpdateCheckNow</button>
+            </div>
+            @if (u.Newer.Count > 0)
+            {
+                <h3>@Text.UpdateNewer</h3>
+                @foreach (var release in u.Newer)
+                {
+                    <details class="details-block" data-testid="update-release" open="@(release == u.Newer[0])">
+                        <summary>@release.Version@(release.PreRelease ? " · " + Text.UpdatePreRelease : "")@(release.Published is { } p ? " · " + Text.DateAndTime(p.UtcDateTime) : "")</summary>
+                        <div class="release-notes">@release.Notes</div>
+                        @if (release.Url.StartsWith("https://", StringComparison.Ordinal))
+                        {
+                            <p class="small"><a href="@release.Url" target="_blank" rel="noopener noreferrer">@Text.UpdateOnGitHub</a></p>
+                        }
+                    </details>
+                }
+            }
+        </section>
+        @if (_confirmInstall is { } version)
+        {
+            <ConfirmDialog Title="@Text.UpdateInstallTitle" Message="@Text.UpdateInstallConfirm(version, u.CurrentVersion)" ConfirmLabel="@Text.UpdateInstall(version)"
+                           OnCancel="() => _confirmInstall = null" OnConfirm="() => InstallAsync(version)" />
+        }
+    }
+
     <section class="panel">
         <h2>@Text.ServerProcess</h2>
         <dl class="meta" data-testid="server-process">
@@ -175,6 +268,9 @@
     private bool _busy;
     private List<IsbnCatalogueDto>? _catalogues;
     private List<OcrPageOrderDto>? _ocrPages;
+    private UpdateStatusDto? _update;
+    private string? _confirmInstall;
+    private CancellationTokenSource? _updatePoll;
 
     protected override async Task OnInitializedAsync()
     {
@@ -222,6 +318,16 @@
             {
                 _ocrPages = null;
             }
+            try
+            {
+                _update = await Api.UpdateStatusAsync(Token);
+                FollowInstall();
+            }
+            catch (Exception e) when (e is ApiException or HttpRequestException)
+            {
+                // an older server without the update check
+                _update = null;
+            }
         }
         finally
         {
@@ -240,5 +346,101 @@
         {
             _busy = false;
         }
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        _busy = true;
+        try
+        {
+            await TryAsync(async () => _update = await Api.CheckForUpdatesAsync(Token));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task InstallAsync(string version)
+    {
+        _confirmInstall = null;
+        _busy = true;
+        try
+        {
+            if (await TryAsync(async () => _update = await Api.InstallUpdateAsync(version, Token)))
+            {
+                FollowInstall();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>While an update installs: the progress every second, then, once the server restarts, the page loaded afresh from the new version</summary>
+    private void FollowInstall()
+    {
+        if (_update?.Install.Phase is not ("DOWNLOADING" or "PREPARING" or "RESTARTING") || _updatePoll is not null)
+        {
+            return;
+        }
+        var poll = _updatePoll = new CancellationTokenSource();
+        var from = _update.CurrentVersion;
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                while (!poll.IsCancellationRequested)
+                {
+                    await Task.Delay(1000);
+                    if (poll.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    UpdateStatusDto? status;
+                    try
+                    {
+                        status = await Api.UpdateStatusAsync(Token);
+                    }
+                    catch (Exception e) when (e is ApiException or HttpRequestException)
+                    {
+                        // the server stopped to swap its files
+                        status = null;
+                    }
+                    if (status is null || status.CurrentVersion != from)
+                    {
+                        break;
+                    }
+                    _update = status;
+                    StateHasChanged();
+                    if (status.Install.Phase is not ("DOWNLOADING" or "PREPARING" or "RESTARTING"))
+                    {
+                        return;
+                    }
+                }
+                // the server went away to swap its files: once it answers again (the new version, or the old one after a failed swap,
+                // which the page then reports), load the browser client afresh
+                for (var i = 0; i < 400 && !poll.IsCancellationRequested; i++)
+                {
+                    await Task.Delay(1500);
+                    if (await Interop.ServerIsUpAsync())
+                    {
+                        Nav.NavigateTo("admin/server", forceLoad: true);
+                        return;
+                    }
+                }
+            }
+            finally
+            {
+                _updatePoll = null;
+            }
+        });
+    }
+
+    public override void Dispose()
+    {
+        _updatePoll?.Cancel();
+        base.Dispose();
     }
 }

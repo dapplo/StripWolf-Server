@@ -403,6 +403,11 @@ and `-shm` left from the damaged database), start it. The scan at startup finds 
 
 ## Updating the Docker image
 
+The admin page **Server** shows when a newer version is released, with its release notes: the server asks GitHub twice a day
+(Settings, **Updates**; a server running a pre-release such as `latest` is offered the newer pre-releases, one on a stable version
+only stable releases). A container does not update itself: replacing its own image would need the Docker socket mounted into it,
+which hands the server control of the whole host. Update the image with one of these instead.
+
 The database is upgraded automatically at start. Docker keeps the old image until you remove it, so going back is possible as
 long as the new version did not change the database. Before a new version touches the database the server backs it up (reason
 `upgrade`), so restoring that backup with the old image is the safe way back.
@@ -410,7 +415,27 @@ long as the new version did not change the database. Before a new version touche
 - **Synology Container Manager**: **Image**, the image shows "Update available": **Update** (it pulls the new image and recreates
   the container with the same settings).
 - **Compose** (SSH, in the project folder): `docker compose pull && docker compose up -d`.
-- **Watchtower** or similar can do it automatically; with `latest` that means every merge to `main`.
+- **Watchtower** or similar can do it automatically; with `latest` that means every merge to `main`. A Watchtower container next to
+  StripWolf that looks once a night and updates only containers labelled for it:
+
+  ```yaml
+  services:
+    stripwolf:
+      # ... as above, plus:
+      labels:
+        - com.centurylinklabs.watchtower.enable=true
+    watchtower:
+      image: containrrr/watchtower
+      restart: unless-stopped
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+      environment:
+        - WATCHTOWER_LABEL_ENABLE=true
+        - WATCHTOWER_CLEANUP=true
+        - WATCHTOWER_SCHEDULE=0 0 4 * * *
+  ```
+
+  Watchtower gets the Docker socket, not StripWolf: it is a separate, small program whose only job is this.
 
 To stay on one version, use its tag (`ghcr.io/dapplo/stripwolf-server:0.2.0-ci.379`) instead of `latest`. The version running is
 on the admin page **Server**.
@@ -684,9 +709,46 @@ true, loaded with `launchctl load`; or simply start it in Terminal when needed.
 
 ## Updating
 
-Stop the server, replace the executable folder's contents with the new version (keep `data/` and your `appsettings.json`
-changes), and start it again; the database is migrated at startup, after a backup of it (reason `upgrade`, [backup.md](backup.md)). With a `DataPath` outside the folder, unpack the new version
-anywhere and point it at the same data folder.
+The admin page **Server** shows when a newer version is released, with its release notes (the server asks GitHub a few minutes
+after it starts and then every 12 hours; Settings, **Updates** turns that off or offers pre-releases too). A standalone download can
+**update itself**: **Install ... and restart** on that page
+
+1. downloads the archive of its platform from the release and checks it against the SHA-256 the release names,
+2. unpacks it into `.update/` next to the executable and starts the new version once with `--self-check` (a version that does not
+   start on this machine, for example without its native libraries, is refused here and nothing changes),
+3. stops the server as Ctrl+C would (scans, conversions and lookups continue after the start),
+4. swaps the files: everything the new version brings replaces the old one, which moves to `.update/previous/`; `data/` and your
+   `appsettings.json` stay as they are,
+5. starts the new version, which migrates the database after a backup of it (reason `upgrade`, [backup.md](backup.md)). The page
+   reloads when it is back and says what the update did.
+
+On Linux and macOS the new version starts in the same process (same process id, terminal and arguments), so a terminal, systemd and
+launchd simply keep it. On Windows it starts in the same console window and the old process ends. If a swap fails, every file is put
+back and the old version starts again; the Server page shows why.
+
+- **Going back**: stop the server, move the contents of `.update/previous/` back into the folder, start it. If the new version
+  changed the database, restore its `upgrade` backup (made by the new version before it migrated) too. `.update/previous/` is kept
+  until the next update.
+- **systemd** with the unit above: `ProtectSystem=strict` makes `/opt/stripwolf-server` read-only for the server, so the page says
+  it cannot update itself. To allow it, add `ReadWritePaths=/opt/stripwolf-server` and give the folder to the service user
+  (`sudo chown -R stripwolf /opt/stripwolf-server`); otherwise update by hand as below.
+- **NSSM** (Windows service): NSSM starts the program again whenever it exits, so let it do the start: add
+  `StripWolf__Update__Relaunch=false` to its environment (`nssm set StripWolf AppEnvironmentExtra StripWolf__DataPath=C:\StripWolf\data
+  StripWolf__Update__Relaunch=false`; the command replaces the whole list). The server then exits after the swap (exit code 75) and
+  NSSM starts the new version.
+- **By hand**: stop the server, replace the executable folder's contents with the new version (keep `data/` and your
+  `appsettings.json` changes), and start it again. With a `DataPath` outside the folder, unpack the new version anywhere and point it
+  at the same data folder.
+
+| Setting | Default | |
+|---|---|---|
+| `StripWolf:Update:Check` | `true` | Ask GitHub for new versions (also in Settings) |
+| `StripWolf:Update:PreReleases` | `false` | Offer pre-releases too; a server running a pre-release is offered newer ones either way (also in Settings) |
+| `StripWolf:Update:Relaunch` | `true` | Start the new version after an update; `false`: exit with code 75 and leave it to the service manager |
+| `StripWolf:Update:Repository` | `dapplo/StripWolf-Server` | The GitHub repository whose releases are the updates |
+| `StripWolf:Update:ApiUrl` | `https://api.github.com` | The GitHub API (GitHub Enterprise, tests) |
+
+The check sends GitHub one anonymous request (your address and the server version in the user agent) twice a day; nothing else.
 
 ## Development with Aspire
 

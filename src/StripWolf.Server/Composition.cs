@@ -18,6 +18,7 @@ using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Catalogues;
 using StripWolf.Server.Files;
 using StripWolf.Server.Ocr;
+using StripWolf.Server.Releases;
 using StripWolf.Server.Remotes;
 using StripWolf.Server.Application.Backups;
 using StripWolf.Server.Recovery;
@@ -223,6 +224,12 @@ public static class Composition
         services.AddSingleton<ServerRestart>();
         services.AddSingleton<BackupService>();
         services.AddHostedService<BackupScheduler>();
+        // The update check and the self-update of the standalone downloads (docs/install.md, "Updating"); the Scheduler starts the checks
+        services.AddSingleton<ReleaseTransport>();
+        services.AddSingleton<StripWolf.Server.Application.Updates.IReleaseFeed, GitHubReleaseFeed>();
+        services.AddSingleton(_ => StripWolf.Server.Updates.InstallationFacts.Current());
+        services.AddSingleton<StripWolf.Server.Application.Updates.IServerInstallation, StripWolf.Server.Updates.StandaloneInstallation>();
+        services.AddSingleton<StripWolf.Server.Application.Updates.UpdateService>();
         // logs what holds the server up when it stops answering (docs/architecture.md, "Stall watchdog")
         services.AddSingleton<RequestTracker>();
         services.AddSingleton<CountsCache>();

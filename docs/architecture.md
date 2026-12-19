@@ -22,6 +22,7 @@ Dependencies point inwards only; `tests/StripWolf.Server.Tests/ArchitectureTests
 | `StripWolf.Server.Ocr` | Driven adapter: the ONNX Runtime text recognition (RapidOCR models), `docs/ocr.md` | Application, Domain |
 | `StripWolf.Server.Catalogues` | Driven adapter: the HTTP clients and parsers of the online ISBN catalogues, `docs/isbn-lookup.md` | Application, Domain |
 | `StripWolf.Server.Remotes` | Driven adapter: the HTTP client of remote Komga and StripWolf Servers for the remote sync (`RemoteServerClient`, no redirects, bounded answers), `docs/remote-sync.md` | Application, Domain |
+| `StripWolf.Server.Releases` | Driven adapter: the server's own releases from GitHub's REST API and their downloads (`GitHubReleaseFeed`, https only, bounded answers), for the update check and the self-update (docs/install.md, "Updating") | Application, Domain |
 | `StripWolf.Server.Web` | HTTP plumbing both APIs share: the authentication handler and policies, the Komga/Spring error body (`Infrastructure/ApiErrors.cs`), security, cache and activity middleware, `PageService` (page and file responses), the multipart upload body, the event hub behind the server-sent events (`Events/`), the search request parser, request helpers | Application, Domain |
 | `StripWolf.Server.KomgaApi` | Driving adapter: the Komga API (`/api/v1`, `/api/v2`, `/sse/v1/events`, `/api/logout`), strictly Komga's endpoints and fields (`docs/komga-compatibility.md`). Its own Komga DTOs (`Dtos/`) and JSON context (`Json/`), mapped from the domain by `Endpoints/KomgaMapper.cs` (Riok.Mapperly, source-generated) | Web, Application, Domain (not Contracts) |
 | `StripWolf.Server.StripWolfApi` | Driving adapter: the StripWolf API, every route under `/api/stripwolf/v1` (`docs/stripwolf-api.md`): all of Komga's endpoints again plus the StripWolf extras; the server administration under `/api/stripwolf/v1/admin` (the admin API, `Api.AdminPrefix`). DTOs from Contracts and Contracts.Admin, mapped by `ContractMapper.cs` (Mapperly) | Web, Contracts, Contracts.Admin, Application, Domain |
@@ -50,6 +51,8 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 | `ITextRecognition`, `ITextReader` | text lines of a page image | Ocr (`OcrEngine`, `PageTextReader`, ONNX Runtime) |
 | `IBookCatalogues` | book records by ISBN from online catalogues | Catalogues (`CatalogueClient`) |
 | `IRemoteServers` | libraries, series, books and files of a remote Komga or StripWolf Server | Remotes (`RemoteServerClient`) |
+| `IReleaseFeed` | the server's releases and their files | Releases (`GitHubReleaseFeed`) |
+| `IServerInstallation` | how the server was installed; unpacking and checking a new version next to it | host (`Updates/StandaloneInstallation.cs`) |
 | `IUploadBody` | the body of an upload request | Web (`Uploads/MultipartUpload.cs`, `HttpUploadBody`) |
 
 Web declares one port of its own, `IStripWolfEventFormat` (the StripWolf-only server-sent events), which the StripWolf API
@@ -135,6 +138,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy. Behind a reverse proxy without it, every client has the proxy's address, so failed sign-ins of one client delay the sign-ins (not the API keys) of all |
 | `AccessLog:Enabled`, `AccessLog:RetentionDays` | `true`, 30 | Note requests without a signed-in user, one row per address and day, and how many days to keep them (docs/access-log.md) |
 | `IsbnLookup:SourcesByGroup:<prefix>` | per registration group (978-3 DNB, 978-2 BnF, 978-90/94 KB, 978-0/1 LoC, ...) | The catalogues asked for the ISBNs of one group, in order, see `docs/isbn-lookup.md` |
+| `Update:Check`, `PreReleases`, `Relaunch`, `Repository`, `ApiUrl` | `true`, `false`, `true`, `dapplo/StripWolf-Server`, `https://api.github.com` | The update check (GitHub releases every 12 hours) and the self-update of the standalone downloads, see docs/install.md, "Updating" |
 | `Ocr:ModelPath`, `Threads`, `MaxTextPages`, `DetectionSide` | `ocr` next to the binary; 1; 3; 1280 | The text recognition of imprint pages (library option `importOcrIsbn`), see `docs/ocr.md` |
 
 ### Settings in the browser
@@ -144,12 +148,12 @@ Admins can change many of these settings on the page **Settings** (`/admin/setti
 key `setting:option:<key>`) and wins over the container's until an admin resets it ("Use the container's value"). The list is
 `ServerSettingDefinitions` (Application): scanning workers and limits, conversions, reading and PDF limits, uploads, session lifetimes
 and the shortest password, `PublicUrl`, `ServerName`, `PairingMinutes`, `IdleTrimSeconds`, `KeepDatabaseCached`, the ISBN lookup (catalogue lists, Google
-Books API key, contact address, intervals), OCR and the backup schedule and retention. Deliberately **container-only**: `DataPath`,
+Books API key, contact address, intervals), OCR, the backup schedule and retention, and the update check (`Update:Check`, `Update:PreReleases`). Deliberately **container-only**: `DataPath`,
 `Backup:Path`, `Backup:CheckOnStart` and `Backup:RestoreFrom` (they act before the database with the stored settings is open), `AdminEmail`/`AdminPassword`,
 `ResetAdminPassword` (it must take access to the server itself, not an admin session),
 `LibraryRoots` (which folders a library may use is a decision of whoever runs the container), `PasswordIterations`,
 `MaxRequestBodyBytes`, `ThumbnailUploadMaxBytes`, `UploadChunkBytes`, `MaxImagePixels`, `ThumbnailWidth`/`Height`,
-`EventStreams*`, `ForwardedHeaders`, `Ocr:ModelPath`, and the listening address, ports and HTTPS (Kestrel): security guards and what
+`EventStreams*`, `ForwardedHeaders`, `Ocr:ModelPath`, `Update:Repository`/`ApiUrl` (where program files come from)/`Relaunch`, and the listening address, ports and HTTPS (Kestrel): security guards and what
 the server needs before it can read its database.
 
 `ServerSettings.LoadAsync` writes the saved values into the one `StripWolfOptions` instance first thing in `InitializeStripWolfAsync`,

@@ -801,6 +801,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .details-block > summary { cursor: pointer; color: var(--text-muted); font-weight: 600; padding: 4px 0; width: max-content; }
 .details-block .meta { margin: 8px 0 0; }
 .details-block .long { white-space: pre-line; }
+.release-notes { white-space: pre-line; overflow-wrap: anywhere; font-size: 0.9em; margin: 6px 0; }
 
 /* ---------- uploads ---------- */
 .nav-item .nav-count { margin-left: auto; flex: none; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--accent-text); font-size: .75rem; text-align: center; }

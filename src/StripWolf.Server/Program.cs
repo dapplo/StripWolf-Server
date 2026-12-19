@@ -9,9 +9,12 @@ if (args is ["--self-check"])
 // Fewer glibc malloc arenas: less free but resident native heap (see NativeHeap)
 StripWolf.Server.Application.Infrastructure.NativeHeap.LimitArenas();
 
-// A restore (docs/backup.md) restarts the server inside the process: the loop builds and starts it again on the restored database
+// A restore (docs/backup.md) restarts the server inside the process: the loop builds and starts it again on the restored database.
+// A self-update (docs/install.md, "Updating") leaves the loop: the new version is swapped in once the server has stopped.
 StripWolf.Server.Recovery.RecoveryHost.Args = args;
 var restart = false;
+StripWolf.Server.Application.Updates.StagedUpdate? update = null;
+var relaunch = true;
 do
 {
     // A published server finds its client files next to the binary, whatever the working directory.
@@ -47,16 +50,19 @@ do
     app.UseStripWolf();
     // resolved before RunAsync: it disposes the services when the server stops
     var serverRestart = app.Services.GetRequiredService<StripWolf.Server.Application.Infrastructure.ServerRestart>();
+    var updateSettings = app.Services.GetRequiredService<StripWolf.Server.Application.Configuration.StripWolfOptions>().Update;
     // the real server takes the addresses over
     if (startingPage is not null)
     {
         await startingPage.StopAsync();
     }
     await app.RunAsync();
-    restart = serverRestart.Requested;
+    update = serverRestart.Update;
+    relaunch = updateSettings.Relaunch;
+    restart = serverRestart.Requested && update is null;
 }
 while (restart);
-return 0;
+return update is null ? 0 : StripWolf.Server.Updates.SelfUpdate.ApplyAndRestart(update, args, relaunch);
 
 /// <summary>Entry point marker for the integration tests.</summary>
 public partial class Program;

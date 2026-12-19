@@ -197,6 +197,7 @@ public static class ServerSettingDefinitions
     public const string IsbnLookup = "isbnLookup";
     public const string Ocr = "ocr";
     public const string Backups = "backups";
+    public const string Updates = "updates";
 
     private const long GiB = 1024L * 1024 * 1024;
     private const long MiB = 1024L * 1024;
@@ -311,6 +312,10 @@ public static class ServerSettingDefinitions
         Integer("Backup:KeepWeeks", Backups, ServerSettingApply.Live, 0, 520, o => o.Backup.KeepWeeks, (o, v) => o.Backup.KeepWeeks = v),
         Integer("Backup:KeepMonths", Backups, ServerSettingApply.Live, 0, 240, o => o.Backup.KeepMonths, (o, v) => o.Backup.KeepMonths = v),
         Integer("Backup:KeepUpgrades", Backups, ServerSettingApply.Live, 0, 100, o => o.Backup.KeepUpgrades, (o, v) => o.Backup.KeepUpgrades = v),
+
+        // updates (docs/install.md, "Updating"; the repository, the API address and the restart after an install are container-only)
+        Flag("Update:Check", Updates, o => o.Update.Check, (o, v) => o.Update.Check = v),
+        Flag("Update:PreReleases", Updates, o => o.Update.PreReleases, (o, v) => o.Update.PreReleases = v),
     ];
 
     /// <summary>The definition of <paramref name="key"/> (case ignored), or null</summary>

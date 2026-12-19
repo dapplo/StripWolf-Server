@@ -35,6 +35,7 @@
     <ProjectReference Include="..\StripWolf.Server.Files\StripWolf.Server.Files.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Imaging\StripWolf.Server.Imaging.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Ocr\StripWolf.Server.Ocr.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.Releases\StripWolf.Server.Releases.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Remotes\StripWolf.Server.Remotes.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Web\StripWolf.Server.Web.csproj" />
     <ProjectReference Include="..\StripWolf.Server.StripWolfApi\StripWolf.Server.StripWolfApi.csproj" />

@@ -66,6 +66,8 @@ public class TestServer : WebApplicationFactory<Program>
         builder.UseSetting("StripWolf:ConvertOnScan", "false");
         builder.UseSetting("StripWolf:PasswordIterations", "1000");
         builder.UseSetting("StripWolf:ImageWorkers", "1");
+        // no request to GitHub from the tests (UpdateTests give the update check a release feed of their own)
+        builder.UseSetting("StripWolf:Update:Check", "false");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         foreach (var (key, value) in Settings)
         {

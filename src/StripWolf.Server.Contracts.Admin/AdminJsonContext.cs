@@ -58,6 +58,8 @@ namespace StripWolf.Server.Contracts.Admin;
 [JsonSerializable(typeof(BookOcrDto))]
 [JsonSerializable(typeof(List<OcrPageOrderDto>))]
 [JsonSerializable(typeof(ServerStatusDto))]
+[JsonSerializable(typeof(UpdateStatusDto))]
+[JsonSerializable(typeof(UpdateInstallRequestDto))]
 [JsonSerializable(typeof(AccessAttemptsDto))]
 [JsonSerializable(typeof(BackupOverviewDto))]
 [JsonSerializable(typeof(BackupDto))]
