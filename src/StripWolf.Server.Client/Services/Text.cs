@@ -709,6 +709,10 @@ public static class Text
         {
             "RATE_LIMITED" when u.Problem == "daily quota used up" =>
                 CatalogueName(u.Source) + L("IsbnUnavailable_1") + After(u.Until),
+            "RATE_LIMITED" when u.Problem == "API key refused: check the Google Books API key" =>
+                CatalogueName(u.Source) + L("IsbnUnavailable_5") + After(u.Until),
+            "RATE_LIMITED" when u.Problem == "sign-in refused: check the Metron API token" =>
+                CatalogueName(u.Source) + L("IsbnUnavailable_6") + After(u.Until),
             "RATE_LIMITED" => CatalogueName(u.Source) + L("IsbnUnavailable_2") + After(u.Until),
             _ => CatalogueName(u.Source) + L("IsbnUnavailable_3") + (string.IsNullOrWhiteSpace(u.Problem) ? "" : " (" + u.Problem + ")") + L("IsbnUnavailable_4"),
         }));

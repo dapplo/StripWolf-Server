@@ -429,6 +429,66 @@ public class IsbnLookupServerTests
     }
 
     [Fact]
+    public async Task A_refused_google_key_stops_asking_google_until_another_key_is_entered()
+    {
+        // as on Robin's NAS: a Google Books API key that Google does not accept (its real answer, shortened); every book used to
+        // ask Google again and count a failure ("HTTP 400")
+        var fake = new FakeCatalogues
+        {
+            GoogleStatus = HttpStatusCode.BadRequest,
+            GoogleErrorBody = """{"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "errors": [{"message": "API key not valid. Please pass a valid API key.", "domain": "global", "reason": "badRequest"}], "status": "INVALID_ARGUMENT", "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "API_KEY_INVALID", "domain": "googleapis.com", "metadata": {"service": "books.googleapis.com"}}]}}""",
+            // so that both books need Google (for a summary)
+            DnbWithoutSummary = true,
+            OpenLibraryKnowsNothing = true,
+        };
+        using var server = Server(fake);
+        server.Settings["StripWolf:IsbnLookup:GoogleBooksApiKey"] = "wrong-key";
+        WriteComic(Path.Combine(server.LibraryPath, "Reihe", "Reihe 1.cbz"), Known);
+        WriteComic(Path.Combine(server.LibraryPath, "Reihe", "Reihe 2.cbz"), OnlyGoogle);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false, lookupIsbnMetadata = true }, Ct))
+        {
+            created.EnsureSuccessStatusCode();
+        }
+        await DocumentTests.SettleAsync(server);
+
+        // one refused request, then Google is not asked again; the DNB's details are filled meanwhile
+        Assert.Equal(1, fake.Requests.Count(r => r.Host == "www.googleapis.com"));
+        var books = await BooksAsync(admin);
+        Assert.Equal("Jaina", books["Reihe 1"]["metadata"]!["title"]!.GetValue<string>());
+        var google = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/isbn-lookup/catalogues", Ct))).AsArray()
+            .Single(c => c!["source"]!.GetValue<string>() == "GOOGLEBOOKS")!;
+        Assert.Equal("RATE_LIMITED", google["status"]!.GetValue<string>());
+        Assert.Equal(0, google["failed"]!.GetValue<int>());
+        Assert.Equal(StripWolf.Server.Catalogues.CatalogueClient.GoogleKeyRefused, google["lastProblem"]!.GetValue<string>());
+        // both book pages say why Google was not asked, also the one that met the block without asking
+        foreach (var name in new[] { "Reihe 1", "Reihe 2" })
+        {
+            var lookup = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books[name]["id"]!.GetValue<string>()}/isbn-lookup", Ct));
+            var unavailable = Assert.Single(lookup["unavailable"]!.AsArray())!;
+            Assert.Equal("GOOGLEBOOKS", unavailable["source"]!.GetValue<string>());
+            Assert.Equal("RATE_LIMITED", unavailable["reason"]!.GetValue<string>());
+            Assert.Equal(StripWolf.Server.Catalogues.CatalogueClient.GoogleKeyRefused, unavailable["problem"]!.GetValue<string>());
+        }
+
+        // another key ends the block at once
+        fake.GoogleStatus = null;
+        using (var saved = await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings",
+            new { values = new Dictionary<string, string> { ["IsbnLookup:GoogleBooksApiKey"] = "right-key" } }, Ct))
+        {
+            saved.EnsureSuccessStatusCode();
+        }
+        var again = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/books/{books["Reihe 2"]["id"]!.GetValue<string>()}/isbn-lookup", null, Ct));
+        Assert.Empty(again["unavailable"]!.AsArray());
+        var asked = fake.Requests.Last(r => r.Host == "www.googleapis.com");
+        Assert.Contains("key=right-key", asked.Query, StringComparison.Ordinal);
+        var filled = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Reihe 2"]["id"]!.GetValue<string>()}/isbn-lookup", Ct));
+        Assert.Equal("APPLIED", filled["result"]!.GetValue<string>());
+        Assert.Contains(filled["fields"]!.AsArray(), f => f!["sources"]!.AsArray().Any(source => source!.GetValue<string>() == "GOOGLEBOOKS"));
+    }
+
+    [Fact]
     public async Task A_rate_limited_catalogue_leaves_the_books_for_later()
     {
         var fake = new FakeCatalogues { DnbStatus = HttpStatusCode.TooManyRequests };

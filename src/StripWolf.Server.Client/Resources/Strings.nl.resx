@@ -473,6 +473,8 @@
   <data name="IsbnUnavailable_2" xml:space="preserve"><value> vroeg om te wachten; opnieuw gevraagd</value></data>
   <data name="IsbnUnavailable_3" xml:space="preserve"><value> was niet bereikbaar</value></data>
   <data name="IsbnUnavailable_4" xml:space="preserve"><value>; wordt later opnieuw geprobeerd</value></data>
+  <data name="IsbnUnavailable_5" xml:space="preserve"><value> weigerde de API-sleutel (controleer hem onder Instellingen, ISBN-zoeken); opnieuw gevraagd</value></data>
+  <data name="IsbnUnavailable_6" xml:space="preserve"><value> weigerde de aanmelding (controleer het Metron-API-token onder Instellingen); opnieuw gevraagd</value></data>
   <data name="After_1" xml:space="preserve"><value> na </value></data>
   <data name="After_2" xml:space="preserve"><value> later</value></data>
   <data name="CatalogueName_DNB" xml:space="preserve"><value>Deutsche Nationalbibliothek</value></data>

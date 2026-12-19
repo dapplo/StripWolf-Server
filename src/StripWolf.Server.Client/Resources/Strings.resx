@@ -473,6 +473,8 @@
   <data name="IsbnUnavailable_2" xml:space="preserve"><value> asked to wait; asked again</value></data>
   <data name="IsbnUnavailable_3" xml:space="preserve"><value> could not be reached</value></data>
   <data name="IsbnUnavailable_4" xml:space="preserve"><value>; tried again later</value></data>
+  <data name="IsbnUnavailable_5" xml:space="preserve"><value> refused the API key (check it under Settings, ISBN lookup); asked again</value></data>
+  <data name="IsbnUnavailable_6" xml:space="preserve"><value> refused the sign-in (check the Metron API token under Settings); asked again</value></data>
   <data name="After_1" xml:space="preserve"><value> after </value></data>
   <data name="After_2" xml:space="preserve"><value> later</value></data>
   <data name="CatalogueName_DNB" xml:space="preserve"><value>Deutsche Nationalbibliothek</value></data>

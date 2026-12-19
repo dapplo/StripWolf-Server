@@ -61,8 +61,11 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         public bool AskedBefore;
         public DateTimeOffset BlockedUntil;
 
-        // the Metron account that was refused (the block ends when another one is configured)
+        // the Metron account or Google Books API key that was refused (the block ends when another one is configured)
         public string? BlockedFor;
+
+        // why the catalogue is blocked ("daily quota used up", a refused account or key), told to everyone who meets the block
+        public string? BlockedProblem;
 
         // health, guarded by the client's lock
         public int Asked, Found, NotFound, Failed, Unreadable, RateLimited, ProblemsInARow;
@@ -243,7 +246,9 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
     {
         lock (_lock)
         {
-            return _sources.TryGetValue(source, out var state) && state.BlockedUntil > clock.GetUtcNow() ? state.BlockedUntil : null;
+            // a refused account or key no longer blocks once another one is entered (the next request ends the block)
+            return _sources.TryGetValue(source, out var state) && state.BlockedUntil > clock.GetUtcNow()
+                && (state.BlockedFor is null || state.BlockedFor == Credential(source)) ? state.BlockedUntil : null;
         }
     }
 
@@ -267,23 +272,18 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         await state.Gate.WaitAsync(cancellationToken);
         try
         {
-            if (metron && state.BlockedFor is { } blockedFor && blockedFor != MetronAccount())
-            {
-                // the account was refused, and an admin has entered another one since
-                state.BlockedUntil = default;
-                state.BlockedFor = null;
-            }
+            UnblockForNewCredential(state, source);
             if (state.BlockedUntil > clock.GetUtcNow())
             {
-                return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: state.BlockedUntil);
+                return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: state.BlockedUntil, Problem: state.BlockedProblem);
             }
             var answer = metron ? await MetronAsync(state, isbn, cancellationToken) : await RequestAsync(state, source, isbn, Url(source, isbn)!, cancellationToken);
             Count(source, state, answer);
             if (answer.Outcome == CatalogueOutcome.RateLimited)
             {
-                state.BlockedUntil = answer.RetryAfter ?? clock.GetUtcNow() + MinBackoff;
-                state.BlockedFor = metron && answer.Problem == MetronSignInRefused ? MetronAccount() : null;
-                logger.LogWarning("ISBN lookup: {Source} asked to slow down; not asked again before {Until:u}", source, state.BlockedUntil);
+                Block(state, source, answer.RetryAfter, answer.Problem);
+                logger.LogWarning("ISBN lookup: {Source} asked to slow down ({Problem}); not asked again before {Until:u}", source,
+                    answer.Problem ?? "rate limit", state.BlockedUntil);
                 answer = answer with { RetryAfter = state.BlockedUntil };
             }
             return answer;
@@ -411,18 +411,12 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             }
         }
         await state.Gate.WaitAsync(cancellationToken);
-        var metron = source == LookupSources.Metron;
         try
         {
-            if (metron && state.BlockedFor is { } blockedFor && blockedFor != MetronAccount())
-            {
-                // the account was refused, and an admin has entered another one since
-                state.BlockedUntil = default;
-                state.BlockedFor = null;
-            }
+            UnblockForNewCredential(state, source);
             if (state.BlockedUntil > clock.GetUtcNow())
             {
-                return new CatalogueSearchAnswer(CatalogueOutcome.RateLimited, [], state.BlockedUntil, metron && state.BlockedFor is not null ? MetronSignInRefused : null);
+                return new CatalogueSearchAnswer(CatalogueOutcome.RateLimited, [], state.BlockedUntil, state.BlockedProblem);
             }
             List<CatalogueHit> hits = [];
             var answer = await RequestAsync(state, source, "a title search", url, cancellationToken, body =>
@@ -432,9 +426,9 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             }, accept, Math.Max(_settings.TimeoutSeconds, SearchTimeoutSeconds));
             if (answer.Outcome == CatalogueOutcome.RateLimited)
             {
-                state.BlockedUntil = answer.RetryAfter ?? clock.GetUtcNow() + MinBackoff;
-                state.BlockedFor = metron && answer.Problem == MetronSignInRefused ? MetronAccount() : null;
-                logger.LogWarning("Catalogue search: {Source} asked to slow down; not asked again before {Until:u}", source, state.BlockedUntil);
+                Block(state, source, answer.RetryAfter, answer.Problem);
+                logger.LogWarning("Catalogue search: {Source} asked to slow down ({Problem}); not asked again before {Until:u}", source,
+                    answer.Problem ?? "rate limit", state.BlockedUntil);
                 return new CatalogueSearchAnswer(CatalogueOutcome.RateLimited, [], state.BlockedUntil, answer.Problem);
             }
             if (answer.Outcome == CatalogueOutcome.Failed)
@@ -483,6 +477,39 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
 
     /// <summary>Why Metron is blocked when it refused the account (401, 403)</summary>
     public const string MetronSignInRefused = "sign-in refused: check the Metron API token";
+
+    /// <summary>Why Google Books is blocked when it refused the configured API key (400 "API key not valid", 403 for a restricted key)</summary>
+    public const string GoogleKeyRefused = "API key refused: check the Google Books API key";
+
+    /// <summary>
+    /// The account or key a catalogue is asked with, when a refusal of it blocks the catalogue until another one is entered
+    /// (Metron's account, the Google Books API key); null for the other catalogues
+    /// </summary>
+    private string? Credential(string source) => source switch
+    {
+        LookupSources.Metron => MetronAccount(),
+        LookupSources.GoogleBooks => "key\n" + (_settings.GoogleBooksApiKey?.Trim() ?? ""),
+        _ => null,
+    };
+
+    /// <summary>Blocks the catalogue (guarded by its gate); a refused account or key is remembered, so that entering another one ends the block</summary>
+    private void Block(SourceState state, string source, DateTimeOffset? until, string? problem)
+    {
+        state.BlockedUntil = until ?? clock.GetUtcNow() + MinBackoff;
+        state.BlockedProblem = problem;
+        state.BlockedFor = problem is MetronSignInRefused or GoogleKeyRefused ? Credential(source) : null;
+    }
+
+    /// <summary>Ends the block of a refused account or key once an admin has entered another one (guarded by the catalogue's gate)</summary>
+    private void UnblockForNewCredential(SourceState state, string source)
+    {
+        if (state.BlockedFor is { } blockedFor && blockedFor != Credential(source))
+        {
+            state.BlockedUntil = default;
+            state.BlockedFor = null;
+            state.BlockedProblem = null;
+        }
+    }
 
     private string MetronAccount() => HasMetronToken(_settings)
         ? "token\n" + _settings.MetronApiToken!.Trim()
@@ -555,13 +582,20 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
                 // every further request would be refused too: not asked again before another account is entered (or 6 hours pass)
                 return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: clock.GetUtcNow() + MaxBackoff, Problem: MetronSignInRefused);
             }
+            if (source == LookupSources.GoogleBooks && response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden
+                && !string.IsNullOrWhiteSpace(_settings.GoogleBooksApiKey) && RefusesKey(await ReadStartAsync(response, timeout.Token)))
+            {
+                // a wrong API key (400 "API key not valid", reason API_KEY_INVALID) or one that may not use the Books API (403): every
+                // further request would be refused too, so Google is not asked again before another key is entered (or 6 hours pass)
+                return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: clock.GetUtcNow() + MaxBackoff, Problem: GoogleKeyRefused);
+            }
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable
                 || (source == LookupSources.GoogleBooks && response.StatusCode == HttpStatusCode.Forbidden))
             {
                 // Google Books answers its daily quota with 429 "Quota exceeded ... 'Queries per day'" and no Retry-After: asking
                 // again in minutes only spends requests (without an API key the shared quota is often 0)
                 var daily = source == LookupSources.GoogleBooks
-                    && (response.StatusCode == HttpStatusCode.Forbidden || await SaysPerDayAsync(response, timeout.Token));
+                    && (response.StatusCode == HttpStatusCode.Forbidden || SaysPerDay(await ReadStartAsync(response, timeout.Token)));
                 return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: RetryAfter(response, daily),
                     Problem: daily ? "daily quota used up" : null);
             }
@@ -666,8 +700,21 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
 
     private static string Truncate(string text) => text.Length <= 200 ? text : text[..200] + "…";
 
-    /// <summary>Whether a rate-limit answer names a daily quota (the first 4 KB of its body)</summary>
-    private static async Task<bool> SaysPerDayAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    /// <summary>Whether a rate-limit answer names a daily quota</summary>
+    private static bool SaysPerDay(string text) =>
+        text.Contains("per day", StringComparison.OrdinalIgnoreCase) || text.Contains("PerDay", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether Google's error answer refuses the API key itself: <c>API_KEY_INVALID</c> ("API key not valid"), a key restricted to
+    /// other services, addresses or referrers (<c>API_KEY_SERVICE_BLOCKED</c>, <c>API_KEY_IP_ADDRESS_BLOCKED</c>, ...), or a project
+    /// without the Books API (<c>SERVICE_DISABLED</c>); not a used-up quota
+    /// </summary>
+    internal static bool RefusesKey(string text) =>
+        !SaysPerDay(text) && (text.Contains("API_KEY_", StringComparison.Ordinal) || text.Contains("API key", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("SERVICE_DISABLED", StringComparison.Ordinal));
+
+    /// <summary>The start of an error answer's body (its first 4 KB), empty when it cannot be read</summary>
+    private static async Task<string> ReadStartAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         try
         {
@@ -679,12 +726,11 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             {
                 length += read;
             }
-            var text = System.Text.Encoding.UTF8.GetString(buffer, 0, length);
-            return text.Contains("per day", StringComparison.OrdinalIgnoreCase) || text.Contains("PerDay", StringComparison.Ordinal);
+            return System.Text.Encoding.UTF8.GetString(buffer, 0, length);
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
-            return false;
+            return "";
         }
     }
 
