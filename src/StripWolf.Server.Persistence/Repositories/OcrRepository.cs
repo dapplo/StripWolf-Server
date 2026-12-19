@@ -25,11 +25,14 @@ public sealed class OcrRepository(Database database) : IOcrRepository
                  AND (bc.result = '{BarcodeResults.Found}' OR bc.reader_version >= {barcodeVersion})))
         AND (bo.book_id IS NULL OR bo.file_size <> b.file_size OR bo.file_last_modified <> b.file_last_modified
              OR (bo.result <> '{OcrResults.Found}' AND bo.reader_version < {version} AND NOT {OcrUpc}))
-        AND NOT {OtherUpc}
+        AND NOT {OtherCode}
         """;
 
-    /// <summary>The book has a UPC from its barcode or ComicInfo.xml: the OCR skips it (aliases b)</summary>
-    private static readonly string OtherUpc = UpcSql.BookHasUpc($"g.source <> '{IsbnSources.Ocr}'");
+    /// <summary>
+    /// The book is identified by a code from its barcode or ComicInfo.xml (a UPC, a magazine's press code with its issue add-on, a
+    /// shop's EAN-13; Robin, 2026-12-19: "If there is a barcode, why should an imprint scan be done?"): the OCR skips it (aliases b)
+    /// </summary>
+    private static readonly string OtherCode = UpcSql.BookHasCode($"g.source <> '{IsbnSources.Ocr}'");
 
     /// <summary>The OCR read a UPC in the book (at its current file state, the GTIN goes when the file changes; alias b)</summary>
     private static readonly string OcrUpc = UpcSql.BookHasUpc($"g.source = '{IsbnSources.Ocr}'");
@@ -37,13 +40,13 @@ public sealed class OcrRepository(Database database) : IOcrRepository
     /// <summary>
     /// A book of the catalogue whose imprint pages were searched already (aliases b, md, bm, ci, bo), like
     /// <see cref="BarcodeRepository.Searched"/>: by the current reader or with an ISBN found, at the file state it has now, and its
-    /// ISBN does not come from the file or its barcode, nor its UPC unless the OCR found its ISBN (those make the search moot,
+    /// ISBN does not come from the file or its barcode, nor its barcode code unless the OCR found its ISBN (those make the search moot,
     /// <see cref="Pending"/> skips them). A book whose UPC the OCR read stays searched like one with an ISBN found.
     /// </summary>
     internal static string Searched(string version) => $"""
         {BarcodeRepository.InCatalogue}
         AND bm.isbn_source NOT IN ('{IsbnSources.ComicInfo}', '{IsbnSources.Barcode}') AND COALESCE(ci.gtin, '') = ''
-        AND (bm.isbn_source = '{IsbnSources.Ocr}' OR NOT {OtherUpc})
+        AND (bm.isbn_source = '{IsbnSources.Ocr}' OR NOT {OtherCode})
         AND bo.book_id IS NOT NULL AND bo.file_size = b.file_size AND bo.file_last_modified = b.file_last_modified
         AND (bo.result = '{OcrResults.Found}' OR bo.reader_version >= {version} OR {OcrUpc})
         """;

@@ -163,9 +163,15 @@ public class OcrServerTests
         Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
         Assert.Empty(await ocr.CountPendingAsync(ImprintPages.Version, ComicBarcodes.Version, Ct));
         Assert.Equal((0, 0), Counts(await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct)));
-        // a European periodical's code with an add-on is no UPC: the book is still read
-        await database.WriteAsync(session => session.Command("UPDATE book_gtin SET gtin = '9771234567003+00111'").ExecuteNonQuery(), Ct);
+        // so is one a German kiosk issue's press code with its issue add-on names ("4192225109951 10"): its barcode identifies it
+        await database.WriteAsync(session => session.Command("UPDATE book_gtin SET gtin = '4192225109951+10'").ExecuteNonQuery(), Ct);
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+        Assert.Equal((0, 0), Counts(await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct)));
+        // without a code that names it (a press code without its add-on is not kept in book_gtin) the book is read
+        await database.WriteAsync(session => session.Command("DELETE FROM book_gtin").ExecuteNonQuery(), Ct);
         Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+        await database.WriteAsync(session => session.Command(
+            $"INSERT INTO book_gtin (book_id, source, gtin) VALUES ('{bookId}', 'BARCODE', '0759606042029+00111')").ExecuteNonQuery(), Ct);
 
         // a UPC the OCR read itself counts as found: a newer reader does not read the book again, it stays searched
         await database.WriteAsync(session =>

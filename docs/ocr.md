@@ -132,12 +132,16 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
 
 ## When it runs
 
-- **Which books**: like the barcode search (READY, in the catalogue, no ISBN, none locked, no ComicInfo `GTIN`), no issue UPC from
-  the barcode search (`UpcSql.IsUpc`: a US single issue carries no ISBN, its UPC is its number and the UPC lookup at Metron gives
-  its details, so reading its pages would cost hours for nothing; such books are not counted in the OCR's progress either), and only after the
+- **Which books**: like the barcode search (READY, in the catalogue, no ISBN, none locked, no ComicInfo `GTIN`), no code from the
+  barcode search that names the issue (`UpcSql.BookHasCode`, the codes kept in `book_gtin`: a UPC, a magazine's press code or ISSN
+  with its issue add-on, a shop's EAN-13; a US single issue carries no ISBN, its UPC is its number and the UPC lookup at Metron
+  gives its details, and a German kiosk issue such as "4192225109951 10" is named by its press code and issue; reading their pages
+  would cost hours for nothing, Robin 2026-12-19: "If there is a barcode, why should an imprint scan be done?"; such books are not
+  counted in the OCR's progress either), and only after the
   barcode search is done with the book when the library reads barcodes (the barcode is cheaper and more reliable): done by the
   current barcode reader, so when `ComicBarcodes.Version` grows the books it retries wait for that retry first. Books whose
-  barcode is not an ISBN (a magazine or a shop's EAN) are the OCR's too, so the OCR can count more books than the barcode retry. A
+  barcode names no issue (a magazine's code without its add-on) are the OCR's too, so the OCR can count more books than the
+  barcode retry. A
   book is read again only when its file changes, or when nothing was found and `ImprintPages.Version` grew (a UPC the OCR read
   itself counts as found here).
 - **When**: a `ReadIsbnTextTask` per library, queued after each analysis that analyzed books, after the barcode search, when the
