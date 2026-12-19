@@ -45,6 +45,8 @@ jobs:
   # Native AOT compiles only for the operating system and architecture it runs on, so each platform builds on its own runner
   package:
     needs: scope
+    # The same check names as before "always" was added to the matrix
+    name: package (${{ matrix.rid }}, ${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
@@ -121,6 +123,7 @@ jobs:
   # the "manifest" job gives the two architectures their shared tags.
   image:
     needs: [scope, package]
+    name: image (${{ matrix.platform }}, ${{ matrix.runner }}, ${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
