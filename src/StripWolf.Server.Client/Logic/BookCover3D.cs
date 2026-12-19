@@ -40,4 +40,7 @@ public static class BookCover3D
 
     /// <summary>The class for a book of <paramref name="pages"/> pages, or for the thickness its wrap-around scan's spine shows</summary>
     public static string DepthClass(int pages, WrapAroundCover? wrap) => wrap?.Depth is { } depth ? DepthClassFor(depth) : DepthClass(pages);
+
+    /// <summary>The thickness of a book of <paramref name="pages"/> pages, or the one its wrap-around scan's spine shows, kept within limits</summary>
+    public static double DepthOf(int pages, WrapAroundCover? wrap) => BookCovers.ClampDepth(wrap?.Depth ?? Depth(pages));
 }

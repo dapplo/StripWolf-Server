@@ -24,6 +24,43 @@ public static class BookCovers
     /// </summary>
     public static double Depth(int pageCount) => Math.Clamp(0.0125 + (pageCount > 0 ? pageCount : UnknownPages) * 0.00027, MinDepth, MaxDepth);
 
+    /// <summary>
+    /// A turning 3D book is seen from this many book widths in front of its centre (its perspective): smaller is a stronger
+    /// perspective. The StripWolf app and StripWolf Server's browser UI show the book the same way.
+    /// </summary>
+    public const double ViewDistance = 4;
+
+    /// <summary>A turning 3D book, turned any way, takes at most this share of the space it is shown in</summary>
+    public const double TurnFill = 0.94;
+
+    /// <summary>
+    /// How much larger than at rest a turning book can look (<see cref="ViewDistance"/> away): a corner of the box is at most half
+    /// its diagonal seen from above (<c>r</c>, in book widths) from the axis it turns about, comes at most that much nearer and so
+    /// looks <c>distance / (distance - r)</c> times as large.
+    /// </summary>
+    /// <param name="depth">The book's thickness as a part of its width (<see cref="ClampDepth"/>)</param>
+    public static double TurnEnlargement(double depth)
+    {
+        var radius = HalfDiagonal(depth);
+        return ViewDistance / (ViewDistance - radius);
+    }
+
+    /// <summary>
+    /// The largest share of the space's width the cover (at rest, facing the user) may take, so the book stays within
+    /// <see cref="TurnFill"/> of it at every angle: turned, the book reaches up to its half diagonal each side of the axis, enlarged.
+    /// </summary>
+    public static double TurnWidthShare(double depth) => TurnFill / (2 * HalfDiagonal(depth) * TurnEnlargement(depth));
+
+    /// <summary>The largest share of the space's height the cover may take, so the book stays within <see cref="TurnFill"/> of it at every angle</summary>
+    public static double TurnHeightShare(double depth) => TurnFill / TurnEnlargement(depth);
+
+    /// <summary>Half the diagonal of the book seen from above, in book widths</summary>
+    private static double HalfDiagonal(double depth)
+    {
+        var d = ClampDepth(depth);
+        return 0.5 * Math.Sqrt(1 + d * d);
+    }
+
     /// <summary>A thickness given as a part of the cover's width (a scanned spine) kept between <see cref="MinDepth"/> and <see cref="MaxDepth"/></summary>
     public static double ClampDepth(double depth) => Math.Clamp(double.IsFinite(depth) ? depth : MinDepth, MinDepth, MaxDepth);
 

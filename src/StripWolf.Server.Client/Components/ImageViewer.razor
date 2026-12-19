@@ -1,3 +1,4 @@
+@using StripWolf.Formats.Images
 @implements IAsyncDisposable
 @inject Interop Interop
 @* A picture over the whole screen: a click anywhere, the close button or Escape closes it, focus returns afterwards. With a back
@@ -75,6 +76,8 @@
 @code {
     private ElementReference _root;
     private IJSObjectReference? _trap;
+    private IJSObjectReference? _turning;
+    private double? _fittedDepth;
     private DotNetObjectReference<ImageViewer>? _self;
     private bool _disposed, _loaded, _backLoaded, _turned;
     private string? _shownSrc;
@@ -101,6 +104,12 @@
 
     /// <summary>The book's thickness (<see cref="Logic.BookCover3D.DepthClass(int)"/>)</summary>
     [Parameter] public string? BookClass { get; set; }
+
+    /// <summary>
+    /// The book's thickness as a part of its width (<see cref="BookCovers.Depth"/>): with it the turning book is sized by the shared
+    /// <see cref="BookCovers"/> rules (<see cref="BookCovers.TurnWidthShare"/>, <see cref="BookCovers.ViewDistance"/>), as in the app
+    /// </summary>
+    [Parameter] public double? Depth { get; set; }
 
     /// <summary>
     /// The picture (<see cref="Src"/>) is a wrap-around scan of back cover, spine and front cover: shown as a 3D book made of its
@@ -148,10 +157,19 @@
         {
             _self = DotNetObjectReference.Create(this);
             _trap = await Interop.CallForObjectAsync("trapFocus", _root, _self);
+            _turning = await Interop.CallForObjectAsync("turningBook", _root);
             if (_disposed)
             {
                 await Interop.DisposeObjectAsync(_trap);
+                await Interop.DisposeObjectAsync(_turning);
+                return;
             }
+        }
+        var depth = BookCovers.ClampDepth(Depth ?? BookCovers.Depth(BookCovers.UnknownPages));
+        if (_turning is not null && depth != _fittedDepth)
+        {
+            _fittedDepth = depth;
+            await Interop.CallOnAsync(_turning, "fit", BookCovers.TurnWidthShare(depth), BookCovers.TurnHeightShare(depth), BookCovers.ViewDistance);
         }
     }
 
@@ -162,6 +180,7 @@
     {
         _disposed = true;
         await Interop.DisposeObjectAsync(_trap);
+        await Interop.DisposeObjectAsync(_turning);
         _self?.Dispose();
     }
 }

@@ -27,7 +27,7 @@ else
     @if (_coverPreview is not null)
     {
         <ImageViewer Src="@_coverPreview" PreviewSrc="@_coverPreviewSmall" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null"
-                     BackSrc="@_coverBack" BackPreviewSrc="@_coverBackSmall" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages, _coverWrap)"
+                     BackSrc="@_coverBack" BackPreviewSrc="@_coverBackSmall" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages, _coverWrap)" Depth="@BookCover3D.DepthOf(pages, _coverWrap)"
                      Wrap="@_coverWrap" SpineLabel="@Text.SpineOf(m.Title)">
             <Caption>@m.Title</Caption>
         </ImageViewer>
