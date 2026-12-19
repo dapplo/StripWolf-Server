@@ -2282,4 +2282,38 @@
   <data name="DetailLookupNotFound" xml:space="preserve"><value>no catalogue knows it</value></data>
   <data name="DetailLookupFailed" xml:space="preserve"><value>could not be asked, tried again later</value></data>
   <data name="DetailLookupNotYet" xml:space="preserve"><value>not looked up yet</value></data>
+  <data name="UpdateTitle" xml:space="preserve"><value>Updates</value></data>
+  <data name="UpdateCheckNow" xml:space="preserve"><value>Check now</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>Version {0} is available</value></data>
+  <data name="UpdateUpToDate" xml:space="preserve"><value>This server is up to date (newest release: {0}).</value></data>
+  <data name="UpdateNoneFound" xml:space="preserve"><value>GitHub lists no release for this server yet.</value></data>
+  <data name="UpdateNotChecked" xml:space="preserve"><value>Not checked yet: the server checks a few minutes after it started.</value></data>
+  <data name="UpdateLastCheck" xml:space="preserve"><value>Last checked {0}.</value></data>
+  <data name="UpdateCheckFailed" xml:space="preserve"><value>The last check failed: {0}</value></data>
+  <data name="UpdateChecksOn" xml:space="preserve"><value>The server checks GitHub every 12 hours.</value></data>
+  <data name="UpdateChecksOff" xml:space="preserve"><value>Automatic checks are off (Settings, Updates).</value></data>
+  <data name="UpdatePreReleasesOn" xml:space="preserve"><value>Pre-releases (every merge to main) are offered.</value></data>
+  <data name="UpdateStableOnly" xml:space="preserve"><value>Only stable releases are offered.</value></data>
+  <data name="UpdatePreRelease" xml:space="preserve"><value>pre-release</value></data>
+  <data name="UpdateInstall" xml:space="preserve"><value>Install {0} and restart</value></data>
+  <data name="UpdateInstallTitle" xml:space="preserve"><value>Install the update?</value></data>
+  <data name="UpdateInstallConfirm" xml:space="preserve"><value>The server downloads version {0}, checks it and restarts into it. Readers lose the connection for a few seconds; background work continues after the restart. Version {1} stays in the folder .update/previous until the next update.</value></data>
+  <data name="UpdateDownloading" xml:space="preserve"><value>Downloading {0}: {1} of {2}</value></data>
+  <data name="UpdatePreparing" xml:space="preserve"><value>Unpacking {0} and checking that it starts…</value></data>
+  <data name="UpdateRestarting" xml:space="preserve"><value>Installing {0}: the server restarts into it; this page reloads when it is back.</value></data>
+  <data name="UpdateFailed" xml:space="preserve"><value>Installing {0} failed, nothing was changed: {1}</value></data>
+  <data name="UpdateLastUpdate" xml:space="preserve"><value>Updated from {0} to {1} on {2}.</value></data>
+  <data name="UpdateLastUpdateFailed" xml:space="preserve"><value>The update from {0} to {1} on {2} failed and {0} was put back: {3}</value></data>
+  <data name="UpdateHintContainer" xml:space="preserve"><value>This server runs in a container, which updates by its image: in Synology Container Manager under Image, Update; with Docker Compose by docker compose pull and docker compose up -d (docs/install.md, "Updating the Docker image").</value></data>
+  <data name="UpdateHintReadOnly" xml:space="preserve"><value>The server may not write into its own folder ({0}), so it cannot update itself. Allow it (with systemd: ReadWritePaths) or replace the files by hand (docs/install.md, "Updating").</value></data>
+  <data name="UpdateHintNotARelease" xml:space="preserve"><value>This build is not a release, so it cannot update itself.</value></data>
+  <data name="UpdateHintDevelopment" xml:space="preserve"><value>Started from source: update it with git pull and a new build.</value></data>
+  <data name="UpdateHintPlatform" xml:space="preserve"><value>No download is published for this system: update it by hand.</value></data>
+  <data name="UpdateNewer" xml:space="preserve"><value>What's new</value></data>
+  <data name="UpdateOnGitHub" xml:space="preserve"><value>On GitHub</value></data>
+  <data name="SettingsGroup_updates" xml:space="preserve"><value>Updates</value></data>
+  <data name="SettingLabel_Update_Check" xml:space="preserve"><value>Check for new versions</value></data>
+  <data name="SettingHint_Update_Check" xml:space="preserve"><value>Asks GitHub every 12 hours; the Server page shows what is new.</value></data>
+  <data name="SettingLabel_Update_PreReleases" xml:space="preserve"><value>Offer pre-releases</value></data>
+  <data name="SettingHint_Update_PreReleases" xml:space="preserve"><value>A build of every merge to main. A server that runs a pre-release is offered newer ones either way.</value></data>
 </root>

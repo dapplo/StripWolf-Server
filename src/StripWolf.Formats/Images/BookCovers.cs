@@ -1,0 +1,124 @@
+using StripWolf.Formats.Metadata;
+
+namespace StripWolf.Formats.Images;
+
+/// <summary>
+/// The rules for showing a book's cover as a 3D book, shared by StripWolf Server's browser UI and the StripWolf app: which page is
+/// the back cover, how thick the book is, and how a wrap-around scan (back cover, spine and front cover on one page) splits into its
+/// parts.
+/// </summary>
+public static class BookCovers
+{
+    /// <summary>The thinnest book, as a part of the cover's width (a few pages)</summary>
+    public const double MinDepth = 0.02;
+
+    /// <summary>The thickest book, as a part of the cover's width (about 400 pages and more)</summary>
+    public const double MaxDepth = 0.12;
+
+    /// <summary>The page count assumed when it is unknown: a 48-page album</summary>
+    public const int UnknownPages = 48;
+
+    /// <summary>
+    /// The book's thickness as a part of the cover's width, from its page count: a 48-page album is a thin book, a 500-page omnibus a
+    /// thick one (<see cref="MinDepth"/> to <see cref="MaxDepth"/>); an unknown count (0 or less) is taken as <see cref="UnknownPages"/>
+    /// </summary>
+    public static double Depth(int pageCount) => Math.Clamp(0.0125 + (pageCount > 0 ? pageCount : UnknownPages) * 0.00027, MinDepth, MaxDepth);
+
+    /// <summary>A thickness given as a part of the cover's width (a scanned spine) kept between <see cref="MinDepth"/> and <see cref="MaxDepth"/></summary>
+    public static double ClampDepth(double depth) => Math.Clamp(double.IsFinite(depth) ? depth : MinDepth, MinDepth, MaxDepth);
+
+    /// <summary>
+    /// The 1-based number of the back cover: the last page ComicInfo calls BackCover, else the last page a reader shows (not Deleted,
+    /// not one of <paramref name="hiddenPages"/>, such as a scanner's credit page a server marks as skipped). Null when there is no such
+    /// page apart from the front cover (<see cref="ComicInfoPages.CoverPage"/>).
+    /// </summary>
+    /// <param name="pageTypes">The ComicInfo types of each page in order (null where none is stated)</param>
+    /// <param name="hiddenPages">1-based numbers of further pages a reader skips</param>
+    public static int? BackCoverPage(IReadOnlyList<string?> pageTypes, IReadOnlySet<int>? hiddenPages = null)
+    {
+        if (pageTypes.Count < 2)
+        {
+            return null;
+        }
+        var front = ComicInfoPages.CoverPage(pageTypes);
+        bool Shown(int number) =>
+            hiddenPages?.Contains(number) != true && !ComicPageTypes.Contains(pageTypes[number - 1], ComicPageTypes.Deleted);
+        int? back = null;
+        for (var number = pageTypes.Count; number >= 1 && back is null; number--)
+        {
+            if (Shown(number) && ComicPageTypes.Contains(pageTypes[number - 1], ComicPageTypes.BackCover))
+            {
+                back = number;
+            }
+        }
+        for (var number = pageTypes.Count; number >= 1 && back is null; number--)
+        {
+            if (Shown(number))
+            {
+                back = number;
+            }
+        }
+        return back == front ? null : back;
+    }
+
+    /// <summary>
+    /// The parts of a wrap-around scan whose front cover is <paramref name="front"/> (the crop the cover is made from: a person's, or
+    /// <see cref="CoverCrop.Automatic"/>). The back is the same strip at the other edge (mirrored, so a margin around the front is left
+    /// around the back too), the spine lies between them. Null for any other page: not at least <see cref="CoverCrop.WideRatio"/> times
+    /// wider than high, sizes unknown, or a crop that is not within one half of the page (then there is no other half to be the back).
+    /// </summary>
+    public static WrapAroundParts? SplitWrapAround(int pageWidth, int pageHeight, CoverCrop? front)
+    {
+        if (pageWidth <= 0 || pageHeight <= 0 || front is null || pageWidth < pageHeight * CoverCrop.WideRatio
+            || !double.IsFinite(front.Left) || !double.IsFinite(front.Top) || !double.IsFinite(front.Width) || !double.IsFinite(front.Height)
+            || front.Width <= 0 || front.Height <= 0 || front.Left < 0 || front.Left + front.Width > 1 + 1e-9)
+        {
+            return null;
+        }
+        const double tolerance = 1e-6;
+        var right = front.Left + front.Width;
+        bool spineOnRight;
+        if (front.Left >= 0.5 - tolerance)
+        {
+            spineOnRight = false;
+        }
+        else if (right <= 0.5 + tolerance)
+        {
+            spineOnRight = true;
+        }
+        else
+        {
+            return null;
+        }
+        var back = front with { Left = Math.Max(0, 1 - right) };
+        var gapLeft = spineOnRight ? right : back.Left + back.Width;
+        var gapRight = spineOnRight ? back.Left : front.Left;
+        var gap = gapRight - gapLeft;
+        var spine = gap >= front.Width * WrapAroundParts.MinSpine && gap <= front.Width * WrapAroundParts.MaxSpine
+            ? front with { Left = gapLeft, Width = gap }
+            : null;
+        return new WrapAroundParts(front, back, spine, spineOnRight);
+    }
+}
+
+/// <summary>
+/// A wrap-around scan split into its parts (<see cref="BookCovers.SplitWrapAround"/>), each as fractions of the page.
+/// </summary>
+/// <param name="Front">The front cover's part of the page</param>
+/// <param name="Back">The back cover's part of the page</param>
+/// <param name="Spine">The spine's part of the page; null when the parts meet or the gap is too wide to be a spine</param>
+/// <param name="SpineOnRight">The spine is on the front cover's right (the front is the left part of the scan: a right-to-left book)</param>
+public sealed record WrapAroundParts(CoverCrop Front, CoverCrop Back, CoverCrop? Spine, bool SpineOnRight)
+{
+    /// <summary>
+    /// The widest spine as a part of the front cover's width: a wider gap between back and front is not a spine (a person cropped a
+    /// small part of the page, or the scan has wide margins)
+    /// </summary>
+    public const double MaxSpine = 0.25;
+
+    /// <summary>A gap narrower than this part of the front cover's width is no spine (the parts meet): about a pixel per 400</summary>
+    public const double MinSpine = 0.0025;
+
+    /// <summary>The book's thickness as a part of the front cover's width: the scanned spine's width; null without a spine</summary>
+    public double? Depth => Spine is { } spine ? spine.Width / Front.Width : null;
+}

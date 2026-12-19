@@ -2232,6 +2232,44 @@ public static class Text
     public static string BackupStarted => L("BackupStarted");
     public static string BackupDocs => L("BackupDocs");
 
+    // updates (docs/install.md, "Updating")
+    public static string UpdateTitle => L("UpdateTitle");
+    public static string UpdateCheckNow => L("UpdateCheckNow");
+    public static string UpdateAvailable(string version) => F("UpdateAvailable", version);
+    public static string UpdateUpToDate(string newest) => F("UpdateUpToDate", newest);
+    public static string UpdateNoneFound => L("UpdateNoneFound");
+    public static string UpdateNotChecked => L("UpdateNotChecked");
+    public static string UpdateLastCheck(System.DateTimeOffset at) => F("UpdateLastCheck", DateAndTime(at.UtcDateTime));
+    public static string UpdateCheckFailed(string problem) => F("UpdateCheckFailed", problem);
+    public static string UpdateChecksOn => L("UpdateChecksOn");
+    public static string UpdateChecksOff => L("UpdateChecksOff");
+    public static string UpdatePreReleasesOn => L("UpdatePreReleasesOn");
+    public static string UpdateStableOnly => L("UpdateStableOnly");
+    public static string UpdatePreRelease => L("UpdatePreRelease");
+    public static string UpdateInstall(string version) => F("UpdateInstall", version);
+    public static string UpdateInstallTitle => L("UpdateInstallTitle");
+    public static string UpdateInstallConfirm(string version, string current) => F("UpdateInstallConfirm", version, current);
+    public static string UpdateDownloading(string version, long bytes, long total) => F("UpdateDownloading", version, Bytes(bytes), Bytes(total));
+    public static string UpdatePreparing(string version) => F("UpdatePreparing", version);
+    public static string UpdateRestarting(string version) => F("UpdateRestarting", version);
+    public static string UpdateFailed(string version, string problem) => F("UpdateFailed", version, problem);
+    public static string UpdateLastUpdate(string from, string to, System.DateTimeOffset at) => F("UpdateLastUpdate", from, to, DateAndTime(at.UtcDateTime));
+    public static string UpdateLastUpdateFailed(string from, string to, System.DateTimeOffset at, string problem) =>
+        F("UpdateLastUpdateFailed", from, to, DateAndTime(at.UtcDateTime), problem);
+    public static string UpdateNewer => L("UpdateNewer");
+    public static string UpdateOnGitHub => L("UpdateOnGitHub");
+
+    /// <summary>Why the server cannot update itself (the problem codes of <c>GET admin/server/update</c>)</summary>
+    public static string UpdateHint(string? problem, string? folder) => problem switch
+    {
+        "CONTAINER" => L("UpdateHintContainer"),
+        "READ_ONLY" => F("UpdateHintReadOnly", folder ?? ""),
+        "NOT_A_RELEASE" => L("UpdateHintNotARelease"),
+        "DEVELOPMENT" => L("UpdateHintDevelopment"),
+        "PLATFORM" => L("UpdateHintPlatform"),
+        _ => "",
+    };
+
     public static string SettingsEnvironment(string key) => "StripWolf__" + key.Replace(":", "__", StringComparison.Ordinal);
 
     public static string SettingsGroup(string group) => group switch
@@ -2246,6 +2284,7 @@ public static class Text
         "isbnLookup" => L("SettingsGroup_isbnLookup"),
         "ocr" => L("SettingsGroup_ocr"),
         "backups" => L("SettingsGroup_backups"),
+        "updates" => L("SettingsGroup_updates"),
         _ => group,
     };
 
@@ -2300,6 +2339,8 @@ public static class Text
         "Ocr:Threads" => L("SettingLabel_Ocr_Threads"),
         "Ocr:DetectionSide" => L("SettingLabel_Ocr_DetectionSide"),
         "Backup:Enabled" => L("SettingLabel_Backup_Enabled"),
+        "Update:Check" => L("SettingLabel_Update_Check"),
+        "Update:PreReleases" => L("SettingLabel_Update_PreReleases"),
         "Backup:IntervalHours" => L("SettingLabel_Backup_IntervalHours"),
         "Backup:KeepHours" => L("SettingLabel_Backup_KeepHours"),
         "Backup:KeepDays" => L("SettingLabel_Backup_KeepDays"),
@@ -2340,6 +2381,8 @@ public static class Text
         "Ocr:Threads" => L("SettingHint_Ocr_Threads"),
         "Ocr:DetectionSide" => L("SettingHint_Ocr_DetectionSide"),
         "Backup:Enabled" => L("SettingHint_Backup_Enabled"),
+        "Update:Check" => L("SettingHint_Update_Check"),
+        "Update:PreReleases" => L("SettingHint_Update_PreReleases"),
         "Backup:IntervalHours" => L("SettingHint_Backup_IntervalHours"),
         "Backup:KeepHours" => L("SettingHint_Backup_KeepHours"),
         "Backup:KeepUpgrades" => L("SettingHint_Backup_KeepUpgrades"),

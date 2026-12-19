@@ -824,6 +824,13 @@ with its write-ahead log, the covers, the PDF page and converted CBZ caches agai
 "Free memory now" gives memory back at once instead of waiting for the idle minute. The page loads only when opened or refreshed,
 and looking at it does not count as activity, so it neither slows a scan down nor keeps the server from giving memory back.
 
+**Updates.** The Server page also says whether a newer version was released, with the release notes of every newer one: the
+server asks GitHub a few minutes after it starts and then every 12 hours ("Check now" asks at once; Settings, **Updates** turns the
+check off or offers pre-releases, every merge to main, on a stable server). The standalone downloads update themselves with
+**Install ... and restart**: the download is checked against the release's SHA-256, must pass its `--self-check`, and replaces the
+program files while `data/` and `appsettings.json` stay; the old version is kept in `.update/previous/`. The Docker image is updated
+from outside (Container Manager, `docker compose pull`, Watchtower), see [install.md](install.md#updating-the-docker-image).
+
 **Starting.** While the server prepares its start (a database check, a restore, the copy before an update, migrations) the
 browser shows a small **starting page** with the current step and opens StripWolf by itself once the server is ready; apps get
 503 with `Retry-After` meanwhile. The database is checked at start only when the last stop did not close it cleanly (a crash, a

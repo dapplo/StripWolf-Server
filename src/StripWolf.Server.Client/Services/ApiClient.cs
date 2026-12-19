@@ -738,6 +738,23 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.ServerStatusDto, ct))!;
     }
 
+    /// <summary>What the last update check found and whether the server can install an update itself (admins)</summary>
+    public Task<UpdateStatusDto> UpdateStatusAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/server/update", AdminJsonContext.Default.UpdateStatusDto, ct);
+
+    /// <summary>Asks GitHub for new versions now (admins)</summary>
+    public async Task<UpdateStatusDto> CheckForUpdatesAsync(CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync("api/stripwolf/v1/admin/server/update/check", null, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.UpdateStatusDto, ct))!;
+    }
+
+    /// <summary>Installs <paramref name="version"/> and restarts into it (admins, standalone downloads only)</summary>
+    public Task<UpdateStatusDto> InstallUpdateAsync(string version, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/server/update/install", new UpdateInstallRequestDto(version),
+            AdminJsonContext.Default.UpdateInstallRequestDto, AdminJsonContext.Default.UpdateStatusDto, ct);
+
     /// <summary>The access log: what each address did without being signed in over the last <paramref name="days"/> days (admins)</summary>
     public Task<AccessAttemptsDto> AccessAttemptsAsync(int days, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/access-attempts?days={days.ToString(System.Globalization.CultureInfo.InvariantCulture)}",

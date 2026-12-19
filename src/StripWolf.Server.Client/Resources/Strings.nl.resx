@@ -2282,4 +2282,38 @@
   <data name="DetailLookupNotFound" xml:space="preserve"><value>geen catalogus kent het</value></data>
   <data name="DetailLookupFailed" xml:space="preserve"><value>kon niet gevraagd worden, wordt later opnieuw geprobeerd</value></data>
   <data name="DetailLookupNotYet" xml:space="preserve"><value>nog niet opgezocht</value></data>
+  <data name="UpdateTitle" xml:space="preserve"><value>Updates</value></data>
+  <data name="UpdateCheckNow" xml:space="preserve"><value>Nu controleren</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>Versie {0} is beschikbaar</value></data>
+  <data name="UpdateUpToDate" xml:space="preserve"><value>Deze server is bijgewerkt (nieuwste versie: {0}).</value></data>
+  <data name="UpdateNoneFound" xml:space="preserve"><value>GitHub vermeldt nog geen versie voor deze server.</value></data>
+  <data name="UpdateNotChecked" xml:space="preserve"><value>Nog niet gecontroleerd: de server controleert enkele minuten na het starten.</value></data>
+  <data name="UpdateLastCheck" xml:space="preserve"><value>Laatst gecontroleerd {0}.</value></data>
+  <data name="UpdateCheckFailed" xml:space="preserve"><value>De laatste controle is mislukt: {0}</value></data>
+  <data name="UpdateChecksOn" xml:space="preserve"><value>De server kijkt elke 12 uur op GitHub.</value></data>
+  <data name="UpdateChecksOff" xml:space="preserve"><value>Automatische controles staan uit (Instellingen, Updates).</value></data>
+  <data name="UpdatePreReleasesOn" xml:space="preserve"><value>Voorlopige versies (elke merge naar main) worden aangeboden.</value></data>
+  <data name="UpdateStableOnly" xml:space="preserve"><value>Alleen stabiele versies worden aangeboden.</value></data>
+  <data name="UpdatePreRelease" xml:space="preserve"><value>voorlopige versie</value></data>
+  <data name="UpdateInstall" xml:space="preserve"><value>{0} installeren en herstarten</value></data>
+  <data name="UpdateInstallTitle" xml:space="preserve"><value>Update installeren?</value></data>
+  <data name="UpdateInstallConfirm" xml:space="preserve"><value>De server downloadt versie {0}, controleert die en herstart ermee. Lezers verliezen een paar seconden de verbinding; achtergrondwerk gaat na de herstart verder. Versie {1} blijft tot de volgende update in de map .update/previous.</value></data>
+  <data name="UpdateDownloading" xml:space="preserve"><value>{0} wordt gedownload: {1} van {2}</value></data>
+  <data name="UpdatePreparing" xml:space="preserve"><value>{0} wordt uitgepakt en gecontroleerd of het start…</value></data>
+  <data name="UpdateRestarting" xml:space="preserve"><value>{0} wordt geïnstalleerd: de server herstart ermee; deze pagina herlaadt zodra hij terug is.</value></data>
+  <data name="UpdateFailed" xml:space="preserve"><value>Installeren van {0} is mislukt, er is niets veranderd: {1}</value></data>
+  <data name="UpdateLastUpdate" xml:space="preserve"><value>Op {2} bijgewerkt van {0} naar {1}.</value></data>
+  <data name="UpdateLastUpdateFailed" xml:space="preserve"><value>De update van {0} naar {1} op {2} is mislukt en {0} is teruggezet: {3}</value></data>
+  <data name="UpdateHintContainer" xml:space="preserve"><value>Deze server draait in een container, die via zijn image wordt bijgewerkt: in Synology Container Manager onder Image, Bijwerken; met Docker Compose via docker compose pull en docker compose up -d (docs/install.md, "Updating the Docker image").</value></data>
+  <data name="UpdateHintReadOnly" xml:space="preserve"><value>De server mag niet in zijn eigen map ({0}) schrijven en kan zichzelf dus niet bijwerken. Sta het toe (met systemd: ReadWritePaths) of vervang de bestanden met de hand (docs/install.md, "Updating").</value></data>
+  <data name="UpdateHintNotARelease" xml:space="preserve"><value>Deze build is geen uitgebrachte versie en kan zichzelf dus niet bijwerken.</value></data>
+  <data name="UpdateHintDevelopment" xml:space="preserve"><value>Vanuit de broncode gestart: bijwerken met git pull en een nieuwe build.</value></data>
+  <data name="UpdateHintPlatform" xml:space="preserve"><value>Voor dit systeem is geen download beschikbaar: werk het met de hand bij.</value></data>
+  <data name="UpdateNewer" xml:space="preserve"><value>Wat is er nieuw</value></data>
+  <data name="UpdateOnGitHub" xml:space="preserve"><value>Op GitHub</value></data>
+  <data name="SettingsGroup_updates" xml:space="preserve"><value>Updates</value></data>
+  <data name="SettingLabel_Update_Check" xml:space="preserve"><value>Naar nieuwe versies zoeken</value></data>
+  <data name="SettingHint_Update_Check" xml:space="preserve"><value>Vraagt GitHub elke 12 uur; de Serverpagina toont wat er nieuw is.</value></data>
+  <data name="SettingLabel_Update_PreReleases" xml:space="preserve"><value>Voorlopige versies aanbieden</value></data>
+  <data name="SettingHint_Update_PreReleases" xml:space="preserve"><value>Een build van elke merge naar main. Een server met een voorlopige versie krijgt nieuwere hoe dan ook aangeboden.</value></data>
 </root>
