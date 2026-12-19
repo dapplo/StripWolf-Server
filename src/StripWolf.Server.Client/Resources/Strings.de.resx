@@ -1886,6 +1886,11 @@
   <data name="FromTheSeries" xml:space="preserve"><value>von der Serie</value></data>
   <data name="FollowRightToLeft" xml:space="preserve"><value>Manga von rechts nach links lesen</value></data>
   <data name="FollowRightToLeftHint" xml:space="preserve"><value>Serien, deren Details „von rechts nach links“ (Manga) sagen, öffnen im Reader von rechts nach links. Schalte das aus, um sie wie andere Comics von links nach rechts zu lesen. Eine Serie, für die du im Reader schon eine Richtung gewählt hast, behält sie. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="KeepScreenOn" xml:space="preserve"><value>Bildschirm beim Lesen eingeschaltet lassen</value></data>
+  <data name="KeepScreenOnOff" xml:space="preserve"><value>Aus (das Gerät entscheidet)</value></data>
+  <data name="KeepScreenOnMinutes_1" xml:space="preserve"><value>{0} Minuten nach dem letzten Umblättern</value></data>
+  <data name="KeepScreenOnAlways" xml:space="preserve"><value>Solange ein Buch geöffnet ist</value></data>
+  <data name="KeepScreenOnHint" xml:space="preserve"><value>Solange ein Buch im Reader geöffnet ist, schaltet sich der Bildschirm nicht von selbst aus. Jedes Umblättern oder Antippen startet die Zeit neu; danach, oder wenn du den Reader verlässt oder zu einem anderen Tab oder einer anderen App wechselst, gilt wieder die Bildschirm-Zeitsperre des Geräts. Braucht einen Browser, der die Screen Wake Lock API kann (aktuelles Chrome, Edge, Safari, Firefox), und den Server über HTTPS. Wird in diesem Browser für dein Konto gespeichert.</value></data>
   <data name="TurnOver" xml:space="preserve"><value>Umdrehen</value></data>
   <data name="ShowFront" xml:space="preserve"><value>Vorderseite zeigen</value></data>
   <data name="BackCoverOf_1" xml:space="preserve"><value>Rückseite von </value></data>

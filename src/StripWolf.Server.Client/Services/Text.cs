@@ -515,6 +515,14 @@ public static class Text
     public static string FromTheSeries => L("FromTheSeries");
     public static string FollowRightToLeft => L("FollowRightToLeft");
     public static string FollowRightToLeftHint => L("FollowRightToLeftHint");
+    public static string KeepScreenOn => L("KeepScreenOn");
+    public static string KeepScreenOnHint => L("KeepScreenOnHint");
+    public static string KeepScreenOnChoice(int minutes) => minutes switch
+    {
+        Logic.KeepScreenOn.Off => L("KeepScreenOnOff"),
+        Logic.KeepScreenOn.Always => L("KeepScreenOnAlways"),
+        _ => F("KeepScreenOnMinutes_1", minutes),
+    };
     public static string TurnOver => L("TurnOver");
     public static string ShowFront => L("ShowFront");
     public static string BackCoverOf(string title) => L("BackCoverOf_1") + title;

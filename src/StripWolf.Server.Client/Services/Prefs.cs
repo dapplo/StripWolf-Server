@@ -17,6 +17,7 @@ public sealed class Prefs(Interop interop)
     private const string BookCover3DPrefix = "sw.bookCover3d.";
     private const string FollowRightToLeftPrefix = "sw.reader.followRtl.";
     private const string BookDirectionPrefix = "sw.reader.book.";
+    private const string KeepScreenOnPrefix = "sw.reader.keepScreenOn.";
 
     /// <summary>
     /// Whether this user sees where series and books are stored (the series folder and the book file on the server). Saved per
@@ -58,6 +59,20 @@ public sealed class Prefs(Interop interop)
 
     /// <summary>Saves the user's choice for <see cref="FollowRightToLeftAsync"/> in this browser</summary>
     public Task SetFollowRightToLeftAsync(UserDto user, bool follow) => interop.SetItemAsync(FollowRightToLeftPrefix + user.Id, follow ? "1" : "0");
+
+    /// <summary>
+    /// How many minutes after the last page turn or touch the reader keeps the screen on (<see cref="KeepScreenOn"/>). Saved per user
+    /// in this browser; 10 minutes until the user chooses.
+    /// </summary>
+    public async Task<int> KeepScreenOnMinutesAsync(UserDto? user) =>
+        user is not null && int.TryParse(await interop.GetItemAsync(KeepScreenOnPrefix + user.Id), System.Globalization.NumberStyles.AllowLeadingSign,
+            System.Globalization.CultureInfo.InvariantCulture, out var minutes)
+            ? KeepScreenOn.Normalized(minutes)
+            : KeepScreenOn.DefaultMinutes;
+
+    /// <summary>Saves the user's choice for <see cref="KeepScreenOnMinutesAsync"/> in this browser</summary>
+    public Task SetKeepScreenOnMinutesAsync(UserDto user, int minutes) =>
+        interop.SetItemAsync(KeepScreenOnPrefix + user.Id, KeepScreenOn.Normalized(minutes).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
     /// The settings a book opens with (<see cref="ReaderSettings.ForBook"/>): the series' own settings or the defaults, the series'

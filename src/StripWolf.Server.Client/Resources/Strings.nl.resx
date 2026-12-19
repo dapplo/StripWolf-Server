@@ -1886,6 +1886,11 @@
   <data name="FromTheSeries" xml:space="preserve"><value>van de serie</value></data>
   <data name="FollowRightToLeft" xml:space="preserve"><value>Manga van rechts naar links lezen</value></data>
   <data name="FollowRightToLeftHint" xml:space="preserve"><value>Series waarvan de gegevens ‘van rechts naar links’ (manga) zeggen, openen in de lezer van rechts naar links. Zet dit uit om ze zoals andere strips van links naar rechts te lezen. Een serie waarvoor je in de lezer al een richting hebt gekozen, houdt die. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="KeepScreenOn" xml:space="preserve"><value>Scherm aan laten tijdens het lezen</value></data>
+  <data name="KeepScreenOnOff" xml:space="preserve"><value>Uit (het apparaat beslist)</value></data>
+  <data name="KeepScreenOnMinutes_1" xml:space="preserve"><value>{0} minuten na het laatste omslaan</value></data>
+  <data name="KeepScreenOnAlways" xml:space="preserve"><value>Zolang er een boek open is</value></data>
+  <data name="KeepScreenOnHint" xml:space="preserve"><value>Zolang er een boek open is in de lezer, gaat het scherm niet vanzelf uit. Elke keer omslaan of aanraken start de tijd opnieuw; daarna, of als je de lezer verlaat of naar een ander tabblad of een andere app gaat, geldt weer de schermtime-out van het apparaat. Werkt in browsers met de Screen Wake Lock API (recente Chrome, Edge, Safari, Firefox) en alleen als de server via HTTPS geopend is. Wordt in deze browser voor je account bewaard.</value></data>
   <data name="TurnOver" xml:space="preserve"><value>Omdraaien</value></data>
   <data name="ShowFront" xml:space="preserve"><value>Voorkant tonen</value></data>
   <data name="BackCoverOf_1" xml:space="preserve"><value>Achterkant van </value></data>

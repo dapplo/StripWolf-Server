@@ -528,6 +528,7 @@
                 return;
             }
             _jsOptionsDirty = true;
+            await Interop.CallOnAsync(_reader, "keepScreenOn", await Prefs.KeepScreenOnMinutesAsync(Session.User));
             // the pages after the first one: the module waits until the page on screen has loaded
             _ = PreloadAsync();
         }
