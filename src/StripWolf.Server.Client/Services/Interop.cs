@@ -156,11 +156,11 @@ public sealed class Interop(IJSRuntime js) : IAsyncDisposable
     }
 
     /// <summary>Draws a part of a page (fractions of it) into <paramref name="canvas"/>; false when the page could not be loaded</summary>
-    public async Task<bool> PaintPartAsync(Microsoft.AspNetCore.Components.ElementReference canvas, string src, StripWolf.Server.Contracts.StripWolf.CoverCropDto part)
+    public async Task<bool> PaintPartAsync(Microsoft.AspNetCore.Components.ElementReference canvas, string src, StripWolf.Server.Contracts.StripWolf.CoverCropDto part, string? previewSrc = null)
     {
         try
         {
-            return await (await ModuleAsync()).InvokeAsync<bool>("paintPart", canvas, src, part.Left, part.Top, part.Width, part.Height);
+            return await (await ModuleAsync()).InvokeAsync<bool>("paintPart", canvas, src, part.Left, part.Top, part.Width, part.Height, previewSrc);
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException)
         {
