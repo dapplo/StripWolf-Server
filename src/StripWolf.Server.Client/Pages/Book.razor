@@ -40,6 +40,11 @@ else
                 @* the spine of a wrap-around scan on the book's side (WrapAroundCover) *@
                 <PagePart Class="cover-spine" Src="@WrapSrc(wrap)" PreviewSrc="@WrapPreviewSrc(wrap)" Page="wrap.Page" Part="spine" Label="@Text.SpineOf(m.Title)" />
             }
+            else if (_bookCover3D)
+            {
+                @* without a scanned spine the side is closed in the colour of the cover's edge (app.js) *@
+                <span class="cover-side"></span>
+            }
             @if (_book.ThumbnailId is not null)
             {
                 <button type="button" class="cover-zoom" aria-label="@Text.ShowCoverFullSize" title="@Text.ShowCoverFullSize" @onclick="ShowCoverAsync" data-testid="cover-zoom"></button>

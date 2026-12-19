@@ -4,7 +4,8 @@ namespace StripWolf.Server.Application.Imaging;
 /// <param name="Width">Width in pixels (as stored, before EXIF orientation).</param>
 /// <param name="Height">Height in pixels (as stored, before EXIF orientation).</param>
 /// <param name="MediaType">The media type, e.g. <c>image/jpeg</c>.</param>
-public readonly record struct ImageDetails(int Width, int Height, string MediaType);
+/// <param name="Crop">For a cover thumbnail made from a part of the page: the part used (moved to the spine's fold when asked)</param>
+public readonly record struct ImageDetails(int Width, int Height, string MediaType, StripWolf.Formats.Images.CoverCrop? Crop = null);
 
 /// <summary>The output format of <see cref="ImageService.ConvertAsync"/>.</summary>
 public enum ImageTargetFormat

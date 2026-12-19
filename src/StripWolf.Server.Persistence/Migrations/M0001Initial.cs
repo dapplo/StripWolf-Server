@@ -1528,5 +1528,16 @@ internal static class M0001Initial
             chosen_date TEXT NOT NULL
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_series_cover_book_book ON series_cover_book (book_id);
+        -- the automatic front cover of a wrap-around scan moved to the fold between spine and front cover found in the cover page's
+        -- pixels (CoverCrop.AlignToFold) when its cover was made: page = the cover page it was found on (1-based); fractions as in
+        -- book_cover. Used only while that page is still the cover page and nobody chose a crop
+        CREATE TABLE IF NOT EXISTS book_cover_fold (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            page INTEGER NOT NULL,
+            crop_left REAL NOT NULL,
+            crop_top REAL NOT NULL,
+            crop_width REAL NOT NULL,
+            crop_height REAL NOT NULL
+        ) WITHOUT ROWID;
         """;
 }

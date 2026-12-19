@@ -207,6 +207,9 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   the left. The parts are canvases painted from the page (`Components/PagePart.razor`, `paintPart` in `app.js`: the CSP allows
   no style attributes), the page is fetched once for all of them; the full-size view shows front, spine and back and turns
   over across the spine. A cover chosen as the whole page (no crop) stays as before.
+  Without a scanned spine, the side opposite the page block is closed by a plain side (`.cover-side`, `.book-side`) in the colour of
+  the front cover's edge next to it: `app.js` averages a strip 3 % wide of the loaded cover (or the painted front part), a little
+  darker, into `--side-colour` (dark grey until then).
 - A book card shows the book's number before its title ("12 De mysterieuze mijn") unless the title already starts with it
   (`Logic/BookNumber.cs`).
 - Scrolling: going back to a series page (browser back, or the book page's back arrow) puts the window where it was (`app.js`

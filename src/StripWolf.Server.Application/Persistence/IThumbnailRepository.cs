@@ -70,6 +70,12 @@ public interface IThumbnailRepository
     Task<bool> SetBookCoverSettingAsync(string bookId, bool chosen, StripWolf.Formats.Images.CoverCrop? crop, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Stores the automatic crop of a book's cover moved to the spine's fold found on cover page <paramref name="page"/>
+    /// (<see cref="BookCoverSetting.Fold"/>); null forgets it
+    /// </summary>
+    Task SetBookCoverFoldAsync(string bookId, int page, StripWolf.Formats.Images.CoverCrop? fold, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Books of a library (ids after <paramref name="afterBookId"/>, in id order, at most <paramref name="limit"/>) whose cover may still
     /// show a whole wrap-around scan: no crop chosen, the cover page wide, the generated cover wider than high
     /// </summary>

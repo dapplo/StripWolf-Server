@@ -73,7 +73,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
     /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
     /// <exception cref="InvalidDataException">The source is not an image ImageSharp can decode.</exception>
     public async Task<ImageDetails> CreateThumbnailAsync(Stream source, Stream destination, int maxWidth, int maxHeight, CancellationToken cancellationToken = default,
-        WorkPriority priority = WorkPriority.Interactive, CoverCrop? crop = null)
+        WorkPriority priority = WorkPriority.Interactive, CoverCrop? crop = null, bool alignCropToFold = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
@@ -113,20 +113,29 @@ public sealed class ImageService : IImageProcessor, IDisposable
                         ResizeMode = JpegDecoderResizeMode.IdctOnly,
                     }, input)
                     : Image.Load<Rgb24>(decoderOptions, input);
-                return SaveThumbnail(rgb, output, maxWidth, maxHeight, flatten: false, crop);
+                return SaveThumbnail(rgb, output, maxWidth, maxHeight, flatten: false, crop, alignCropToFold);
             }
             using var image = Image.Load<Rgba32>(decoderOptions, input);
-            return SaveThumbnail(image, output, maxWidth, maxHeight, flatten: true, crop);
+            return SaveThumbnail(image, output, maxWidth, maxHeight, flatten: true, crop, alignCropToFold);
         }).ConfigureAwait(false);
     }
 
     /// <summary>Orients, fits into the box (Lanczos3, never larger), flattens onto white when asked and writes the JPEG</summary>
-    private ImageDetails SaveThumbnail<TPixel>(Image<TPixel> image, Stream output, int maxWidth, int maxHeight, bool flatten, CoverCrop? crop = null)
+    private ImageDetails SaveThumbnail<TPixel>(Image<TPixel> image, Stream output, int maxWidth, int maxHeight, bool flatten, CoverCrop? crop = null,
+        bool alignCropToFold = false)
         where TPixel : unmanaged, IPixel<TPixel>
     {
+        image.Mutate(context => context.AutoOrient());
+        if (crop is not null && alignCropToFold)
+        {
+            // the page is decoded only as large as the crop's box needs (a few hundred pixels): its brightness is a small copy
+            using var luminance = image.CloneAs<L8>();
+            var pixels = new byte[luminance.Width * luminance.Height];
+            luminance.CopyPixelDataTo(pixels);
+            crop = crop.AlignToFold(pixels, luminance.Width, luminance.Height);
+        }
         image.Mutate(context =>
         {
-            context.AutoOrient();
             if (crop is not null && context.GetCurrentSize() is var oriented)
             {
                 var (x, y, width, height) = crop.ToPixels(oriented.Width, oriented.Height);
@@ -147,7 +156,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
         image.Metadata.XmpProfile = null;
         image.Metadata.IptcProfile = null;
         image.Save(output, new JpegEncoder { Quality = _options.ThumbnailJpegQuality });
-        return new ImageDetails(image.Width, image.Height, "image/jpeg");
+        return new ImageDetails(image.Width, image.Height, "image/jpeg", crop);
     }
 
     /// <summary>

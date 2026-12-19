@@ -308,7 +308,15 @@ A book's generated cover is made from its cover page (the first page typed `Fron
 scans** (back cover, spine and front cover side by side on page 1) show only their front cover: `StripWolf.Formats.Images.CoverCrop.Automatic`
 crops a page that is at least 1.2 times wider than high when the book's other pages are upright (their median width/height at most
 0.9): it keeps a strip at the right edge (left for a series read right to left, or a ComicInfo `Manga` of `YesAndRightToLeft`) as wide
-as a median page would be at the cover page's height, so the spine and the back stay out wherever the middle is. Landscape albums
+as a median page would be at the cover page's height, so the spine and the back stay out wherever the middle is. Covers are often
+wider than the inner pages (trimmed or scanned without margins), so while the cover is made the strip's inner edge moves to the
+**fold** between spine and front cover found in the pixels (`CoverCrop.AlignToFold`, in `ImageService` on the brightness of the
+page as decoded for the cover): the column between the middle of the page and 2 % past the size rule's edge that the most rows
+change brightness across (more than 20 of 255), used when that is at least 40 % of the rows and 1.5 times a typical column in the
+middle; else the size rule's edge stays. It was right on all 27 wrap-arounds of Robin's LTB series (moved the edge on one, a cover
+wider than its pages). The moved crop is kept with the cover page it was found on (table `book_cover_fold`) and answered by
+`GET books/{id}/cover` while that page is still the cover page and nobody chose a crop, so the 3D book's spine is the gap the fold
+leaves. Landscape albums
 (every page wide) and pages of unknown size stay whole. The crop is applied after EXIF orientation; the page is decoded large enough
 (the cover box grown by the crop's share, at most 8 times) that the part still fills the cover box. Readers always get the whole page.
 
