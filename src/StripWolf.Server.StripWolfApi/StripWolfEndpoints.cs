@@ -248,16 +248,19 @@ public static class StripWolfEndpoints
             context.Response.Headers.CacheControl = "no-store";
             var key = ReadBookIsbnTextTask.BookKey(id);
             var reading = queue.IsRunning(key) ? "RUNNING" : queue.IsQueued(key) ? "QUEUED" : null;
+            var library = await libraries.GetAsync(book.LibraryId, LibraryAccess.All, context.RequestAborted);
+            var canReadAgain = library is { Unavailable: false, ImportOcrIsbn: true } && engine.IsAvailable && !book.Metadata.IsbnLock
+                && (book.Metadata.Isbn.Length == 0 || book.Metadata.IsbnSource == IsbnSources.Matched);
             if (await ocr.GetAsync(id, context.RequestAborted) is not { } state)
             {
-                return reading is null ? TypedResults.NotFound() : TypedResults.Ok(new BookOcrDto(null, null, 0, false, 0, 0, [], [], Reading: reading));
+                // not searched (yet, or its search was forgotten): still offer to read it, else the book page has no button for it
+                return reading is null && !canReadAgain
+                    ? TypedResults.NotFound()
+                    : TypedResults.Ok(new BookOcrDto(null, null, 0, false, 0, 0, [], [], CanReadAgain: canReadAgain, Reading: reading));
             }
             var file = await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             var current = await ocr.GetAsync(id, context.RequestAborted, file.FileSize, file.FileLastModified) is not null
                 && (state.ReaderVersion >= ImprintPages.Version || state.Result == OcrResults.Found);
-            var library = await libraries.GetAsync(book.LibraryId, LibraryAccess.All, context.RequestAborted);
-            var canReadAgain = library is { Unavailable: false, ImportOcrIsbn: true } && engine.IsAvailable && !book.Metadata.IsbnLock
-                && (book.Metadata.Isbn.Length == 0 || book.Metadata.IsbnSource == IsbnSources.Matched);
             return TypedResults.Ok(new BookOcrDto(state.Result, state.ScannedDate, state.ReaderVersion, current, state.Pages, Math.Round(state.Seconds, 2),
                 [.. state.ReadPages], [.. state.FailedPages], state.Isbn, state.Page, state.Line, canReadAgain, reading));
         }).RequireAuthorization(Policies.Admin);

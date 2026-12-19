@@ -236,6 +236,16 @@ public class OcrServerTests
         Assert.Null(reread["reading"]);
         Assert.Empty(await server.Services.GetRequiredService<IOcrRepository>().ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
 
+        // a forgotten search (an older server's "Read again" only queued the library's search): the row still offers to read it
+        await server.Services.GetRequiredService<IOcrRepository>().ForgetAsync(none, Ct);
+        var forgotten = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", Ct));
+        Assert.Null(forgotten["result"]);
+        Assert.Null(forgotten["reading"]);
+        Assert.True(forgotten["canReadAgain"]!.GetValue<bool>());
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal("NO_TEXT_PAGE", (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", Ct)))["result"]!.GetValue<string>());
+
         // an older search of a book without an ISBN is not current: it is read again by the newer one
         await server.Services.GetRequiredService<Database>().WriteAsync(session =>
             session.Command($"UPDATE book_ocr SET reader_version = reader_version - 1 WHERE book_id = '{none}'").ExecuteNonQuery(), Ct);

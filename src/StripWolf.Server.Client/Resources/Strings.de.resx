@@ -1079,6 +1079,7 @@
   <data name="BookOcrPagesRead" xml:space="preserve"><value>gelesene Seiten: {0}</value></data>
   <data name="BookOcrPagesFailed" xml:space="preserve"><value>nicht lesbar: {0}</value></data>
   <data name="BookOcrOutdated" xml:space="preserve"><value>wird bald von der neueren Suche erneut gelesen</value></data>
+  <data name="BookOcrNotRead" xml:space="preserve"><value>Noch nicht gelesen</value></data>
   <data name="BookOcrReadAgain" xml:space="preserve"><value>Erneut lesen</value></data>
   <data name="BookOcrReadAgainHint" xml:space="preserve"><value>Diese Suche vergessen und die Impressumseiten dieses Comics erneut lesen</value></data>
   <data name="BookOcrRunning" xml:space="preserve"><value>Die Impressumseiten werden jetzt gelesen…</value></data>

@@ -525,7 +525,9 @@ UPCs"); 404 when neither found one or never ran (and for a book the caller canno
 ### GET admin/books/{id}/ocr, POST admin/books/{id}/ocr
 
 Admins only. `GET`: the stored OCR search of the book's imprint pages (`docs/ocr.md`, "A book's search"); 404 when it was never
-searched (and for a book the caller cannot see), unless it is being read again: `reading` is `QUEUED` or `RUNNING` while a
+searched and cannot be read either (and for a book the caller cannot see). A book without a stored search that can be read
+(never searched yet, or its search was forgotten) answers with `result` null and `canReadAgain` true, so the book page still offers
+"Read again". `reading` is `QUEUED` or `RUNNING` while a
 "Read again" waits or runs (null otherwise), and without a stored search `result` and `scannedDate` are then null. `result` is `FOUND`, `NONE`, `NO_TEXT_PAGE` or `FAILED`; `current` is false when
 the search was made for another state of the file or, without an ISBN, by an older search version (the book is then read again);
 `textPages` the text pages read; `readPages` the pages read by OCR in the order read (text pages and the covers read whole) and
