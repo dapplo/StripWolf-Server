@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints the version of the current build, the same for the standalone downloads (release.yml) and the image (docker.yml):
+# Prints the version of the current build, the same for the standalone downloads and the image (release.yml):
 #   tag v1.2.0 / v1.2.0-beta.1   ->  1.2.0 / 1.2.0-beta.1                       (a release)
 #   push to main                 ->  <next version>-ci.<commits on main>        (a pre-release, e.g. 0.2.0-ci.137)
 #   anything else                ->  the branch name ("my-feature")             (never published as a release)

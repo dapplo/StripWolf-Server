@@ -11,3 +11,6 @@ tests/
 .env
 artifacts/
 build/
+# The unpacked standalone download CI builds the image from (Dockerfile, APP_SOURCE=prebuilt): everything in it, also folders
+# that the patterns above leave out elsewhere
+!prebuilt/**
