@@ -44,6 +44,86 @@ export async function paintPart(canvas, src, left, top, width, height) {
     }
 }
 
+/* The 3D book turns with the pointer (.book-3d .cover-art on the book page, .viewer-book in the full-size view): the mouse's place
+   over it turns the side it is nearest to towards the reader (the middle faces the front, the left edge shows the left side: the
+   spine of a wrap-around scan), leaving it lets the book rest again; a finger or pen dragged sideways turns it and it stays where
+   it was left, and such a drag is no click (it neither opens the cover nor turns the book over). The angle goes into --turn
+   through the CSSOM (the CSP allows no style attributes); Blazor never renders style or data-turning, so a re-render keeps them. */
+const bookSelector = '.book-3d .cover-art, .viewer-book';
+// the mouse turns the book while it is over the book's box, which does not turn (the turning book would slip away under a resting
+// mouse and end the turn)
+const bookAreaSelector = '.book-3d, .viewer-stage';
+function bookIn(area) {
+    return area ? area.querySelector(':scope > .cover-art, :scope > .viewer-book') : null;
+}
+const mouseTurn = 55, dragDegreesPerPixel = 0.6, dragTurn = 75;
+let hovered = null, drag = null, swallowClick = false, slowUntil = 0;
+function bookCentre(book) {
+    const box = book.parentElement.getBoundingClientRect();
+    return { x: box.left + box.width / 2, half: Math.max(1, book.offsetWidth / 2) };
+}
+function setTurn(book, degrees) {
+    book.style.setProperty('--turn', degrees.toFixed(1) + 'deg');
+    // while the book turns over (a click) it keeps its slow turn, so the pointer does not rush it
+    if (Date.now() >= slowUntil) book.dataset.turning = '';
+}
+function restBook(book) {
+    book.style.removeProperty('--turn');
+    delete book.dataset.turning;
+}
+function currentTurn(book) {
+    const value = parseFloat(book.style.getPropertyValue('--turn'));
+    return Number.isFinite(value) ? value : parseFloat(getComputedStyle(book).getPropertyValue('--tilt')) || 0;
+}
+document.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') {
+        const book = bookIn(e.target instanceof Element ? e.target.closest(bookAreaSelector) : null);
+        if (hovered && hovered !== book) restBook(hovered);
+        hovered = book;
+        if (book) {
+            const { x, half } = bookCentre(book);
+            setTurn(book, Math.max(-1, Math.min(1, (e.clientX - x) / half)) * -mouseTurn);
+        }
+    } else if (drag && drag.id === e.pointerId) {
+        const dx = e.clientX - drag.x;
+        if (Math.abs(dx) > 8) drag.moved = true;
+        if (drag.moved) setTurn(drag.book, Math.max(-dragTurn, Math.min(dragTurn, drag.start + dx * dragDegreesPerPixel)));
+    }
+}, { passive: true });
+document.addEventListener('pointerdown', e => {
+    const book = e.pointerType !== 'mouse' && e.target instanceof Element ? e.target.closest(bookSelector) : null;
+    drag = book ? { id: e.pointerId, book, x: e.clientX, start: currentTurn(book), moved: false } : null;
+}, { passive: true });
+function endDrag(e) {
+    if (drag && drag.id === e.pointerId) {
+        if (drag.moved) {
+            delete drag.book.dataset.turning;
+            swallowClick = true;
+            setTimeout(() => { swallowClick = false; }, 400);
+        }
+        drag = null;
+    }
+}
+document.addEventListener('pointerup', endDrag, { passive: true });
+document.addEventListener('pointercancel', endDrag, { passive: true });
+document.addEventListener('pointerout', e => {
+    if (e.pointerType === 'mouse' && hovered && !(e.relatedTarget instanceof Node && hovered.parentElement.contains(e.relatedTarget))) {
+        restBook(hovered);
+        hovered = null;
+    }
+}, { passive: true });
+window.addEventListener('click', e => {
+    if (!(e.target instanceof Element)) return;
+    if (swallowClick && e.target.closest(bookSelector)) {
+        swallowClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+    } else if (e.target.closest('.viewer-book, .viewer-turn')) {
+        slowUntil = Date.now() + 900;
+        document.querySelectorAll('.viewer-book').forEach(book => delete book.dataset.turning);
+    }
+}, true);
+
 export function getItem(key) {
     try { return localStorage.getItem(key); } catch { return null; }
 }
