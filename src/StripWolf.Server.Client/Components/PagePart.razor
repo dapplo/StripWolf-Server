@@ -1,0 +1,51 @@
+@inject Interop Interop
+@* A part of a page (a wrap-around cover scan's front, spine or back) as a picture: a canvas as large as the part in pixels (at most
+   MaxSide on its longer side), which app.js paints from the page. *@
+<canvas @ref="_canvas" class="@Class" width="@_width" height="@_height" role="img" aria-label="@Label"></canvas>
+
+@code {
+    /// <summary>The longest side of the canvas in pixels: a scan of a few thousand pixels needs no more for a picture on screen</summary>
+    public const int MaxSide = 2400;
+
+    private ElementReference _canvas;
+    private int _width = 1, _height = 1;
+    private string? _painted;
+
+    /// <summary>The page image's URL</summary>
+    [Parameter, EditorRequired] public string Src { get; set; } = "";
+
+    /// <summary>The page (its pixel sizes)</summary>
+    [Parameter, EditorRequired] public StripWolf.Server.Contracts.Komga.PageDto Page { get; set; } = null!;
+
+    /// <summary>The part of the page, as fractions of it</summary>
+    [Parameter, EditorRequired] public StripWolf.Server.Contracts.StripWolf.CoverCropDto Part { get; set; } = null!;
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Called once the part is painted (true) or the page failed to load (false)</summary>
+    [Parameter] public EventCallback<bool> OnPainted { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        var width = Math.Max(1, Part.Width * Page.Width);
+        var height = Math.Max(1, Part.Height * Page.Height);
+        var scale = Math.Min(1, MaxSide / Math.Max(width, height));
+        _width = Math.Max(1, (int)Math.Round(width * scale));
+        _height = Math.Max(1, (int)Math.Round(height * scale));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // a new size clears the canvas, so a new size paints again too
+        var key = $"{Src}|{Part}|{_width}x{_height}";
+        if (key == _painted)
+        {
+            return;
+        }
+        _painted = key;
+        var painted = await Interop.PaintPartAsync(_canvas, Src, Part);
+        await OnPainted.InvokeAsync(painted);
+    }
+}

@@ -1895,6 +1895,7 @@
   <data name="TurnOver" xml:space="preserve"><value>Umdrehen</value></data>
   <data name="ShowFront" xml:space="preserve"><value>Vorderseite zeigen</value></data>
   <data name="BackCoverOf_1" xml:space="preserve"><value>Rückseite von </value></data>
+  <data name="SpineOf_1" xml:space="preserve"><value>Buchrücken von </value></data>
   <data name="Folder" xml:space="preserve"><value>Ordner</value></data>
   <data name="EditPanels" xml:space="preserve"><value>Panels bearbeiten</value></data>
   <data name="PanelPagesReviewed_2" xml:space="preserve"><value>{0} von {1} Seiten geprüft</value></data>

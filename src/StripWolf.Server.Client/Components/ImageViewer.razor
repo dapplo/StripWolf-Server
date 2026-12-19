@@ -9,7 +9,24 @@
     {
         <div class="spinner"></div>
     }
-    @if (BackSrc is null)
+    @if (Wrap is { } wrap)
+    {
+        @* a wrap-around scan (Logic/WrapAroundCover) as a 3D book: its front, spine and back are parts of the one page in Src; the
+           book shows its spine side (the page block's side without a spine) and turns over across it *@
+        <div class="viewer-stage">
+            <div class="viewer-book @WrapClass(wrap) @BookClass @(_turned ? "turned" : "") @(_loaded ? "" : "loading")" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-book">
+                <PagePart Class="book-front" Src="@Src" Page="wrap.Page" Part="wrap.Front" Label="@Label" OnPainted="Painted" />
+                @if (wrap.Spine is { } spine)
+                {
+                    <PagePart Class="book-spine" Src="@Src" Page="wrap.Page" Part="spine" Label="@SpineLabel" />
+                }
+                <span class="book-pages"></span>
+                <PagePart Class="book-back" Src="@Src" Page="wrap.Page" Part="wrap.Back" Label="@BackLabel" />
+            </div>
+        </div>
+        <button type="button" class="btn viewer-turn" aria-pressed="@(_turned ? "true" : "false")" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-turn">@(_turned ? Text.ShowFront : Text.TurnOver)</button>
+    }
+    else if (BackSrc is null)
     {
         <img src="@Src" alt="@Label" class="@(_loaded ? "" : "loading")" @onload="() => _loaded = true" @onerror="() => _loaded = true" />
     }
@@ -49,10 +66,25 @@
     /// <summary>The back cover's alternative text</summary>
     [Parameter] public string? BackLabel { get; set; }
 
-    /// <summary>The book's thickness (<see cref="Logic.BookCover3D.DepthClass"/>)</summary>
+    /// <summary>The book's thickness (<see cref="Logic.BookCover3D.DepthClass(int)"/>)</summary>
     [Parameter] public string? BookClass { get; set; }
 
+    /// <summary>
+    /// The picture (<see cref="Src"/>) is a wrap-around scan of back cover, spine and front cover: shown as a 3D book made of its
+    /// parts, which turns over to the back; null otherwise
+    /// </summary>
+    [Parameter] public Logic.WrapAroundCover? Wrap { get; set; }
+
+    /// <summary>The spine's alternative text (with <see cref="Wrap"/>)</summary>
+    [Parameter] public string? SpineLabel { get; set; }
+
     private void Turn() => _turned = !_turned;
+
+    // the front is painted from the page, or the page failed: either way the spinner goes
+    private void Painted(bool painted) => _loaded = true;
+
+    /// <summary>Where the spine and the page block sit and which side the book shows (<see cref="Logic.WrapAroundCover.SideClasses"/>)</summary>
+    private static string WrapClass(Logic.WrapAroundCover wrap) => "wrap-around " + wrap.SideClasses;
 
     protected override void OnParametersSet()
     {

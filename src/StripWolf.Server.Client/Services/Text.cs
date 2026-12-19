@@ -518,6 +518,7 @@ public static class Text
     public static string TurnOver => L("TurnOver");
     public static string ShowFront => L("ShowFront");
     public static string BackCoverOf(string title) => L("BackCoverOf_1") + title;
+    public static string SpineOf(string title) => L("SpineOf_1") + title;
     public static string Folder => L("Folder");
     public static string UiLanguageBrowser => L("UiLanguageBrowser");
     public static string ChangePassword => L("ChangePassword");

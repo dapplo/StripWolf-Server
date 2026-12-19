@@ -155,6 +155,19 @@ public sealed class Interop(IJSRuntime js) : IAsyncDisposable
         }
     }
 
+    /// <summary>Draws a part of a page (fractions of it) into <paramref name="canvas"/>; false when the page could not be loaded</summary>
+    public async Task<bool> PaintPartAsync(Microsoft.AspNetCore.Components.ElementReference canvas, string src, StripWolf.Server.Contracts.StripWolf.CoverCropDto part)
+    {
+        try
+        {
+            return await (await ModuleAsync()).InvokeAsync<bool>("paintPart", canvas, src, part.Left, part.Top, part.Width, part.Height);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
     public Task ScrollIntoViewAsync(string selector) => CallAsync("scrollIntoView", selector);
 
     /// <summary>POSTs the file chosen in <paramref name="input"/> as the raw body to <paramref name="url"/>; null when it worked, else the error</summary>

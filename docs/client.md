@@ -195,6 +195,15 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   With the option on, the full-size cover is the same 3D book and turns over to its back cover ("Turn over", or a click on the
   book): the last `BackCover` page, else the last page a reader shows (`CoverPreview.BackPage`), only for users who may see
   pages and not when the front page is wider than tall (a scan of back and front already shows the back).
+  A wrap-around scan (back cover, spine and front cover on one page) is a book of its own parts (`Logic/WrapAroundCover.cs`):
+  when the cover is made from a part of its page (`GET books/{id}/cover` answers a `crop`, the server's automatic one or a
+  person's, not for an uploaded poster), the back cover is the same strip at the other edge (mirrored, margins too) and the
+  spine is what lies between, when it is at most a quarter of the front's width. The spine sits on the book's side and sets its
+  thickness (the scanned spine's width against the front's); the book shows that side, so a book with its spine on the left
+  turns the other way. A right-to-left book (front on the left of the scan) has its spine on the right and its page block on
+  the left. The parts are canvases painted from the page (`Components/PagePart.razor`, `paintPart` in `app.js`: the CSP allows
+  no style attributes), the page is fetched once for all of them; the full-size view shows front, spine and back and turns
+  over across the spine. A cover chosen as the whole page (no crop) stays as before.
 - A book card shows the book's number before its title ("12 De mysterieuze mijn") unless the title already starts with it
   (`Logic/BookNumber.cs`).
 - Scrolling: going back to a series page (browser back, or the book page's back arrow) puts the window where it was (`app.js`
