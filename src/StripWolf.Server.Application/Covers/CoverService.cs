@@ -173,7 +173,8 @@ public sealed class CoverService(
 
     /// <summary>
     /// Makes the covers of a library's wrap-around scans again from their front cover (<see cref="CoverCrop.Automatic"/>): books
-    /// without a chosen crop whose cover page and generated cover are wide, in id order after <paramref name="afterBookId"/> (where a
+    /// without a chosen crop whose cover page and generated cover are wide, or whose cover was cropped before the crop moved to the
+    /// spine's fold (<see cref="CoverCrop.AlignToFold"/>), in id order after <paramref name="afterBookId"/> (where a
     /// run that gave way stopped). Nothing to do once every such cover is cropped; landscape albums are looked at and left as they are.
     /// Shown on the library's progress as a catch-up task (<see cref="MaintenanceTasks.WideCovers"/>, the books left). Gives way between
     /// books to a task that goes first (<see cref="TaskQueue.HasWaitingAhead"/>) and queues itself again to go on after the last book

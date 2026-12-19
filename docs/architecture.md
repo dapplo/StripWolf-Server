@@ -316,7 +316,8 @@ change brightness across (more than 20 of 255), used when that is at least 40 % 
 middle; else the size rule's edge stays. It was right on all 27 wrap-arounds of Robin's LTB series (moved the edge on one, a cover
 wider than its pages). The moved crop is kept with the cover page it was found on (table `book_cover_fold`) and answered by
 `GET books/{id}/cover` while that page is still the cover page and nobody chose a crop, so the 3D book's spine is the gap the fold
-leaves. Landscape albums
+leaves. Covers cropped before this are made again once by the start-up catch-up task (`CropWideCoversTask`: also books
+without a `book_cover_fold` row). Landscape albums
 (every page wide) and pages of unknown size stay whole. The crop is applied after EXIF orientation; the page is decoded large enough
 (the cover box grown by the crop's share, at most 8 times) that the part still fills the cover box. Readers always get the whole page.
 

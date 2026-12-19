@@ -234,6 +234,15 @@ public class CoverChoiceTests
         Assert.True(IsClose(color, Front), color.ToString());
         Assert.Equal(0.7, cover.Width / (double)cover.Height, 1);
         Assert.Equal(state["crop"]!.ToJsonString(), state["automaticCrop"]!.ToJsonString());
+
+        // a cover cropped before the fold was looked for is made again by the background task, which finds the fold
+        var libraryId = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{wide}", Ct)))["libraryId"]!.GetValue<string>();
+        var thumbnails = server.Services.GetRequiredService<IThumbnailRepository>();
+        await thumbnails.SetBookCoverFoldAsync(wide, 1, null, Ct);
+        Assert.Equal([wide], await thumbnails.ListWideCoversAsync(libraryId, null, 10, Ct));
+        await server.Services.GetRequiredService<CoverService>().CropWideCoversAsync(libraryId, null, Ct);
+        Assert.Empty(await thumbnails.ListWideCoversAsync(libraryId, null, 10, Ct));
+        Assert.Equal(760.0 / 1460, (await thumbnails.GetBookCoverSettingAsync(wide, Ct))!.Fold!.Left, 2);
     }
 
     /// <summary>A 1400 × 1000 wrap-around scan: back cover (640 px), spine (120 px), front cover (640 px)</summary>

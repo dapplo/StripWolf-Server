@@ -402,7 +402,8 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
     /// <summary>
     /// Books of a library (ids after <paramref name="afterBookId"/>, in id order, at most <paramref name="limit"/>) whose cover may still
     /// show a whole wrap-around scan: no crop chosen, the cover page (the first FrontCover, else page 1) at least
-    /// <see cref="CoverCrop.WideRatio"/> times wider than high and the generated cover wider than high too
+    /// <see cref="CoverCrop.WideRatio"/> times wider than high and the generated cover wider than high too, or cropped before the crop
+    /// moved to the spine's fold (no <c>book_cover_fold</c> row yet)
     /// </summary>
     public Task<List<string>> ListWideCoversAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default)
     {
@@ -439,8 +440,10 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
             (SELECT MIN(fp.number) FROM media_page fp WHERE fp.book_id = b.id AND fp.page_type IS NOT NULL
                 AND instr(' ' || fp.page_type || ' ', ' FrontCover ') > 0), 1)
         WHERE b.library_id = $l AND b.id > $after AND b.deleted_date IS NULL
-          AND t.width > t.height AND p.width >= p.height * $ratio
+          AND p.width >= p.height * $ratio
           AND NOT EXISTS (SELECT 1 FROM book_cover bc WHERE bc.book_id = b.id)
+          -- a wide cover made before the automatic crop, or a cropped one made before the crop moved to the spine's fold
+          AND (t.width > t.height OR NOT EXISTS (SELECT 1 FROM book_cover_fold f WHERE f.book_id = b.id))
         """;
 
     /// <summary>The book a person chose for a series' cover (null: none)</summary>
