@@ -1,7 +1,13 @@
 # syntax=mirror.gcr.io/docker/dockerfile:1
 
-# Native AOT compiles for the architecture it runs on, so each platform is built on a runner of its own
-# architecture (see .github/workflows/docker.yml) instead of cross-publishing.
+# Where the compiled server comes from:
+#   build     (default, `docker build .`) compiles it here with Native AOT. Native AOT compiles for the architecture it
+#             runs on, so build each platform on a machine of its own architecture instead of cross-publishing.
+#   prebuilt  takes the unpacked standalone download of build/package.sh from the folder prebuilt/ of the context. CI uses
+#             it (.github/workflows/release.yml), so the image and the Linux download share one compilation.
+# The final image is the same either way and proves with --self-check that it works.
+ARG APP_SOURCE=build
+
 # The "aot" SDK image brings clang and the other native build tools.
 FROM mcr.microsoft.com/dotnet/sdk:11.0-resolute-aot AS build
 WORKDIR /src
@@ -41,17 +47,24 @@ RUN dotnet publish src/StripWolf.Server/StripWolf.Server.csproj --no-restore -c 
 # The final image has no shell; create the folders here so they can be copied with the right owner
 RUN mkdir /data /comics /library
 
+# The standalone download (build/package.sh) holds exactly the published server plus its README, LICENSE and notices
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-resolute AS prebuilt
+COPY prebuilt/ /app/
+RUN rm -f /app/README.md /app/LICENSE /app/THIRD-PARTY-NOTICES.md && test -x /app/StripWolf.Server && mkdir /data /comics /library
+
+FROM ${APP_SOURCE} AS app
+
 # Chiseled runtime-deps: no .NET runtime (the app is a native binary), no shell, no package manager,
 # runs as the non-root user "app" (uid 1654).
 FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-resolute-chiseled
 WORKDIR /app
-COPY --from=build /app ./
+COPY --from=app /app ./
 COPY LICENSE THIRD-PARTY-NOTICES.md ./
 # Owned by the app user, so a new named volume starts writable (a bind mount still needs chown 1654)
-COPY --from=build --chown=1654:1654 /data /data
-COPY --from=build /comics /comics
+COPY --from=app --chown=1654:1654 /data /data
+COPY --from=app /comics /comics
 # The writable library (uploads): owned by the app user like /data; /comics stays root-owned (mount it read-only)
-COPY --from=build --chown=1654:1654 /library /library
+COPY --from=app --chown=1654:1654 /library /library
 
 ENV ASPNETCORE_HTTP_PORTS=25600 \
     StripWolf__DataPath=/data
