@@ -1,6 +1,6 @@
 // The comic reader's browser side: input (keys, tap zones, swipes, wheel), pan and zoom in the paged modes, image preloading (after the first page is on screen, the
 // pages after the next one at low fetch priority), image load state,
-// continuous-mode page tracking, fullscreen and read-progress saving (debounced, flushed with fetch keepalive on leave).
+// continuous-mode page tracking, fullscreen, keeping the screen on (Screen Wake Lock API) and read-progress saving (debounced, flushed with fetch keepalive on leave).
 // Rendering stays in Blazor; this module only reports actions to .NET (DotNetObjectReference).
 
 const FORWARDED_KEYS = new Set(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', ' ', 'PageDown', 'PageUp', 'Home', 'End',
@@ -50,6 +50,11 @@ export function createReader(root, dotnet) {
         tapTimer: 0,
         // panel by panel: the panel on screen { page, x, y, w, h } (normalized to its page image), null when not reading by panels
         panel: null,
+        // keeping the screen on: minutes after the last activity (0 off, -1 as long as the reader is open), the lock and its timer
+        awakeMinutes: 0,
+        wakeLock: null,
+        wakeLockPending: false,
+        awakeTimer: 0,
     };
     const viewport = () => root.querySelector('.viewport');
     const call = (method, ...args) => { if (!state.disposed) dotnet.invokeMethodAsync(method, ...args).catch(() => { }); };
@@ -606,6 +611,41 @@ export function createReader(root, dotnet) {
     const onFullscreen = () => call('OnFullscreenChanged', !!document.fullscreenElement);
     document.addEventListener('fullscreenchange', onFullscreen);
 
+    // ---------- keeping the screen on ----------
+    // The browser drops the lock by itself when the tab is hidden; it is asked for again on the next activity or when the tab is shown.
+    // Needs a secure context (HTTPS or localhost) and a browser with the API; without them the device's timeout simply applies.
+    const releaseWakeLock = () => {
+        clearTimeout(state.awakeTimer);
+        state.awakeTimer = 0;
+        const lock = state.wakeLock;
+        state.wakeLock = null;
+        if (lock) lock.release().catch(() => { });
+    };
+    const keepAwake = () => {
+        if (state.disposed || state.awakeMinutes === 0 || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
+        clearTimeout(state.awakeTimer);
+        state.awakeTimer = state.awakeMinutes > 0 ? setTimeout(releaseWakeLock, state.awakeMinutes * 60000) : 0;
+        if (state.wakeLock || state.wakeLockPending) return;
+        state.wakeLockPending = true;
+        navigator.wakeLock.request('screen').then(lock => {
+            state.wakeLockPending = false;
+            // the time ran out, the reader closed or the tab was hidden while the request was on its way
+            if (state.disposed || (state.awakeMinutes > 0 && !state.awakeTimer) || state.awakeMinutes === 0 || document.visibilityState !== 'visible') {
+                lock.release().catch(() => { });
+                return;
+            }
+            state.wakeLock = lock;
+            lock.addEventListener('release', () => { if (state.wakeLock === lock) state.wakeLock = null; });
+        }).catch(() => { state.wakeLockPending = false; /* not allowed (e.g. battery saver): the device's timeout applies */ });
+    };
+    const onActivity = () => keepAwake();
+    const onAwakeVisibility = () => { if (document.visibilityState === 'visible') keepAwake(); };
+    // keys go to the document (as onKey), pointer input to the reader
+    const AWAKE_EVENTS = ['pointerdown', 'wheel', 'touchstart'];
+    for (const type of AWAKE_EVENTS) root.addEventListener(type, onActivity, { capture: true, passive: true });
+    document.addEventListener('keydown', onActivity, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', onAwakeVisibility);
+
     // ---------- progress ----------
     const sendProgress = keepalive => {
         clearTimeout(state.progressTimer);
@@ -693,8 +733,16 @@ export function createReader(root, dotnet) {
             if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
         },
 
+        /** How long the screen stays on after the last page turn or touch: minutes, -1 as long as the reader is open, 0 never */
+        keepScreenOn(minutes) {
+            state.awakeMinutes = Number(minutes) || 0;
+            if (state.awakeMinutes === 0) releaseWakeLock();
+            else keepAwake();
+        },
+
         /** Saves 1 s after the last page turn (and right away when the page is left) */
         queueProgress(url, page, completed) {
+            keepAwake();
             state.progress = { url, page, completed };
             clearTimeout(state.progressTimer);
             state.progressTimer = setTimeout(() => sendProgress(false), 1000);
@@ -749,6 +797,10 @@ export function createReader(root, dotnet) {
             delete root.dataset.zoom;
             document.removeEventListener('fullscreenchange', onFullscreen);
             document.removeEventListener('visibilitychange', onVisibility);
+            document.removeEventListener('visibilitychange', onAwakeVisibility);
+            for (const type of AWAKE_EVENTS) root.removeEventListener(type, onActivity, { capture: true });
+            document.removeEventListener('keydown', onActivity, { capture: true });
+            releaseWakeLock();
             window.removeEventListener('pagehide', onPageHide);
             root.removeEventListener('click', onClick);
             root.removeEventListener('touchstart', onTouchStart);

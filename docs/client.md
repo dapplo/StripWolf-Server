@@ -32,9 +32,9 @@ Tests live in `tests/StripWolf.Server.Tests/Client/`.
 - Sign-out is `POST /api/stripwolf/v1/logout`.
 - `localStorage` only holds the theme, reader preferences, whether file locations are shown, whether the book page shows its
   cover as a 3D book and whether right-to-left series open right to left (Account, "Reading", on by default; a series' own
-  reader settings win) (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`, `sw.fileLocations.{userId}`,
+  reader settings win) and how long the reader keeps the screen on (Account, "Reading", 10 minutes by default) (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`, `sw.fileLocations.{userId}`,
   `sw.bookCover3d.{userId}`, `sw.reader.followRtl.{userId}`, `sw.reader.book.{id}`: the direction picked in the reader for a book
-  with its own reading direction).
+  with its own reading direction, `sw.reader.keepScreenOn.{userId}`: minutes, 0 off, -1 as long as a book is open).
 
 ## Plain HTTP on a host name
 

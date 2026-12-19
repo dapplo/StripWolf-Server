@@ -1886,6 +1886,11 @@
   <data name="FromTheSeries" xml:space="preserve"><value>from the series</value></data>
   <data name="FollowRightToLeft" xml:space="preserve"><value>Read manga right to left</value></data>
   <data name="FollowRightToLeftHint" xml:space="preserve"><value>Series whose details say right to left (manga) open right to left in the reader. Turn this off to read them left to right like other comics. A series where you already picked a direction in the reader keeps it. Saved in this browser for your account.</value></data>
+  <data name="KeepScreenOn" xml:space="preserve"><value>Keep the screen on while reading</value></data>
+  <data name="KeepScreenOnOff" xml:space="preserve"><value>Off (the device decides)</value></data>
+  <data name="KeepScreenOnMinutes_1" xml:space="preserve"><value>{0} minutes after the last page turn</value></data>
+  <data name="KeepScreenOnAlways" xml:space="preserve"><value>As long as a book is open</value></data>
+  <data name="KeepScreenOnHint" xml:space="preserve"><value>While a book is open in the reader, the screen doesn't turn off by itself. Every page turn or touch starts the time again; after it, or when you leave the reader or switch to another tab or app, the device's own screen timeout applies again. Needs a browser with screen wake lock support (current Chrome, Edge, Safari, Firefox) and the server opened over HTTPS. Saved in this browser for your account.</value></data>
   <data name="TurnOver" xml:space="preserve"><value>Turn over</value></data>
   <data name="ShowFront" xml:space="preserve"><value>Show the front</value></data>
   <data name="BackCoverOf_1" xml:space="preserve"><value>Back cover of </value></data>

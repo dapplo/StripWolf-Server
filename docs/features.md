@@ -503,6 +503,10 @@ The **reader**:
   the direction the reader uses and whether it comes from the series. The account page's "Read manga right to left" (on by default,
   saved per user in the browser) can open right-to-left series and books left to right instead. A direction picked in the reader is
   remembered for the series (for a book with its own direction: for that book) and wins over all of these.
+- **Screen stays on** while a book is open (Screen Wake Lock API): the account page's "Keep the screen on while reading" chooses
+  off, 5 to 60 minutes after the last page turn or touch (10 by default) or as long as a book is open. Leaving the reader or
+  hiding the tab gives the screen back to the device's timeout. Needs a browser with the API and HTTPS (or localhost); without
+  them the device's timeout simply applies. The StripWolf app has the same setting.
 - **Fit**: screen, width, height or original size; background black, gray or white.
 - **Double pages**: in double-page mode a page declared a double page in ComicInfo, or a landscape page, is shown alone.
 - **Page types**: pages typed `Deleted` are always skipped; advertisements are skipped with "Skip advertisements" (off by default).
