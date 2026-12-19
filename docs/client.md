@@ -141,7 +141,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   only when every other copy is in a writable library (a confirmation, then `DELETE books/{id}` per copy), the
   "Not decided"/"Decided" chips (`decided=`), the cleanup list download as CSV or text (`GET admin/duplicates/cleanup`, library filter
   carried over); a pager), linked from the admin navigation, the links row of "Manage libraries" and a library card's "Needs attention"
-  ("2 groups of duplicates"). The library card's ISBN row ("n from ComicInfo, m from barcode, k without", `LibraryCardView.Isbns`),
+  ("2 groups of duplicates"). The library card's Identified row ("n of m books (p %)", `LibraryCardView.Identified`, linking to the statistics),
   the scan panel's "Reading barcodes: x of y" with books read and ISBNs found, the library editor's "ISBN from the barcode on the
   back cover" switch (`importBarcodeIsbn`) and the book page's ISBN with its source, linked to a search; the "Fill in book details by
   ISBN (online)" switch (`lookupIsbnMetadata`) and, for admins, the book page's "Fill in by ISBN" button (`POST books/{id}/isbn-lookup`).

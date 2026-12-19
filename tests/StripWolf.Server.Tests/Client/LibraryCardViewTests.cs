@@ -58,14 +58,17 @@ public class LibraryCardViewTests
     }
 
     [Fact]
-    public void Isbn_counts_by_source()
+    public void Identified_books_count_isbns_and_issue_upcs()
     {
-        static LibraryStatsDto Stats(int books, int comicInfo, int barcode, int user, int without, int pending) =>
-            new("L", 1, books, 0, 0, 0, 0, books, 0, 0, 0, null, null, comicInfo, barcode, user, without, pending);
-        Assert.Null(LibraryCardView.Isbns(Stats(0, 0, 0, 0, 0, 0)));
-        Assert.Equal("312 from ComicInfo, 75 from barcode, 13 without", LibraryCardView.Isbns(Stats(400, 312, 75, 0, 13, 0)));
-        Assert.Equal("1 from ComicInfo, 2 from barcode, 1 edited, 1 without (1 back cover still to read)", LibraryCardView.Isbns(Stats(5, 1, 2, 1, 1, 1)));
-        Assert.Equal("0 from ComicInfo, 0 from barcode, 4 without (4 back covers still to read)", LibraryCardView.Isbns(Stats(4, 0, 0, 0, 4, 4)));
+        static LibraryStatsDto Stats(int books, int comicInfo, int barcode, int user, int without, int pending, int upc = 0) =>
+            new("L", 1, books, 0, 0, 0, 0, books, 0, 0, 0, null, null, comicInfo, barcode, user, without, pending) { BooksUpcCount = upc };
+        Assert.Null(LibraryCardView.Identified(Stats(0, 0, 0, 0, 0, 0)));
+        Assert.Equal("387 of 400 books (97 %)", LibraryCardView.Identified(Stats(400, 312, 75, 0, 13, 0)));
+        Assert.Equal("4 of 5 books (80 %) (1 back cover still to read)", LibraryCardView.Identified(Stats(5, 1, 2, 1, 1, 1)));
+        Assert.Equal("0 of 4 books (0 %) (4 back covers still to read)", LibraryCardView.Identified(Stats(4, 0, 0, 0, 4, 4)));
+        // books without an ISBN but with an issue UPC are identified too; 999 of 1,000 is not all of them
+        Assert.Equal("6 of 10 books (60 %)", LibraryCardView.Identified(Stats(10, 2, 2, 0, 6, 0, upc: 2)));
+        Assert.Equal("999 of 1,000 books (> 99 %)", LibraryCardView.Identified(Stats(1000, 999, 0, 0, 1, 0)));
         Assert.Equal("admin/duplicates?library=0SG%2F1", LibraryCardView.DuplicatesLink("0SG/1"));
     }
 

@@ -430,6 +430,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                         reader.Long(13)));
                 }
             }
+            var identification = Identification(session, libraryId);
             var fileSizes = NumberSummary.Of(sizes);
             var pageCounts = NumberSummary.Of(pages);
             return new LibraryDetailStats(libraryId, perSeries.Count, fileSizes, pageCounts, NumberSummary.Of(perSeries.Values.ToList()),
@@ -438,7 +439,10 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                 Counts(contents), Counts(statuses),
                 LibraryDetails.Ranges(sizes, LibraryDetails.FileSizeBounds), LibraryDetails.Ranges(pages, LibraryDetails.PageCountBounds),
                 images.OrderByDescending(i => i.Pages).ThenBy(i => i.MediaType, StringComparer.Ordinal).ToList(),
-                largest, most, fewest, comicInfo, solid, converted, convertedSize, ignored, trash, Math.Round(watch.Elapsed.TotalSeconds, 3));
+                largest, most, fewest, comicInfo, solid, converted, convertedSize, ignored, trash, Math.Round(watch.Elapsed.TotalSeconds, 3))
+            {
+                Identification = identification,
+            };
         }, cancellationToken);
 
         static IReadOnlyList<NamedCount> Counts(Dictionary<string, long> counts) =>
@@ -462,6 +466,83 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                 list.RemoveAt(list.Count - 1);
             }
         }
+    }
+
+    // how the library's books are identified (LibraryIdentification): one row per book of the catalogue, counted here
+    private static LibraryIdentification Identification(DbSession session, string libraryId)
+    {
+        var ways = new Dictionary<(string Kind, string Source), long>();
+        var lookups = new Dictionary<string, long>(StringComparer.Ordinal);
+        int books = 0, identified = 0, otherCodes = 0, otherIsbns = 0;
+        using (var command = DetailIdentificationCommand(session, libraryId))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                books++;
+                var isbn = reader.GetString(0);
+                var upc = reader.Str(2);
+                otherIsbns += reader.Bool(4) ? 1 : 0;
+                (string Kind, string Source, string Code)? way = null;
+                if (isbn.Length > 0)
+                {
+                    var source = reader.Str(1);
+                    var known = IdentificationWays.All.Contains((IdentificationWays.Isbn, source));
+                    way = (IdentificationWays.Isbn, known ? source : IsbnSources.User, isbn);
+                }
+                else if (upc.IndexOf(' ', StringComparison.Ordinal) is var space and > 0)
+                {
+                    way = (IdentificationWays.Upc, upc[..space], upc[(space + 1)..]);
+                }
+                if (way is not { } found)
+                {
+                    otherCodes += reader.Bool(3) ? 1 : 0;
+                    continue;
+                }
+                identified++;
+                ways[(found.Kind, found.Source)] = ways.GetValueOrDefault((found.Kind, found.Source)) + 1;
+                var lookup = reader.Str(5) != found.Code ? IdentificationLookups.NotYet : reader.Str(6) switch
+                {
+                    IsbnLookupResults.Applied => IdentificationLookups.Found,
+                    IsbnLookupResults.Partial when reader.Str(7).Length > 0 => IdentificationLookups.Found,
+                    IsbnLookupResults.None => IdentificationLookups.NotFound,
+                    _ => IdentificationLookups.Failed,
+                };
+                lookups[lookup] = lookups.GetValueOrDefault(lookup) + 1;
+            }
+        }
+        using var enabled = session.NewCommand("SELECT lookup_isbn_metadata FROM library WHERE id = $library");
+        enabled.P("$library", libraryId);
+        return new LibraryIdentification(books, identified,
+            IdentificationWays.All.Select(w => new IdentificationWay(w.Kind, w.Source, ways.GetValueOrDefault(w))).ToList(),
+            otherCodes, books - identified, otherIsbns,
+            IdentificationLookups.All.Select(name => new NamedCount(name, lookups.GetValueOrDefault(name))).ToList(),
+            enabled.ExecuteScalar() is long on && on == 1);
+    }
+
+    /// <summary>
+    /// The library's books of the catalogue (not in the trash, not ignored, not hidden by a replacement: the books the library card
+    /// counts for an admin), one row each (internal for the query plan test): the ISBN and its source; without an ISBN the issue UPC as
+    /// "source code" (the ComicInfo one first, as the lookup prefers it, then the barcode, then the OCR); whether the book has any
+    /// barcode number; whether it has another ISBN; and its last lookup (code, result, fields). Driven from the library's books
+    /// (<c>ux_book_library_url</c>), the rest by key.
+    /// </summary>
+    internal static SqliteCommand DetailIdentificationCommand(DbSession session, string libraryId)
+    {
+        var command = session.NewCommand($"""
+            SELECT bm.isbn, bm.isbn_source,
+                CASE WHEN bm.isbn = '' THEN (SELECT g.source || ' ' || g.gtin FROM book_gtin g WHERE g.book_id = b.id AND {UpcSql.IsUpc}
+                    ORDER BY CASE g.source WHEN '{IsbnSources.ComicInfo}' THEN 0 WHEN '{IsbnSources.Barcode}' THEN 1 ELSE 2 END LIMIT 1) END,
+                EXISTS (SELECT 1 FROM book_gtin g WHERE g.book_id = b.id),
+                EXISTS (SELECT 1 FROM book_isbn bi WHERE bi.book_id = b.id AND bi.isbn <> bm.isbn),
+                bl.isbn, bl.result, bl.fields
+            FROM book b
+            CROSS JOIN book_metadata bm ON bm.book_id = b.id
+            LEFT JOIN book_isbn_lookup bl ON bl.book_id = b.id
+            WHERE b.library_id = $library AND b.deleted_date IS NULL AND {SupersedeSql.Counted("b")}
+            """);
+        command.P("$library", libraryId);
+        return command;
     }
 
     /// <summary>

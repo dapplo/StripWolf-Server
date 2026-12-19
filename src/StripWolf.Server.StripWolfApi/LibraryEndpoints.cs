@@ -141,9 +141,18 @@ public static class LibraryEndpoints
 
         // the library's detailed statistics (docs/stripwolf-api.md, "GET admin/libraries/{id}/details"): reads every book and page of
         // the library, so only its own page asks for it
-        admin.MapGet("/{id}/details", async (string id, HttpContext context, ILibraryRepository libraries) =>
+        admin.MapGet("/{id}/details", async (string id, HttpContext context, ILibraryRepository libraries, IBarcodeRepository barcodes, IOcrRepository ocr,
+            ITextRecognition ocrEngine, IBarcodeReader barcodeReader) =>
         {
-            var stats = await libraries.DetailStatsAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var token = context.RequestAborted;
+            var stats = await libraries.DetailStatsAsync(id, token) ?? throw ServiceException.NotFound();
+            if (stats.Identification is { } identification && await libraries.GetAsync(id, LibraryAccess.System, token) is { } library)
+            {
+                // the barcode and OCR queues, as on the library card (counted over the whole server, then this library is taken)
+                var barcodePending = library.ImportBarcodeIsbn ? (await barcodes.CountPendingAsync(barcodeReader.Version, token)).GetValueOrDefault(id) : 0;
+                var ocrPending = ocrEngine.IsAvailable ? (await ocr.CountPendingAsync(ImprintPages.Version, barcodeReader.Version, token)).GetValueOrDefault(id) : 0;
+                stats = stats with { Identification = identification with { BarcodePending = barcodePending, OcrPending = ocrPending } };
+            }
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(stats.ToDto());
         });

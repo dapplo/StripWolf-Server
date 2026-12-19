@@ -45,6 +45,81 @@
         </dl>
         <p class="muted small" data-testid="details-time">@LibraryDetailsView.CountedIn(stats.Seconds)</p>
 
+        @if (stats.Identification is { Books: > 0 } identification)
+        {
+            <section class="panel" id="identification" data-testid="details-identification">
+                <h2>@Text.DetailIdentification</h2>
+                <p class="identified-headline">
+                    <strong data-testid="details-identified-share">@LibraryDetailsView.Share(identification.Identified, identification.Books)</strong>
+                    <span data-testid="details-identified">@LibraryDetailsView.Identified(identification)</span>
+                </p>
+                <progress class="identified-bar" max="@identification.Books" value="@identification.Identified" aria-hidden="true"></progress>
+                <p class="muted small">@Text.DetailIdentificationHint</p>
+                <div class="table-wrap">
+                    <table class="table details-table identification-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@Text.DetailColumnHow</th>
+                                <th scope="col" class="num">@Text.DetailColumnBooks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var (kind, label) in new[] { ("ISBN", Text.DetailByIsbn), ("UPC", Text.DetailByUpc) })
+                            {
+                                var count = LibraryDetailsView.IdentifiedBy(identification, kind);
+                                <tr class="group" @key="kind" data-testid="details-identified-kind" data-kind="@kind">
+                                    <th scope="row">@label</th>
+                                    <td class="num">@LibraryCardView.Count(count) <span class="muted small">@LibraryDetailsView.Share(count, identification.Books)</span></td>
+                                </tr>
+                                @foreach (var way in identification.Ways.Where(way => way.Kind == kind))
+                                {
+                                    <tr class="way @(way.Count == 0 ? "muted" : null)" @key="(way.Kind + way.Source)" data-testid="details-identified-way" data-way="@(way.Kind + "-" + way.Source)">
+                                        <th scope="row">@LibraryDetailsView.Way(way)</th>
+                                        <td class="num">@LibraryCardView.Count(way.Count) <span class="muted small">@LibraryDetailsView.Share(way.Count, identification.Books)</span></td>
+                                    </tr>
+                                }
+                            }
+                            <tr class="group" data-testid="details-unidentified">
+                                <th scope="row">@Text.DetailNotIdentified</th>
+                                <td class="num">@LibraryCardView.Count(identification.Unidentified) <span class="muted small">@LibraryDetailsView.Share(identification.Unidentified, identification.Books)</span></td>
+                            </tr>
+                            <tr class="way @(identification.OtherCodes == 0 ? "muted" : null)">
+                                <th scope="row">@Text.DetailOtherCodeOnly</th>
+                                <td class="num">@LibraryCardView.Count(identification.OtherCodes) <span class="muted small">@LibraryDetailsView.Share(identification.OtherCodes, identification.Books)</span></td>
+                            </tr>
+                            <tr class="way">
+                                <th scope="row">@Text.DetailNoNumber</th>
+                                <td class="num">@LibraryCardView.Count(identification.Unidentified - identification.OtherCodes) <span class="muted small">@LibraryDetailsView.Share(identification.Unidentified - identification.OtherCodes, identification.Books)</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                @if (LibraryDetailsView.StillToSearch(identification) is { } pending)
+                {
+                    <p class="small" data-testid="details-identified-pending">@pending</p>
+                }
+                @if (identification.OtherIsbns > 0)
+                {
+                    <p class="muted small" data-testid="details-other-isbns">@LibraryDetailsView.OtherIsbns(identification.OtherIsbns)</p>
+                }
+                @if (identification.Identified > 0)
+                {
+                    <h3>@Text.DetailLookups</h3>
+                    @if (identification.LookupEnabled)
+                    {
+                        <p class="muted small">@Text.DetailLookupsHint</p>
+                        <div data-testid="details-lookups">
+                            <Bars Rows="identification.Lookups.Select(lookup => (LibraryDetailsView.Lookup(lookup.Name), lookup.Count)).ToList()" />
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="muted small" data-testid="details-lookups-off">@Text.DetailLookupsOff</p>
+                    }
+                }
+            </section>
+        }
+
         <section class="panel" data-testid="details-formats">
             <h2>@Text.DetailFormats</h2>
             <p class="muted small">@Text.DetailFormatsHint</p>

@@ -48,7 +48,41 @@ public sealed record LibraryDetailStatsDto(
     long ConvertedSize,
     int IgnoredCount,
     int TrashCount,
-    double Seconds);
+    double Seconds)
+{
+    /// <summary>How the books are identified: by ISBN or issue UPC, and where it came from (absent from an older server)</summary>
+    public LibraryIdentificationDto? Identification { get; init; }
+}
+
+/// <summary>
+/// How the books of a library are identified. A book is identified when it has a number that names exactly its album or issue: an ISBN,
+/// or for a comic without one the UPC of a single issue (with its 5-digit add-on). Counted are the books of the catalogue (not in the
+/// trash, not ignored, not hidden by a replacement), as on the library card.
+/// </summary>
+/// <param name="Books">The books counted</param>
+/// <param name="Identified">Of those, the books with an ISBN or an issue UPC</param>
+/// <param name="Ways">How they were identified, every way in a fixed order (also with 0 books); each book counts once, an ISBN wins over a UPC</param>
+/// <param name="OtherCodes">Of the books not identified, those with another barcode number only (European product code, ISSN, UPC
+/// without its issue add-on): it finds duplicates, but no catalogue knows it</param>
+/// <param name="Unidentified">The books not identified (<paramref name="OtherCodes"/> included)</param>
+/// <param name="OtherIsbns">Books with more than one ISBN (such as a print and a digital edition)</param>
+/// <param name="Lookups">Of the identified books, the online lookup: <c>FOUND</c>, <c>NOT_FOUND</c>, <c>FAILED</c>, <c>NOT_YET</c>, in that order</param>
+/// <param name="LookupEnabled">The library looks books up in online catalogues (<c>lookupIsbnMetadata</c>)</param>
+public sealed record LibraryIdentificationDto(int Books, int Identified, IReadOnlyList<IdentificationWayDto> Ways, int OtherCodes, int Unidentified,
+    int OtherIsbns, IReadOnlyList<NamedCountDto> Lookups, bool LookupEnabled)
+{
+    /// <summary>Of the books not identified, those whose back cover the barcode search has not read yet</summary>
+    public int BarcodePending { get; init; }
+
+    /// <summary>Of the books not identified, those whose imprint pages the OCR has not read yet</summary>
+    public int OcrPending { get; init; }
+}
+
+/// <summary>The books identified one way</summary>
+/// <param name="Kind"><c>ISBN</c> or <c>UPC</c></param>
+/// <param name="Source"><c>COMICINFO</c> (ComicInfo.xml or EPUB metadata), <c>BARCODE</c>, <c>OCR</c>, <c>MATCHED</c> (picked from a
+/// catalogue search, ISBN only) or <c>USER</c> (edited, ISBN only)</param>
+public sealed record IdentificationWayDto(string Kind, string Source, long Count);
 
 /// <summary>Count, sum, smallest, largest, average and median of some numbers (0 without values)</summary>
 /// <param name="Median">The middle value; null where it is not computed (the page images)</param>

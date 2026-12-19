@@ -32,7 +32,10 @@ public static class LibraryDetailsView
     /// <summary>The share of a part in a whole as a percentage ("42 %", "&lt; 1 %")</summary>
     public static string Share(long part, long whole) => whole <= 0 || part <= 0
         ? "0 %"
-        : part * 100.0 / whole is var share && share < 1 ? "< 1 %" : share.ToString("0", CultureInfo.CurrentCulture) + " %";
+        : part * 100.0 / whole is var share && share < 1 ? "< 1 %"
+        // 99.6 % is not all of them
+        : share > 99 && part < whole ? "> 99 %"
+        : share.ToString("0", CultureInfo.CurrentCulture) + " %";
 
     /// <summary>"Smallest 1.2 MB · median 30 MB · average 32.1 MB · largest 410 MB" of byte sizes</summary>
     public static string SizeSummary(NumberSummaryDto sizes) => F("DetailSummary_4", Text.Bytes(sizes.Min), Text.Bytes((long)Math.Round(sizes.Median ?? 0)),
@@ -92,5 +95,56 @@ public static class LibraryDetailsView
             facts.Add(F("DetailTrash_1", N(stats.TrashCount)));
         }
         return facts;
+    }
+    /// <summary>"1,234 of 2,000 books identified": the headline of the identified books</summary>
+    public static string Identified(LibraryIdentificationDto identification) =>
+        F("DetailIdentified_2", N(identification.Identified), N(identification.Books));
+
+    /// <summary>The books identified by one kind of number (<c>ISBN</c>, <c>UPC</c>)</summary>
+    public static long IdentifiedBy(LibraryIdentificationDto identification, string kind) =>
+        identification.Ways.Where(way => way.Kind == kind).Sum(way => way.Count);
+
+    /// <summary>A way of identifying a book: where its ISBN or UPC came from</summary>
+    public static string Way(IdentificationWayDto way) => (way.Kind, way.Source) switch
+    {
+        ("ISBN", "COMICINFO") => L("DetailWayIsbnComicInfo"),
+        ("ISBN", "BARCODE") => L("DetailWayIsbnBarcode"),
+        ("ISBN", "OCR") => L("DetailWayIsbnOcr"),
+        ("ISBN", "MATCHED") => L("DetailWayIsbnMatched"),
+        ("ISBN", "USER") => L("DetailWayIsbnUser"),
+        ("UPC", "COMICINFO") => L("DetailWayUpcComicInfo"),
+        ("UPC", "BARCODE") => L("DetailWayUpcBarcode"),
+        ("UPC", "OCR") => L("DetailWayUpcOcr"),
+        _ => way.Kind + " " + way.Source,
+    };
+
+    /// <summary>"12 books have more than one ISBN ..."</summary>
+    public static string OtherIsbns(long books) => books == 1 ? L("DetailOtherIsbns_0") : F("DetailOtherIsbns_1", N(books));
+
+    /// <summary>The state of the online lookup of identified books</summary>
+    public static string Lookup(string state) => state switch
+    {
+        "FOUND" => L("DetailLookupFound"),
+        "NOT_FOUND" => L("DetailLookupNotFound"),
+        "FAILED" => L("DetailLookupFailed"),
+        "NOT_YET" => L("DetailLookupNotYet"),
+        _ => state,
+    };
+
+    /// <summary>
+    /// What is still to be searched for a number: "Still to search: 40 back covers, 12 imprints"; null when nothing is
+    /// </summary>
+    public static string? StillToSearch(LibraryIdentificationDto identification)
+    {
+        var parts = new List<string>();
+        if (identification.BarcodePending > 0)
+        {
+            parts.Add(identification.BarcodePending == 1 ? L("DetailPendingBarcode_0") : F("DetailPendingBarcode_1", N(identification.BarcodePending)));
+        }
+        if (identification.OcrPending > 0)
+        {
+            parts.Add(identification.OcrPending == 1 ? L("DetailPendingOcr_0") : F("DetailPendingOcr_1", N(identification.OcrPending)));
+        }
+        return parts.Count == 0 ? null : F("DetailPending_1", string.Join(", ", parts));
     }
 }

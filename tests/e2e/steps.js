@@ -117,7 +117,8 @@ step('create-library-and-scan', async (state) => {
   assert.equal(created.status(), 200);
   state.libraryId = (await created.json()).id;
   // the PDF without pages has no cover: its thumbnails answer 404 (as Komga) and the client shows an empty cover
-  await page.locator('#main').getByRole('link', { name: 'Comics' }).waitFor();
+  // (the library card's link; the background work list links the scanning library too)
+  await page.locator('#main a[href^="libraries/"]').getByText('Comics', { exact: true }).waitFor();
   // the creation queues a scan; wait until every book is analyzed
   await waitFor(async () => {
     const r = await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.libraryId}&unpaged=true`);
@@ -2465,20 +2466,30 @@ step('barcodes-and-duplicates', async (state) => {
   assert.equal(await page.locator('#main').getByText('Back Covers 2', { exact: true }).count(), 1, 'the book with the ISBN in its ComicInfo');
   assert.equal(await page.locator('#main').getByText('Back Covers 3', { exact: true }).count(), 0, 'not the book without an ISBN');
 
-  // the library card counts the ISBNs by source and links its duplicates
+  // the library card counts the identified books and links its duplicates
   const hd = await newPage(state.browser, 'admin-hidpi', { width: 1280, height: 800 }, { deviceScaleFactor: 2 });
   await signIn(hd, admin);
   await hd.goto('/admin/libraries');
   const card = hd.locator('section.library-card', { has: hd.getByRole('link', { name: 'Back Covers' }) });
   // the counts once every back cover was read (no "still to read" left)
-  await waitFor(async () => (await card.getByTestId('library-isbn').innerText()) === '1 from ComicInfo, 2 from barcode, 1 without',
-    'the ISBN counts on the library card', 60000);
+  await waitFor(async () => (await card.getByTestId('library-identified').innerText()) === '3 of 4 books (75 %)',
+    'the identified books on the library card', 60000);
   await card.getByTestId('scan-barcodes-read').getByText('3 back covers read').waitFor();
   await card.getByTestId('scan-barcodes-found').getByText('2 ISBNs found').waitFor();
   const chip = card.getByTestId('library-duplicates');
   await chip.getByText('2 groups of duplicates').waitFor();
   await card.scrollIntoViewIfNeeded();
   await shotElement(card, 'library-card-isbn@2x');
+  // "How?" opens the statistics: how each book was identified
+  await card.getByTestId('library-identified-how').click();
+  await hd.waitForURL(/\/statistics$/);
+  const identification = hd.getByTestId('details-identification');
+  await identification.getByTestId('details-identified').getByText('3 of 4 books identified').waitFor();
+  assert.equal(await identification.getByTestId('details-identified-share').innerText(), '75 %');
+  assert.equal(await identification.locator('[data-way=ISBN-BARCODE] td').innerText(), '2 50 %');
+  assert.equal(await identification.locator('[data-way=ISBN-COMICINFO] td').innerText(), '1 25 %');
+  await shotElement(identification, 'library-identification@2x');
+  await hd.goBack();
   await chip.getByRole('link').click();
   await hd.waitForURL(/admin\/duplicates\?library=/);
   const groups = hd.getByTestId('dup-group');
@@ -2561,8 +2572,8 @@ step('ocr-imprint-isbn', async (state) => {
   await signIn(hd, admin);
   await hd.goto('/admin/libraries');
   const card = hd.locator('section.library-card', { has: hd.getByRole('link', { name: 'Imprints' }) });
-  await waitFor(async () => (await card.getByTestId('library-isbn').innerText()) === '0 from ComicInfo, 0 from barcode, 1 from imprint (OCR), 1 without',
-    'the ISBN counts on the library card', 60000);
+  await waitFor(async () => (await card.getByTestId('library-identified').innerText()) === '1 of 2 books (50 %)',
+    'the identified books on the library card', 60000);
   await card.getByTestId('scan-ocr-read').getByText('imprint pages of 2 books read').waitFor();
   await card.getByTestId('scan-ocr-found').getByText('1 ISBN found').waitFor();
   await card.scrollIntoViewIfNeeded();

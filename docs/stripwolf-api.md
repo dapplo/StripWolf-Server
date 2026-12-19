@@ -364,9 +364,33 @@ asks for it.
   "largestFiles": [{ "bookId": "0SFY...", "seriesId": "0SFX...", "name": "Saga 01", "seriesTitle": "Saga", "value": 734003200 }],
   "mostPages": ["..."], "fewestPages": ["..."],
   "comicInfoCount": 3, "solidCount": 12, "convertedCount": 25, "convertedSize": 1234567890, "ignoredCount": 2, "trashCount": 1,
-  "seconds": 0.21
+  "seconds": 0.21,
+  "identification": {
+    "books": 1830, "identified": 1412,
+    "ways": [
+      { "kind": "ISBN", "source": "COMICINFO", "count": 3 }, { "kind": "ISBN", "source": "BARCODE", "count": 1120 },
+      { "kind": "ISBN", "source": "OCR", "count": 240 }, { "kind": "ISBN", "source": "MATCHED", "count": 12 },
+      { "kind": "ISBN", "source": "USER", "count": 2 }, { "kind": "UPC", "source": "COMICINFO", "count": 0 },
+      { "kind": "UPC", "source": "BARCODE", "count": 35 }, { "kind": "UPC", "source": "OCR", "count": 0 }
+    ],
+    "otherCodes": 18, "unidentified": 418, "otherIsbns": 6,
+    "lookups": [{ "name": "FOUND", "count": 1200 }, { "name": "NOT_FOUND", "count": 150 }, { "name": "FAILED", "count": 2 }, { "name": "NOT_YET", "count": 60 }],
+    "lookupEnabled": true, "barcodePending": 0, "ocrPending": 140
+  }
 }
 ```
+
+`identification` says how the books are identified. A book is **identified** when it has a number that names exactly its album or
+issue: an ISBN, or for a comic without one the UPC of a single issue (a North American barcode with its 5-digit add-on,
+[isbn-lookup.md](isbn-lookup.md), "UPC lookup"). Other barcode numbers (a European product code, a periodical's ISSN, a UPC
+without the issue add-on) find duplicates, but no catalogue knows them, so such a book is not identified (`otherCodes`). Counted
+are the books of the catalogue, as the library card counts them for an admin: not in the trash, not ignored, not hidden by a
+replacement (so `books` can be lower than `fileSizes.count`). Each book counts once, under its ISBN's source (`COMICINFO`,
+`BARCODE`, `OCR`, `MATCHED`, `USER`; an ISBN without a source counts as `USER`), else under its issue UPC's source (`COMICINFO`
+before `BARCODE` before `OCR`); `ways` lists every way, also with 0 books. `otherIsbns`: books with more than one ISBN (print and
+digital edition). `lookups`: the identified books' online lookup: `FOUND` (a catalogue knew the number, also a `PARTIAL` lookup that
+filled something), `NOT_FOUND`, `FAILED` (retried later), `NOT_YET` (never looked up, or not since the number changed).
+`barcodePending` and `ocrPending`: books without an ISBN whose back cover or imprint pages are still to be read, as on the library card.
 
 - Counts every file of the library the server knows, like `fileSizeOnDisk`: also ignored files, originals hidden by a replacement
   and series a content restriction would hide. Books in the trash only count in `trashCount`. No file is read.
