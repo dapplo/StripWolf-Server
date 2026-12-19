@@ -12,6 +12,38 @@ document.addEventListener('load', e => {
     }
 }, true);
 
+/* Parts of a page drawn into canvases: a wrap-around cover scan's front, spine and back for the 3D book (Components/PagePart).
+   A canvas and not a cropped img, because the CSP allows no style attributes and a canvas keeps an image's sizing (its width and
+   height attributes are the part's pixel size). Each page is fetched once for its parts: the last few stay decoded. */
+const partImages = new Map();
+function partImage(src) {
+    let image = partImages.get(src);
+    if (!image) {
+        image = new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('page'));
+            img.src = src;
+        });
+        partImages.set(src, image);
+        image.catch(() => partImages.delete(src));
+        while (partImages.size > 4) partImages.delete(partImages.keys().next().value);
+    }
+    return image;
+}
+
+/** Draws the part (fractions of the page) of the image at src into the canvas, scaled to its size; false when the page failed */
+export async function paintPart(canvas, src, left, top, width, height) {
+    try {
+        const img = await partImage(src);
+        const w = img.naturalWidth, h = img.naturalHeight;
+        canvas.getContext('2d').drawImage(img, left * w, top * h, Math.max(1, width * w), Math.max(1, height * h), 0, 0, canvas.width, canvas.height);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export function getItem(key) {
     try { return localStorage.getItem(key); } catch { return null; }
 }

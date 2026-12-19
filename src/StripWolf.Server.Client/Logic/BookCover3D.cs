@@ -27,5 +27,15 @@ public static class BookCover3D
     /// used in <c>.book-3d</c> and <c>.viewer-book</c>). A class and not a style attribute, because the Content Security Policy
     /// (<c>style-src 'self'</c>) makes the browser ignore style attributes. Rounded to <see cref="Step"/>, which nobody sees.
     /// </summary>
-    public static string DepthClass(int pages) => "book-depth-" + (int)(Math.Round(Depth(pages) * 1000 / Step, MidpointRounding.AwayFromZero) * Step);
+    public static string DepthClass(int pages) => DepthClassFor(Depth(pages));
+
+    /// <summary>
+    /// The class for a thickness given as a part of the cover's width (a wrap-around scan's spine, <see cref="WrapAroundCover.Depth"/>),
+    /// kept between <see cref="MinDepth"/> and <see cref="MaxDepth"/>
+    /// </summary>
+    public static string DepthClassFor(double depth) =>
+        "book-depth-" + (int)(Math.Round(Math.Clamp(double.IsFinite(depth) ? depth : MinDepth, MinDepth, MaxDepth) * 1000 / Step, MidpointRounding.AwayFromZero) * Step);
+
+    /// <summary>The class for a book of <paramref name="pages"/> pages, or for the thickness its wrap-around scan's spine shows</summary>
+    public static string DepthClass(int pages, WrapAroundCover? wrap) => wrap?.Depth is { } depth ? DepthClassFor(depth) : DepthClass(pages);
 }

@@ -27,13 +27,19 @@ else
     @if (_coverPreview is not null)
     {
         <ImageViewer Src="@_coverPreview" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null"
-                     BackSrc="@_coverBack" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages)">
+                     BackSrc="@_coverBack" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages, _coverWrap)"
+                     Wrap="@_coverWrap" SpineLabel="@Text.SpineOf(m.Title)">
             <Caption>@m.Title</Caption>
         </ImageViewer>
     }
     <div class="detail">
-        <div class="@(_bookCover3D ? "cover book-3d " + BookCover3D.DepthClass(pages) : "cover")"><div class="cover-art">
+        <div class="@(_bookCover3D ? "cover book-3d " + BookCover3D.DepthClass(pages, _wrap) + WrapClass(_wrap) : "cover")"><div class="cover-art">
             <CoverImg Src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
+            @if (_bookCover3D && _wrap is { Spine: { } spine } wrap)
+            {
+                @* the spine of a wrap-around scan on the book's side (WrapAroundCover) *@
+                <PagePart Class="cover-spine" Src="@WrapSrc(wrap)" Page="wrap.Page" Part="spine" Label="@Text.SpineOf(m.Title)" />
+            }
             @if (_book.ThumbnailId is not null)
             {
                 <button type="button" class="cover-zoom" aria-label="@Text.ShowCoverFullSize" title="@Text.ShowCoverFullSize" @onclick="ShowCoverAsync" data-testid="cover-zoom"></button>
@@ -435,6 +441,7 @@ else
         }
         _loadedKey = key;
         _coverPreview = null;
+        _wrap = null;
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
         _bookCover3D = await Prefs.ShowBookCover3DAsync(Session.User);
         _book = null;
@@ -480,6 +487,7 @@ else
         {
             _ = PollConversionAsync(token);
         }
+        await LoadWrapAsync(token);
         if (_ocr is { Reading: not null })
         {
             _ = PollOcrAsync(token);
@@ -543,6 +551,46 @@ else
     private string? _coverPreview;
     // the back cover for turning the book over in the full-size view: only with the 3D book option and when the user may see pages
     private string? _coverBack;
+    // the wrap-around scan the full-size view shows as a 3D book (its front, spine and back), null for any other cover
+    private WrapAroundCover? _coverWrap;
+
+    /// <summary>
+    /// The cover page as a wrap-around scan (back cover, spine, front cover) whose parts the 3D book shows: only with the 3D option,
+    /// when the user may see pages, and when the cover is made from a part of its page (<c>GET books/{id}/cover</c>), not from a
+    /// poster. Null for every other book (most books: their cover is a whole page, which needs one small request to know).
+    /// </summary>
+    private WrapAroundCover? _wrap;
+
+    private async Task LoadWrapAsync(CancellationToken token)
+    {
+        WrapAroundCover? wrap = null;
+        if (_bookCover3D && _book is { ThumbnailId: not null } book && Readable && !IsTextEpub && Session.CanReadPages)
+        {
+            try
+            {
+                var cover = await Api.BookCoverAsync(book.Id, ct: token);
+                if (cover.Crop is { } crop && CoverPreview.Poster(await Api.BookThumbnailsAsync(book.Id, token)) is null)
+                {
+                    var pages = await Api.PagesAsync(book.Id, token);
+                    wrap = WrapAroundCover.From(pages.FirstOrDefault(page => page.Number == cover.Page), crop);
+                }
+            }
+            catch (ApiException)
+            {
+                // the cover stays a book with a plain back and side
+            }
+        }
+        if (!token.IsCancellationRequested && _book?.Id == Id)
+        {
+            _wrap = wrap;
+        }
+    }
+
+    /// <summary>The URL of the wrap-around cover's page</summary>
+    private string WrapSrc(WrapAroundCover wrap) => PageImages.Url(_book!.Id, wrap.Page.Number, wrap.Page.MediaType, version: PageImages.Version(_book));
+
+    /// <summary>Where the spine and the page block sit on the book page's 3D book (<see cref="WrapAroundCover.SideClasses"/>)</summary>
+    private static string WrapClass(WrapAroundCover? wrap) => wrap is null ? "" : " " + wrap.SideClasses;
 
     /// <summary>
     /// Shows the cover over the whole screen (<see cref="CoverPreview"/>): the full cover page when the cover was made from one and the
@@ -556,6 +604,14 @@ else
         }
         var url = Live.Cover("books", book.Id, book.ThumbnailId);
         string? back = null;
+        if (_bookCover3D && _wrap is { } wrap)
+        {
+            // a wrap-around scan: the whole page holds the front, spine and back the 3D book shows
+            _coverBack = null;
+            _coverWrap = wrap;
+            _coverPreview = WrapSrc(wrap);
+            return;
+        }
         try
         {
             var thumbnails = await Api.BookThumbnailsAsync(book.Id);
@@ -579,6 +635,7 @@ else
         }
         if (_book == book && url is not null)
         {
+            _coverWrap = null;
             _coverBack = back;
             _coverPreview = url;
         }

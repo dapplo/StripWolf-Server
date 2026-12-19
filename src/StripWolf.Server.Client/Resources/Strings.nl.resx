@@ -1895,6 +1895,7 @@
   <data name="TurnOver" xml:space="preserve"><value>Omdraaien</value></data>
   <data name="ShowFront" xml:space="preserve"><value>Voorkant tonen</value></data>
   <data name="BackCoverOf_1" xml:space="preserve"><value>Achterkant van </value></data>
+  <data name="SpineOf_1" xml:space="preserve"><value>Rug van </value></data>
   <data name="Folder" xml:space="preserve"><value>Map</value></data>
   <data name="EditPanels" xml:space="preserve"><value>Panelen bewerken</value></data>
   <data name="PanelPagesReviewed_2" xml:space="preserve"><value>{0} van {1} pagina's gecontroleerd</value></data>

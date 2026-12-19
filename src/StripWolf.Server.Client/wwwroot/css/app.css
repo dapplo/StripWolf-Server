@@ -459,6 +459,19 @@ progress::-moz-progress-bar { background: var(--accent); }
     inset: 0; border-radius: 1px 3px 3px 1px; transform: translateZ(calc(var(--d) / -2)); background: #23262d;
     box-shadow: -8px 6px 28px rgb(0 0 0 / 45%);
 }
+/* A wrap-around scan's spine on the side (Logic/WrapAroundCover, Components/PagePart): a plane as deep as the book at the cover's
+   left edge turned to face left (right edge, facing right, for a right-to-left book: .rtl, whose page block is on the left then).
+   .show-left turns the book the other way, to show its left side: the spine, or a right-to-left book's page block. */
+.book-3d .cover-art > .cover-spine { display: none; }
+.book-3d .cover-art:has(> img[data-shape="upright"]) > .cover-spine {
+    display: block; position: absolute; top: 0; left: 0; width: var(--d); height: 100%; backface-visibility: hidden;
+    transform-origin: left center; transform: translateZ(calc(var(--d) / -2)) rotateY(-90deg);
+}
+.book-3d.rtl .cover-art:has(> img[data-shape="upright"]) > .cover-spine { left: auto; right: 0; transform-origin: right center; transform: translateZ(calc(var(--d) / -2)) rotateY(90deg); }
+.book-3d.rtl .cover-art:has(> img[data-shape="upright"])::before { right: auto; left: 2px; transform-origin: left center; transform: translateZ(calc(var(--d) / -2)) rotateY(-90deg); }
+.book-3d.rtl .cover-art:has(> img[data-shape="upright"]) > img { border-radius: 3px 1px 1px 3px; box-shadow: inset -4px 0 6px -3px rgb(0 0 0 / 35%); }
+.book-3d.show-left .cover-art:has(> img[data-shape="upright"]) { transform: rotateY(26deg); }
+.book-3d.show-left .cover-art:has(> img[data-shape="upright"]):hover { transform: rotateY(0deg); }
 @media (prefers-reduced-motion: reduce) { .book-3d .cover-art { transition: none; } }
 .detail h1 { margin-bottom: 4px; overflow-wrap: anywhere; }
 .detail .subtitle { color: var(--text-muted); margin-bottom: 12px; }
@@ -547,6 +560,22 @@ table.table { width: 100%; border-collapse: collapse; }
     transform: translateZ(calc(var(--d) / -2)) rotateY(90deg);
     background: repeating-linear-gradient(90deg, #fbfaf6 0 1.5px, #e4e1d8 1.5px 2.5px);
 }
+/* a wrap-around scan (Logic/WrapAroundCover): its parts are canvases (Components/PagePart); the spine is a plane at the left edge
+   turned to face left (.rtl: at the right edge, facing right, with the page block on the left); .show-left shows the left side and
+   turns over across it */
+.viewer-book > canvas { display: block; backface-visibility: hidden; border-radius: 1px 3px 3px 1px; }
+.viewer-book > .book-spine {
+    position: absolute; top: 0; left: 0; width: var(--d); height: 100%; border-radius: 0;
+    transform-origin: left center; transform: translateZ(calc(var(--d) / -2)) rotateY(-90deg);
+}
+.viewer-book.rtl > .book-spine { left: auto; right: 0; transform-origin: right center; transform: translateZ(calc(var(--d) / -2)) rotateY(90deg); }
+.viewer-book.rtl > .book-pages { right: auto; left: 2px; transform-origin: left center; transform: translateZ(calc(var(--d) / -2)) rotateY(-90deg); }
+.viewer-book.rtl > :is(.book-front, .book-back) { border-radius: 3px 1px 1px 3px; }
+.viewer-book.rtl > .book-front { box-shadow: inset -4px 0 6px -3px rgb(0 0 0 / 35%), 0 4px 24px rgb(0 0 0 / 50%); }
+.viewer-book.show-left { transform: rotateY(20deg); }
+.viewer-book.show-left:hover { transform: rotateY(0deg); }
+.viewer-book.show-left.turned { transform: rotateY(160deg); }
+.viewer-book.show-left.turned:hover { transform: rotateY(180deg); }
 .viewer-book:has(> .book-front[data-shape="wide"]) { transform: none; pointer-events: none; }
 .viewer-book:has(> .book-front[data-shape="wide"]) > :is(.book-pages, .book-back) { display: none; }
 .viewer-book:has(> .book-front[data-shape="wide"]) > .book-front { transform: none; }
