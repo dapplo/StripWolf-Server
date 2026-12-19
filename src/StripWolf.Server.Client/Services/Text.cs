@@ -1665,6 +1665,7 @@ public static class Text
     /// <summary>A book's OCR read that a person asked for (<c>BookOcrDto.Reading</c>): waiting or running</summary>
     public static string BookOcrReading(string reading) => reading == "RUNNING" ? L("BookOcrRunning") : L("BookOcrWaiting");
     public static string BookOcrOutdated => L("BookOcrOutdated");
+    public static string BookOcrNotRead => L("BookOcrNotRead");
 
     /// <summary>What the stored OCR search of a book found (<c>BookOcrDto.Result</c>)</summary>
     public static string BookOcrResult(string result, int textPages) => result switch

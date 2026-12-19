@@ -214,11 +214,19 @@ else
                             @* a person's "Read again" runs ahead of the background work (docs/ocr.md, "A book's search") *@
                             <span data-testid="book-ocr-reading">@Text.BookOcrReading(reading)</span>
                         }
-                        else if (ocr.Result is { } result)
+                        else
                         {
-                            <span data-testid="book-ocr-result">@Text.BookOcrResult(result, ocr.TextPages)</span>@if (ocr is { Page: { } ocrPage }) { <span>, <a href="@ReaderHref(ocrPage)">@Text.BookBarcodePage(ocrPage)</a></span> }
-                            <span class="muted small">@($" ({Text.BookOcrDetails(ocr.ReadPages, ocr.FailedPages, ocr.ScannedDate, ocr.Seconds)})")</span>
-                            @if (!ocr.Current && ocr.CanReadAgain)
+                            @if (ocr.Result is { } result)
+                            {
+                                <span data-testid="book-ocr-result">@Text.BookOcrResult(result, ocr.TextPages)</span>@if (ocr is { Page: { } ocrPage }) { <span>, <a href="@ReaderHref(ocrPage)">@Text.BookBarcodePage(ocrPage)</a></span> }
+                                <span class="muted small">@($" ({Text.BookOcrDetails(ocr.ReadPages, ocr.FailedPages, ocr.ScannedDate, ocr.Seconds)})")</span>
+                            }
+                            else
+                            {
+                                @* never searched, or its search was forgotten: the button still reads it *@
+                                <span class="muted" data-testid="book-ocr-not-read">@Text.BookOcrNotRead</span>
+                            }
+                            @if (ocr.Result is not null && !ocr.Current && ocr.CanReadAgain)
                             {
                                 <span class="muted small">@($" · {Text.BookOcrOutdated}")</span>
                             }

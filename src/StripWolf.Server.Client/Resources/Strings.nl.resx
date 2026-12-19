@@ -1077,6 +1077,7 @@
   <data name="BookOcrPagesRead" xml:space="preserve"><value>gelezen pagina's: {0}</value></data>
   <data name="BookOcrPagesFailed" xml:space="preserve"><value>niet leesbaar: {0}</value></data>
   <data name="BookOcrOutdated" xml:space="preserve"><value>wordt binnenkort opnieuw gelezen door de nieuwere zoekopdracht</value></data>
+  <data name="BookOcrNotRead" xml:space="preserve"><value>Nog niet gelezen</value></data>
   <data name="BookOcrReadAgain" xml:space="preserve"><value>Opnieuw lezen</value></data>
   <data name="BookOcrReadAgainHint" xml:space="preserve"><value>Deze zoekopdracht vergeten en de colofonpagina's van deze strip opnieuw lezen</value></data>
   <data name="BookOcrRunning" xml:space="preserve"><value>De colofonpagina's worden nu gelezen…</value></data>
