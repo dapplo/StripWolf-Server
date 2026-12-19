@@ -26,8 +26,8 @@ else
     </nav>
     @if (_coverPreview is not null)
     {
-        <ImageViewer Src="@_coverPreview" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null"
-                     BackSrc="@_coverBack" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages, _coverWrap)"
+        <ImageViewer Src="@_coverPreview" PreviewSrc="@_coverPreviewSmall" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null"
+                     BackSrc="@_coverBack" BackPreviewSrc="@_coverBackSmall" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages, _coverWrap)"
                      Wrap="@_coverWrap" SpineLabel="@Text.SpineOf(m.Title)">
             <Caption>@m.Title</Caption>
         </ImageViewer>
@@ -38,7 +38,7 @@ else
             @if (_bookCover3D && _wrap is { Spine: { } spine } wrap)
             {
                 @* the spine of a wrap-around scan on the book's side (WrapAroundCover) *@
-                <PagePart Class="cover-spine" Src="@WrapSrc(wrap)" Page="wrap.Page" Part="spine" Label="@Text.SpineOf(m.Title)" />
+                <PagePart Class="cover-spine" Src="@WrapSrc(wrap)" PreviewSrc="@WrapPreviewSrc(wrap)" Page="wrap.Page" Part="spine" Label="@Text.SpineOf(m.Title)" />
             }
             @if (_book.ThumbnailId is not null)
             {
@@ -549,6 +549,9 @@ else
     }
 
     private string? _coverPreview;
+    // small pictures the full-size view shows at once while the large ones load: the cover thumbnail, the back page's thumbnail
+    private string? _coverPreviewSmall;
+    private string? _coverBackSmall;
     // the back cover for turning the book over in the full-size view: only with the 3D book option and when the user may see pages
     private string? _coverBack;
     // the wrap-around scan the full-size view shows as a 3D book (its front, spine and back), null for any other cover
@@ -589,6 +592,9 @@ else
     /// <summary>The URL of the wrap-around cover's page</summary>
     private string WrapSrc(WrapAroundCover wrap) => PageImages.Url(_book!.Id, wrap.Page.Number, wrap.Page.MediaType, version: PageImages.Version(_book));
 
+    /// <summary>The URL of the wrap-around cover page's thumbnail: its parts show from it at once, sharper when the page is loaded</summary>
+    private string WrapPreviewSrc(WrapAroundCover wrap) => PageImages.ThumbnailUrl(_book!.Id, wrap.Page.Number, PageImages.Version(_book));
+
     /// <summary>Where the spine and the page block sit on the book page's 3D book (<see cref="WrapAroundCover.SideClasses"/>)</summary>
     private static string WrapClass(WrapAroundCover? wrap) => wrap is null ? "" : " " + wrap.SideClasses;
 
@@ -602,13 +608,15 @@ else
         {
             return;
         }
-        var url = Live.Cover("books", book.Id, book.ThumbnailId);
-        string? back = null;
+        var thumbnail = Live.Cover("books", book.Id, book.ThumbnailId);
+        var url = thumbnail;
+        string? back = null, backSmall = null;
         if (_bookCover3D && _wrap is { } wrap)
         {
             // a wrap-around scan: the whole page holds the front, spine and back the 3D book shows
-            _coverBack = null;
+            _coverBack = _coverBackSmall = null;
             _coverWrap = wrap;
+            _coverPreviewSmall = WrapPreviewSrc(wrap);
             _coverPreview = WrapSrc(wrap);
             return;
         }
@@ -627,6 +635,7 @@ else
             if (_bookCover3D && CoverPreview.BackPage(pages) is { } backPage)
             {
                 back = PageImages.Url(book.Id, backPage.Number, backPage.MediaType, version: PageImages.Version(book));
+                backSmall = PageImages.ThumbnailUrl(book.Id, backPage.Number, PageImages.Version(book));
             }
         }
         catch (ApiException)
@@ -637,6 +646,9 @@ else
         {
             _coverWrap = null;
             _coverBack = back;
+            _coverBackSmall = backSmall;
+            // the cover thumbnail the book page already shows is the same picture, small (not for a poster: it may be cropped)
+            _coverPreviewSmall = url == thumbnail ? null : thumbnail;
             _coverPreview = url;
         }
     }

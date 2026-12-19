@@ -20,6 +20,9 @@
     /// <summary>The part of the page, as fractions of it</summary>
     [Parameter, EditorRequired] public StripWolf.Server.Contracts.StripWolf.CoverCropDto Part { get; set; } = null!;
 
+    /// <summary>A small picture of the same page (its thumbnail), drawn first while the page loads; null to wait for the page</summary>
+    [Parameter] public string? PreviewSrc { get; set; }
+
     [Parameter] public string? Class { get; set; }
 
     [Parameter] public string? Label { get; set; }
@@ -45,7 +48,7 @@
             return;
         }
         _painted = key;
-        var painted = await Interop.PaintPartAsync(_canvas, Src, Part);
+        var painted = await Interop.PaintPartAsync(_canvas, Src, Part, PreviewSrc);
         await OnPainted.InvokeAsync(painted);
     }
 }

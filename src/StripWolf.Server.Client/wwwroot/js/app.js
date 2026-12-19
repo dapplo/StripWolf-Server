@@ -14,7 +14,7 @@ document.addEventListener('load', e => {
 
 /* Parts of a page drawn into canvases: a wrap-around cover scan's front, spine and back for the 3D book (Components/PagePart).
    A canvas and not a cropped img, because the CSP allows no style attributes and a canvas keeps an image's sizing (its width and
-   height attributes are the part's pixel size). Each page is fetched once for its parts: the last few stay decoded. */
+   height attributes are the part's pixel size). Each page is fetched once for its parts: the last few stay decoded (a page and its thumbnail each). */
 const partImages = new Map();
 function partImage(src) {
     let image = partImages.get(src);
@@ -27,20 +27,33 @@ function partImage(src) {
         });
         partImages.set(src, image);
         image.catch(() => partImages.delete(src));
-        while (partImages.size > 4) partImages.delete(partImages.keys().next().value);
+        while (partImages.size > 6) partImages.delete(partImages.keys().next().value);
     }
     return image;
 }
 
-/** Draws the part (fractions of the page) of the image at src into the canvas, scaled to its size; false when the page failed */
-export async function paintPart(canvas, src, left, top, width, height) {
-    try {
-        const img = await partImage(src);
+/** Draws the part (fractions of the page) of the image at src into the canvas, scaled to its size; false when the page failed. With
+    a preview (a small picture of the same page, such as its thumbnail) the part is drawn from it first, when it comes before the
+    page, so a large scan shows at once, sharper once it is loaded. */
+export async function paintPart(canvas, src, left, top, width, height, preview) {
+    const draw = img => {
         const w = img.naturalWidth, h = img.naturalHeight;
-        canvas.getContext('2d').drawImage(img, left * w, top * h, Math.max(1, width * w), Math.max(1, height * h), 0, 0, canvas.width, canvas.height);
+        const context = canvas.getContext('2d');
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(img, left * w, top * h, Math.max(1, width * w), Math.max(1, height * h), 0, 0, canvas.width, canvas.height);
+    };
+    const page = partImage(src);
+    let done = false;
+    if (preview && preview !== src) {
+        partImage(preview).then(img => { if (!done) draw(img); }, () => { });
+    }
+    try {
+        draw(await page);
         return true;
     } catch {
         return false;
+    } finally {
+        done = true;
     }
 }
 
