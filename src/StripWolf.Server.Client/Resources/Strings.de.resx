@@ -473,6 +473,8 @@
   <data name="IsbnUnavailable_2" xml:space="preserve"><value> bat zu warten; erneute Anfrage</value></data>
   <data name="IsbnUnavailable_3" xml:space="preserve"><value> war nicht erreichbar</value></data>
   <data name="IsbnUnavailable_4" xml:space="preserve"><value>; wird später erneut versucht</value></data>
+  <data name="IsbnUnavailable_5" xml:space="preserve"><value> hat den API-Schlüssel abgelehnt (unter Einstellungen, ISBN-Suche prüfen); erneute Anfrage</value></data>
+  <data name="IsbnUnavailable_6" xml:space="preserve"><value> hat die Anmeldung abgelehnt (das Metron-API-Token unter Einstellungen prüfen); erneute Anfrage</value></data>
   <data name="After_1" xml:space="preserve"><value> nach </value></data>
   <data name="After_2" xml:space="preserve"><value> später</value></data>
   <data name="CatalogueName_DNB" xml:space="preserve"><value>Deutsche Nationalbibliothek</value></data>

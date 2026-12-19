@@ -194,7 +194,10 @@ docs/stripwolf-api.md), which works in any library.
   Google's 403 quota answer) blocks that catalogue until its `Retry-After` (1 minute to 6 hours); the run stops when every catalogue
   is blocked (a book whose own catalogues are all blocked is tried again later). Google Books answers its daily quota with a 429
   that names "Queries per day" and no `Retry-After`: that blocks it for 6 hours too (without an API key the shared anonymous quota
-  is often used up or 0, so Dutch, French and German books end up `PARTIAL` until a `GoogleBooksApiKey` is set). Each request may take `TimeoutSeconds` (15); answers over 2 MiB are refused; XML is read without DTDs.
+  is often used up or 0, so Dutch, French and German books end up `PARTIAL` until a `GoogleBooksApiKey` is set). A `GoogleBooksApiKey` that Google refuses (400 "API key not valid", reason `API_KEY_INVALID`; or a 403 for a key restricted to
+  other APIs, addresses or referrers, or a project without the Books API) blocks Google Books for 6 hours or until another key is
+  entered, like a refused Metron account: one request instead of one failure per book, and the Server page's "Online catalogues"
+  and the book pages say "API key refused: check the Google Books API key". Each request may take `TimeoutSeconds` (15); answers over 2 MiB are refused; XML is read without DTDs.
 - **Progress**: `booksIsbnLookupPendingCount` in `GET /api/stripwolf/v1/admin/libraries/stats` (admins); the library card shows
   "(12 ISBNs still to look up)".
 

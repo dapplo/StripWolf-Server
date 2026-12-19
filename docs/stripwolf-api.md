@@ -415,7 +415,8 @@ edits always win). Answers from the cache when a catalogue was asked about this 
 - `unavailable`: for `PARTIAL` and `FAILED`, the catalogues that could not be asked: `{ "source": "GOOGLEBOOKS", "reason":
   "RATE_LIMITED", "problem": "daily quota used up", "until": "2026-12-15T00:10:00+00:00" }`. `reason` is `RATE_LIMITED` (asked
   again after `until`) or `FAILED` (no answer, an error status or an unreadable answer; `problem` says which); `problem` and
-  `until` may be null. Empty otherwise.
+  `until` may be null. A refused key or account is `RATE_LIMITED` with `problem` "API key refused: check the Google Books API
+  key" or "sign-in refused: check the Metron API token". Empty otherwise.
 
 ### GET books/{id}/isbn-lookup
 
