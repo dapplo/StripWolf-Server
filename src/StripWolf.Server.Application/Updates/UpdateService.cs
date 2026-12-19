@@ -281,8 +281,10 @@ public sealed class UpdateService(
             _install = new UpdateInstallProgress(UpdateInstallPhase.Downloading, target.Text, 0, archive.Bytes, null);
         }
         logger.LogWarning("Installing StripWolf Server {Version} (running {Current}), asked by an admin", target, CurrentVersion);
+        // the answer describes the install as it starts: taken before the background work can move it on
+        var started = Status();
         _ = Task.Run(() => InstallAsync(target, archive, checksum), CancellationToken.None);
-        return Status();
+        return started;
     }
 
     private async Task InstallAsync(ReleaseVersion version, ReleaseAsset archive, ReleaseAsset? checksum)
