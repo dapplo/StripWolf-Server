@@ -81,6 +81,41 @@ export async function paintPart(canvas, src, left, top, width, height, preview) 
     }
 }
 
+/* The full-size view's turning book (ImageViewer) is sized by the Formats package's BookCovers rules, shared with the StripWolf app:
+   the cover at rest takes at most --fit-w of the width and --fit-h of the height, and it is seen from --view-distance book widths.
+   The book's width is the shown cover's, which only the layout knows: a ResizeObserver puts it into --book-w on the stage (the
+   perspective and the thickness use it). Blazor renders no style, so a re-render keeps these. */
+export function turningBook(root) {
+    const sizer = new ResizeObserver(entries => {
+        for (const entry of entries) {
+            entry.target.parentElement?.style.setProperty('--book-w', entry.target.offsetWidth + 'px');
+        }
+    });
+    const observed = new Set();
+    const find = () => {
+        for (const book of root.querySelectorAll('.viewer-book')) {
+            if (!observed.has(book)) {
+                observed.add(book);
+                sizer.observe(book);
+            }
+        }
+    };
+    const changes = new MutationObserver(find);
+    changes.observe(root, { childList: true, subtree: true });
+    find();
+    return {
+        fit(widthShare, heightShare, viewDistance) {
+            root.style.setProperty('--fit-w', String(widthShare));
+            root.style.setProperty('--fit-h', String(heightShare));
+            root.style.setProperty('--view-distance', String(viewDistance));
+        },
+        dispose() {
+            changes.disconnect();
+            sizer.disconnect();
+        }
+    };
+}
+
 /* The 3D book turns with the pointer (.book-3d .cover-art on the book page, .viewer-book in the full-size view): the mouse's place
    over it turns the side it is nearest to towards the reader (the middle faces the front, the left edge shows the left side: the
    spine of a wrap-around scan), leaving it lets the book rest again; a finger or pen dragged sideways turns it and it stays where

@@ -62,4 +62,43 @@ public class BookCoversTests
         Assert.Null(BookCovers.SplitWrapAround(0, 0, new CoverCrop(0.5, 0, 0.5, 1)));
         Assert.Null(BookCovers.SplitWrapAround(4573, 3067, new CoverCrop(0.6, 0, 0.3, 1))!.Spine);
     }
+
+    [Theory]
+    [InlineData(360, 640, 0.75, 0.12)]
+    [InlineData(1280, 800, 0.75, 0.02)]
+    [InlineData(740, 360, 0.7, 0.12)]
+    [InlineData(400, 400, 1.0, 0.06)]
+    public void A_turning_book_sized_by_the_shares_stays_within_the_fill_at_every_angle(double spaceWidth, double spaceHeight, double aspect, double depth)
+    {
+        // the cover at rest as large as the shares allow, seen from ViewDistance book widths, turned all the way round
+        var width = Math.Min(spaceWidth * BookCovers.TurnWidthShare(depth), spaceHeight * BookCovers.TurnHeightShare(depth) * aspect);
+        var height = width / aspect;
+        var distance = BookCovers.ViewDistance * width;
+        double widest = 0, highest = 0;
+        for (var angle = 0.0; angle < 360; angle += 0.5)
+        {
+            var (sin, cos) = Math.SinCos(angle * Math.PI / 180);
+            foreach (var (x, z) in new[] { (-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0) })
+            {
+                var (bx, bz) = (x * width / 2, z * depth * width / 2);
+                var tx = bx * cos + bz * sin;
+                var tz = -bx * sin + bz * cos;
+                var scale = distance / (distance - tz);
+                widest = Math.Max(widest, Math.Abs(tx * scale) * 2);
+                highest = Math.Max(highest, height * scale);
+            }
+        }
+        Assert.True(widest <= spaceWidth * BookCovers.TurnFill + 1e-6, $"{widest} wide in {spaceWidth}");
+        Assert.True(highest <= spaceHeight * BookCovers.TurnFill + 1e-6, $"{highest} high in {spaceHeight}");
+        // and not much smaller than that: the limiting side is nearly filled at some angle
+        Assert.True(widest >= spaceWidth * BookCovers.TurnFill * 0.85 || highest >= spaceHeight * BookCovers.TurnFill * 0.95);
+    }
+
+    [Fact]
+    public void A_thicker_book_is_sized_a_little_smaller()
+    {
+        Assert.True(BookCovers.TurnWidthShare(BookCovers.MaxDepth) < BookCovers.TurnWidthShare(BookCovers.MinDepth));
+        Assert.True(BookCovers.TurnHeightShare(BookCovers.MaxDepth) < BookCovers.TurnHeightShare(BookCovers.MinDepth));
+        Assert.InRange(BookCovers.TurnEnlargement(BookCovers.MaxDepth), 1.1, 1.2);
+    }
 }
