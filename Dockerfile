@@ -26,6 +26,7 @@ COPY src/StripWolf.Server.Files/StripWolf.Server.Files.csproj src/StripWolf.Serv
 COPY src/StripWolf.Server.Imaging/StripWolf.Server.Imaging.csproj src/StripWolf.Server.Imaging/
 COPY src/StripWolf.Server.Ocr/StripWolf.Server.Ocr.csproj src/StripWolf.Server.Ocr/
 COPY src/StripWolf.Server.Catalogues/StripWolf.Server.Catalogues.csproj src/StripWolf.Server.Catalogues/
+COPY src/StripWolf.Server.Releases/StripWolf.Server.Releases.csproj src/StripWolf.Server.Releases/
 COPY src/StripWolf.Server.Remotes/StripWolf.Server.Remotes.csproj src/StripWolf.Server.Remotes/
 COPY src/StripWolf.Server.Web/StripWolf.Server.Web.csproj src/StripWolf.Server.Web/
 COPY src/StripWolf.Server.KomgaApi/StripWolf.Server.KomgaApi.csproj src/StripWolf.Server.KomgaApi/
@@ -66,7 +67,10 @@ COPY --from=app /comics /comics
 # The writable library (uploads): owned by the app user like /data; /comics stays root-owned (mount it read-only)
 COPY --from=app --chown=1654:1654 /library /library
 
+# DOTNET_RUNNING_IN_CONTAINER: the base image sets it already; the update check reads it to tell admins to update the image
+# instead of offering the self-update of the standalone downloads (docs/install.md, "Updating the Docker image")
 ENV ASPNETCORE_HTTP_PORTS=25600 \
+    DOTNET_RUNNING_IN_CONTAINER=true \
     StripWolf__DataPath=/data
 # Proves in the final image (no shell: exec form) that PDFium and every shared library it needs load and render a page;
 # the build fails otherwise. Leaves nothing behind.

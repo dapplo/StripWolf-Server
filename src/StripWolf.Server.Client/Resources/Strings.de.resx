@@ -2254,4 +2254,38 @@
   <data name="CoverSaved" xml:space="preserve"><value>Titelbild geändert</value></data>
   <data name="SampleRunningText_2" xml:space="preserve"><value>{0} Zeilen Fließtext ({1} Zeichen) auf einem seitenfüllenden Bild</value></data>
   <data name="SampleLettering_1" xml:space="preserve"><value>Lettering: {0} Zeichen in kurzen Zeilen</value></data>
+  <data name="UpdateTitle" xml:space="preserve"><value>Updates</value></data>
+  <data name="UpdateCheckNow" xml:space="preserve"><value>Jetzt prüfen</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>Version {0} ist verfügbar</value></data>
+  <data name="UpdateUpToDate" xml:space="preserve"><value>Dieser Server ist aktuell (neueste Version: {0}).</value></data>
+  <data name="UpdateNoneFound" xml:space="preserve"><value>GitHub führt noch keine Version für diesen Server.</value></data>
+  <data name="UpdateNotChecked" xml:space="preserve"><value>Noch nicht geprüft: der Server prüft einige Minuten nach dem Start.</value></data>
+  <data name="UpdateLastCheck" xml:space="preserve"><value>Zuletzt geprüft {0}.</value></data>
+  <data name="UpdateCheckFailed" xml:space="preserve"><value>Die letzte Prüfung ist fehlgeschlagen: {0}</value></data>
+  <data name="UpdateChecksOn" xml:space="preserve"><value>Der Server fragt GitHub alle 12 Stunden.</value></data>
+  <data name="UpdateChecksOff" xml:space="preserve"><value>Automatische Prüfungen sind aus (Einstellungen, Updates).</value></data>
+  <data name="UpdatePreReleasesOn" xml:space="preserve"><value>Vorabversionen (jeder Merge nach main) werden angeboten.</value></data>
+  <data name="UpdateStableOnly" xml:space="preserve"><value>Nur stabile Versionen werden angeboten.</value></data>
+  <data name="UpdatePreRelease" xml:space="preserve"><value>Vorabversion</value></data>
+  <data name="UpdateInstall" xml:space="preserve"><value>{0} installieren und neu starten</value></data>
+  <data name="UpdateInstallTitle" xml:space="preserve"><value>Update installieren?</value></data>
+  <data name="UpdateInstallConfirm" xml:space="preserve"><value>Der Server lädt Version {0} herunter, prüft sie und startet mit ihr neu. Leser verlieren die Verbindung für einige Sekunden; Hintergrundarbeit läuft nach dem Neustart weiter. Version {1} bleibt bis zum nächsten Update im Ordner .update/previous.</value></data>
+  <data name="UpdateDownloading" xml:space="preserve"><value>{0} wird heruntergeladen: {1} von {2}</value></data>
+  <data name="UpdatePreparing" xml:space="preserve"><value>{0} wird entpackt und auf Start geprüft…</value></data>
+  <data name="UpdateRestarting" xml:space="preserve"><value>{0} wird installiert: der Server startet damit neu; diese Seite lädt neu, sobald er wieder da ist.</value></data>
+  <data name="UpdateFailed" xml:space="preserve"><value>Die Installation von {0} ist fehlgeschlagen, nichts wurde geändert: {1}</value></data>
+  <data name="UpdateLastUpdate" xml:space="preserve"><value>Am {2} von {0} auf {1} aktualisiert.</value></data>
+  <data name="UpdateLastUpdateFailed" xml:space="preserve"><value>Das Update von {0} auf {1} am {2} ist fehlgeschlagen, {0} wurde wiederhergestellt: {3}</value></data>
+  <data name="UpdateHintContainer" xml:space="preserve"><value>Dieser Server läuft in einem Container, der über sein Image aktualisiert wird: im Synology Container Manager unter Image, Aktualisieren; mit Docker Compose über docker compose pull und docker compose up -d (docs/install.md, "Updating the Docker image").</value></data>
+  <data name="UpdateHintReadOnly" xml:space="preserve"><value>Der Server darf nicht in seinen eigenen Ordner ({0}) schreiben und kann sich daher nicht selbst aktualisieren. Erlaube es (mit systemd: ReadWritePaths) oder ersetze die Dateien von Hand (docs/install.md, "Updating").</value></data>
+  <data name="UpdateHintNotARelease" xml:space="preserve"><value>Dieser Build ist keine veröffentlichte Version und kann sich daher nicht selbst aktualisieren.</value></data>
+  <data name="UpdateHintDevelopment" xml:space="preserve"><value>Aus dem Quellcode gestartet: mit git pull und einem neuen Build aktualisieren.</value></data>
+  <data name="UpdateHintPlatform" xml:space="preserve"><value>Für dieses System gibt es keinen Download: bitte von Hand aktualisieren.</value></data>
+  <data name="UpdateNewer" xml:space="preserve"><value>Neuigkeiten</value></data>
+  <data name="UpdateOnGitHub" xml:space="preserve"><value>Auf GitHub</value></data>
+  <data name="SettingsGroup_updates" xml:space="preserve"><value>Updates</value></data>
+  <data name="SettingLabel_Update_Check" xml:space="preserve"><value>Nach neuen Versionen suchen</value></data>
+  <data name="SettingHint_Update_Check" xml:space="preserve"><value>Fragt GitHub alle 12 Stunden; die Serverseite zeigt, was neu ist.</value></data>
+  <data name="SettingLabel_Update_PreReleases" xml:space="preserve"><value>Vorabversionen anbieten</value></data>
+  <data name="SettingHint_Update_PreReleases" xml:space="preserve"><value>Ein Build jedes Merges nach main. Ein Server mit einer Vorabversion bekommt neuere ohnehin angeboten.</value></data>
 </root>

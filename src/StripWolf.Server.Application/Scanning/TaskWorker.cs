@@ -212,7 +212,8 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
 /// <summary>
 /// Startup scans (<c>StripWolf:ScanOnStartup</c> or the library's own scanOnStartup), per-library interval scans (Komga's
 /// scanInterval values) and daily maintenance. Also removes temporary thumbnail files left by a crash, and once a minute lets the
-/// <see cref="LibraryWatcher"/> check its watchers (libraries changed, roots gone or back, failed watchers).
+/// <see cref="LibraryWatcher"/> check its watchers (libraries changed, roots gone or back, failed watchers), and starts the update
+/// check when it is due (<see cref="Updates.UpdateService"/>, off the queue: a few seconds of network that must not wait for scans).
 /// </summary>
 public sealed class Scheduler(
     TaskQueue queue,
@@ -221,6 +222,7 @@ public sealed class Scheduler(
     ThumbnailFiles thumbnailFiles,
     LibraryWatcher watcher,
     IPendingTaskRepository pendingTasks,
+    Updates.UpdateService updates,
     StripWolfOptions options,
     TimeProvider clock,
     ILogger<Scheduler> logger) : BackgroundService
@@ -305,6 +307,7 @@ public sealed class Scheduler(
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
                 var now = clock.GetUtcNow();
+                updates.CheckIfDue(now, stoppingToken);
                 foreach (var library in await libraries.ListAsync(LibraryAccess.All, stoppingToken))
                 {
                     if (Interval(library.ScanInterval) is { } interval && now - (scanner.LastScan(library.Id) ?? started) >= interval)

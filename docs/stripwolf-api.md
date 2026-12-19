@@ -1695,6 +1695,58 @@ on "Refresh"; it does not poll.
 "Free memory now": gives memory back at once, exactly like the idle trim (`docs/architecture.md`, "Memory"), and answers the status
 afterwards. Safe at any time; while a scan runs it frees less and the scan takes it back.
 
+## Updates
+
+Whether a newer server version was released, and the self-update of the standalone downloads (docs/install.md, "Updating"). Admins
+only (403 otherwise), `Cache-Control: no-store`. The server asks GitHub's REST API for the releases of `StripWolf:Update:Repository`
+(default `dapplo/StripWolf-Server`) a few minutes after its start and then every 12 hours (`StripWolf:Update:Check`, default on;
+an hour after a failed check). Only the running channel counts: stable releases, plus pre-releases (every merge to main) when the
+server runs one or `StripWolf:Update:PreReleases` is set. Versions are ordered by Semantic Versioning: `0.2.0-ci.380` is newer
+than `0.2.0-ci.379` and older than `0.2.0`.
+
+### GET admin/server/update
+
+What the last check found; it asks nothing itself.
+
+```json
+{
+  "currentVersion": "0.2.0-ci.379",
+  "installation": "STANDALONE", "platform": "linux-x64", "folder": "/opt/stripwolf-server",
+  "canInstall": true, "problem": null,
+  "checkEnabled": true, "preReleases": true,
+  "lastCheck": "2026-12-19T10:02:11Z", "lastCheckError": null, "checking": false,
+  "updateAvailable": true,
+  "latest": { "version": "0.2.0-ci.381", "name": "0.2.0-ci.381", "preRelease": true, "published": "2026-12-19T09:40:00Z",
+              "notes": "Automatic build of `main` at 8524ad9 ...", "url": "https://github.com/dapplo/StripWolf-Server/releases/tag/v0.2.0-ci.381" },
+  "newer": [ { "version": "0.2.0-ci.381", "...": "..." }, { "version": "0.2.0-ci.380", "...": "..." } ],
+  "install": { "phase": "IDLE", "version": null, "bytes": 0, "totalBytes": 0, "error": null },
+  "lastUpdate": { "fromVersion": "0.2.0-ci.377", "toVersion": "0.2.0-ci.379", "at": "2026-12-18T20:11:40Z", "error": null }
+}
+```
+
+- `installation`: `STANDALONE` (a download), `CONTAINER` (the Docker image) or `DEVELOPMENT` (started from source). `canInstall`: the
+  server can install an update itself; otherwise `problem` says why: `CONTAINER` (update the image instead), `DEVELOPMENT`,
+  `NOT_A_RELEASE` (a branch build), `PLATFORM` (no download for this system), `READ_ONLY` (the server may not write into `folder`).
+- `latest`: the newest release of the channel, also when it is the running version; `newer`: the releases newer than the running one,
+  newest first, at most 20, with their notes (Markdown as written on GitHub, at most 20 000 characters each).
+- `install.phase`: `IDLE`, `DOWNLOADING` (`bytes` of `totalBytes`), `PREPARING` (unpacking and the new version's `--self-check`),
+  `RESTARTING` or `FAILED` (`error`; nothing was changed). `lastUpdate`: the last swap the server did, with `error` when it failed and
+  the old version was put back.
+
+### POST admin/server/update/check
+
+Asks GitHub now and answers the same body as `GET admin/server/update` (a check that runs already is waited for). A failed check
+answers 200 with `lastCheckError` (GitHub's limit for requests without an account is 60 an hour per address).
+
+### POST admin/server/update/install
+
+`{ "version": "0.2.0-ci.381" }`, one of `newer`. Needs the password or a browser session, not an API key (it replaces the server's
+program files). 202 with the status body, `install.phase` `DOWNLOADING`; the rest runs in the background: the archive of the
+server's platform is downloaded and checked against the SHA-256 the release names (its `.sha256` file and GitHub's asset digest),
+unpacked into `.update/` next to the executable and started once with `--self-check`. Then the server stops as on Ctrl+C (unfinished
+background work is saved and resumed), swaps the files and starts the new version. 404 for a version that is not in `newer` of the
+last check, 409 when the server cannot update itself (`problem` as the message) or an install runs already.
+
 ## Access attempts
 
 The access log (docs/access-log.md): what each address did without being signed in, one row per address and day. Admins only (403

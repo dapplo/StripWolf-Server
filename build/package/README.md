@@ -38,3 +38,9 @@ Every page and API call except the sign-in and health check needs an account, bu
 your home network (or behind a reverse proxy with HTTPS), do not forward the port to the internet.
 
 Back up the `data` folder (especially `stripwolf.db` and `secret.key`) to keep users, API keys, read progress and metadata.
+
+## Updating
+
+The admin page **Server** shows when a newer version is released. **Install ... and restart** there downloads it, checks it,
+replaces the program files (keeping `data/` and `appsettings.json`; the old version stays in `.update/previous/`) and starts it.
+Details, also for systemd and Windows services: https://github.com/dapplo/StripWolf-Server/blob/main/docs/install.md#updating

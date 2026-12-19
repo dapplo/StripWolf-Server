@@ -241,6 +241,35 @@ public sealed class StripWolfOptions
 
     /// <summary>Backups of the database (docs/backup.md)</summary>
     public BackupSettings Backup { get; set; } = new();
+
+    /// <summary>The check for new versions and the self-update of the standalone downloads (docs/install.md, "Updating")</summary>
+    public UpdateSettings Update { get; set; } = new();
+}
+
+/// <summary>Settings of the update check (section <c>StripWolf:Update</c>, docs/install.md, "Updating")</summary>
+public sealed class UpdateSettings
+{
+    /// <summary>Ask GitHub every 12 hours (and on the Server page's "Check now") whether a newer version was released</summary>
+    public bool Check { get; set; } = true;
+
+    /// <summary>
+    /// Offer pre-releases (every merge to main) too. A server that runs a pre-release is offered the newer pre-releases either way: it
+    /// stays on the channel it came from until a stable release is installed.
+    /// </summary>
+    public bool PreReleases { get; set; }
+
+    /// <summary>
+    /// After installing an update, the standalone server starts the new version itself (in the same process on Linux and macOS, so a
+    /// terminal, systemd or launchd keep it). false: it exits with <c>UpdateExitCode</c> and leaves the start to a service manager
+    /// that restarts it, such as NSSM on Windows. Container-only.
+    /// </summary>
+    public bool Relaunch { get; set; } = true;
+
+    /// <summary>The GitHub repository whose releases are the updates (<c>owner/name</c>). Container-only</summary>
+    public string Repository { get; set; } = "dapplo/StripWolf-Server";
+
+    /// <summary>The GitHub API the releases are read from (for tests and GitHub Enterprise). Container-only</summary>
+    public string ApiUrl { get; set; } = "https://api.github.com";
 }
 
 /// <summary>Settings of the database backups (section <c>StripWolf:Backup</c>, docs/backup.md)</summary>
