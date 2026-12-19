@@ -192,7 +192,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   `PAGE_STREAMING`; otherwise, or when a request fails, the cover thumbnail itself.
 - The book page shows an upright cover as a 3D book (Account, "Covers", on by default, saved per user in this browser): turned a
   little away, with a page block on the right as thick as the page count asks (`Logic/BookCover3D.cs`) and a back cover, and
-  turned to face the reader under the mouse; pure CSS (`.book-3d`). A wide cover (a scan of back and front, a landscape album)
+  turned with the pointer (`app.js`: the mouse's place over it turns the nearer side towards the reader, a finger dragged
+  sideways turns it and it stays; no `:hover`, which stuck on touch screens); CSS `.book-3d` with `--turn`. A wide cover (a scan of back and front, a landscape album)
   stays flat: `app.js` sets `data-shape` from the loaded image's own size.
   With the option on, the full-size cover is the same 3D book and turns over to its back cover ("Turn over", or a click on the
   book): the last `BackCover` page, else the last page a reader shows (`CoverPreview.BackPage`), only for users who may see
