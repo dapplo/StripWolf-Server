@@ -208,7 +208,7 @@ public sealed class PanelService(
                 {
                     if (!await MayGoOnAsync(cancellationToken))
                     {
-                        queue.Enqueue(new ReadPanelsTask(libraryId));
+                        queue.GiveWay(new ReadPanelsTask(libraryId));
                         return;
                     }
                     if (await ReadAcbfPanelsAsync(library, bookId, cancellationToken))

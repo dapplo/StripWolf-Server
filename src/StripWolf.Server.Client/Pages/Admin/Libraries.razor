@@ -31,55 +31,61 @@
         <section class="panel background-work" aria-labelledby="background-work-head" data-testid="background-work">
             <h2 id="background-work-head">@Text.BackgroundWork</h2>
             <p class="muted small">@Text.BackgroundWorkIntro</p>
-            @if (runningTasks.Count > 0)
-            {
-                <h3>@Text.BackgroundWorkRunningNow</h3>
-                <ul class="task-list" data-testid="tasks-running">
-                    @foreach (var task in runningTasks)
+            <div class="table-wrap">
+                <table class="table background-work-table" data-testid="background-work-table">
+                    <thead>
+                        <tr><th scope="col"><span class="visually-hidden">@Text.BackgroundWorkColState</span></th><th scope="col">@Text.BackgroundWorkColTask</th><th scope="col">@Text.BackgroundWorkColLibrary</th><th scope="col">@Text.BackgroundWorkColProgress</th></tr>
+                    </thead>
+                    @if (runningTasks.Count > 0)
                     {
-                        var (type, library) = BackgroundWorkView.Line(task, names);
-                        var progress = BackgroundWorkView.Progress(task, task.LibraryId is { } taskLibrary ? Live.Scans.GetValueOrDefault(taskLibrary) : null);
-                        <li><span class="task-dot" aria-hidden="true"></span> <strong>@type</strong> <span class="muted">· @library</span>@if (progress is not null) { <span class="muted" data-testid="task-progress"> · @progress</span> }</li>
+                        <tbody data-testid="tasks-running">
+                            <tr class="group"><th colspan="4" scope="rowgroup">@Text.BackgroundWorkRunningNow</th></tr>
+                            @foreach (var task in runningTasks)
+                            {
+                                var (type, library) = BackgroundWorkView.Line(task, names);
+                                var progress = BackgroundWorkView.Progress(task, task.LibraryId is { } taskLibrary ? Live.Scans.GetValueOrDefault(taskLibrary) : null);
+                                <tr><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong>@type</strong></td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-progress">@progress</td></tr>
+                            }
+                        </tbody>
                     }
-                </ul>
-            }
-            @if (pausedTasks.Count > 0)
-            {
-                <h3>@Text.BackgroundWorkPausedNow</h3>
-                <ul class="task-list" data-testid="tasks-paused">
-                    @foreach (var task in pausedTasks)
+                    @if (pausedTasks.Count > 0)
                     {
-                        var (type, library) = BackgroundWorkView.Line(task, names);
-                        <li><Icon Name="pause" /> <strong>@type</strong> <span class="muted">· @library</span></li>
+                        <tbody data-testid="tasks-paused">
+                            <tr class="group"><th colspan="4" scope="rowgroup">@Text.BackgroundWorkPausedNow</th></tr>
+                            @foreach (var task in pausedTasks)
+                            {
+                                var (type, library) = BackgroundWorkView.Line(task, names);
+                                <tr><td class="state"><Icon Name="pause" /></td><td><strong>@type</strong></td><td>@LibraryLink(task, library)</td><td></td></tr>
+                            }
+                        </tbody>
                     }
-                </ul>
-            }
-            @if (waitingTasks.Count > 0)
-            {
-                <h3>@Text.BackgroundWorkWaiting(waitingTasks.Count)</h3>
-                <ol class="task-list" data-testid="tasks-waiting">
-                    @foreach (var task in waitingTasks.Take(BackgroundWorkView.WaitingShown))
+                    @if (waitingTasks.Count > 0)
                     {
-                        var (type, library) = BackgroundWorkView.Line(task, names);
-                        <li>@type <span class="muted">· @library</span></li>
+                        <tbody data-testid="tasks-waiting">
+                            <tr class="group"><th colspan="4" scope="rowgroup">@Text.BackgroundWorkWaiting(waitingTasks.Count)</th></tr>
+                            @foreach (var (task, index) in waitingTasks.Take(BackgroundWorkView.WaitingShown).Select((task, index) => (task, index)))
+                            {
+                                var (type, library) = BackgroundWorkView.Line(task, names);
+                                <tr><td class="state muted">@(index + 1)</td><td>@type</td><td>@LibraryLink(task, library)</td><td></td></tr>
+                            }
+                            @if (waitingTasks.Count > BackgroundWorkView.WaitingShown)
+                            {
+                                <tr><td></td><td colspan="3" class="muted small">@Text.BackgroundWorkMore(waitingTasks.Count - BackgroundWorkView.WaitingShown)</td></tr>
+                            }
+                        </tbody>
                     }
-                </ol>
-                @if (waitingTasks.Count > BackgroundWorkView.WaitingShown)
-                {
-                    <p class="muted small">@Text.BackgroundWorkMore(waitingTasks.Count - BackgroundWorkView.WaitingShown)</p>
-                }
-            }
-            @if (converting.Count > 0)
-            {
-                <h3><a href="admin/conversions">@Text.BackgroundWorkConversions</a></h3>
-                <p class="muted small">@Text.BackgroundWorkConversionsHint</p>
-                <ul class="task-list" data-testid="conversions-running">
-                    @foreach (var (library, counts) in converting)
+                    @if (converting.Count > 0)
                     {
-                        <li>@if (counts!.ConversionsRunning > 0) { <span class="task-dot" aria-hidden="true"></span> } <strong>@library.Name</strong> <span class="muted">· @BackgroundWorkView.Conversions(counts)</span></li>
+                        <tbody data-testid="conversions-running">
+                            <tr class="group"><th colspan="4" scope="rowgroup"><a href="admin/conversions">@Text.BackgroundWorkConversions</a> <span class="muted small">@Text.BackgroundWorkConversionsHint</span></th></tr>
+                            @foreach (var (library, counts) in converting)
+                            {
+                                <tr><td class="state">@if (counts!.ConversionsRunning > 0) { <span class="task-dot" aria-hidden="true"></span> }</td><td><a href="admin/conversions">@Text.BackgroundWorkConversions</a></td><td><a href="@BackgroundWorkView.CardLink(library.Id)" data-testid="task-library">@library.Name</a></td><td class="muted">@BackgroundWorkView.Conversions(counts)</td></tr>
+                            }
+                        </tbody>
                     }
-                </ul>
-            }
+                </table>
+            </div>
         </section>
     }
     @if (_conversions.Length > 0)
@@ -259,6 +265,21 @@
 </AdminOnly>
 
 @code {
+    /// <summary>The library a background task works on, as a link to its card further down (plain text for a task of the whole server)</summary>
+    private static RenderFragment LibraryLink(BackgroundTaskDto task, string name) => builder =>
+    {
+        if (task.LibraryId is null)
+        {
+            builder.AddContent(0, name);
+            return;
+        }
+        builder.OpenElement(1, "a");
+        builder.AddAttribute(2, "href", BackgroundWorkView.CardLink(task.LibraryId));
+        builder.AddAttribute(3, "data-testid", "task-library");
+        builder.AddContent(4, name);
+        builder.CloseElement();
+    };
+
     private bool _editorOpen;
     /// <summary>The libraries with all their settings (the admin API); the navigation's list is reloaded with them</summary>
     private List<AdminLibraryDto> _libraries = [];

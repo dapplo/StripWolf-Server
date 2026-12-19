@@ -29,12 +29,43 @@ public static class BackgroundWorkView
     public static (string Type, string Library) Line(BackgroundTaskDto task, IReadOnlyDictionary<string, string> libraryNames) =>
         (Text.TaskType(task.Type), task.LibraryId is null ? Text.BackgroundWorkServer : libraryNames.GetValueOrDefault(task.LibraryId, task.LibraryId));
 
+    /// <summary>The link to a library's card on "Manage libraries" (its heading <c>lib-{id}</c>), from a line of the background work</summary>
+    public static string CardLink(string libraryId) => "admin/libraries#lib-" + Uri.EscapeDataString(libraryId);
+
     /// <summary>
-    /// How far a running task is, from its library's progress: a catch-up task (finding repeated pages, reading ACBF panels, writing
-    /// details into files) with the books it has left and the time left; null for other tasks and before the task reports
+    /// How far a running task is, from its library's progress (the type is already on the line, so only the counts): a scan or analysis
+    /// with the files it found or has left to compare and the books it has left, the barcode and OCR searches and the catch-up tasks
+    /// (repeated pages, ACBF panels, details into files, cropping wide covers) with the books they have left, and the time left where
+    /// it is known ("120 of 800 books left, about 12 min left"); null for a task that reports no progress (file hashing, the catalogue
+    /// lookup) and before the task reports
     /// </summary>
-    public static string? Progress(BackgroundTaskDto task, ScanProgressDto? scan) =>
-        task.Running && scan?.Maintenance is { } maintenance && TaskOf(maintenance) == task.Type ? ScanProgressView.Maintenance(scan) : null;
+    public static string? Progress(BackgroundTaskDto task, ScanProgressDto? scan)
+    {
+        // a catch-up task or a search reports on the library's last progress, also when that task (a scan) has ended
+        if (!task.Running || scan is null)
+        {
+            return null;
+        }
+        return task.Type switch
+        {
+            "ScanLibrary" or "ScanChanges" or "AnalyzeLibrary" when scan.Running && IsScan(scan.Kind) => scan.Phase switch
+            {
+                ScanPhases.Discovering => Text.FilesFound(scan.FilesFound),
+                ScanPhases.Comparing when scan.FilesFound > 0 => Text.FilesCompared(scan.FilesCompared, scan.FilesFound),
+                ScanPhases.Analyzing when scan.BooksTotal is > 0 and var total => WithEta(Text.BooksOf(scan.BooksDone, total), scan.EtaSeconds),
+                _ => null,
+            },
+            "ReadBarcodes" when scan.BarcodesTotal is > 0 and var total && scan.BarcodesDone < total => Text.BooksOf(scan.BarcodesDone, total),
+            "ReadIsbnText" when scan.OcrTotal is > 0 and var total && scan.OcrDone < total => Text.BooksOf(scan.OcrDone, total),
+            _ when scan.Maintenance is { } maintenance && TaskOf(maintenance) == task.Type && scan.MaintenanceTotal is > 0 and var total
+                => WithEta(Text.BooksOf(scan.MaintenanceDone, total), scan.MaintenanceEtaSeconds),
+            _ => null,
+        };
+    }
+
+    private static bool IsScan(string kind) => kind is ScanKinds.Scan or ScanKinds.DeepScan or ScanKinds.Analyze or ScanKinds.Changes;
+
+    private static string WithEta(string count, double? etaSeconds) => etaSeconds is { } eta ? count + ", " + Text.TimeLeft(eta) : count;
 
     /// <summary>The task type that runs a catch-up task (<see cref="MaintenanceTasks"/>)</summary>
     private static string? TaskOf(string maintenance) => maintenance switch
@@ -42,6 +73,7 @@ public static class BackgroundWorkView
         MaintenanceTasks.PageChecksums or MaintenanceTasks.PageHashes => "HashPages",
         MaintenanceTasks.Panels => "ReadPanels",
         MaintenanceTasks.FileDetails => "WriteDetails",
+        MaintenanceTasks.WideCovers => "CropWideCovers",
         _ => null,
     };
 

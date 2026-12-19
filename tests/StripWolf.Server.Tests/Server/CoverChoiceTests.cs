@@ -116,7 +116,7 @@ public class CoverChoiceTests
         Assert.True(await thumbnails.SetBookCoverSettingAsync(wrap, false, null, Ct));
         Assert.Equal([wrap], await thumbnails.ListWideCoversAsync(libraryId, null, 10, Ct));
 
-        await server.Services.GetRequiredService<CoverService>().CropWideCoversAsync(libraryId, Ct);
+        await server.Services.GetRequiredService<CoverService>().CropWideCoversAsync(libraryId, null, Ct);
         var (cover, color) = await CoverAsync(admin, $"/api/stripwolf/v1/books/{wrap}");
         Assert.True(cover.Height > cover.Width && IsClose(color, Front));
         Assert.Empty(await thumbnails.ListWideCoversAsync(libraryId, null, 10, Ct));

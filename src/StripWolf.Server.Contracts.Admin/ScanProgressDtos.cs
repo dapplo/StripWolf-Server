@@ -54,6 +54,9 @@ public static class MaintenanceTasks
 
     /// <summary>Writing the books' details into their files (docs/comicinfo.md, "Writing details into the files")</summary>
     public const string FileDetails = "FILE_DETAILS";
+
+    /// <summary>Cropping the covers of wrap-around scans made before the automatic crop to their front cover (landscape albums are looked at and stay whole)</summary>
+    public const string WideCovers = "WIDE_COVERS";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressDto.Phase"/>), in this order</summary>

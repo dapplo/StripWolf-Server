@@ -1955,6 +1955,7 @@
   <data name="Maintenance_PAGE_CHECKSUMS" xml:space="preserve"><value>Reading page checksums for repeated pages: {0} of {1} books left</value></data>
   <data name="Maintenance_PAGE_HASHES" xml:space="preserve"><value>Hashing repeated pages: {0} of {1} books left</value></data>
   <data name="Maintenance_PANELS" xml:space="preserve"><value>Reading ACBF panels: {0} of {1} books left</value></data>
+  <data name="Maintenance_WIDE_COVERS" xml:space="preserve"><value>Cropping wide covers: {0} of {1} books left</value></data>
   <data name="Maintenance_Other" xml:space="preserve"><value>Catching up: {0} of {1} books left</value></data>
   <data name="MaintenanceHint" xml:space="preserve"><value>Books analyzed before the server stored this are read once in the background, at the lowest priority, after the barcodes and before the OCR. New books get it from their scan.</value></data>
   <data name="ImportReasonText_BETTER_QUALITY" xml:space="preserve"><value>Better than the library's copy: it replaces it (the old file stays, hidden)</value></data>
@@ -1995,6 +1996,10 @@
   <data name="BackgroundWorkPausedNow" xml:space="preserve"><value>Paused, goes on when you resume</value></data>
   <data name="BackgroundWorkWaiting" xml:space="preserve"><value>Waiting ({0})</value></data>
   <data name="BackgroundWorkMore" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="BackgroundWorkColState" xml:space="preserve"><value>State</value></data>
+  <data name="BackgroundWorkColTask" xml:space="preserve"><value>Task</value></data>
+  <data name="BackgroundWorkColLibrary" xml:space="preserve"><value>Library</value></data>
+  <data name="BackgroundWorkColProgress" xml:space="preserve"><value>Progress</value></data>
   <data name="BackgroundWorkServer" xml:space="preserve"><value>whole server</value></data>
   <data name="BackgroundWorkTitle" xml:space="preserve"><value>Background work: {0}</value></data>
   <data name="TaskType_ScanLibrary" xml:space="preserve"><value>Scan</value></data>

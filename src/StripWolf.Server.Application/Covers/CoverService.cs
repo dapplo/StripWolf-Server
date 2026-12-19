@@ -23,6 +23,7 @@ public sealed class CoverService(
     IPanelRepository panels,
     BookProcessor processor,
     TaskQueue queue,
+    ScanProgressTracker progressTracker,
     ILogger<CoverService> logger)
 {
     /// <summary>Books per database round of <see cref="CropWideCoversAsync"/></summary>
@@ -172,52 +173,73 @@ public sealed class CoverService(
 
     /// <summary>
     /// Makes the covers of a library's wrap-around scans again from their front cover (<see cref="CoverCrop.Automatic"/>): books
-    /// without a chosen crop whose cover page and generated cover are wide. Nothing to do once every such cover is cropped; landscape
-    /// albums are looked at and left as they are.
+    /// without a chosen crop whose cover page and generated cover are wide, in id order after <paramref name="afterBookId"/> (where a
+    /// run that gave way stopped). Nothing to do once every such cover is cropped; landscape albums are looked at and left as they are.
+    /// Shown on the library's progress as a catch-up task (<see cref="MaintenanceTasks.WideCovers"/>, the books left). Gives way between
+    /// books to a task that goes first (<see cref="TaskQueue.HasWaitingAhead"/>) and queues itself again to go on after the last book
+    /// it looked at.
     /// </summary>
-    public async Task CropWideCoversAsync(string libraryId, CancellationToken cancellationToken)
+    public async Task CropWideCoversAsync(string libraryId, string? afterBookId, CancellationToken cancellationToken)
     {
         if (await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken) is not { Unavailable: false } library)
         {
             return;
         }
-        string? after = null;
-        var cropped = 0;
-        while (true)
+        var total = await thumbnails.CountWideCoversAsync(libraryId, afterBookId, cancellationToken);
+        if (total == 0)
         {
-            var ids = await thumbnails.ListWideCoversAsync(libraryId, after, Batch, cancellationToken);
-            if (ids.Count == 0)
-            {
-                break;
-            }
-            foreach (var id in ids)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (await books.GetFileInfoAsync(id, LibraryAccess.System, cancellationToken) is not { } info
-                    || await books.GetPageInfosAsync(id, LibraryAccess.System, cancellationToken) is not { Count: > 0 } pages)
-                {
-                    continue;
-                }
-                var page = ComicInfoPages.CoverPage(pages.Select(p => p.PageType).ToList());
-                var setting = await thumbnails.GetBookCoverSettingAsync(id, cancellationToken);
-                if (BookProcessor.ChooseCrop(setting, page, Sizes(pages)) is not null && await processor.RegenerateCoverAsync(info, library, page, cancellationToken))
-                {
-                    cropped++;
-                }
-                if (queue.HasWaitingAhead(Self))
-                {
-                    // gives way to scans and analyses; queued again to go on after them
-                    queue.Enqueue(new CropWideCoversTask(libraryId));
-                    LogCropped(library.Name, cropped);
-                    return;
-                }
-            }
-            after = ids[^1];
+            return;
         }
-        LogCropped(library.Name, cropped);
+        var self = new CropWideCoversTask(libraryId);
+        var progress = progressTracker.Find(libraryId);
+        var own = progress is null;
+        progress ??= progressTracker.Start(libraryId, ScanKinds.Maintenance, 1, ScanPhases.Analyzing);
+        progress.MaintenanceStarted(MaintenanceTasks.WideCovers, total);
+        var after = afterBookId;
+        var cropped = 0;
+        try
+        {
+            while (true)
+            {
+                var ids = await thumbnails.ListWideCoversAsync(libraryId, after, Batch, cancellationToken);
+                if (ids.Count == 0)
+                {
+                    break;
+                }
+                foreach (var id in ids)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (await books.GetFileInfoAsync(id, LibraryAccess.System, cancellationToken) is { } info
+                        && await books.GetPageInfosAsync(id, LibraryAccess.System, cancellationToken) is { Count: > 0 } pages)
+                    {
+                        var page = ComicInfoPages.CoverPage(pages.Select(p => p.PageType).ToList());
+                        var setting = await thumbnails.GetBookCoverSettingAsync(id, cancellationToken);
+                        if (BookProcessor.ChooseCrop(setting, page, Sizes(pages)) is not null && await processor.RegenerateCoverAsync(info, library, page, cancellationToken))
+                        {
+                            cropped++;
+                        }
+                    }
+                    after = id;
+                    progress.MaintenanceBookDone();
+                    if (queue.HasWaitingAhead(self))
+                    {
+                        // gives way to the task that goes first; goes on after this book once that is done
+                        queue.GiveWay(new CropWideCoversTask(libraryId, after));
+                        return;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            progress.MaintenanceEnded();
+            if (own)
+            {
+                progress.End(cancellationToken.IsCancellationRequested ? ScanPhases.Cancelled : ScanPhases.Done);
+            }
+            LogCropped(library.Name, cropped);
+        }
     }
-
-    private static readonly CropWideCoversTask Self = new(string.Empty);
 
     private void LogCropped(string library, int cropped)
     {

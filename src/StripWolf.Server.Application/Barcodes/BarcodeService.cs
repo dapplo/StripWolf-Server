@@ -234,7 +234,7 @@ public sealed class BarcodeService(
     private static readonly ReadBarcodesTask Self = new(string.Empty);
 
     /// <summary>Queues the task again (it runs when nothing else waits)</summary>
-    private void Yield(string libraryId) => queue.Enqueue(new ReadBarcodesTask(libraryId));
+    private void Yield(string libraryId) => queue.GiveWay(new ReadBarcodesTask(libraryId));
 
     /// <summary>Waits while conversions run or wait (not while they are paused for disk space); false when another task was queued meanwhile (the run gives way)</summary>
     private async Task<bool> WaitForConversionsAsync(CancellationToken cancellationToken)

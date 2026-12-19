@@ -110,7 +110,7 @@ public sealed class IsbnLookupService(
             if (paused == 1)
             {
                 logger.LogInformation("ISBN lookup of library {Library} paused after {Done} books: the background work is paused", library.Name, counts.Done);
-                queue.Enqueue(new LookupIsbnTask(libraryId));
+                queue.GiveWay(new LookupIsbnTask(libraryId));
             }
             if (counts.Done > 0)
             {
