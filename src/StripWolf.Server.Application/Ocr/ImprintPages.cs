@@ -15,9 +15,10 @@ public static class ImprintPages
     /// 3 also reads the barcode numbers (UPCs) on the covers and indicia pages; 4 takes an ISBN-13 without a label and labels that
     /// name the edition ("ISBN (PDF):", "ISBN der Printausgabe:"), so books with two ISBNs, which earlier versions left without
     /// one, are read again; 5 reads "ISBN" on a line of its own before the number, "ISBN/CIP", a full-width colon and a number run
-    /// straight into the word before it ("ISBN SOFTCOVER9789088862847")
+    /// straight into the word before it ("ISBN SOFTCOVER9789088862847"); 6 reads text pages with one picture beside the text (a photo
+    /// of the authors above the imprint, <see cref="TextPage"/>)
     /// </remarks>
-    public const int Version = 5;
+    public const int Version = 6;
 
     /// <summary>The front pages looked at, after the cover: German and Dutch albums have the imprint on page 2 to about 6</summary>
     public const int FrontPages = 12;
