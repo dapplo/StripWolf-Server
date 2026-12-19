@@ -1,3 +1,5 @@
+using StripWolf.Formats.Images;
+
 namespace StripWolf.Server.Client.Logic;
 
 /// <summary>
@@ -8,16 +10,16 @@ namespace StripWolf.Server.Client.Logic;
 public static class BookCover3D
 {
     /// <summary>The thinnest book, as a fraction of the cover's width (a few pages)</summary>
-    public const double MinDepth = 0.02;
+    public const double MinDepth = BookCovers.MinDepth;
 
     /// <summary>The thickest book, as a fraction of the cover's width (about 400 pages and more)</summary>
-    public const double MaxDepth = 0.12;
+    public const double MaxDepth = BookCovers.MaxDepth;
 
     /// <summary>The thickness for a book whose page count is unknown: that of a 48-page album</summary>
-    public const int UnknownPages = 48;
+    public const int UnknownPages = BookCovers.UnknownPages;
 
-    /// <summary>The book's thickness as a fraction of the cover's width</summary>
-    public static double Depth(int pages) => Math.Clamp(0.0125 + (pages > 0 ? pages : UnknownPages) * 0.00027, MinDepth, MaxDepth);
+    /// <summary>The book's thickness as a fraction of the cover's width (Formats <see cref="BookCovers.Depth"/>, shared with the app)</summary>
+    public static double Depth(int pages) => BookCovers.Depth(pages);
 
     /// <summary>The thickness steps the CSS knows, in thousandths of the width (<c>.book-depth-20</c> to <c>.book-depth-120</c>)</summary>
     public const int Step = 5;
@@ -34,7 +36,7 @@ public static class BookCover3D
     /// kept between <see cref="MinDepth"/> and <see cref="MaxDepth"/>
     /// </summary>
     public static string DepthClassFor(double depth) =>
-        "book-depth-" + (int)(Math.Round(Math.Clamp(double.IsFinite(depth) ? depth : MinDepth, MinDepth, MaxDepth) * 1000 / Step, MidpointRounding.AwayFromZero) * Step);
+        "book-depth-" + (int)(Math.Round(BookCovers.ClampDepth(depth) * 1000 / Step, MidpointRounding.AwayFromZero) * Step);
 
     /// <summary>The class for a book of <paramref name="pages"/> pages, or for the thickness its wrap-around scan's spine shows</summary>
     public static string DepthClass(int pages, WrapAroundCover? wrap) => wrap?.Depth is { } depth ? DepthClassFor(depth) : DepthClass(pages);

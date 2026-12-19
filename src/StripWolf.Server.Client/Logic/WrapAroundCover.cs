@@ -1,3 +1,4 @@
+using StripWolf.Formats.Images;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
 
@@ -9,7 +10,7 @@ namespace StripWolf.Server.Client.Logic;
 /// (<c>GET books/{id}/cover</c>: the crop a person chose, else the one it would choose, Formats <c>CoverCrop.Automatic</c>). The back
 /// is the same strip at the other edge (mirrored, so a margin a person left around the front is left around the back too), the spine
 /// is what lies between them. A right-to-left book (a manga) has its front on the left of the scan, so its spine is on the front's
-/// right.
+/// right. The rules are Formats' <see cref="BookCovers"/>, shared with the StripWolf app; this keeps the page and the API's crops.
 /// </summary>
 /// <param name="Page">The cover page (its sizes are known)</param>
 /// <param name="Front">The front cover's part of the page</param>
@@ -19,16 +20,13 @@ namespace StripWolf.Server.Client.Logic;
 public sealed record WrapAroundCover(PageDto Page, CoverCropDto Front, CoverCropDto Back, CoverCropDto? Spine, bool SpineOnRight)
 {
     /// <summary>A cover page counts as a wrap-around when it is at least this much wider than high (Formats <c>CoverCrop.WideRatio</c>)</summary>
-    public const double WideRatio = 1.2;
+    public const double WideRatio = CoverCrop.WideRatio;
 
-    /// <summary>
-    /// The widest spine as a part of the front cover's width: a wider gap between back and front is not a spine (a person cropped a
-    /// small part of the page, or the scan has wide margins), so the book gets the page block's look there instead
-    /// </summary>
-    public const double MaxSpine = 0.25;
+    /// <summary>The widest spine as a part of the front cover's width (Formats <see cref="WrapAroundParts.MaxSpine"/>)</summary>
+    public const double MaxSpine = WrapAroundParts.MaxSpine;
 
-    /// <summary>A gap narrower than this part of the front cover's width is no spine (the parts meet): about a pixel per 400</summary>
-    public const double MinSpine = 0.0025;
+    /// <summary>The narrowest spine as a part of the front cover's width (Formats <see cref="WrapAroundParts.MinSpine"/>)</summary>
+    public const double MinSpine = WrapAroundParts.MinSpine;
 
     /// <summary>
     /// The book's thickness as a part of the front cover's width, for <see cref="BookCover3D.DepthClassFor"/>: the scanned spine's
@@ -50,35 +48,14 @@ public sealed record WrapAroundCover(PageDto Page, CoverCropDto Front, CoverCrop
     /// </summary>
     public static WrapAroundCover? From(PageDto? page, CoverCropDto? front)
     {
-        if (page is not { Width: > 0, Height: > 0 } || front is null || page.Width < page.Height * WideRatio
-            || !IsFinite(front) || front.Width <= 0 || front.Height <= 0 || front.Left < 0 || front.Left + front.Width > 1 + 1e-9)
+        // the split is Formats' BookCovers.SplitWrapAround, shared with the StripWolf app
+        if (page is null || front is null
+            || BookCovers.SplitWrapAround(page.Width, page.Height, new CoverCrop(front.Left, front.Top, front.Width, front.Height)) is not { } parts)
         {
             return null;
         }
-        const double tolerance = 1e-6;
-        var right = front.Left + front.Width;
-        bool spineOnRight;
-        if (front.Left >= 0.5 - tolerance)
-        {
-            spineOnRight = false;
-        }
-        else if (right <= 0.5 + tolerance)
-        {
-            spineOnRight = true;
-        }
-        else
-        {
-            return null;
-        }
-        // the mirror image of the front at the other edge
-        var back = front with { Left = Math.Max(0, 1 - right) };
-        var gapLeft = spineOnRight ? right : back.Left + back.Width;
-        var gapRight = spineOnRight ? back.Left : front.Left;
-        var gap = gapRight - gapLeft;
-        var spine = gap >= front.Width * MinSpine && gap <= front.Width * MaxSpine ? front with { Left = gapLeft, Width = gap } : null;
-        return new WrapAroundCover(page, front, back, spine, spineOnRight);
+        return new WrapAroundCover(page, Dto(parts.Front), Dto(parts.Back), parts.Spine is { } spine ? Dto(spine) : null, parts.SpineOnRight);
     }
 
-    private static bool IsFinite(CoverCropDto crop) =>
-        double.IsFinite(crop.Left) && double.IsFinite(crop.Top) && double.IsFinite(crop.Width) && double.IsFinite(crop.Height);
+    private static CoverCropDto Dto(CoverCrop crop) => new(crop.Left, crop.Top, crop.Width, crop.Height);
 }

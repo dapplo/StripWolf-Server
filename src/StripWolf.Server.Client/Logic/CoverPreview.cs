@@ -1,3 +1,4 @@
+using StripWolf.Formats.Images;
 using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.Client.Logic;
@@ -50,9 +51,10 @@ public static class CoverPreview
         {
             return null;
         }
-        var shown = pages.Where(page => !page.Skip && !HasType(page, "Deleted")).ToList();
-        var back = shown.LastOrDefault(page => HasType(page, "BackCover")) ?? shown.MaxBy(page => page.Number);
-        return back is null || back.Number == front.Number ? null : back;
+        // Formats' BookCovers.BackCoverPage, shared with the StripWolf app, works on the pages in order
+        var ordered = pages.OrderBy(page => page.Number).ToList();
+        var hidden = new HashSet<int>(ordered.Select((page, index) => (page, index)).Where(p => p.page.Skip).Select(p => p.index + 1));
+        return BookCovers.BackCoverPage(ordered.Select(page => page.Type).ToList(), hidden) is { } number ? ordered[number - 1] : null;
     }
 
     private static bool HasType(PageDto page, string type) =>

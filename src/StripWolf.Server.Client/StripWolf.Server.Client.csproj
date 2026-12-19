@@ -35,6 +35,8 @@
   <ItemGroup>
     <ProjectReference Include="..\StripWolf.Server.Contracts\StripWolf.Server.Contracts.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Contracts.Admin\StripWolf.Server.Contracts.Admin.csproj" />
+    <!-- the rules shared with the StripWolf app (BookCovers); dependency free, trim and AOT safe -->
+    <ProjectReference Include="..\StripWolf.Formats\StripWolf.Formats.csproj" />
   </ItemGroup>
 
   <ItemGroup>
