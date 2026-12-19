@@ -177,6 +177,39 @@ public class OcrTests
     }
 
     [Fact]
+    public void A_page_of_text_with_one_picture_beside_it_is_read()
+    {
+        // a photo above the text, like the authors on Robin's Aglaya 2 imprint page: the picture alone is left out
+        var page = Load(ImprintFixture(), TextPage.MinLongEdge);
+        Assert.True(TextPage.Measure(page).IsText);
+        var photo = Photo(page, 0.15, 0.30);
+        var measure = TextPage.Measure(photo);
+        Assert.True(measure.IsText, measure.ToString());
+        Assert.InRange(measure.Picture, 0.05, 0.25);
+        // a picture over more than half the page, or two pictures, are no imprint page
+        Assert.False(TextPage.IsText(Photo(page, 0.10, 0.75)));
+        Assert.False(TextPage.IsText(Photo(Photo(page, 0.05, 0.20), 0.60, 0.75)));
+        // panels with gutters are no solid picture
+        Assert.False(TextPage.IsText(Panels(400, 560)));
+    }
+
+    /// <summary>A copy of <paramref name="page"/> with a grey photo across the middle 80 % of its width, from one height to another</summary>
+    private static LuminanceImage Photo(LuminanceImage page, double from, double to)
+    {
+        var pixels = page.Pixels.ToArray();
+        var random = new Random(11);
+        int top = (int)(page.Height * from), bottom = (int)(page.Height * to), left = page.Width / 10, right = page.Width - left;
+        for (var y = top; y < bottom; y++)
+        {
+            for (var x = left; x < right; x++)
+            {
+                pixels[y * page.Width + x] = (byte)(40 + (x / 9 + y / 13) % 7 * 20 + random.Next(25));
+            }
+        }
+        return new LuminanceImage(pixels, page.Width, page.Height);
+    }
+
+    [Fact]
     public void Reduce_halves_while_the_long_edge_stays_long_enough()
     {
         var page = new LuminanceImage(Enumerable.Range(0, 1000 * 1400).Select(i => (byte)(i % 2 * 200)).ToArray(), 1000, 1400);

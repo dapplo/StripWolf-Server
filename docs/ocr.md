@@ -35,6 +35,14 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
    and looks at it in 16 × 16 px tiles: a page of text only is at least 80 % plain paper, at most 15 % ink, at most 6 % of its tiles
    are mostly ink or grey (a small logo or vignette is fine, a panel is not), and at least 4 tiles have some ink (not a blank page).
    The paper may be of any shade, so light text on a dark page works too. The page's outer 4 % are left out (a scanner's dark edge).
+   **One picture beside the text** is allowed (search version 6, after Robin's Aglaya 2, 2026-12-19: a photo of the two authors
+   above their biographies and the imprint with "ISBN 90 343 2266 1"): when the page fails as a whole, the largest group of
+   mostly-ink tiles that touch at their sides is taken as a picture if its bounding box covers at most half the page and the
+   tiles fill at least 70 % of it (panels with white gutters fill less, and a second picture stays in the count); the rest of the
+   page must then pass the same test, with at least 30 tiles with some ink (a caption under a drawing is no imprint). On 360 real
+   pages from Robin's libraries (the first five and last four pages of 40 books) this let 11 more pages through: mostly title
+   and imprint pages with a picture (Agatha Christie 5 page 2 holds its imprint beside a portrait), a few pages of art with some
+   text, each costing one OCR page for nothing.
    This costs a few milliseconds per page; only pages that pass are read by OCR.
 3. **Find the lines.** The detection model (PP-OCRv6 small, 8-bit) sees the page at up to 1280 px on its longer side (`StripWolf:Ocr:DetectionSide`) and gives a
    probability per pixel of being text; `TextLineFinder` turns it into line boxes as PaddleOCR's DB post-processing does
@@ -216,5 +224,6 @@ list the books by ISBN source `OCR`. The capability `ocrIsbn` is listed only whe
   orientation model (sideways boxes are read turned both ways, see "Finding UPCs").
 - Very small print on a low-resolution scan (letters under about 8 px high) is read poorly. The example from a real album (1988 ×
   2700, `tests/StripWolf.Server.Tests/Core/Fixtures/make_imprint.py` makes a similar page) is read line for line.
-- The text page test is a heuristic: an imprint page with a large illustration is not read, and a sparse page of art may be read
+- The text page test is a heuristic: an imprint page with a picture over more than half of it, or with several pictures, is not
+  read, and a sparse page of art may be read
   for nothing (it costs time, not correctness: without an ISBN line nothing is stored).
