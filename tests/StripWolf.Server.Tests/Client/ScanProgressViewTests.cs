@@ -109,17 +109,36 @@ public class ScanProgressViewTests
         var hashing = scan with { Maintenance = MaintenanceTasks.PageHashes, MaintenanceDone = 200, MaintenanceTotal = 1000, MaintenanceEtaSeconds = 4000 };
         var task = new BackgroundTaskDto("HashPages", "lib", true);
 
-        Assert.Equal("Hashing repeated pages: 800 of 1,000 books left, about 1 h 06 min left", BackgroundWorkView.Progress(task, hashing));
-        Assert.Equal("Reading page checksums for repeated pages: 1,000 of 1,000 books left",
+        Assert.Equal("800 of 1,000 books left, about 1 h 06 min left", BackgroundWorkView.Progress(task, hashing));
+        Assert.Equal("1,000 of 1,000 books left",
             BackgroundWorkView.Progress(task, scan with { Maintenance = MaintenanceTasks.PageChecksums, MaintenanceTotal = 1000 }));
         // not before the task reports, not for a waiting task, not for another task type
         Assert.Null(BackgroundWorkView.Progress(task, scan));
         Assert.Null(BackgroundWorkView.Progress(task, null));
         Assert.Null(BackgroundWorkView.Progress(task with { Running = false }, hashing));
         Assert.Null(BackgroundWorkView.Progress(new BackgroundTaskDto("ReadPanels", "lib", true), hashing));
-        Assert.Equal("Writing details into files: 5 of 10 books left",
+        Assert.Equal("5 of 10 books left",
             BackgroundWorkView.Progress(new BackgroundTaskDto("WriteDetails", "lib", true), scan with { Maintenance = MaintenanceTasks.FileDetails, MaintenanceDone = 5, MaintenanceTotal = 10 }));
+        Assert.Equal("30 of 40 books left",
+            BackgroundWorkView.Progress(new BackgroundTaskDto("CropWideCovers", "lib", true), scan with { Maintenance = MaintenanceTasks.WideCovers, MaintenanceDone = 10, MaintenanceTotal = 40 }));
+        Assert.Equal("Cropping wide covers: 30 of 40 books left", Text.Maintenance(MaintenanceTasks.WideCovers, 10, 40));
         Assert.Equal("Writing details into files", Text.TaskType("WriteDetails"));
+    }
+
+    [Fact]
+    public void Scans_and_searches_show_their_counts_on_their_line()
+    {
+        var analyzing = Scan(ScanPhases.Analyzing) with { BooksDone = 25, BooksTotal = 100, EtaSeconds = null };
+        Assert.Equal("75 of 100 books left", BackgroundWorkView.Progress(new BackgroundTaskDto("ScanLibrary", "lib", true), analyzing));
+        Assert.Equal("4 of 10 files left to compare",
+            BackgroundWorkView.Progress(new BackgroundTaskDto("ScanChanges", "lib", true), Scan(ScanPhases.Comparing) with { FilesFound = 10, FilesCompared = 6 }));
+        var ended = Scan(ScanPhases.Done) with { Running = false, BarcodesTotal = 50, BarcodesDone = 20, OcrTotal = 9, OcrDone = 9 };
+        Assert.Equal("30 of 50 books left", BackgroundWorkView.Progress(new BackgroundTaskDto("ReadBarcodes", "lib", true), ended));
+        // a search that has read everything, a finished scan, and a task that reports nothing show no count
+        Assert.Null(BackgroundWorkView.Progress(new BackgroundTaskDto("ReadIsbnText", "lib", true), ended));
+        Assert.Null(BackgroundWorkView.Progress(new BackgroundTaskDto("ScanLibrary", "lib", true), ended));
+        Assert.Null(BackgroundWorkView.Progress(new BackgroundTaskDto("HashLibrary", "lib", true), analyzing));
+        Assert.Equal("admin/libraries#lib-lib", BackgroundWorkView.CardLink("lib"));
     }
 
     [Fact]

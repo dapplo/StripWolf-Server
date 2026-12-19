@@ -326,7 +326,9 @@ per library (immediate, beside the background work, not kept over a restart) set
 Covers made before the automatic crop existed are fixed by `CropWideCoversTask` (low priority, queued for every library at start):
 it lists books without a chosen crop whose cover page is wide and whose generated cover is still wider than high
 (`ThumbnailRepository.ListWideCoversAsync`), and makes the cover again where the automatic choice crops. Once a cover is cropped it
-is upright and drops out of the list; landscape albums are looked at again on each start (database reads only).
+is upright and drops out of the list; landscape albums are looked at again on each start (database reads only). It shows on the
+library's progress as the catch-up task `WIDE_COVERS` with the books left (`CountWideCoversAsync`), and when it gives way it goes on
+after the last book it looked at (see "Background priority of a library").
 
 ### Local artwork
 
@@ -530,8 +532,13 @@ conversions, barcode and OCR searches, repeated pages and panels first.
   library's priority comes first, then `LowestOrder` (barcodes, repeated pages and panels, OCR). So a low library's scan still runs before a
   high library's hashing: scans make new books visible and are short next to the background work.
 - **Decided when a task is taken** (`TaskQueue.TakeFirst`), so a changed priority counts for tasks already queued. A running
-  lowest-tier search gives way between books to a waiting task that ranks before it (`HasWaitingAhead`), including a search of a
-  library with a higher priority. Hashing does not stop half-way for a higher library; the next task taken follows the priority.
+  lowest-tier search, and the wide-cover crop of the low-priority tier, give way between books to a waiting task that ranks before
+  them (`HasWaitingAhead`): one of a higher tier, or of the same tier for a library with a higher priority (in the lowest tier also a
+  smaller `LowestOrder`). A task of another library with the same or a lower priority is never ahead, so the libraries do not take
+  turns: a library's work is finished before the next one starts. A task that gave way is queued again with `TaskQueue.GiveWay`,
+  ahead of the waiting tasks of its tier and rank, so it goes on as soon as what it gave way to is done (the crop of wide covers
+  carries the book it stopped after, `CropWideCoversTask.AfterBookId`, and does not look at the landscape albums again; the other
+  searches keep what they did in the database). Hashing does not stop half-way for a higher library; the next task taken follows the priority.
 - **Conversions**: the conversion worker orders library and ahead-of-time conversions by the library's priority after their kind
   (`ConversionPriority`), so a requested conversion or one for a reader never waits for it.
 - **In memory**: `LibraryPriorities` (Application) holds every library's value; the library repository sets it on every list,
@@ -610,7 +617,7 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   One book at a time. Within the lowest tier the tasks keep an order (`ServerTask.LowestOrder`): the barcode
   searches of all libraries, then the repeated pages (`HashPagesTask`) and ACBF panels (`ReadPanelsTask`), then the OCR. Tasks of
   one order do not take turns, so the repeated pages and panels, which can run for hours on a large new library and show no
-  progress, come after the barcodes: a barcode search that gave way while conversions ran used to wait behind them. A search that gives way queues itself again ahead of the OCR,
+  progress, come after the barcodes: a barcode search that gave way while conversions ran used to wait behind them. A search that gives way queues itself again (`TaskQueue.GiveWay`) ahead of the other libraries' searches of its order and of the OCR,
   and the OCR gives way to a barcode search queued meanwhile, so every barcode is read before the slower OCR starts (it used to
   take turns with the barcode search after each lookup). The library's background priority comes before that order (see
   "Background priority of a library"): a high library's OCR goes before a low library's barcode search.

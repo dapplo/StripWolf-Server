@@ -375,17 +375,7 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
     {
         return database.ReadAsync(session =>
         {
-            var command = session.Command("""
-                SELECT b.id FROM book b
-                CROSS JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = b.id AND t.type = 'GENERATED'
-                CROSS JOIN media_page p ON p.book_id = b.id AND p.number = COALESCE(
-                    (SELECT MIN(fp.number) FROM media_page fp WHERE fp.book_id = b.id AND fp.page_type IS NOT NULL
-                        AND instr(' ' || fp.page_type || ' ', ' FrontCover ') > 0), 1)
-                WHERE b.library_id = $l AND b.id > $after AND b.deleted_date IS NULL
-                  AND t.width > t.height AND p.width >= p.height * $ratio
-                  AND NOT EXISTS (SELECT 1 FROM book_cover bc WHERE bc.book_id = b.id)
-                ORDER BY b.id LIMIT $limit
-                """);
+            var command = session.Command("SELECT b.id " + WideCovers + " ORDER BY b.id LIMIT $limit");
             command.P("$l", libraryId).P("$after", afterBookId ?? "").P("$ratio", CoverCrop.WideRatio).P("$limit", limit);
             var list = new List<string>();
             using var reader = command.ExecuteReader();
@@ -396,6 +386,29 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
             return list;
         }, cancellationToken);
     }
+
+    /// <summary>How many books <see cref="ListWideCoversAsync"/> would list after <paramref name="afterBookId"/> (without a limit)</summary>
+    public Task<int> CountWideCoversAsync(string libraryId, string? afterBookId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("SELECT COUNT(*) " + WideCovers);
+            command.P("$l", libraryId).P("$after", afterBookId ?? "").P("$ratio", CoverCrop.WideRatio);
+            return Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+        }, cancellationToken);
+    }
+
+    /// <summary>The books of <see cref="ListWideCoversAsync"/> (parameters <c>$l</c>, <c>$after</c>, <c>$ratio</c>)</summary>
+    private const string WideCovers = """
+        FROM book b
+        CROSS JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = b.id AND t.type = 'GENERATED'
+        CROSS JOIN media_page p ON p.book_id = b.id AND p.number = COALESCE(
+            (SELECT MIN(fp.number) FROM media_page fp WHERE fp.book_id = b.id AND fp.page_type IS NOT NULL
+                AND instr(' ' || fp.page_type || ' ', ' FrontCover ') > 0), 1)
+        WHERE b.library_id = $l AND b.id > $after AND b.deleted_date IS NULL
+          AND t.width > t.height AND p.width >= p.height * $ratio
+          AND NOT EXISTS (SELECT 1 FROM book_cover bc WHERE bc.book_id = b.id)
+        """;
 
     /// <summary>The book a person chose for a series' cover (null: none)</summary>
     public Task<string?> GetSeriesCoverBookAsync(string seriesId, CancellationToken cancellationToken = default)

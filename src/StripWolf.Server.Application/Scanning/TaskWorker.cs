@@ -179,7 +179,7 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 await services.GetRequiredService<Covers.CoverService>().MakeAutomaticCoversAsync(automaticCovers, cancellationToken);
                 break;
             case CropWideCoversTask cropCovers:
-                await services.GetRequiredService<Covers.CoverService>().CropWideCoversAsync(cropCovers.LibraryId, cancellationToken);
+                await services.GetRequiredService<Covers.CoverService>().CropWideCoversAsync(cropCovers.LibraryId, cropCovers.AfterBookId, cancellationToken);
                 break;
             case LookupIsbnTask lookup:
                 await services.GetRequiredService<IsbnLookup.IsbnLookupService>().RunAsync(lookup.LibraryId, cancellationToken);

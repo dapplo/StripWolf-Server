@@ -92,7 +92,9 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   workers; every request of the admin pages carries `X-StripWolf-Refresh: admin`, their images `?refresh=admin`); the navigation reloads the library list on library events and shows admins the number of background tasks
   (`TaskQueueStatus`), or the percentage of a running scan (`StripWolfScanProgress`, a StripWolf event; the "Manage libraries"
   page shows the whole progress per library with `Components/ScanProgressPanel.razor` and loads `GET
-  /api/stripwolf/v1/admin/tasks/progress` when it opens). Cover URLs get `?v=N` after an event about that book or series, so a cover generated after its card
+  /api/stripwolf/v1/admin/tasks/progress` when it opens). Its "Background work" panel is a table (`Logic/BackgroundWorkView.cs`):
+  running, paused and waiting tasks (numbered in run order) and each library's conversions, with the library linked to its card
+  below (`#lib-{id}`) and, for a running task, its count from the library's progress (files to compare, books left, time left). Cover URLs get `?v=N` after an event about that book or series, so a cover generated after its card
   appeared is fetched again; the server ignores the parameter. The same code would work with Komga's stream, which sends every event to everyone.
 - `PATCH /api/stripwolf/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
 - Deep links need an SPA fallback to `index.html` for every non-API path

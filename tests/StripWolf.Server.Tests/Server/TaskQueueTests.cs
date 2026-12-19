@@ -316,9 +316,60 @@ public sealed class LibraryPriorityQueueTests
         var first = await same.DequeueAsync(Ct);
         same.Enqueue(new ReadBarcodesTask("b"));
         same.Enqueue(new ReadIsbnTextTask("b"));
-        // the same priority: the libraries take turns as before, the OCR waits for every barcode search
+        // the same priority: the running library is not interrupted, the OCR waits for every barcode search
         Assert.False(same.HasWaitingAhead(self));
         same.Done(first);
+    }
+
+    [Fact]
+    public async Task A_low_priority_task_gives_way_only_to_what_goes_first_and_then_finishes_its_library()
+    {
+        // the wide-cover crop of a low library, with the crop of a normal library and hashing waiting (Robin's NAS 2026-12-19)
+        var (queue, _) = Queue(("de", LibraryPriority.Low), ("nl", LibraryPriority.Normal), ("en", LibraryPriority.Normal));
+        queue.Enqueue(new CropWideCoversTask("nl"));
+        var nl = await queue.DequeueAsync(Ct);
+        var self = new CropWideCoversTask(string.Empty);
+        queue.Enqueue(new CropWideCoversTask("de"));
+        queue.Enqueue(new HashLibraryTask("en"));
+        queue.Enqueue(new CropWideCoversTask("en"));
+        queue.Enqueue(new ReadBarcodesTask("nl"));
+        // the same or a lower priority, or a lower tier: the running crop goes on (it used to give way to every low task, after every book)
+        Assert.False(queue.HasWaitingAhead(self));
+        Assert.False(queue.HasWaitingAhead(nl));
+
+        // a scan (a higher tier) goes first; the crop then goes on ahead of the other libraries of its priority
+        queue.Enqueue(new ScanLibraryTask("de"));
+        Assert.True(queue.HasWaitingAhead(self));
+        Assert.True(queue.GiveWay(new CropWideCoversTask("nl", "book-7")));
+        queue.Done(nl);
+        Assert.Equal("scan:de", (await DrainAsync(queue, 1))[0]);
+        var resumed = Assert.IsType<CropWideCoversTask>(await queue.DequeueAsync(Ct));
+        Assert.Equal(("nl", "book-7"), (resumed.LibraryId, resumed.AfterBookId));
+        queue.Done(resumed);
+        Assert.Equal(["hash:en", "crop-covers:en", "crop-covers:de", "barcodes:nl"], await DrainAsync(queue, 4));
+
+        // a low library's crop gives way to a waiting crop of a library with a higher priority
+        queue.Enqueue(new CropWideCoversTask("de"));
+        var de = await queue.DequeueAsync(Ct);
+        queue.Enqueue(new CropWideCoversTask("nl"));
+        Assert.True(queue.HasWaitingAhead(self));
+        queue.Done(de);
+    }
+
+    [Fact]
+    public async Task A_search_that_gave_way_finishes_its_library_before_the_next_one_of_the_same_priority()
+    {
+        var (queue, _) = Queue();
+        queue.Enqueue(new ReadBarcodesTask("a"));
+        var a = await queue.DequeueAsync(Ct);
+        queue.Enqueue(new ReadBarcodesTask("b"));
+        queue.Enqueue(new ReadIsbnTextTask("a"));
+        queue.Enqueue(new HashLibraryTask("a"));
+        Assert.True(queue.HasWaitingAhead(a));
+        // queued again ahead of b's barcodes (it used to go behind them, so the libraries took turns), still before any OCR
+        Assert.True(queue.GiveWay(new ReadBarcodesTask("a")));
+        queue.Done(a);
+        Assert.Equal(["hash:a", "barcodes:a", "barcodes:b", "ocr:a"], await DrainAsync(queue, 4));
     }
 
     [Fact]

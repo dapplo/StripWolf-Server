@@ -274,9 +274,10 @@ public sealed record ReadBookIsbnTextTask(string LibraryId, string BookId) : Ser
 
 /// <summary>
 /// Make the covers of a library's wrap-around scans again from their front cover (docs/architecture.md, "Covers"), after the scans
-/// (see <see cref="Covers.CoverService"/>); nothing to do once every such cover is cropped
+/// (see <see cref="Covers.CoverService"/>); nothing to do once every such cover is cropped. <see cref="AfterBookId"/>: where a run that
+/// gave way stopped (the books up to it were looked at), so it goes on there instead of looking at every landscape album again.
 /// </summary>
-public sealed record CropWideCoversTask(string LibraryId) : ServerTask
+public sealed record CropWideCoversTask(string LibraryId, string? AfterBookId = null) : ServerTask
 {
     public override string? OfLibrary => LibraryId;
 
@@ -390,10 +391,13 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     private static bool FindsFileFacts(ServerTask task) => task is not LookupIsbnTask;
 
     /// <summary>
-    /// For the barcode, OCR, repeated pages and panel searches: <see cref="HasWaitingAbove"/>, or a lowest task waits that goes before
-    /// <paramref name="running"/> (<see cref="LowestRank"/>): a task of a library with a higher priority, and for the OCR also a barcode search of a library of the same
-    /// priority. <paramref name="running"/> may name no library (the searches pass one task for every library): the running task of
-    /// its type then stands for it.
+    /// For a task that gives way between steps (the crop of wide covers; the barcode, OCR, repeated pages and panel searches): the
+    /// background work is paused, or a waiting task goes before <paramref name="running"/>: one of a higher tier (a normal task for
+    /// a low-priority one; a normal or low-priority task for a lowest one), or one of the same tier that ranks before it (a library with
+    /// a higher priority, and in the lowest tier also a smaller <see cref="ServerTask.LowestOrder"/>, see <see cref="LowestRank"/>).
+    /// A task of another library with the same priority is not ahead: a library's work is finished before the next one's starts,
+    /// the libraries do not take turns. <paramref name="running"/> may name no library (a service passes one task for every library):
+    /// the running task of its type then stands for it.
     /// </summary>
     public bool HasWaitingAhead(ServerTask running)
     {
@@ -403,25 +407,34 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         }
         lock (_lock)
         {
-            if (_normal.Count + _low.Count > 0)
-            {
-                return true;
-            }
             if (string.IsNullOrEmpty(running.OfLibrary) && _runningTasks.Find(task => task.GetType() == running.GetType()) is { } actual)
             {
                 running = actual;
             }
-            var rank = LowestRank(running);
-            foreach (var task in _lowest)
+            if (running.Lowest)
             {
-                if (LowestRank(task).CompareTo(rank) < 0)
+                if (_normal.Count + _low.Count > 0)
                 {
                     return true;
                 }
+                var rank = LowestRank(running);
+                return _lowest.Any(task => LowestRank(task).CompareTo(rank) < 0);
             }
-            return false;
+            var priority = PriorityOf(running);
+            if (running.LowPriority)
+            {
+                return _normal.Count > 0 || _low.Any(task => PriorityOf(task) > priority);
+            }
+            return _normal.Any(task => PriorityOf(task) > priority);
         }
     }
+
+    /// <summary>
+    /// Queues <paramref name="task"/> again after it gave way (<see cref="HasWaitingAhead"/>, or the admin's pause): ahead of the
+    /// waiting tasks of its tier and rank, so it goes on as soon as what it gave way to is done, before a library of the same
+    /// priority starts. False when the same task is already queued or the queue is full (like <see cref="Enqueue"/>).
+    /// </summary>
+    public bool GiveWay(ServerTask task) => Enqueue(task, resume: true);
 
     /// <summary>The order of the lowest tasks, smaller first: by library priority (higher first), then by <see cref="ServerTask.LowestOrder"/></summary>
     private (int Priority, int Order) LowestRank(ServerTask task) => (-PriorityOf(task), task.LowestOrder);
@@ -530,7 +543,10 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     }
 
     /// <summary>Queues a task; false when the same task is already queued or the queue is full</summary>
-    public bool Enqueue(ServerTask task)
+    public bool Enqueue(ServerTask task) => Enqueue(task, resume: false);
+
+    /// <summary>Queues a task behind the others of its tier, or with <paramref name="resume"/> ahead of those of its rank (<see cref="GiveWay"/>)</summary>
+    private bool Enqueue(ServerTask task, bool resume)
     {
         bool promoted;
         lock (_lock)
@@ -561,14 +577,15 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
             }
             else if (task.NetworkOnly)
             {
-                _network.AddLast(task);
+                AddTo(_network, task, resume);
             }
             else if (task.Lowest)
             {
-                // after the lowest tasks of the same or a smaller order (a search that gives way queues itself again ahead of the
-                // searches of a later order: all barcodes are read before the OCR starts)
+                // after the lowest tasks of a smaller order and, unless it resumes, of the same order (a search that gives way queues
+                // itself again ahead of the searches of its order and of a later one: all barcodes are read before the OCR starts, and
+                // the library it searched is finished before the next one of the same priority)
                 var before = _lowest.First;
-                while (before is not null && before.Value.LowestOrder <= task.LowestOrder)
+                while (before is not null && (before.Value.LowestOrder < task.LowestOrder || (!resume && before.Value.LowestOrder == task.LowestOrder)))
                 {
                     before = before.Next;
                 }
@@ -583,7 +600,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
             }
             else
             {
-                (task.LowPriority ? _low : _normal).AddLast(task);
+                AddTo(task.LowPriority ? _low : _normal, task, resume);
             }
             if (_idle.Task.IsCompleted)
             {
@@ -593,6 +610,22 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         (task.Immediate ? _immediateAvailable : task.NetworkOnly ? _networkAvailable : _available).Release();
         Changed?.Invoke();
         return true;
+    }
+
+    /// <summary>
+    /// Adds a task of a tier without an order of its own: last, or first when it resumes (<see cref="TakeFirst"/> takes the first of the
+    /// highest priority, so it goes on before the other libraries of its priority)
+    /// </summary>
+    private static void AddTo(LinkedList<ServerTask> list, ServerTask task, bool resume)
+    {
+        if (resume)
+        {
+            list.AddFirst(task);
+        }
+        else
+        {
+            list.AddLast(task);
+        }
     }
 
     /// <summary>

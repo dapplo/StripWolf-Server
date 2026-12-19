@@ -1952,6 +1952,7 @@
   <data name="Maintenance_PAGE_CHECKSUMS" xml:space="preserve"><value>Seitenprüfsummen für wiederholte Seiten lesen: noch {0} von {1} Büchern</value></data>
   <data name="Maintenance_PAGE_HASHES" xml:space="preserve"><value>Wiederholte Seiten hashen: noch {0} von {1} Büchern</value></data>
   <data name="Maintenance_PANELS" xml:space="preserve"><value>ACBF-Panels lesen: noch {0} von {1} Büchern</value></data>
+  <data name="Maintenance_WIDE_COVERS" xml:space="preserve"><value>Breite Cover zuschneiden: noch {0} von {1} Büchern</value></data>
   <data name="Maintenance_Other" xml:space="preserve"><value>Nachholen: noch {0} von {1} Büchern</value></data>
   <data name="MaintenanceHint" xml:space="preserve"><value>Bücher, die analysiert wurden, bevor der Server dies speicherte, werden einmal im Hintergrund gelesen, mit niedrigster Priorität, nach den Strichcodes und vor der OCR. Neue Bücher bekommen es beim Scan.</value></data>
   <data name="ImportReasonText_BETTER_QUALITY" xml:space="preserve"><value>Besser als die Kopie in der Bibliothek: ersetzt sie (die alte Datei bleibt, verborgen)</value></data>
@@ -1992,6 +1993,10 @@
   <data name="BackgroundWorkPausedNow" xml:space="preserve"><value>Pausiert, geht beim Fortsetzen weiter</value></data>
   <data name="BackgroundWorkWaiting" xml:space="preserve"><value>Wartet ({0})</value></data>
   <data name="BackgroundWorkMore" xml:space="preserve"><value>und {0} weitere</value></data>
+  <data name="BackgroundWorkColState" xml:space="preserve"><value>Status</value></data>
+  <data name="BackgroundWorkColTask" xml:space="preserve"><value>Aufgabe</value></data>
+  <data name="BackgroundWorkColLibrary" xml:space="preserve"><value>Bibliothek</value></data>
+  <data name="BackgroundWorkColProgress" xml:space="preserve"><value>Fortschritt</value></data>
   <data name="BackgroundWorkServer" xml:space="preserve"><value>ganzer Server</value></data>
   <data name="BackgroundWorkTitle" xml:space="preserve"><value>Hintergrundarbeit: {0}</value></data>
   <data name="TaskType_ScanLibrary" xml:space="preserve"><value>Scan</value></data>

@@ -1348,6 +1348,7 @@ public static class Text
         "PAGE_HASHES" => F("Maintenance_PAGE_HASHES", N(Left(done, total)), N(total)),
         "PANELS" => F("Maintenance_PANELS", N(Left(done, total)), N(total)),
         "FILE_DETAILS" => F("Maintenance_FILE_DETAILS", N(Left(done, total)), N(total)),
+        "WIDE_COVERS" => F("Maintenance_WIDE_COVERS", N(Left(done, total)), N(total)),
         _ => F("Maintenance_Other", N(Left(done, total)), N(total)),
     };
     public static string MaintenanceHint => L("MaintenanceHint");
@@ -1512,6 +1513,10 @@ public static class Text
     public static string BackgroundWorkWaiting(int n) => F("BackgroundWorkWaiting", N(n));
     public static string BackgroundWorkMore(int n) => F("BackgroundWorkMore", N(n));
     public static string BackgroundWorkServer => L("BackgroundWorkServer");
+    public static string BackgroundWorkColState => L("BackgroundWorkColState");
+    public static string BackgroundWorkColTask => L("BackgroundWorkColTask");
+    public static string BackgroundWorkColLibrary => L("BackgroundWorkColLibrary");
+    public static string BackgroundWorkColProgress => L("BackgroundWorkColProgress");
     public static string BackgroundWorkTitle(string tasks) => F("BackgroundWorkTitle", tasks);
     public static string BackgroundWorkConversions => L("BackgroundWorkConversions");
     public static string BackgroundWorkConversionsHint => L("BackgroundWorkConversionsHint");

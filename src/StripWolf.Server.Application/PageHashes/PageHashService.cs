@@ -264,7 +264,7 @@ public sealed class PageHashService(
     }
 
     /// <summary>Queues the task again (it runs when nothing else waits)</summary>
-    private void Yield(string libraryId) => queue.Enqueue(new HashPagesTask(libraryId));
+    private void Yield(string libraryId) => queue.GiveWay(new HashPagesTask(libraryId));
 
     /// <summary>
     /// False when other work is queued (the run gives way); waits while someone reads, at most <see cref="MaxReaderPause"/>

@@ -75,6 +75,9 @@ public interface IThumbnailRepository
     /// </summary>
     Task<List<string>> ListWideCoversAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default);
 
+    /// <summary>How many books <see cref="ListWideCoversAsync"/> would list after <paramref name="afterBookId"/></summary>
+    Task<int> CountWideCoversAsync(string libraryId, string? afterBookId, CancellationToken cancellationToken = default);
+
     /// <summary>The book a person chose for a series' cover (null: none)</summary>
     Task<string?> GetSeriesCoverBookAsync(string seriesId, CancellationToken cancellationToken = default);
 

@@ -956,6 +956,10 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .task-list { margin: 0; padding-left: 1.6em; }
 .task-list li { margin: 2px 0; }
 ul.task-list { list-style: none; padding-left: 0; }
+h2[id^="lib-"] { scroll-margin-top: calc(var(--appbar-h) + 12px); }
+.background-work-table th, .background-work-table td { padding: 6px 8px; }
+.background-work-table tr.group th { padding-top: 14px; font-size: .85rem; text-transform: none; letter-spacing: 0; color: var(--text); }
+.background-work-table td.state { width: 2.2em; text-align: right; }
 .task-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--accent); vertical-align: middle; animation: busy-pulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .task-dot { animation: none; } }
 .scan-progress-line { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .9rem; font-variant-numeric: tabular-nums; }
