@@ -201,17 +201,17 @@ public sealed class BookProcessor(
             var crop = await CoverCropAsync(book.Id, cover, sizes, analysis.ComicInfo?.GetReadingDirection() == ReadingDirections.RightToLeft, cancellationToken);
             if (analysis.Format is BookFormat.Pdf)
             {
-                await GeneratePdfCoverAsync(book.Id, path, cover - 1, crop, cancellationToken);
+                await GeneratePdfCoverAsync(book.Id, path, cover, crop, cancellationToken);
             }
             else
             {
-                await GenerateCoverAsync(book.Id, path, analysis.Format, analysis.Pages[cover - 1].FileName, crop, cancellationToken);
+                await GenerateCoverAsync(book.Id, path, analysis.Format, analysis.Pages[cover - 1].FileName, cover, crop, cancellationToken);
             }
         }
         else if (path is not null && analysis.Format is BookFormat.Epub && analysis.CoverEntryName is { } coverEntry)
         {
             // a text EPUB keeps its cover image
-            await GenerateCoverAsync(book.Id, path, BookFormat.Epub, coverEntry, null, cancellationToken);
+            await GenerateCoverAsync(book.Id, path, BookFormat.Epub, coverEntry, 0, default, cancellationToken);
         }
         if (ready && (library.ConvertToCbz || options.ConvertOnScan) && (analysis.Format is BookFormat.Pdf or BookFormat.Epub || analysis.IsSolid))
         {
@@ -285,20 +285,26 @@ public sealed class BookProcessor(
 
     /// <summary>
     /// The part of the cover page (1-based <paramref name="coverPage"/> of <paramref name="sizes"/>) a book's cover is made from: the crop
-    /// a person chose (null: the whole page), else <see cref="CoverCrop.Automatic"/> (a wrap-around scan's front cover)
+    /// a person chose (null: the whole page), else <see cref="CoverCrop.Automatic"/> (a wrap-around scan's front cover, from the page
+    /// sizes: the cover is made from it moved to the spine's fold found in the pixels, see <see cref="CoverPart.AlignToFold"/>)
     /// </summary>
-    private async Task<CoverCrop?> CoverCropAsync(string bookId, int coverPage, IReadOnlyList<(int? Width, int? Height)> sizes, bool rightToLeft,
+    private async Task<CoverPart> CoverCropAsync(string bookId, int coverPage, IReadOnlyList<(int? Width, int? Height)> sizes, bool rightToLeft,
         CancellationToken cancellationToken)
     {
         var setting = await thumbnails.GetBookCoverSettingAsync(bookId, cancellationToken);
-        return ChooseCrop(setting, coverPage, sizes, rightToLeft);
+        return new CoverPart(ChooseCrop(setting, coverPage, sizes, rightToLeft, useFold: false), AlignToFold: setting is not { Chosen: true });
     }
+
+    /// <summary>The crop a cover is made from; <see cref="AlignToFold"/>: it is the automatic one, to be moved to the spine's fold</summary>
+    private readonly record struct CoverPart(CoverCrop? Crop, bool AlignToFold);
 
     /// <summary>
     /// The crop of a cover: the one a person chose (<paramref name="setting"/>), else the automatic one from the page sizes (right to
-    /// left when the series or <paramref name="rightToLeft"/> says so)
+    /// left when the series or <paramref name="rightToLeft"/> says so); with <paramref name="useFold"/>, as it was moved to the spine's
+    /// fold when the cover was made (<see cref="BookCoverSetting.Fold"/>, while it is from the same cover page and at the same edge)
     /// </summary>
-    public static CoverCrop? ChooseCrop(BookCoverSetting? setting, int coverPage, IReadOnlyList<(int? Width, int? Height)> sizes, bool rightToLeft = false)
+    public static CoverCrop? ChooseCrop(BookCoverSetting? setting, int coverPage, IReadOnlyList<(int? Width, int? Height)> sizes, bool rightToLeft = false,
+        bool useFold = true)
     {
         if (setting is { Chosen: true })
         {
@@ -309,16 +315,23 @@ public sealed class BookProcessor(
             return null;
         }
         var cover = sizes[coverPage - 1];
-        return CoverCrop.Automatic(cover.Width, cover.Height, sizes.Where((_, i) => i != coverPage - 1), rightToLeft || setting?.RightToLeft == true);
+        var automatic = CoverCrop.Automatic(cover.Width, cover.Height, sizes.Where((_, i) => i != coverPage - 1), rightToLeft || setting?.RightToLeft == true);
+        return useFold && automatic is not null && setting is { Fold: { } fold } && setting.FoldPage == coverPage && SameEdge(fold, automatic)
+            ? fold
+            : automatic;
     }
+
+    // both crops lie at the page's left edge, or both at its right edge
+    private static bool SameEdge(CoverCrop a, CoverCrop b) =>
+        Math.Abs(a.Left) < 1e-6 == Math.Abs(b.Left) < 1e-6 && Math.Abs(a.Left + a.Width - 1) < 1e-6 == Math.Abs(b.Left + b.Width - 1) < 1e-6;
 
     private async Task<bool> GenerateCoverAsync(string bookId, string path, IReadOnlyList<BookPageInfo> pages, int coverPage, CancellationToken cancellationToken,
         bool pdf = false)
     {
         var crop = await CoverCropAsync(bookId, coverPage, pages.Select(page => (page.Width, page.Height)).ToList(), false, cancellationToken);
         return pdf
-            ? await GeneratePdfCoverAsync(bookId, path, coverPage - 1, crop, cancellationToken)
-            : await GenerateCoverAsync(bookId, path, null, pages[coverPage - 1].FileName, crop, cancellationToken);
+            ? await GeneratePdfCoverAsync(bookId, path, coverPage, crop, cancellationToken)
+            : await GenerateCoverAsync(bookId, path, null, pages[coverPage - 1].FileName, coverPage, crop, cancellationToken);
     }
 
     /// <summary>
@@ -388,14 +401,17 @@ public sealed class BookProcessor(
         }
     }
 
-    private async Task<bool> GeneratePdfCoverAsync(string bookId, string path, int pageIndex, CoverCrop? crop, CancellationToken cancellationToken)
+    private async Task<bool> GeneratePdfCoverAsync(string bookId, string path, int coverPage, CoverPart crop, CancellationToken cancellationToken)
     {
         try
         {
+            CoverCrop? used = null;
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated,
-                destination => WritePdfCoverAsync(path, pageIndex, crop, destination, cancellationToken), cancellationToken);
+                async destination => { var details = await WritePdfCoverAsync(path, coverPage - 1, crop, destination, cancellationToken); used = details.Crop; return details; },
+                cancellationToken);
             var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
+            await RememberFoldAsync(bookId, coverPage, crop, used, cancellationToken);
             return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -405,14 +421,18 @@ public sealed class BookProcessor(
         }
     }
 
-    private async Task<bool> GenerateCoverAsync(string bookId, string path, BookFormat? format, string entryName, CoverCrop? crop, CancellationToken cancellationToken)
+    private async Task<bool> GenerateCoverAsync(string bookId, string path, BookFormat? format, string entryName, int coverPage, CoverPart crop,
+        CancellationToken cancellationToken)
     {
         try
         {
+            CoverCrop? used = null;
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated,
-                destination => WriteCoverAsync(path, format, entryName, crop, destination, cancellationToken), cancellationToken);
+                async destination => { var details = await WriteCoverAsync(path, format, entryName, crop, destination, cancellationToken); used = details.Crop; return details; },
+                cancellationToken);
             var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
+            await RememberFoldAsync(bookId, coverPage, crop, used, cancellationToken);
             return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -422,8 +442,16 @@ public sealed class BookProcessor(
         }
     }
 
-    private async Task<ImageDetails> WritePdfCoverAsync(string path, int pageIndex, CoverCrop? crop, Stream destination, CancellationToken cancellationToken)
+    /// <summary>
+    /// Keeps the automatic crop as it was moved to the spine's fold (<see cref="BookCoverSetting.Fold"/>), so the cover dialog and the 3D
+    /// book know the part the cover shows; forgets it for a cover that is not an automatic wrap-around crop
+    /// </summary>
+    private Task RememberFoldAsync(string bookId, int coverPage, CoverPart crop, CoverCrop? used, CancellationToken cancellationToken) =>
+        crop.AlignToFold ? thumbnails.SetBookCoverFoldAsync(bookId, coverPage, crop.Crop is null ? null : used, cancellationToken) : Task.CompletedTask;
+
+    private async Task<ImageDetails> WritePdfCoverAsync(string path, int pageIndex, CoverPart part, Stream destination, CancellationToken cancellationToken)
     {
+        var crop = part.Crop;
         await using var page = new PooledBufferStream();
         // Rendered at twice the cover box (enough for a sharp thumbnail; a page's own JPEG is used as it is), larger by the crop's share
         var side = Math.Max(options.ThumbnailWidth, options.ThumbnailHeight) * 2;
@@ -433,10 +461,11 @@ public sealed class BookProcessor(
         }
         await pdf.WritePageJpegAsync(path, pageIndex, side, 90, PdfPriority.Background, page, cancellationToken);
         page.Position = 0;
-        return await images.CreateThumbnailAsync(page, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background, crop);
+        return await images.CreateThumbnailAsync(page, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background, crop,
+            alignCropToFold: part.AlignToFold);
     }
 
-    private async Task<ImageDetails> WriteCoverAsync(string path, BookFormat? format, string entryName, CoverCrop? crop, Stream destination, CancellationToken cancellationToken)
+    private async Task<ImageDetails> WriteCoverAsync(string path, BookFormat? format, string entryName, CoverPart crop, Stream destination, CancellationToken cancellationToken)
     {
         // opened and read on a background thread (the archive directory and the entry are file reads), decoded at background priority
         await using var source = await background.Run(() =>
@@ -453,7 +482,8 @@ public sealed class BookProcessor(
             buffer.Position = 0;
             return buffer;
         }, cancellationToken);
-        return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background, crop);
+        return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background, crop.Crop,
+            alignCropToFold: crop.AlignToFold);
     }
 
     /// <summary>
@@ -518,11 +548,11 @@ public sealed class BookProcessor(
                 {
                     if (format is BookFormat.Pdf)
                     {
-                        await WritePdfCoverAsync(path, cover - 1, null, Stream.Null, cancellationToken);
+                        await WritePdfCoverAsync(path, cover - 1, default, Stream.Null, cancellationToken);
                     }
                     else
                     {
-                        await WriteCoverAsync(path, format, analysis.Pages[cover - 1].FileName, null, Stream.Null, cancellationToken);
+                        await WriteCoverAsync(path, format, analysis.Pages[cover - 1].FileName, default, Stream.Null, cancellationToken);
                     }
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)

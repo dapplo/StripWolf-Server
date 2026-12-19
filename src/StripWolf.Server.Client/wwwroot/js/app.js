@@ -9,8 +9,31 @@ document.addEventListener('load', e => {
     if (img instanceof HTMLImageElement
         && (img.parentElement?.parentElement?.classList.contains('book-3d') || img.classList.contains('book-front'))) {
         img.dataset.shape = img.naturalHeight >= img.naturalWidth ? 'upright' : 'wide';
+        sideColour(img.parentElement, img, 0, 0, img.naturalWidth, img.naturalHeight);
     }
 }, true);
+
+/* A 3D book without a scanned spine closes that side (.cover-side, .book-side) in the colour of the front cover's edge next to it
+   (the left edge, the right one for a right-to-left book: .rtl): the average of a strip 3 % wide, a little darker, into
+   --side-colour on the book through the CSSOM. The cover is drawn into a tiny canvas; a failure keeps the dark grey. */
+function sideColour(book, source, sx, sy, sw, sh) {
+    if (!book || sw < 4 || sh < 4) return;
+    try {
+        const strip = Math.max(1, sw * 0.03);
+        const left = book.closest('.rtl') ? sx + sw - strip : sx;
+        const canvas = document.createElement('canvas');
+        canvas.width = 1; canvas.height = 24;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        context.drawImage(source, left, sy, strip, sh, 0, 0, 1, 24);
+        const data = context.getImageData(0, 0, 1, 24).data;
+        let r = 0, g = 0, b = 0;
+        for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
+        const n = data.length / 4, shade = 0.8;
+        book.style.setProperty('--side-colour', `rgb(${Math.round(r / n * shade)} ${Math.round(g / n * shade)} ${Math.round(b / n * shade)})`);
+    } catch {
+        // a picture the canvas may not read: the side stays dark grey
+    }
+}
 
 /* Parts of a page drawn into canvases: a wrap-around cover scan's front, spine and back for the 3D book (Components/PagePart).
    A canvas and not a cropped img, because the CSP allows no style attributes and a canvas keeps an image's sizing (its width and
@@ -41,6 +64,7 @@ export async function paintPart(canvas, src, left, top, width, height, preview) 
         const context = canvas.getContext('2d');
         context.clearRect(0, 0, canvas.width, canvas.height);
         context.drawImage(img, left * w, top * h, Math.max(1, width * w), Math.max(1, height * h), 0, 0, canvas.width, canvas.height);
+        if (canvas.classList.contains('book-front')) sideColour(canvas.parentElement, canvas, 0, 0, canvas.width, canvas.height);
     };
     const page = partImage(src);
     let done = false;

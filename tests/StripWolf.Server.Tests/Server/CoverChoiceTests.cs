@@ -212,17 +212,54 @@ public class CoverChoiceTests
         Assert.True(IsClose((await CoverAsync(admin, path)).Color, Spine));
     }
 
-    /// <summary>A 1400 × 1000 wrap-around scan: back cover (640 px), spine (120 px), front cover (640 px)</summary>
-    private static byte[] WrapAround()
+    [Fact]
+    public async Task A_cover_wider_than_its_inner_pages_is_cut_at_the_spine_fold_and_remembered()
     {
-        using var image = new Image<Rgba32>(1400, 1000, Back);
+        using var server = new TestServer();
+        Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Wide"));
+        // back 700, spine 60, front 700 px at 1000 px high, but the inner pages are trimmed to 640 × 1000
+        CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Wide", "Wide 1.cbz"),
+            [("01.jpg", WrapAround(1460, 700, 760)), ("02.jpg", CoreTestFiles.Jpeg(640, 1000, Inside)), ("03.jpg", CoreTestFiles.Jpeg(640, 1000, Inside))]);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)).EnsureSuccessStatusCode();
+        await server.WaitForIdleAsync();
+        var wide = (await BookIdsAsync(admin))["Wide 1"];
+
+        // the size rule alone would take 640 of 1460 pixels; the fold makes it the whole front cover of 700
+        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{wide}/cover", Ct));
+        Assert.Equal("AUTOMATIC", state["mode"]!.GetValue<string>());
+        Assert.Equal(760.0 / 1460, state["crop"]!["left"]!.GetValue<double>(), 2);
+        Assert.Equal(700.0 / 1460, state["crop"]!["width"]!.GetValue<double>(), 2);
+        var (cover, color) = await CoverAsync(admin, $"/api/stripwolf/v1/books/{wide}");
+        Assert.True(IsClose(color, Front), color.ToString());
+        Assert.Equal(0.7, cover.Width / (double)cover.Height, 1);
+        Assert.Equal(state["crop"]!.ToJsonString(), state["automaticCrop"]!.ToJsonString());
+
+        // a cover cropped before the fold was looked for is made again by the background task, which finds the fold
+        var libraryId = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{wide}", Ct)))["libraryId"]!.GetValue<string>();
+        var thumbnails = server.Services.GetRequiredService<IThumbnailRepository>();
+        await thumbnails.SetBookCoverFoldAsync(wide, 1, null, Ct);
+        Assert.Equal([wide], await thumbnails.ListWideCoversAsync(libraryId, null, 10, Ct));
+        await server.Services.GetRequiredService<CoverService>().CropWideCoversAsync(libraryId, null, Ct);
+        Assert.Empty(await thumbnails.ListWideCoversAsync(libraryId, null, 10, Ct));
+        Assert.Equal(760.0 / 1460, (await thumbnails.GetBookCoverSettingAsync(wide, Ct))!.Fold!.Left, 2);
+    }
+
+    /// <summary>A 1400 × 1000 wrap-around scan: back cover (640 px), spine (120 px), front cover (640 px)</summary>
+    private static byte[] WrapAround() => WrapAround(1400, 640, 760);
+
+    /// <summary>A wrap-around scan <paramref name="width"/> × 1000: back cover up to <paramref name="spineFrom"/>, the spine up to
+    /// <paramref name="spineTo"/>, then the front cover</summary>
+    private static byte[] WrapAround(int width, int spineFrom, int spineTo)
+    {
+        using var image = new Image<Rgba32>(width, 1000, Back);
         image.ProcessPixelRows(rows =>
         {
             for (var y = 0; y < rows.Height; y++)
             {
                 var row = rows.GetRowSpan(y);
-                row[640..760].Fill(Spine);
-                row[760..].Fill(Front);
+                row[spineFrom..spineTo].Fill(Spine);
+                row[spineTo..].Fill(Front);
             }
         });
         using var stream = new MemoryStream();

@@ -315,9 +315,11 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
         return database.ReadAsync(session =>
         {
             var command = session.Command("""
-                SELECT bc.book_id IS NOT NULL, bc.crop_left, bc.crop_top, bc.crop_width, bc.crop_height, sm.reading_direction
+                SELECT bc.book_id IS NOT NULL, bc.crop_left, bc.crop_top, bc.crop_width, bc.crop_height, sm.reading_direction,
+                    bf.page, bf.crop_left, bf.crop_top, bf.crop_width, bf.crop_height
                 FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id
                 LEFT JOIN book_cover bc ON bc.book_id = b.id
+                LEFT JOIN book_cover_fold bf ON bf.book_id = b.id
                 WHERE b.id = $b
                 """);
             command.P("$b", bookId);
@@ -329,8 +331,12 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
             CoverCrop? crop = reader.IsDBNull(1) || reader.IsDBNull(2) || reader.IsDBNull(3) || reader.IsDBNull(4)
                 ? null
                 : new CoverCrop(reader.GetDouble(1), reader.GetDouble(2), reader.GetDouble(3), reader.GetDouble(4));
+            CoverCrop? fold = reader.IsDBNull(6)
+                ? null
+                : new CoverCrop(reader.GetDouble(7), reader.GetDouble(8), reader.GetDouble(9), reader.GetDouble(10));
             return new BookCoverSetting(reader.Bool(0), crop is { IsValid: true } ? crop : null,
-                string.Equals(reader.StrOrNull(5), "RIGHT_TO_LEFT", StringComparison.Ordinal));
+                string.Equals(reader.StrOrNull(5), "RIGHT_TO_LEFT", StringComparison.Ordinal),
+                fold is { IsValid: true } ? reader.GetInt32(6) : null, fold is { IsValid: true } ? fold : null);
         }, cancellationToken);
     }
 
@@ -367,9 +373,37 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
     }
 
     /// <summary>
+    /// Stores the automatic crop of a book's cover moved to the spine's fold found on cover page <paramref name="page"/>
+    /// (<see cref="BookCoverSetting.Fold"/>); null forgets it
+    /// </summary>
+    public Task SetBookCoverFoldAsync(string bookId, int page, CoverCrop? fold, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            if (fold is not { IsValid: true })
+            {
+                var delete = session.Command("DELETE FROM book_cover_fold WHERE book_id = $b");
+                delete.P("$b", bookId);
+                delete.ExecuteNonQuery();
+                return true;
+            }
+            var put = session.Command("""
+                INSERT INTO book_cover_fold (book_id, page, crop_left, crop_top, crop_width, crop_height)
+                SELECT id, $p, $l, $t, $w, $h FROM book WHERE id = $b
+                ON CONFLICT (book_id) DO UPDATE SET page = excluded.page, crop_left = excluded.crop_left, crop_top = excluded.crop_top,
+                    crop_width = excluded.crop_width, crop_height = excluded.crop_height
+                """);
+            put.P("$b", bookId).P("$p", page).P("$l", fold.Left).P("$t", fold.Top).P("$w", fold.Width).P("$h", fold.Height);
+            put.ExecuteNonQuery();
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>
     /// Books of a library (ids after <paramref name="afterBookId"/>, in id order, at most <paramref name="limit"/>) whose cover may still
     /// show a whole wrap-around scan: no crop chosen, the cover page (the first FrontCover, else page 1) at least
-    /// <see cref="CoverCrop.WideRatio"/> times wider than high and the generated cover wider than high too
+    /// <see cref="CoverCrop.WideRatio"/> times wider than high and the generated cover wider than high too, or cropped before the crop
+    /// moved to the spine's fold (no <c>book_cover_fold</c> row yet)
     /// </summary>
     public Task<List<string>> ListWideCoversAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default)
     {
@@ -406,8 +440,10 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
             (SELECT MIN(fp.number) FROM media_page fp WHERE fp.book_id = b.id AND fp.page_type IS NOT NULL
                 AND instr(' ' || fp.page_type || ' ', ' FrontCover ') > 0), 1)
         WHERE b.library_id = $l AND b.id > $after AND b.deleted_date IS NULL
-          AND t.width > t.height AND p.width >= p.height * $ratio
+          AND p.width >= p.height * $ratio
           AND NOT EXISTS (SELECT 1 FROM book_cover bc WHERE bc.book_id = b.id)
+          -- a wide cover made before the automatic crop, or a cropped one made before the crop moved to the spine's fold
+          AND (t.width > t.height OR NOT EXISTS (SELECT 1 FROM book_cover_fold f WHERE f.book_id = b.id))
         """;
 
     /// <summary>The book a person chose for a series' cover (null: none)</summary>

@@ -70,6 +70,8 @@ public sealed record SidecarRow(string Id, ThumbnailOwner Owner, string OwnerId,
 
 /// <summary>
 /// The cover choice of a book: <see cref="Chosen"/> when a person chose the part of its cover page (<see cref="Crop"/>, null: the whole
-/// page), otherwise the automatic choice applies; <see cref="RightToLeft"/>: its series reads from right to left
+/// page), otherwise the automatic choice applies; <see cref="RightToLeft"/>: its series reads from right to left; <see cref="Fold"/>:
+/// the automatic crop moved to the spine's fold found in the pixels of page <see cref="FoldPage"/> when the cover was last made
 /// </summary>
-public sealed record BookCoverSetting(bool Chosen, StripWolf.Formats.Images.CoverCrop? Crop, bool RightToLeft);
+public sealed record BookCoverSetting(bool Chosen, StripWolf.Formats.Images.CoverCrop? Crop, bool RightToLeft, int? FoldPage = null,
+    StripWolf.Formats.Images.CoverCrop? Fold = null);

@@ -21,6 +21,10 @@
                 {
                     <PagePart Class="book-spine" Src="@Src" PreviewSrc="@PreviewSrc" Page="wrap.Page" Part="spine" Label="@SpineLabel" />
                 }
+                else
+                {
+                    <span class="book-side"></span>
+                }
                 <span class="book-pages"></span>
                 <PagePart Class="book-back" Src="@Src" PreviewSrc="@PreviewSrc" Page="wrap.Page" Part="wrap.Back" Label="@BackLabel" />
             </div>
@@ -45,6 +49,8 @@
         <div class="viewer-stage">
             <div class="viewer-book @BookClass @(_turned ? "turned" : "") @(_loaded || Previewing ? "" : "loading")" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-book">
                 <img class="book-front" src="@(Previewing ? PreviewSrc : Src)" alt="@Label" @onload="FrontShown" @onerror="FrontShown" />
+                @* the side opposite the page block, in the colour of the front cover's edge (app.js) *@
+                <span class="book-side"></span>
                 <span class="book-pages"></span>
                 <img class="book-back" src="@(_backLoaded || BackPreviewSrc is null ? BackSrc : BackPreviewSrc)" alt="@BackLabel" />
             </div>
