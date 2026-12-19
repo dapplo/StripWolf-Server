@@ -438,11 +438,13 @@ progress::-moz-progress-bar { background: var(--accent); }
 .book-depth-110 { --book-depth: .110; }
 .book-depth-115 { --book-depth: .115; }
 .book-depth-120 { --book-depth: .120; }
-.book-3d .cover-art { transition: transform .8s ease; }
+/* The book turns with the pointer (app.js: the mouse's place over it, or a finger dragged sideways) through --turn; without it
+   the book rests at --tilt. data-turning makes it follow quickly while it is moved. */
+.book-3d .cover-art { transition: transform .8s ease; --tilt: -26deg; }
+.book-3d .cover-art[data-turning] { transition: transform .15s ease-out; }
 .book-3d .cover-art:has(> img[data-shape="upright"]) {
-    transform-style: preserve-3d; transform: rotateY(-26deg); box-shadow: none; background: none;
+    transform-style: preserve-3d; transform: rotateY(var(--turn, var(--tilt))); box-shadow: none; background: none; touch-action: pan-y;
 }
-.book-3d .cover-art:has(> img[data-shape="upright"]):hover { transform: rotateY(0deg); }
 .book-3d .cover-art:has(> img[data-shape="upright"]) > :is(img, .cover-zoom, progress) { transform: translateZ(calc(var(--d) / 2)); }
 .book-3d .cover-art:has(> img[data-shape="upright"]) > .cover-zoom { transform: translateZ(calc(var(--d) / 2 + 1px)); }
 .book-3d .cover-art:has(> img[data-shape="upright"]) > img { border-radius: 1px 3px 3px 1px; box-shadow: inset 4px 0 6px -3px rgb(0 0 0 / 35%); }
@@ -470,8 +472,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .book-3d.rtl .cover-art:has(> img[data-shape="upright"]) > .cover-spine { left: auto; right: 0; transform-origin: right center; transform: translateZ(calc(var(--d) / -2)) rotateY(90deg); }
 .book-3d.rtl .cover-art:has(> img[data-shape="upright"])::before { right: auto; left: 2px; transform-origin: left center; transform: translateZ(calc(var(--d) / -2)) rotateY(-90deg); }
 .book-3d.rtl .cover-art:has(> img[data-shape="upright"]) > img { border-radius: 3px 1px 1px 3px; box-shadow: inset -4px 0 6px -3px rgb(0 0 0 / 35%); }
-.book-3d.show-left .cover-art:has(> img[data-shape="upright"]) { transform: rotateY(26deg); }
-.book-3d.show-left .cover-art:has(> img[data-shape="upright"]):hover { transform: rotateY(0deg); }
+.book-3d.show-left .cover-art { --tilt: 26deg; }
 @media (prefers-reduced-motion: reduce) { .book-3d .cover-art { transition: none; } }
 .detail h1 { margin-bottom: 4px; overflow-wrap: anywhere; }
 .detail .subtitle { color: var(--text-muted); margin-bottom: 12px; }
@@ -540,11 +541,12 @@ table.table { width: 100%; border-collapse: collapse; }
 .viewer-stage { perspective: 2400px; display: grid; place-items: center; min-height: 0; }
 .viewer-book {
     --d: calc(var(--book-depth, .03) * min(100vw - 64px, (100vh - 150px) * .75));
-    position: relative; transform-style: preserve-3d; transform: rotateY(-20deg); transition: transform .9s ease; cursor: pointer;
+    position: relative; transform-style: preserve-3d; transition: transform .9s ease; cursor: pointer; touch-action: pan-y;
+    --flip: 0deg; --tilt: -20deg; transform: rotateY(calc(var(--flip) + var(--turn, var(--tilt))));
 }
-.viewer-book:hover { transform: rotateY(0deg); }
-.viewer-book.turned { transform: rotateY(-160deg); }
-.viewer-book.turned:hover { transform: rotateY(-180deg); }
+/* turned over: half a turn, resting so that the same side of the book shows (app.js turns it with the pointer like the front) */
+.viewer-book.turned { --flip: -180deg; --tilt: 20deg; }
+.viewer-book[data-turning] { transition: transform .15s ease-out; }
 .viewer-book.loading { visibility: hidden; position: absolute; }
 .viewer-book > img { display: block; backface-visibility: hidden; border-radius: 1px 3px 3px 1px; }
 .viewer-book > .book-front {
@@ -572,10 +574,8 @@ table.table { width: 100%; border-collapse: collapse; }
 .viewer-book.rtl > .book-pages { right: auto; left: 2px; transform-origin: left center; transform: translateZ(calc(var(--d) / -2)) rotateY(-90deg); }
 .viewer-book.rtl > :is(.book-front, .book-back) { border-radius: 3px 1px 1px 3px; }
 .viewer-book.rtl > .book-front { box-shadow: inset -4px 0 6px -3px rgb(0 0 0 / 35%), 0 4px 24px rgb(0 0 0 / 50%); }
-.viewer-book.show-left { transform: rotateY(20deg); }
-.viewer-book.show-left:hover { transform: rotateY(0deg); }
-.viewer-book.show-left.turned { transform: rotateY(160deg); }
-.viewer-book.show-left.turned:hover { transform: rotateY(180deg); }
+.viewer-book.show-left { --tilt: 20deg; }
+.viewer-book.show-left.turned { --flip: 180deg; --tilt: -20deg; }
 .viewer-book:has(> .book-front[data-shape="wide"]) { transform: none; pointer-events: none; }
 .viewer-book:has(> .book-front[data-shape="wide"]) > :is(.book-pages, .book-back) { display: none; }
 .viewer-book:has(> .book-front[data-shape="wide"]) > .book-front { transform: none; }
