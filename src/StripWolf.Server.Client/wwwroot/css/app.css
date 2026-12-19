@@ -1029,6 +1029,15 @@ h2[id^="lib-"] { scroll-margin-top: calc(var(--appbar-h) + 12px); }
 .bars progress::-webkit-progress-bar { background: var(--bg-sunken); }
 .bars progress::-moz-progress-bar { border-radius: 7px; }
 .bar-count { text-align: right; font-variant-numeric: tabular-nums; }
+.identified-headline { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.identified-headline strong { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.identified-bar { width: 100%; height: 12px; border-radius: 6px; background: var(--bg-sunken); margin-bottom: 6px; }
+#identification h3 { font-size: .95rem; margin: 16px 0 4px; }
+.identified-bar::-webkit-progress-bar { background: var(--bg-sunken); }
+.identified-bar::-moz-progress-bar { border-radius: 6px; }
+.identification-table tr.group th, .identification-table tr.group td { border-top: 2px solid var(--border); }
+.identification-table tr.way th { font-weight: normal; padding-left: 24px; }
+.identification-table tr.way.muted th, .identification-table tr.way.muted td { color: var(--text-muted); }
 .standouts { margin: 0; padding-left: 1.4rem; display: grid; gap: 8px; }
 .standouts li { min-width: 0; }
 .standouts .standout-name { display: block; overflow-wrap: anywhere; }

@@ -892,8 +892,6 @@
   <data name="UpcsFound_1" xml:space="preserve"><value>1 UPC gevonden</value></data>
   <data name="UpcsFound_2" xml:space="preserve"><value>{0} UPC's gevonden</value></data>
   <data name="BarcodesHint" xml:space="preserve"><value>Boeken zonder ISBN worden doorzocht op een gedrukte streepjescode, op de achterkant, dan de voorkant en pagina 2 en 3, na de scan en zijn omzettingen</value></data>
-  <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
-  <data name="IsbnCountsHint" xml:space="preserve"><value>Waar de ISBN's van de boeken in deze bibliotheek vandaan komen: de ComicInfo.xml van het bestand (of EPUB-metadata), een gedrukte streepjescode, of een bewerking</value></data>
   <data name="ScanConversionsHint" xml:space="preserve"><value>Omzettingen naar CBZ die na deze scan in de wachtrij zijn gezet (en die nog van eerder wachten)</value></data>
   <data name="ConversionsWaiting_1" xml:space="preserve"><value>{0} wachtend</value></data>
   <data name="ConversionRunning" xml:space="preserve"><value>1 wordt omgezet</value></data>
@@ -1336,10 +1334,6 @@
   <data name="LibraryCard_Metadata_5" xml:space="preserve"><value>ISBN uit colofon (OCR)</value></data>
   <data name="LibraryCard_Metadata_6" xml:space="preserve"><value>ISBN/UPC-opzoeking</value></data>
   <data name="LibraryCard_Metadata_7" xml:space="preserve"><value>Geen</value></data>
-  <data name="LibraryCard_Isbns_1" xml:space="preserve"><value>{0} uit ComicInfo, {1} van streepjescode</value></data>
-  <data name="LibraryCard_Isbns_2" xml:space="preserve"><value>, {0} uit colofon (OCR)</value></data>
-  <data name="LibraryCard_Isbns_3" xml:space="preserve"><value>, {0} bewerkt</value></data>
-  <data name="LibraryCard_Isbns_4" xml:space="preserve"><value>, {0} zonder</value></data>
   <data name="LibraryCard_Isbns_5" xml:space="preserve"><value> (nog 1 achterkant te lezen)</value></data>
   <data name="LibraryCard_Isbns_6" xml:space="preserve"><value> (nog {0} achterkanten te lezen)</value></data>
   <data name="LibraryCard_Isbns_7" xml:space="preserve"><value> (nog 1 colofon te lezen)</value></data>
@@ -1990,7 +1984,6 @@
   <data name="SettingLabel_IsbnLookup_MetronPassword" xml:space="preserve"><value>Metron-wachtwoord</value></data>
   <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>De oudere manier van aanmelden, alleen gebruikt zolang er geen API-token is ingevuld. Gebruik liever het token.</value></data>
   <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Wordt met de gebruikersnaam alleen gebruikt zolang er geen API-token is ingevuld. Wordt alleen naar metron.cloud gestuurd (HTTPS).</value></data>
-  <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, waarvan {0} met een UPC</value></data>
   <data name="BackgroundWork" xml:space="preserve"><value>Achtergrondwerk</value></data>
   <data name="BackgroundWorkIntro" xml:space="preserve"><value>Wat de server naast het lezen doet, in de volgorde waarin het loopt. Taken wachten op hun beurt; lezen gaat altijd voor.</value></data>
   <data name="BackgroundWorkRunningNow" xml:space="preserve"><value>Loopt nu</value></data>
@@ -2254,6 +2247,41 @@
   <data name="CoverSaved" xml:space="preserve"><value>Omslag gewijzigd</value></data>
   <data name="SampleRunningText_2" xml:space="preserve"><value>{0} regels lopende tekst ({1} tekens) op een paginavullende afbeelding</value></data>
   <data name="SampleLettering_1" xml:space="preserve"><value>belettering: {0} tekens in korte regels</value></data>
+  <data name="LibraryIdentified" xml:space="preserve"><value>Geïdentificeerd</value></data>
+  <data name="LibraryIdentifiedHow" xml:space="preserve"><value>Hoe?</value></data>
+  <data name="IdentifiedHint" xml:space="preserve"><value>Een boek is geïdentificeerd als het een ISBN heeft of, bij een strip zonder ISBN, de UPC van één nummer: een nummer dat precies dit album of nummer aanduidt. De statistieken van de bibliotheek tonen hoe elk boek geïdentificeerd is.</value></data>
+  <data name="LibraryCard_Identified_3" xml:space="preserve"><value>{0} van {1} boeken ({2})</value></data>
+  <data name="DetailIdentification" xml:space="preserve"><value>Geïdentificeerde boeken</value></data>
+  <data name="DetailIdentified_2" xml:space="preserve"><value>{0} van {1} boeken geïdentificeerd</value></data>
+  <data name="DetailIdentificationHint" xml:space="preserve"><value>Een boek telt als geïdentificeerd als het een nummer heeft dat precies dit album of nummer aanduidt: een ISBN of, bij een strip zonder ISBN, de UPC van één nummer (de streepjescode met zijn 5-cijferige toevoeging). Daarmee kunnen online catalogi de gegevens van het boek aanvullen en worden andere exemplaren als duplicaat gevonden. Elk boek telt één keer, een ISBN vóór een UPC. Geteld worden de boeken van de catalogus, zoals op de bibliotheekkaart: genegeerde bestanden en originelen die door een geconverteerde kopie vervangen zijn tellen niet mee.</value></data>
+  <data name="DetailColumnHow" xml:space="preserve"><value>Hoe</value></data>
+  <data name="DetailByIsbn" xml:space="preserve"><value>Via ISBN</value></data>
+  <data name="DetailByUpc" xml:space="preserve"><value>Via UPC van het nummer (zonder ISBN)</value></data>
+  <data name="DetailWayIsbnComicInfo" xml:space="preserve"><value>uit de ComicInfo.xml van het bestand of de EPUB-metadata</value></data>
+  <data name="DetailWayIsbnBarcode" xml:space="preserve"><value>gelezen van de streepjescode op de achterkant</value></data>
+  <data name="DetailWayIsbnOcr" xml:space="preserve"><value>met OCR gelezen in het colofon</value></data>
+  <data name="DetailWayIsbnMatched" xml:space="preserve"><value>gekozen in een cataloguszoekopdracht ("Gegevens ophalen")</value></data>
+  <data name="DetailWayIsbnUser" xml:space="preserve"><value>met de hand ingevoerd</value></data>
+  <data name="DetailWayUpcComicInfo" xml:space="preserve"><value>uit de GTIN in de ComicInfo.xml van het bestand</value></data>
+  <data name="DetailWayUpcBarcode" xml:space="preserve"><value>gelezen van de streepjescode</value></data>
+  <data name="DetailWayUpcOcr" xml:space="preserve"><value>met OCR gelezen uit de cijfers onder de streepjescode</value></data>
+  <data name="DetailNotIdentified" xml:space="preserve"><value>Niet geïdentificeerd</value></data>
+  <data name="DetailOtherCodeOnly" xml:space="preserve"><value>alleen een ander streepjescodenummer (een productcode, een ISSN, een UPC zonder toevoeging voor het nummer): vindt duplicaten, maar geen catalogus kent het</value></data>
+  <data name="DetailNoNumber" xml:space="preserve"><value>geen nummer gevonden</value></data>
+  <data name="DetailPending_1" xml:space="preserve"><value>Nog te doorzoeken: {0}</value></data>
+  <data name="DetailPendingBarcode_0" xml:space="preserve"><value>1 achterkant</value></data>
+  <data name="DetailPendingBarcode_1" xml:space="preserve"><value>{0} achterkanten</value></data>
+  <data name="DetailPendingOcr_0" xml:space="preserve"><value>1 colofon</value></data>
+  <data name="DetailPendingOcr_1" xml:space="preserve"><value>{0} colofons</value></data>
+  <data name="DetailOtherIsbns_0" xml:space="preserve"><value>1 boek heeft meer dan één ISBN (zoals een gedrukte en een digitale uitgave); het telt één keer.</value></data>
+  <data name="DetailOtherIsbns_1" xml:space="preserve"><value>{0} boeken hebben meer dan één ISBN (zoals een gedrukte en een digitale uitgave); elk telt één keer.</value></data>
+  <data name="DetailLookups" xml:space="preserve"><value>Gegevens uit online catalogi</value></data>
+  <data name="DetailLookupsHint" xml:space="preserve"><value>Wat het online opzoeken voor de geïdentificeerde boeken vond.</value></data>
+  <data name="DetailLookupsOff" xml:space="preserve"><value>Deze bibliotheek zoekt boeken niet online op (bibliotheekoptie "Boekdetails aanvullen via ISBN of UPC (online)").</value></data>
+  <data name="DetailLookupFound" xml:space="preserve"><value>een catalogus kende het</value></data>
+  <data name="DetailLookupNotFound" xml:space="preserve"><value>geen catalogus kent het</value></data>
+  <data name="DetailLookupFailed" xml:space="preserve"><value>kon niet gevraagd worden, wordt later opnieuw geprobeerd</value></data>
+  <data name="DetailLookupNotYet" xml:space="preserve"><value>nog niet opgezocht</value></data>
   <data name="UpdateTitle" xml:space="preserve"><value>Updates</value></data>
   <data name="UpdateCheckNow" xml:space="preserve"><value>Nu controleren</value></data>
   <data name="UpdateAvailable" xml:space="preserve"><value>Versie {0} is beschikbaar</value></data>

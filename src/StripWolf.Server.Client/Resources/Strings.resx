@@ -892,8 +892,6 @@
   <data name="UpcsFound_1" xml:space="preserve"><value>1 UPC found</value></data>
   <data name="UpcsFound_2" xml:space="preserve"><value>{0} UPCs found</value></data>
   <data name="BarcodesHint" xml:space="preserve"><value>Books without an ISBN are searched for a printed barcode, on the back cover, then the front cover and pages 2 and 3, after the scan and its conversions</value></data>
-  <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
-  <data name="IsbnCountsHint" xml:space="preserve"><value>Where the ISBNs of this library's books come from: the file's ComicInfo.xml (or EPUB metadata), a printed barcode, or an edit</value></data>
   <data name="ScanConversionsHint" xml:space="preserve"><value>Conversions to CBZ queued after this scan (and those still waiting from before)</value></data>
   <data name="ConversionsWaiting_1" xml:space="preserve"><value>{0} waiting</value></data>
   <data name="ConversionRunning" xml:space="preserve"><value>1 converting</value></data>
@@ -1336,10 +1334,6 @@
   <data name="LibraryCard_Metadata_5" xml:space="preserve"><value>imprint ISBN (OCR)</value></data>
   <data name="LibraryCard_Metadata_6" xml:space="preserve"><value>ISBN/UPC lookup</value></data>
   <data name="LibraryCard_Metadata_7" xml:space="preserve"><value>None</value></data>
-  <data name="LibraryCard_Isbns_1" xml:space="preserve"><value>{0} from ComicInfo, {1} from barcode</value></data>
-  <data name="LibraryCard_Isbns_2" xml:space="preserve"><value>, {0} from imprint (OCR)</value></data>
-  <data name="LibraryCard_Isbns_3" xml:space="preserve"><value>, {0} edited</value></data>
-  <data name="LibraryCard_Isbns_4" xml:space="preserve"><value>, {0} without</value></data>
   <data name="LibraryCard_Isbns_5" xml:space="preserve"><value> (1 back cover still to read)</value></data>
   <data name="LibraryCard_Isbns_6" xml:space="preserve"><value> ({0} back covers still to read)</value></data>
   <data name="LibraryCard_Isbns_7" xml:space="preserve"><value> (1 imprint still to read)</value></data>
@@ -1990,7 +1984,6 @@
   <data name="SettingLabel_IsbnLookup_MetronPassword" xml:space="preserve"><value>Metron password</value></data>
   <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>The older sign-in, used only while no API token is entered. Prefer the token.</value></data>
   <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Used with the user name only while no API token is entered. Sent only to metron.cloud (HTTPS).</value></data>
-  <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, {0} of them with a UPC</value></data>
   <data name="BackgroundWork" xml:space="preserve"><value>Background work</value></data>
   <data name="BackgroundWorkIntro" xml:space="preserve"><value>What the server does besides serving readers, in the order it runs. Tasks wait their turn; reading always goes first.</value></data>
   <data name="BackgroundWorkRunningNow" xml:space="preserve"><value>Running now</value></data>
@@ -2254,6 +2247,41 @@
   <data name="CoverSaved" xml:space="preserve"><value>Cover changed</value></data>
   <data name="SampleRunningText_2" xml:space="preserve"><value>{0} lines of running text ({1} characters) on a full-page picture</value></data>
   <data name="SampleLettering_1" xml:space="preserve"><value>lettering: {0} characters in short lines</value></data>
+  <data name="LibraryIdentified" xml:space="preserve"><value>Identified</value></data>
+  <data name="LibraryIdentifiedHow" xml:space="preserve"><value>How?</value></data>
+  <data name="IdentifiedHint" xml:space="preserve"><value>A book is identified when it has an ISBN or, for a comic without one, the UPC of a single issue: a number that names exactly this album or issue. The library's Statistics page shows how each book was identified.</value></data>
+  <data name="LibraryCard_Identified_3" xml:space="preserve"><value>{0} of {1} books ({2})</value></data>
+  <data name="DetailIdentification" xml:space="preserve"><value>Identified books</value></data>
+  <data name="DetailIdentified_2" xml:space="preserve"><value>{0} of {1} books identified</value></data>
+  <data name="DetailIdentificationHint" xml:space="preserve"><value>A book counts as identified when it has a number that names exactly this album or issue: an ISBN or, for a comic without one, the UPC of a single issue (the barcode with its 5-digit add-on). With it, online catalogues can fill in the book's details and other copies show up as duplicates. Each book counts once, an ISBN before a UPC. Counted are the books of the catalogue, as on the library card: ignored files and originals replaced by a converted copy are left out.</value></data>
+  <data name="DetailColumnHow" xml:space="preserve"><value>How</value></data>
+  <data name="DetailByIsbn" xml:space="preserve"><value>By ISBN</value></data>
+  <data name="DetailByUpc" xml:space="preserve"><value>By issue UPC (no ISBN)</value></data>
+  <data name="DetailWayIsbnComicInfo" xml:space="preserve"><value>from the file's ComicInfo.xml or EPUB metadata</value></data>
+  <data name="DetailWayIsbnBarcode" xml:space="preserve"><value>read from the barcode on the back cover</value></data>
+  <data name="DetailWayIsbnOcr" xml:space="preserve"><value>read by OCR on the imprint page</value></data>
+  <data name="DetailWayIsbnMatched" xml:space="preserve"><value>picked in a catalogue search ("Fetch details")</value></data>
+  <data name="DetailWayIsbnUser" xml:space="preserve"><value>entered by hand</value></data>
+  <data name="DetailWayUpcComicInfo" xml:space="preserve"><value>from the GTIN in the file's ComicInfo.xml</value></data>
+  <data name="DetailWayUpcBarcode" xml:space="preserve"><value>read from the barcode</value></data>
+  <data name="DetailWayUpcOcr" xml:space="preserve"><value>read by OCR from the digits under the barcode</value></data>
+  <data name="DetailNotIdentified" xml:space="preserve"><value>Not identified</value></data>
+  <data name="DetailOtherCodeOnly" xml:space="preserve"><value>only another barcode number (a product code, an ISSN, a UPC without the issue add-on): finds duplicates, but no catalogue knows it</value></data>
+  <data name="DetailNoNumber" xml:space="preserve"><value>no number found</value></data>
+  <data name="DetailPending_1" xml:space="preserve"><value>Still to search: {0}</value></data>
+  <data name="DetailPendingBarcode_0" xml:space="preserve"><value>1 back cover</value></data>
+  <data name="DetailPendingBarcode_1" xml:space="preserve"><value>{0} back covers</value></data>
+  <data name="DetailPendingOcr_0" xml:space="preserve"><value>1 imprint</value></data>
+  <data name="DetailPendingOcr_1" xml:space="preserve"><value>{0} imprints</value></data>
+  <data name="DetailOtherIsbns_0" xml:space="preserve"><value>1 book has more than one ISBN (such as a print and a digital edition); it counts once.</value></data>
+  <data name="DetailOtherIsbns_1" xml:space="preserve"><value>{0} books have more than one ISBN (such as a print and a digital edition); each counts once.</value></data>
+  <data name="DetailLookups" xml:space="preserve"><value>Details from online catalogues</value></data>
+  <data name="DetailLookupsHint" xml:space="preserve"><value>What the online lookup found for the identified books.</value></data>
+  <data name="DetailLookupsOff" xml:space="preserve"><value>This library does not look books up online (library option "Fill in book details by ISBN or UPC (online)").</value></data>
+  <data name="DetailLookupFound" xml:space="preserve"><value>a catalogue knew it</value></data>
+  <data name="DetailLookupNotFound" xml:space="preserve"><value>no catalogue knows it</value></data>
+  <data name="DetailLookupFailed" xml:space="preserve"><value>could not be asked, tried again later</value></data>
+  <data name="DetailLookupNotYet" xml:space="preserve"><value>not looked up yet</value></data>
   <data name="UpdateTitle" xml:space="preserve"><value>Updates</value></data>
   <data name="UpdateCheckNow" xml:space="preserve"><value>Check now</value></data>
   <data name="UpdateAvailable" xml:space="preserve"><value>Version {0} is available</value></data>

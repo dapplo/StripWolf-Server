@@ -49,7 +49,11 @@ public sealed record LibraryDetailStats(
     long ConvertedSize,
     int IgnoredCount,
     int TrashCount,
-    double Seconds);
+    double Seconds)
+{
+    /// <summary>How the books are identified (by ISBN or issue UPC, and where it came from)</summary>
+    public LibraryIdentification? Identification { get; init; }
+}
 
 /// <summary>Count, sum, smallest, largest, average and median of some numbers (all 0 when there are none)</summary>
 /// <param name="Median">The middle value (the average of the two middle values for an even count); null where it is not computed</param>
@@ -135,4 +139,71 @@ public static class LibraryDetails
         }
         return bounds.Select((from, i) => new RangeCount(from, i + 1 < bounds.Length ? bounds[i + 1] : null, counts[i])).ToList();
     }
+}
+
+/// <summary>
+/// How the books of a library are identified (part of <see cref="LibraryDetailStats"/>, docs/stripwolf-api.md, "GET
+/// admin/libraries/{id}/details"). A book is identified when it has a number that names exactly its album or issue: an ISBN, or for a
+/// comic without one the UPC of a single issue (a North American barcode with its 5-digit add-on, docs/isbn-lookup.md "UPC lookup").
+/// Counted are the books of the catalogue: not in the trash, not ignored, not hidden by a replacement (the books the library card
+/// counts for an admin).
+/// </summary>
+/// <param name="Books">The books counted</param>
+/// <param name="Identified">Of those, the books with an ISBN or an issue UPC</param>
+/// <param name="Ways">How they were identified, every way in a fixed order (<see cref="IdentificationWays.All"/>), also with 0 books;
+/// each book counts once: an ISBN wins over a UPC</param>
+/// <param name="OtherCodes">Of the books not identified, those with another barcode number only (a European product code, a
+/// periodical's ISSN, a UPC without its issue add-on): it finds duplicates, but no catalogue knows it</param>
+/// <param name="Unidentified">The books not identified (<paramref name="OtherCodes"/> included)</param>
+/// <param name="OtherIsbns">Books with more than one ISBN (print and digital edition, both printed on the imprint page)</param>
+/// <param name="Lookups">Of the identified books, the state of their online catalogue lookup (<see cref="IdentificationLookups"/>), in
+/// that order, also with 0 books</param>
+/// <param name="LookupEnabled">The library looks books up in online catalogues (<c>lookupIsbnMetadata</c>)</param>
+public sealed record LibraryIdentification(int Books, int Identified, IReadOnlyList<IdentificationWay> Ways, int OtherCodes, int Unidentified,
+    int OtherIsbns, IReadOnlyList<NamedCount> Lookups, bool LookupEnabled)
+{
+    /// <summary>Of the books not identified, those whose back cover the barcode search has not read yet (0 when the library does not search barcodes)</summary>
+    public int BarcodePending { get; init; }
+
+    /// <summary>Of the books not identified, those whose imprint pages the OCR has not read yet (0 when the library does not use OCR or the server has none)</summary>
+    public int OcrPending { get; init; }
+}
+
+/// <summary>The books identified one way</summary>
+/// <param name="Kind"><c>ISBN</c> or <c>UPC</c></param>
+/// <param name="Source">Where the number came from: <c>COMICINFO</c> (the file's ComicInfo.xml or EPUB metadata), <c>BARCODE</c> (the
+/// barcode search), <c>OCR</c> (text recognition), <c>MATCHED</c> (picked from a catalogue search, ISBN only), <c>USER</c> (edited, ISBN only)</param>
+/// <param name="Count">Books</param>
+public sealed record IdentificationWay(string Kind, string Source, long Count);
+
+/// <summary>The ways of <see cref="LibraryIdentification.Ways"/>, in their order</summary>
+public static class IdentificationWays
+{
+    public const string Isbn = "ISBN";
+    public const string Upc = "UPC";
+
+    /// <summary>Every (kind, source), in the order they are listed</summary>
+    public static IReadOnlyList<(string Kind, string Source)> All { get; } =
+    [
+        (Isbn, IsbnSources.ComicInfo), (Isbn, IsbnSources.Barcode), (Isbn, IsbnSources.Ocr), (Isbn, IsbnSources.Matched), (Isbn, IsbnSources.User),
+        (Upc, IsbnSources.ComicInfo), (Upc, IsbnSources.Barcode), (Upc, IsbnSources.Ocr),
+    ];
+}
+
+/// <summary>The lookup states of <see cref="LibraryIdentification.Lookups"/>, in their order</summary>
+public static class IdentificationLookups
+{
+    /// <summary>A catalogue knew the number (its details were filled where empty)</summary>
+    public const string Found = "FOUND";
+
+    /// <summary>No catalogue knew it</summary>
+    public const string NotFound = "NOT_FOUND";
+
+    /// <summary>A catalogue could not be asked (tried again later)</summary>
+    public const string Failed = "FAILED";
+
+    /// <summary>Not looked up yet (or not since the number changed)</summary>
+    public const string NotYet = "NOT_YET";
+
+    public static IReadOnlyList<string> All { get; } = [Found, NotFound, Failed, NotYet];
 }

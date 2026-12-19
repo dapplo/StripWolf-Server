@@ -892,8 +892,6 @@
   <data name="UpcsFound_1" xml:space="preserve"><value>1 UPC gefunden</value></data>
   <data name="UpcsFound_2" xml:space="preserve"><value>{0} UPCs gefunden</value></data>
   <data name="BarcodesHint" xml:space="preserve"><value>Bücher ohne ISBN werden nach einem gedruckten Strichcode durchsucht, auf der Rückseite, dann dem Titelbild und den Seiten 2 und 3, nach dem Scan und seinen Umwandlungen</value></data>
-  <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
-  <data name="IsbnCountsHint" xml:space="preserve"><value>Woher die ISBNs der Bücher dieser Bibliothek stammen: aus der ComicInfo.xml der Datei (oder den EPUB-Metadaten), einem gedruckten Strichcode oder einer Bearbeitung</value></data>
   <data name="ScanConversionsHint" xml:space="preserve"><value>Umwandlungen in CBZ, die nach diesem Scan eingereiht wurden (und die, die noch von vorher warten)</value></data>
   <data name="ConversionsWaiting_1" xml:space="preserve"><value>{0} wartend</value></data>
   <data name="ConversionRunning" xml:space="preserve"><value>1 wird umgewandelt</value></data>
@@ -1336,10 +1334,6 @@
   <data name="LibraryCard_Metadata_5" xml:space="preserve"><value>ISBN aus dem Impressum (OCR)</value></data>
   <data name="LibraryCard_Metadata_6" xml:space="preserve"><value>ISBN/UPC-Suche</value></data>
   <data name="LibraryCard_Metadata_7" xml:space="preserve"><value>Keiner</value></data>
-  <data name="LibraryCard_Isbns_1" xml:space="preserve"><value>{0} aus ComicInfo, {1} vom Strichcode</value></data>
-  <data name="LibraryCard_Isbns_2" xml:space="preserve"><value>, {0} aus dem Impressum (OCR)</value></data>
-  <data name="LibraryCard_Isbns_3" xml:space="preserve"><value>, {0} bearbeitet</value></data>
-  <data name="LibraryCard_Isbns_4" xml:space="preserve"><value>, {0} ohne</value></data>
   <data name="LibraryCard_Isbns_5" xml:space="preserve"><value> (1 Rückseite noch zu lesen)</value></data>
   <data name="LibraryCard_Isbns_6" xml:space="preserve"><value> ({0} Rückseiten noch zu lesen)</value></data>
   <data name="LibraryCard_Isbns_7" xml:space="preserve"><value> (1 Impressum noch zu lesen)</value></data>
@@ -1990,7 +1984,6 @@
   <data name="SettingLabel_IsbnLookup_MetronPassword" xml:space="preserve"><value>Metron-Passwort</value></data>
   <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>Die ältere Anmeldung, nur genutzt, solange kein API-Token eingetragen ist. Besser das Token verwenden.</value></data>
   <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Wird mit dem Benutzernamen nur genutzt, solange kein API-Token eingetragen ist. Wird nur an metron.cloud gesendet (HTTPS).</value></data>
-  <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, davon {0} mit UPC</value></data>
   <data name="BackgroundWork" xml:space="preserve"><value>Hintergrundarbeit</value></data>
   <data name="BackgroundWorkIntro" xml:space="preserve"><value>Was der Server neben dem Lesen erledigt, in der Reihenfolge, in der es läuft. Aufgaben warten, bis sie dran sind; Lesen geht immer vor.</value></data>
   <data name="BackgroundWorkRunningNow" xml:space="preserve"><value>Läuft gerade</value></data>
@@ -2254,6 +2247,41 @@
   <data name="CoverSaved" xml:space="preserve"><value>Titelbild geändert</value></data>
   <data name="SampleRunningText_2" xml:space="preserve"><value>{0} Zeilen Fließtext ({1} Zeichen) auf einem seitenfüllenden Bild</value></data>
   <data name="SampleLettering_1" xml:space="preserve"><value>Lettering: {0} Zeichen in kurzen Zeilen</value></data>
+  <data name="LibraryIdentified" xml:space="preserve"><value>Identifiziert</value></data>
+  <data name="LibraryIdentifiedHow" xml:space="preserve"><value>Wie?</value></data>
+  <data name="IdentifiedHint" xml:space="preserve"><value>Ein Buch ist identifiziert, wenn es eine ISBN hat oder, bei einem Comic ohne ISBN, den UPC eines einzelnen Hefts: eine Nummer, die genau dieses Album oder Heft bezeichnet. Die Statistik der Bibliothek zeigt, wie jedes Buch identifiziert wurde.</value></data>
+  <data name="LibraryCard_Identified_3" xml:space="preserve"><value>{0} von {1} Büchern ({2})</value></data>
+  <data name="DetailIdentification" xml:space="preserve"><value>Identifizierte Bücher</value></data>
+  <data name="DetailIdentified_2" xml:space="preserve"><value>{0} von {1} Büchern identifiziert</value></data>
+  <data name="DetailIdentificationHint" xml:space="preserve"><value>Ein Buch gilt als identifiziert, wenn es eine Nummer hat, die genau dieses Album oder Heft bezeichnet: eine ISBN oder, bei einem Comic ohne ISBN, den UPC eines einzelnen Hefts (den Strichcode mit seinem 5-stelligen Zusatz). Damit können Online-Kataloge die Details des Buchs ergänzen, und andere Exemplare werden als Duplikate erkannt. Jedes Buch zählt einmal, eine ISBN vor einem UPC. Gezählt werden die Bücher des Katalogs wie auf der Bibliothekskarte: ignorierte Dateien und durch eine konvertierte Kopie ersetzte Originale zählen nicht.</value></data>
+  <data name="DetailColumnHow" xml:space="preserve"><value>Wie</value></data>
+  <data name="DetailByIsbn" xml:space="preserve"><value>Per ISBN</value></data>
+  <data name="DetailByUpc" xml:space="preserve"><value>Per Heft-UPC (ohne ISBN)</value></data>
+  <data name="DetailWayIsbnComicInfo" xml:space="preserve"><value>aus der ComicInfo.xml der Datei oder den EPUB-Metadaten</value></data>
+  <data name="DetailWayIsbnBarcode" xml:space="preserve"><value>vom Strichcode auf der Rückseite gelesen</value></data>
+  <data name="DetailWayIsbnOcr" xml:space="preserve"><value>per OCR im Impressum gelesen</value></data>
+  <data name="DetailWayIsbnMatched" xml:space="preserve"><value>in einer Katalogsuche gewählt („Details abrufen“)</value></data>
+  <data name="DetailWayIsbnUser" xml:space="preserve"><value>von Hand eingegeben</value></data>
+  <data name="DetailWayUpcComicInfo" xml:space="preserve"><value>aus der GTIN in der ComicInfo.xml der Datei</value></data>
+  <data name="DetailWayUpcBarcode" xml:space="preserve"><value>vom Strichcode gelesen</value></data>
+  <data name="DetailWayUpcOcr" xml:space="preserve"><value>per OCR aus den Ziffern unter dem Strichcode gelesen</value></data>
+  <data name="DetailNotIdentified" xml:space="preserve"><value>Nicht identifiziert</value></data>
+  <data name="DetailOtherCodeOnly" xml:space="preserve"><value>nur eine andere Strichcode-Nummer (ein Produktcode, eine ISSN, ein UPC ohne Heft-Zusatz): findet Duplikate, aber kein Katalog kennt sie</value></data>
+  <data name="DetailNoNumber" xml:space="preserve"><value>keine Nummer gefunden</value></data>
+  <data name="DetailPending_1" xml:space="preserve"><value>Noch zu durchsuchen: {0}</value></data>
+  <data name="DetailPendingBarcode_0" xml:space="preserve"><value>1 Rückseite</value></data>
+  <data name="DetailPendingBarcode_1" xml:space="preserve"><value>{0} Rückseiten</value></data>
+  <data name="DetailPendingOcr_0" xml:space="preserve"><value>1 Impressum</value></data>
+  <data name="DetailPendingOcr_1" xml:space="preserve"><value>{0} Impressen</value></data>
+  <data name="DetailOtherIsbns_0" xml:space="preserve"><value>1 Buch hat mehr als eine ISBN (etwa eine Druck- und eine Digitalausgabe); es zählt einmal.</value></data>
+  <data name="DetailOtherIsbns_1" xml:space="preserve"><value>{0} Bücher haben mehr als eine ISBN (etwa eine Druck- und eine Digitalausgabe); jedes zählt einmal.</value></data>
+  <data name="DetailLookups" xml:space="preserve"><value>Details aus Online-Katalogen</value></data>
+  <data name="DetailLookupsHint" xml:space="preserve"><value>Was die Online-Suche für die identifizierten Bücher gefunden hat.</value></data>
+  <data name="DetailLookupsOff" xml:space="preserve"><value>Diese Bibliothek sucht Bücher nicht online (Bibliotheksoption „Buchdetails per ISBN oder UPC ergänzen (online)“).</value></data>
+  <data name="DetailLookupFound" xml:space="preserve"><value>ein Katalog kannte es</value></data>
+  <data name="DetailLookupNotFound" xml:space="preserve"><value>kein Katalog kennt es</value></data>
+  <data name="DetailLookupFailed" xml:space="preserve"><value>konnte nicht gefragt werden, wird später erneut versucht</value></data>
+  <data name="DetailLookupNotYet" xml:space="preserve"><value>noch nicht gesucht</value></data>
   <data name="UpdateTitle" xml:space="preserve"><value>Updates</value></data>
   <data name="UpdateCheckNow" xml:space="preserve"><value>Jetzt prüfen</value></data>
   <data name="UpdateAvailable" xml:space="preserve"><value>Version {0} ist verfügbar</value></data>

@@ -181,7 +181,8 @@ average and largest file, pages on average with the fewest and most), noting fil
 extension says (a `.cbr` that is a ZIP archive); bars of the **file sizes** and **pages per book** with smallest, median, average
 and largest; the **page images** per image type (pages, smallest, average and largest page in bytes, average and largest pixel
 size, landscape pages); what the files are (detected formats, analysis state, books per series, ComicInfo.xml, solid archives,
-converted CBZs, ignored files, books in the trash); and the **books that stand out** (largest files, most and fewest pages, each
+converted CBZs, ignored files, books in the trash); the **identified books** (an ISBN or an issue UPC: how many, the share, how
+each was identified, the books not identified, what is still to be searched, and what the online catalogues found); and the **books that stand out** (largest files, most and fewest pages, each
 linking to its book). It counts from the database only, but over every book and page of the library, so it has its own page and
 is counted when the page opens or "Count again" is pressed (`GET /api/stripwolf/v1/admin/libraries/{id}/details`).
 
@@ -215,7 +216,7 @@ uploads and converted books are stored there), **Scan schedule** in words ("Ever
 **Last scan** (the scan panel below, or the date and time of the last complete scan), **Formats** (which files are scanned and
 whether text books are listed), **Conversion to CBZ** (what is converted and where the CBZs go: books of a library, or the
 server's cache only), the library's **CBZ conversions** and **ignored files** (when there are any), **Metadata import**,
-**Excluded folders**, **ISBN** (how many books have one from ComicInfo, from a [barcode](#isbns-from-back-cover-barcodes) or none),
+**Excluded folders**, **Identified** (how many books have an ISBN or an issue UPC: "1,412 of 1,830 books (77 %)", with a "How?" link to the statistics),
 **Your reading** ("7 read · 2 in progress · 15 unread") and **Needs attention** (books not analyzed yet,
 books that cannot be shown, linking to the ignored files list, books in the trash, and [groups of duplicates](#duplicates)). On a phone the labels stand above their
 values and the tiles form two columns. The totals come from `GET /api/stripwolf/v1/admin/libraries/stats` (admins only;
@@ -322,8 +323,11 @@ by default as in Komga) the server looks for that barcode and uses it as the boo
   and searches again only when the file changes (or a later server version reads barcodes better and nothing was found before).
   An interrupted run (restart, cancel) continues where it stopped.
 
-While it runs, the library card says "Reading barcodes: 120 of 400" with the ISBNs found. The card's **ISBN** row counts the
-library's books by where their ISBN comes from: "312 from ComicInfo, 75 from barcode, 13 without (4 back covers still to read)" (an ISBN from an EPUB's metadata counts as ComicInfo, one typed in by hand as "edited"; one read from the imprint page by text recognition as "from imprint (OCR)", see below).
+While it runs, the library card says "Reading barcodes: 120 of 400" with the ISBNs found. The card's **Identified** row counts the
+library's books with an ISBN or (a comic without one) an issue UPC: "387 of 400 books (97 %) (4 back covers still to read)". The
+library's Statistics page shows how: per ISBN source (ComicInfo.xml or EPUB metadata, barcode, imprint OCR, picked in a catalogue
+search, entered by hand) and UPC source, the books not identified (with another barcode number only, or no number at all), and
+what the online catalogues found for the identified ones.
 The book page shows the ISBN with its source ("from the barcode on the back cover") and links it to a search, and the search box finds a
 book by its ISBN, with or without hyphens, as ISBN-13 or ISBN-10. A **Barcode** line on the book page shows the code the search read
 (with its add-on), what kind of code it is (ISBN, ISSN of a magazine, North American UPC, a product code and the country it was

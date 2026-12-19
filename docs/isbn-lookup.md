@@ -108,7 +108,7 @@ above know only ISBNs, so such a code is looked up in [Metron](https://metron.cl
 - **Recorded** like an ISBN: the answer per code in `isbn_lookup`, the book's lookup in `book_isbn_lookup` with the code
   (`0759606095582+00111`) in its `isbn` column, so the book page's "From catalogues" names Metron per field, and a book with the same
   code (a duplicate) never asks twice. The book page offers "Fill in by UPC" once a comic was looked up by its UPC.
-- **Progress**: the library card counts the comics with a UPC ("40 without, 38 of them with a UPC", `booksUpcCount`) and, with an
+- **Progress**: the library card counts the comics with a UPC among the identified books (`booksUpcCount`; the Statistics page lists them per source) and, with an
   account, includes them in "still to look up online".
 - A configured ISBN list may name `METRON` too (`?isbn=<isbn>`, for trade paperbacks); it is in no built-in list.
 

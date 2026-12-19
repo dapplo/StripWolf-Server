@@ -176,9 +176,12 @@
                     {
                         <div class="fact"><dt>@Text.ExcludedFolders</dt><dd class="mono">@string.Join(", ", library.ScanDirectoryExclusions)</dd></div>
                     }
-                    @if (stats is not null && LibraryCardView.Isbns(stats) is { } isbns)
+                    @if (stats is not null && LibraryCardView.Identified(stats) is { } identified)
                     {
-                        <div class="fact" title="@Text.IsbnCountsHint"><dt>@Text.LibraryIsbn</dt><dd data-testid="library-isbn">@isbns</dd></div>
+                        <div class="fact" title="@Text.IdentifiedHint">
+                            <dt>@Text.LibraryIdentified</dt>
+                            <dd><span data-testid="library-identified">@identified</span> <a href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/statistics")" data-testid="library-identified-how">@Text.LibraryIdentifiedHow</a></dd>
+                        </div>
                     }
                     @if (stats is not null && LibraryCardView.Reading(stats) is { } reading)
                     {

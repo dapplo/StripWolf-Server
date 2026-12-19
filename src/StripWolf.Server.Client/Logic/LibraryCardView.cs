@@ -124,20 +124,18 @@ public static class LibraryCardView
     }
 
     /// <summary>
-    /// Where the ISBNs of the library's books come from ("12 from ComicInfo, 3 from barcode, 40 without"), plus the back covers still
-    /// to read; null for a library without books
+    /// How many books are identified, by an ISBN or (a comic without one) an issue UPC: "1,234 of 2,000 books (62 %)", plus the
+    /// back covers and imprints still to read and the lookups still to do; null for a library without books
     /// </summary>
-    public static string? Isbns(LibraryStatsDto stats)
+    public static string? Identified(LibraryStatsDto stats)
     {
         if (stats.BooksCount == 0)
         {
             return null;
         }
-        var text = F("LibraryCard_Isbns_1", N(stats.BooksIsbnComicInfoCount), N(stats.BooksIsbnBarcodeCount))
-            + (stats.BooksIsbnOcrCount > 0 ? F("LibraryCard_Isbns_2", N(stats.BooksIsbnOcrCount)) : "")
-            + (stats.BooksIsbnUserCount > 0 ? F("LibraryCard_Isbns_3", N(stats.BooksIsbnUserCount)) : "")
-            + F("LibraryCard_Isbns_4", N(stats.BooksWithoutIsbnCount))
-            + (stats.BooksUpcCount > 0 ? F("LibraryCard_Isbns_Upc", N(stats.BooksUpcCount)) : "");
+        // BooksUpcCount counts the books without an ISBN that have an issue UPC
+        var identified = stats.BooksCount - stats.BooksWithoutIsbnCount + stats.BooksUpcCount;
+        var text = F("LibraryCard_Identified_3", N(identified), N(stats.BooksCount), LibraryDetailsView.Share(identified, stats.BooksCount));
         if (stats.BooksBarcodePendingCount > 0)
         {
             text += stats.BooksBarcodePendingCount == 1 ? L("LibraryCard_Isbns_5") : F("LibraryCard_Isbns_6", N(stats.BooksBarcodePendingCount));
