@@ -69,9 +69,16 @@ public class ArchitectureTests
     [Theory]
     [InlineData(Contracts)]
     [InlineData(AdminContracts)]
-    [InlineData("StripWolf.Server.Client")]
-    public void The_wire_contracts_and_the_browser_client_do_not_use_the_formats(string assembly) =>
+    public void The_wire_contracts_do_not_use_the_formats(string assembly) =>
         Assert.DoesNotContain(Formats, Load(assembly).GetReferencedAssemblies().Select(a => a.Name));
+
+    // the browser client shares display rules with the StripWolf app through the formats (BookCovers), never the archive or
+    // barcode readers
+    [Theory]
+    [InlineData(Archives)]
+    [InlineData(Barcodes)]
+    public void The_browser_client_uses_no_reader_package(string package) =>
+        Assert.DoesNotContain(package, Load("StripWolf.Server.Client").GetReferencedAssemblies().Select(a => a.Name));
 
     [Fact]
     public void Application_depends_only_on_the_domain_and_the_bcl() =>
