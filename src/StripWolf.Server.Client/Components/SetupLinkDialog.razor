@@ -1,0 +1,48 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Admin
+@* A new setup link (docs/api-auth.md, "Setup links"): shown once, to copy, send by email or scan *@
+
+<Modal Title="@Text.SetupLinkFor(Email)" OnClose="OnClose">
+    <ChildContent>
+        <div data-testid="setup-link-dialog">
+            <p>@Text.SetupLinkIntro(Email, Text.DateAndTime(Link.ExpiresDate))</p>
+            <div class="key-box">
+                <code data-testid="setup-link">@Link.Link</code>
+                <button type="button" class="btn small" @onclick="CopyAsync"><Icon Name="copy" /> @Text.Copy</button>
+            </div>
+            <p class="setup-link-actions">
+                <a class="btn small" href="@MailTo" data-testid="setup-link-mail"><Icon Name="mail" /> @Text.SendByEmail</a>
+            </p>
+            <div class="pairing-code setup-link-qr">
+                <QrSvg Value="@Link.Link" Label="@Text.SetupLinkQrLabel" TestId="setup-link-qr" />
+                <p class="small muted">@Text.SetupLinkQrHint</p>
+            </div>
+            <p class="small muted">@Text.SetupLinkPrivate</p>
+        </div>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn primary" @onclick="OnClose">@Text.Close</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string Email { get; set; } = "";
+    [Parameter, EditorRequired] public SetupLinkDto Link { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>An email in the admin's own mail program, to the user, with the link (nothing is sent by the server)</summary>
+    private string MailTo =>
+        $"mailto:{Uri.EscapeDataString(Email)}?subject={Uri.EscapeDataString(Text.SetupMailSubject)}&body={Uri.EscapeDataString(Text.SetupMailBody(Link.Link, Text.DateAndTime(Link.ExpiresDate)))}";
+
+    private async Task CopyAsync()
+    {
+        if (await Interop.CopyAsync(Link.Link))
+        {
+            Toaster.Info(Text.Copied);
+        }
+        else
+        {
+            Toaster.Error(Text.CopyFailed);
+        }
+    }
+}

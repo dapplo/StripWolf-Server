@@ -210,6 +210,7 @@ public sealed class Session
         var relative = _nav.ToBaseRelativePath(_nav.Uri);
         if (relative.StartsWith("login", StringComparison.Ordinal) || relative.StartsWith("claim", StringComparison.Ordinal)
             || relative.StartsWith("lost-password", StringComparison.Ordinal)
+            || relative.StartsWith("welcome", StringComparison.Ordinal)
             || relative.StartsWith(StripWolf.Server.Contracts.StripWolf.PairingAddress.SignInPath, StringComparison.Ordinal))
         {
             return;

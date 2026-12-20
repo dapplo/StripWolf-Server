@@ -197,6 +197,9 @@ public sealed class StripWolfOptions
     /// <summary>How long a pairing code works (1 to 60 minutes)</summary>
     public int PairingMinutes { get; set; } = 5;
 
+    /// <summary>How long a setup link works, with which a new user chooses their own password (1 to 30 days)</summary>
+    public int SetupLinkDays { get; set; } = 7;
+
     /// <summary>The server's name shown to apps after pairing</summary>
     public string ServerName { get; set; } = "StripWolf Server";
 

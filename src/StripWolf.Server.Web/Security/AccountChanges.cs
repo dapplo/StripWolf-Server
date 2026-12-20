@@ -27,32 +27,40 @@ public static class AccountChanges
     public static TBuilder RequireCurrentPassword<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.AddEndpointFilter(static (context, next) =>
         {
-            var http = context.HttpContext;
-            if (http.CurrentUserOrNull() is not { Kind: AuthKind.Cookie } user)
-            {
-                return next(context);
-            }
-            var throttle = http.RequestServices.GetRequiredService<LoginThrottle>();
-            var address = LoginThrottle.AddressKey(http.Connection.RemoteIpAddress);
-            var email = user.User.Email;
-            if (throttle.RetryAfter(address, email) is { } wait)
-            {
-                throw new ServiceException(ServiceError.TooManyRequests, "Too many attempts, try again later")
-                {
-                    Headers = new Dictionary<string, string>(StringComparer.Ordinal)
-                    {
-                        ["Retry-After"] = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    },
-                };
-            }
-            if (!TryReadCurrentPassword(http, out var given)
-                || !http.RequestServices.GetRequiredService<PasswordHasher>().Verify(given, user.Record.PasswordHash))
-            {
-                throttle.Failure(address, email);
-                throw new ServiceException(ServiceError.Forbidden, CurrentPasswordWrong);
-            }
+            CheckCurrentPassword(context.HttpContext);
             return next(context);
         });
+
+    /// <summary>
+    /// The check of <see cref="RequireCurrentPassword"/>, for an endpoint that needs it only sometimes (a setup link for a user who
+    /// already has a password): throws 403 or 429 when a browser session sent no or a wrong current password
+    /// </summary>
+    public static void CheckCurrentPassword(HttpContext http)
+    {
+        if (http.CurrentUserOrNull() is not { Kind: AuthKind.Cookie } user)
+        {
+            return;
+        }
+        var throttle = http.RequestServices.GetRequiredService<LoginThrottle>();
+        var address = LoginThrottle.AddressKey(http.Connection.RemoteIpAddress);
+        var email = user.User.Email;
+        if (throttle.RetryAfter(address, email) is { } wait)
+        {
+            throw new ServiceException(ServiceError.TooManyRequests, "Too many attempts, try again later")
+            {
+                Headers = new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["Retry-After"] = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                },
+            };
+        }
+        if (!TryReadCurrentPassword(http, out var given)
+            || !http.RequestServices.GetRequiredService<PasswordHasher>().Verify(given, user.Record.PasswordHash))
+        {
+            throttle.Failure(address, email);
+            throw new ServiceException(ServiceError.Forbidden, CurrentPasswordWrong);
+        }
+    }
 
     private static bool TryReadCurrentPassword(HttpContext context, out string password)
     {

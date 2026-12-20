@@ -266,6 +266,7 @@ public static class ServerSettingDefinitions
         Integer("SessionHours", Accounts, ServerSettingApply.Live, 1, 24 * 30, o => o.SessionHours, (o, v) => o.SessionHours = v),
         Integer("RememberMeDays", Accounts, ServerSettingApply.Live, 1, 365, o => o.RememberMeDays, (o, v) => o.RememberMeDays = v),
         Integer("MinPasswordLength", Accounts, ServerSettingApply.Live, 8, 128, o => o.MinPasswordLength, (o, v) => o.MinPasswordLength = v),
+        Integer("SetupLinkDays", Accounts, ServerSettingApply.Live, 1, 30, o => o.SetupLinkDays, (o, v) => o.SetupLinkDays = v),
         Flag("AccessLog:Enabled", Accounts, o => o.AccessLog.Enabled, (o, v) => o.AccessLog.Enabled = v),
         Integer("AccessLog:RetentionDays", Accounts, ServerSettingApply.Live, 1, 365, o => o.AccessLog.RetentionDays, (o, v) => o.AccessLog.RetentionDays = v),
 

@@ -81,6 +81,7 @@ public static class Composition
         services.AddSingleton<IPageHashRepository, PageHashRepository>();
         services.AddSingleton<IPanelRepository, PanelRepository>();
         services.AddSingleton<IPairingRepository, PairingRepository>();
+        services.AddSingleton<IAccountSetupRepository, AccountSetupRepository>();
         services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
         services.AddSingleton<IRemoteSyncRepository, RemoteSyncRepository>();
         services.AddSingleton<IRemoteImportRepository, RemoteImportRepository>();
@@ -134,6 +135,7 @@ public static class Composition
         services.AddSingleton<BasicAuthCache>();
         services.AddSingleton<LoginThrottle>();
         services.AddSingleton<AdminPasswordReset>();
+        services.AddSingleton<AccountSetup>();
         // requests without a signed-in user, one row per address and day (docs/access-log.md), written once a minute
         services.AddSingleton<AccessLog>();
         // first: the saved pause is known before any background work starts

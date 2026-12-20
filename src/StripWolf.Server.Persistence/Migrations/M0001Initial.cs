@@ -1508,6 +1508,25 @@ internal static class M0001Initial
     /// Covers a person chose (docs/architecture.md, "Covers"); added in place before the first release and run on every open like
     /// <see cref="ConversionHistorySql"/>, so it must stay idempotent
     /// </summary>
+    /// <summary>
+    /// Setup links (added in place before the first release; <see cref="MigrationRunner"/> runs it on every open, so it must stay
+    /// idempotent)
+    /// </summary>
+    internal const string AccountSetupSql = """
+        -- a one-time link with which a user chooses their own password (docs/api-auth.md, "Setup links"): an admin makes it for a new
+        -- user without a password, or for a user who forgot theirs. Only an HMAC of the code is stored. At most one per user; bound to
+        -- the user's security stamp, so a password change or "sign out everywhere" ends it, and it is deleted once used.
+        CREATE TABLE IF NOT EXISTS account_setup (
+            user_id TEXT PRIMARY KEY NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            code_hash TEXT NOT NULL UNIQUE,
+            security_stamp TEXT NOT NULL,
+            expires_date TEXT NOT NULL,
+            created_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
+            created_date TEXT NOT NULL
+        ) WITHOUT ROWID;
+
+        """;
+
     internal const string CoverChoiceSql = """
         -- the part of a book's cover page its generated cover is made from, chosen by a person: fractions of the page (EXIF
         -- orientation applied); all four NULL = the whole page. No row: the automatic choice (a wrap-around scan's front cover)

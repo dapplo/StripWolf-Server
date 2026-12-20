@@ -103,7 +103,7 @@ public static class PairingEndpoints
     }
 
     /// <summary>The checks before a code is read: the address is not throttled, the body is JSON. Gives the throttle key of the address.</summary>
-    private static string CheckRedeemRequest(HttpContext context, LoginThrottle throttle)
+    internal static string CheckRedeemRequest(HttpContext context, LoginThrottle throttle)
     {
         var address = LoginThrottle.AddressKey(context.Connection.RemoteIpAddress);
         if (throttle.RetryAfter(address, null) is { } wait)
@@ -180,7 +180,7 @@ public static class PairingEndpoints
     };
 
     /// <summary>A secret in the response: never cached, never compressed together with attacker-influenced text (BREACH)</summary>
-    private static void NoStore(HttpContext context)
+    internal static void NoStore(HttpContext context)
     {
         if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpsCompressionFeature>() is { } compression)
         {

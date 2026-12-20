@@ -183,6 +183,15 @@ public static class PairingAddress
     /// </summary>
     public static string SignInLink(string baseUrl, string code) => $"{baseUrl}/{SignInPath}#{Uri.EscapeDataString(code)}";
 
+    /// <summary>The browser client's page where a user chooses a password with a setup link (docs/api-auth.md, "Setup links")</summary>
+    public const string SetupPath = "welcome";
+
+    /// <summary>
+    /// A setup link: <c>&lt;base url&gt;/welcome#&lt;code&gt;</c>. The code is in the fragment, so it is never sent to the server,
+    /// kept in its logs or passed on as a referrer.
+    /// </summary>
+    public static string SetupLink(string baseUrl, string code) => $"{baseUrl}/{SetupPath}#{Uri.EscapeDataString(code)}";
+
     /// <summary>A short code as shown: XXXX-XXXX</summary>
     public static string Display(string shortCode) => shortCode.Length == ShortCodeLength ? shortCode[..4] + "-" + shortCode[4..] : shortCode;
 

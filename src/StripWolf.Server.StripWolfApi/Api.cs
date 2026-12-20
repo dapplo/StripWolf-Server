@@ -52,6 +52,7 @@ public static class Api
         ConversionAdminEndpoints.Map(app);
         TaskProgressEndpoints.Map(app);
         PairingEndpoints.Map(app);
+        AccountSetupEndpoints.Map(app);
         ServerEndpoints.Map(app);
         AccessLogEndpoints.Map(app);
         BackupEndpoints.Map(app);

@@ -141,6 +141,7 @@ public sealed class UserRepository(Database database) : IUserRepository
             command.P("$p", passwordHash).P("$stamp", NewStamp()).P("$now", session.Now()).P("$id", userId);
             var changed = command.ExecuteNonQuery() > 0;
             PairingRepository.DeletePending(session, userId);
+            AccountSetupRepository.Delete(session, userId);
             return changed;
         }, cancellationToken);
     }
@@ -154,6 +155,7 @@ public sealed class UserRepository(Database database) : IUserRepository
             command.P("$stamp", NewStamp()).P("$id", userId);
             var changed = command.ExecuteNonQuery() > 0;
             PairingRepository.DeletePending(session, userId);
+            AccountSetupRepository.Delete(session, userId);
             return changed;
         }, cancellationToken);
     }
