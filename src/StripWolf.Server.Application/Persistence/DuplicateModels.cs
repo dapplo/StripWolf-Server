@@ -1,7 +1,7 @@
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>
-/// One copy to clean up (<see cref="DuplicateRepository.CleanupAsync"/>): a book of a decided group that is not the kept copy
+/// One copy to clean up (<see cref="IDuplicateRepository.CleanupAsync"/>): a book of a decided group that is not the kept copy
 /// </summary>
 /// <param name="Reason">The group's reason (<see cref="DuplicateReasons"/>)</param>
 /// <param name="Key">The group's file hash or ISBN</param>

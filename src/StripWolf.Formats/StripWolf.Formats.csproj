@@ -19,8 +19,6 @@
     <PackageTags>stripwolf;comics;comicinfo;acbf;cbz;epub;filename</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <!-- The XML docs go into the package for IntelliSense; not every member and parameter has its own comment (CS1591, CS1573) -->
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

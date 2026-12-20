@@ -340,7 +340,7 @@ public sealed record SyncPlacement(string SeriesId, string Title, string? LocalS
 /// <param name="LocalLibraryId">For <see cref="SyncReviewActions.Library"/></param>
 public sealed record SyncReviewDecision(string SeriesId, string Action, string? LocalSeriesId, string? LocalLibraryId);
 
-/// <summary>A local series by its comparable names (<see cref="RemoteSyncMatching"/>)</summary>
+/// <summary>A local series by its comparable names (<c>RemoteSyncMatching</c>)</summary>
 public sealed record LocalSeriesEntry(string Id, string LibraryId, string Name, string Title, string Url);
 
 /// <summary>A book this server shares with other servers (the sync source API)</summary>

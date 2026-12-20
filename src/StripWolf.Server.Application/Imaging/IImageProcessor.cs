@@ -10,7 +10,7 @@ public interface IImageProcessor
     /// <summary>
     /// Creates a cover thumbnail exactly like the StripWolf client: EXIF auto-orient, scaled with Lanczos3 to fit into
     /// <paramref name="maxWidth"/> × <paramref name="maxHeight"/> (keeping the aspect ratio, never upscaling), flattened on
-    /// white and written as JPEG (quality <see cref="ImageServiceOptions.ThumbnailJpegQuality"/>). With <paramref name="crop"/> only that
+    /// white and written as JPEG (quality <c>ImageServiceOptions.ThumbnailJpegQuality</c>). With <paramref name="crop"/> only that
     /// part of the (oriented) image is used: it is decoded large enough that the part still fills the box. With
     /// <paramref name="alignCropToFold"/> the crop (an automatic wrap-around front cover) is first moved to the fold between spine and
     /// front cover found in the pixels (<see cref="StripWolf.Formats.Images.CoverCrop.AlignToFold"/>); the result tells the part used.

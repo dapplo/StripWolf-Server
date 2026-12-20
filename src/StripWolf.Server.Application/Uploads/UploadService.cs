@@ -691,7 +691,7 @@ public sealed class UploadService(
     }
 
     /// <summary>
-    /// Moves the file into <paramref name="folder"/> of the write folder; with <paramref name="numbered"/> a taken name gets a free one.
+    /// Moves the file into <paramref name="folderPath"/> of the write folder; with <paramref name="numbered"/> a taken name gets a free one.
     /// The stored file is then dropped from the operating system's cache: the upload, the hash and the check read all of it (and a
     /// move to another volume copies it), which Docker and Synology would count as the container's memory.
     /// </summary>

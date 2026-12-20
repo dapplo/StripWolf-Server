@@ -5,7 +5,7 @@ public sealed record UserRecord(User User, string PasswordHash)
 {
     public bool IsAdmin => User.Roles.Contains(UserRoles.Admin);
 
-    /// <summary>Random value that changes on every password change and on <see cref="UserRepository.RotateSecurityStampAsync"/>; session tokens are bound to it</summary>
+    /// <summary>Random value that changes on every password change and on <see cref="IUserRepository.RotateSecurityStampAsync"/>; session tokens are bound to it</summary>
     public string SecurityStamp { get; init; } = "";
 }
 

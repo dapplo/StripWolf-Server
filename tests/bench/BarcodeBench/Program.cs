@@ -9,7 +9,6 @@ using System.Diagnostics;
 using System.Text.Json;
 using StripWolf.Barcodes;
 using StripWolf.Server.Imaging;
-using StripWolf.Server.Files.Images;
 using StripWolf.Server.Tests.Shared;
 
 var folder = args.Length > 0 && args[0].StartsWith("dir=", StringComparison.Ordinal) ? args[0][4..] : null;

@@ -23,7 +23,7 @@ public sealed record WalkedSeries(string Path, string Name, IReadOnlyList<Walked
 public sealed record ScanError(string Path, string Message);
 
 
-/// <summary>The result of <see cref="LibraryWalker.Scan(string, CancellationToken)"/>.</summary>
+/// <summary>The result of <c>LibraryWalker.Scan(string, CancellationToken)</c>.</summary>
 public sealed class LibraryScan
 {
     /// <summary>The canonical library root.</summary>
@@ -46,7 +46,7 @@ public sealed class LibraryScan
 }
 
 
-/// <summary>Settings of <see cref="LibraryWalker"/>.</summary>
+/// <summary>Settings of <c>LibraryWalker</c>.</summary>
 public sealed class LibraryWalkerOptions
 {
     /// <summary>The defaults.</summary>

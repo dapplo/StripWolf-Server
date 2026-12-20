@@ -18,8 +18,6 @@
     <PackageTags>stripwolf;komga;comics;api;contracts</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <!-- The XML docs go into the package for IntelliSense; not every record property and parameter has its own comment (CS1591, CS1573) -->
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

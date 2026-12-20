@@ -125,7 +125,7 @@ public partial class LocalizationTests
         Assert.All(LanguageChoice.Available, l => Assert.False(string.IsNullOrWhiteSpace(l.Name)));
     }
 
-    /// <summary>Shows the UI in <paramref name="language"/> on this thread until disposed</summary>
+    /// <summary>Shows the UI in a language on this thread until disposed</summary>
     private sealed class UiCulture : IDisposable
     {
         private readonly CultureInfo _culture = CultureInfo.CurrentCulture;

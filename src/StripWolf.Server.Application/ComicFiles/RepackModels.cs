@@ -6,7 +6,7 @@ namespace StripWolf.Server.Application.ComicFiles;
 public sealed record RepackPage(string EntryName, string TargetName);
 
 
-/// <summary>Bounds and options of <see cref="CbzRepacker.Repack"/>.</summary>
+/// <summary>Bounds and options of <c>CbzRepacker.Repack</c>.</summary>
 public sealed class RepackOptions
 {
     /// <summary>Entry count, entry size and entry name bounds of the source archive.</summary>
@@ -32,7 +32,7 @@ public sealed class RepackOptions
 }
 
 
-/// <summary>What <see cref="CbzRepacker.Repack"/> wrote.</summary>
+/// <summary>What <c>CbzRepacker.Repack</c> wrote.</summary>
 /// <param name="Pages">Pages written, in order.</param>
 /// <param name="MetadataFiles">The CBZ names of the metadata files kept, ComicInfo.xml first.</param>
 /// <param name="TotalBytes">Bytes copied from the source (pages and metadata files).</param>

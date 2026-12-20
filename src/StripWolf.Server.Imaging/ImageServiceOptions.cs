@@ -10,7 +10,7 @@ public sealed class ImageServiceOptions
 
     /// <summary>
     /// How many decode/encode operations background work (covers of a scan, conversions) may run at the same time; interactive
-    /// requests may use one slot more and are served before waiting background work (<see cref="Threading.PriorityGate"/>).
+    /// requests may use one slot more and are served before waiting background work (<see cref="StripWolf.Server.Application.Threading.PriorityGate"/>).
     /// </summary>
     public int MaxConcurrency { get; init; } = 2;
 

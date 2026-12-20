@@ -12,7 +12,7 @@ public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch, boo
 public readonly record struct ScanMeasure(long Bytes, TimeSpan Read, TimeSpan Analysis, TimeSpan Cover);
 
 /// <summary>
-/// The per-book steps of a scan: analyze the file (Core's <see cref="BookAnalyzer"/>), store media and pages, apply ComicInfo
+/// The per-book steps of a scan: analyze the file (Core's <c>BookAnalyzer</c>), store media and pages, apply ComicInfo
 /// to the book (unless locked, honouring the library's import flags), add it to read lists, generate the cover thumbnail.
 /// Runs on the single background worker, one book at a time.
 /// </summary>
@@ -31,7 +31,7 @@ public sealed class BookProcessor(
     ILogger<BookProcessor> logger)
 {
     /// <summary>
-    /// The largest file that <see cref="ProcessAsync"/> reads through without hashing it: above it the analysis reads only the parts
+    /// The largest file that <see cref="ProcessAsync(BookFileInfo, Library, CancellationToken, bool, bool, SemaphoreSlim?, int)"/> reads through without hashing it: above it the analysis reads only the parts
     /// it needs (a large PDF or EPUB needs few of its bytes)
     /// </summary>
     public const long ReadThroughMaxBytes = 512L * 1024 * 1024;

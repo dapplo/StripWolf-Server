@@ -8,7 +8,7 @@ namespace StripWolf.Server.Files.Archives;
 /// A standalone ACBF document (.acbf) seen as an archive: its embedded files (<c>data/binary</c>, base64) are the entries, named by
 /// their <c>id</c>. Opening reads the whole document once (metadata, pages and every binary's decoded size); the document itself is
 /// in <see cref="Document"/>. XML has no index, so an entry is found by reading the document from the start: like a solid archive
-/// (<see cref="IsSolid"/>), <see cref="ReadEntries"/> visits many entries in one pass and the server converts the book to CBZ.
+/// (<see cref="IsSolid"/>), <see cref="ReadEntriesUntil"/> visits many entries in one pass and the server converts the book to CBZ.
 /// Ids are untrusted text: identifiers only, never paths. Not thread-safe (see <see cref="IComicArchive"/>); holds no file open
 /// between calls.
 /// </summary>

@@ -3,7 +3,7 @@ namespace StripWolf.Server.Domain;
 /// <summary>
 /// What a caller may see: all libraries or an explicit set, plus Komga's content restrictions (age rating and sharing
 /// labels). Every repository query takes one and enforces it in SQL, so an id from another library is simply not found.
-/// Build it with <see cref="Repositories.UserRepository.GetAccessAsync"/> (or <see cref="All"/>/<see cref="Only"/>).
+/// Build it with <c>IUserRepository.GetAccessAsync</c> (or <see cref="All"/>/<see cref="Only"/>).
 /// </summary>
 public sealed record LibraryAccess
 {

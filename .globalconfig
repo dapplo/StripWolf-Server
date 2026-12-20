@@ -1,0 +1,4 @@
+is_global = true
+
+# An unused using fails the build (needs GenerateDocumentationFile and EnforceCodeStyleInBuild, Directory.Build.props)
+dotnet_diagnostic.IDE0005.severity = warning

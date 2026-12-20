@@ -395,7 +395,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         }
     }
 
-    /// <summary>One search request, paced and rate limited under <paramref name="state"/>'s name like the ISBN lookups</summary>
+    /// <summary>One search request, paced and rate limited under <paramref name="stateName"/> like the ISBN lookups</summary>
     private async Task<CatalogueSearchAnswer> SearchOneAsync(string stateName, string source, string url, string accept, Func<Stream, List<CatalogueHit>> parse,
         CancellationToken cancellationToken)
     {

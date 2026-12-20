@@ -4,7 +4,7 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// <summary>
 /// What the server is doing, counted once for two consumers: the <see cref="IdleTrimmer"/> (nothing ran for a while: give memory
 /// back) and background work that should make way for people (<see cref="IsInteractive"/>: someone is reading or browsing now).
-/// Requests are counted by <see cref="ActivityMiddleware"/> (first in the pipeline; health probes do not count), background work
+/// Requests are counted by <c>ActivityMiddleware</c> (first in the pipeline; health probes do not count), background work
 /// (each task of the task worker, each conversion) with <see cref="Begin"/>. A request is interactive while it runs and for
 /// <see cref="InteractiveQuiet"/> after it ended (<c>StripWolf:InteractiveQuietMilliseconds</c>), so a reader turning pages every few
 /// seconds keeps background work slowed down between the turns. Two or three interlocked operations per request.
@@ -83,7 +83,7 @@ public sealed class ServerActivity
     private InteractiveSource? _lastSource;
 
     /// <summary>
-    /// Records who made the latest interactive request (<see cref="ActivityMiddleware"/>), so an admin can see what slows a scan down
+    /// Records who made the latest interactive request (<c>ActivityMiddleware</c>), so an admin can see what slows a scan down
     /// (<see cref="LastInteractive"/>). One reference write per interactive request.
     /// </summary>
     public void NoteInteractive(InteractiveSource source) => Volatile.Write(ref _lastSource, source);

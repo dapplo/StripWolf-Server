@@ -84,10 +84,10 @@ public sealed record ImportOneshot(string SeriesId, string Title, string BookId,
 /// <param name="SeriesUrl">The series' folder</param>
 /// <param name="Number">The number as the import compares it (ComicInfo or an edit, else from the file name)</param>
 /// <param name="MediaType">The analyzed media type (<c>application/pdf</c> ...), empty before the analysis</param>
-/// <param name="MediaStatus">The analysis status (<c>READY</c> ...), empty before the analysis</param>
 /// <param name="Quality">Measured from its analyzed pages; null when it is not analyzed</param>
 public sealed record ImportLibraryBook(string Id, string LibraryId, string Url, long FileSize, string SeriesId, string SeriesTitle, string SeriesUrl, bool Oneshot,
     string? Title, string? Number, string MediaType, BookQuality? Quality)
 {
+    /// <summary>The analysis status (<c>READY</c> ...), empty before the analysis</summary>
     public string MediaStatus { get; init; } = "";
 }
