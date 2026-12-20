@@ -6,7 +6,6 @@ using StripWolf.Server.Files.Analysis;
 using StripWolf.Server.Files.Archives;
 using StripWolf.Server.Domain.Formats;
 using StripWolf.Server.Files.Formats;
-using StripWolf.Formats.Metadata;
 
 namespace StripWolf.Server.Tests.Core;
 

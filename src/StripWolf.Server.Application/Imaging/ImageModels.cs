@@ -7,7 +7,7 @@ namespace StripWolf.Server.Application.Imaging;
 /// <param name="Crop">For a cover thumbnail made from a part of the page: the part used (moved to the spine's fold when asked)</param>
 public readonly record struct ImageDetails(int Width, int Height, string MediaType, StripWolf.Formats.Images.CoverCrop? Crop = null);
 
-/// <summary>The output format of <see cref="ImageService.ConvertAsync"/>.</summary>
+/// <summary>The output format of <c>ImageService.ConvertAsync</c>.</summary>
 public enum ImageTargetFormat
 {
     /// <summary>JPEG (transparency is flattened onto white).</summary>

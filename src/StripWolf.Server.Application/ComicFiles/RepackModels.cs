@@ -1,10 +1,3 @@
-using System.IO.Compression;
-using StripWolf.Server.Application.ComicFiles;
-using StripWolf.Server.Domain.Naming;
-using StripWolf.Server.Domain.Artwork;
-using StripWolf.Server.Application.IO;
-using StripWolf.Formats.Identifiers;
-
 namespace StripWolf.Server.Application.ComicFiles;
 
 /// <summary>A page to copy into the CBZ: the source entry (by name, as the analysis stored it) and its name in the CBZ.</summary>
@@ -13,7 +6,7 @@ namespace StripWolf.Server.Application.ComicFiles;
 public sealed record RepackPage(string EntryName, string TargetName);
 
 
-/// <summary>Bounds and options of <see cref="CbzRepacker.Repack"/>.</summary>
+/// <summary>Bounds and options of <c>CbzRepacker.Repack</c>.</summary>
 public sealed class RepackOptions
 {
     /// <summary>Entry count, entry size and entry name bounds of the source archive.</summary>
@@ -39,7 +32,7 @@ public sealed class RepackOptions
 }
 
 
-/// <summary>What <see cref="CbzRepacker.Repack"/> wrote.</summary>
+/// <summary>What <c>CbzRepacker.Repack</c> wrote.</summary>
 /// <param name="Pages">Pages written, in order.</param>
 /// <param name="MetadataFiles">The CBZ names of the metadata files kept, ComicInfo.xml first.</param>
 /// <param name="TotalBytes">Bytes copied from the source (pages and metadata files).</param>

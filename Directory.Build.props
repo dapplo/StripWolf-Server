@@ -6,6 +6,13 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <LangVersion>latest</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Doc comments are compiled, so a cref or paramref to something that is gone fails the build; a missing comment does not
+         (CS1591, CS1573). The compiled comments also let IDE0005 (.globalconfig) fail the build on an unused using. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <!-- The Docker build sets InformationalVersion (release or branch), SourceRevisionId (commit) and BuildDate -->
     <!-- ImageSharp 4 validates a Six Labors license at build time (the same one StripWolf uses) -->
     <SixLaborsLicenseFile Condition="'$(SixLaborsLicenseFile)' == '' and '$(SixLaborsLicenseKey)' == ''">$(MSBuildThisFileDirectory)sixlabors.lic</SixLaborsLicenseFile>

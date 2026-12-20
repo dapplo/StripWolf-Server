@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;

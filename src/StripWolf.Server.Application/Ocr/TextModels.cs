@@ -1,7 +1,3 @@
-using System.Diagnostics;
-using System.Numerics;
-using System.Runtime.InteropServices;
-
 namespace StripWolf.Server.Application.Ocr;
 
 /// <summary>A line of text read from a page: where it is, the text and the mean probability of its characters</summary>

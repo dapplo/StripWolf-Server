@@ -432,7 +432,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     /// <summary>
     /// Queues <paramref name="task"/> again after it gave way (<see cref="HasWaitingAhead"/>, or the admin's pause): ahead of the
     /// waiting tasks of its tier and rank, so it goes on as soon as what it gave way to is done, before a library of the same
-    /// priority starts. False when the same task is already queued or the queue is full (like <see cref="Enqueue"/>).
+    /// priority starts. False when the same task is already queued or the queue is full (like <see cref="Enqueue(ServerTask)"/>).
     /// </summary>
     public bool GiveWay(ServerTask task) => Enqueue(task, resume: true);
 

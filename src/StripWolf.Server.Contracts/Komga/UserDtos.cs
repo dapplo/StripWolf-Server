@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using StripWolf.Server.Contracts.Json;
 
 namespace StripWolf.Server.Contracts.Komga;
 

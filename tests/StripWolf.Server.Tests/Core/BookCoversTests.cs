@@ -1,5 +1,3 @@
-using StripWolf.Formats.Images;
-
 namespace StripWolf.Server.Tests.Core;
 
 /// <summary>The 3D book rules shared with the StripWolf app (<see cref="BookCovers"/>)</summary>

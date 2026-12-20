@@ -34,4 +34,3 @@ global using StripWolf.Server.Web.Security;
 global using StripWolf.Server.Web.Uploads;
 global using StripWolf.Server.Contracts.Admin;
 global using StripWolf.Formats.Images;
-global using StripWolf.Formats.Identifiers;

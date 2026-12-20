@@ -1589,7 +1589,8 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
   "notPreConverted": 0,
   "cacheBytes": 363417, "cacheMaxBytes": 5368709120, "pinnedBytes": 363417, "pinnedMaxBytes": 4294967296,
   "targetProblems": [{"libraryId": "0SG4X9P7Q1AB2", "libraryName": "Documents",
-                      "reason": "No CBZ is stored: its write folder /volume1/comics-converted does not exist. Its PDFs, EPUBs and solid archives are converted into the conversion cache after each scan instead. Set a write folder in the library settings."}],
+                      "reason": "No CBZ is stored: its write folder /volume1/comics-converted does not exist. Its PDFs, EPUBs and solid archives are converted into the conversion cache after each scan instead. Set a write folder in the library settings.",
+                      "code": "WRITE_FOLDER_MISSING", "folder": "/volume1/comics-converted"}],
   "paused": {"folder": "/volume1/comics/Extra", "freeBytes": 524288000, "neededBytes": 1180000000, "since": "2026-12-15T06:00:00Z"},
   "backgroundPausedSince": null
 }
@@ -1604,7 +1605,9 @@ size, page objects, render time): an admin may try it anyway (`POST admin/conver
 `raisedLimits` is true when it failed although it was tried that way. `notPreConverted` counts comic PDFs, EPUBs and solid archives that were not
 converted ahead of time because the pinned share (`pinnedMaxBytes`) is full: raise `ConvertedCacheMaxBytes` or give the library a
 write folder. `targetProblems` lists the libraries with `convertToCbz` that have no writable place for their CBZs any
-more (see "Library conversions"), with the reason in words. Books, failures and libraries outside the admin's own access are left out
+more (see "Library conversions"), with the reason in words (English) and as a `code`: `READ_ONLY` (no write folder),
+`UNAVAILABLE` (the library's folder is gone) or `WRITE_FOLDER_MISSING` (with the missing `folder`); the browser shows the code in its
+language. Books, failures and libraries outside the admin's own access are left out
 of `next`, `current`, `failures` and `targetProblems`.
 
 `paused` is set (else `null`) while the conversions wait for free disk space. Before each conversion the server checks the volumes it

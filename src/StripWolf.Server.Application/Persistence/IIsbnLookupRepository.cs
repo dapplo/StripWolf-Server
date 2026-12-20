@@ -1,5 +1,3 @@
-using StripWolf.Server.Domain;
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>Port: see the adapter <c>IsbnLookupRepository</c></summary>

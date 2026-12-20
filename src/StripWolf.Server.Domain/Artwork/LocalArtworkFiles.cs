@@ -2,7 +2,7 @@ using StripWolf.Formats.Sorting;
 
 namespace StripWolf.Server.Domain.Artwork;
 
-/// <summary>An image file next to books that may be local artwork (found by <see cref="LibraryWalker"/>; never opened by it).</summary>
+/// <summary>An image file next to books that may be local artwork (found by <c>LibraryWalker</c>; never opened by it).</summary>
 /// <param name="Path">The path as reached from the library root (inside the root).</param>
 /// <param name="FileName">The file name.</param>
 /// <param name="Size">Size in bytes (of the link target for a symbolic link).</param>
@@ -75,7 +75,7 @@ public static class LocalArtworkFiles
 
     /// <summary>
     /// Indexes a folder's candidates by the book name they can belong to (their name, and their name without a trailing
-    /// <c>-digits</c>), ignoring case, so <see cref="ForBook(string, ILookup{string, ScannedArtwork})"/> costs one lookup per book
+    /// <c>-digits</c>), ignoring case, so <see cref="ForBook(string, ILookup{string, ScannedArtwork}, IReadOnlySet{string})"/> costs one lookup per book
     /// instead of a pass over the folder.
     /// </summary>
     public static ILookup<string, ScannedArtwork> IndexForBooks(IEnumerable<ScannedArtwork> candidates)

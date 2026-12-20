@@ -108,5 +108,7 @@ public sealed record ConversionPauseDto(string Folder, long FreeBytes, long Need
 /// <summary>A library that converts to CBZ but cannot store the CBZs as books (<see cref="ConversionOverviewDto.TargetProblems"/>)</summary>
 /// <param name="LibraryId">The library with <c>convertToCbz</c></param>
 /// <param name="LibraryName">Its name</param>
-/// <param name="Reason">What is wrong and what the server does instead, in words</param>
-public sealed record ConversionTargetProblemDto(string LibraryId, string LibraryName, string Reason);
+/// <param name="Reason">What is wrong and what the server does instead, in words (English)</param>
+/// <param name="Code">What is wrong: <c>READ_ONLY</c> (no write folder), <c>UNAVAILABLE</c> or <c>WRITE_FOLDER_MISSING</c></param>
+/// <param name="Folder">The write folder that does not exist (<c>WRITE_FOLDER_MISSING</c>)</param>
+public sealed record ConversionTargetProblemDto(string LibraryId, string LibraryName, string Reason, string Code = "", string? Folder = null);

@@ -32,6 +32,9 @@ public sealed class ServiceException(ServiceError error, string? message = null)
     /// <summary>Response headers sent with the error body (e.g. <c>Upload-Offset</c>)</summary>
     public IReadOnlyDictionary<string, string>? Headers { get; init; }
 
+    /// <summary>Which failure this is, for a caller that handles one kind (such as <see cref="Uploads.UploadService.NameTaken"/>); never sent</summary>
+    public string? Code { get; init; }
+
     public static ServiceException NotFound(string? message = null) => new(ServiceError.NotFound, message);
 
     public static ServiceException BadRequest(string message) => new(ServiceError.BadRequest, message);

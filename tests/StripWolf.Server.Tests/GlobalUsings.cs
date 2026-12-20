@@ -15,7 +15,6 @@ global using StripWolf.Server.Application.Uploads;
 global using StripWolf.Server.Web.Events;
 global using StripWolf.Server.Web.Infrastructure;
 global using StripWolf.Server.Web.Search;
-global using StripWolf.Server.Web.Uploads;
 global using StripWolf.Formats.Images;
 global using StripWolf.Formats.Identifiers;
 global using StripWolf.Barcodes;

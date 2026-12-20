@@ -49,7 +49,7 @@ public enum PdfPriority
     Bulk = 2,
 }
 
-/// <summary>Bounds and defaults of <see cref="PdfService"/> (hostile PDFs must not pin the CPU or exhaust memory)</summary>
+/// <summary>Bounds and defaults of <c>PdfService</c> (hostile PDFs must not pin the CPU or exhaust memory)</summary>
 public sealed class PdfOptions
 {
     /// <summary>Documents with more pages are refused at analysis</summary>

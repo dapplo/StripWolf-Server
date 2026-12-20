@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using StripWolf.Server.Client.Logic;
 using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Admin;
 
 namespace StripWolf.Server.Client.Services;
 

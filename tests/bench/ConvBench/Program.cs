@@ -14,7 +14,6 @@ using System.Text.Json;
 using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Archives;
 using StripWolf.Server.Application.Imaging;
-using StripWolf.Server.Files.Images;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Files.Pdf;

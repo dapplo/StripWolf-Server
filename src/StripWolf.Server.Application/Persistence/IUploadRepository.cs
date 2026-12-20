@@ -38,7 +38,7 @@ public interface IUploadRepository
 
     /// <summary>
     /// Records an upload on its book: uploader and time; for a replacement also the link to the book it supersedes (hidden while the
-    /// replacement lives) and everything that makes the replacement take the original's place (<see cref="CarryOver"/>).
+    /// replacement lives) and everything that makes the replacement take the original's place (<c>UploadRepository.CarryOver</c>).
     /// </summary>
     /// <param name="receivedHash">
     /// The XXH128 of the file as it was uploaded, when the server stored a changed file (converted to CBZ, or its ComicInfo.xml

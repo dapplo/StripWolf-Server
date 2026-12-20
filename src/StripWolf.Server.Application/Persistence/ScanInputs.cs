@@ -31,7 +31,7 @@ public sealed record BookFileRow(string Id, string SeriesId, string Url, long Fi
 
 
 /// <summary>
-/// What <see cref="ScanRepository.ScanSeriesAsync"/> changed. Added and changed books need (re-)analysis; moved books (a known file
+/// What <see cref="IScanRepository.ScanSeriesAsync"/> changed. Added and changed books need (re-)analysis; moved books (a known file
 /// under a new path, see the method) keep their analysis.
 /// </summary>
 public sealed record SeriesScanResult(
@@ -52,7 +52,7 @@ public sealed record HashTakeOver(string KeptBookId, IReadOnlyList<string> Remov
 public sealed record SavedAnalysis(string? IgnoredReason);
 
 
-/// <summary>Result of analyzing a book file (Core's archive reader), stored by <see cref="ScanRepository.SaveAnalysisAsync"/></summary>
+/// <summary>Result of analyzing a book file (Core's archive reader), stored by <see cref="IScanRepository.SaveAnalysisAsync"/></summary>
 /// <param name="Status">READY, ERROR or UNSUPPORTED</param>
 /// <param name="MediaType">Detected media type, e.g. application/zip</param>
 /// <param name="Comment">Error details for ERROR/UNSUPPORTED ("" otherwise)</param>
@@ -90,7 +90,7 @@ public sealed record MediaPageInput(string FileName, string MediaType, int? Widt
 public sealed record PageMetadataInput(int Number, string? PageType, bool DoublePage, string? Bookmark, int? Width, int? Height);
 
 
-/// <summary>Outcome of <see cref="ScanRepository.ApplyPageMetadataAsync"/>: the cover page (first FrontCover, else 1) before and after</summary>
+/// <summary>Outcome of <see cref="IScanRepository.ApplyPageMetadataAsync"/>: the cover page (first FrontCover, else 1) before and after</summary>
 public sealed record PageMetadataResult(bool Found, int PreviousCoverPage, int CoverPage);
 
 

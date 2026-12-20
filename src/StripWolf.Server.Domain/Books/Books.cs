@@ -1,4 +1,3 @@
-using StripWolf.Formats.Metadata;
 using StripWolf.Server.Domain.Formats;
 namespace StripWolf.Server.Domain;
 

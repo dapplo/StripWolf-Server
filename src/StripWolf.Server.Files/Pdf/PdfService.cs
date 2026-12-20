@@ -2,8 +2,6 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using StripWolf.Server.Files.Images;
-using StripWolf.Server.Application.IO;
 using StripWolf.Server.Domain;
 using Native = StripWolf.Server.Files.Pdf.PdfiumNative;
 
@@ -24,7 +22,7 @@ namespace StripWolf.Server.Files.Pdf;
 /// documents are an LRU of <see cref="PdfOptions.OpenDocuments"/>, closed when idle.
 /// </para>
 /// <para>
-/// Encoding the rendered pixels (JPEG) is left to the caller (<see cref="ImageService.EncodeAsJpegAsync"/>), so the PDFium
+/// Encoding the rendered pixels (JPEG) is left to the caller (<c>ImageService.EncodeAsJpegAsync</c>), so the PDFium
 /// thread can start on the next page meanwhile. Rendered pixels and passed-through JPEGs are returned in native memory
 /// (<see cref="PdfPageImage"/>, disposable), so a page costs no managed allocation: a 2000-pixel page is 8 MB of pixels.
 /// A singleton; disposing it stops the thread.

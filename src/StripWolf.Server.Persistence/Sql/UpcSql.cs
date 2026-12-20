@@ -1,4 +1,3 @@
-using StripWolf.Formats.Identifiers;
 namespace StripWolf.Server.Persistence.Sql;
 
 /// <summary>The issue UPCs kept in <c>book_gtin</c> (docs/isbn-lookup.md, "UPC lookup")</summary>

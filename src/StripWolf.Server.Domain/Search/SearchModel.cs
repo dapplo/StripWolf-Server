@@ -1,4 +1,3 @@
-using StripWolf.Formats.Metadata;
 namespace StripWolf.Server.Domain.Search;
 
 /// <summary>What a search request filters: <c>POST /api/v1/series/list</c> or <c>POST /api/v1/books/list</c></summary>

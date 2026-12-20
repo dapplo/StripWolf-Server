@@ -757,6 +757,11 @@
   <data name="Conversions" xml:space="preserve"><value>Umwandlungen</value></data>
   <data name="ConversionsIntro" xml:space="preserve"><value>PDFs, Comic-EPUBs und solide RAR- und 7z-Archive werden nach jedem Scan im Hintergrund in CBZ umgewandelt, eines nach dem anderen: in den Schreibordner der Bibliothek, wenn sie einen hat, sonst vorab in den Umwandlungs-Cache des Servers. Leser haben immer Vorrang.</value></data>
   <data name="ConvertOnScanOff" xml:space="preserve"><value>Die Umwandlung nach Scans ist aus (StripWolf:ConvertOnScan); Bücher werden umgewandelt, wenn sie zum ersten Mal gelesen oder als CBZ heruntergeladen werden.</value></data>
+  <data name="ConversionTarget_READ_ONLY" xml:space="preserve"><value>Es wird kein CBZ gespeichert: Die Bibliothek ist schreibgeschützt und hat keinen Schreibordner.</value></data>
+  <data name="ConversionTarget_UNAVAILABLE" xml:space="preserve"><value>Es wird kein CBZ gespeichert: Die Bibliothek ist nicht verfügbar.</value></data>
+  <data name="ConversionTarget_WRITE_FOLDER_MISSING" xml:space="preserve"><value>Es wird kein CBZ gespeichert: Ihr Schreibordner {0} existiert nicht.</value></data>
+  <data name="ConversionTargetInsteadAfterScan" xml:space="preserve"><value>Ihre PDFs, EPUBs und Solid-Archive werden stattdessen nach jedem Scan in den Umwandlungs-Cache umgewandelt. Lege in den Bibliothekseinstellungen einen Schreibordner fest.</value></data>
+  <data name="ConversionTargetInsteadWhenRead" xml:space="preserve"><value>Ihre PDFs, EPUBs und Solid-Archive werden stattdessen beim ersten Lesen in den Umwandlungs-Cache umgewandelt. Lege in den Bibliothekseinstellungen einen Schreibordner fest.</value></data>
   <data name="NotPreConverted_1" xml:space="preserve"><value>1 Buch</value></data>
   <data name="NotPreConverted_2" xml:space="preserve"><value>{0} Bücher</value></data>
   <data name="NotPreConverted_3" xml:space="preserve"><value> nicht vorab umgewandelt: Der Umwandlungs-Cache ist voll; erhöhe ConvertedCacheMaxBytes oder gib der Bibliothek einen Schreibordner. Sie werden beim ersten Lesen umgewandelt.</value></data>

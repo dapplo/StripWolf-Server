@@ -1,12 +1,5 @@
 using System.Buffers;
 using System.IO.Compression;
-using StripWolf.Server.Files.Analysis;
-using StripWolf.Server.Domain.Naming;
-using StripWolf.Server.Domain.Artwork;
-using StripWolf.Server.Application.IO;
-using StripWolf.Server.Files.Library;
-using StripWolf.Formats.Identifiers;
-using StripWolf.Formats.Metadata;
 
 namespace StripWolf.Server.Files.Archives;
 

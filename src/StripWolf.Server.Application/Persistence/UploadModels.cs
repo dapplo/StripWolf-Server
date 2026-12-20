@@ -18,7 +18,7 @@ public sealed record UploadSessionRow(
     string? Placement = null);
 
 
-/// <summary>Outcome of <see cref="UploadRepository.CreateAsync"/></summary>
+/// <summary>Outcome of <see cref="IUploadRepository.CreateAsync"/></summary>
 public enum UploadCreateResult
 {
     Created,
@@ -31,7 +31,7 @@ public enum UploadCreateResult
 }
 
 
-/// <summary>Where a book's file lives and how it relates to uploads (see <see cref="UploadRepository.GetFileStateAsync"/>)</summary>
+/// <summary>Where a book's file lives and how it relates to uploads (see <see cref="IUploadRepository.GetFileStateAsync"/>)</summary>
 public sealed record BookFileState(
     string BookId,
     string SeriesId,

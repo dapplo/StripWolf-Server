@@ -1,7 +1,4 @@
 using StripWolf.Server.Contracts.Komga;
-using System.Text.Json.Serialization.Metadata;
-using Microsoft.AspNetCore.Http.Json;
-using Microsoft.Extensions.Options;
 
 namespace StripWolf.Server.StripWolfApi;
 

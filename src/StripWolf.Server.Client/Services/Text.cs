@@ -1169,6 +1169,23 @@ public static class Text
     public static string Conversions => L("Conversions");
     public static string ConversionsIntro => L("ConversionsIntro");
     public static string ConvertOnScanOff => L("ConvertOnScanOff");
+    /// <summary>Why a library that converts to CBZ stores none, and what happens instead (the code of a conversion target problem)</summary>
+    public static string ConversionTargetProblem(string code, string? folder, string reason, bool convertOnScan)
+    {
+        var problem = code switch
+        {
+            "READ_ONLY" => L("ConversionTarget_READ_ONLY"),
+            "UNAVAILABLE" => L("ConversionTarget_UNAVAILABLE"),
+            "WRITE_FOLDER_MISSING" => F("ConversionTarget_WRITE_FOLDER_MISSING", folder ?? ""),
+            _ => null,
+        };
+        if (problem is null)
+        {
+            // a server that does not send codes yet
+            return reason;
+        }
+        return problem + " " + (convertOnScan ? L("ConversionTargetInsteadAfterScan") : L("ConversionTargetInsteadWhenRead"));
+    }
     public static string NotPreConverted(int n) => (n == 1 ? L("NotPreConverted_1") : F("NotPreConverted_2", n)) + L("NotPreConverted_3");
     public static string ConversionsPaused(string folder, long free, long needed) =>
         F("ConversionsPaused_1", folder, Bytes(free), Bytes(needed));

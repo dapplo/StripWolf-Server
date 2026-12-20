@@ -1,7 +1,3 @@
-using StripWolf.Server.Domain.Formats;
-using StripWolf.Formats.Identifiers;
-using StripWolf.Server.Application.Pdf;
-
 namespace StripWolf.Server.Application.ComicFiles;
 
 /// <summary>The analysis state of a book, named like Komga's <c>Media.Status</c>.</summary>
@@ -90,7 +86,7 @@ public sealed record BookPage(int Number, string FileName, string MediaType, int
 /// <param name="Size">Uncompressed size in bytes, as declared by the archive.</param>
 public sealed record BookMediaFile(string FileName, string? MediaType, long Size);
 
-/// <summary>Settings of <see cref="BookAnalyzer"/>.</summary>
+/// <summary>Settings of <c>BookAnalyzer</c>.</summary>
 public sealed class BookAnalysisOptions
 {
     /// <summary>The defaults.</summary>
@@ -115,7 +111,7 @@ public sealed class BookAnalysisOptions
     public IPdfRenderer? Pdf { get; init; }
 }
 
-/// <summary>The result of <see cref="BookAnalyzer.Analyze"/>. Never null; failures are expressed by <see cref="Status"/>.</summary>
+/// <summary>The result of <c>BookAnalyzer.Analyze</c>. Never null; failures are expressed by <see cref="Status"/>.</summary>
 public sealed class BookAnalysis
 {
     /// <summary>The detected format, or null when the content is not a supported book.</summary>

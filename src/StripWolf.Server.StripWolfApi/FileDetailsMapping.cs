@@ -1,5 +1,4 @@
 using StripWolf.Server.Application.FileDetails;
-using StripWolf.Server.Contracts.Admin;
 
 namespace StripWolf.Server.StripWolfApi;
 

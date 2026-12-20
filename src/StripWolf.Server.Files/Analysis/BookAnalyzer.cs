@@ -1,17 +1,5 @@
 using System.Globalization;
 using System.Buffers;
-using StripWolf.Server.Files.Archives;
-using StripWolf.Formats.Epub;
-using StripWolf.Server.Domain.Formats;
-using StripWolf.Server.Files.Formats;
-using StripWolf.Server.Application.Imaging;
-using StripWolf.Server.Files.Images;
-using StripWolf.Server.Application.IO;
-using StripWolf.Formats.Identifiers;
-using StripWolf.Formats.Metadata;
-using StripWolf.Server.Application.Pdf;
-using StripWolf.Server.Files.Pdf;
-using StripWolf.Formats.Sorting;
 
 namespace StripWolf.Server.Files.Analysis;
 

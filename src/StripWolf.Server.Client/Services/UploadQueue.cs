@@ -318,7 +318,7 @@ public sealed class UploadQueue(ApiClient api, Interop interop) : IAsyncDisposab
                 await ForgetFileAsync(item);
                 return;
             }
-            catch (ApiException e) when (e.Status == HttpStatusCode.Conflict && e.Message.Contains("incomplete", StringComparison.Ordinal)
+            catch (ApiException e) when (e.Status == HttpStatusCode.Conflict && e.UploadOffset < session.Size
                 && ++networkFailures <= MaxNetworkRetries)
             {
                 item.State = UploadState.Uploading;

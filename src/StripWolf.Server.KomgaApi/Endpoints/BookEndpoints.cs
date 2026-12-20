@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.Net.Http.Headers;
 
 namespace StripWolf.Server.KomgaApi.Endpoints;
 

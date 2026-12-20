@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Text;
-using StripWolf.Formats.Metadata;
 using StripWolf.Server.Files.Archives;
 
 namespace StripWolf.Server.Tests.Core;

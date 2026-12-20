@@ -1,6 +1,5 @@
 using StripWolf.Server.Client.Logic;
 using StripWolf.Server.Contracts.Komga;
-using StripWolf.Formats.Metadata;
 
 namespace StripWolf.Server.Tests.Client;
 

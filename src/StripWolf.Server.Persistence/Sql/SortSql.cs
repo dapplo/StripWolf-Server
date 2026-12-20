@@ -1,4 +1,3 @@
-using StripWolf.Server.Application.Persistence;
 namespace StripWolf.Server.Persistence.Sql;
 
 /// <summary>Komga sort property names mapped to whitelisted SQL expressions; unknown properties are ignored (as Komga)</summary>

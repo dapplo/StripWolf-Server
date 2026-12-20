@@ -1,5 +1,3 @@
-using StripWolf.Server.Contracts.Json;
-using StripWolf.Server.Contracts.Komga;
 using System.IO.Hashing;
 using System.Text;
 using Microsoft.AspNetCore.Http.Features;
