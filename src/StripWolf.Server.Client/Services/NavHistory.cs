@@ -28,6 +28,9 @@ public sealed class NavHistory : IDisposable
     /// <summary>True when the current page was reached by going back to it (<see cref="VisitedPages.CameBack"/>)</summary>
     public bool CameBack => _pages.CameBack;
 
+    /// <summary>The pages each paged list had loaded when it was left, so that coming back to it can load them again</summary>
+    public LoadedPages Loaded { get; } = new();
+
     /// <summary>True when there is a page of this app to go back to</summary>
     public bool CanGoBack => _pages.Pages.Count > 1;
 

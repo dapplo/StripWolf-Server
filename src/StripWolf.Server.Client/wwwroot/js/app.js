@@ -401,10 +401,27 @@ export function installSelection(dotnet) {
 // ---------- scroll memory (back to where you were) and the floating scroll buttons ----------
 
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Where the window was scrolled when the user last left each page (path + query), the newest 100 pages */
+/**
+ * Where the window was scrolled when the user last left each page (path + query), the newest 100 pages: the scroll position and
+ * the anchor, the first item of the page's list ([data-anchor], e.g. a series or book card) still on screen with its distance from
+ * the top of the window. Coming back, the anchor puts the user back at the same item even when the page above it is not laid out
+ * as it was: cards use content-visibility:auto, so cards that were never on screen since the page was drawn again only have an
+ * estimated height.
+ */
 const leftAt = new Map();
 let currentKey = location.pathname + location.search;
 let currentY = window.scrollY;
+let currentAnchor = null;
+let anchorFrame = 0;
+
+/** The first [data-anchor] element on screen, as { id, top }, or null when the page has none */
+function findAnchor() {
+    for (const el of document.querySelectorAll('[data-anchor]')) {
+        const rect = el.getBoundingClientRect();
+        if (rect.height > 0 && rect.bottom > 0) return { id: el.dataset.anchor, top: rect.top };
+    }
+    return null;
+}
 
 /**
  * Notes a page change: the position on the page that is left is remembered. Called on every scroll and by the app on every
@@ -414,23 +431,30 @@ export function notePage() {
     const key = location.pathname + location.search;
     if (key !== currentKey) {
         leftAt.delete(currentKey);
-        leftAt.set(currentKey, currentY);
+        leftAt.set(currentKey, { y: currentY, anchor: currentAnchor });
         if (leftAt.size > 100) leftAt.delete(leftAt.keys().next().value);
         currentKey = key;
+        // the window may still show the page that was left: its items are no anchor for this page
+        currentAnchor = null;
+        if (anchorFrame) cancelAnimationFrame(anchorFrame);
+        anchorFrame = 0;
+        currentY = window.scrollY;
+        return;
     }
     currentY = window.scrollY;
+    if (!anchorFrame) anchorFrame = requestAnimationFrame(() => { anchorFrame = 0; currentAnchor = findAnchor(); });
 }
 window.addEventListener('scroll', notePage, { passive: true });
 window.addEventListener('popstate', notePage);
 
 /**
- * Puts the window back where it was when the user left this page (a return with the back button or a back link). Called once
- * the page has drawn its content; cards use content-visibility:auto, so the position is set again a few times as their real
- * heights become known, unless the user scrolls first.
+ * Puts the window back where it was when the user left this page (a return with the back button or a back link): the anchor item
+ * at the same distance from the top, or the same scroll position when the item is gone. Called once the page has drawn its
+ * content; the position is set again a few times as cards and images get their real sizes, unless the user scrolls first.
  */
 export function restoreScroll() {
-    const y = leftAt.get(location.pathname + location.search);
-    if (!y) return;
+    const left = leftAt.get(location.pathname + location.search);
+    if (!left?.y) return;
     let stopped = false;
     const stop = () => { stopped = true; };
     const input = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
@@ -438,7 +462,9 @@ export function restoreScroll() {
     let n = 0;
     const go = () => {
         if (stopped) return;
-        window.scrollTo({ top: y, behavior: 'instant' });
+        const el = left.anchor && document.querySelector(`[data-anchor="${CSS.escape(left.anchor.id)}"]`);
+        const top = el ? el.getBoundingClientRect().top + window.scrollY - left.anchor.top : left.y;
+        window.scrollTo({ top, behavior: 'instant' });
         if (++n < 5) setTimeout(go, 100);
         else input.forEach(e => window.removeEventListener(e, stop));
     };

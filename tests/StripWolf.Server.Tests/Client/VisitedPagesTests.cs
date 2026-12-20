@@ -75,6 +75,17 @@ public class VisitedPagesTests
     }
 
     [Fact]
+    public void BackToAListIsACameBack()
+    {
+        var pages = new VisitedPages();
+        pages.Arrive("libraries/1");
+        pages.Arrive("series/3");
+        pages.Arrive("libraries/1"); // back
+
+        Assert.True(pages.CameBack);
+    }
+
+    [Fact]
     public void ListIsBounded()
     {
         var pages = new VisitedPages();

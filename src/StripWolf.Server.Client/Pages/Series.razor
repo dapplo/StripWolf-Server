@@ -140,7 +140,7 @@ else
                 @foreach (var b in _books.Take(_shown))
                 {
                     var book = b;
-                    <li @key="b.Id" class="@(_selection.IsSelected(b.Id) ? "selected" : "")" data-select-id="@b.Id">
+                    <li @key="b.Id" class="@(_selection.IsSelected(b.Id) ? "selected" : "")" data-select-id="@b.Id" data-anchor="@b.Id">
                         <SelectTick Selection="_selection" Id="@b.Id" Title="@b.Metadata.Title" />
                         <a class="book-row" href="@($"book/{Esc(b.Id)}")" @onclick="e => SelectTick.Click(_selection, book.Id, e)" @onclick:preventDefault="@_selection.Active">
                             <CoverImg Src="@Live.Cover("books", b.Id, b.ThumbnailId)" alt="" width="48" height="72" loading="lazy" decoding="async" />

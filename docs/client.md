@@ -212,9 +212,13 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   darker, into `--side-colour` (dark grey until then).
 - A book card shows the book's number before its title ("12 De mysterieuze mijn") unless the title already starts with it
   (`Logic/BookNumber.cs`).
-- Scrolling: going back to a series page (browser back, or the book page's back arrow) puts the window where it was (`app.js`
-  remembers each page's scroll position when it is left, `NavHistory.CameBack` tells the page it was a return; the series page
-  then draws all its books first). Every page of the main layout has floating buttons at the bottom right (`ScrollButtons`):
+- Scrolling: going back to a series page or a library's (or all libraries') series list (browser back, or a page's back arrow)
+  puts the window where it was. `app.js` remembers, for each page it leaves, the scroll position and the first list item still
+  on screen (`[data-anchor]`, on series and book cards and rows) with its distance from the top, and puts that item back at the
+  same place: cards have `content-visibility: auto`, so cards above it that were not on screen since the page was drawn again
+  only have an estimated height, and the bare scroll position would land elsewhere. `NavHistory.CameBack` tells the page it was
+  a return; the series page then draws all its books first, the series list
+  it opened with loads again every page it had loaded when it was left (`NavHistory.Loaded`, `Logic/LoadedPages.cs`, all requests at once). Every page of the main layout has floating buttons at the bottom right (`ScrollButtons`):
   back as soon as the page is scrolled at all, to the top once scrolled down a screen, to the bottom while more than a screen is
   left (it follows a list that renders more as it scrolls, for at most two seconds). Floating back goes back in the browser's
   history; in a tab with no earlier page of the app (a link, a bookmark, a reload) it goes to the page's parent instead, which
