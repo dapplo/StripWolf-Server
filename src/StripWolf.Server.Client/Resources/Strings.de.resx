@@ -368,7 +368,7 @@
   <data name="PasswordChanged" xml:space="preserve"><value>Passwort geändert.</value></data>
   <data name="LostPasswordLink" xml:space="preserve"><value>Passwort vergessen?</value></data>
   <data name="LostPassword" xml:space="preserve"><value>Passwort vergessen</value></data>
-  <data name="LostPasswordUser" xml:space="preserve"><value>Frage einen Administrator dieses Servers: Er kann dir unter Benutzer ein neues Passwort setzen.</value></data>
+  <data name="LostPasswordUser" xml:space="preserve"><value>Frage einen Administrator dieses Servers: Er kann dir unter Benutzer einen Einrichtungslink schicken, mit dem du ein neues Passwort wählst.</value></data>
   <data name="LostPasswordAdmin" xml:space="preserve"><value>Wenn du der Administrator bist und das niemand sonst kann, füge dem Server diese Einstellung hinzu (bei Docker: unter environment) und starte ihn neu:</value></data>
   <data name="LostPasswordAdminThen" xml:space="preserve"><value>Der Server schreibt dann einen Einmalcode in sein Protokoll und in die Datei password-reset-code.txt in seinem Datenordner. Komm auf diese Seite zurück, um ihn einzugeben.</value></data>
   <data name="ResetIntro" xml:space="preserve"><value>Gib den Einmalcode aus dem Serverprotokoll oder aus der Datei password-reset-code.txt im Datenordner ein und wähle ein neues Passwort für den Administrator.</value></data>
@@ -2326,4 +2326,38 @@
   <data name="SettingHint_Update_Check" xml:space="preserve"><value>Fragt GitHub alle 12 Stunden; die Serverseite zeigt, was neu ist.</value></data>
   <data name="SettingLabel_Update_PreReleases" xml:space="preserve"><value>Vorabversionen anbieten</value></data>
   <data name="SettingHint_Update_PreReleases" xml:space="preserve"><value>Ein Build jedes Merges nach main. Ein Server mit einer Vorabversion bekommt neuere ohnehin angeboten.</value></data>
+  <data name="WelcomeTitle" xml:space="preserve"><value>Willkommen</value></data>
+  <data name="WelcomeIntro" xml:space="preserve"><value>Du hast ein Konto auf {0}. Wähle dein Passwort, um dich anzumelden.</value></data>
+  <data name="ChooseYourPassword" xml:space="preserve"><value>Dein Passwort</value></data>
+  <data name="SetPasswordAndSignIn" xml:space="preserve"><value>Passwort speichern und anmelden</value></data>
+  <data name="SetupLinkValidUntil" xml:space="preserve"><value>Dieser Link funktioniert einmal, bis {0}.</value></data>
+  <data name="SetupLinkInvalid" xml:space="preserve"><value>Dieser Link funktioniert nicht (mehr).</value></data>
+  <data name="SetupLinkInvalidHint" xml:space="preserve"><value>Ein Einrichtungslink funktioniert nur einmal und nur ein paar Tage. Bitte den Administrator, der ihn dir geschickt hat, um einen neuen.</value></data>
+  <data name="PasswordAtLeast" xml:space="preserve"><value>Verwende mindestens {0} Zeichen.</value></data>
+  <data name="SetupLinkFor" xml:space="preserve"><value>Einrichtungslink für {0}</value></data>
+  <data name="SetupLinkIntro" xml:space="preserve"><value>Schicke diesen Link an {0}. Wer ihn öffnet, wählt das Passwort dieses Kontos und ist angemeldet. Er funktioniert einmal, bis {1}, und wird nur jetzt angezeigt.</value></data>
+  <data name="SendByEmail" xml:space="preserve"><value>Per E-Mail senden</value></data>
+  <data name="SetupLinkQrLabel" xml:space="preserve"><value>QR-Code mit dem Einrichtungslink</value></data>
+  <data name="SetupLinkQrHint" xml:space="preserve"><value>Steht die Person neben dir? Lass sie das mit der Handykamera scannen.</value></data>
+  <data name="SetupLinkPrivate" xml:space="preserve"><value>Schicke ihn nur dieser Person: Bis er benutzt ist, ist der Link so viel wert wie ein Passwort.</value></data>
+  <data name="SetupMailSubject" xml:space="preserve"><value>Dein Comic-Konto</value></data>
+  <data name="SetupMailBody" xml:space="preserve"><value>Hallo,
+
+du hast ein Konto auf meinem Comic-Server. Öffne diesen Link, um dein Passwort zu wählen:
+
+{0}
+
+Der Link funktioniert einmal, bis {1}.</value></data>
+  <data name="PasswordOptional" xml:space="preserve"><value>Passwort (optional)</value></data>
+  <data name="PasswordOptionalHint" xml:space="preserve"><value>Leer lassen: Du bekommst einen Einrichtungslink, mit dem die Person ihr Passwort selbst wählt. Sonst mindestens 8 Zeichen.</value></data>
+  <data name="SetupLinkActive" xml:space="preserve"><value>Einrichtungslink verschickt, gültig bis {0}</value></data>
+  <data name="NoPasswordLinkExpired" xml:space="preserve"><value>Noch kein Passwort: Der Einrichtungslink ist abgelaufen</value></data>
+  <data name="NoPasswordYet" xml:space="preserve"><value>Noch kein Passwort</value></data>
+  <data name="ResetByLink" xml:space="preserve"><value>Einrichtungslink schicken</value></data>
+  <data name="ResetByLinkHint" xml:space="preserve"><value>Die Person wählt das neue Passwort selbst; du siehst es nie.</value></data>
+  <data name="ResetBySetting" xml:space="preserve"><value>Selbst ein Passwort setzen</value></data>
+  <data name="CancelSetupLink" xml:space="preserve"><value>Link widerrufen</value></data>
+  <data name="MakeSetupLink" xml:space="preserve"><value>Link erstellen</value></data>
+  <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Einrichtungslinks gelten (Tage)</value></data>
+  <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>Wie lange eine neue Person mit dem Link eines Administrators ihr Passwort wählen kann.</value></data>
 </root>

@@ -368,7 +368,7 @@
   <data name="PasswordChanged" xml:space="preserve"><value>Wachtwoord gewijzigd.</value></data>
   <data name="LostPasswordLink" xml:space="preserve"><value>Wachtwoord vergeten?</value></data>
   <data name="LostPassword" xml:space="preserve"><value>Wachtwoord vergeten</value></data>
-  <data name="LostPasswordUser" xml:space="preserve"><value>Vraag een beheerder van deze server: die kan onder Gebruikers een nieuw wachtwoord voor je instellen.</value></data>
+  <data name="LostPasswordUser" xml:space="preserve"><value>Vraag een beheerder van deze server: die kan je onder Gebruikers een instellink sturen waarmee je een nieuw wachtwoord kiest.</value></data>
   <data name="LostPasswordAdmin" xml:space="preserve"><value>Ben je de beheerder en kan niemand anders dat doen, voeg dan deze instelling toe aan de server (bij Docker: onder environment) en start hem opnieuw:</value></data>
   <data name="LostPasswordAdminThen" xml:space="preserve"><value>De server schrijft dan een eenmalige code in zijn logboek en in het bestand password-reset-code.txt in zijn gegevensmap. Kom terug naar deze pagina om de code in te voeren.</value></data>
   <data name="ResetIntro" xml:space="preserve"><value>Voer de eenmalige code uit het serverlogboek of uit het bestand password-reset-code.txt in de gegevensmap in en kies een nieuw wachtwoord voor de beheerder.</value></data>
@@ -2326,4 +2326,38 @@
   <data name="SettingHint_Update_Check" xml:space="preserve"><value>Vraagt GitHub elke 12 uur; de Serverpagina toont wat er nieuw is.</value></data>
   <data name="SettingLabel_Update_PreReleases" xml:space="preserve"><value>Voorlopige versies aanbieden</value></data>
   <data name="SettingHint_Update_PreReleases" xml:space="preserve"><value>Een build van elke merge naar main. Een server met een voorlopige versie krijgt nieuwere hoe dan ook aangeboden.</value></data>
+  <data name="WelcomeTitle" xml:space="preserve"><value>Welkom</value></data>
+  <data name="WelcomeIntro" xml:space="preserve"><value>Je hebt een account op {0}. Kies je wachtwoord om in te loggen.</value></data>
+  <data name="ChooseYourPassword" xml:space="preserve"><value>Je wachtwoord</value></data>
+  <data name="SetPasswordAndSignIn" xml:space="preserve"><value>Wachtwoord opslaan en inloggen</value></data>
+  <data name="SetupLinkValidUntil" xml:space="preserve"><value>Deze link werkt één keer, tot {0}.</value></data>
+  <data name="SetupLinkInvalid" xml:space="preserve"><value>Deze link werkt niet (meer).</value></data>
+  <data name="SetupLinkInvalidHint" xml:space="preserve"><value>Een instellink werkt maar één keer en maar een paar dagen. Vraag de beheerder die hem stuurde om een nieuwe.</value></data>
+  <data name="PasswordAtLeast" xml:space="preserve"><value>Gebruik minstens {0} tekens.</value></data>
+  <data name="SetupLinkFor" xml:space="preserve"><value>Instellink voor {0}</value></data>
+  <data name="SetupLinkIntro" xml:space="preserve"><value>Stuur deze link naar {0}. Wie hem opent, kiest het wachtwoord van dit account en is ingelogd. Hij werkt één keer, tot {1}, en wordt alleen nu getoond.</value></data>
+  <data name="SendByEmail" xml:space="preserve"><value>Per e-mail versturen</value></data>
+  <data name="SetupLinkQrLabel" xml:space="preserve"><value>QR-code met de instellink</value></data>
+  <data name="SetupLinkQrHint" xml:space="preserve"><value>Staat de persoon naast je? Laat die dit scannen met de camera van de telefoon.</value></data>
+  <data name="SetupLinkPrivate" xml:space="preserve"><value>Stuur hem alleen naar deze persoon: tot hij gebruikt is, is de link zoveel waard als een wachtwoord.</value></data>
+  <data name="SetupMailSubject" xml:space="preserve"><value>Je stripaccount</value></data>
+  <data name="SetupMailBody" xml:space="preserve"><value>Hoi,
+
+je hebt een account op mijn stripserver. Open deze link om je wachtwoord te kiezen:
+
+{0}
+
+De link werkt één keer, tot {1}.</value></data>
+  <data name="PasswordOptional" xml:space="preserve"><value>Wachtwoord (optioneel)</value></data>
+  <data name="PasswordOptionalHint" xml:space="preserve"><value>Leeg laten: je krijgt een instellink waarmee de gebruiker zelf een wachtwoord kiest. Anders minstens 8 tekens.</value></data>
+  <data name="SetupLinkActive" xml:space="preserve"><value>Instellink verstuurd, geldig tot {0}</value></data>
+  <data name="NoPasswordLinkExpired" xml:space="preserve"><value>Nog geen wachtwoord: de instellink is verlopen</value></data>
+  <data name="NoPasswordYet" xml:space="preserve"><value>Nog geen wachtwoord</value></data>
+  <data name="ResetByLink" xml:space="preserve"><value>Instellink sturen</value></data>
+  <data name="ResetByLinkHint" xml:space="preserve"><value>De gebruiker kiest zelf het nieuwe wachtwoord; jij ziet het nooit.</value></data>
+  <data name="ResetBySetting" xml:space="preserve"><value>Zelf een wachtwoord instellen</value></data>
+  <data name="CancelSetupLink" xml:space="preserve"><value>Link intrekken</value></data>
+  <data name="MakeSetupLink" xml:space="preserve"><value>Link maken</value></data>
+  <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Instellinks werken (dagen)</value></data>
+  <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>Hoe lang een nieuwe gebruiker met de link van een beheerder een wachtwoord kan kiezen.</value></data>
 </root>

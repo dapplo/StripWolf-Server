@@ -463,6 +463,48 @@ public sealed class ApiClient(HttpClient http)
 
     public Task DeleteUserAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/users/{Esc(id)}");
 
+    /// <summary>Users without a password and users with a setup link, with the link's expiry (admins)</summary>
+    public Task<List<SetupLinkStatusDto>> SetupLinksAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/users/setup-links", AdminJsonContext.Default.ListSetupLinkStatusDto, ct);
+
+    /// <summary>
+    /// A new setup link for the user (replaces an earlier one). For a user who already has a password the server asks for the
+    /// admin's own password again (<paramref name="currentPassword"/>, header <c>X-Current-Password</c>); a wrong or missing one is 403.
+    /// </summary>
+    public async Task<SetupLinkDto> CreateSetupLinkAsync(string userId, string? currentPassword = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/stripwolf/v1/admin/users/{Esc(userId)}/setup-link")
+        {
+            Content = JsonContent.Create(new SetupLinkRequestDto(), AdminJsonContext.Default.SetupLinkRequestDto),
+        };
+        if (!string.IsNullOrEmpty(currentPassword))
+        {
+            request.Headers.TryAddWithoutValidation("X-Current-Password", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(currentPassword)));
+        }
+        using var response = await http.SendAsync(request);
+        await EnsureSuccessAsync(response, default);
+        return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.SetupLinkDto))!;
+    }
+
+    public Task RevokeSetupLinkAsync(string userId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/users/{Esc(userId)}/setup-link");
+
+    /// <summary>Whose account a setup link is for (anonymous); a wrong, used or expired code is 400, too many attempts 429</summary>
+    public Task<AccountSetupInfoDto> CheckSetupLinkAsync(string code, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/account-setup/check", new AccountSetupCheckDto(code), AdminJsonContext.Default.AccountSetupCheckDto,
+            AdminJsonContext.Default.AccountSetupInfoDto, ct);
+
+    /// <summary>Sets the password with a setup link and signs this browser in (the server answers with the session cookie)</summary>
+    public async Task<UserDto> CompleteSetupAsync(AccountSetupRequestDto body, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/stripwolf/v1/account-setup")
+        {
+            Content = JsonContent.Create(body, AdminJsonContext.Default.AccountSetupRequestDto),
+        };
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct, signIn: true);
+        return (await response.Content.ReadFromJsonAsync(Json.UserDto, ct))!;
+    }
+
     /// <summary>
     /// userId null: the caller's own password. <paramref name="currentPassword"/> is the caller's own password, which the server
     /// asks a browser session for again (header <c>X-Current-Password</c>, UTF-8 as base64); a wrong one is a 403.

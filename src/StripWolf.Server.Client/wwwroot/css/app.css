@@ -524,6 +524,7 @@ table.table { width: 100%; border-collapse: collapse; }
 
 .key-box { display: flex; gap: 8px; align-items: center; padding: 10px; background: var(--bg-sunken); border: 1px solid var(--accent); border-radius: var(--radius-sm); }
 .key-box code { flex: 1; overflow-wrap: anywhere; font-family: var(--mono); user-select: all; }
+.setup-link-actions { margin: 10px 0 0; }
 
 /* ---------- dialogs ---------- */
 .modal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgb(0 0 0 / 55%); display: grid; place-items: center; padding: 16px; }

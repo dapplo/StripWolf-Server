@@ -676,6 +676,12 @@ collection/read list") need "Administrator", upload and replace follow "Upload c
 ![The user editor with the roles Administrator, Download files, Page streaming, Upload comics and Replace books, and the library access list](images/user-editor.png)
 *The user editor: rights and library access.*
 
+**New users choose their own password.** In "New user", leave the password empty: the page then shows a one-time **setup link**
+to copy, send by email (from your own mail program) or scan as a QR code. Whoever opens it sees the account's email address,
+chooses a password and is signed in. The link works once, for 7 days (`SetupLinkDays`), and the Users page says who has no password yet
+and whose link has expired. For a user who forgot their password, the key button on the Users page makes such a link too (or sets
+a password, as before). Details: [api-auth.md](api-auth.md#setup-links).
+
 **Passwords** are stored as salted PBKDF2 hashes; failed sign-ins are slowed down per address and per account. Browser sessions
 last 12 hours, or 30 days with "remember me".
 

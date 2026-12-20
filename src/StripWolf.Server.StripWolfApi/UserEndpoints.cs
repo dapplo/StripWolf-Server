@@ -144,7 +144,8 @@ public static class UserEndpoints
         admin.MapPost("", async (HttpContext context, UserAdministration administration) =>
         {
             var creation = (await Http.ReadJsonAsync<UserCreationDto>(context)).ToDomain();
-            var user = await administration.CreateAsync(creation, context.RequestAborted);
+            // StripWolf: without a password the user chooses one with a setup link (POST admin/users/{id}/setup-link)
+            var user = await administration.CreateAsync(creation, context.RequestAborted, passwordOptional: true);
             return TypedResults.Created($"/api/stripwolf/v1/admin/users/{user.Id}", user.ToDto());
         }).RequirePasswordOrSession();
 

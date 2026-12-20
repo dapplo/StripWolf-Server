@@ -1,5 +1,6 @@
 @page "/admin/users"
 @inherits AppComponent
+@using StripWolf.Server.Contracts.Admin
 
 <PageTitle>@Text.AdminUsers · @Text.AppName</PageTitle>
 
@@ -21,13 +22,20 @@
                     @foreach (var user in _users)
                     {
                         var self = user.Id == Session.User?.Id;
+                        var setup = _setup.GetValueOrDefault(user.Id);
                         <tr @key="user.Id">
-                            <td>@user.Email @(self ? $"({Text.You})" : "")</td>
+                            <td>
+                                @user.Email @(self ? $"({Text.You})" : "")
+                                @if (SetupState(setup) is { } state)
+                                {
+                                    <div class="small muted" data-testid="setup-state">@state</div>
+                                }
+                            </td>
                             <td><ul class="chips">@foreach (var r in user.Roles.Where(r => r != UserRoles.User)) { <li><span class="chip">@Text.RoleName(r)</span></li> }</ul></td>
                             <td class="small">@(user.SharedAllLibraries ? Text.AllLibraries : string.Join(", ", user.SharedLibrariesIds.Select(Session.LibraryName).Where(n => n.Length > 0)))</td>
                             <td class="actions">
                                 <button type="button" class="btn small" aria-label="@($"{Text.Edit}: {user.Email}")" @onclick="() => { _editing = user; _editorOpen = true; }"><Icon Name="edit" /></button>
-                                <button type="button" class="btn small" aria-label="@($"{Text.ResetPassword}: {user.Email}")" title="@Text.ResetPassword" @onclick="() => StartReset(user)"><Icon Name="key" /></button>
+                                <button type="button" class="btn small" aria-label="@($"{Text.ResetPassword}: {user.Email}")" title="@Text.ResetPassword" @onclick="() => StartReset(user)" data-testid="reset-password"><Icon Name="key" /></button>
                                 <button type="button" class="btn small danger" aria-label="@($"{Text.Delete}: {user.Email}")" disabled="@self" @onclick="() => _deleting = user"><Icon Name="delete" /></button>
                             </td>
                         </tr>
@@ -39,25 +47,51 @@
 
     @if (_editorOpen)
     {
-        <UserEditor User="_editing" OnClose="() => _editorOpen = false" OnSaved="LoadAsync" />
+        <UserEditor User="_editing" OnClose="() => _editorOpen = false" OnSaved="LoadAsync" OnCreatedWithoutPassword="CreatedWithoutPasswordAsync" />
     }
     @if (_deleting is { } deleting)
     {
         <ConfirmDialog Message="@deleting.Email" OnCancel="() => _deleting = null" OnConfirm="DeleteAsync" />
     }
+    @if (_link is { } link)
+    {
+        <SetupLinkDialog Email="@link.Email" Link="link.Link" OnClose="() => _link = null" />
+    }
     @if (_resetting is { } resetting)
     {
+        var setup = _setup.GetValueOrDefault(resetting.Id);
+        var hasPassword = setup?.PasswordSet != false;
         <Modal Title="@($"{Text.ResetPassword}: {resetting.Email}")" OnClose="() => _resetting = null">
             <ChildContent>
-                <form id="reset-form" @onsubmit="ResetAsync" @onsubmit:preventDefault>
-                    <div class="field"><label for="reset-pw">@Text.NewPassword</label><input id="reset-pw" type="password" autocomplete="new-password" minlength="8" @bind="_newPassword" @bind:event="oninput" required autofocus /><span class="hint">@Text.PasswordTooShort</span></div>
-                    <div class="field"><label for="reset-own">@Text.YourPassword</label><input id="reset-own" type="password" autocomplete="current-password" @bind="_ownPassword" @bind:event="oninput" required data-testid="reset-own-password" /><span class="hint">@Text.YourPasswordHint</span></div>
+                <form id="reset-form" @onsubmit="SubmitResetAsync" @onsubmit:preventDefault>
+                    <fieldset>
+                        <legend class="visually-hidden">@Text.ResetPassword</legend>
+                        <label class="check"><input type="radio" name="reset-way" checked="@_byLink" @onchange="() => _byLink = true" data-testid="reset-by-link" /> @Text.ResetByLink</label>
+                        <span class="hint">@Text.ResetByLinkHint</span>
+                        <label class="check"><input type="radio" name="reset-way" checked="@(!_byLink)" @onchange="() => _byLink = false" data-testid="reset-by-password" /> @Text.ResetBySetting</label>
+                    </fieldset>
+                    @if (setup?.ExpiresDate is { } expires && expires > DateTime.UtcNow)
+                    {
+                        <p class="small" data-testid="setup-link-active">
+                            @Text.SetupLinkActive(Text.DateAndTime(expires))
+                            <button type="button" class="btn small" @onclick="() => RevokeAsync(resetting)" data-testid="revoke-setup-link">@Text.CancelSetupLink</button>
+                        </p>
+                    }
+                    @if (!_byLink)
+                    {
+                        <div class="field"><label for="reset-pw">@Text.NewPassword</label><input id="reset-pw" type="password" autocomplete="new-password" minlength="8" @bind="_newPassword" @bind:event="oninput" required autofocus /><span class="hint">@Text.PasswordTooShort</span></div>
+                    }
+                    @if (!_byLink || hasPassword)
+                    {
+                        <div class="field"><label for="reset-own">@Text.YourPassword</label><input id="reset-own" type="password" autocomplete="current-password" @bind="_ownPassword" @bind:event="oninput" required data-testid="reset-own-password" /><span class="hint">@Text.YourPasswordHint</span></div>
+                    }
                     @if (_resetError is not null) { <p class="form-error" role="alert" data-testid="reset-error">@_resetError</p> }
                 </form>
             </ChildContent>
             <Footer>
                 <button type="button" class="btn" @onclick="() => _resetting = null">@Text.Cancel</button>
-                <button type="submit" form="reset-form" class="btn primary" disabled="@(_newPassword.Length < PasswordStrength.MinLength || _ownPassword.Length == 0)">@Text.Save</button>
+                <button type="submit" form="reset-form" class="btn primary" data-testid="reset-submit"
+                        disabled="@(_busy || (!_byLink && _newPassword.Length < PasswordStrength.MinLength) || ((!_byLink || hasPassword) && _ownPassword.Length == 0))">@(_byLink ? Text.MakeSetupLink : Text.Save)</button>
             </Footer>
         </Modal>
     }
@@ -65,10 +99,14 @@
 
 @code {
     private List<UserDto>? _users;
+    private Dictionary<string, SetupLinkStatusDto> _setup = [];
     private bool _editorOpen;
     private UserDto? _editing;
     private UserDto? _deleting;
     private UserDto? _resetting;
+    private bool _byLink = true;
+    private bool _busy;
+    private (string Email, SetupLinkDto Link)? _link;
     private string _newPassword = "";
     private string _ownPassword = "";
     private string? _resetError;
@@ -77,8 +115,29 @@
 
     private async Task LoadAsync()
     {
-        await TryAsync(async () => _users = (await Api.UsersAsync(Token)).OrderBy(u => u.Email, StringComparer.OrdinalIgnoreCase).ToList());
+        await TryAsync(async () =>
+        {
+            var users = Api.UsersAsync(Token);
+            var setup = Api.SetupLinksAsync(Token);
+            _users = (await users).OrderBy(u => u.Email, StringComparer.OrdinalIgnoreCase).ToList();
+            _setup = (await setup).ToDictionary(s => s.UserId, StringComparer.Ordinal);
+        });
         _users ??= [];
+    }
+
+    /// <summary>The line under a user's email: no password yet, or the state of their setup link</summary>
+    private string? SetupState(SetupLinkStatusDto? setup) => setup switch
+    {
+        null => null,
+        { ExpiresDate: { } expires } when expires > DateTime.UtcNow => Text.SetupLinkActive(Text.DateAndTime(expires)),
+        { ExpiresDate: not null, PasswordSet: false } => Text.NoPasswordLinkExpired,
+        { PasswordSet: false } => Text.NoPasswordYet,
+        _ => null,
+    };
+
+    private async Task CreatedWithoutPasswordAsync(UserDto user)
+    {
+        await TryAsync(async () => _link = (user.Email, await Api.CreateSetupLinkAsync(user.Id)));
     }
 
     private async Task DeleteAsync()
@@ -94,21 +153,42 @@
     private void StartReset(UserDto user)
     {
         _resetting = user;
+        _byLink = true;
         _newPassword = _ownPassword = "";
         _resetError = null;
     }
 
-    private async Task ResetAsync()
+    private async Task RevokeAsync(UserDto user)
+    {
+        if (await TryAsync(() => Api.RevokeSetupLinkAsync(user.Id)))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task SubmitResetAsync()
     {
         var user = _resetting;
-        if (user is null || _newPassword.Length < PasswordStrength.MinLength || _ownPassword.Length == 0)
+        var hasPassword = user is not null && _setup.GetValueOrDefault(user.Id)?.PasswordSet != false;
+        if (user is null || _busy || (!_byLink && _newPassword.Length < PasswordStrength.MinLength) || ((!_byLink || hasPassword) && _ownPassword.Length == 0))
         {
             return;
         }
+        _busy = true;
         try
         {
-            await Api.ChangePasswordAsync(user.Id, _newPassword, _ownPassword);
-            Toaster.Info(Text.PasswordChanged);
+            if (_byLink)
+            {
+                var link = await Api.CreateSetupLinkAsync(user.Id, hasPassword ? _ownPassword : null);
+                _link = (user.Email, link);
+                await LoadAsync();
+            }
+            else
+            {
+                await Api.ChangePasswordAsync(user.Id, _newPassword, _ownPassword);
+                Toaster.Info(Text.PasswordChanged);
+                await LoadAsync();
+            }
             _resetting = null;
             _newPassword = _ownPassword = "";
         }
@@ -119,6 +199,10 @@
         catch (Exception e) when (e is ApiException or HttpRequestException)
         {
             Toaster.Error(e);
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 }

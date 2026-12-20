@@ -27,9 +27,17 @@ public sealed class PasswordHasher(StripWolfOptions options)
         return string.Join('$', Prefix, _iterations.ToString(CultureInfo.InvariantCulture), Convert.ToBase64String(salt), Convert.ToBase64String(hash));
     }
 
-    /// <summary>Checks a password against a stored hash (false for malformed hashes)</summary>
+    /// <summary>
+    /// Checks a password against a stored hash (false for malformed hashes). An empty one (a user who has not chosen a password yet,
+    /// <see cref="UserAdministration.NoPassword"/>) costs the same work as a wrong password, so timing does not tell such accounts.
+    /// </summary>
     public bool Verify(string password, string stored)
     {
+        if (stored.Length == 0)
+        {
+            VerifyDummy(password);
+            return false;
+        }
         var parts = stored.Split('$');
         if (parts.Length != 4 || parts[0] != Prefix
             || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var iterations)

@@ -368,7 +368,7 @@
   <data name="PasswordChanged" xml:space="preserve"><value>Password changed.</value></data>
   <data name="LostPasswordLink" xml:space="preserve"><value>Lost your password?</value></data>
   <data name="LostPassword" xml:space="preserve"><value>Lost password</value></data>
-  <data name="LostPasswordUser" xml:space="preserve"><value>Ask an administrator of this server: they can set a new password for you under Users.</value></data>
+  <data name="LostPasswordUser" xml:space="preserve"><value>Ask an administrator of this server: they can send you a setup link under Users, with which you choose a new password.</value></data>
   <data name="LostPasswordAdmin" xml:space="preserve"><value>If you are the administrator and nobody else can do that, add this setting to the server (for Docker: under environment) and restart it:</value></data>
   <data name="LostPasswordAdminThen" xml:space="preserve"><value>The server then writes a one-time code to its log and to the file password-reset-code.txt in its data folder. Come back to this page to enter it.</value></data>
   <data name="ResetIntro" xml:space="preserve"><value>Enter the one-time code from the server log, or from the file password-reset-code.txt in the data folder, and choose a new password for the administrator.</value></data>
@@ -2326,4 +2326,38 @@
   <data name="SettingHint_Update_Check" xml:space="preserve"><value>Asks GitHub every 12 hours; the Server page shows what is new.</value></data>
   <data name="SettingLabel_Update_PreReleases" xml:space="preserve"><value>Offer pre-releases</value></data>
   <data name="SettingHint_Update_PreReleases" xml:space="preserve"><value>A build of every merge to main. A server that runs a pre-release is offered newer ones either way.</value></data>
+  <data name="WelcomeTitle" xml:space="preserve"><value>Welcome</value></data>
+  <data name="WelcomeIntro" xml:space="preserve"><value>You have an account on {0}. Choose your password to sign in.</value></data>
+  <data name="ChooseYourPassword" xml:space="preserve"><value>Your password</value></data>
+  <data name="SetPasswordAndSignIn" xml:space="preserve"><value>Save password and sign in</value></data>
+  <data name="SetupLinkValidUntil" xml:space="preserve"><value>This link works once, until {0}.</value></data>
+  <data name="SetupLinkInvalid" xml:space="preserve"><value>This link does not work (any more).</value></data>
+  <data name="SetupLinkInvalidHint" xml:space="preserve"><value>A setup link works once and only for a few days. Ask the administrator who sent it for a new one.</value></data>
+  <data name="PasswordAtLeast" xml:space="preserve"><value>Use at least {0} characters.</value></data>
+  <data name="SetupLinkFor" xml:space="preserve"><value>Setup link for {0}</value></data>
+  <data name="SetupLinkIntro" xml:space="preserve"><value>Send this link to {0}. Whoever opens it chooses the password of this account and is signed in. It works once, until {1}, and is shown only now.</value></data>
+  <data name="SendByEmail" xml:space="preserve"><value>Send by email</value></data>
+  <data name="SetupLinkQrLabel" xml:space="preserve"><value>QR code with the setup link</value></data>
+  <data name="SetupLinkQrHint" xml:space="preserve"><value>Standing next to them? Let them scan this with their phone's camera.</value></data>
+  <data name="SetupLinkPrivate" xml:space="preserve"><value>Send it only to this person: the link is as good as a password until it is used.</value></data>
+  <data name="SetupMailSubject" xml:space="preserve"><value>Your comics account</value></data>
+  <data name="SetupMailBody" xml:space="preserve"><value>Hi,
+
+you have an account on my comics server. Open this link to choose your password:
+
+{0}
+
+The link works once, until {1}.</value></data>
+  <data name="PasswordOptional" xml:space="preserve"><value>Password (optional)</value></data>
+  <data name="PasswordOptionalHint" xml:space="preserve"><value>Leave it empty: you get a setup link, and the user chooses their own password with it. Otherwise at least 8 characters.</value></data>
+  <data name="SetupLinkActive" xml:space="preserve"><value>Setup link sent, works until {0}</value></data>
+  <data name="NoPasswordLinkExpired" xml:space="preserve"><value>No password yet: the setup link has expired</value></data>
+  <data name="NoPasswordYet" xml:space="preserve"><value>No password yet</value></data>
+  <data name="ResetByLink" xml:space="preserve"><value>Send a setup link</value></data>
+  <data name="ResetByLinkHint" xml:space="preserve"><value>The user chooses the new password themselves; you never see it.</value></data>
+  <data name="ResetBySetting" xml:space="preserve"><value>Set a password myself</value></data>
+  <data name="CancelSetupLink" xml:space="preserve"><value>Cancel link</value></data>
+  <data name="MakeSetupLink" xml:space="preserve"><value>Make link</value></data>
+  <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Setup links work for (days)</value></data>
+  <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>How long a new user can choose a password with the link an admin made.</value></data>
 </root>

@@ -8,7 +8,7 @@
             @if (User is null)
             {
                 <div class="field"><label for="u-email">@Text.Email</label><input id="u-email" type="email" autocomplete="off" @bind="_email" required autofocus /></div>
-                <div class="field"><label for="u-pw">@Text.Password</label><input id="u-pw" type="password" autocomplete="new-password" minlength="8" @bind="_password" required /><span class="hint">@Text.PasswordTooShort</span></div>
+                <div class="field"><label for="u-pw">@Text.PasswordOptional</label><input id="u-pw" type="password" autocomplete="new-password" minlength="8" @bind="_password" data-testid="new-user-password" /><span class="hint">@Text.PasswordOptionalHint</span></div>
             }
             <fieldset>
                 <legend>@Text.Roles</legend>
@@ -65,6 +65,9 @@
     [Parameter] public UserDto? User { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnSaved { get; set; }
+
+    /// <summary>A new user was added without a password (they choose it with a setup link)</summary>
+    [Parameter] public EventCallback<UserDto> OnCreatedWithoutPassword { get; set; }
 
     private string _email = "", _password = "";
     private bool _admin, _download, _streaming = true, _upload, _replace, _serverSync, _panelEdit, _all = true, _busy;
@@ -144,16 +147,17 @@
                 _busy = false;
                 return;
             }
-            if (_password.Length < PasswordStrength.MinLength)
+            if (_password.Length is > 0 and < PasswordStrength.MinLength)
             {
                 _error = Text.PasswordTooShort;
                 _busy = false;
                 return;
             }
             var body = new UserCreationDto { Email = _email.Trim(), Password = _password, Roles = Roles(), SharedLibraries = shared };
+            UserDto? created = null;
             ok = await TryAsync(async () =>
             {
-                var created = await Api.CreateUserAsync(body);
+                created = await Api.CreateUserAsync(body);
                 if (_onlyShelves)
                 {
                     await Api.SetUserShelvesAsync(created.Id, [.. _shelfIds]);
@@ -161,6 +165,11 @@
             }, Text.Saved);
             if (ok)
             {
+                if (_password.Length == 0 && created is not null)
+                {
+                    // no password: the user chooses one with a setup link, which the page makes and shows
+                    await OnCreatedWithoutPassword.InvokeAsync(created);
+                }
                 _password = "";
             }
         }

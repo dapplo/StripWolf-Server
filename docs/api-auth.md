@@ -137,6 +137,70 @@ start was used). The browser's sign-in page links to it ("Lost your password?").
 same trust as the recovery code (`docs/backup.md`); the setting is container-only and is to be removed afterwards, because every
 start with it makes a new code.
 
+## Setup links
+
+An admin does not have to choose (or know) the password of a new user. `POST /api/stripwolf/v1/admin/users` without a password
+(or with an empty one) creates the user without any: nothing can sign in to that account yet. Then the admin makes a **setup link**
+for them:
+
+```http
+POST /api/stripwolf/v1/admin/users/0SFXV7V0WNQGA/setup-link
+Cookie: stripwolf_session=v1....
+X-Requested-With: XMLHttpRequest
+Content-Type: application/json
+
+{}
+```
+```json
+{"userId":"0SFXV7V0WNQGA","link":"https://comics.example.org/welcome#q2Zr8x0-...43 characters...","expiresDate":"2026-12-27T09:00:00Z"}
+```
+
+The link holds a one-time code of 256 random bits in its fragment (never sent to the server, kept in its logs or passed on as a
+referrer); the server stores only an HMAC of it. It is shown only in this answer (`Cache-Control: no-store`). It works **once**, for
+`SetupLinkDays` days (7; 1 to 30), and only while the user's security stamp is unchanged: setting a password another way, "Sign
+out everywhere" or deleting the user ends it. A user has at most one link: a new one replaces the old, `DELETE admin/users/{id}/setup-link`
+cancels it. `baseUrl` in the body chooses the address (as for pairing: default `PublicUrl`, else the address the browser used).
+The browser's Users page shows the link with a Copy button, a "Send by email" button (a `mailto:` link for the admin's own mail
+program; the server sends no mail) and a QR code.
+
+The same works for a user who **forgot their password**: the admin makes a link for them instead of setting a password. Because a
+link then hands an existing account to whoever opens it, a browser session must prove the admin's own password again
+(`X-Current-Password`, as for `PATCH admin/users/{id}/password`); for a user without a password it need not. An API key can never
+make a link (**403**, "What an API key cannot do"). The old password works until the link is used.
+
+`GET /api/stripwolf/v1/admin/users/setup-links` lists every user without a password and every user with a link:
+`[{"userId":"0SFXV7V0WNQGA","passwordSet":false,"expiresDate":"2026-12-27T09:00:00Z"}]` (`expiresDate` in the past: expired;
+null: no link).
+
+The link opens the browser's page `/welcome`, which takes the code from the fragment, removes it from the address bar and asks,
+without signing in:
+
+```http
+POST /api/stripwolf/v1/account-setup/check
+Content-Type: application/json
+
+{"code":"q2Zr8x0-..."}
+```
+```json
+{"email":"reader@example.com","expiresDate":"2026-12-27T09:00:00Z","serverName":"StripWolf Server","minPasswordLength":8}
+```
+
+Then the user chooses the password:
+
+```http
+POST /api/stripwolf/v1/account-setup
+Content-Type: application/json
+X-Requested-With: XMLHttpRequest
+
+{"code":"q2Zr8x0-...","password":"the-chosen-password","rememberMe":true}
+```
+
+**200** with the `UserDto` and the session cookie of a password sign-in: the password is set, the user's other sessions and unused
+pairing codes end, the link is gone. A wrong, used or expired code answers **400** (`The setup link is invalid, used or has
+expired`) on both endpoints and counts like a failed sign-in for the address (**429** with `Retry-After` after a few); a too short
+password answers **400** and leaves the link usable. Without `X-Requested-With` the answer is **403** (login CSRF, as for
+`pairing/sign-in`). Komga's `POST /api/v2/users` still needs a password.
+
 ## API keys
 
 Create (any authenticated user, for themselves):
@@ -165,6 +229,7 @@ both APIs, and work with Basic credentials or the session cookie:
 - `PATCH users/me/password` and `PATCH admin/users/{id}/password` (Komga: `/api/v2/...`)
 - `POST users/me/api-keys` (a new key)
 - `POST /api/stripwolf/v1/pairing` (an app pairing code or a browser sign-in code)
+- for an admin's key: `POST` and `DELETE admin/users/{id}/setup-link` (a setup link hands out the account, "Setup links")
 - for an admin's key: `POST`, `PATCH` and `DELETE admin/users[/{id}]` (Komga: `/api/v2/users`): a leaked admin key could otherwise
   make itself a second admin with a password of its choosing, or give any user every role
 - for an admin's key: `GET admin/backups/{name}/download`, `POST admin/backups/upload`, `POST admin/backups/{name}/restore` and
