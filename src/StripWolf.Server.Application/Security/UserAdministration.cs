@@ -67,13 +67,14 @@ public sealed partial class UserAdministration(
             }
             return;
         }
+        if (await users.CountAsync(cancellationToken) > 0)
+        {
+            // the configured admin is only used for an empty database
+            return;
+        }
         try
         {
             await ClaimAsync(options.AdminEmail, options.AdminPassword, cancellationToken);
-        }
-        catch (ServiceException exception) when (exception.Message.Contains("claimed", StringComparison.Ordinal))
-        {
-            // Users exist already: the configured admin is only used for an empty database
         }
         catch (ServiceException exception)
         {

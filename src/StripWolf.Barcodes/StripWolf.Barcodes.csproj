@@ -13,7 +13,7 @@
     <IsTrimmable>true</IsTrimmable>
     <IsPackable>true</IsPackable>
     <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md) -->
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <PackageId>Dapplo.StripWolf.Barcodes</PackageId>
     <Description>Comic barcode reading of StripWolf: the EAN-13 (ISBN or UPC) on a comic's back cover, front cover or indicia page, with the 2- or 5-digit add-on that names a US comic's issue, small barcodes on low-resolution scans and sideways or upside-down codes included. Through ZXing.Net; AOT and trimming safe, works on Android and iOS.</Description>
     <PackageTags>stripwolf;comics;barcode;isbn;upc;ean13</PackageTags>

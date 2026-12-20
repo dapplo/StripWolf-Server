@@ -1160,7 +1160,7 @@ public sealed class ImportService(
             }
             catch (ServiceException exception)
             {
-                var taken = exception.Error == ServiceError.Conflict && exception.Message.Contains("already exists", StringComparison.Ordinal);
+                var taken = exception.Code == UploadService.NameTaken;
                 logger.LogInformation("Import {Item}: {Path} not placed: {Reason}", item.Id, item.Path, exception.Message);
                 return await repository.UpdateItemAsync(item with
                 {
@@ -1420,6 +1420,4 @@ public sealed class ImportService(
         var utc = value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc);
         return new DateTime(utc.Ticks - (utc.Ticks % TimeSpan.TicksPerMillisecond), DateTimeKind.Utc);
     }
-
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

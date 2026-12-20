@@ -757,6 +757,11 @@
   <data name="Conversions" xml:space="preserve"><value>Omzettingen</value></data>
   <data name="ConversionsIntro" xml:space="preserve"><value>Pdf's, strip-EPUB's en solide RAR- en 7z-archieven worden na elke scan op de achtergrond naar CBZ omgezet, één tegelijk: naar de schrijfmap van de bibliotheek als ze die heeft, anders vooraf naar de omzettingscache van de server. Lezers gaan altijd voor.</value></data>
   <data name="ConvertOnScanOff" xml:space="preserve"><value>Omzetten na scans staat uit (StripWolf:ConvertOnScan); boeken worden omgezet als ze voor het eerst gelezen of als CBZ gedownload worden.</value></data>
+  <data name="ConversionTarget_READ_ONLY" xml:space="preserve"><value>Er wordt geen CBZ opgeslagen: de bibliotheek is alleen-lezen en heeft geen schrijfmap.</value></data>
+  <data name="ConversionTarget_UNAVAILABLE" xml:space="preserve"><value>Er wordt geen CBZ opgeslagen: de bibliotheek is niet beschikbaar.</value></data>
+  <data name="ConversionTarget_WRITE_FOLDER_MISSING" xml:space="preserve"><value>Er wordt geen CBZ opgeslagen: de schrijfmap {0} bestaat niet.</value></data>
+  <data name="ConversionTargetInsteadAfterScan" xml:space="preserve"><value>Haar pdf's, EPUB's en solide archieven worden in plaats daarvan na elke scan in de omzettingscache omgezet. Stel een schrijfmap in bij de instellingen van de bibliotheek.</value></data>
+  <data name="ConversionTargetInsteadWhenRead" xml:space="preserve"><value>Haar pdf's, EPUB's en solide archieven worden in plaats daarvan omgezet in de omzettingscache wanneer ze voor het eerst gelezen worden. Stel een schrijfmap in bij de instellingen van de bibliotheek.</value></data>
   <data name="NotPreConverted_1" xml:space="preserve"><value>1 boek</value></data>
   <data name="NotPreConverted_2" xml:space="preserve"><value>{0} boeken</value></data>
   <data name="NotPreConverted_3" xml:space="preserve"><value> niet vooraf omgezet: de omzettingscache is vol; verhoog ConvertedCacheMaxBytes of geef de bibliotheek een schrijfmap. Ze worden omgezet als ze voor het eerst gelezen worden.</value></data>

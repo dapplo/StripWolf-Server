@@ -393,7 +393,7 @@ public sealed class ConversionService(
             return GetStatus(info);
         }
         var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken);
-        if (library is { ConvertToCbz: true } && (library.ConvertSolidArchives || !IsSolidArchive(info)) && await TargetLibraryAsync(library, cancellationToken) is not null)
+        if (library is { ConvertToCbz: true } && (library.ConvertSolidArchives || !IsSolidArchive(info)) && StoresCbzs(library))
         {
             lock (_lock)
             {
@@ -425,7 +425,7 @@ public sealed class ConversionService(
         }
         return (info.ContentKind != BookContentKinds.Text || (library.ConvertTextBooks && PdfPages.IsPdf(info)))
             && (!IsSolidArchive(info) || library.ConvertSolidArchives)
-            && await TargetLibraryAsync(library, cancellationToken) is not null;
+            && StoresCbzs(library);
     }
 
     /// <summary>The book's CBZ in its library's write folder when it is there and made from the file as it is now, else null</summary>
@@ -515,7 +515,7 @@ public sealed class ConversionService(
         }
         if (library.ConvertToCbz)
         {
-            var problem = await TargetProblemAsync(library, cancellationToken);
+            var problem = TargetProblemText(library);
             NoteTargetProblem(library, problem);
             if (problem is null)
             {
@@ -701,9 +701,9 @@ public sealed class ConversionService(
         var targetProblems = new List<ConversionTargetProblem>();
         foreach (var library in await libraries.ListAsync(LibraryAccess.All, cancellationToken))
         {
-            if (libraryVisible(library.Id) && await TargetProblemAsync(library, cancellationToken) is { } problem)
+            if (libraryVisible(library.Id) && library.ConvertToCbz && TargetProblem(library) is { } problem)
             {
-                targetProblems.Add(new ConversionTargetProblem(library.Id, library.Name, problem));
+                targetProblems.Add(new ConversionTargetProblem(library.Id, library.Name, TargetProblemText(library)!, problem.Code, problem.Folder));
             }
         }
         return new ConversionOverview(options.ConvertOnScan, waiting, current, jobs.Where(job => !job.Running).ToList(), failures, notPreConverted,
@@ -773,7 +773,7 @@ public sealed class ConversionService(
         {
             var (waiting, running, failed, notPreConverted) = queue.GetValueOrDefault(library.Id);
             int convertible = 0, converted = 0;
-            var intoLibrary = library.ConvertToCbz && !library.Unavailable && await TargetLibraryAsync(library, cancellationToken) is not null;
+            var intoLibrary = library.ConvertToCbz && !library.Unavailable && StoresCbzs(library);
             if (intoLibrary || options.ConvertOnScan)
             {
                 // the filters of QueueLibraryConversionsAsync and QueueAheadOfTimeAsync
@@ -1263,11 +1263,11 @@ public sealed class ConversionService(
         {
             return false;
         }
-        if (await TargetLibraryAsync(source, cancellationToken) is null)
+        if (!StoresCbzs(source))
         {
             // the write folder went away (or the library became read-only) after the job was queued: convert into the cache instead,
             // as after a scan
-            NoteTargetProblem(source, await TargetProblemAsync(source, cancellationToken));
+            NoteTargetProblem(source, TargetProblemText(source));
             if (options.ConvertOnScan)
             {
                 Request(book.Info, ConversionPriority.AheadOfTime, ConversionKinds.AheadOfTime);
@@ -1358,37 +1358,42 @@ public sealed class ConversionService(
         return true;
     }
 
-    /// <summary>The library itself when it can store its CBZs (it has a write folder and is available), else null</summary>
-    public Task<Library?> TargetLibraryAsync(Library library, CancellationToken cancellationToken) =>
-        Task.FromResult(TargetProblem(library) is null ? library : null);
+    /// <summary>Whether the library can store its CBZs as books: it has a write folder and is available</summary>
+    private static bool StoresCbzs(Library library) => TargetProblem(library) is null;
 
-    /// <summary>Why a library cannot store its CBZs, or null</summary>
-    private static string? TargetProblem(Library library)
+    /// <summary>Why a library cannot store its CBZs (a <see cref="ConversionTargetCodes"/> code, and the write folder that is missing), or null</summary>
+    private static (string Code, string? Folder)? TargetProblem(Library library)
     {
         if (LibraryRoots.WriteFolder(library) is not { } folder)
         {
-            return "it is read-only and has no write folder";
+            return (ConversionTargetCodes.ReadOnly, null);
         }
         if (library.Unavailable)
         {
-            return "it is unavailable";
+            return (ConversionTargetCodes.Unavailable, null);
         }
-        return Directory.Exists(folder) ? null : $"its write folder {folder} does not exist";
+        return Directory.Exists(folder) ? null : (ConversionTargetCodes.WriteFolderMissing, folder);
     }
 
     /// <summary>
-    /// Why a library with <c>convertToCbz</c> stores no CBZ, and what happens instead; null when it has a write folder or does not
-    /// convert to CBZ
+    /// Why a library with <c>convertToCbz</c> stores no CBZ, and what happens instead, in words for the log; null when it has a write
+    /// folder or does not convert to CBZ
     /// </summary>
-    public Task<string?> TargetProblemAsync(Library library, CancellationToken cancellationToken)
+    private string? TargetProblemText(Library library)
     {
         if (!library.ConvertToCbz || TargetProblem(library) is not { } problem)
         {
-            return Task.FromResult<string?>(null);
+            return null;
         }
-        return Task.FromResult<string?>($"No CBZ is stored: {problem}. Its PDFs, EPUBs and solid archives are converted into the conversion cache "
+        var reason = problem.Code switch
+        {
+            ConversionTargetCodes.ReadOnly => "it is read-only and has no write folder",
+            ConversionTargetCodes.Unavailable => "it is unavailable",
+            _ => $"its write folder {problem.Folder} does not exist",
+        };
+        return $"No CBZ is stored: {reason}. Its PDFs, EPUBs and solid archives are converted into the conversion cache "
             + (options.ConvertOnScan ? "after each scan" : "when they are first read")
-            + " instead. Set a write folder in the library settings.");
+            + " instead. Set a write folder in the library settings.";
     }
 
     /// <summary>Logs a library's missing write folder once per reason, and forgets it when it is fine again</summary>

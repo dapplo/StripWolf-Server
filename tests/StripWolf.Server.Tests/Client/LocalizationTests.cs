@@ -104,6 +104,18 @@ public partial class LocalizationTests
         Assert.Equal("Aan, importeert wijzigingen na 1 min 30 s rust", LibraryCardView.Watching(true, 90));
     }
 
+    [Fact]
+    public void A_conversion_target_problem_is_shown_in_the_ui_language_from_its_code()
+    {
+        using var _ = new UiCulture("de");
+
+        Assert.Equal("Es wird kein CBZ gespeichert: Ihr Schreibordner /extra existiert nicht. Ihre PDFs, EPUBs und Solid-Archive werden stattdessen "
+            + "nach jedem Scan in den Umwandlungs-Cache umgewandelt. Lege in den Bibliothekseinstellungen einen Schreibordner fest.",
+            Text.ConversionTargetProblem("WRITE_FOLDER_MISSING", "/extra", "No CBZ is stored: ...", convertOnScan: true));
+        // a code this client does not know: the server's words
+        Assert.Equal("Something new", Text.ConversionTargetProblem("", null, "Something new", convertOnScan: false));
+    }
+
     [Theory]
     [InlineData("de.UTF-8", "de")]
     [InlineData("nl-BE", "nl")]

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -68,12 +69,15 @@ public sealed class XhrHeaderHandler(Func<string>? currentPage = null, Action? s
 }
 
 /// <summary>A non-success answer of the API</summary>
-public sealed class ApiException(HttpStatusCode status, string message, TimeSpan? retryAfter = null) : Exception(message)
+public sealed class ApiException(HttpStatusCode status, string message, TimeSpan? retryAfter = null, long? uploadOffset = null) : Exception(message)
 {
     public HttpStatusCode Status { get; } = status;
 
     /// <summary>From <c>Retry-After</c> on 429</summary>
     public TimeSpan? RetryAfter { get; } = retryAfter;
+
+    /// <summary>From <c>Upload-Offset</c> on an upload's 409: the bytes the server has, so the upload goes on from there</summary>
+    public long? UploadOffset { get; } = uploadOffset;
 }
 
 /// <summary>
@@ -172,7 +176,10 @@ public sealed class ApiClient(HttpClient http)
             { Date: { } date } => date - DateTimeOffset.UtcNow,
             _ => null,
         };
-        throw new ApiException(response.StatusCode, string.IsNullOrWhiteSpace(message) ? $"{(int)response.StatusCode} {response.ReasonPhrase}" : message, retryAfter);
+        long? uploadOffset = response.Headers.TryGetValues("Upload-Offset", out var offsets)
+            && long.TryParse(offsets.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var offset) ? offset : null;
+        throw new ApiException(response.StatusCode, string.IsNullOrWhiteSpace(message) ? $"{(int)response.StatusCode} {response.ReasonPhrase}" : message,
+            retryAfter, uploadOffset);
     }
 
     // ---------- claim and sign-in ----------

@@ -13,7 +13,7 @@
     <IsTrimmable>true</IsTrimmable>
     <IsPackable>true</IsPackable>
     <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md). 1.2.0: names from file names (StripWolf.Formats.Naming); 1.3.0: series titles without collection status tags like (ic) 1-12; 1.6.0: container detection from the first bytes (StripWolf.Formats.Containers); 1.7.0: the archive types (StripWolf.Formats.Archives) that Dapplo.StripWolf.Archives implements; 1.8.0: PageEntries (which entries are pages), ISBN/GTIN/UPC rules (StripWolf.Formats.Identifiers), SafeFileNames; 1.9.0: barcode numbers (UPC with add-on) in recognized text (IssueCodeText); 1.10.0: normalized panels and their ACBF frames (StripWolf.Formats.Panels); 1.11.0: the quality comparison of two copies of a book (StripWolf.Formats.Quality) -->
-    <Version>1.19.0</Version>
+    <Version>1.19.1</Version>
     <PackageId>Dapplo.StripWolf.Formats</PackageId>
     <Description>Comic file formats of StripWolf: container detection from the first bytes (a .cbr that is a ZIP), ComicInfo.xml and ACBF (with panel frames) reading and writing, natural page order, image type and size from file headers, EPUB picture-book detection and metadata, series, number, title and year from file names, normalized panels and their ACBF frames. No dependencies, AOT and trimming safe.</Description>
     <PackageTags>stripwolf;comics;comicinfo;acbf;cbz;epub;filename</PackageTags>

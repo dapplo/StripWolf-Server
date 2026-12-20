@@ -108,5 +108,20 @@ public sealed record ConversionPause(string Folder, long FreeBytes, long NeededB
 /// <summary>A library that converts to CBZ but cannot store the CBZs as books (<see cref="ConversionOverview.TargetProblems"/>)</summary>
 /// <param name="LibraryId">The library with <c>convertToCbz</c></param>
 /// <param name="LibraryName">Its name</param>
-/// <param name="Reason">What is wrong and what the server does instead, in words</param>
-public sealed record ConversionTargetProblem(string LibraryId, string LibraryName, string Reason);
+/// <param name="Reason">What is wrong and what the server does instead, in words (English, as logged)</param>
+/// <param name="Code">What is wrong, one of <see cref="ConversionTargetCodes"/> (the browser shows it in its language)</param>
+/// <param name="Folder">The write folder that does not exist (<see cref="ConversionTargetCodes.WriteFolderMissing"/>)</param>
+public sealed record ConversionTargetProblem(string LibraryId, string LibraryName, string Reason, string Code, string? Folder);
+
+/// <summary>Why a library that converts to CBZ cannot store the CBZs as books (<see cref="ConversionTargetProblem.Code"/>)</summary>
+public static class ConversionTargetCodes
+{
+    /// <summary>The library is read-only and has no write folder</summary>
+    public const string ReadOnly = "READ_ONLY";
+
+    /// <summary>The library is unavailable (its folder is gone)</summary>
+    public const string Unavailable = "UNAVAILABLE";
+
+    /// <summary>Its write folder does not exist</summary>
+    public const string WriteFolderMissing = "WRITE_FOLDER_MISSING";
+}

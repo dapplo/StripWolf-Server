@@ -418,6 +418,13 @@ public class LibraryConversionTests
             Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
         }
         Assert.True(Directory.Exists(extra)); // created, its parent exists
+        // a write folder that goes away is named on the Conversions page, as a code the browser translates
+        Directory.Delete(extra);
+        var problem = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions", Ct)))["targetProblems"]!.AsArray().Single()!;
+        Assert.Equal((readOnly, "WRITE_FOLDER_MISSING", extra), (problem["libraryId"]!.GetValue<string>(), problem["code"]!.GetValue<string>(), problem["folder"]!.GetValue<string>()));
+        Assert.Contains("does not exist", problem["reason"]!.GetValue<string>(), StringComparison.Ordinal);
+        Directory.CreateDirectory(extra);
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions", Ct)))["targetProblems"]!.AsArray());
         using (var inside = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Inside", root = extra }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, inside.StatusCode);

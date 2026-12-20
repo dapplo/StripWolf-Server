@@ -31,7 +31,7 @@
         }
         @foreach (var problem in _overview.TargetProblems)
         {
-            <p class="notice warn" role="status" data-testid="conversion-target-problem"><a href="admin/libraries">@problem.LibraryName</a>: @problem.Reason</p>
+            <p class="notice warn" role="status" data-testid="conversion-target-problem"><a href="admin/libraries">@problem.LibraryName</a>: @Text.ConversionTargetProblem(problem.Code, problem.Folder, problem.Reason, _overview.ConvertOnScan)</p>
         }
         @if (_overview.NotPreConverted > 0)
         {

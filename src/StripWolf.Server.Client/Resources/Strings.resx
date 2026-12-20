@@ -757,6 +757,11 @@
   <data name="Conversions" xml:space="preserve"><value>Conversions</value></data>
   <data name="ConversionsIntro" xml:space="preserve"><value>PDFs, comic EPUBs and solid RAR and 7z archives are converted to CBZ in the background, one at a time, after each scan: into the library's write folder when it has one, otherwise ahead of time into the server's conversion cache. Readers always come first.</value></data>
   <data name="ConvertOnScanOff" xml:space="preserve"><value>Conversion after scans is off (StripWolf:ConvertOnScan); books are converted when they are first read or downloaded as CBZ.</value></data>
+  <data name="ConversionTarget_READ_ONLY" xml:space="preserve"><value>No CBZ is stored: the library is read-only and has no write folder.</value></data>
+  <data name="ConversionTarget_UNAVAILABLE" xml:space="preserve"><value>No CBZ is stored: the library is unavailable.</value></data>
+  <data name="ConversionTarget_WRITE_FOLDER_MISSING" xml:space="preserve"><value>No CBZ is stored: its write folder {0} does not exist.</value></data>
+  <data name="ConversionTargetInsteadAfterScan" xml:space="preserve"><value>Its PDFs, EPUBs and solid archives are converted into the conversion cache after each scan instead. Set a write folder in the library settings.</value></data>
+  <data name="ConversionTargetInsteadWhenRead" xml:space="preserve"><value>Its PDFs, EPUBs and solid archives are converted into the conversion cache when they are first read instead. Set a write folder in the library settings.</value></data>
   <data name="NotPreConverted_1" xml:space="preserve"><value>1 book</value></data>
   <data name="NotPreConverted_2" xml:space="preserve"><value>{0} books</value></data>
   <data name="NotPreConverted_3" xml:space="preserve"><value> not pre-converted: the conversion cache is full; raise ConvertedCacheMaxBytes or give the library a write folder. They are converted when first read.</value></data>

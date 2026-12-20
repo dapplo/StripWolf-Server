@@ -48,6 +48,9 @@ public sealed class UploadService(
     ILogger<UploadService> logger)
 {
     public const string OffsetHeader = "Upload-Offset";
+
+    /// <summary>The <see cref="ServiceException.Code"/> of a file that cannot be stored because its name is taken</summary>
+    public const string NameTaken = "NAME_TAKEN";
     private const int CopyBufferBytes = 64 * 1024;
 
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _sessionLocks = new(StringComparer.Ordinal);
@@ -718,7 +721,7 @@ public sealed class UploadService(
         catch (LibraryWriteException exception)
         {
             throw exception.Conflict
-                ? new ServiceException(ServiceError.Conflict, "A file with this name already exists in the series")
+                ? new ServiceException(ServiceError.Conflict, "A file with this name already exists in the series") { Code = NameTaken }
                 : new ServiceException(ServiceError.Conflict, "The file cannot be stored there: " + exception.Message);
         }
     }
@@ -863,7 +866,7 @@ public sealed class UploadService(
             var folder = SeriesFolder(target) is { } series ? Path.Join(root, series) : root;
             if (File.Exists(Path.Join(folder, target.BaseName + FileNameSanitizer.ExtensionOf(format))))
             {
-                throw new ServiceException(ServiceError.Conflict, "A file with this name already exists in the series");
+                throw new ServiceException(ServiceError.Conflict, "A file with this name already exists in the series") { Code = NameTaken };
             }
         }
         catch (LibraryWriteException exception)
