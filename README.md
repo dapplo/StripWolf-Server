@@ -51,6 +51,16 @@ More, with screenshots: [docs/features.md](docs/features.md).
 - [Browser client](docs/client.md): structure of the Blazor client and the routes it uses.
 - [Benchmarks](docs/benchmarks.md): measured scan and reading performance.
 - [NuGet packages](docs/packages.md): the code shared with the StripWolf app, its versioning and how to release it.
+- [Backups and recovery](docs/backup.md): the automatic database backups, restoring one, and the recovery page.
+- [Book search](docs/book-search.md): the "Find books" page and its conditions.
+- [Names from file names](docs/file-names.md): how titles, series and numbers are read from file and folder names.
+- [Import folders](docs/imports.md): an inbox per library for new comics, its decisions, journal and undo.
+- [Remote sync](docs/remote-sync.md): copying the comics this server lacks from a friend's Komga or StripWolf Server.
+- [Loose books](docs/loose-books.md): one-shots in a library's folder and joining them to a series.
+- [ISBN lookup](docs/isbn-lookup.md): book details from online catalogues by ISBN or UPC, and "Fetch details" by title.
+- [OCR](docs/ocr.md): ISBNs read from imprint pages.
+- [Access log](docs/access-log.md): requests without sign-in, per address and day.
+- [Continuous integration](docs/ci.md): the GitHub Actions workflows, what each builds and publishes.
 
 ## License
 
