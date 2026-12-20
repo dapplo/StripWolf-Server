@@ -176,6 +176,15 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
   tier it comes last: it starts only when no barcode search of any library waits and gives way to one queued meanwhile, so all
   barcodes are read first (about 0.05 s a book against 0.85 s for OCR). A found ISBN
   queues the ISBN lookup when the library has it on; the lookup runs on its own network lane beside the OCR, which never stops for it.
+- **In which order** (`EvidenceOrder`): a code is printed in the books of a series or in none of them far more often than in
+  some: on Robin's libraries about nine of ten ISBNs the OCR found were in a series where another book had an ISBN already (93 %
+  of the English, 88 % of the Dutch, 89 % of the German finds). So a run reads the books of **series with a code** first (a book
+  of the series has an ISBN that is not a guess from a title search, or a barcode number in `book_gtin`), then **three books of
+  every other series** (its first, middle and last waiting book: a series that got its codes late shows them in the last one),
+  then the rest. A find in one of those three moves the waiting books of its series to the front at once. Every book is still
+  read, only the order differs: a run over a large library that takes days has found most of what there is to find in its first
+  part, and the lookups of those ISBNs start that much earlier. A run that gives way starts again with the order worked out
+  anew, so finds made meanwhile (the barcode search, ISBNs someone entered) count.
 - **Books at the same time**: as many as the server setting `StripWolf:IdentificationSpeed` gives (`QUIET` one, `BALANCED` half
   the processors, `FAST` all but one; one while someone reads), but no more than one per 512 MB of memory the server may use
   after its first gigabyte, so a 2 GB container reads two books at the same time at most. Each book read at the same time has

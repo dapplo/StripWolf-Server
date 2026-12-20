@@ -4,10 +4,11 @@ namespace StripWolf.Server.Application.Persistence;
 public interface IOcrRepository
 {
     /// <summary>
-    /// The ids of the books of a library that need a search by reader <paramref name="readerVersion"/>, in id order (oldest first);
-    /// with barcodes on, only books whose barcode search by reader <paramref name="barcodeVersion"/> is done
+    /// The books of a library that need a search by reader <paramref name="readerVersion"/>, series by series (oldest first) and in
+    /// the order of their series, each with whether a book of its series has a code already (an ISBN that is not a guess from a title
+    /// search, or a barcode number); with barcodes on, only books whose barcode search by reader <paramref name="barcodeVersion"/> is done
     /// </summary>
-    Task<List<string>> ListPendingAsync(string libraryId, int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default);
+    Task<List<PendingBook>> ListPendingAsync(string libraryId, int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default);
 
     /// <summary>Books that need a search per library with the option on (libraries without such books are left out), as <see cref="ListPendingAsync"/></summary>
     Task<Dictionary<string, int>> CountPendingAsync(int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default);

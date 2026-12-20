@@ -639,7 +639,9 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   (`ServerActivity.IsInteractive`, at most 10 s per book, so a client that polls without pause slows it down but never stops it).
   Several books at the same time (`Application/Identification`): `IdentificationWorkers` turns the server setting
   `IdentificationSpeed` into a number of books (`QUIET` 1, `BALANCED` half the processors, `FAST` all but one), and
-  `BookSearchRunner` runs the search with that many workers, each asking before every book whether to give way. While someone
+  `BookSearchRunner` runs the search with that many workers, each asking before every book whether to give way; the workers take
+  their books from an `IBookQueue` (a list for the barcode search; `EvidenceOrder` for the OCR: series with a code first, see
+  docs/ocr.md "When it runs"). While someone
   reads the books are searched one at a time, each after the pause above, whatever the number. The setting is read at every
   book: when it changes, the running search stops like one that gives way and starts over with the new number. So that the
   workers do not wait for each other, the background image slots grow to the number of workers when that is more than

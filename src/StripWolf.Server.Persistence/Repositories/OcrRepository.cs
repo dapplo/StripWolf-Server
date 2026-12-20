@@ -1,4 +1,5 @@
 using System.Globalization;
+using StripWolf.Server.Application.Identification;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
@@ -61,20 +62,36 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         LEFT JOIN book_ocr bo ON bo.book_id = b.id
         """;
 
-    /// <summary>The ids of the books of a library that need a search by reader <paramref name="readerVersion"/>, in id order (oldest first)</summary>
-    public Task<List<string>> ListPendingAsync(string libraryId, int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The books of a library that need a search by reader <paramref name="readerVersion"/>, series by series (oldest first) and in the
+    /// order of their series, each with whether a book of its series has a code already
+    /// </summary>
+    public Task<List<PendingBook>> ListPendingAsync(string libraryId, int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
-            var command = session.Command($"SELECT b.id {PendingFrom} WHERE b.library_id = $l AND {Pending("$v", "$bv")} ORDER BY b.id");
+            // the series with a code are worked out once for the library, not per waiting book
+            var command = session.Command($"""
+                WITH coded AS (
+                    SELECT DISTINCT sb.series_id
+                    FROM book sb
+                    JOIN book_metadata sm ON sm.book_id = sb.id
+                    WHERE sb.library_id = $l AND sb.deleted_date IS NULL
+                      AND ((sm.isbn <> '' AND sm.isbn_source <> '{IsbnSources.Matched}')
+                           OR EXISTS (SELECT 1 FROM book_gtin sg WHERE sg.book_id = sb.id)))
+                SELECT b.id, b.series_id, b.series_id IN (SELECT series_id FROM coded)
+                {PendingFrom}
+                WHERE b.library_id = $l AND {Pending("$v", "$bv")}
+                ORDER BY b.series_id, b.number, b.id
+                """);
             command.P("$l", libraryId).P("$v", readerVersion).P("$bv", barcodeVersion);
-            var ids = new List<string>();
+            var books = new List<PendingBook>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                ids.Add(reader.GetString(0));
+                books.Add(new PendingBook(reader.GetString(0), reader.GetString(1), reader.GetBoolean(2)));
             }
-            return ids;
+            return books;
         }, cancellationToken);
     }
 

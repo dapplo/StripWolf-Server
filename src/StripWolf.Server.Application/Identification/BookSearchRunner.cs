@@ -26,12 +26,19 @@ public sealed class BookSearchRunner(ConversionService conversions, TaskQueue qu
     /// Called with the book a worker will most likely search next when it starts on one (the book as many places further as there are
     /// workers), for reading it ahead (<see cref="BookReadAhead"/>); it must return at once
     /// </param>
-    public async Task<bool> RunAsync(ServerTask self, IReadOnlyList<string> books, int workers, Func<int> workersNow,
+    public Task<bool> RunAsync(ServerTask self, IReadOnlyList<string> books, int workers, Func<int> workersNow,
+        Func<int, string, CancellationToken, Task> search, CancellationToken cancellationToken, Action<string>? ahead = null) =>
+        RunAsync(self, new BookList(books), workers, workersNow, search, cancellationToken, ahead);
+
+    /// <summary>
+    /// As the search of a list, with the books taken from <paramref name="books"/>, whose order may change while the search runs
+    /// (<see cref="EvidenceOrder"/>)
+    /// </summary>
+    public async Task<bool> RunAsync(ServerTask self, IBookQueue books, int workers, Func<int> workersNow,
         Func<int, string, CancellationToken, Task> search, CancellationToken cancellationToken, Action<string>? ahead = null)
     {
         // no more workers than books (the number asked for is what a changed setting is compared with)
         var count = Math.Clamp(workers, 1, Math.Max(1, books.Count));
-        var next = -1;
         var stopped = 0;
         // while someone reads: one book at a time, the others wait their turn here
         using var readerTurn = new SemaphoreSlim(1, 1);
@@ -39,16 +46,13 @@ public sealed class BookSearchRunner(ConversionService conversions, TaskQueue qu
         // the next book of the list, null when all are taken
         string? Take()
         {
-            var index = Interlocked.Increment(ref next);
-            if (index >= books.Count)
+            var book = books.Take();
+            // the other workers take the books before it
+            if (book is not null && ahead is not null && books.Peek(count - 1) is { } later)
             {
-                return null;
+                ahead(later);
             }
-            if (ahead is not null && index + count < books.Count)
-            {
-                ahead(books[index + count]);
-            }
-            return books[index];
+            return book;
         }
 
         async Task WorkAsync(int worker)

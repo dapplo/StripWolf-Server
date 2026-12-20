@@ -92,7 +92,8 @@ public sealed class OcrService(
             Yield(libraryId);
             return;
         }
-        var pending = await ocr.ListPendingAsync(libraryId, ImprintPages.Version, barcodeReader.Version, cancellationToken);
+        // the books most likely to hold a code first (the ones of series where a code was found), so a long run finds most early
+        var pending = new EvidenceOrder(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, barcodeReader.Version, cancellationToken));
         if (pending.Count == 0)
         {
             // nothing to read: the library's last task still shows where the search stands (deleted books leave the counts)
@@ -144,6 +145,8 @@ public sealed class OcrService(
                 }
                 if (isbn || upc)
                 {
+                    // the other books of its series are read next
+                    pending.Found(bookId);
                     if (isbn)
                     {
                         Interlocked.Increment(ref found);
