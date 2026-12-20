@@ -1516,6 +1516,7 @@
   <data name="SettingLabel_ScanOnStartup" xml:space="preserve"><value>Scan all libraries when the server starts</value></data>
   <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Books analyzed at the same time</value></data>
   <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Books read from disk at the same time</value></data>
+  <data name="SettingLabel_IdentificationSpeed" xml:space="preserve"><value>Speed of the barcode and OCR search</value></data>
   <data name="SettingLabel_ImageWorkers" xml:space="preserve"><value>Images decoded at the same time</value></data>
   <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Longest analysis of one book (minutes)</value></data>
   <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Make way for readers (milliseconds)</value></data>
@@ -1557,6 +1558,10 @@
   <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Page size for finding lines (pixels)</value></data>
   <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>0: the number of processors, at most 4. Fewer keep a small NAS responsive during a scan.</value></data>
   <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>0: no limit. 1 or 2 can help spinning disks; on SSDs and most NAS volumes a limit makes scans slower.</value></data>
+  <data name="SettingHint_IdentificationSpeed" xml:space="preserve"><value>How many books are searched for a barcode or read by OCR at the same time. Each book read by OCR at the same time needs about 200 MB of memory, so a server with little memory reads fewer. Readers always come first.</value></data>
+  <data name="SettingChoice_IdentificationSpeed_QUIET" xml:space="preserve"><value>Quiet: one book at a time</value></data>
+  <data name="SettingChoice_IdentificationSpeed_BALANCED" xml:space="preserve"><value>Balanced: half the processors</value></data>
+  <data name="SettingChoice_IdentificationSpeed_FAST" xml:space="preserve"><value>Fast: all processors but one</value></data>
   <data name="SettingHint_ImageWorkers" xml:space="preserve"><value>Covers, thumbnails and page conversions. Each one needs memory for a whole page.</value></data>
   <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Guards against a stalled network share. 0: no limit.</value></data>
   <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>After a page is read, scans slow down for this long so reading stays fast. 0: off.</value></data>

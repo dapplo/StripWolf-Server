@@ -23,8 +23,10 @@ namespace StripWolf.Server.Application.Ocr;
 /// <para>
 /// Cheap and last, like the barcode search (<see cref="Barcodes.BarcodeService"/>): a task of the lowest priority
 /// (<see cref="ReadIsbnTextTask"/>) that waits while conversions run, gives way as soon as another task is queued, and pauses
-/// between books while someone reads. The decoding goes through the image slots (readers first), the OCR runs on one background
-/// thread of low priority. The models are loaded for one run and unloaded at its end.
+/// between books while someone reads (<see cref="BookSearchRunner"/>). Several books at the same time
+/// (<see cref="IdentificationWorkers.OcrBooks"/>: the server's identification speed, less on a machine with little memory), each
+/// with models and a page buffer of its own. The decoding goes through the image slots (readers first), the OCR runs on background
+/// threads of low priority, one per book. The models are loaded for one run and unloaded at its end.
 /// </para>
 /// <para>
 /// Resumable: each searched book gets a row in <c>book_ocr</c> with the file state and the reader version, so an interrupted run
@@ -50,10 +52,10 @@ public sealed class OcrService(
     PdfPages pdfPages,
     IPdfRenderer pdf,
     IImageProcessor images,
-    ConversionService conversions,
     TaskQueue queue,
     ScanProgressTracker progressTracker,
-    ServerActivity activity,
+    BookSearchRunner runner,
+    IdentificationWorkers workers,
     BackgroundThreads background,
     StripWolfOptions options,
     TimeProvider clock,
@@ -65,25 +67,17 @@ public sealed class OcrService(
     /// <summary>Long edge of a PDF page rendered for the search (a PDF without a converted CBZ)</summary>
     private const int PdfRenderLongEdge = 2000;
 
-    /// <summary>How often a run waiting for conversions checks the queues</summary>
-    private static readonly TimeSpan ConversionPoll = TimeSpan.FromSeconds(1);
-
     /// <summary>
-    /// The pixels of the page being read, reused from page to page of a run (one run at a time: the task worker runs one task) and
-    /// dropped at its end, instead of a new array of several MB on the large object heap per page
+    /// As many pages read by OCR at a time as the library's search reads books (<see cref="IdentificationWorkers.OcrBooks"/>),
+    /// whoever reads them: the search, and an import or an upload identifying a new file (<see cref="FindIsbnAsync"/>) at the same
+    /// time take turns per page, so their working memory (about 150 MB a page) adds up to no more than the setting allows
     /// </summary>
-    private byte[]? _pixels;
+    private readonly PriorityGate _recognition = new(() => workers.OcrBooks, reservedSlots: 0);
 
     /// <summary>
-    /// One page read by OCR at a time, whoever reads it: the library's search, and an import or an upload identifying a new file
-    /// (<see cref="FindIsbnAsync"/>) at the same time take turns per page, so their working memory (about 150 MB a page) does not
-    /// add up
-    /// </summary>
-    private readonly SemaphoreSlim _recognition = new(1, 1);
-
-    /// <summary>
-    /// Searches the imprint pages of the library's books that need it, one book at a time. Returns early (and queues the task
-    /// again) when other work is queued; the books done so far keep their result.
+    /// Searches the imprint pages of the library's books that need it, <see cref="IdentificationWorkers.OcrBooks"/> at the same
+    /// time. Returns early (and queues the task again) when other work is queued or that number changed; the books done so far keep
+    /// their result.
     /// </summary>
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
@@ -92,7 +86,7 @@ public sealed class OcrService(
         {
             return;
         }
-        if (!await WaitForConversionsAsync(cancellationToken))
+        if (!await runner.WaitForConversionsAsync(Self, cancellationToken))
         {
             Yield(libraryId);
             return;
@@ -104,10 +98,14 @@ public sealed class OcrService(
             progressTracker.Find(libraryId)?.OcrStarted(await ocr.CountAsync(libraryId, ImprintPages.Version, barcodeReader.Version, cancellationToken));
             return;
         }
-        ITextReader reader;
+        // each book read at the same time has models and a page buffer of its own (a reader is not thread-safe); the first models
+        // are loaded here, so models that cannot be loaded end the run before it shows any progress
+        var count = workers.OcrBooks;
+        var readers = new ITextReader?[count];
+        var buffers = new byte[]?[count];
         try
         {
-            reader = await background.Run(engine.Load, cancellationToken);
+            readers[0] = await background.Run(engine.Load, cancellationToken);
         }
         catch (InvalidDataException exception)
         {
@@ -122,8 +120,8 @@ public sealed class OcrService(
         progress.OcrStarted(await ocr.CountAsync(libraryId, ImprintPages.Version, barcodeReader.Version, cancellationToken));
         // the pages most likely to hold the ISBN first, learned from the library's finds so far
         var order = await PageOrderAsync(libraryId, cancellationToken);
-        logger.LogInformation("Reading the imprint pages of {Count} books of library {Library} by OCR ({Order} page order, {Finds} finds)", pending.Count,
-            library.Name, order.Learned ? "learned" : "fixed", order.Finds);
+        logger.LogInformation("Reading the imprint pages of {Count} books of library {Library} by OCR, {Workers} at the same time ({Order} page order, {Finds} finds)",
+            pending.Count, library.Name, count, order.Learned ? "learned" : "fixed", order.Finds);
         // the series codes of the library, for completing the digits read under the bars of other issues
         var known = new KnownUpcs(await ocr.KnownUpcsAsync(libraryId, cancellationToken));
         var lookupBatch = new IsbnLookupBatch();
@@ -131,25 +129,30 @@ public sealed class OcrService(
         int done = 0, found = 0, upcs = 0, textPages = 0;
         try
         {
-            foreach (var bookId in pending)
+            var finished = await runner.RunAsync(Self, pending, count, () => workers.OcrBooks, async (worker, bookId, token) =>
             {
-                if (queue.HasWaitingAhead(Self) || !await WaitForConversionsAsync(cancellationToken) || !await WaitForReadersAsync(cancellationToken))
-                {
-                    logger.LogInformation("Reading imprint pages of library {Library} paused after {Done} books: other work is queued", library.Name, done);
-                    Yield(libraryId);
-                    return;
-                }
-                var (isbn, upc, read) = await ScanAsync(reader, library.Root, bookId, order, cancellationToken, known);
-                done++;
-                textPages += read;
+                var reader = readers[worker] ??= await background.Run(engine.Load, token);
+                // the worker's page buffer, reused from page to page instead of a new array of several MB on the large object heap
+                byte[] Buffer(int length) => buffers[worker] is { } pixels && pixels.Length >= length ? pixels : buffers[worker] = new byte[length];
+                var (isbn, upc, read) = await ScanAsync(reader, library.Root, bookId, order, token, known, Buffer);
+                Interlocked.Increment(ref done);
+                Interlocked.Add(ref textPages, read);
                 if (upc)
                 {
-                    upcs++;
+                    Interlocked.Increment(ref upcs);
                 }
                 if (isbn || upc)
                 {
-                    found += isbn ? 1 : 0;
-                    if (library.LookupIsbnMetadata && lookupBatch.Found(clock))
+                    if (isbn)
+                    {
+                        Interlocked.Increment(ref found);
+                    }
+                    bool lookup;
+                    lock (lookupBatch)
+                    {
+                        lookup = library.LookupIsbnMetadata && lookupBatch.Found(clock);
+                    }
+                    if (lookup)
                     {
                         // the ISBNs found so far are looked up now, on the worker's network lane beside this search (which goes on)
                         queue.Enqueue(new LookupIsbnTask(libraryId));
@@ -159,12 +162,20 @@ public sealed class OcrService(
                 // ONNX Runtime and the decoder leave their freed working memory in the C heap; given back after each book, the
                 // process does not creep up over a run of thousands of books
                 NativeHeap.Trim();
+            }, cancellationToken);
+            if (!finished)
+            {
+                logger.LogInformation("Reading imprint pages of library {Library} paused after {Done} books: other work is queued", library.Name, done);
+                Yield(libraryId);
             }
         }
         finally
         {
-            reader.Dispose();
-            _pixels = null;
+            foreach (var reader in readers)
+            {
+                reader?.Dispose();
+            }
+            Array.Clear(buffers);
             NativeHeap.Trim();
             if (own)
             {
@@ -256,12 +267,12 @@ public sealed class OcrService(
     /// Searches one book and stores the result: whether the book got an ISBN, whether, without one, a UPC with its add-on was read
     /// (<see cref="IssueCodes"/>, for the lookup), and the text pages read
     /// </summary>
-    /// <remarks><paramref name="buffer"/>: the pixel buffer of the caller (one comic read at a person's request beside the library's run),
-    /// else the run's</remarks>
+    /// <remarks><paramref name="buffer"/>: the pixel buffer of the caller, at least as many bytes as asked for (null: a new one per
+    /// page); never shared by two searches that run at the same time</remarks>
     internal async Task<(bool Isbn, bool Upc, int TextPages)> ScanAsync(ITextReader reader, string root, string bookId, ImprintPageOrder order,
         CancellationToken cancellationToken, KnownUpcs? known = null, Func<int, byte[]>? buffer = null)
     {
-        buffer ??= Pixels;
+        buffer ??= static length => new byte[length];
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
             || LibraryRoots.ResolveBookPath(info.Url, root) is not { } path || !File.Exists(path)
             || await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) is not { Count: > 0 } pageList)
@@ -313,6 +324,8 @@ public sealed class OcrService(
             return lines;
         }
         var cached = archives.Contains(book.Path);
+        // a place of its own in the archive cache while the book is searched (several are at the same time)
+        using var place = archives.ReserveForBackgroundWork();
         try
         {
             foreach (var (number, backCover) in order.Plan(pageList.Count))
@@ -450,7 +463,7 @@ public sealed class OcrService(
     private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, Stream page, CancellationToken cancellationToken, bool textOnly = true,
         Func<int, byte[]>? buffer = null, bool zoom = false)
     {
-        buffer ??= Pixels;
+        buffer ??= static length => new byte[length];
         if (textOnly)
         {
             var start = page.CanSeek ? page.Position : 0;
@@ -477,18 +490,11 @@ public sealed class OcrService(
         return await RecognizeAsync(reader, grey, zoom, cancellationToken);
     }
 
-    /// <summary>The lines of a decoded page, read on a background thread, one page at a time (<see cref="_recognition"/>)</summary>
+    /// <summary>The lines of a decoded page, read on a background thread, as many pages at a time as <see cref="_recognition"/> lets in</summary>
     private async Task<List<TextLine>> RecognizeAsync(ITextReader reader, LuminanceImage page, bool zoom, CancellationToken cancellationToken)
     {
-        await _recognition.WaitAsync(cancellationToken);
-        try
-        {
-            return await background.Run(() => Read(reader, page, zoom, cancellationToken), cancellationToken);
-        }
-        finally
-        {
-            _recognition.Release();
-        }
+        using var turn = await _recognition.EnterAsync(WorkPriority.Background, cancellationToken);
+        return await background.Run(() => Read(reader, page, zoom, cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -572,53 +578,9 @@ public sealed class OcrService(
     private static List<TextLine> Read(ITextReader reader, LuminanceImage page, bool zoom, CancellationToken cancellationToken) =>
         zoom ? IssueCodeZoom.Read(reader, page, cancellationToken) : reader.Read(page, out _, cancellationToken);
 
-    /// <summary>The page buffer of the run, at least <paramref name="length"/> bytes</summary>
-    private byte[] Pixels(int length)
-    {
-        if (_pixels is null || _pixels.Length < length)
-        {
-            _pixels = new byte[length];
-        }
-        return _pixels;
-    }
-
     /// <summary>This search as a task, for <see cref="Scanning.TaskQueue.HasWaitingAhead"/> (its order is the same for every library)</summary>
     private static readonly ReadIsbnTextTask Self = new(string.Empty);
 
     /// <summary>Queues the task again (it runs when nothing else waits)</summary>
     private void Yield(string libraryId) => queue.GiveWay(new ReadIsbnTextTask(libraryId));
-
-    /// <summary>Waits while conversions run or wait (not while they are paused for disk space); false when another task was queued meanwhile (the run gives way)</summary>
-    private async Task<bool> WaitForConversionsAsync(CancellationToken cancellationToken)
-    {
-        while (conversions.Busy)
-        {
-            if (queue.HasWaitingAhead(Self))
-            {
-                return false;
-            }
-            await Task.Delay(ConversionPoll, clock, cancellationToken);
-        }
-        return true;
-    }
-
-    /// <summary>
-    /// Pauses while someone reads, at most <see cref="Barcodes.BarcodeService.MaxReaderPause"/>; false when another task was queued
-    /// meanwhile (the run gives way)
-    /// </summary>
-    private async Task<bool> WaitForReadersAsync(CancellationToken cancellationToken)
-    {
-        var start = clock.GetTimestamp();
-        while (activity.IsInteractive && clock.GetElapsedTime(start) < Barcodes.BarcodeService.MaxReaderPause)
-        {
-            if (queue.HasWaitingAhead(Self))
-            {
-                return false;
-            }
-            var wait = activity.InteractiveRemaining;
-            await Task.Delay(wait < TimeSpan.FromMilliseconds(50) ? TimeSpan.FromMilliseconds(50) : wait > TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait,
-                clock, cancellationToken);
-        }
-        return !queue.HasWaitingAhead(Self);
-    }
 }

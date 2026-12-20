@@ -11,7 +11,7 @@ public sealed record ServerSettingsDto(IReadOnlyList<ServerSettingDto> Settings,
 /// <summary>One server setting</summary>
 /// <param name="Key">The configuration key below <c>StripWolf:</c>, e.g. <c>ScanWorkers</c> or <c>IsbnLookup:GoogleBooksApiKey</c> (environment variable <c>StripWolf__ScanWorkers</c>)</param>
 /// <param name="Group">The section: <c>scanning</c>, <c>conversions</c>, <c>reading</c>, <c>uploads</c>, <c>accounts</c>, <c>apps</c>, <c>memory</c>, <c>isbnLookup</c>, <c>ocr</c></param>
-/// <param name="Kind">How the value is written: <c>integer</c>, <c>bytes</c>, <c>boolean</c>, <c>text</c>, <c>url</c>, <c>secret</c>, <c>sourceList</c> (comma separated catalogues), <c>sourceMap</c> (lines <c>978-3: DNB, OPENLIBRARY</c>)</param>
+/// <param name="Kind">How the value is written: <c>integer</c>, <c>bytes</c>, <c>boolean</c>, <c>text</c>, <c>url</c>, <c>secret</c>, <c>sourceList</c> (comma separated catalogues), <c>sourceMap</c> (lines <c>978-3: DNB, OPENLIBRARY</c>), <c>choice</c> (one of <paramref name="Choices"/>)</param>
 /// <param name="Apply">When a change takes effect: <c>live</c> (at once) or <c>restart</c> (at the next start)</param>
 /// <param name="Min">The smallest number allowed (numbers)</param>
 /// <param name="Max">The largest number allowed (numbers), the longest text (texts)</param>
@@ -22,6 +22,7 @@ public sealed record ServerSettingsDto(IReadOnlyList<ServerSettingDto> Settings,
 /// <param name="RunningValue">The value the running server uses; differs from <paramref name="Value"/> while a restart is needed; empty for a secret</param>
 /// <param name="ValueSet">The value is not empty (the only thing a secret tells)</param>
 /// <param name="RestartNeeded">The saved value takes effect only after a restart</param>
+/// <param name="Choices">The allowed values of a <c>choice</c>, in the order to offer them; null for every other kind</param>
 public sealed record ServerSettingDto(
     string Key,
     string Group,
@@ -35,7 +36,8 @@ public sealed record ServerSettingDto(
     bool ContainerSet,
     string RunningValue,
     bool ValueSet,
-    bool RestartNeeded);
+    bool RestartNeeded,
+    IReadOnlyList<string>? Choices = null);
 
 /// <summary>
 /// <c>PUT /api/stripwolf/v1/settings</c> (admins): saves values and resets others to the container's, all or nothing (400 with the

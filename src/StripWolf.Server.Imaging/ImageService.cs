@@ -49,7 +49,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConcurrency, 1, nameof(options));
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxImagePixels, 1, nameof(options));
         _configuration = ImageSharpConfigurations.Create(_options.MemoryPoolMegabytes);
-        _workers = new PriorityGate(_options.MaxConcurrency, reservedSlots: 1);
+        _workers = _options.BackgroundConcurrency is { } concurrency ? new PriorityGate(concurrency, reservedSlots: 1) : new PriorityGate(_options.MaxConcurrency, reservedSlots: 1);
         _releaseTimer = new Timer(_ => ReleaseIfIdle(), null, Timeout.Infinite, Timeout.Infinite);
     }
 

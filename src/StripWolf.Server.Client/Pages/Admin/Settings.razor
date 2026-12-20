@@ -61,6 +61,14 @@
                                         </div>
                                         <span class="hint">@(setting.ValueSet ? Text.SettingsSecretSet : Text.SettingsSecretUnset)</span>
                                         break;
+                                    case "choice":
+                                        <select id="@id" @bind="_edits[setting.Key]">
+                                            @foreach (var choice in setting.Choices ?? [])
+                                            {
+                                                <option value="@choice">@Text.SettingChoice(setting.Key, choice)</option>
+                                            }
+                                        </select>
+                                        break;
                                     case "sourceMap":
                                         <textarea id="@id" rows="4" @bind="_edits[setting.Key]" spellcheck="false"></textarea>
                                         break;

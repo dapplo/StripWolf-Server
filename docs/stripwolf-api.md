@@ -1908,8 +1908,8 @@ browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
 - `group`: `scanning`, `conversions`, `reading`, `uploads`, `accounts`, `apps`, `memory`, `isbnLookup`, `ocr`.
 - `kind`: `integer` and `bytes` (whole numbers from `min` to `max`), `boolean` (`true`/`false`), `text`, `url` (absolute http(s),
   no user, query or fragment), `secret` (never sent back), `sourceList` (comma separated catalogues: `DNB`, `BNF`, `KB`, `LOC`,
-  `OPENLIBRARY`, `GOOGLEBOOKS`), `sourceMap` (lines `978-90: KB, OPENLIBRARY`; `NONE` asks nobody). `max` is the longest text for
-  texts.
+  `OPENLIBRARY`, `GOOGLEBOOKS`), `sourceMap` (lines `978-90: KB, OPENLIBRARY`; `NONE` asks nobody), `choice` (one of the setting's `choices`, any case;
+  `choices` is left out for every other kind). `max` is the longest text for texts.
 - `apply`: `live` (in effect at once) or `restart` (at the next start).
 - `value`: the value now, as text; `source`: `default` (built in), `container` (the container's configuration) or `override`
   (saved here); `containerValue`: the value without an override.

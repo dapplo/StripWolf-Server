@@ -9,8 +9,10 @@ namespace StripWolf.Server.Application.Barcodes;
 /// Cheap and last: it runs as a task of the lowest priority (<see cref="ReadBarcodesTask"/>), queued when an analysis of the library
 /// ended and at startup, so after the scan, the covers, hashing and the conversion queueing; it waits while conversions run, gives
 /// way (queues itself again) as soon as another task is queued, and pauses between books while someone reads (at most
-/// <see cref="MaxReaderPause"/> per book). One book at a time; the page is decoded as greyscale, reduced by halves to about
-/// <see cref="IBarcodeReader.MinLongEdge"/> pixels, on the background threads through the image slots (readers first).
+/// <see cref="BookSearchRunner.MaxReaderPause"/> per book, see <see cref="BookSearchRunner"/>). Several books at the same time
+/// (<see cref="IdentificationWorkers.Books"/>, the server's identification speed), one while someone reads; the page is decoded as
+/// greyscale, reduced by halves to about <see cref="IBarcodeReader.MinLongEdge"/> pixels, on the background threads through the
+/// image slots (readers first).
 /// </para>
 /// <para>
 /// Resumable: each scanned book gets a row in <c>book_barcode</c> with the file state and the reader version, so a cancelled or
@@ -28,26 +30,20 @@ public sealed class BarcodeService(
     PdfPages pdfPages,
     IPdfRenderer pdf,
     IImageProcessor images,
-    ConversionService conversions,
     TaskQueue queue,
     ScanProgressTracker progressTracker,
-    ServerActivity activity,
+    BookSearchRunner runner,
+    IdentificationWorkers workers,
     BackgroundThreads background,
     TimeProvider clock,
     ILogger<BarcodeService> logger)
 {
-    /// <summary>The longest pause before one book while someone reads (the reading never stops the work for good)</summary>
-    public static readonly TimeSpan MaxReaderPause = TimeSpan.FromSeconds(10);
-
-    /// <summary>How often a run waiting for conversions checks the queues</summary>
-    private static readonly TimeSpan ConversionPoll = TimeSpan.FromSeconds(1);
-
     /// <summary>Long edge of a PDF page rendered for the search (a PDF without a converted CBZ)</summary>
     private const int PdfRenderLongEdge = 1600;
 
     /// <summary>
-    /// Searches the covers of the library's books that need it, one book at a time. Returns early (and queues the task again)
-    /// when other work is queued; the books done so far keep their result.
+    /// Searches the covers of the library's books that need it, <see cref="IdentificationWorkers.Books"/> at the same time. Returns
+    /// early (and queues the task again) when other work is queued or that number changed; the books done so far keep their result.
     /// </summary>
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
@@ -56,7 +52,7 @@ public sealed class BarcodeService(
         {
             return;
         }
-        if (!await WaitForConversionsAsync(cancellationToken))
+        if (!await runner.WaitForConversionsAsync(Self, cancellationToken))
         {
             Yield(libraryId);
             return;
@@ -73,43 +69,45 @@ public sealed class BarcodeService(
         var own = current is null;
         var progress = current ?? progressTracker.Start(libraryId, ScanKinds.Barcodes, 1, ScanPhases.Analyzing);
         progress.BarcodesStarted(await barcodes.CountAsync(libraryId, barcodeReader.Version, cancellationToken));
-        logger.LogInformation("Reading the barcodes of {Count} books of library {Library}", pending.Count, library.Name);
+        var count = workers.Books;
+        logger.LogInformation("Reading the barcodes of {Count} books of library {Library}, {Workers} at the same time", pending.Count, library.Name, count);
         var lookupBatch = new IsbnLookupBatch();
         var watch = Stopwatch.StartNew();
         int done = 0, found = 0, upcs = 0;
         try
         {
-            foreach (var bookId in pending)
+            var finished = await runner.RunAsync(Self, pending, count, () => workers.Books, async (_, bookId, token) =>
             {
-                if (queue.HasWaitingAhead(Self) || !await WaitForConversionsAsync(cancellationToken))
-                {
-                    logger.LogInformation("Reading barcodes of library {Library} paused after {Done} books: other work is queued", library.Name, done);
-                    Yield(libraryId);
-                    return;
-                }
-                if (!await WaitForReadersAsync(cancellationToken))
-                {
-                    logger.LogInformation("Reading barcodes of library {Library} paused after {Done} books: other work is queued", library.Name, done);
-                    Yield(libraryId);
-                    return;
-                }
-                var (isbn, upc) = await ScanAsync(library, bookId, cancellationToken);
-                done++;
+                var (isbn, upc) = await ScanAsync(library, bookId, token);
+                Interlocked.Increment(ref done);
                 if (isbn)
                 {
-                    found++;
+                    Interlocked.Increment(ref found);
                 }
                 if (isbn || upc)
                 {
                     // an issue UPC is looked up too (Metron, docs/isbn-lookup.md "UPC lookup"; the lookup skips it without an account)
-                    upcs += upc ? 1 : 0;
-                    if (library.LookupIsbnMetadata && lookupBatch.Found(clock))
+                    if (upc)
+                    {
+                        Interlocked.Increment(ref upcs);
+                    }
+                    bool lookup;
+                    lock (lookupBatch)
+                    {
+                        lookup = library.LookupIsbnMetadata && lookupBatch.Found(clock);
+                    }
+                    if (lookup)
                     {
                         // the ISBNs found so far are looked up now, on the worker's network lane beside this search (which goes on)
                         queue.Enqueue(new LookupIsbnTask(libraryId));
                     }
                 }
                 progress.BarcodeDone(isbn, upc);
+            }, cancellationToken);
+            if (!finished)
+            {
+                logger.LogInformation("Reading barcodes of library {Library} paused after {Done} books: other work is queued", library.Name, done);
+                Yield(libraryId);
             }
         }
         finally
@@ -158,6 +156,8 @@ public sealed class BarcodeService(
         }
         var book = new ReadableBook(info, path);
         var cached = archives.Contains(path);
+        // a place of its own in the archive cache while the book is searched (several are at the same time)
+        using var place = archives.ReserveForBackgroundWork();
         BarcodeResult? barcode = null;
         var page = pageList[^1];
         var failed = 0;
@@ -236,38 +236,4 @@ public sealed class BarcodeService(
 
     /// <summary>Queues the task again (it runs when nothing else waits)</summary>
     private void Yield(string libraryId) => queue.GiveWay(new ReadBarcodesTask(libraryId));
-
-    /// <summary>Waits while conversions run or wait (not while they are paused for disk space); false when another task was queued meanwhile (the run gives way)</summary>
-    private async Task<bool> WaitForConversionsAsync(CancellationToken cancellationToken)
-    {
-        while (conversions.Busy)
-        {
-            if (queue.HasWaitingAhead(Self))
-            {
-                return false;
-            }
-            await Task.Delay(ConversionPoll, clock, cancellationToken);
-        }
-        return true;
-    }
-
-    /// <summary>
-    /// Pauses while someone reads (read requests in the last <c>InteractiveQuietMilliseconds</c>), at most <see cref="MaxReaderPause"/>;
-    /// false when another task was queued meanwhile (the run gives way)
-    /// </summary>
-    private async Task<bool> WaitForReadersAsync(CancellationToken cancellationToken)
-    {
-        var start = clock.GetTimestamp();
-        while (activity.IsInteractive && clock.GetElapsedTime(start) < MaxReaderPause)
-        {
-            if (queue.HasWaitingAhead(Self))
-            {
-                return false;
-            }
-            var wait = activity.InteractiveRemaining;
-            await Task.Delay(wait < TimeSpan.FromMilliseconds(50) ? TimeSpan.FromMilliseconds(50) : wait > TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait,
-                clock, cancellationToken);
-        }
-        return !queue.HasWaitingAhead(Self);
-    }
 }

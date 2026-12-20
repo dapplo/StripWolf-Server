@@ -3,7 +3,7 @@ namespace StripWolf.Server.Application.Ocr;
 /// <summary>
 /// The UPCs known in a library by their ten middle digits (<see cref="IssueCodeText.MiddleDigits"/>), for completing the ten digits
 /// the OCR reads under the bars of another issue of the same series (docs/ocr.md, "Finding UPCs"). Ten digits that two different
-/// known codes share complete nothing. Not thread-safe: one per OCR run.
+/// known codes share complete nothing. Thread-safe: one per OCR run, shared by the books it reads at the same time.
 /// </summary>
 public sealed class KnownUpcs
 {
@@ -18,7 +18,16 @@ public sealed class KnownUpcs
     }
 
     /// <summary>How many series codes can complete digits</summary>
-    public int Count => _byMiddle.Values.Count(code => code is not null);
+    public int Count
+    {
+        get
+        {
+            lock (_byMiddle)
+            {
+                return _byMiddle.Values.Count(code => code is not null);
+            }
+        }
+    }
 
     /// <summary>Adds a code (13 digits; anything else is ignored)</summary>
     public void Add(string code)
@@ -27,18 +36,27 @@ public sealed class KnownUpcs
         {
             return;
         }
-        if (_byMiddle.TryGetValue(middle, out var known))
+        lock (_byMiddle)
         {
-            if (known is not null && known != code)
+            if (_byMiddle.TryGetValue(middle, out var known))
             {
-                // two codes with the same ten digits: neither is taken
-                _byMiddle[middle] = null;
+                if (known is not null && known != code)
+                {
+                    // two codes with the same ten digits: neither is taken
+                    _byMiddle[middle] = null;
+                }
+                return;
             }
-            return;
+            _byMiddle[middle] = code;
         }
-        _byMiddle[middle] = code;
     }
 
     /// <summary>The known code with these ten middle digits, or null (as <c>series</c> of <see cref="IssueCodeText.Find"/>)</summary>
-    public string? Complete(string middle) => _byMiddle.GetValueOrDefault(middle);
+    public string? Complete(string middle)
+    {
+        lock (_byMiddle)
+        {
+            return _byMiddle.GetValueOrDefault(middle);
+        }
+    }
 }

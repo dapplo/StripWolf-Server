@@ -373,7 +373,8 @@ public class BarcodeServerTests
         // another task waits: the run gives way at once and queues itself again
         var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
         queue.Enqueue(new ScanLibraryTask("other"));
-        var yielding = ActivatorUtilities.CreateInstance<BarcodeService>(server.Services, queue);
+        var yielding = ActivatorUtilities.CreateInstance<BarcodeService>(server.Services, queue,
+            ActivatorUtilities.CreateInstance<StripWolf.Server.Application.Identification.BookSearchRunner>(server.Services, queue));
         await yielding.RunAsync(libraryId, Ct);
         Assert.Equal(3, (await repository.ListPendingAsync(libraryId, ComicBarcodes.Version, Ct)).Count);
         Assert.Equal(1, queue.CountByType().GetValueOrDefault("ReadBarcodes"));

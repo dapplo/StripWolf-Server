@@ -148,4 +148,34 @@ public class PriorityGateTests
         using var again = await gate.EnterAsync(WorkPriority.Background, Ct);
         Assert.False(gate.EnterAsync(WorkPriority.Background, Ct).IsCompleted);
     }
+
+    [Fact]
+    public async Task The_background_slots_may_change_while_the_gate_is_used()
+    {
+        var slots = 1;
+        var gate = new PriorityGate(() => slots, reservedSlots: 0);
+        var first = await gate.EnterAsync(WorkPriority.Background, Ct);
+        var second = gate.EnterAsync(WorkPriority.Background, Ct);
+        Assert.False(second.IsCompleted);
+
+        // more slots: a new caller gets one at once, the waiting one at the next release
+        slots = 3;
+        Assert.Equal(3, gate.BackgroundSlots);
+        first.Dispose();
+        using var granted = await second.AsTask().WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        using var third = await gate.EnterAsync(WorkPriority.Background, Ct);
+        using var fourth = await gate.EnterAsync(WorkPriority.Background, Ct);
+        Assert.Equal(3, gate.Running);
+
+        // fewer slots: nobody is put out, new callers wait until the work that holds them is done; less than 1 counts as 1
+        slots = 0;
+        Assert.Equal(1, gate.BackgroundSlots);
+        var waiting = gate.EnterAsync(WorkPriority.Background, Ct);
+        third.Dispose();
+        fourth.Dispose();
+        Assert.False(waiting.IsCompleted);
+        granted.Dispose();
+        using var last = await waiting.AsTask().WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Equal(1, gate.Running);
+    }
 }

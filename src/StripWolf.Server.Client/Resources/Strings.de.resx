@@ -1516,6 +1516,7 @@
   <data name="SettingLabel_ScanOnStartup" xml:space="preserve"><value>Alle Bibliotheken beim Serverstart scannen</value></data>
   <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Gleichzeitig untersuchte Bücher</value></data>
   <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Gleichzeitig von der Platte gelesene Bücher</value></data>
+  <data name="SettingLabel_IdentificationSpeed" xml:space="preserve"><value>Tempo der Barcode- und OCR-Suche</value></data>
   <data name="SettingLabel_ImageWorkers" xml:space="preserve"><value>Gleichzeitig dekodierte Bilder</value></data>
   <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Längste Untersuchung eines Buchs (Minuten)</value></data>
   <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Lesern Vorrang geben (Millisekunden)</value></data>
@@ -1557,6 +1558,10 @@
   <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Seitengröße zum Finden von Zeilen (Pixel)</value></data>
   <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>0: die Anzahl der Prozessoren, höchstens 4. Weniger halten ein kleines NAS während eines Scans reaktionsfähig.</value></data>
   <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>0: keine Grenze. 1 oder 2 können drehenden Festplatten helfen; auf SSDs und den meisten NAS-Volumes macht eine Grenze Scans langsamer.</value></data>
+  <data name="SettingHint_IdentificationSpeed" xml:space="preserve"><value>Wie viele Bücher gleichzeitig nach einem Barcode durchsucht oder per OCR gelesen werden. Jedes gleichzeitig per OCR gelesene Buch braucht etwa 200 MB Speicher, ein Server mit wenig Speicher liest daher weniger. Wer liest, hat immer Vorrang.</value></data>
+  <data name="SettingChoice_IdentificationSpeed_QUIET" xml:space="preserve"><value>Ruhig: ein Buch nach dem anderen</value></data>
+  <data name="SettingChoice_IdentificationSpeed_BALANCED" xml:space="preserve"><value>Ausgewogen: die Hälfte der Prozessoren</value></data>
+  <data name="SettingChoice_IdentificationSpeed_FAST" xml:space="preserve"><value>Schnell: alle Prozessoren bis auf einen</value></data>
   <data name="SettingHint_ImageWorkers" xml:space="preserve"><value>Cover, Vorschaubilder und Seitenumwandlungen. Jedes braucht Speicher für eine ganze Seite.</value></data>
   <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Schützt vor einer hängenden Netzwerkfreigabe. 0: keine Grenze.</value></data>
   <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>Nachdem eine Seite gelesen wurde, werden Scans so lange langsamer, damit das Lesen schnell bleibt. 0: aus.</value></data>

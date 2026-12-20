@@ -2339,12 +2339,22 @@ public static class Text
         _ => group,
     };
 
+    /// <summary>The name of one value of a setting with fixed choices (the value itself when it has no name)</summary>
+    public static string SettingChoice(string key, string value) => (key, value) switch
+    {
+        ("IdentificationSpeed", "QUIET") => L("SettingChoice_IdentificationSpeed_QUIET"),
+        ("IdentificationSpeed", "BALANCED") => L("SettingChoice_IdentificationSpeed_BALANCED"),
+        ("IdentificationSpeed", "FAST") => L("SettingChoice_IdentificationSpeed_FAST"),
+        _ => value,
+    };
+
     public static string SettingLabel(string key) => key switch
     {
         "ScanOnStartup" => L("SettingLabel_ScanOnStartup"),
         "ScanWorkers" => L("SettingLabel_ScanWorkers"),
         "ScanDiskReads" => L("SettingLabel_ScanDiskReads"),
         "ScanReadKilobytes" => L("SettingLabel_ScanReadKilobytes"),
+        "IdentificationSpeed" => L("SettingLabel_IdentificationSpeed"),
         "ImageWorkers" => L("SettingLabel_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingLabel_AnalysisTimeoutMinutes"),
         "InteractiveQuietMilliseconds" => L("SettingLabel_InteractiveQuietMilliseconds"),
@@ -2407,6 +2417,7 @@ public static class Text
         "ScanWorkers" => L("SettingHint_ScanWorkers"),
         "ScanDiskReads" => L("SettingHint_ScanDiskReads"),
         "ScanReadKilobytes" => L("SettingHint_ScanReadKilobytes"),
+        "IdentificationSpeed" => L("SettingHint_IdentificationSpeed"),
         "ImageWorkers" => L("SettingHint_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingHint_AnalysisTimeoutMinutes"),
         "InteractiveQuietMilliseconds" => L("SettingHint_InteractiveQuietMilliseconds"),

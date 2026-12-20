@@ -42,7 +42,8 @@ public static class SettingsEndpoints
         state.ContainerSet,
         state.RunningValue,
         state.ValueSet,
-        state.RestartNeeded);
+        state.RestartNeeded,
+        state.Definition.Choices.Count > 0 ? state.Definition.Choices : null);
 
     private static string Camel(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 }

@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Identification;
 using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.PageHashes;
@@ -28,6 +29,16 @@ namespace StripWolf.Server;
 /// <summary>The composition root: services, the HTTP pipeline and startup tasks</summary>
 public static class Composition
 {
+    /// <summary>
+    /// The image slots of background work: <c>ImageWorkers</c>, or as many as books are searched for barcodes at the same time
+    /// when that is more (asked whenever a slot is taken or given back, so a changed identification speed counts at once)
+    /// </summary>
+    private static Func<int> BackgroundImageSlots(StripWolfOptions options, IdentificationWorkers workers)
+    {
+        var imageWorkers = Math.Clamp(options.ImageWorkers, 1, 16);
+        return () => Math.Max(imageWorkers, workers.Books);
+    }
+
     public static WebApplicationBuilder AddStripWolf(this WebApplicationBuilder builder)
     {
         var options = builder.Configuration.GetSection(StripWolfOptions.Section).Get<StripWolfOptions>() ?? new StripWolfOptions();
@@ -98,10 +109,15 @@ public static class Composition
         services.AddSingleton<ServerSettings>();
         // room for the most scan workers a library may set (threads start only when work waits and end after a minute without)
         services.AddSingleton(_ => new BackgroundThreads(ScanSettings.MaxWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1));
+        // how many books the barcode search and the OCR search at the same time (StripWolf:IdentificationSpeed, read live)
+        services.AddSingleton<IdentificationWorkers>();
+        services.AddSingleton<BookSearchRunner>();
         services.AddSingleton<IImageProcessor>(provider => new ImageService(new ImageServiceOptions
         {
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
             MaxConcurrency = Math.Clamp(options.ImageWorkers, 1, 16),
+            // every book searched for a barcode at the same time decodes a page: the searches get as many slots as they have workers
+            BackgroundConcurrency = BackgroundImageSlots(options, provider.GetRequiredService<IdentificationWorkers>()),
             BackgroundScheduler = provider.GetRequiredService<BackgroundThreads>(),
         }));
         // PDFium runs on one thread of its own (it is not thread-safe); every PDF request is queued there with a priority

@@ -176,11 +176,16 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
   tier it comes last: it starts only when no barcode search of any library waits and gives way to one queued meanwhile, so all
   barcodes are read first (about 0.05 s a book against 0.85 s for OCR). A found ISBN
   queues the ISBN lookup when the library has it on; the lookup runs on its own network lane beside the OCR, which never stops for it.
-- **Threads**: the decoding goes through the background image slots (readers first); the OCR itself runs on one background thread of
-  low priority (nice 10). `StripWolf:Ocr:Threads` gives ONNX Runtime more threads for one page: faster, but those threads run at
+- **Books at the same time**: as many as the server setting `StripWolf:IdentificationSpeed` gives (`QUIET` one, `BALANCED` half
+  the processors, `FAST` all but one; one while someone reads), but no more than one per 512 MB of memory the server may use
+  after its first gigabyte, so a 2 GB container reads two books at the same time at most. Each book read at the same time has
+  models and a page buffer of its own. Measured on 32 real comics (CBR, 4-core VM, the whole run with its start): 50.4 s with one
+  book at a time, 26.4 s with two, 19.0 s with three; the server's peak memory was 600 MB, 834 MB and 903 MB.
+- **Threads**: the decoding goes through the background image slots (readers first); the OCR itself runs on one background thread
+  per book of low priority (nice 10). `StripWolf:Ocr:Threads` gives ONNX Runtime more threads for one page: faster, but those threads run at
   normal priority.
-- **Memory**: the models are loaded when a run starts and unloaded when it ends (about 30 MB). A page is decoded into one grey
-  buffer reused for the whole run (about 3 MB for a 1600 × 2200 page; lines are cut from this 1600 px page, the detection model sees a smaller copy); the model inputs and outputs live in ONNX Runtime's native
+- **Memory**: the models are loaded when a run starts and unloaded when it ends (about 30 MB per book read at the same time). A page is decoded into one grey
+  buffer reused for the whole run (one per book read at the same time) (about 3 MB for a 1600 × 2200 page; lines are cut from this 1600 px page, the detection model sees a smaller copy); the model inputs and outputs live in ONNX Runtime's native
   memory, and its memory arena gives its working memory back after every model run (`memory.enable_memory_arena_shrinkage`, memory
   patterns off: every page has another size). The working memory of a page has two parts:
   - the detection model's feature maps, which grow with the square of `DetectionSide`: about 120 MB at 1280 (70 MB at 960, 195 MB
@@ -193,8 +198,9 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
     90 MB. Before, six such sideways boxes of a cover were read as one batch of six 7,200 pixel lines, about 550 MB at
     once, and more with a larger `DetectionSide`.
 
-  One page is read at a time in the whole server: an import or an upload that identifies a new file by OCR takes turns with the
-  library's search per page, so their working memory never adds up. After each book (and when the models are unloaded) the freed
+  As many pages are read at a time in the whole server as the search reads books (one with `QUIET`): an import or an upload that
+  identifies a new file by OCR takes turns with the library's search per page, so their working memory adds up to no more than
+  the setting allows. After each book (and when the models are unloaded) the freed
   native memory goes back to the operating system (`malloc_trim`), so the process does not creep up over a long run.
   Measured with the reader on generated pages (1280, one thread, 4-core VM; RSS 78 MB with the models loaded): every page, from a
   normal imprint (1988 × 2700) over a full page of small print, a 7000 × 10000 PNG scan and a 3190 px spread with lines across it
@@ -244,6 +250,7 @@ list the books by ISBN source `OCR`. The capability `ocrIsbn` is listed only whe
 | Setting | Default | |
 |---|---|---|
 | `StripWolf:Ocr:ModelPath` | `ocr` next to the binary | the folder with the two model files |
+| `StripWolf:IdentificationSpeed` | `BALANCED` | books read at the same time, with the barcode search: `QUIET` one, `BALANCED` half the processors, `FAST` all but one (fewer with little memory) |
 | `StripWolf:Ocr:Threads` | 1 | ONNX Runtime threads for one page (more is faster, but runs at normal priority) |
 | `StripWolf:Ocr:MaxTextPages` | 3 | text pages read per book at most |
 | `StripWolf:Ocr:DetectionSide` | 1280 | long edge in pixels for finding the lines; memory grows with its square (about 120 MB at 1280, 70 MB at 960, 195 MB at 1600, 480 MB at 2560; small print may want 1600) |

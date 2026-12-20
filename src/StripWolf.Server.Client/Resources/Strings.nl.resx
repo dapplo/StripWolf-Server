@@ -1516,6 +1516,7 @@
   <data name="SettingLabel_ScanOnStartup" xml:space="preserve"><value>Alle bibliotheken scannen bij het starten van de server</value></data>
   <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Boeken tegelijk onderzocht</value></data>
   <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Boeken tegelijk van schijf gelezen</value></data>
+  <data name="SettingLabel_IdentificationSpeed" xml:space="preserve"><value>Snelheid van het zoeken naar barcodes en OCR</value></data>
   <data name="SettingLabel_ImageWorkers" xml:space="preserve"><value>Afbeeldingen tegelijk gedecodeerd</value></data>
   <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Langste onderzoek van één boek (minuten)</value></data>
   <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Lezers voorrang geven (milliseconden)</value></data>
@@ -1557,6 +1558,10 @@
   <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Paginagrootte om regels te vinden (pixels)</value></data>
   <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>0: het aantal processors, hoogstens 4. Minder houdt een kleine NAS responsief tijdens een scan.</value></data>
   <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>0: geen limiet. 1 of 2 kan draaiende schijven helpen; op SSD's en de meeste NAS-volumes maakt een limiet scans trager.</value></data>
+  <data name="SettingHint_IdentificationSpeed" xml:space="preserve"><value>Hoeveel boeken tegelijk op een barcode worden doorzocht of met OCR worden gelezen. Elk boek dat tegelijk met OCR wordt gelezen heeft ongeveer 200 MB geheugen nodig; een server met weinig geheugen leest er daarom minder. Wie leest, gaat altijd voor.</value></data>
+  <data name="SettingChoice_IdentificationSpeed_QUIET" xml:space="preserve"><value>Rustig: één boek tegelijk</value></data>
+  <data name="SettingChoice_IdentificationSpeed_BALANCED" xml:space="preserve"><value>Gebalanceerd: de helft van de processors</value></data>
+  <data name="SettingChoice_IdentificationSpeed_FAST" xml:space="preserve"><value>Snel: alle processors op één na</value></data>
   <data name="SettingHint_ImageWorkers" xml:space="preserve"><value>Covers, miniaturen en pagina-omzettingen. Elk heeft geheugen nodig voor een hele pagina.</value></data>
   <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Beschermt tegen een vastgelopen netwerkshare. 0: geen limiet.</value></data>
   <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>Nadat een pagina is gelezen, gaan scans zo lang langzamer zodat lezen snel blijft. 0: uit.</value></data>

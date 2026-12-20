@@ -304,6 +304,109 @@ public class OcrServerTests
         }
     }
 
+    /// <summary>
+    /// A text recognition whose readers note how many of them read a front cover at the same moment, and whether one reader was ever
+    /// used by two books at once; the first <see cref="Expected"/> readers wait for each other, so books read side by side are seen
+    /// side by side whatever the machine's speed
+    /// </summary>
+    private sealed class SideBySide : ITextRecognition
+    {
+        private readonly ManualResetEventSlim _together = new();
+        private int _reading;
+
+        public int Expected = 1;
+        public int Loaded;
+        public int Most;
+        public int SharedReaders;
+        public int FrontCovers;
+
+        public string? UnavailableReason => null;
+
+        public ITextReader Load()
+        {
+            Interlocked.Increment(ref Loaded);
+            return new Reader(this);
+        }
+
+        private sealed class Reader(SideBySide owner) : ITextReader
+        {
+            private int _busy;
+
+            public List<TextLine> Read(LuminanceImage page, out PageTextTimes times, CancellationToken cancellationToken = default)
+            {
+                times = default;
+                var mean = page.Pixels.AsSpan(0, page.Width * page.Height).ToArray().Average(pixel => pixel);
+                if (mean is < 70 or > 95)
+                {
+                    return [];
+                }
+                if (Interlocked.Exchange(ref _busy, 1) == 1)
+                {
+                    Interlocked.Increment(ref owner.SharedReaders);
+                }
+                var reading = Interlocked.Increment(ref owner._reading);
+                InterlockedMax(ref owner.Most, reading);
+                if (reading >= owner.Expected)
+                {
+                    owner._together.Set();
+                }
+                // not for ever: a run that reads one book at a time fails the test's counts instead of hanging
+                owner._together.Wait(TimeSpan.FromSeconds(20), cancellationToken);
+                Interlocked.Increment(ref owner.FrontCovers);
+                Interlocked.Decrement(ref owner._reading);
+                Volatile.Write(ref _busy, 0);
+                return [];
+            }
+
+            public void Dispose()
+            {
+            }
+        }
+
+        private static void InterlockedMax(ref int target, int value)
+        {
+            int seen;
+            while ((seen = Volatile.Read(ref target)) < value && Interlocked.CompareExchange(ref target, value, seen) != seen)
+            {
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Books_are_read_side_by_side_each_with_a_reader_of_its_own()
+    {
+        var recognition = new SideBySide();
+        using var server = new TestServer { ExtraServices = services => services.AddSingleton<ITextRecognition>(recognition) };
+        server.Settings["StripWolf:IdentificationSpeed"] = "fast";
+        const int books = 6;
+        for (var number = 1; number <= books; number++)
+        {
+            WriteComic(Path.Combine(server.LibraryPath, "Harbor", $"Harbor {number}.cbz"), PanelPage());
+        }
+        // what this machine gives the fastest speed: all processors but one, at least two when it has two
+        var workers = server.Services.GetRequiredService<StripWolf.Server.Application.Identification.IdentificationWorkers>();
+        Assert.Equal(StripWolf.Server.Application.Identification.IdentificationWorkers.For("FAST", Environment.ProcessorCount), workers.Books);
+        recognition.Expected = Math.Min(workers.OcrBooks, books);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = true, importOcrIsbn = true }, Ct);
+        var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+
+        // every book searched once (no barcode, so its front cover was read as a whole), as many at the same moment as the setting
+        // allows, by as many readers, and no reader by two books at once
+        var ocr = server.Services.GetRequiredService<IOcrRepository>();
+        var counts = await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct);
+        Assert.Equal((books, 0), (counts.Done, counts.Pending));
+        Assert.Equal(books, recognition.FrontCovers);
+        Assert.Equal(recognition.Expected, recognition.Most);
+        Assert.Equal(recognition.Expected, recognition.Loaded);
+        Assert.Equal(0, recognition.SharedReaders);
+        // and every barcode search too
+        var barcodes = await server.Services.GetRequiredService<IBarcodeRepository>().CountAsync(libraryId, ComicBarcodes.Version, Ct);
+        Assert.Equal((books, 0), (barcodes.Done, barcodes.Pending));
+    }
+
     [Fact]
     public async Task A_upc_read_on_the_front_cover_is_a_gtin_for_duplicates_and_the_lookup()
     {

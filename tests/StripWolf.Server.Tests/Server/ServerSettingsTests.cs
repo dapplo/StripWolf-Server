@@ -83,7 +83,8 @@ public sealed class ServerSettingsTests
         var options = new StripWolfOptions();
         var settings = new ServerSettings(options, store, NullLogger<ServerSettings>.Instance);
         foreach (var (key, value) in new[] { ("SessionHours", "0"), ("ImageWorkers", "many"), ("PublicUrl", "ftp://x"), ("IsbnLookup:Sources", "DNB, AMAZON"),
-            ("IsbnLookup:SourcesByGroup", "abc: KB"), ("ConvertOnScan", "yes"), ("DataPath", "/tmp"), ("ServerName", "a\nb") })
+            ("IsbnLookup:SourcesByGroup", "abc: KB"), ("ConvertOnScan", "yes"), ("DataPath", "/tmp"), ("ServerName", "a\nb"),
+            ("IdentificationSpeed", "TURBO") })
         {
             var error = await Assert.ThrowsAsync<ServiceException>(() => settings.UpdateAsync(new Dictionary<string, string?> { ["RememberMeDays"] = "7", [key] = value }, [], Ct));
             Assert.Equal(ServiceError.BadRequest, error.Error);
@@ -165,6 +166,16 @@ public sealed class ServerSettingsTests
                 var workers = await SettingAsync(admin, "ImageWorkers");
                 Assert.Equal("container", workers["source"]!.GetValue<string>());
                 Assert.Equal("restart", workers["apply"]!.GetValue<string>());
+                // a setting with fixed values names them, takes any case and counts at once
+                var speed = await SettingAsync(admin, "IdentificationSpeed");
+                Assert.Equal(("choice", "BALANCED", "live", "default"), (speed["kind"]!.GetValue<string>(), speed["value"]!.GetValue<string>(),
+                    speed["apply"]!.GetValue<string>(), speed["source"]!.GetValue<string>()));
+                Assert.Equal(["QUIET", "BALANCED", "FAST"], speed["choices"]!.AsArray().Select(choice => choice!.GetValue<string>()));
+                Assert.Null(workers["choices"]);
+                (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new { values = new Dictionary<string, string> { ["IdentificationSpeed"] = "quiet" } }, Ct)).EnsureSuccessStatusCode();
+                Assert.Equal("QUIET", (await SettingAsync(admin, "IdentificationSpeed"))["value"]!.GetValue<string>());
+                Assert.Equal(1, server.Services.GetRequiredService<StripWolf.Server.Application.Identification.IdentificationWorkers>().Books);
+                (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new { values = new Dictionary<string, string>(), reset = new[] { "IdentificationSpeed" } }, Ct)).EnsureSuccessStatusCode();
                 var secret = await SettingAsync(admin, "IsbnLookup:GoogleBooksApiKey");
                 Assert.Equal("", secret["value"]!.GetValue<string>());
                 Assert.True(secret["valueSet"]!.GetValue<bool>());
