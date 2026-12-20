@@ -31,10 +31,6 @@ public sealed class VisitedPages
         var pathOnly = PathOf(path);
         if (_pages.Count > 0 && PathOf(_pages[^1]) == pathOnly)
         {
-            if (_pages[^1] != path)
-            {
-                CameBack = false; // another filter or order on the same page: a new list, not the one the user came back to
-            }
             _pages[^1] = path; // the same page with another query
             return;
         }

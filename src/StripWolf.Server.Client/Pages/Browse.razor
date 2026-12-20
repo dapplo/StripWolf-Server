@@ -172,6 +172,8 @@
         {
             return;
         }
+        // only the list the page opened with can be the one the user came back to: another filter or order chosen here is a new list
+        var opening = _stateKey is null;
         _stateKey = key;
         // another library, filter or order: what was selected is no longer what the page shows
         _selection.Exit();
@@ -216,7 +218,7 @@
         {
             _letters = [];
         }
-        if (History.CameBack && History.Loaded.Recall(ListKey) is { } left)
+        if (opening && History.CameBack && History.Loaded.Recall(ListKey) is { } left)
         {
             // the place the user left may be many pages down: load every page that was loaded then, so it exists again
             await TryAsync(async () =>

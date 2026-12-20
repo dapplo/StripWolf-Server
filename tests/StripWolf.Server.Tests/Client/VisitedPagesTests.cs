@@ -86,20 +86,6 @@ public class VisitedPagesTests
     }
 
     [Fact]
-    public void AnotherFilterAfterComingBackIsNoLongerACameBack()
-    {
-        var pages = new VisitedPages();
-        pages.Arrive("libraries/1");
-        pages.Arrive("series/3");
-        pages.Arrive("libraries/1"); // back
-        pages.Arrive("libraries/1#top"); // a jump inside the page changes nothing
-        Assert.True(pages.CameBack);
-
-        pages.Arrive("libraries/1?sort=year");
-        Assert.False(pages.CameBack);
-    }
-
-    [Fact]
     public void ListIsBounded()
     {
         var pages = new VisitedPages();
