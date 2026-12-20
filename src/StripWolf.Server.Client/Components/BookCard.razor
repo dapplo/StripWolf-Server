@@ -1,6 +1,6 @@
 @inject Session Session
 @inject LiveUpdates Live
-<div class="card @(Selected ? "selected" : "")" data-select-id="@(Selection is null ? null : Book.Id)">
+<div class="card @(Selected ? "selected" : "")" data-select-id="@(Selection is null ? null : Book.Id)" data-anchor="@Book.Id">
     <a class="card-link" href="@Href" @onclick="Click" @onclick:preventDefault="@(Selection?.Active == true)">
         <span class="cover"><span class="cover-art">
             <CoverImg Src="@Live.Cover("books", Book.Id, Book.ThumbnailId)" alt="@Text.CoverOf(Book.Metadata.Title)" width="200" height="300" loading="lazy" decoding="async" />

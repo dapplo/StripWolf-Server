@@ -1,6 +1,7 @@
 @page "/series"
 @page "/libraries/{LibraryId}"
 @inherits AppComponent
+@inject NavHistory History
 
 <PageTitle>@PageName · @Text.AppName</PageTitle>
 
@@ -69,7 +70,7 @@
     @for (var i = 0; i < _items.Count; i++)
     {
         var series = _items[i];
-        <div id="@($"item-{_startPage * PageSize + i}")" @key="series.Id"><SeriesCard Series="series" Selection="_selection" /></div>
+        <div id="@($"item-{_startPage * PageSize + i}")" data-anchor="@series.Id" @key="series.Id"><SeriesCard Series="series" Selection="_selection" /></div>
     }
     @if (_loading || _busy)
     {
@@ -115,6 +116,8 @@
     private bool _busy;
     private bool _showFilters;
     private int? _scrollToIndex;
+    /// <summary>The user came back to this list (back button or link): put the window back where it was once the series are drawn</summary>
+    private bool _restoreScroll;
     private string _body = "";
     private HashSet<char> _letters = [];
     private IReadOnlyList<(string Value, string Label)> _genres = [];
@@ -148,26 +151,12 @@
         {
             var token = Token;
             var key = _stateKey;
-            var pages = Math.Max(1, (_items.Count + PageSize - 1) / PageSize);
-            var items = new List<SeriesDto>();
-            KomgaPage<SeriesDto>? last = null;
-            for (var page = _startPage; page < _startPage + pages; page++)
-            {
-                last = await Api.SeriesListAsync(_body, page, PageSize, _query.KomgaSort, token);
-                items.AddRange(last.Content);
-                if (last.Last || last.Content.Count == 0)
-                {
-                    break;
-                }
-            }
-            if (token.IsCancellationRequested || key != _stateKey || _busy || last is null)
+            var (items, last) = await FetchPagesAsync(_startPage, Math.Max(1, LoadedPages.PagesFor(_items.Count, PageSize)), token);
+            if (token.IsCancellationRequested || key != _stateKey || _busy)
             {
                 return;
             }
-            _items.Clear();
-            _items.AddRange(items);
-            _total = last.TotalElements;
-            _nextPage = last.Last || last.Content.Count == 0 ? null : last.Number + 1;
+            ShowPages(items, last);
         }
         finally
         {
@@ -227,9 +216,70 @@
         {
             _letters = [];
         }
-        await LoadPageAsync(_startPage, append: true, token);
+        if (History.CameBack && History.Loaded.Recall(ListKey) is { } left)
+        {
+            // the place the user left may be many pages down: load every page that was loaded then, so it exists again
+            await TryAsync(async () =>
+            {
+                var (items, last) = await FetchPagesAsync(left.Start, left.Count, token);
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+                _startPage = left.Start;
+                _scrollToIndex = null;
+                ShowPages(items, last);
+                _restoreScroll = true;
+            });
+        }
+        else
+        {
+            await LoadPageAsync(_startPage, append: true, token);
+        }
         _loading = false;
     }
+
+    /// <summary>What <see cref="LoadedPages"/> remembers this list by: the library and every filter and the order</summary>
+    private string ListKey => "browse:" + _stateKey;
+
+    /// <summary>
+    /// Loads <paramref name="count"/> pages from page <paramref name="start"/> on at once, all requests together; stops at the end of
+    /// the list. Returns the series in order and the last page that has any (or the first one when the list is empty).
+    /// </summary>
+    private async Task<(List<SeriesDto> Items, KomgaPage<SeriesDto> Last)> FetchPagesAsync(int start, int count, CancellationToken token)
+    {
+        var pages = await Task.WhenAll(Enumerable.Range(start, count)
+            .Select(page => Api.SeriesListAsync(_body, page, PageSize, _query.KomgaSort, token)));
+        var items = new List<SeriesDto>();
+        var last = pages[0];
+        foreach (var page in pages)
+        {
+            if (page.Content.Count == 0)
+            {
+                break;
+            }
+            items.AddRange(page.Content);
+            last = page;
+            if (page.Last)
+            {
+                break;
+            }
+        }
+        return (items, last);
+    }
+
+    /// <summary>Shows <paramref name="items"/> (pages from <see cref="_startPage"/> on, up to <paramref name="last"/>) in place of what was loaded</summary>
+    private void ShowPages(List<SeriesDto> items, KomgaPage<SeriesDto> last)
+    {
+        _items.Clear();
+        _items.AddRange(items);
+        _total = last.TotalElements;
+        _nextPage = last.Last || last.Content.Count == 0 ? null : last.Number + 1;
+        RememberPages();
+    }
+
+    /// <summary>Notes which pages this list shows now, for a return to it (<see cref="NavHistory.Loaded"/>)</summary>
+    private void RememberPages() => History.Loaded.Remember(ListKey, _startPage, LoadedPages.PagesFor(_items.Count, PageSize));
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -237,6 +287,11 @@
         {
             _scrollToIndex = null;
             await Interop.ScrollIntoViewAsync($"#item-{index}");
+        }
+        if (_restoreScroll && !_loading)
+        {
+            _restoreScroll = false;
+            await Interop.CallAsync("restoreScroll");
         }
     }
 
@@ -271,6 +326,7 @@
                 _items.InsertRange(0, result.Content);
                 _startPage = page;
             }
+            RememberPages();
         }
         catch (OperationCanceledException)
         {
