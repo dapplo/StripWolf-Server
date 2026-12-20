@@ -1900,7 +1900,8 @@ browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
     "value": "", "source": "container", "containerValue": "", "containerSet": true,
     "runningValue": "", "valueSet": true, "restartNeeded": false
   }],
-  "restartNeeded": true
+  "restartNeeded": true,
+  "serverTime": "21:40", "serverTimeZone": "+01:00"
 }
 ```
 
@@ -1908,12 +1909,14 @@ browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
 - `group`: `scanning`, `conversions`, `reading`, `uploads`, `accounts`, `apps`, `memory`, `isbnLookup`, `ocr`.
 - `kind`: `integer` and `bytes` (whole numbers from `min` to `max`), `boolean` (`true`/`false`), `text`, `url` (absolute http(s),
   no user, query or fragment), `secret` (never sent back), `sourceList` (comma separated catalogues: `DNB`, `BNF`, `KB`, `LOC`,
-  `OPENLIBRARY`, `GOOGLEBOOKS`), `sourceMap` (lines `978-90: KB, OPENLIBRARY`; `NONE` asks nobody). `max` is the longest text for
-  texts.
+  `OPENLIBRARY`, `GOOGLEBOOKS`), `sourceMap` (lines `978-90: KB, OPENLIBRARY`; `NONE` asks nobody), `choice` (one of the setting's `choices`, any case;
+  `choices` is left out for every other kind), `timeRange` (a stretch of every day, `HH:mm-HH:mm` in the server's time zone, over
+  midnight when it ends before it starts; empty: none). `max` is the longest text for texts.
 - `apply`: `live` (in effect at once) or `restart` (at the next start).
 - `value`: the value now, as text; `source`: `default` (built in), `container` (the container's configuration) or `override`
   (saved here); `containerValue`: the value without an override.
 - `runningValue`: what the running server uses; `restartNeeded`: it differs from `value` until a restart.
+- `serverTime`, `serverTimeZone`: the server's time of day now and its offset from UTC, the clock a `timeRange` follows.
 - For a secret, `value`, `containerValue` and `runningValue` are always empty; `valueSet` and `containerSet` tell whether there is one.
 
 ### PUT admin/settings
@@ -2113,6 +2116,9 @@ disks (the browser's "Scan speed" page per library; how the test works: `docs/sc
 | `GET admin/libraries/{id}/scan-test` | **200** `ScanTestDto`: the library's latest test (queued, running or ended); **204** when none ran since the server started |
 | `POST admin/libraries/{id}/scan-test` (optional JSON `{"sampleSize": 100}`, 5 to 1000) | **202** `ScanTestDto` (state `QUEUED`); **409** when a test of any library is queued or running (two would share the disks) |
 | `DELETE admin/libraries/{id}/scan-test` | **204**: the queued or running test is cancelled; **404** when there is none |
+| `GET admin/libraries/{id}/identification-test` | **200** `IdentificationTestDto`: the library's latest barcode and OCR test (queued, running or ended; scan-speed.md "Barcode and OCR test"); **204** when none ran since the server started. `state` and `problem` as for a scan test, plus the problem `INTERRUPTED` (other work came first or an admin paused); `runs` hold one entry per measured speed (`speed`, `workers`, `ocrWorkers`, `readAhead`, `books`, `barcodeSeconds`, `ocrSeconds`, `seconds`, `booksPerMinute`, `cpuSeconds`, `peakMemoryBytes`, `found`, `slowed`); while it runs `runningSpeed`, `runningReadAhead`, `runningPhase` (`BARCODES` or `OCR`) and `runningDone`; once done `recommendedSpeed`, `recommendedReadAhead` and `gainPercent` against `currentSpeed` and `currentReadAhead`; `ocr` false when the runs have no OCR pass (the library does not read imprint pages, or the OCR cannot run), `readAheadSupported` false where read-ahead is not measured (not Linux) |
+| `POST admin/libraries/{id}/identification-test` (optional JSON `{"sampleSize": 40}`, 5 to 500) | **202** `IdentificationTestDto` (state `QUEUED`); **400** for a bad sample size; **409** when an identification test of any library is queued or running. Nothing is stored and no setting changes: apply the recommendation with `PUT admin/settings` (`IdentificationSpeed`, `IdentificationReadAhead`) |
+| `DELETE admin/libraries/{id}/identification-test` | **204**: the queued or running test is cancelled; **404** when there is none |
 | `POST admin/libraries/scan-test` (JSON `{"library": LibraryCreationDto, "sampleSize": 100}`) | A test of a library that is not created yet: `root` and `writePath` are checked like `POST admin/libraries` does (the name may be empty), the sample is every n-th book file the walk of those folders finds (with `scanDirectoryExclusions`, `scanCbx`, `scanPdf`, `scanEpub`), runs start from the body's `scanWorkers`, `scanDiskReads`, `scanReadKilobytes`. **202** `ScanTestDto` with an empty `libraryId`; **400** for a bad folder or sample size; **409** when a test is queued or running. Nothing goes into a scan history; `NO_BOOKS` means the folders hold no book files |
 | `GET admin/libraries/scan-test/{testId}` | **200** `ScanTestDto` of that test; **404** when it is unknown (only the latest test of a new library is kept) |
 | `DELETE admin/libraries/scan-test/{testId}` | **204**: cancelled; **404** when it is not queued or running |

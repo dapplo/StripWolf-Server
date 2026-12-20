@@ -95,3 +95,53 @@ other disks can be tested and set on its own.
   the server cannot see. Run a test when the NAS is otherwise quiet, and repeat it when the numbers look odd.
 - The file cache is dropped per book of this server's reads. A NAS with an SSD cache (Synology's read cache) may still serve
   books from that cache; it then measures the cache, not the disks.
+
+## Barcode and OCR test
+
+The scan is not the slow part of a large library: finding the barcodes and reading the imprint pages by OCR takes far longer
+(seconds per book, [ocr.md](ocr.md)). Two server settings decide how fast that goes, and what they are worth depends on the
+processors, the memory and the disks of the machine:
+
+- **Speed of the barcode and OCR search** (`StripWolf:IdentificationSpeed`): how many books are searched at the same time.
+  `QUIET` one, `BALANCED` (the default) as many as half the processors, `FAST` all processors but one. The OCR reads fewer at the
+  same time when the server may use little memory (one book per 512 MB after the first GB). While someone reads, it is one book at
+  a time at every speed.
+- **Time slot with another speed** (`StripWolf:IdentificationSlot`, `StripWolf:IdentificationSlotSpeed`): between two times of
+  every day the searches run at a second speed, for example `IdentificationSpeed` `QUIET` with the slot `23:00-07:00` at `FAST`
+  (fast at night), or `FAST` with a slot `08:00-22:00` at `QUIET` (quiet by day). The slot follows the server's clock: in a
+  container the `TZ` variable (`TZ=Europe/Berlin`), without it UTC; the Settings page shows the server's time beside the slot.
+  Summer time needs nothing: the slot is a time of the local day. A search that runs when the slot begins or ends changes over
+  at its next book; a search that is not running needs no wake, it reads the speed when it starts.
+- **Read the next book ahead** (`StripWolf:IdentificationReadAhead`, off by default, Linux only): while a worker searches a
+  book, the operating system already reads that worker's next book into its file cache, whole and in file order. A search reads a
+  few pages from all over an archive; on a hard disk each is a seek, from the cache none. It reads the whole file where the search
+  needs a part of it, so on a disk without seek times it can cost more than it gains.
+
+The **Barcode and OCR test** on the same page measures both on the library's own books. It takes a sample (40 books by default,
+5 to 500, every n-th analyzed book in path order) and runs it through the real searches without storing anything: first the
+barcode search of all books, then the OCR of the books in which no barcode was found, as the background work does it. Every book
+is dropped from the file cache before each run.
+
+1. One run per speed that differs on the machine (on two processors `QUIET` and `BALANCED` are the same, so there are two runs).
+2. One more run with read-ahead, at the speed the test would recommend (Linux only).
+
+The table shows for every run the books at the same time, the time of the barcode search and of the OCR, books per minute,
+processor time and the peak memory of the server. A run during which someone read is measured once more.
+
+The **recommendation** is the slowest speed that is within 5 % of the fastest (a worker that gains less than that is not worth
+its processor and its 200 MB), with read-ahead when the run with it was at least 5 % faster. "Use this setting" writes both into
+the server settings; they count at the next book the searches start. The test runs as a background task, so it waits for a
+running scan or search and those wait for it; when other work comes first while it runs or an admin pauses the background work,
+it ends as interrupted and can be started again. Only the latest test of a library is kept, in memory.
+
+Measured on 32 real comics (CBR, 4-core VM with a fast disk, test of 20 December 2026):
+
+| Run | Books at the same time | Barcode search | OCR | Books per minute | Peak memory |
+|---|---|---|---|---|---|
+| Quiet | 1 | 11.0 s | 51.1 s | 30.9 | 597 MB |
+| Balanced | 2 | 5.0 s | 27.3 s | 59.4 | 802 MB |
+| Fast | 3 | 3.9 s | 18.6 s | 85.5 | 916 MB |
+| Fast with read-ahead | 3 | 3.7 s | 17.5 s | 90.7 | 944 MB |
+
+The processor time was the same in every run (60 to 64 s): more workers do the same work side by side. What the test cannot
+see is the same as for the scan test above.

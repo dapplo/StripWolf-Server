@@ -101,6 +101,10 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `ThumbnailWidth`, `ThumbnailHeight` | 300 × 300 | Bounding box of generated covers: the longest edge is 300 pixels, as Komga's default thumbnail size (JPEG, quality 85, never upscaled); the height is also that of read list and collection mosaics (212 × 300, as Komga). A change applies to covers generated from then on; stored covers are kept (see "Storage") |
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations of background work (covers of a scan, conversions); requests may use one slot more and go first (see "Readers before background work") |
+| `IdentificationSpeed` | `BALANCED` | How many books the barcode search and the OCR search at the same time: `QUIET` one, `BALANCED` half the processors, `FAST` all processors but one (at least two when there are two); the OCR fewer when the server may use little memory (one book per 512 MB after the first GB); one book at a time while someone reads; changed in the browser it counts at the next book (see "Barcodes") |
+| `IdentificationSlot` | (none) | A time slot of every day in which `IdentificationSlotSpeed` counts instead of `IdentificationSpeed`, written `HH:mm-HH:mm` (`23:00-07:00`: over midnight), in the server's time zone (the container's `TZ`; the image carries the time zone database); a running search changes over at its next book (`IdentificationWorkers.Speed`) |
+| `IdentificationSlotSpeed` | `FAST` | The speed inside `IdentificationSlot`: `QUIET`, `BALANCED` or `FAST` |
+| `IdentificationReadAhead` | false | The next book of each barcode or OCR worker is read into the file cache ahead (`BookReadAhead`, `posix_fadvise(WILLNEED)`, Linux); measured by the identification test (docs/scan-speed.md) |
 | `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots; one book at a time while someone uses the server; a library's own `scanWorkers` wins over it (docs/scan-speed.md) |
 | `ScanDiskReads` | 0 | Of those, books read from disk at the same time (the whole-file read that hashes a book or reads it through); 0: no limit; a library's own `scanDiskReads` (library editor: "Books read from disk at once") wins over it. For spinning disks to try: 1 per disk of a mirror (a limit made the scan much slower on a disk that answers requests in parallel, see benchmarks.md); a scan test measures it (docs/scan-speed.md) |
 | `ScanReadKilobytes` | 1024 | Size of each read of a scan's whole-file read of a book (64 to 16384 KiB); a library's own `scanReadKilobytes` wins over it (docs/scan-speed.md) |
@@ -490,7 +494,8 @@ A scan or conversion must not make reading slow, also on a NAS with one or two c
   nothing there) and `BelowNormal` on Windows, so when the processor is busy the kernel runs requests first. Their I/O is in the lowest
   best-effort class (`ioprio_set`; only the BFQ I/O scheduler honours it). PDFium's thread keeps its own priority queue (readers
   first).
-- **Image slots with priority** (`Application/Threading/PriorityGate.cs`): background image work may hold at most `ImageWorkers` slots,
+- **Image slots with priority** (`Application/Threading/PriorityGate.cs`): background image work may hold at most `ImageWorkers` slots
+  (as many as books are searched for barcodes at the same time when that is more, see `IdentificationSpeed`),
   requests (page thumbnails, converted pages, rendered PDF pages, mosaics) may use one more, and a waiting request gets the next free
   slot before any waiting cover or conversion. So a page thumbnail waits for at most one running image operation, never for a queue
   of covers.
@@ -611,7 +616,7 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   sideways), then pages 2 and 3 (the indicia of later US comics, with the UPC). The search stops at the first page with a barcode,
   so a book costs one page when its back cover has one and four when no page has. `book_barcode.page` is the page it was found on
   (the last page when none). A book whose stored result is `NONE` by reader version 2 (back cover only) at its current file state
-  reads only the three front pages: version 3 reads back covers as version 2 did (`BarcodePages.BackCoverDone`).
+  reads only the three front pages: version 3 reads back covers as version 2 did, and version 4 too unless the back cover is one it reads larger (`BarcodePages.BackCoverDone`).
 - **Add-on** (reader version 3): the 2- or 5-digit add-on right of the code is read with it (ZXing's `UPC_EAN_EXTENSION`). On a US
   comic's UPC the 5 digits are the issue (and the variant), on a book the price. Once three rows agree on the code, the rows go on
   into the barcode (on its side of the page) until two rows read the same add-on or three rows in a row no longer read the code;
@@ -626,14 +631,26 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   An EAN-13 that is not an ISBN (prefix other than 978/979, for example a magazine) is recorded in `book_barcode.code` only.
 - **State per book** (`book_barcode`: file size and time at the search, reader version, result `FOUND`/`NONE`/`FAILED`, code, page,
   date): a book is pending when it has no row, its file changed since (size or time), or the result is not `FOUND` and
-  `ComicBarcodes.Version` grew. So an unchanged book is read once, an interrupted run continues with what is left, and a better
+  `ComicBarcodes.Version` grew (for version 4 only when the book has a page that version reads differently, see "Reading the
+  page"). So an unchanged book is read once, an interrupted run continues with what is left, and a better
   decoder retries only the misses. A result is saved only if the file still has the size and time the search started with.
 - **When**: a `ReadBarcodesTask` per library, queued after each analysis that analyzed books, when the option is switched on, and at
   startup. It is the queue's third tier (`ServerTask.Lowest`): dequeued only when no normal or low-priority task waits. Between books
   it gives way (queues itself again and ends) as soon as another task is queued (`TaskQueue.HasWaitingAhead`), waits while
   conversions run or wait (polling once a second, giving way if a task is queued meanwhile), and pauses while someone reads
   (`ServerActivity.IsInteractive`, at most 10 s per book, so a client that polls without pause slows it down but never stops it).
-  One book at a time. Within the lowest tier the tasks keep an order (`ServerTask.LowestOrder`): the barcode
+  Several books at the same time (`Application/Identification`): `IdentificationWorkers` turns the server setting
+  `IdentificationSpeed` into a number of books (`QUIET` 1, `BALANCED` half the processors, `FAST` all but one), and
+  `BookSearchRunner` runs the search with that many workers, each asking before every book whether to give way; the workers take
+  their books from an `IBookQueue` (a list for the barcode search; `EvidenceOrder` for the OCR: series with a code first, see
+  docs/ocr.md "When it runs"). While someone
+  reads the books are searched one at a time, each after the pause above, whatever the number. The setting is read at every
+  book: when it changes, the running search stops like one that gives way and starts over with the new number. So that the
+  workers do not wait for each other, the background image slots grow to the number of workers when that is more than
+  `ImageWorkers` (`PriorityGate` takes its slot count from a function), and a book being searched has a place of its own in the
+  archive cache (`ArchiveCache.ReserveForBackgroundWork`), so the searches neither push out a reader's archives nor each
+  other's. Measured on 32 real comics (CBR, 4-core VM): the barcode pass 11.4 s, 7.5 s and 6.3 s with 1, 2 and 3 workers, of
+  which about 3.7 s is the start of the run and not the books. Within the lowest tier the tasks keep an order (`ServerTask.LowestOrder`): the barcode
   searches of all libraries, then the repeated pages (`HashPagesTask`) and ACBF panels (`ReadPanelsTask`), then the OCR. Tasks of
   one order do not take turns, so the repeated pages and panels, which can run for hours on a large new library and show no
   progress, come after the barcodes: a barcode search that gave way while conversions ran used to wait behind them. A search that gives way queues itself again (`TaskQueue.GiveWay`) ahead of the other libraries' searches of its order and of the OCR,
@@ -644,9 +661,14 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   one); an archive opened only for this is closed again so the readers' `ArchiveCache` is not displaced. A PDF page from its converted
   CBZ, else rendered by PDFium at 1600 px long edge at `PdfPriority.Bulk`. `ImageService.ReadLuminanceAsync` decodes to 8-bit grey in
   a background image slot (readers first, see "Readers before background work"), halving (a JPEG through the scaled IDCT) while the
-  long edge stays at least `ComicBarcodes.MinLongEdge` (1800 px): a 300 dpi scan is read at full size, a 600 dpi scan at half.
-  Halving further loses codes: at about 2 px per bar module, edges that fall between pixels blur into grey (measured,
-  `docs/benchmarks.md`, "Barcodes").
+  long edge stays at least `ComicBarcodes.MinLongEdge` (2400 px, `BarcodePages.MinLongEdge`): a 300 dpi scan is read at full size,
+  a 600 dpi scan at half. Halving further loses codes: at about 2 px per bar module, edges that fall between pixels blur into grey
+  (measured, `docs/benchmarks.md`, "Barcodes"). Up to reader version 3 the limit was 1800 px, which halved a digital album of
+  2560 × 3600 to 1800 and lost its small barcode (about 3 px per module at full size; 7 of 27 barcodes missed on Robin's server,
+  2026-12-20). Reader version 4 (`BarcodePages.LargePagesVersion`) raised it and searches again only the books it can change:
+  those with a cover or indicia page whose long edge the two limits reduce differently (`BarcodePages.IsReadLarger`: 3600 to 4799,
+  7200 to 9599, 14400 to 19199; `BarcodeRepository.Current`). The stored result of every other book by version 3 counts as current,
+  for the OCR too, so the change costs no pass over the library.
 - **Memory**: one grey buffer per `ImageService`, reused from book to book (not the shared array pool, which would keep one per
   background thread) and dropped with ImageSharp's pool when the service is idle or the idle trimmer runs; the page is never
   copied again, also not for the pass that reads it turned by 90 degrees (a view over its columns). About 0.4 MB of small
@@ -670,7 +692,7 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
 
 Library option `importOcrIsbn` (off by default: processor time and memory). Books still without an ISBN after the barcode search
 get the one printed on their imprint page, read by text recognition (`Application/Ocr/OcrService.cs`, the engine in `StripWolf.Server.Ocr`): a `ReadIsbnTextTask` of
-the lowest tier, run only once no barcode search waits (of any library), one book at a time with the same rules for giving way, conversions and readers.
+the lowest tier, run only once no barcode search waits (of any library), several books at the same time like the barcode search (`IdentificationWorkers.OcrBooks`, each worker with models of its own) with the same rules for giving way, conversions and readers.
 A cheap text page test (`TextPage`, a small greyscale copy) picks the front and back pages that hold only text; only those are read
 by ONNX Runtime with RapidOCR's PP-OCRv6 models (detection, then recognition per line; models loaded for one run), and
 `IsbnText` takes a labelled or 13-digit ISBN with a valid check digit. When none of them has one, the back cover is read as a

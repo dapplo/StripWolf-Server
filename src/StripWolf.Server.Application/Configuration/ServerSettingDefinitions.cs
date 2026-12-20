@@ -29,6 +29,12 @@ public enum ServerSettingKind
 
     /// <summary>Lines <c>prefix: NAME, NAME</c>: catalogue lists per ISBN registration group</summary>
     SourceMap,
+
+    /// <summary>One of the definition's <see cref="ServerSettingDefinition.Choices"/> (upper case)</summary>
+    Choice,
+
+    /// <summary>A stretch of every day, <c>HH:mm-HH:mm</c> in the server's time zone (<see cref="DailyTimeRange"/>; empty: none)</summary>
+    TimeRange,
 }
 
 /// <summary>When a changed server setting takes effect</summary>
@@ -64,6 +70,9 @@ public sealed record ServerSettingDefinition(
     Func<StripWolfOptions, string> Read,
     Action<StripWolfOptions, string> Write)
 {
+    /// <summary>The allowed values of a <see cref="ServerSettingKind.Choice"/>, in the order the browser offers them; empty for every other kind</summary>
+    public IReadOnlyList<string> Choices { get; init; } = [];
+
     /// <summary>
     /// The normal form of <paramref name="value"/>, or null with <paramref name="error"/> when it is not a valid value of this
     /// setting. Numbers and booleans are trimmed and written invariantly, lists upper-cased and de-duplicated.
@@ -117,6 +126,24 @@ public sealed record ServerSettingDefinition(
                 return NormalizeSources(text, out error) is { } sources ? string.Join(", ", sources) : null;
             case ServerSettingKind.SourceMap:
                 return NormalizeMap(text, out error);
+            case ServerSettingKind.Choice:
+                if (Choices.FirstOrDefault(choice => string.Equals(choice, text, StringComparison.OrdinalIgnoreCase)) is not { } chosen)
+                {
+                    error = $"{Key} must be one of {string.Join(", ", Choices)}";
+                    return null;
+                }
+                return chosen;
+            case ServerSettingKind.TimeRange:
+                if (text.Length == 0)
+                {
+                    return "";
+                }
+                if (!DailyTimeRange.TryParse(text, out var range))
+                {
+                    error = $"{Key} must be two different times of the day written HH:mm-HH:mm";
+                    return null;
+                }
+                return range.ToString();
             default:
                 error = $"{Key} cannot be changed";
                 return null;
@@ -234,6 +261,24 @@ public static class ServerSettingDefinitions
         Integer("ScanWorkers", Scanning, ServerSettingApply.Restart, 0, 16, o => o.ScanWorkers, (o, v) => o.ScanWorkers = v),
         Integer("ScanDiskReads", Scanning, ServerSettingApply.Restart, 0, 16, o => o.ScanDiskReads, (o, v) => o.ScanDiskReads = v),
         Integer("ScanReadKilobytes", Scanning, ServerSettingApply.Live, 64, 16 * 1024, o => o.ScanReadKilobytes, (o, v) => o.ScanReadKilobytes = v),
+        new("IdentificationSpeed", Scanning, ServerSettingKind.Choice, ServerSettingApply.Live, 0, 0,
+            // what the server uses: a value of the container that is none of the choices counts as balanced
+            o => IdentificationWorkers.Known(o.IdentificationSpeed),
+            (o, v) => o.IdentificationSpeed = v)
+        {
+            Choices = IdentificationSpeeds.All,
+        },
+        new("IdentificationSlot", Scanning, ServerSettingKind.TimeRange, ServerSettingApply.Live, 0, 0,
+            // a slot of the container that cannot be read is no slot
+            o => DailyTimeRange.TryParse(o.IdentificationSlot, out var slot) ? slot.ToString() : "",
+            (o, v) => o.IdentificationSlot = v.Length == 0 ? null : v),
+        new("IdentificationSlotSpeed", Scanning, ServerSettingKind.Choice, ServerSettingApply.Live, 0, 0,
+            o => IdentificationWorkers.Known(o.IdentificationSlotSpeed),
+            (o, v) => o.IdentificationSlotSpeed = v)
+        {
+            Choices = IdentificationSpeeds.All,
+        },
+        Flag("IdentificationReadAhead", Scanning, o => o.IdentificationReadAhead, (o, v) => o.IdentificationReadAhead = v),
         Integer("ImageWorkers", Scanning, ServerSettingApply.Restart, 1, 16, o => o.ImageWorkers, (o, v) => o.ImageWorkers = v),
         Integer("AnalysisTimeoutMinutes", Scanning, ServerSettingApply.Live, 0, 24 * 60, o => o.AnalysisTimeoutMinutes, (o, v) => o.AnalysisTimeoutMinutes = v),
         Integer("InteractiveQuietMilliseconds", Scanning, ServerSettingApply.Live, 0, 60_000, o => o.InteractiveQuietMilliseconds, (o, v) => o.InteractiveQuietMilliseconds = v),

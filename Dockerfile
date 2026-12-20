@@ -61,6 +61,9 @@ FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-resolute-chiseled
 WORKDIR /app
 COPY --from=app /app ./
 COPY LICENSE THIRD-PARTY-NOTICES.md ./
+# The time zone database, which the chiseled image leaves out (about 1.3 MB): with it the TZ variable gives the server its local
+# time, the clock of the identification time slot (StripWolf:IdentificationSlot); without it every zone is UTC
+COPY --from=mcr.microsoft.com/dotnet/runtime-deps:11.0-resolute /usr/share/zoneinfo /usr/share/zoneinfo
 # Owned by the app user, so a new named volume starts writable (a bind mount still needs chown 1654)
 COPY --from=app --chown=1654:1654 /data /data
 COPY --from=app /comics /comics

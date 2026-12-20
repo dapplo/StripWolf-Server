@@ -1516,6 +1516,34 @@
   <data name="SettingLabel_ScanOnStartup" xml:space="preserve"><value>Alle Bibliotheken beim Serverstart scannen</value></data>
   <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Gleichzeitig untersuchte Bücher</value></data>
   <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Gleichzeitig von der Platte gelesene Bücher</value></data>
+  <data name="SettingLabel_IdentificationSpeed" xml:space="preserve"><value>Tempo der Barcode- und OCR-Suche</value></data>
+  <data name="TaskType_IdentificationTest" xml:space="preserve"><value>Barcode- und OCR-Test</value></data>
+  <data name="SettingLabel_IdentificationReadAhead" xml:space="preserve"><value>Das nächste Buch für die Barcode- und OCR-Suche vorauslesen</value></data>
+  <data name="SettingHint_IdentificationReadAhead" xml:space="preserve"><value>Während ein Buch durchsucht wird, wird das nächste schon als Ganzes von der Platte gelesen. Das kann auf Festplatten helfen und kostet auf schnellen Datenträgern Zeit. Der Barcode- und OCR-Test auf der Seite „Scan-Tempo“ einer Bibliothek misst es. Nur unter Linux.</value></data>
+  <data name="IdentificationTest" xml:space="preserve"><value>Barcode- und OCR-Test</value></data>
+  <data name="IdentificationTestIntro" xml:space="preserve"><value>Durchsucht eine Stichprobe der Bücher dieser Bibliothek nach Barcodes und liest sie per OCR, einmal in jedem Tempo und einmal mit Vorauslesen. Nichts wird gespeichert. Der Test zeigt, welches Tempo auf diesem Server seine Prozessoren und seinen Speicher wert ist.</value></data>
+  <data name="IdentificationTestBooksHint" xml:space="preserve"><value>5 bis 500. Ein Buch dauert pro Lauf einige Sekunden, 40 Bücher also mehrere Minuten.</value></data>
+  <data name="IdentificationSpeed_QUIET" xml:space="preserve"><value>Ruhig</value></data>
+  <data name="IdentificationSpeed_BALANCED" xml:space="preserve"><value>Ausgewogen</value></data>
+  <data name="IdentificationSpeed_FAST" xml:space="preserve"><value>Schnell</value></data>
+  <data name="IdentificationWithReadAhead_1" xml:space="preserve"><value>{0} mit Vorauslesen</value></data>
+  <data name="IdentificationTestMeasuringBarcodes_2" xml:space="preserve"><value>Messe {0}: Barcode-Suche, {1} Bücher fertig</value></data>
+  <data name="IdentificationTestMeasuringOcr_2" xml:space="preserve"><value>Messe {0}: OCR, {1} Bücher fertig</value></data>
+  <data name="IdentificationTestRecommended_2" xml:space="preserve"><value>Empfohlen: {0}. Das ist {1} % schneller als die aktuelle Einstellung.</value></data>
+  <data name="IdentificationTestRecommendedSame_1" xml:space="preserve"><value>Empfohlen: {0}. Das ist etwa so schnell wie die aktuelle Einstellung und beansprucht den Server weniger.</value></data>
+  <data name="IdentificationTestApply" xml:space="preserve"><value>Diese Einstellung verwenden</value></data>
+  <data name="IdentificationTestApplied" xml:space="preserve"><value>Die Servereinstellungen verwenden sie jetzt.</value></data>
+  <data name="IdentificationTestFailed_Interrupted" xml:space="preserve"><value>Andere Hintergrundarbeit oder eine Pause hat den Test unterbrochen. Starte ihn erneut, wenn der Server nichts zu tun hat.</value></data>
+  <data name="IdentificationTestSample_1" xml:space="preserve"><value>{0} Bücher pro Lauf.</value></data>
+  <data name="IdentificationTestNoOcr" xml:space="preserve"><value>Ohne OCR: Diese Bibliothek liest keine Impressumseiten, oder die OCR kann auf diesem Server nicht laufen.</value></data>
+  <data name="IdentificationTestNoReadAhead" xml:space="preserve"><value>Vorauslesen wird nur unter Linux gemessen.</value></data>
+  <data name="IdentificationColumnWorkers" xml:space="preserve"><value>Bücher gleichzeitig</value></data>
+  <data name="IdentificationColumnBarcodes" xml:space="preserve"><value>Barcode-Suche</value></data>
+  <data name="IdentificationColumnOcr" xml:space="preserve"><value>OCR</value></data>
+  <data name="IdentificationColumnCpu" xml:space="preserve"><value>Prozessorzeit</value></data>
+  <data name="IdentificationColumnMemory" xml:space="preserve"><value>Höchster Speicherbedarf</value></data>
+  <data name="IdentificationWorkersOcr_2" xml:space="preserve"><value>{0} (OCR {1})</value></data>
+  <data name="BooksPerMinute_1" xml:space="preserve"><value>{0} Bücher/min</value></data>
   <data name="SettingLabel_ImageWorkers" xml:space="preserve"><value>Gleichzeitig dekodierte Bilder</value></data>
   <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Längste Untersuchung eines Buchs (Minuten)</value></data>
   <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Lesern Vorrang geben (Millisekunden)</value></data>
@@ -1557,6 +1585,10 @@
   <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Seitengröße zum Finden von Zeilen (Pixel)</value></data>
   <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>0: die Anzahl der Prozessoren, höchstens 4. Weniger halten ein kleines NAS während eines Scans reaktionsfähig.</value></data>
   <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>0: keine Grenze. 1 oder 2 können drehenden Festplatten helfen; auf SSDs und den meisten NAS-Volumes macht eine Grenze Scans langsamer.</value></data>
+  <data name="SettingHint_IdentificationSpeed" xml:space="preserve"><value>Wie viele Bücher gleichzeitig nach einem Barcode durchsucht oder per OCR gelesen werden. Jedes gleichzeitig per OCR gelesene Buch braucht etwa 200 MB Speicher, ein Server mit wenig Speicher liest daher weniger. Wer liest, hat immer Vorrang.</value></data>
+  <data name="SettingChoice_IdentificationSpeed_QUIET" xml:space="preserve"><value>Ruhig: ein Buch nach dem anderen</value></data>
+  <data name="SettingChoice_IdentificationSpeed_BALANCED" xml:space="preserve"><value>Ausgewogen: die Hälfte der Prozessoren</value></data>
+  <data name="SettingChoice_IdentificationSpeed_FAST" xml:space="preserve"><value>Schnell: alle Prozessoren bis auf einen</value></data>
   <data name="SettingHint_ImageWorkers" xml:space="preserve"><value>Cover, Vorschaubilder und Seitenumwandlungen. Jedes braucht Speicher für eine ganze Seite.</value></data>
   <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Schützt vor einer hängenden Netzwerkfreigabe. 0: keine Grenze.</value></data>
   <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>Nachdem eine Seite gelesen wurde, werden Scans so lange langsamer, damit das Lesen schnell bleibt. 0: aus.</value></data>
@@ -2360,4 +2392,12 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="MakeSetupLink" xml:space="preserve"><value>Link erstellen</value></data>
   <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Einrichtungslinks gelten (Tage)</value></data>
   <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>Wie lange eine neue Person mit dem Link eines Administrators ihr Passwort wählen kann.</value></data>
+  <data name="SettingsTimeFrom" xml:space="preserve"><value>Von</value></data>
+  <data name="SettingsTimeTo" xml:space="preserve"><value>Bis</value></data>
+  <data name="SettingsTimeClear" xml:space="preserve"><value>Kein Zeitfenster</value></data>
+  <data name="SettingsServerTime_2" xml:space="preserve"><value>Es gilt die Uhr des Servers: dort ist es jetzt {0} (UTC{1}). In einem Container legt die Variable TZ die Zeitzone fest.</value></data>
+  <data name="SettingLabel_IdentificationSlot" xml:space="preserve"><value>Zeitfenster mit anderer Geschwindigkeit</value></data>
+  <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Zwischen diesen beiden Uhrzeiten läuft die Barcode- und OCR-Suche jeden Tag mit der unten gewählten Geschwindigkeit, zum Beispiel nachts schnell und tagsüber ruhig. Ein Zeitfenster darf über Mitternacht gehen. Eine laufende Suche wechselt beim nächsten Buch.</value></data>
+  <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Geschwindigkeit im Zeitfenster</value></data>
+  <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Zählt nur, solange ein Zeitfenster eingestellt ist.</value></data>
 </root>

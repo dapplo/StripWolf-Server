@@ -30,6 +30,8 @@ public sealed class ComicFiles : IComicFiles
 
     public bool ForgetCachedFile(string path) => Caching.FileCache.Forget(path);
 
+    public bool ReadAheadFile(string path) => Caching.FileCache.ReadAhead(path);
+
     public int ForgetCachedFiles(string folder) => Caching.FileCache.ForgetFolder(folder);
 
     public LibraryScan Scan(string root, LibraryWalkerOptions options, CancellationToken cancellationToken = default) =>

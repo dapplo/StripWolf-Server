@@ -56,6 +56,32 @@ public sealed class StripWolfOptions
     public int ScanWorkers { get; set; }
 
     /// <summary>
+    /// How much of the machine the barcode search and the OCR may use (<see cref="Identification.IdentificationSpeeds"/>):
+    /// <c>QUIET</c> one book at a time, <c>BALANCED</c> (the default) as many books as half the processors, <c>FAST</c> all processors
+    /// but one. The OCR reads fewer at the same time on a machine with little memory, and readers come first at every speed
+    /// (<see cref="Identification.IdentificationWorkers"/>).
+    /// </summary>
+    public string IdentificationSpeed { get; set; } = Identification.IdentificationSpeeds.Balanced;
+
+    /// <summary>
+    /// A time slot of every day with a speed of its own (<see cref="IdentificationSlotSpeed"/>), written <c>HH:mm-HH:mm</c> in the
+    /// server's time zone (the <c>TZ</c> variable of the container), over midnight when it ends before it starts
+    /// (<c>23:00-07:00</c>); null or empty: none (<see cref="Identification.DailyTimeRange"/>)
+    /// </summary>
+    public string? IdentificationSlot { get; set; }
+
+    /// <summary>The identification speed inside <see cref="IdentificationSlot"/> (<see cref="Identification.IdentificationSpeeds"/>)</summary>
+    public string IdentificationSlotSpeed { get; set; } = Identification.IdentificationSpeeds.Fast;
+
+    /// <summary>
+    /// While the barcode search or the OCR searches a book, the operating system already reads the next one into its file cache
+    /// (<see cref="Identification.BookReadAhead"/>; Linux only). Off by default: it reads whole files where the search needs a few
+    /// pages, which helps on hard disks that seek for every page and costs time on disks that do not. The identification test
+    /// measures it on the library's disks.
+    /// </summary>
+    public bool IdentificationReadAhead { get; set; }
+
+    /// <summary>
     /// Books a scan reads from disk at the same time (the one sequential read per book that hashes it or reads it through), out of
     /// its <see cref="ScanWorkers"/>; the analysis and the covers still run <see cref="ScanWorkers"/> at a time. Spinning disks
     /// may stream one file each best (a two-disk mirror serves two reads at once, one per disk, and more make the disks seek between

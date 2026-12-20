@@ -2,6 +2,7 @@
 global using StripWolf.Server.Application.ComicFiles;
 global using StripWolf.Server.Application.FileDetails;
 global using StripWolf.Server.Application.IO;
+global using StripWolf.Server.Application.Identification;
 global using StripWolf.Server.Application.Imaging;
 global using StripWolf.Server.Application.IsbnLookup;
 global using StripWolf.Server.Application.Ocr;

@@ -61,6 +61,31 @@
                                         </div>
                                         <span class="hint">@(setting.ValueSet ? Text.SettingsSecretSet : Text.SettingsSecretUnset)</span>
                                         break;
+                                    case "choice":
+                                        <select id="@id" @bind="_edits[setting.Key]">
+                                            @foreach (var choice in setting.Choices ?? [])
+                                            {
+                                                <option value="@choice">@Text.SettingChoice(setting.Key, choice)</option>
+                                            }
+                                        </select>
+                                        break;
+                                    case "timeRange":
+                                        <div class="field-row">
+                                            <input id="@id" type="time" value="@RangePart(setting.Key, 0)" aria-label="@Text.SettingsTimeFrom"
+                                                   @onchange="e => SetRangePart(setting.Key, 0, e.Value)" />
+                                            <span>–</span>
+                                            <input type="time" value="@RangePart(setting.Key, 1)" aria-label="@Text.SettingsTimeTo" data-testid="setting-time-to"
+                                                   @onchange="e => SetRangePart(setting.Key, 1, e.Value)" />
+                                            @if (_edits[setting.Key].Length > 0)
+                                            {
+                                                <button type="button" class="btn small" disabled="@_busy" @onclick="() => _edits[setting.Key] = string.Empty">@Text.SettingsTimeClear</button>
+                                            }
+                                        </div>
+                                        @if (_settings.ServerTime is { } serverTime)
+                                        {
+                                            <span class="hint" data-testid="setting-server-time">@Text.SettingsServerTime(serverTime, _settings.ServerTimeZone ?? "")</span>
+                                        }
+                                        break;
                                     case "sourceMap":
                                         <textarea id="@id" rows="4" @bind="_edits[setting.Key]" spellcheck="false"></textarea>
                                         break;
@@ -141,6 +166,18 @@
     }
 
     private void SetFlag(string key, object? value) => _edits[key] = value is true ? "true" : "false";
+
+    /// <summary>The start (0) or end (1) of a time range being edited, <c>HH:mm</c> or empty</summary>
+    private string RangePart(string key, int part) => _edits[key].Split('-') is [var from, var to] ? (part == 0 ? from : to) : "";
+
+    /// <summary>Both times empty is no range; one empty is sent as it is and turned down by the server with its reason</summary>
+    private void SetRangePart(string key, int part, object? value)
+    {
+        // the browser's time field gives hours and minutes, Blazor hands them on with seconds (22:00:00)
+        var time = value?.ToString() is { Length: >= 5 } text ? text[..5] : "";
+        var (from, to) = part == 0 ? (time, RangePart(key, 1)) : (RangePart(key, 0), time);
+        _edits[key] = from.Length == 0 && to.Length == 0 ? "" : from + "-" + to;
+    }
 
     private static string SourceName(string source) => source switch
     {

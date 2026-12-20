@@ -46,6 +46,19 @@ public class BarcodeTests
     }
 
     [Fact]
+    public async Task Finds_the_barcode_of_a_digital_album_of_2560_by_3600()
+    {
+        // Fixtures/large-page-barcode.jpg: the back cover of a real digital album (2560 x 3600, everything but its barcode label
+        // blanked): about 3 px per module. Reader versions up to 3 halved such a page to 1800 and lost the barcode.
+        using var images = new ImageService();
+        var page = await File.ReadAllBytesAsync(CoreTestFiles.Fixture("large-page-barcode.jpg"), Token);
+        var size = await images.ReadLuminanceAsync(new MemoryStream(page), ComicBarcodes.MinLongEdge, image => (image.Width, image.Height), Token);
+        Assert.Equal((2560, 3600), size);
+        Assert.Equal("9783868695021", (await images.ReadLuminanceAsync(new MemoryStream(page), ComicBarcodes.MinLongEdge, ComicBarcodes.Find, Token))?.Isbn);
+        Assert.Null(await images.ReadLuminanceAsync(new MemoryStream(page), BarcodePages.MinLongEdgeBefore, ComicBarcodes.Find, Token));
+    }
+
+    [Fact]
     public void Finds_a_small_barcode_on_a_low_resolution_scan()
     {
         // Fixtures/small-barcode.png: the barcode label of a real album's back cover, scanned at 1517 × 1600: 1.6 to 1.7 px per
@@ -198,6 +211,17 @@ public class BarcodeTests
         Assert.Equal(1, ImageService.HalvingDivisor(3508, ComicBarcodes.MinLongEdge));
         Assert.Equal(2, ImageService.HalvingDivisor(7016, ComicBarcodes.MinLongEdge));
         Assert.Equal(8, ImageService.HalvingDivisor(100_000, ComicBarcodes.MinLongEdge));
+        // a digital album of 2560 x 3600 keeps its size (reader version 4; halved to 1800 its small barcode was lost)
+        Assert.Equal(1, ImageService.HalvingDivisor(3600, ComicBarcodes.MinLongEdge));
+        // the pages the larger limit reads at another size are exactly those a book is searched again for
+        for (var longEdge = 1; longEdge < 30_000; longEdge++)
+        {
+            var changed = ImageService.HalvingDivisor(longEdge, BarcodePages.MinLongEdgeBefore) != ImageService.HalvingDivisor(longEdge, BarcodePages.MinLongEdge);
+            Assert.True(changed == BarcodePages.IsReadLarger(longEdge), $"long edge {longEdge}");
+        }
+        Assert.True(BarcodePages.BackCoverDone(BarcodePages.BackCoverOnlyVersion, ComicBarcodes.Version, 1600));
+        Assert.False(BarcodePages.BackCoverDone(BarcodePages.BackCoverOnlyVersion, ComicBarcodes.Version, 3600));
+        Assert.False(BarcodePages.BackCoverDone(ComicBarcodes.Version - 1, ComicBarcodes.Version, 1600));
     }
 
     [Theory]

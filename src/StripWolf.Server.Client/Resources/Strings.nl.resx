@@ -1516,6 +1516,34 @@
   <data name="SettingLabel_ScanOnStartup" xml:space="preserve"><value>Alle bibliotheken scannen bij het starten van de server</value></data>
   <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Boeken tegelijk onderzocht</value></data>
   <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Boeken tegelijk van schijf gelezen</value></data>
+  <data name="SettingLabel_IdentificationSpeed" xml:space="preserve"><value>Snelheid van het zoeken naar barcodes en OCR</value></data>
+  <data name="TaskType_IdentificationTest" xml:space="preserve"><value>Barcode- en OCR-test</value></data>
+  <data name="SettingLabel_IdentificationReadAhead" xml:space="preserve"><value>Het volgende boek vooruit lezen voor het zoeken naar barcodes en OCR</value></data>
+  <data name="SettingHint_IdentificationReadAhead" xml:space="preserve"><value>Terwijl een boek wordt doorzocht, wordt het volgende al in zijn geheel van de schijf gelezen. Dat kan helpen op harde schijven en kost tijd op snelle schijven. De barcode- en OCR-test op de pagina ‘Scansnelheid’ van een bibliotheek meet het. Alleen onder Linux.</value></data>
+  <data name="IdentificationTest" xml:space="preserve"><value>Barcode- en OCR-test</value></data>
+  <data name="IdentificationTestIntro" xml:space="preserve"><value>Doorzoekt een steekproef van de boeken van deze bibliotheek op barcodes en leest ze met OCR, één keer op elke snelheid en één keer met vooruit lezen. Er wordt niets opgeslagen. De test laat zien welke snelheid op deze server zijn processors en geheugen waard is.</value></data>
+  <data name="IdentificationTestBooksHint" xml:space="preserve"><value>5 tot 500. Een boek duurt per ronde een paar seconden, 40 boeken dus enkele minuten.</value></data>
+  <data name="IdentificationSpeed_QUIET" xml:space="preserve"><value>Rustig</value></data>
+  <data name="IdentificationSpeed_BALANCED" xml:space="preserve"><value>Gebalanceerd</value></data>
+  <data name="IdentificationSpeed_FAST" xml:space="preserve"><value>Snel</value></data>
+  <data name="IdentificationWithReadAhead_1" xml:space="preserve"><value>{0} met vooruit lezen</value></data>
+  <data name="IdentificationTestMeasuringBarcodes_2" xml:space="preserve"><value>{0} wordt gemeten: barcodes zoeken, {1} boeken klaar</value></data>
+  <data name="IdentificationTestMeasuringOcr_2" xml:space="preserve"><value>{0} wordt gemeten: OCR, {1} boeken klaar</value></data>
+  <data name="IdentificationTestRecommended_2" xml:space="preserve"><value>Aanbevolen: {0}. Dat is {1} % sneller dan de huidige instelling.</value></data>
+  <data name="IdentificationTestRecommendedSame_1" xml:space="preserve"><value>Aanbevolen: {0}. Dat is ongeveer even snel als de huidige instelling en belast de server minder.</value></data>
+  <data name="IdentificationTestApply" xml:space="preserve"><value>Deze instelling gebruiken</value></data>
+  <data name="IdentificationTestApplied" xml:space="preserve"><value>De serverinstellingen gebruiken haar nu.</value></data>
+  <data name="IdentificationTestFailed_Interrupted" xml:space="preserve"><value>Ander achtergrondwerk of een pauze heeft de test onderbroken. Start hem opnieuw wanneer de server niets te doen heeft.</value></data>
+  <data name="IdentificationTestSample_1" xml:space="preserve"><value>{0} boeken per ronde.</value></data>
+  <data name="IdentificationTestNoOcr" xml:space="preserve"><value>Zonder OCR: deze bibliotheek leest geen colofonpagina’s, of de OCR kan op deze server niet draaien.</value></data>
+  <data name="IdentificationTestNoReadAhead" xml:space="preserve"><value>Vooruit lezen wordt alleen onder Linux gemeten.</value></data>
+  <data name="IdentificationColumnWorkers" xml:space="preserve"><value>Boeken tegelijk</value></data>
+  <data name="IdentificationColumnBarcodes" xml:space="preserve"><value>Barcodes zoeken</value></data>
+  <data name="IdentificationColumnOcr" xml:space="preserve"><value>OCR</value></data>
+  <data name="IdentificationColumnCpu" xml:space="preserve"><value>Processortijd</value></data>
+  <data name="IdentificationColumnMemory" xml:space="preserve"><value>Hoogste geheugengebruik</value></data>
+  <data name="IdentificationWorkersOcr_2" xml:space="preserve"><value>{0} (OCR {1})</value></data>
+  <data name="BooksPerMinute_1" xml:space="preserve"><value>{0} boeken/min</value></data>
   <data name="SettingLabel_ImageWorkers" xml:space="preserve"><value>Afbeeldingen tegelijk gedecodeerd</value></data>
   <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Langste onderzoek van één boek (minuten)</value></data>
   <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Lezers voorrang geven (milliseconden)</value></data>
@@ -1557,6 +1585,10 @@
   <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Paginagrootte om regels te vinden (pixels)</value></data>
   <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>0: het aantal processors, hoogstens 4. Minder houdt een kleine NAS responsief tijdens een scan.</value></data>
   <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>0: geen limiet. 1 of 2 kan draaiende schijven helpen; op SSD's en de meeste NAS-volumes maakt een limiet scans trager.</value></data>
+  <data name="SettingHint_IdentificationSpeed" xml:space="preserve"><value>Hoeveel boeken tegelijk op een barcode worden doorzocht of met OCR worden gelezen. Elk boek dat tegelijk met OCR wordt gelezen heeft ongeveer 200 MB geheugen nodig; een server met weinig geheugen leest er daarom minder. Wie leest, gaat altijd voor.</value></data>
+  <data name="SettingChoice_IdentificationSpeed_QUIET" xml:space="preserve"><value>Rustig: één boek tegelijk</value></data>
+  <data name="SettingChoice_IdentificationSpeed_BALANCED" xml:space="preserve"><value>Gebalanceerd: de helft van de processors</value></data>
+  <data name="SettingChoice_IdentificationSpeed_FAST" xml:space="preserve"><value>Snel: alle processors op één na</value></data>
   <data name="SettingHint_ImageWorkers" xml:space="preserve"><value>Covers, miniaturen en pagina-omzettingen. Elk heeft geheugen nodig voor een hele pagina.</value></data>
   <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Beschermt tegen een vastgelopen netwerkshare. 0: geen limiet.</value></data>
   <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>Nadat een pagina is gelezen, gaan scans zo lang langzamer zodat lezen snel blijft. 0: uit.</value></data>
@@ -2360,4 +2392,12 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="MakeSetupLink" xml:space="preserve"><value>Link maken</value></data>
   <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Instellinks werken (dagen)</value></data>
   <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>Hoe lang een nieuwe gebruiker met de link van een beheerder een wachtwoord kan kiezen.</value></data>
+  <data name="SettingsTimeFrom" xml:space="preserve"><value>Van</value></data>
+  <data name="SettingsTimeTo" xml:space="preserve"><value>Tot</value></data>
+  <data name="SettingsTimeClear" xml:space="preserve"><value>Geen tijdvak</value></data>
+  <data name="SettingsServerTime_2" xml:space="preserve"><value>De klok van de server telt: daar is het nu {0} (UTC{1}). In een container bepaalt de variabele TZ de tijdzone.</value></data>
+  <data name="SettingLabel_IdentificationSlot" xml:space="preserve"><value>Tijdvak met een andere snelheid</value></data>
+  <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Tussen deze twee tijdstippen loopt het zoeken naar barcodes en met OCR elke dag op de hieronder gekozen snelheid, bijvoorbeeld ’s nachts snel en overdag rustig. Een tijdvak mag over middernacht lopen. Een lopende zoektocht schakelt bij het volgende boek om.</value></data>
+  <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Snelheid binnen het tijdvak</value></data>
+  <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Telt alleen zolang er een tijdvak is ingesteld.</value></data>
 </root>

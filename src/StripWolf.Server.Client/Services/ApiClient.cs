@@ -890,6 +890,27 @@ public sealed class ApiClient(HttpClient http)
     public Task CancelScanTestAsync(string libraryId, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/scan-test", ct);
 
+    /// <summary>The latest barcode and OCR test of a library, null when none ran since the server started</summary>
+    public async Task<IdentificationTestDto?> IdentificationTestAsync(string libraryId, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync($"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/identification-test", HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.IdentificationTestDto, ct);
+    }
+
+    /// <summary>Queues a barcode and OCR test of a library with <paramref name="sampleSize"/> books per run</summary>
+    public Task<IdentificationTestDto> StartIdentificationTestAsync(string libraryId, int sampleSize, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/identification-test", new IdentificationTestRequestDto(sampleSize),
+            AdminJsonContext.Default.IdentificationTestRequestDto, AdminJsonContext.Default.IdentificationTestDto, ct);
+
+    /// <summary>Cancels a library's queued or running barcode and OCR test</summary>
+    public Task CancelIdentificationTestAsync(string libraryId, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/identification-test", ct);
+
     /// <summary>Queues a scan test of a library that is not created yet, with the settings of the new-library form</summary>
     public Task<ScanTestDto> StartNewLibraryScanTestAsync(LibraryCreationDto library, int sampleSize, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/libraries/scan-test", new NewLibraryScanTestRequestDto(library, sampleSize),

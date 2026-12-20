@@ -20,6 +20,14 @@ public static class ImprintPages
     /// </remarks>
     public const int Version = 6;
 
+    /// <summary>
+    /// The version of how a page becomes lines of text: the models, the detection and the recognition, the closer look at an
+    /// add-on (<see cref="IssueCodeZoom"/>). The lines of every page read are kept with it (<c>book_ocr_page</c>, docs/ocr.md,
+    /// "What is kept"), and a later search of the book (a new <see cref="Version"/>) takes them from there instead of reading the
+    /// page again. Raise it only when the same page would give other lines: every page is then read again.
+    /// </summary>
+    public const int ReadVersion = 1;
+
     /// <summary>The front pages looked at, after the cover: German and Dutch albums have the imprint on page 2 to about 6</summary>
     public const int FrontPages = 12;
 

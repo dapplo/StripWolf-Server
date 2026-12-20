@@ -173,7 +173,9 @@ number of processors, at most 4), while image work is limited by `ImageWorkers`.
 processor time and the settings they ran with, and has a **test run**: a sample of the library's books (100 by default) is read
 and analyzed like a scan, once per setting tried and with the file cache dropped before every run, without changing anything. It
 tries 1, 2, 4, 8 books read at once, then more workers, then larger or smaller reads, and goes on only while a step is at least
-5 % faster; the fastest settings can then be applied to the library with one click. Details: [scan-speed.md](scan-speed.md).
+5 % faster; the fastest settings can then be applied to the library with one click. The same page has a **Barcode and OCR test**: it
+measures the barcode search and the OCR of a sample at each speed setting and with read-ahead, and recommends the setting that
+is worth its processors and memory on this server. Details: [scan-speed.md](scan-speed.md).
 
 **Library statistics.** Each library's "Statistics" page (Manage libraries, the library's "More" menu) shows what the library holds in detail: books, series,
 pages, size on disk, average file and pages as tiles; a table of the **file formats** by extension (books, share, total, smallest,
@@ -331,8 +333,11 @@ by default as in Komga) the server looks for that barcode and uses it as the boo
   rendered, for an EPUB its page images are used; greyscale and, for very large scans, at half size. The issue add-on of a UPC
   (the small 5-digit code right of it) is read too, so issues of one US series can be told apart. Only a code with a valid ISBN check digit that is read the same way on several lines of the
   image is taken; other product codes (a magazine's EAN) are noted but not used as an ISBN.
-- It is the **last thing the server does**: after the scan, the analysis and all conversions to CBZ, one book at a time. Any
-  other task jumps ahead of it, and it pauses while someone reads. A synthetic test set of scanned back covers takes about 50 ms
+- It is the **last thing the server does**: after the scan, the analysis and all conversions to CBZ. Any
+  other task jumps ahead of it, and it pauses while someone reads. How many books it searches at the same time is the server
+  setting **Speed of the barcode and OCR search** (Settings, Scanning): *Quiet* one book, *Balanced* (the default) as many as half
+  the processors, *Fast* all processors but one. The OCR follows the same setting and reads fewer books at the same time on a
+  server with little memory (each needs about 200 MB). While someone reads it is always one book at a time. A synthetic test set of scanned back covers takes about 50 ms
   per book on one core (numbers in [benchmarks.md](benchmarks.md#barcodes)).
 - Every book is searched **once**: the server remembers per book whether it found a code, found none, or could not read the page,
   and searches again only when the file changes (or a later server version reads barcodes better and nothing was found before).
@@ -827,6 +832,10 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 | `ScanOnStartup` | `true` | Scan every library when the server starts |
 | `ScanWorkers` | 0 (processors, at most 4) | Books analyzed at the same time during a scan |
 | `ScanDiskReads` | 0 (no limit) | Books read from disk at the same time during a scan; for spinning disks try 1 per disk of a mirror. Each library can set its own in the library editor ("Books read from disk at once") |
+| `IdentificationSpeed` | `BALANCED` | Books the barcode search and the OCR search at the same time: `QUIET` (one), `BALANCED` (half the processors) or `FAST` (all processors but one) |
+| `IdentificationSlot` | (none) | A time slot of every day in which `IdentificationSlotSpeed` counts instead of `IdentificationSpeed`, written `HH:mm-HH:mm` (`23:00-07:00`: over midnight), in the server's time zone (the container's `TZ`; the image carries the time zone database); a running search changes over at its next book (`IdentificationWorkers.Speed`) |
+| `IdentificationSlotSpeed` | `FAST` | The speed inside `IdentificationSlot`: `QUIET`, `BALANCED` or `FAST` |
+| `IdentificationReadAhead` | false | While the barcode search or the OCR searches a book, the next one is read into the file cache (Linux; can help on hard disks) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
 | `MaxImagePixels` | 100 000 000 | Larger images are not decoded |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library folders must be inside these |

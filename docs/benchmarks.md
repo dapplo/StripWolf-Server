@@ -312,14 +312,19 @@ searched; one thread, decoding included:
 |---|---|---|---|---|---|---|
 | 1000 px | 144 of 153 (94.1 %) | 0 | 47 of 47 | 37.1 | 47.0 | 116.1 |
 | 1400 px | 147 of 153 (96.1 %) | 0 | 47 of 47 | 40.6 | 48.4 | 115.9 |
-| **1800 px (the default)** | **152 of 153 (99.3 %)** | **0** | **47 of 47** | **52.3** | **67.5** | **158.3** |
-| 2400 px | 152 of 153 (99.3 %) | 0 | 47 of 47 | 53.5 | 67.2 | 162.3 |
+| 1800 px (the default up to reader version 3) | 152 of 153 (99.3 %) | 0 | 47 of 47 | 52.3 | 67.5 | 158.3 |
+| **2400 px (the default since reader version 4)** | **152 of 153 (99.3 %)** | **0** | **47 of 47** | **53.5** | **67.2** | **162.3** |
 | full size | 151 of 153 (98.7 %) | 0 | 47 of 47 | 55.3 | 85.7 | 292.7 |
 
 A 300 dpi comic page (about 2000 × 3000) has bars of 3 to 4 pixels and stays at full size; halving it to 1.5 to 2 pixels per
 bar is what loses codes below 1800 (a bar edge between two pixels turns into grey). Halving pays off for 600 dpi scans: same
 detection, a third of the time at p95. Without the three-row consensus (ZXing.Net decoding a row on its own) one page in about
 a hundred gave a wrong code with a valid check digit; with it none did.
+
+**Large pages (reader version 4, 2026-12-20).** The generated pages do not show what real ones did: on 270 real covers from
+Robin's server, 1800 px found none of the 7 barcodes on pages of 3600 to 3999 px (digital albums of 2560 × 3600, bars of about
+3 px at full size, 1.5 px halved); 2400 px and full size found all 7, in the same total time (22.9 s against 23.4 s for the 270
+pages). Hence 2400: the same detection and time on the generated pages, and such pages are no longer halved.
 
 **Small barcodes (reader version 2, 2026-12-14).** A 1517 × 1600 scan of a Dutch album's back cover has its barcode at about
 1.7 px per module; version 1 missed it. The second round of passes for such pages (stretched rows, a local threshold;

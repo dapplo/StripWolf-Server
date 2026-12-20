@@ -257,7 +257,9 @@ the browser, which then wins over the container ([Settings](#settings)); these s
 | `ASPNETCORE_HTTP_PORTS` | `25600` | The port inside the container; change the left side of `ports:` instead |
 
 The rest (scan workers, disk reads, conversions, cache sizes, upload limits, session lengths, ISBN catalogues, OCR): the Settings
-page, and the full list in [architecture.md](architecture.md#configuration). `TZ` does no harm; the server keeps times in UTC.
+page, and the full list in [architecture.md](architecture.md#configuration). `TZ` gives the server its local time: the browser shows times in the reader's own zone whatever it is, but the time slot of the
+barcode and OCR search ("Time slot with another speed", for example fast from 23:00 to 07:00) follows the server's clock, which is
+UTC without `TZ`.
 
 Behind a proxy **without** `ForwardedHeaders`, every visitor seems to come from the proxy: failed sign-ins of one visitor then
 slow down everyone's sign-ins, and the admin page **Access attempts** shows only the proxy's address. With it set correctly that

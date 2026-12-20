@@ -81,6 +81,32 @@ text; `FAILED`: a page could not be read), the page and the line the ISBN was re
 took, the pages it read (`read_pages`: the text pages and the covers read whole, in the order read) and could not read
 (`failed_pages`), and the barcode number found as text (`code`, `code_page`, next section).
 
+### What is kept
+
+A search by a new version must not cost a pass over the whole library again (search versions 2 to 6 came within six days in
+December 2026, and each read every book without an ISBN again: about 4 seconds per book, two days for 40,000 books). So every
+search keeps what it learned per page in `book_ocr_page`, for the file state of the book's `book_ocr` row:
+
+- **The lines of each page the OCR read** (text pages and the covers read whole), as text, zlib-compressed, with
+  `ImprintPages.ReadVersion`: the version of how a page becomes lines (the models, the detection and recognition, the closer look at
+  an add-on). An imprint page of 3 KB of text takes about 1 KB; the covers of a comic a few hundred bytes.
+- **The pages the text page test turned down**, with `TextPage.Version`.
+
+The next search of the book (`OcrService.ScanAsync`) asks for them first (`IOcrRepository.GetPagesAsync`): a page read before
+gives its lines again, a page turned down is not tested again, and the file is opened only for pages no search looked at. What the
+versions mean:
+
+| Raise | When | What the next search costs |
+|---|---|---|
+| `ImprintPages.Version` | Other rules for finding an ISBN or a barcode number in the lines, other candidate pages, another order | A pass over the database for books read before; only new candidate pages are read from the files |
+| `TextPage.Version` | The text page test lets other pages pass | The pages turned down before are decoded small and tested again; those that pass now are read by OCR |
+| `ImprintPages.ReadVersion` | The same page would give other lines (new models, another detection) | Every page is read again |
+
+"Read again" on the book page (below) forgets what was kept and reads the file. A changed file drops its kept pages with the next
+search. Books searched before this existed have nothing kept: they are read from their files once more by the next search version,
+and keep their pages from then on. The time of a search that builds on kept pages is added to the book's earlier time, so
+"What the OCR costs" stays what a book cost in all.
+
 ### A book's search
 
 The book page shows admins what the OCR did with the comic ("Imprint OCR", `GET admin/books/{id}/ocr`): the result, the pages it
@@ -150,11 +176,25 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
   tier it comes last: it starts only when no barcode search of any library waits and gives way to one queued meanwhile, so all
   barcodes are read first (about 0.05 s a book against 0.85 s for OCR). A found ISBN
   queues the ISBN lookup when the library has it on; the lookup runs on its own network lane beside the OCR, which never stops for it.
-- **Threads**: the decoding goes through the background image slots (readers first); the OCR itself runs on one background thread of
-  low priority (nice 10). `StripWolf:Ocr:Threads` gives ONNX Runtime more threads for one page: faster, but those threads run at
+- **In which order** (`EvidenceOrder`): a code is printed in the books of a series or in none of them far more often than in
+  some: on Robin's libraries about nine of ten ISBNs the OCR found were in a series where another book had an ISBN already (93 %
+  of the English, 88 % of the Dutch, 89 % of the German finds). So a run reads the books of **series with a code** first (a book
+  of the series has an ISBN that is not a guess from a title search, or a barcode number in `book_gtin`), then **three books of
+  every other series** (its first, middle and last waiting book: a series that got its codes late shows them in the last one),
+  then the rest. A find in one of those three moves the waiting books of its series to the front at once. Every book is still
+  read, only the order differs: a run over a large library that takes days has found most of what there is to find in its first
+  part, and the lookups of those ISBNs start that much earlier. A run that gives way starts again with the order worked out
+  anew, so finds made meanwhile (the barcode search, ISBNs someone entered) count.
+- **Books at the same time**: as many as the server setting `StripWolf:IdentificationSpeed` gives (`QUIET` one, `BALANCED` half
+  the processors, `FAST` all but one; one while someone reads), but no more than one per 512 MB of memory the server may use
+  after its first gigabyte, so a 2 GB container reads two books at the same time at most. Each book read at the same time has
+  models and a page buffer of its own. Measured on 32 real comics (CBR, 4-core VM, the whole run with its start): 50.4 s with one
+  book at a time, 26.4 s with two, 19.0 s with three; the server's peak memory was 600 MB, 834 MB and 903 MB.
+- **Threads**: the decoding goes through the background image slots (readers first); the OCR itself runs on one background thread
+  per book of low priority (nice 10). `StripWolf:Ocr:Threads` gives ONNX Runtime more threads for one page: faster, but those threads run at
   normal priority.
-- **Memory**: the models are loaded when a run starts and unloaded when it ends (about 30 MB). A page is decoded into one grey
-  buffer reused for the whole run (about 3 MB for a 1600 × 2200 page; lines are cut from this 1600 px page, the detection model sees a smaller copy); the model inputs and outputs live in ONNX Runtime's native
+- **Memory**: the models are loaded when a run starts and unloaded when it ends (about 30 MB per book read at the same time). A page is decoded into one grey
+  buffer reused for the whole run (one per book read at the same time) (about 3 MB for a 1600 × 2200 page; lines are cut from this 1600 px page, the detection model sees a smaller copy); the model inputs and outputs live in ONNX Runtime's native
   memory, and its memory arena gives its working memory back after every model run (`memory.enable_memory_arena_shrinkage`, memory
   patterns off: every page has another size). The working memory of a page has two parts:
   - the detection model's feature maps, which grow with the square of `DetectionSide`: about 120 MB at 1280 (70 MB at 960, 195 MB
@@ -167,8 +207,9 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
     90 MB. Before, six such sideways boxes of a cover were read as one batch of six 7,200 pixel lines, about 550 MB at
     once, and more with a larger `DetectionSide`.
 
-  One page is read at a time in the whole server: an import or an upload that identifies a new file by OCR takes turns with the
-  library's search per page, so their working memory never adds up. After each book (and when the models are unloaded) the freed
+  As many pages are read at a time in the whole server as the search reads books (one with `QUIET`): an import or an upload that
+  identifies a new file by OCR takes turns with the library's search per page, so their working memory adds up to no more than
+  the setting allows. After each book (and when the models are unloaded) the freed
   native memory goes back to the operating system (`malloc_trim`), so the process does not creep up over a long run.
   Measured with the reader on generated pages (1280, one thread, 4-core VM; RSS 78 MB with the models loaded): every page, from a
   normal imprint (1988 × 2700) over a full page of small print, a 7000 × 10000 PNG scan and a 3190 px spread with lines across it
@@ -218,6 +259,10 @@ list the books by ISBN source `OCR`. The capability `ocrIsbn` is listed only whe
 | Setting | Default | |
 |---|---|---|
 | `StripWolf:Ocr:ModelPath` | `ocr` next to the binary | the folder with the two model files |
+| `StripWolf:IdentificationSpeed` | `BALANCED` | books read at the same time, with the barcode search: `QUIET` one, `BALANCED` half the processors, `FAST` all but one (fewer with little memory) |
+| `StripWolf:IdentificationSlot` | (none) | a time slot of every day (`23:00-07:00`, server time zone) with a speed of its own |
+| `StripWolf:IdentificationSlotSpeed` | `FAST` | the speed inside the time slot |
+| `StripWolf:IdentificationReadAhead` | false | read the next book into the file cache while one is read (Linux; the test on the scan speed page measures whether it helps) |
 | `StripWolf:Ocr:Threads` | 1 | ONNX Runtime threads for one page (more is faster, but runs at normal priority) |
 | `StripWolf:Ocr:MaxTextPages` | 3 | text pages read per book at most |
 | `StripWolf:Ocr:DetectionSide` | 1280 | long edge in pixels for finding the lines; memory grows with its square (about 120 MB at 1280, 70 MB at 960, 195 MB at 1600, 480 MB at 2560; small print may want 1600) |

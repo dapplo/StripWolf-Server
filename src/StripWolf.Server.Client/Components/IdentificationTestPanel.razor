@@ -1,0 +1,206 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Admin
+@* The barcode and OCR test (docs/scan-speed.md) of a library: start and cancel, progress, the runs and the recommendation, which goes into the server settings *@
+
+@if (_test is { State: ScanTestStates.Queued or ScanTestStates.Running } active)
+{
+    <p role="status" data-testid="identification-test-state">
+        @if (active.State == ScanTestStates.Queued)
+        {
+            @Text.ScanTestQueued
+        }
+        else if (active.RunningSpeed is { } speed)
+        {
+            @Text.IdentificationTestMeasuring(Text.IdentificationTestSetting(speed, active.RunningReadAhead), active.RunningPhase, active.RunningDone)
+        }
+        else
+        {
+            @Text.ScanTestPreparing
+        }
+    </p>
+    <div class="btn-row"><button type="button" class="btn small danger" disabled="@_busy" data-testid="identification-test-cancel" @onclick="CancelAsync">@Text.Cancel</button></div>
+}
+else
+{
+    <div class="field inline">
+        <label for="identification-test-books">@Text.ScanTestBooks</label>
+        <input id="identification-test-books" type="number" min="5" max="500" step="5" @bind="_sampleSize" aria-describedby="identification-test-books-hint" data-testid="identification-test-books" />
+        <span id="identification-test-books-hint" class="hint">@Text.IdentificationTestBooksHint</span>
+    </div>
+    <div class="btn-row"><button type="button" class="btn primary small" disabled="@_busy" data-testid="identification-test-start" @onclick="StartAsync"><Icon Name="refresh" /> @Text.ScanTestStart</button></div>
+}
+
+@if (_test is { } test)
+{
+    @if (test.State == ScanTestStates.Done && test.RecommendedSpeed is { } recommended)
+    {
+        var readAhead = test.RecommendedReadAhead == true;
+        @if (recommended == test.CurrentSpeed && readAhead == test.CurrentReadAhead)
+        {
+            <p class="notice" role="status" data-testid="identification-test-keep">@Text.ScanTestKeep</p>
+        }
+        else
+        {
+            <div class="notice ok" role="status" data-testid="identification-test-recommended">
+                <p>@Text.IdentificationTestRecommended(Text.IdentificationTestSetting(recommended, readAhead), test.GainPercent)</p>
+                @if (_applied)
+                {
+                    <p data-testid="identification-test-applied">@Text.IdentificationTestApplied</p>
+                }
+                else
+                {
+                    <button type="button" class="btn primary small" disabled="@_busy" data-testid="identification-test-apply" @onclick="() => ApplyAsync(recommended, readAhead)">@Text.IdentificationTestApply</button>
+                }
+            </div>
+        }
+    }
+    else if (test.State == ScanTestStates.Failed)
+    {
+        <p class="notice warn" role="status" data-testid="identification-test-failed">@Text.IdentificationTestFailed(test.Problem)</p>
+    }
+    else if (test.State == ScanTestStates.Cancelled)
+    {
+        <p class="notice" role="status">@Text.ScanTestCancelled</p>
+    }
+    @if (test.SampleBooks > 0)
+    {
+        <p class="muted small" data-testid="identification-test-sample">@Text.IdentificationTestSample(test.SampleBooks, test.Ocr, test.ReadAheadSupported)</p>
+    }
+    @if (test.Runs.Count > 0)
+    {
+        var fastest = test.Runs.Max(run => run.BooksPerMinute ?? 0);
+        <div class="table-wrap">
+            <table class="table scan-runs" data-testid="identification-test-runs">
+                <thead>
+                    <tr>
+                        <th scope="col">@Text.ScanTestTried</th>
+                        <th scope="col">@Text.IdentificationColumnWorkers</th>
+                        <th scope="col">@Text.IdentificationColumnBarcodes</th>
+                        <th scope="col">@Text.IdentificationColumnOcr</th>
+                        <th scope="col">@Text.ScanColumnSpeed</th>
+                        <th scope="col">@Text.IdentificationColumnCpu</th>
+                        <th scope="col">@Text.IdentificationColumnMemory</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var run in test.Runs)
+                    {
+                        <tr data-testid="identification-test-run">
+                            <td>@Text.IdentificationTestSetting(run.Speed, run.ReadAhead)@if (run.Slowed) { <span class="chip warn small" title="@Text.ScanSlowedHint">@Text.ScanSlowed</span> }</td>
+                            <td>@Text.IdentificationWorkers(run.Workers, run.OcrWorkers)</td>
+                            <td>@Text.Duration(run.BarcodeSeconds)</td>
+                            <td>@(run.OcrWorkers > 0 ? Text.Duration(run.OcrSeconds) : "")</td>
+                            <td>
+                                <progress class="speed-bar" max="1000" value="@((int)(Share(run.BooksPerMinute, fastest) * 1000))" aria-hidden="true"></progress>
+                                @Text.BooksPerMinute(run.BooksPerMinute)
+                            </td>
+                            <td>@Text.Duration(run.CpuSeconds)</td>
+                            <td>@Text.Bytes(run.PeakMemoryBytes)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    /// <summary>The library whose books are sampled</summary>
+    [Parameter, EditorRequired] public string LibraryId { get; set; } = "";
+
+    private IdentificationTestDto? _test;
+    private int _sampleSize = 40;
+    private bool _busy;
+    private bool _applied;
+    private bool _polling;
+    private string _loaded = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Session.IsAdmin || _loaded == LibraryId)
+        {
+            return;
+        }
+        _loaded = LibraryId;
+        _applied = false;
+        var token = RestartToken();
+        await TryAsync(async () => _test = await Api.IdentificationTestAsync(LibraryId, token));
+        if (_test is { } test)
+        {
+            _sampleSize = test.SampleSize;
+        }
+        if (_test is { State: ScanTestStates.Queued or ScanTestStates.Running })
+        {
+            _ = PollAsync(token);
+        }
+    }
+
+    private static double Share(double? value, double fastest) => fastest > 0 && value is { } rate ? Math.Clamp(rate / fastest, 0, 1) : 0;
+
+    private async Task StartAsync()
+    {
+        _busy = true;
+        _applied = false;
+        if (await TryAsync(async () => _test = await Api.StartIdentificationTestAsync(LibraryId, Math.Clamp(_sampleSize, 5, 500), Token)))
+        {
+            _ = PollAsync(Token);
+        }
+        _busy = false;
+    }
+
+    private async Task CancelAsync()
+    {
+        _busy = true;
+        await TryAsync(async () =>
+        {
+            await Api.CancelIdentificationTestAsync(LibraryId, Token);
+            _test = await Api.IdentificationTestAsync(LibraryId, Token);
+        });
+        _busy = false;
+    }
+
+    /// <summary>Writes the recommendation into the server settings (it counts at the next book the searches start)</summary>
+    private async Task ApplyAsync(string speed, bool readAhead)
+    {
+        _busy = true;
+        if (await TryAsync(() => Api.SaveServerSettingsAsync(new ServerSettingsUpdateDto(new Dictionary<string, string?>
+            {
+                ["IdentificationSpeed"] = speed,
+                ["IdentificationReadAhead"] = readAhead ? "true" : "false",
+            }, [])), Text.IdentificationTestApplied))
+        {
+            _applied = true;
+        }
+        _busy = false;
+    }
+
+    /// <summary>Refreshes every two seconds while a test is queued or running (one small request)</summary>
+    private async Task PollAsync(CancellationToken token)
+    {
+        if (_polling)
+        {
+            return;
+        }
+        _polling = true;
+        try
+        {
+            while (!token.IsCancellationRequested && _test is { State: ScanTestStates.Queued or ScanTestStates.Running })
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                _test = await Api.IdentificationTestAsync(LibraryId, token);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // the next visit loads it again
+        }
+        finally
+        {
+            _polling = false;
+        }
+    }
+}

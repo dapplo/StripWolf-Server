@@ -1516,6 +1516,34 @@
   <data name="SettingLabel_ScanOnStartup" xml:space="preserve"><value>Scan all libraries when the server starts</value></data>
   <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Books analyzed at the same time</value></data>
   <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Books read from disk at the same time</value></data>
+  <data name="SettingLabel_IdentificationSpeed" xml:space="preserve"><value>Speed of the barcode and OCR search</value></data>
+  <data name="TaskType_IdentificationTest" xml:space="preserve"><value>Barcode and OCR test</value></data>
+  <data name="SettingLabel_IdentificationReadAhead" xml:space="preserve"><value>Read the next book ahead for the barcode and OCR search</value></data>
+  <data name="SettingHint_IdentificationReadAhead" xml:space="preserve"><value>While a book is searched, the next one is already read from the disk as a whole. This can help on hard disks and costs time on fast disks. The barcode and OCR test on a library’s scan speed page measures it. Linux only.</value></data>
+  <data name="IdentificationTest" xml:space="preserve"><value>Barcode and OCR test</value></data>
+  <data name="IdentificationTestIntro" xml:space="preserve"><value>Searches a sample of this library’s books for barcodes and reads them by OCR, once at each speed and once more with read-ahead. Nothing is stored. It shows which speed setting is worth its processors and memory on this server.</value></data>
+  <data name="IdentificationTestBooksHint" xml:space="preserve"><value>5 to 500. A book takes a few seconds per run, so 40 books take several minutes.</value></data>
+  <data name="IdentificationSpeed_QUIET" xml:space="preserve"><value>Quiet</value></data>
+  <data name="IdentificationSpeed_BALANCED" xml:space="preserve"><value>Balanced</value></data>
+  <data name="IdentificationSpeed_FAST" xml:space="preserve"><value>Fast</value></data>
+  <data name="IdentificationWithReadAhead_1" xml:space="preserve"><value>{0} with read-ahead</value></data>
+  <data name="IdentificationTestMeasuringBarcodes_2" xml:space="preserve"><value>Measuring {0}: barcode search, {1} books done</value></data>
+  <data name="IdentificationTestMeasuringOcr_2" xml:space="preserve"><value>Measuring {0}: OCR, {1} books done</value></data>
+  <data name="IdentificationTestRecommended_2" xml:space="preserve"><value>Recommended: {0}. It is {1} % faster than the current setting.</value></data>
+  <data name="IdentificationTestRecommendedSame_1" xml:space="preserve"><value>Recommended: {0}. It is about as fast as the current setting and uses less of the server.</value></data>
+  <data name="IdentificationTestApply" xml:space="preserve"><value>Use this setting</value></data>
+  <data name="IdentificationTestApplied" xml:space="preserve"><value>The server settings now use it.</value></data>
+  <data name="IdentificationTestFailed_Interrupted" xml:space="preserve"><value>Other background work or a pause interrupted the test. Start it again when the server is idle.</value></data>
+  <data name="IdentificationTestSample_1" xml:space="preserve"><value>{0} books per run.</value></data>
+  <data name="IdentificationTestNoOcr" xml:space="preserve"><value>Without OCR: this library does not read imprint pages, or the OCR cannot run on this server.</value></data>
+  <data name="IdentificationTestNoReadAhead" xml:space="preserve"><value>Read-ahead is only measured on Linux.</value></data>
+  <data name="IdentificationColumnWorkers" xml:space="preserve"><value>Books at the same time</value></data>
+  <data name="IdentificationColumnBarcodes" xml:space="preserve"><value>Barcode search</value></data>
+  <data name="IdentificationColumnOcr" xml:space="preserve"><value>OCR</value></data>
+  <data name="IdentificationColumnCpu" xml:space="preserve"><value>Processor time</value></data>
+  <data name="IdentificationColumnMemory" xml:space="preserve"><value>Peak memory</value></data>
+  <data name="IdentificationWorkersOcr_2" xml:space="preserve"><value>{0} (OCR {1})</value></data>
+  <data name="BooksPerMinute_1" xml:space="preserve"><value>{0} books/min</value></data>
   <data name="SettingLabel_ImageWorkers" xml:space="preserve"><value>Images decoded at the same time</value></data>
   <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Longest analysis of one book (minutes)</value></data>
   <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Make way for readers (milliseconds)</value></data>
@@ -1557,6 +1585,10 @@
   <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Page size for finding lines (pixels)</value></data>
   <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>0: the number of processors, at most 4. Fewer keep a small NAS responsive during a scan.</value></data>
   <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>0: no limit. 1 or 2 can help spinning disks; on SSDs and most NAS volumes a limit makes scans slower.</value></data>
+  <data name="SettingHint_IdentificationSpeed" xml:space="preserve"><value>How many books are searched for a barcode or read by OCR at the same time. Each book read by OCR at the same time needs about 200 MB of memory, so a server with little memory reads fewer. Readers always come first.</value></data>
+  <data name="SettingChoice_IdentificationSpeed_QUIET" xml:space="preserve"><value>Quiet: one book at a time</value></data>
+  <data name="SettingChoice_IdentificationSpeed_BALANCED" xml:space="preserve"><value>Balanced: half the processors</value></data>
+  <data name="SettingChoice_IdentificationSpeed_FAST" xml:space="preserve"><value>Fast: all processors but one</value></data>
   <data name="SettingHint_ImageWorkers" xml:space="preserve"><value>Covers, thumbnails and page conversions. Each one needs memory for a whole page.</value></data>
   <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Guards against a stalled network share. 0: no limit.</value></data>
   <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>After a page is read, scans slow down for this long so reading stays fast. 0: off.</value></data>
@@ -2360,4 +2392,12 @@ The link works once, until {1}.</value></data>
   <data name="MakeSetupLink" xml:space="preserve"><value>Make link</value></data>
   <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Setup links work for (days)</value></data>
   <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>How long a new user can choose a password with the link an admin made.</value></data>
+  <data name="SettingsTimeFrom" xml:space="preserve"><value>From</value></data>
+  <data name="SettingsTimeTo" xml:space="preserve"><value>Until</value></data>
+  <data name="SettingsTimeClear" xml:space="preserve"><value>No time slot</value></data>
+  <data name="SettingsServerTime_2" xml:space="preserve"><value>The server’s clock decides: it is {0} there now (UTC{1}). In a container the TZ variable sets its time zone.</value></data>
+  <data name="SettingLabel_IdentificationSlot" xml:space="preserve"><value>Time slot with another speed</value></data>
+  <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Between these two times of every day the barcode and OCR search runs at the speed chosen below, for example fast at night and quiet by day. A slot may run over midnight. A running search changes over at its next book.</value></data>
+  <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Speed inside the time slot</value></data>
+  <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Counts only while a time slot is set.</value></data>
 </root>

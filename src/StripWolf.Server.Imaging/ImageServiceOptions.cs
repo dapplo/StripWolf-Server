@@ -15,6 +15,12 @@ public sealed class ImageServiceOptions
     public int MaxConcurrency { get; init; } = 2;
 
     /// <summary>
+    /// The background operations at the same time when that may change while the service runs (more books searched for barcodes at
+    /// the same time need as many decodes); null: always <see cref="MaxConcurrency"/>
+    /// </summary>
+    public Func<int>? BackgroundConcurrency { get; init; }
+
+    /// <summary>
     /// Where background decoding and encoding runs (low-priority threads of the host); null: the thread pool, like interactive work.
     /// </summary>
     public TaskScheduler? BackgroundScheduler { get; init; }

@@ -54,6 +54,7 @@ public sealed class ArchiveCache : IDisposable
     private readonly ILogger<ArchiveCache> _logger;
     private readonly IComicFiles _comicFiles;
     private bool _disposed;
+    private int _backgroundBooks;
 
     public ArchiveCache(IComicFiles comicFiles, StripWolfOptions options, ILogger<ArchiveCache> logger)
     {
@@ -98,7 +99,7 @@ public sealed class ArchiveCache : IDisposable
                 {
                     entry = new Entry(key, path, format);
                     _entries[key] = _lru.AddFirst(entry);
-                    while (_entries.Count > _capacity)
+                    while (_entries.Count > _capacity + _backgroundBooks)
                     {
                         var last = _lru.Last!.Value;
                         RemoveLocked(last);
@@ -172,6 +173,36 @@ public sealed class ArchiveCache : IDisposable
     {
         Invalidate(path);
         _comicFiles.ForgetCachedFile(path);
+    }
+
+    /// <summary>
+    /// Background work (barcodes, OCR) starts on a book: the cache holds one archive more until the result is disposed, so the books
+    /// searched at the same time neither push out the archives readers have open nor each other's. The work still closes its archive
+    /// itself (<see cref="ReleaseAfterBackgroundWork"/>).
+    /// </summary>
+    public IDisposable ReserveForBackgroundWork()
+    {
+        lock (_sync)
+        {
+            _backgroundBooks++;
+        }
+        return new Reservation(this);
+    }
+
+    private sealed class Reservation(ArchiveCache cache) : IDisposable
+    {
+        private ArchiveCache? _cache = cache;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _cache, null) is { } cache)
+            {
+                lock (cache._sync)
+                {
+                    cache._backgroundBooks--;
+                }
+            }
+        }
     }
 
     private void RemoveLocked(Entry entry)

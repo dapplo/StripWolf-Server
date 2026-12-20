@@ -31,12 +31,29 @@ public sealed class PriorityGate
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(backgroundSlots, 1);
         ArgumentOutOfRangeException.ThrowIfNegative(reservedSlots);
-        BackgroundSlots = backgroundSlots;
+        _backgroundSlots = () => backgroundSlots;
         ReservedSlots = reservedSlots;
     }
 
+    /// <summary>Creates a gate whose background slots may change while it is used</summary>
+    /// <param name="backgroundSlots">
+    /// Slots background work may use now (less than 1 counts as 1), asked whenever a caller arrives or a slot is given back; it is
+    /// called inside the gate's lock, so it must not wait. More slots are used from the next arrival or release on, fewer once the
+    /// work that holds them is done.
+    /// </param>
+    /// <param name="reservedSlots">Further slots only interactive work may use</param>
+    public PriorityGate(Func<int> backgroundSlots, int reservedSlots = 1)
+    {
+        ArgumentNullException.ThrowIfNull(backgroundSlots);
+        ArgumentOutOfRangeException.ThrowIfNegative(reservedSlots);
+        _backgroundSlots = backgroundSlots;
+        ReservedSlots = reservedSlots;
+    }
+
+    private readonly Func<int> _backgroundSlots;
+
     /// <summary>Slots background work may use</summary>
-    public int BackgroundSlots { get; }
+    public int BackgroundSlots => Math.Max(1, _backgroundSlots());
 
     /// <summary>Slots only interactive work may use</summary>
     public int ReservedSlots { get; }
@@ -64,8 +81,6 @@ public sealed class PriorityGate
             }
         }
     }
-
-    private int Capacity => BackgroundSlots + ReservedSlots;
 
     /// <summary>Waits for a slot; dispose the result to give it back</summary>
     public ValueTask<Slot> EnterAsync(WorkPriority priority, CancellationToken cancellationToken = default)
@@ -106,7 +121,8 @@ public sealed class PriorityGate
 
     private bool CanRun(bool background, bool queued)
     {
-        if (_running >= Capacity)
+        var backgroundSlots = BackgroundSlots;
+        if (_running >= backgroundSlots + ReservedSlots)
         {
             return false;
         }
@@ -115,7 +131,7 @@ public sealed class PriorityGate
             // a new interactive caller does not overtake interactive callers that wait already
             return queued || _interactive.Count == 0;
         }
-        return _runningBackground < BackgroundSlots && _interactive.Count == 0 && (queued || _background.Count == 0);
+        return _runningBackground < backgroundSlots && _interactive.Count == 0 && (queued || _background.Count == 0);
     }
 
     private void Take(bool background)
