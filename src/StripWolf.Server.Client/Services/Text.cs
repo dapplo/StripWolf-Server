@@ -2171,6 +2171,10 @@ public static class Text
     public static string SettingsSecretUnset => L("SettingsSecretUnset");
     public static string SettingsSecretClear => L("SettingsSecretClear");
     public static string SettingsMiB => L("SettingsMiB");
+    public static string SettingsTimeFrom => L("SettingsTimeFrom");
+    public static string SettingsTimeTo => L("SettingsTimeTo");
+    public static string SettingsTimeClear => L("SettingsTimeClear");
+    public static string SettingsServerTime(string time, string zone) => F("SettingsServerTime_2", time, zone);
     public static string SettingsContainerValue(string value) => F("SettingsContainerValue", OrNone(value));
     public static string SettingsRunning(string running, string saved) => F("SettingsRunning", OrNone(running), OrNone(saved));
     private static string OrNone(string value) => value.Length == 0 ? L("SettingsNone") : value;
@@ -2346,6 +2350,9 @@ public static class Text
         ("IdentificationSpeed", "QUIET") => L("SettingChoice_IdentificationSpeed_QUIET"),
         ("IdentificationSpeed", "BALANCED") => L("SettingChoice_IdentificationSpeed_BALANCED"),
         ("IdentificationSpeed", "FAST") => L("SettingChoice_IdentificationSpeed_FAST"),
+        ("IdentificationSlotSpeed", "QUIET") => L("SettingChoice_IdentificationSpeed_QUIET"),
+        ("IdentificationSlotSpeed", "BALANCED") => L("SettingChoice_IdentificationSpeed_BALANCED"),
+        ("IdentificationSlotSpeed", "FAST") => L("SettingChoice_IdentificationSpeed_FAST"),
         _ => value,
     };
 
@@ -2356,6 +2363,8 @@ public static class Text
         "ScanDiskReads" => L("SettingLabel_ScanDiskReads"),
         "ScanReadKilobytes" => L("SettingLabel_ScanReadKilobytes"),
         "IdentificationSpeed" => L("SettingLabel_IdentificationSpeed"),
+        "IdentificationSlot" => L("SettingLabel_IdentificationSlot"),
+        "IdentificationSlotSpeed" => L("SettingLabel_IdentificationSlotSpeed"),
         "IdentificationReadAhead" => L("SettingLabel_IdentificationReadAhead"),
         "ImageWorkers" => L("SettingLabel_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingLabel_AnalysisTimeoutMinutes"),
@@ -2420,6 +2429,8 @@ public static class Text
         "ScanDiskReads" => L("SettingHint_ScanDiskReads"),
         "ScanReadKilobytes" => L("SettingHint_ScanReadKilobytes"),
         "IdentificationSpeed" => L("SettingHint_IdentificationSpeed"),
+        "IdentificationSlot" => L("SettingHint_IdentificationSlot"),
+        "IdentificationSlotSpeed" => L("SettingHint_IdentificationSlotSpeed"),
         "IdentificationReadAhead" => L("SettingHint_IdentificationReadAhead"),
         "ImageWorkers" => L("SettingHint_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingHint_AnalysisTimeoutMinutes"),

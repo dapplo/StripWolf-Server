@@ -106,6 +106,12 @@ processors, the memory and the disks of the machine:
   `QUIET` one, `BALANCED` (the default) as many as half the processors, `FAST` all processors but one. The OCR reads fewer at the
   same time when the server may use little memory (one book per 512 MB after the first GB). While someone reads, it is one book at
   a time at every speed.
+- **Time slot with another speed** (`StripWolf:IdentificationSlot`, `StripWolf:IdentificationSlotSpeed`): between two times of
+  every day the searches run at a second speed, for example `IdentificationSpeed` `QUIET` with the slot `23:00-07:00` at `FAST`
+  (fast at night), or `FAST` with a slot `08:00-22:00` at `QUIET` (quiet by day). The slot follows the server's clock: in a
+  container the `TZ` variable (`TZ=Europe/Berlin`), without it UTC; the Settings page shows the server's time beside the slot.
+  Summer time needs nothing: the slot is a time of the local day. A search that runs when the slot begins or ends changes over
+  at its next book; a search that is not running needs no wake, it reads the speed when it starts.
 - **Read the next book ahead** (`StripWolf:IdentificationReadAhead`, off by default, Linux only): while a worker searches a
   book, the operating system already reads that worker's next book into its file cache, whole and in file order. A search reads a
   few pages from all over an archive; on a hard disk each is a seek, from the cache none. It reads the whole file where the search

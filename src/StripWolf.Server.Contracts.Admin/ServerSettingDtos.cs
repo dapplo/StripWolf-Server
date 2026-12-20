@@ -6,12 +6,14 @@ namespace StripWolf.Server.Contracts.Admin;
 /// </summary>
 /// <param name="Settings">Every setting, in the order the browser shows them</param>
 /// <param name="RestartNeeded">At least one saved value takes effect only after the server is restarted</param>
-public sealed record ServerSettingsDto(IReadOnlyList<ServerSettingDto> Settings, bool RestartNeeded);
+/// <param name="ServerTime">The server's time of day now, <c>HH:mm</c> in its time zone: the clock a <c>timeRange</c> setting follows</param>
+/// <param name="ServerTimeZone">That time zone as an offset from UTC, <c>+01:00</c></param>
+public sealed record ServerSettingsDto(IReadOnlyList<ServerSettingDto> Settings, bool RestartNeeded, string? ServerTime = null, string? ServerTimeZone = null);
 
 /// <summary>One server setting</summary>
 /// <param name="Key">The configuration key below <c>StripWolf:</c>, e.g. <c>ScanWorkers</c> or <c>IsbnLookup:GoogleBooksApiKey</c> (environment variable <c>StripWolf__ScanWorkers</c>)</param>
 /// <param name="Group">The section: <c>scanning</c>, <c>conversions</c>, <c>reading</c>, <c>uploads</c>, <c>accounts</c>, <c>apps</c>, <c>memory</c>, <c>isbnLookup</c>, <c>ocr</c></param>
-/// <param name="Kind">How the value is written: <c>integer</c>, <c>bytes</c>, <c>boolean</c>, <c>text</c>, <c>url</c>, <c>secret</c>, <c>sourceList</c> (comma separated catalogues), <c>sourceMap</c> (lines <c>978-3: DNB, OPENLIBRARY</c>), <c>choice</c> (one of <paramref name="Choices"/>)</param>
+/// <param name="Kind">How the value is written: <c>integer</c>, <c>bytes</c>, <c>boolean</c>, <c>text</c>, <c>url</c>, <c>secret</c>, <c>timeRange</c> (a stretch of every day, <c>HH:mm-HH:mm</c> in the server's time zone, empty: none), <c>sourceList</c> (comma separated catalogues), <c>sourceMap</c> (lines <c>978-3: DNB, OPENLIBRARY</c>), <c>choice</c> (one of <paramref name="Choices"/>)</param>
 /// <param name="Apply">When a change takes effect: <c>live</c> (at once) or <c>restart</c> (at the next start)</param>
 /// <param name="Min">The smallest number allowed (numbers)</param>
 /// <param name="Max">The largest number allowed (numbers), the longest text (texts)</param>

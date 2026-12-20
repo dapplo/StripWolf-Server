@@ -64,8 +64,8 @@ public sealed class IdentificationTestService(
             {
                 return null;
             }
-            var speed = IdentificationSpeeds.All.FirstOrDefault(known => string.Equals(known, options.IdentificationSpeed?.Trim(), StringComparison.OrdinalIgnoreCase))
-                ?? IdentificationSpeeds.Balanced;
+            // the setting, which "Use this setting" changes (not the speed of a time slot that happens to run now)
+            var speed = IdentificationWorkers.Known(options.IdentificationSpeed);
             _byLibrary[library.Id] = new State(Guid.NewGuid().ToString("N"), library.Id, size, clock.GetUtcNow().UtcDateTime, speed, options.IdentificationReadAhead);
         }
         queue.Enqueue(new IdentificationTestTask(library.Id));

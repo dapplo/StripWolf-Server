@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace StripWolf.Server.StripWolfApi;
 
 /// <summary>
@@ -11,23 +13,28 @@ public static class SettingsEndpoints
     {
         var group = app.MapGroup(Api.AdminPrefix + "/settings").RequireAuthorization(Policies.Admin);
 
-        group.MapGet("", async (HttpContext context, ServerSettings settings) =>
+        group.MapGet("", async (HttpContext context, ServerSettings settings, TimeProvider clock) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(ToDto(await settings.ListAsync(context.RequestAborted)));
+            return TypedResults.Ok(ToDto(await settings.ListAsync(context.RequestAborted), clock));
         });
 
-        group.MapPut("", async (HttpContext context, ServerSettings settings) =>
+        group.MapPut("", async (HttpContext context, ServerSettings settings, TimeProvider clock) =>
         {
             var body = await Http.ReadJsonAsync<ServerSettingsUpdateDto>(context);
             var states = await settings.UpdateAsync(body.Values ?? [], body.Reset ?? [], context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(ToDto(states));
+            return TypedResults.Ok(ToDto(states, clock));
         });
     }
 
-    private static ServerSettingsDto ToDto(IReadOnlyList<ServerSettingState> states) =>
-        new(states.Select(ToDto).ToList(), states.Any(state => state.RestartNeeded));
+    private static ServerSettingsDto ToDto(IReadOnlyList<ServerSettingState> states, TimeProvider clock)
+    {
+        // the clock the time slots follow (the container's TZ), so the page can show it beside them
+        var now = clock.GetLocalNow();
+        var offset = (now.Offset < TimeSpan.Zero ? "-" : "+") + now.Offset.Duration().ToString("hh':'mm", CultureInfo.InvariantCulture);
+        return new(states.Select(ToDto).ToList(), states.Any(state => state.RestartNeeded), now.ToString("HH':'mm", CultureInfo.InvariantCulture), offset);
+    }
 
     private static ServerSettingDto ToDto(ServerSettingState state) => new(
         state.Definition.Key,

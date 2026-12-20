@@ -84,7 +84,7 @@ public sealed class ServerSettingsTests
         var settings = new ServerSettings(options, store, NullLogger<ServerSettings>.Instance);
         foreach (var (key, value) in new[] { ("SessionHours", "0"), ("ImageWorkers", "many"), ("PublicUrl", "ftp://x"), ("IsbnLookup:Sources", "DNB, AMAZON"),
             ("IsbnLookup:SourcesByGroup", "abc: KB"), ("ConvertOnScan", "yes"), ("DataPath", "/tmp"), ("ServerName", "a\nb"),
-            ("IdentificationSpeed", "TURBO") })
+            ("IdentificationSpeed", "TURBO"), ("IdentificationSlot", "23:00-"), ("IdentificationSlot", "23:00-23:00"), ("IdentificationSlotSpeed", "") })
         {
             var error = await Assert.ThrowsAsync<ServiceException>(() => settings.UpdateAsync(new Dictionary<string, string?> { ["RememberMeDays"] = "7", [key] = value }, [], Ct));
             Assert.Equal(ServiceError.BadRequest, error.Error);
@@ -108,6 +108,9 @@ public sealed class ServerSettingsTests
     [InlineData("IsbnLookup:Sources", "", "")]
     [InlineData("IsbnLookup:SourcesByGroup", "978-90: kb , openlibrary\n978-3=NONE", "9783: NONE\n97890: KB, OPENLIBRARY")]
     [InlineData("PublicUrl", " https://comics.example.org/ ", "https://comics.example.org")]
+    [InlineData("IdentificationSlot", " 23:00 - 07:00 ", "23:00-07:00")]
+    [InlineData("IdentificationSlot", "", "")]
+    [InlineData("IdentificationSlotSpeed", "quiet", "QUIET")]
     [InlineData("PublicUrl", "", "")]
     [InlineData("ConvertOnScan", "TRUE", "true")]
     [InlineData("UploadMaxBytes", "1048576", "1048576")]
@@ -176,6 +179,24 @@ public sealed class ServerSettingsTests
                 Assert.Equal("QUIET", (await SettingAsync(admin, "IdentificationSpeed"))["value"]!.GetValue<string>());
                 Assert.Equal(1, server.Services.GetRequiredService<StripWolf.Server.Application.Identification.IdentificationWorkers>().Books);
                 (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new { values = new Dictionary<string, string>(), reset = new[] { "IdentificationSpeed" } }, Ct)).EnsureSuccessStatusCode();
+                // a time slot around the server's time of day gives its speed at once; the list tells the clock it follows
+                var identification = server.Services.GetRequiredService<StripWolf.Server.Application.Identification.IdentificationWorkers>();
+                var now = DateTime.Now;
+                var slot = $"{now.AddHours(-1):HH':'mm}-{now.AddHours(1):HH':'mm}";
+                Assert.Equal(("timeRange", ""), ((await SettingAsync(admin, "IdentificationSlot"))["kind"]!.GetValue<string>(), (await SettingAsync(admin, "IdentificationSlot"))["value"]!.GetValue<string>()));
+                Assert.Equal("FAST", (await SettingAsync(admin, "IdentificationSlotSpeed"))["value"]!.GetValue<string>());
+                using (var slotted = await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings",
+                    new { values = new Dictionary<string, string> { ["IdentificationSlot"] = slot, ["IdentificationSlotSpeed"] = "QUIET" } }, Ct))
+                {
+                    var list = await TestServer.JsonAsync(slotted);
+                    Assert.Matches("^[0-2][0-9]:[0-5][0-9]$", list["serverTime"]!.GetValue<string>());
+                    Assert.Matches("^[+-][01][0-9]:[0-5][0-9]$", list["serverTimeZone"]!.GetValue<string>());
+                }
+                Assert.Equal(slot, (await SettingAsync(admin, "IdentificationSlot"))["value"]!.GetValue<string>());
+                Assert.Equal(("QUIET", 1), (identification.Speed, identification.Books));
+                (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new { values = new Dictionary<string, string> { ["IdentificationSlot"] = "" } }, Ct)).EnsureSuccessStatusCode();
+                Assert.Equal("BALANCED", identification.Speed);
+                (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new { values = new Dictionary<string, string>(), reset = new[] { "IdentificationSlot", "IdentificationSlotSpeed" } }, Ct)).EnsureSuccessStatusCode();
                 var secret = await SettingAsync(admin, "IsbnLookup:GoogleBooksApiKey");
                 Assert.Equal("", secret["value"]!.GetValue<string>());
                 Assert.True(secret["valueSet"]!.GetValue<bool>());

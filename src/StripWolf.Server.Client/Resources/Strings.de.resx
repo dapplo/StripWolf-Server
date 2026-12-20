@@ -2392,4 +2392,12 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="MakeSetupLink" xml:space="preserve"><value>Link erstellen</value></data>
   <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Einrichtungslinks gelten (Tage)</value></data>
   <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>Wie lange eine neue Person mit dem Link eines Administrators ihr Passwort wählen kann.</value></data>
+  <data name="SettingsTimeFrom" xml:space="preserve"><value>Von</value></data>
+  <data name="SettingsTimeTo" xml:space="preserve"><value>Bis</value></data>
+  <data name="SettingsTimeClear" xml:space="preserve"><value>Kein Zeitfenster</value></data>
+  <data name="SettingsServerTime_2" xml:space="preserve"><value>Es gilt die Uhr des Servers: dort ist es jetzt {0} (UTC{1}). In einem Container legt die Variable TZ die Zeitzone fest.</value></data>
+  <data name="SettingLabel_IdentificationSlot" xml:space="preserve"><value>Zeitfenster mit anderer Geschwindigkeit</value></data>
+  <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Zwischen diesen beiden Uhrzeiten läuft die Barcode- und OCR-Suche jeden Tag mit der unten gewählten Geschwindigkeit, zum Beispiel nachts schnell und tagsüber ruhig. Ein Zeitfenster darf über Mitternacht gehen. Eine laufende Suche wechselt beim nächsten Buch.</value></data>
+  <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Geschwindigkeit im Zeitfenster</value></data>
+  <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Zählt nur, solange ein Zeitfenster eingestellt ist.</value></data>
 </root>

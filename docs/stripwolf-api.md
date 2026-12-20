@@ -1900,7 +1900,8 @@ browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
     "value": "", "source": "container", "containerValue": "", "containerSet": true,
     "runningValue": "", "valueSet": true, "restartNeeded": false
   }],
-  "restartNeeded": true
+  "restartNeeded": true,
+  "serverTime": "21:40", "serverTimeZone": "+01:00"
 }
 ```
 
@@ -1909,11 +1910,13 @@ browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
 - `kind`: `integer` and `bytes` (whole numbers from `min` to `max`), `boolean` (`true`/`false`), `text`, `url` (absolute http(s),
   no user, query or fragment), `secret` (never sent back), `sourceList` (comma separated catalogues: `DNB`, `BNF`, `KB`, `LOC`,
   `OPENLIBRARY`, `GOOGLEBOOKS`), `sourceMap` (lines `978-90: KB, OPENLIBRARY`; `NONE` asks nobody), `choice` (one of the setting's `choices`, any case;
-  `choices` is left out for every other kind). `max` is the longest text for texts.
+  `choices` is left out for every other kind), `timeRange` (a stretch of every day, `HH:mm-HH:mm` in the server's time zone, over
+  midnight when it ends before it starts; empty: none). `max` is the longest text for texts.
 - `apply`: `live` (in effect at once) or `restart` (at the next start).
 - `value`: the value now, as text; `source`: `default` (built in), `container` (the container's configuration) or `override`
   (saved here); `containerValue`: the value without an override.
 - `runningValue`: what the running server uses; `restartNeeded`: it differs from `value` until a restart.
+- `serverTime`, `serverTimeZone`: the server's time of day now and its offset from UTC, the clock a `timeRange` follows.
 - For a secret, `value`, `containerValue` and `runningValue` are always empty; `valueSet` and `containerSet` tell whether there is one.
 
 ### PUT admin/settings

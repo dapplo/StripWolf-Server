@@ -32,6 +32,9 @@ public enum ServerSettingKind
 
     /// <summary>One of the definition's <see cref="ServerSettingDefinition.Choices"/> (upper case)</summary>
     Choice,
+
+    /// <summary>A stretch of every day, <c>HH:mm-HH:mm</c> in the server's time zone (<see cref="DailyTimeRange"/>; empty: none)</summary>
+    TimeRange,
 }
 
 /// <summary>When a changed server setting takes effect</summary>
@@ -130,6 +133,17 @@ public sealed record ServerSettingDefinition(
                     return null;
                 }
                 return chosen;
+            case ServerSettingKind.TimeRange:
+                if (text.Length == 0)
+                {
+                    return "";
+                }
+                if (!DailyTimeRange.TryParse(text, out var range))
+                {
+                    error = $"{Key} must be two different times of the day written HH:mm-HH:mm";
+                    return null;
+                }
+                return range.ToString();
             default:
                 error = $"{Key} cannot be changed";
                 return null;
@@ -249,8 +263,18 @@ public static class ServerSettingDefinitions
         Integer("ScanReadKilobytes", Scanning, ServerSettingApply.Live, 64, 16 * 1024, o => o.ScanReadKilobytes, (o, v) => o.ScanReadKilobytes = v),
         new("IdentificationSpeed", Scanning, ServerSettingKind.Choice, ServerSettingApply.Live, 0, 0,
             // what the server uses: a value of the container that is none of the choices counts as balanced
-            o => IdentificationSpeeds.All.FirstOrDefault(speed => string.Equals(speed, o.IdentificationSpeed?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? IdentificationSpeeds.Balanced,
+            o => IdentificationWorkers.Known(o.IdentificationSpeed),
             (o, v) => o.IdentificationSpeed = v)
+        {
+            Choices = IdentificationSpeeds.All,
+        },
+        new("IdentificationSlot", Scanning, ServerSettingKind.TimeRange, ServerSettingApply.Live, 0, 0,
+            // a slot of the container that cannot be read is no slot
+            o => DailyTimeRange.TryParse(o.IdentificationSlot, out var slot) ? slot.ToString() : "",
+            (o, v) => o.IdentificationSlot = v.Length == 0 ? null : v),
+        new("IdentificationSlotSpeed", Scanning, ServerSettingKind.Choice, ServerSettingApply.Live, 0, 0,
+            o => IdentificationWorkers.Known(o.IdentificationSlotSpeed),
+            (o, v) => o.IdentificationSlotSpeed = v)
         {
             Choices = IdentificationSpeeds.All,
         },

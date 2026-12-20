@@ -64,6 +64,16 @@ public sealed class StripWolfOptions
     public string IdentificationSpeed { get; set; } = Identification.IdentificationSpeeds.Balanced;
 
     /// <summary>
+    /// A time slot of every day with a speed of its own (<see cref="IdentificationSlotSpeed"/>), written <c>HH:mm-HH:mm</c> in the
+    /// server's time zone (the <c>TZ</c> variable of the container), over midnight when it ends before it starts
+    /// (<c>23:00-07:00</c>); null or empty: none (<see cref="Identification.DailyTimeRange"/>)
+    /// </summary>
+    public string? IdentificationSlot { get; set; }
+
+    /// <summary>The identification speed inside <see cref="IdentificationSlot"/> (<see cref="Identification.IdentificationSpeeds"/>)</summary>
+    public string IdentificationSlotSpeed { get; set; } = Identification.IdentificationSpeeds.Fast;
+
+    /// <summary>
     /// While the barcode search or the OCR searches a book, the operating system already reads the next one into its file cache
     /// (<see cref="Identification.BookReadAhead"/>; Linux only). Off by default: it reads whole files where the search needs a few
     /// pages, which helps on hard disks that seek for every page and costs time on disks that do not. The identification test

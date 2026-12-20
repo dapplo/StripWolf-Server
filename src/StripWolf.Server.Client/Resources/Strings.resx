@@ -2392,4 +2392,12 @@ The link works once, until {1}.</value></data>
   <data name="MakeSetupLink" xml:space="preserve"><value>Make link</value></data>
   <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Setup links work for (days)</value></data>
   <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>How long a new user can choose a password with the link an admin made.</value></data>
+  <data name="SettingsTimeFrom" xml:space="preserve"><value>From</value></data>
+  <data name="SettingsTimeTo" xml:space="preserve"><value>Until</value></data>
+  <data name="SettingsTimeClear" xml:space="preserve"><value>No time slot</value></data>
+  <data name="SettingsServerTime_2" xml:space="preserve"><value>The server’s clock decides: it is {0} there now (UTC{1}). In a container the TZ variable sets its time zone.</value></data>
+  <data name="SettingLabel_IdentificationSlot" xml:space="preserve"><value>Time slot with another speed</value></data>
+  <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Between these two times of every day the barcode and OCR search runs at the speed chosen below, for example fast at night and quiet by day. A slot may run over midnight. A running search changes over at its next book.</value></data>
+  <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Speed inside the time slot</value></data>
+  <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Counts only while a time slot is set.</value></data>
 </root>

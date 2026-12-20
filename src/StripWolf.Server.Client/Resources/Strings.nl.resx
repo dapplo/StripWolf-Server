@@ -2392,4 +2392,12 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="MakeSetupLink" xml:space="preserve"><value>Link maken</value></data>
   <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Instellinks werken (dagen)</value></data>
   <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>Hoe lang een nieuwe gebruiker met de link van een beheerder een wachtwoord kan kiezen.</value></data>
+  <data name="SettingsTimeFrom" xml:space="preserve"><value>Van</value></data>
+  <data name="SettingsTimeTo" xml:space="preserve"><value>Tot</value></data>
+  <data name="SettingsTimeClear" xml:space="preserve"><value>Geen tijdvak</value></data>
+  <data name="SettingsServerTime_2" xml:space="preserve"><value>De klok van de server telt: daar is het nu {0} (UTC{1}). In een container bepaalt de variabele TZ de tijdzone.</value></data>
+  <data name="SettingLabel_IdentificationSlot" xml:space="preserve"><value>Tijdvak met een andere snelheid</value></data>
+  <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Tussen deze twee tijdstippen loopt het zoeken naar barcodes en met OCR elke dag op de hieronder gekozen snelheid, bijvoorbeeld ’s nachts snel en overdag rustig. Een tijdvak mag over middernacht lopen. Een lopende zoektocht schakelt bij het volgende boek om.</value></data>
+  <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Snelheid binnen het tijdvak</value></data>
+  <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Telt alleen zolang er een tijdvak is ingesteld.</value></data>
 </root>
