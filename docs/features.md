@@ -303,6 +303,21 @@ Admins edit series metadata ("Edit metadata" on the series page) and book metada
 edited by hand is **locked**: a rescan or metadata refresh does not overwrite it. The lock can be released in the editor. The
 ComicInfo "Details" block itself is read-only: it always shows what the file says.
 
+**Fetch details** (book editor) helps a book without an ISBN: it searches the album by its title in the national library of the
+book's language, lists the editions found, and fills in the one you pick; nothing is saved until you save the editor. See
+[isbn-lookup.md](isbn-lookup.md), "Fetch details".
+
+**Change cover** (book and series pages, admins) picks what the cover shows: automatic, another page of the book (optionally a
+part of it, drawn as a frame), an uploaded image, or for a series the cover of one of its books. Wrap-around scans (back, spine and
+front on one wide page) show only their front automatically. "Automatic cover" in the multi-select bar makes the covers of the
+selected books or series automatic again. Your files are never changed for this.
+
+**Writing details into the files.** "Write details to file" (book page) and "Write details to files" (series page) put the details the
+server knows into the books' ComicInfo.xml, so the files keep them when they move to another server or app; the library option
+"Write details into the files by itself" (off by default) does it whenever details change. Only the ComicInfo.xml entry changes,
+only in CBZs the server may change (a writable library or the write folder), and the book stays the same book. See
+[comicinfo.md](comicinfo.md), "Writing details into the files".
+
 ### ISBNs from back-cover barcodes
 
 Most printed comics carry their ISBN as a barcode (EAN-13, the "978…" or "979…" code) on the back cover, and most scans include
@@ -536,6 +551,13 @@ a book) leaves the reader for the book details, a tap outside it or Esc keeps re
 - The next pages are preloaded. Settings are remembered per series in the browser.
 - Reading stays fast while a scan or conversion runs: the first page is loaded before anything else, and the server gives
   readers priority over background work (see "Readers before background work" in `docs/architecture.md`).
+
+On a book page the cover stands as a **3D book** whose thickness follows the page count; it turns with the mouse or a finger, and
+shown full size it can be turned over to its back cover (a wrap-around scan shows its own back and spine). Wide covers stay flat.
+**Account › Show the book cover as a 3D book** turns it off.
+
+The **search** box in the top bar searches everything you may see; with more than one library, or with shelves, **Search in** limits
+it to one library or shelf.
 
 ![Two pages side by side in double-page mode, with the page slider and thumbnail strip](images/reader-double-page.png)
 *Double-page mode: pages 2 and 3 as one spread.*
