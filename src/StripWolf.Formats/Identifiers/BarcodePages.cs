@@ -33,10 +33,54 @@ public static class BarcodePages
     }
 
     /// <summary>
+    /// A page is reduced by halves for the barcode search only while its longest edge stays at least this long. 2400 since reader
+    /// version <see cref="LargePagesVersion"/>: with 1800 before, a page of 3600 pixels (a digital album of 2560 x 3600) was halved to
+    /// 1800 and its small barcode fell below two pixels per bar.
+    /// </summary>
+    public const int MinLongEdge = 2400;
+
+    /// <summary>The value of <see cref="MinLongEdge"/> before reader version <see cref="LargePagesVersion"/></summary>
+    public const int MinLongEdgeBefore = 1800;
+
+    /// <summary>The reader version that raised <see cref="MinLongEdge"/>: it reads differently only the pages of <see cref="IsReadLarger"/></summary>
+    public const int LargePagesVersion = 4;
+
+    /// <summary>
+    /// The long edges the old and the new <see cref="MinLongEdge"/> reduce differently: from a multiple of the old limit up to the
+    /// same multiple of the new one, for each halving (the reduction stops at an eighth)
+    /// </summary>
+    public static IReadOnlyList<(int From, int To)> LargerRanges { get; } =
+        [(MinLongEdgeBefore * 2, MinLongEdge * 2 - 1), (MinLongEdgeBefore * 4, MinLongEdge * 4 - 1), (MinLongEdgeBefore * 8, MinLongEdge * 8 - 1)];
+
+    /// <summary>
+    /// Whether a page with this long edge is searched at a larger size since reader version <see cref="LargePagesVersion"/>: the
+    /// only pages a book searched without success by the version before is worth searching again for
+    /// </summary>
+    public static bool IsReadLarger(int longEdge)
+    {
+        foreach (var (from, to) in LargerRanges)
+        {
+            if (longEdge >= from && longEdge <= to)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
     /// True when the back cover need not be read again: the book's stored result at its current file state is "none" by the reader
     /// that read only the back cover (<paramref name="noneByVersion"/>), and the reader now (<paramref name="readerVersion"/>) reads
     /// back covers the same way. Saves re-reading the back covers of a library searched before the front pages were added.
     /// </summary>
     public static bool BackCoverDone(int? noneByVersion, int readerVersion) =>
         noneByVersion == BackCoverOnlyVersion && readerVersion == FrontPagesVersion;
+
+    /// <summary>
+    /// <see cref="BackCoverDone(int?, int)"/> for every reader since: also true for a later reader, unless it reads a back cover with
+    /// the long edge <paramref name="backCoverLongEdge"/> at a larger size than before (<see cref="IsReadLarger"/>)
+    /// </summary>
+    public static bool BackCoverDone(int? noneByVersion, int readerVersion, int backCoverLongEdge) =>
+        noneByVersion == BackCoverOnlyVersion && readerVersion >= FrontPagesVersion
+        && !(readerVersion >= LargePagesVersion && IsReadLarger(backCoverLongEdge));
 }

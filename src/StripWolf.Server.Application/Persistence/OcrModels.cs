@@ -34,8 +34,22 @@ public sealed record OcrScan(string Result, string? Isbn, int? Page, string? Lin
 
     /// <summary>The pages that could not be read (not decodable, too large)</summary>
     public IReadOnlyList<int> FailedPages { get; init; } = [];
+
+    /// <summary>
+    /// What this search read or tested in the file itself, to keep for the next search of the book (pages taken from what was kept
+    /// before are not listed again)
+    /// </summary>
+    public IReadOnlyList<OcrPageText> PageTexts { get; init; } = [];
 }
 
+/// <summary>
+/// What an OCR search learned about one page, kept for later searches of the same file (<c>book_ocr_page</c>): the lines the OCR
+/// read on it, or that the text page test turned it down
+/// </summary>
+/// <param name="Page">The 1-based page</param>
+/// <param name="Version"><c>ImprintPages.ReadVersion</c> for a page read, <c>TextPage.Version</c> for a page turned down</param>
+/// <param name="Lines">The lines read, top to bottom (empty: a page without text); null for a page the text page test turned down</param>
+public sealed record OcrPageText(int Page, int Version, IReadOnlyList<string>? Lines);
 
 /// <summary>What a library's stored OCR searches with one result cost (<see cref="IOcrRepository.TimesAsync"/>)</summary>
 /// <param name="Result">One of <see cref="OcrResults"/></param>

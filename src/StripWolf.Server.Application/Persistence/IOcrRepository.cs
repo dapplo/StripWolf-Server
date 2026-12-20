@@ -40,17 +40,26 @@ public interface IOcrRepository
     Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default, long? fileSize = null, DateTime? fileLastModified = null);
 
     /// <summary>
+    /// What earlier searches of the book kept per page, by page number: the lines of pages read with <paramref name="readVersion"/>
+    /// and the pages the text page test of <paramref name="textVersion"/> turned down. Only of searches of this file state (empty
+    /// when the file changed since or the book was never searched).
+    /// </summary>
+    Task<Dictionary<int, OcrPageText>> GetPagesAsync(string bookId, long fileSize, DateTime fileLastModified, int readVersion, int textVersion,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Stores the result of a search of the file state <paramref name="fileSize"/>/<paramref name="fileLastModified"/> (nothing is
     /// stored when the file changed meanwhile: the book is read again). With an ISBN the book's ISBN is set with the source
     /// <c>OCR</c>, but only while it has none and it is not locked (an ISBN from the file, a barcode or a user always wins). True
     /// when the ISBN was set. The barcode number (<see cref="OcrScan.Code"/>) goes to the book's GTINs with the source <c>OCR</c>
-    /// (duplicates, the UPC lookup), or the one of an earlier search is removed.
+    /// (duplicates, the UPC lookup), or the one of an earlier search is removed. The pages of <see cref="OcrScan.PageTexts"/> are kept
+    /// beside those of earlier searches of the same file state (those of another state are dropped).
     /// </summary>
     Task<bool> SaveAsync(string bookId, long fileSize, DateTime fileLastModified, int readerVersion, OcrScan scan, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Forgets the stored search of a book, so the next search of its library reads it again (when it still needs one: no ISBN, or one
-    /// matched by title); false when it had none
+    /// Forgets the stored search of a book and the pages kept of it, so the next search of its library reads it again from its file
+    /// (when it still needs one: no ISBN, or one matched by title); false when it had none
     /// </summary>
     Task<bool> ForgetAsync(string bookId, CancellationToken cancellationToken = default);
 }

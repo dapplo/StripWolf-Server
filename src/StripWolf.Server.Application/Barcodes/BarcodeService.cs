@@ -151,7 +151,8 @@ public sealed class BarcodeService(
             return (false, false);
         }
         var candidates = BarcodePages.Candidates(pageList.Count);
-        if (BarcodePages.BackCoverDone(await barcodes.NoneByVersionAsync(bookId, info.FileSize, info.FileLastModified, cancellationToken), barcodeReader.Version))
+        if (BarcodePages.BackCoverDone(await barcodes.NoneByVersionAsync(bookId, info.FileSize, info.FileLastModified, cancellationToken), barcodeReader.Version,
+                Math.Max(pageList[^1].Width ?? 0, pageList[^1].Height ?? 0)))
         {
             candidates = candidates.Skip(1).ToList();
         }

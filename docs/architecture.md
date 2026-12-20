@@ -611,7 +611,7 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   sideways), then pages 2 and 3 (the indicia of later US comics, with the UPC). The search stops at the first page with a barcode,
   so a book costs one page when its back cover has one and four when no page has. `book_barcode.page` is the page it was found on
   (the last page when none). A book whose stored result is `NONE` by reader version 2 (back cover only) at its current file state
-  reads only the three front pages: version 3 reads back covers as version 2 did (`BarcodePages.BackCoverDone`).
+  reads only the three front pages: version 3 reads back covers as version 2 did, and version 4 too unless the back cover is one it reads larger (`BarcodePages.BackCoverDone`).
 - **Add-on** (reader version 3): the 2- or 5-digit add-on right of the code is read with it (ZXing's `UPC_EAN_EXTENSION`). On a US
   comic's UPC the 5 digits are the issue (and the variant), on a book the price. Once three rows agree on the code, the rows go on
   into the barcode (on its side of the page) until two rows read the same add-on or three rows in a row no longer read the code;
@@ -626,7 +626,8 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   An EAN-13 that is not an ISBN (prefix other than 978/979, for example a magazine) is recorded in `book_barcode.code` only.
 - **State per book** (`book_barcode`: file size and time at the search, reader version, result `FOUND`/`NONE`/`FAILED`, code, page,
   date): a book is pending when it has no row, its file changed since (size or time), or the result is not `FOUND` and
-  `ComicBarcodes.Version` grew. So an unchanged book is read once, an interrupted run continues with what is left, and a better
+  `ComicBarcodes.Version` grew (for version 4 only when the book has a page that version reads differently, see "Reading the
+  page"). So an unchanged book is read once, an interrupted run continues with what is left, and a better
   decoder retries only the misses. A result is saved only if the file still has the size and time the search started with.
 - **When**: a `ReadBarcodesTask` per library, queued after each analysis that analyzed books, when the option is switched on, and at
   startup. It is the queue's third tier (`ServerTask.Lowest`): dequeued only when no normal or low-priority task waits. Between books
@@ -644,9 +645,14 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   one); an archive opened only for this is closed again so the readers' `ArchiveCache` is not displaced. A PDF page from its converted
   CBZ, else rendered by PDFium at 1600 px long edge at `PdfPriority.Bulk`. `ImageService.ReadLuminanceAsync` decodes to 8-bit grey in
   a background image slot (readers first, see "Readers before background work"), halving (a JPEG through the scaled IDCT) while the
-  long edge stays at least `ComicBarcodes.MinLongEdge` (1800 px): a 300 dpi scan is read at full size, a 600 dpi scan at half.
-  Halving further loses codes: at about 2 px per bar module, edges that fall between pixels blur into grey (measured,
-  `docs/benchmarks.md`, "Barcodes").
+  long edge stays at least `ComicBarcodes.MinLongEdge` (2400 px, `BarcodePages.MinLongEdge`): a 300 dpi scan is read at full size,
+  a 600 dpi scan at half. Halving further loses codes: at about 2 px per bar module, edges that fall between pixels blur into grey
+  (measured, `docs/benchmarks.md`, "Barcodes"). Up to reader version 3 the limit was 1800 px, which halved a digital album of
+  2560 × 3600 to 1800 and lost its small barcode (about 3 px per module at full size; 7 of 27 barcodes missed on Robin's server,
+  2026-12-20). Reader version 4 (`BarcodePages.LargePagesVersion`) raised it and searches again only the books it can change:
+  those with a cover or indicia page whose long edge the two limits reduce differently (`BarcodePages.IsReadLarger`: 3600 to 4799,
+  7200 to 9599, 14400 to 19199; `BarcodeRepository.Current`). The stored result of every other book by version 3 counts as current,
+  for the OCR too, so the change costs no pass over the library.
 - **Memory**: one grey buffer per `ImageService`, reused from book to book (not the shared array pool, which would keep one per
   background thread) and dropped with ImageSharp's pool when the service is idle or the idle trimmer runs; the page is never
   copied again, also not for the pass that reads it turned by 90 degrees (a view over its columns). About 0.4 MB of small

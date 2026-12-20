@@ -81,6 +81,32 @@ text; `FAILED`: a page could not be read), the page and the line the ISBN was re
 took, the pages it read (`read_pages`: the text pages and the covers read whole, in the order read) and could not read
 (`failed_pages`), and the barcode number found as text (`code`, `code_page`, next section).
 
+### What is kept
+
+A search by a new version must not cost a pass over the whole library again (search versions 2 to 6 came within six days in
+December 2026, and each read every book without an ISBN again: about 4 seconds per book, two days for 40,000 books). So every
+search keeps what it learned per page in `book_ocr_page`, for the file state of the book's `book_ocr` row:
+
+- **The lines of each page the OCR read** (text pages and the covers read whole), as text, zlib-compressed, with
+  `ImprintPages.ReadVersion`: the version of how a page becomes lines (the models, the detection and recognition, the closer look at
+  an add-on). An imprint page of 3 KB of text takes about 1 KB; the covers of a comic a few hundred bytes.
+- **The pages the text page test turned down**, with `TextPage.Version`.
+
+The next search of the book (`OcrService.ScanAsync`) asks for them first (`IOcrRepository.GetPagesAsync`): a page read before
+gives its lines again, a page turned down is not tested again, and the file is opened only for pages no search looked at. What the
+versions mean:
+
+| Raise | When | What the next search costs |
+|---|---|---|
+| `ImprintPages.Version` | Other rules for finding an ISBN or a barcode number in the lines, other candidate pages, another order | A pass over the database for books read before; only new candidate pages are read from the files |
+| `TextPage.Version` | The text page test lets other pages pass | The pages turned down before are decoded small and tested again; those that pass now are read by OCR |
+| `ImprintPages.ReadVersion` | The same page would give other lines (new models, another detection) | Every page is read again |
+
+"Read again" on the book page (below) forgets what was kept and reads the file. A changed file drops its kept pages with the next
+search. Books searched before this existed have nothing kept: they are read from their files once more by the next search version,
+and keep their pages from then on. The time of a search that builds on kept pages is added to the book's earlier time, so
+"What the OCR costs" stays what a book cost in all.
+
 ### A book's search
 
 The book page shows admins what the OCR did with the comic ("Imprint OCR", `GET admin/books/{id}/ocr`): the result, the pages it

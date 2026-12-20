@@ -1,3 +1,4 @@
+using StripWolf.Server.Persistence.Sql;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
@@ -146,8 +147,18 @@ public class OcrServerTests
         Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
         // nor one searched without success by an older barcode reader: the barcode retry comes first
         await database.WriteAsync(session => session.Command(
-            "UPDATE book_barcode SET file_size = file_size - 1, result = 'NONE', reader_version = reader_version - 1").ExecuteNonQuery(), Ct);
+            "UPDATE book_barcode SET file_size = file_size - 1, result = 'NONE', reader_version = reader_version - 2").ExecuteNonQuery(), Ct);
         Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+        // the reader before the larger page size read this book's small pages as the current one does: nothing to wait for
+        await database.WriteAsync(session => session.Command("UPDATE book_barcode SET reader_version = reader_version + 1").ExecuteNonQuery(), Ct);
+        Assert.Equal(BarcodePages.LargePagesVersion, ComicBarcodes.Version);
+        Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+        // but a cover of 2560 x 3600 is searched at full size now: such a book waits for its barcode retry
+        await database.WriteAsync(session => session.Command("UPDATE media_page SET width = 2560, height = 3600 WHERE number = 1").ExecuteNonQuery(), Ct);
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
+        Assert.Equal([bookId], await server.Services.GetRequiredService<IBarcodeRepository>().ListPendingAsync(libraryId, ComicBarcodes.Version, Ct));
+        await database.WriteAsync(session => session.Command("UPDATE media_page SET width = 800, height = 1120 WHERE number = 1").ExecuteNonQuery(), Ct);
+        Assert.Empty(await server.Services.GetRequiredService<IBarcodeRepository>().ListPendingAsync(libraryId, ComicBarcodes.Version, Ct));
         await database.WriteAsync(session => session.Command("UPDATE book_barcode SET reader_version = reader_version + 1").ExecuteNonQuery(), Ct);
         Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
         Assert.Equal((0, 1), Counts(await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct)));
@@ -334,7 +345,16 @@ public class OcrServerTests
         Assert.Equal(1, order["times"]!.AsArray().Single(time => time!["result"]!.GetValue<string>() == "NO_TEXT_PAGE")!["upcs"]!.GetValue<int>());
         Assert.Equal(["0759606042029"], await ocr.KnownUpcsAsync(libraryId, Ct));
 
-        // a book an older version searched without an ISBN is searched again, covers included
+        // what the search read is kept per page: both covers, and the two inner pages the text page test turned down
+        var stateOfFile = await FileStateAsync(server, bookId);
+        var kept = await ocr.GetPagesAsync(bookId, stateOfFile.Size, stateOfFile.Modified, ImprintPages.ReadVersion, TextPage.Version, Ct);
+        Assert.Equal(["DIRECT EDITION", "00111>", "7 59606 04202 9"], kept[1].Lines);
+        Assert.Empty(kept[kept.Keys.Max()].Lines!);
+        Assert.Contains(kept.Values, page => page.Lines is null && page.Version == TextPage.Version);
+        // pages read by another read version, or turned down by another text page test, do not count
+        Assert.Empty(await ocr.GetPagesAsync(bookId, stateOfFile.Size, stateOfFile.Modified, ImprintPages.ReadVersion + 1, TextPage.Version + 1, Ct));
+
+        // a book an older version searched without an ISBN is searched again, from what was kept: no page is read a second time
         var database = server.Services.GetRequiredService<Database>();
         await database.WriteAsync(session => session.Command(
             $"UPDATE book_ocr SET reader_version = {ImprintPages.Version - 1}, result = 'NONE', pages = 2, seconds = 5, code = NULL, code_page = NULL WHERE book_id = '{bookId}'")
@@ -345,7 +365,14 @@ public class OcrServerTests
         await server.WaitForIdleAsync();
         state = await ocr.GetAsync(bookId, Ct);
         Assert.Equal(("0759606042029 00111", ImprintPages.Version), (state!.Code, state.ReaderVersion));
+        Assert.Equal(before, recognition.FrontCovers);
+        // what the book cost stays counted: the earlier searches' time and this one's
+        Assert.True(state.Seconds >= 5);
+        // "Read again" on the book page forgets what was kept and reads the file
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{bookId}/ocr", null, Ct)).EnsureSuccessStatusCode();
+        await server.WaitForIdleAsync();
         Assert.Equal(before + 1, recognition.FrontCovers);
+        Assert.Equal("0759606042029 00111", (await ocr.GetAsync(bookId, Ct))!.Code);
 
         // the file changes and has no UPC any more: the OCR's GTIN goes
         recognition.Lines = ["DIRECT EDITION"];
@@ -355,7 +382,23 @@ public class OcrServerTests
         await DocumentTests.SettleAsync(server);
         Assert.Null((await ocr.GetAsync(bookId, Ct))?.Code);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/stripwolf/v1/admin/books/{bookId}/barcode", Ct)).StatusCode);
+        // and the pages kept are those of the new file only (it has one page more)
+        var file = await FileStateAsync(server, bookId);
+        var after = await ocr.GetPagesAsync(bookId, file.Size, file.Modified, ImprintPages.ReadVersion, TextPage.Version, Ct);
+        Assert.Equal(["DIRECT EDITION"], after[1].Lines);
+        Assert.Equal(7, after.Keys.Max());
     }
+
+    /// <summary>The file state the book's searches are stored for</summary>
+    private static Task<(long Size, DateTime Modified)> FileStateAsync(TestServer server, string bookId) =>
+        server.Services.GetRequiredService<Database>().ReadAsync(session =>
+        {
+            var command = session.Command("SELECT file_size, file_last_modified FROM book WHERE id = $b");
+            command.P("$b", bookId);
+            using var reader = command.ExecuteReader();
+            reader.Read();
+            return (reader.GetInt64(0), Db.ParseTs(reader.GetString(1)));
+        }, Ct);
 
     [Fact]
     public async Task Without_models_ocr_is_not_offered()

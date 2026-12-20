@@ -22,7 +22,7 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         AND (bm.isbn = '' OR bm.isbn_source = '{IsbnSources.Matched}') AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
         AND (l.import_barcode_isbn = 0
              OR (bc.book_id IS NOT NULL AND bc.file_size = b.file_size AND bc.file_last_modified = b.file_last_modified
-                 AND (bc.result = '{BarcodeResults.Found}' OR bc.reader_version >= {barcodeVersion})))
+                 AND (bc.result = '{BarcodeResults.Found}' OR {BarcodeRepository.Current(barcodeVersion)})))
         AND (bo.book_id IS NULL OR bo.file_size <> b.file_size OR bo.file_last_modified <> b.file_last_modified
              OR (bo.result <> '{OcrResults.Found}' AND bo.reader_version < {version} AND NOT {OcrUpc}))
         AND NOT {OtherCode}
@@ -205,6 +205,33 @@ public sealed class OcrRepository(Database database) : IOcrRepository
     }
 
     /// <summary>
+    /// What earlier searches of this file state kept per page: the lines of pages read with <paramref name="readVersion"/>, and the
+    /// pages turned down by the text page test of <paramref name="textVersion"/>
+    /// </summary>
+    public Task<Dictionary<int, OcrPageText>> GetPagesAsync(string bookId, long fileSize, DateTime fileLastModified, int readVersion, int textVersion,
+        CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT p.page, p.version, p.lines FROM book_ocr_page p
+                JOIN book_ocr o ON o.book_id = p.book_id
+                WHERE p.book_id = $b AND o.file_size = $size AND o.file_last_modified = $mod
+                  AND ((p.lines IS NOT NULL AND p.version = $read) OR (p.lines IS NULL AND p.version = $text))
+                """);
+            command.P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified).P("$read", readVersion).P("$text", textVersion);
+            var pages = new Dictionary<int, OcrPageText>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var page = reader.GetInt32(0);
+                pages[page] = new OcrPageText(page, reader.GetInt32(1), reader.IsDBNull(2) ? null : OcrPageLines.Unpack(reader.GetFieldValue<byte[]>(2)));
+            }
+            return pages;
+        }, cancellationToken);
+    }
+
+    /// <summary>
     /// Stores the result of a search of the file state <paramref name="fileSize"/>/<paramref name="fileLastModified"/> (nothing is
     /// stored when the file changed meanwhile: the book is read again). With an ISBN the book's ISBN is set with the source
     /// <c>OCR</c>, but only while it has none and it is not locked (an ISBN from the file, a barcode or a user always wins). True
@@ -229,9 +256,28 @@ public sealed class OcrRepository(Database database) : IOcrRepository
             save.P("$v", readerVersion).P("$r", scan.Result).P("$isbn", scan.Isbn).P("$p", scan.Page).P("$line", scan.Line).P("$pages", scan.Pages)
                 .P("$seconds", Math.Round(scan.Seconds, 2)).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified)
                 .P("$code", scan.Code).P("$cp", scan.CodePage).P("$read", PageList(scan.ReadPages)).P("$failed", PageList(scan.FailedPages));
+            // the pages kept belong to one file state: those of another go
+            var sameFile = session.Command("SELECT COUNT(*) FROM book_ocr WHERE book_id = $b AND file_size = $size AND file_last_modified = $mod");
+            sameFile.P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
+            var keepPages = sameFile.ScalarLong() > 0;
             if (save.ExecuteNonQuery() == 0)
             {
                 return false;
+            }
+            if (!keepPages)
+            {
+                var drop = session.Command("DELETE FROM book_ocr_page WHERE book_id = $b");
+                drop.P("$b", bookId);
+                drop.ExecuteNonQuery();
+            }
+            foreach (var page in scan.PageTexts)
+            {
+                var keep = session.Command("""
+                    INSERT INTO book_ocr_page (book_id, page, version, lines) VALUES ($b, $p, $v, $lines)
+                    ON CONFLICT (book_id, page) DO UPDATE SET version = excluded.version, lines = excluded.lines
+                    """);
+                keep.P("$b", bookId).P("$p", page.Page).P("$v", page.Version).P("$lines", page.Lines is null ? null : OcrPageLines.Pack(page.Lines));
+                keep.ExecuteNonQuery();
             }
             // the barcode number read as text: duplicates and the UPC lookup see it like a scanned barcode's
             Writes.SetGtin(session, bookId, IsbnSources.Ocr, scan.Code);
@@ -255,6 +301,9 @@ public sealed class OcrRepository(Database database) : IOcrRepository
     {
         return database.WriteAsync(session =>
         {
+            var pages = session.Command("DELETE FROM book_ocr_page WHERE book_id = $b");
+            pages.P("$b", bookId);
+            pages.ExecuteNonQuery();
             var command = session.Command("DELETE FROM book_ocr WHERE book_id = $b");
             command.P("$b", bookId);
             return command.ExecuteNonQuery() > 0;

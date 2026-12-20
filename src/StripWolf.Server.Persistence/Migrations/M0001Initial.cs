@@ -1027,6 +1027,18 @@ internal static class M0001Initial
             read_pages TEXT NULL,
             failed_pages TEXT NULL
         ) WITHOUT ROWID;
+
+        -- what the OCR searches of a book learned per page, kept so a later search (a new search version) need not read the file
+        -- again (docs/ocr.md, "What is kept"); valid for the file state of the book's book_ocr row. lines: the lines read on the
+        -- page (UTF-8, one per line, zlib-compressed; version: the ImprintPages.ReadVersion it was read with), NULL for a page the
+        -- text page test turned down (version: its TextPage.Version)
+        CREATE TABLE IF NOT EXISTS book_ocr_page (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            page INTEGER NOT NULL,
+            version INTEGER NOT NULL,
+            lines BLOB NULL,
+            PRIMARY KEY (book_id, page)
+        );
         """;
 
     /// <summary>

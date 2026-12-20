@@ -28,8 +28,13 @@ namespace StripWolf.Server.Application.Ocr;
 /// </para>
 /// <para>
 /// Resumable: each searched book gets a row in <c>book_ocr</c> with the file state and the reader version, so an interrupted run
-/// continues with the books not done, and an unchanged book is never read twice (unless nothing was found and
+/// continues with the books not done, and an unchanged book is never searched twice (unless nothing was found and
 /// <see cref="ImprintPages.Version"/> grew).
+/// </para>
+/// <para>
+/// What a search read is kept per page (<c>book_ocr_page</c>: the lines of each page read, and the pages the text page test turned
+/// down), so the search by a new version takes them from there and opens the file only for pages no search looked at before: new
+/// rules for finding an ISBN in the lines cost a pass over the database, not over the library (docs/ocr.md, "What is kept").
 /// </para>
 /// </summary>
 public sealed class OcrService(
@@ -276,14 +281,36 @@ public sealed class OcrService(
         var codePages = BarcodePages.Candidates(pageList.Count);
         IssueCodeInText? code = null;
         int? codePage = null;
-        void TakeCode(List<TextLine> lines, int number)
+        void TakeCode(IReadOnlyList<string> lines, int number)
         {
-            if (code?.AddOn is null && codePages.Contains(number) && IssueCodeText.Find(lines.ConvertAll(line => line.Text), known is null ? null : known.Complete) is { } read
+            if (code?.AddOn is null && codePages.Contains(number) && IssueCodeText.Find(lines, known is null ? null : known.Complete) is { } read
                 && (code is null || read.AddOn is not null))
             {
                 code = read;
                 codePage = number;
             }
+        }
+        // what earlier searches of this file kept: a page read before gives its lines again, a page turned down is not tested again
+        // (docs/ocr.md, "What is kept"); so a search by a new version reads only what no search read before
+        var kept = await ocr.GetPagesAsync(bookId, info.FileSize, info.FileLastModified, ImprintPages.ReadVersion, TextPage.Version, cancellationToken);
+        List<OcrPageText> learned = [];
+        async Task<IReadOnlyList<string>?> LinesAsync(BookPageInfo page, bool textOnly)
+        {
+            if (kept.TryGetValue(page.Number, out var known))
+            {
+                if (known.Lines is not null)
+                {
+                    return known.Lines;
+                }
+                if (textOnly)
+                {
+                    return null;
+                }
+            }
+            var read = await ReadTextAsync(reader, book, page, buffer, cancellationToken, textOnly, zoom: codePages.Contains(page.Number));
+            var lines = read?.ConvertAll(line => line.Text);
+            learned.Add(new OcrPageText(page.Number, lines is null ? TextPage.Version : ImprintPages.ReadVersion, lines));
+            return lines;
         }
         var cached = archives.Contains(book.Path);
         try
@@ -300,8 +327,7 @@ public sealed class OcrService(
                 try
                 {
                     // the back cover: a picture, so read as a whole, and its numbers under the barcode (an ISBN-10 with hyphens counts)
-                    if (await ReadTextAsync(reader, book, page, buffer, cancellationToken, textOnly: !backCover,
-                            zoom: codePages.Contains(page.Number)) is not { } lines)
+                    if (await LinesAsync(page, textOnly: !backCover) is not { } lines)
                     {
                         continue;
                     }
@@ -310,7 +336,7 @@ public sealed class OcrService(
                     {
                         textPages++;
                     }
-                    if (IsbnText.Ranked(lines.Select(line => line.Text), backCover) is [var isbn, ..] ranked)
+                    if (IsbnText.Ranked(lines, backCover) is [var isbn, ..] ranked)
                     {
                         // the others too (a digital album prints its print edition's): the lookup tries each, the duplicates match them
                         result = new OcrScan(OcrResults.Found, isbn.Isbn, page.Number, isbn.Line, textPages, watch.Elapsed.TotalSeconds)
@@ -339,7 +365,7 @@ public sealed class OcrService(
             {
                 try
                 {
-                    if (await ReadTextAsync(reader, book, pageList[0], buffer, cancellationToken, textOnly: false, zoom: true) is { } lines)
+                    if (await LinesAsync(pageList[0], textOnly: false) is { } lines)
                     {
                         readPages.Add(1);
                         TakeCode(lines, 1);
@@ -354,16 +380,26 @@ public sealed class OcrService(
         }
         finally
         {
-            if (!cached)
+            if (!cached && (learned.Count > 0 || failedPages.Count > 0))
             {
                 // the archive cache is for readers: an archive opened only for this search is closed again right away, and the
-                // file leaves the operating system's cache
+                // file leaves the operating system's cache (a search that took every page from what was kept opened nothing)
                 archives.ReleaseAfterBackgroundWork(book.Path);
             }
         }
         result ??= new OcrScan(textPages > 0 ? OcrResults.None : failed ? OcrResults.Failed : OcrResults.NoTextPage, null, null, null, textPages,
             watch.Elapsed.TotalSeconds);
-        result = result with { Code = code?.Stored, CodePage = code is null ? null : codePage, ReadPages = readPages, FailedPages = failedPages };
+        // a search that builds on what earlier ones kept adds its time to theirs: "What the OCR costs" stays what the book cost in all
+        var before = kept.Count > 0 ? (await ocr.GetAsync(bookId, cancellationToken, info.FileSize, info.FileLastModified))?.Seconds ?? 0 : 0;
+        result = result with
+        {
+            Seconds = result.Seconds + before,
+            Code = code?.Stored,
+            CodePage = code is null ? null : codePage,
+            ReadPages = readPages,
+            FailedPages = failedPages,
+            PageTexts = learned,
+        };
         if (code?.AddOn is not null)
         {
             // the next issues of the series can be completed from it

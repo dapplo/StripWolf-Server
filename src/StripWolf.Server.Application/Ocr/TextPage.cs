@@ -21,6 +21,12 @@ public readonly record struct TextPageMeasure(double Paper, double Ink, double B
 /// </summary>
 public static class TextPage
 {
+    /// <summary>
+    /// The version of this test. Stored with every page it turned down (<c>book_ocr_page</c>), so a later search of the book tests
+    /// again only the pages an older test turned down; raise it when the test lets other pages pass.
+    /// </summary>
+    public const int Version = 1;
+
     /// <summary>The page is reduced by halves only while its longest edge stays at least this long</summary>
     public const int MinLongEdge = 400;
 

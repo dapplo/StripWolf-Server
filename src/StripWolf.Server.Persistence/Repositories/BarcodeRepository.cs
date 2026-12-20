@@ -1,3 +1,4 @@
+using StripWolf.Formats.Identifiers;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
@@ -18,8 +19,26 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
         {InCatalogue}
         AND (bm.isbn = '' OR bm.isbn_source = '{IsbnSources.Matched}') AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
         AND (bc.book_id IS NULL OR bc.file_size <> b.file_size OR bc.file_last_modified <> b.file_last_modified
-             OR (bc.result <> '{BarcodeResults.Found}' AND bc.reader_version < {version}))
+             OR (bc.result <> '{BarcodeResults.Found}' AND NOT {Current(version)}))
         """;
+
+    /// <summary>
+    /// The stored search (alias bc, of the book b with its media md) is as good as one by reader <paramref name="version"/>: made by
+    /// it, or by the reader before <see cref="BarcodePages.LargePagesVersion"/> when that version is the current one and none of the
+    /// book's barcode pages (<see cref="BarcodePages"/>: the covers and pages 2 and 3) is one it reads differently
+    /// (<see cref="BarcodePages.IsReadLarger"/>). So the larger <see cref="BarcodePages.MinLongEdge"/> reads again only the books it
+    /// can change, not the whole library. Shared with <see cref="OcrRepository"/> (the OCR waits for the current barcode search).
+    /// </summary>
+    internal static string Current(string version) => $"""
+        (bc.reader_version >= {version}
+         OR (bc.reader_version = {BarcodePages.LargePagesVersion - 1} AND {version} = {BarcodePages.LargePagesVersion} AND NOT EXISTS (
+             SELECT 1 FROM media_page lp
+             WHERE lp.book_id = b.id AND lp.number IN (1, 2, 3, md.page_count) AND ({ReadLarger("MAX(COALESCE(lp.width, 0), COALESCE(lp.height, 0))")}))))
+        """;
+
+    /// <summary><see cref="BarcodePages.IsReadLarger"/> for a long edge in SQL</summary>
+    internal static string ReadLarger(string longEdge) =>
+        string.Join(" OR ", BarcodePages.LargerRanges.Select(range => $"{longEdge} BETWEEN {range.From} AND {range.To}"));
 
     /// <summary>
     /// A book a search may count (aliases b, md): READY with pages and part of the catalogue (not ignored, not hidden by a
@@ -39,7 +58,7 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
         {InCatalogue}
         AND bm.isbn_source <> '{IsbnSources.ComicInfo}' AND COALESCE(ci.gtin, '') = ''
         AND bc.book_id IS NOT NULL AND bc.file_size = b.file_size AND bc.file_last_modified = b.file_last_modified
-        AND (bc.result = '{BarcodeResults.Found}' OR bc.reader_version >= {version})
+        AND (bc.result = '{BarcodeResults.Found}' OR {Current(version)})
         """;
 
     private const string PendingFrom = """

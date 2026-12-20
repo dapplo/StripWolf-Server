@@ -27,13 +27,13 @@ public static class ComicBarcodes
     /// The version of this reader. Stored with every result, so a book scanned without success by an older version is scanned once more
     /// by a better one; raise it when detection improves.
     /// </summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     /// <summary>
     /// The page is reduced by halves only while its longest edge stays at least this long (StripWolf Server: <c>ImageService.ReadLuminanceAsync</c>;
-    /// measured in docs/benchmarks.md, "Barcodes")
+    /// measured in docs/benchmarks.md, "Barcodes"): <see cref="BarcodePages.MinLongEdge"/>, raised by reader version 4
     /// </summary>
-    public const int MinLongEdge = 1800;
+    public const int MinLongEdge = BarcodePages.MinLongEdge;
 
     private static readonly Dictionary<DecodeHintType, object> Hints = new()
     {
