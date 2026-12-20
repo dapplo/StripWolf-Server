@@ -1,7 +1,5 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Server.Application.Imaging;
-using StripWolf.Server.Application.Ocr;
 using StripWolf.Server.Ocr;
 
 namespace StripWolf.Server.Tests.Core;

@@ -1,5 +1,3 @@
-using StripWolf.Formats.Sorting;
-
 namespace StripWolf.Server.Tests.Core;
 
 public class NaturalSortTests

@@ -1,6 +1,5 @@
 using StripWolf.Server.Application.Covers;
 using StripWolf.Server.Contracts.StripWolf;
-using StripWolf.Formats.Images;
 
 namespace StripWolf.Server.StripWolfApi;
 

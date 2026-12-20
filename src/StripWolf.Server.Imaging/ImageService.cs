@@ -1,4 +1,3 @@
-using StripWolf.Formats.Images;
 using System.Runtime.InteropServices;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
@@ -7,10 +6,6 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
-using StripWolf.Server.Imaging;
-using StripWolf.Server.Application.IO;
-using StripWolf.Server.Application.Pdf;
-using StripWolf.Server.Application.Threading;
 
 namespace StripWolf.Server.Imaging;
 

@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Application.Panels;
-using StripWolf.Server.Application.Scanning;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Tests.Core;
 

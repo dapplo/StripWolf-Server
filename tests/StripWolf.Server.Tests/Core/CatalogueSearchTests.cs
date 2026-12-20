@@ -1,4 +1,3 @@
-using StripWolf.Server.Application.IsbnLookup;
 using StripWolf.Server.Catalogues;
 using StripWolf.Server.Domain.Lookup;
 using Book = StripWolf.Server.Domain.Book;

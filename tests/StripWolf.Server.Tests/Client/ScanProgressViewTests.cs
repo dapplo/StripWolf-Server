@@ -1,7 +1,6 @@
 using StripWolf.Server.Contracts.Admin;
 using StripWolf.Server.Client.Logic;
 using StripWolf.Server.Client.Services;
-using StripWolf.Server.Contracts.StripWolf;
 
 namespace StripWolf.Server.Tests.Client;
 

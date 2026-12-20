@@ -1,6 +1,3 @@
-using StripWolf.Server.Domain.Search;
-
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>

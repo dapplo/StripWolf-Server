@@ -1,7 +1,6 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
-using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Persistence.Sql;
 using StripWolf.Server.Tests.Shared;

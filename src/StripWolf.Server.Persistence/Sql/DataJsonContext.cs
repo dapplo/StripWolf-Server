@@ -1,4 +1,3 @@
-using StripWolf.Server.Application.Persistence;
 using System.Text.Json.Serialization;
 
 namespace StripWolf.Server.Persistence.Sql;

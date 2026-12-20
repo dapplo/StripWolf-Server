@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using StripWolf.Server.Application.Persistence;
 
 namespace StripWolf.Server.Application.Security;
 

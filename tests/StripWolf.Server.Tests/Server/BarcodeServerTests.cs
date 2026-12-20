@@ -1,14 +1,9 @@
 using StripWolf.Server.Persistence.Sql;
-using StripWolf.Server.Application.Barcodes;
-using StripWolf.Server.Application.Persistence;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using StripWolf.Server.Contracts.StripWolf;
-using StripWolf.Server.Application.Imaging;
-using StripWolf.Server.Imaging;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Tests.Shared;

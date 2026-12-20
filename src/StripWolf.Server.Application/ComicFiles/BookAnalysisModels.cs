@@ -1,7 +1,3 @@
-using StripWolf.Server.Domain.Formats;
-using StripWolf.Formats.Identifiers;
-using StripWolf.Server.Application.Pdf;
-
 namespace StripWolf.Server.Application.ComicFiles;
 
 /// <summary>The analysis state of a book, named like Komga's <c>Media.Status</c>.</summary>

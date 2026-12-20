@@ -1,5 +1,4 @@
 using StripWolf.Formats.Panels;
-using StripWolf.Formats.Identifiers;
 
 namespace StripWolf.Server.Application.ComicFiles;
 

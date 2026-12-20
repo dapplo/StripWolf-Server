@@ -3,7 +3,6 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.JSInterop;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
 
 namespace StripWolf.Server.Client.Services;
 

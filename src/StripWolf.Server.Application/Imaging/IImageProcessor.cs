@@ -1,5 +1,3 @@
-using StripWolf.Server.Application.Threading;
-
 namespace StripWolf.Server.Application.Imaging;
 
 /// <summary>Port: see the adapter <c>ImageService</c></summary>

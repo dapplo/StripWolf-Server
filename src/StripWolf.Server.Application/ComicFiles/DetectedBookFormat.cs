@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-
 namespace StripWolf.Server.Application.ComicFiles;
 
 /// <summary>A detected book format with its Komga media type.</summary>

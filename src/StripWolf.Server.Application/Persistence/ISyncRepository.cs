@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>Port: see the adapter <c>SyncRepository</c></summary>

@@ -1,6 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using StripWolf.Server.Contracts.StripWolf;
-using StripWolf.Server.Contracts.Komga;
 using StripWolf.Formats.Naming;
 
 namespace StripWolf.Server.StripWolfApi;

@@ -1,7 +1,5 @@
-using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
 using System.Globalization;
-using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Domain.Formats;
 
 namespace StripWolf.Server.StripWolfApi;

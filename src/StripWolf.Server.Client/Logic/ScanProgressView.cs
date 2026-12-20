@@ -1,5 +1,4 @@
 using StripWolf.Server.Client.Services;
-using StripWolf.Server.Contracts.StripWolf;
 
 namespace StripWolf.Server.Client.Logic;
 

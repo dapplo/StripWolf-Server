@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Formats.Metadata;
 using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Tests.Shared;
 

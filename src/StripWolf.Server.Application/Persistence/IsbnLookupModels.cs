@@ -1,6 +1,3 @@
-using StripWolf.Server.Domain;
-
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>Results of a catalogue (<c>isbn_lookup.result</c>) and of a book's lookup (<c>book_isbn_lookup.result</c>)</summary>

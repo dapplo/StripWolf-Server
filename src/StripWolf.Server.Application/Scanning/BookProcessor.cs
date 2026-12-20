@@ -1,4 +1,3 @@
-using StripWolf.Formats.Images;
 using StripWolf.Formats.Panels;
 using System.Diagnostics;
 

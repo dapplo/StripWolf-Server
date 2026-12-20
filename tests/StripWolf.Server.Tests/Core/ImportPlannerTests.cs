@@ -1,4 +1,3 @@
-using StripWolf.Formats.Naming;
 using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Tests.Core;

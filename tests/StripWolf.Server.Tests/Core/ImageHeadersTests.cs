@@ -6,7 +6,6 @@ using SixLabors.ImageSharp.Formats.Gif;
 using SixLabors.ImageSharp.Formats.Bmp;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Files.Analysis;
-using StripWolf.Server.Files.Images;
 using StripWolf.Server.Imaging;
 
 namespace StripWolf.Server.Tests.Core;

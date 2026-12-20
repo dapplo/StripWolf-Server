@@ -1,7 +1,3 @@
-using System.Text.Json.Serialization.Metadata;
-using Microsoft.AspNetCore.Http.Json;
-using Microsoft.Extensions.Options;
-
 namespace StripWolf.Server.KomgaApi.Endpoints;
 
 /// <summary>Request helpers shared by the endpoint groups (query parsing with Spring's semantics, bodies, Komga's URL hiding)</summary>

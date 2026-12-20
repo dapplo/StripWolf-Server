@@ -1,9 +1,7 @@
 using System.IO.Compression;
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using StripWolf.Server.Application.Scanning;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;

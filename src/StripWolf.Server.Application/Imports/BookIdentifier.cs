@@ -1,6 +1,3 @@
-using StripWolf.Server.Application.Barcodes;
-using StripWolf.Server.Application.Ocr;
-
 namespace StripWolf.Server.Application.Imports;
 
 /// <summary>The file the ISBN is searched in (barcode, OCR): the CBZ a file was converted to before it is placed, or the file itself</summary>

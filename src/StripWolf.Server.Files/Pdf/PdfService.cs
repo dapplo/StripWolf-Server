@@ -2,8 +2,6 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using StripWolf.Server.Files.Images;
-using StripWolf.Server.Application.IO;
 using StripWolf.Server.Domain;
 using Native = StripWolf.Server.Files.Pdf.PdfiumNative;
 

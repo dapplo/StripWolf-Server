@@ -5,9 +5,6 @@ using System.Xml;
 using Microsoft.Extensions.Logging;
 using StripWolf.Server.Application;
 using StripWolf.Server.Application.Configuration;
-using StripWolf.Server.Domain.Lookup;
-using StripWolf.Server.Application.IsbnLookup;
-using StripWolf.Formats.Identifiers;
 
 namespace StripWolf.Server.Catalogues;
 

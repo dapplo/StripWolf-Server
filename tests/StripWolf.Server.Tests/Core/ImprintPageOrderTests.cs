@@ -1,5 +1,3 @@
-using StripWolf.Server.Application.Ocr;
-
 namespace StripWolf.Server.Tests.Core;
 
 /// <summary>The OCR tries a library's pages where its ISBNs were found most often, once it has enough finds</summary>

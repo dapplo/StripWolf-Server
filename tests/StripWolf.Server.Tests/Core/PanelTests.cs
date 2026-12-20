@@ -1,5 +1,4 @@
 using StripWolf.Formats.Panels;
-using StripWolf.Formats.Metadata;
 using StripWolf.Server.Domain.Panels;
 
 namespace StripWolf.Server.Tests.Core;

@@ -1,6 +1,3 @@
-using StripWolf.Formats.Metadata;
-using StripWolf.Formats.Images;
-
 namespace StripWolf.Server.Application.Covers;
 
 /// <summary>The cover of a book as the "Change cover" dialog shows it</summary>

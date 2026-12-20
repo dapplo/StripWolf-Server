@@ -2,7 +2,6 @@ using System.IO.Compression;
 using System.Text;
 using StripWolf.Server.Files.Analysis;
 using StripWolf.Formats.Epub;
-using StripWolf.Formats.Metadata;
 using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Tests.Shared;
 

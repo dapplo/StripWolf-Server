@@ -1,5 +1,4 @@
 using System.Text;
-using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Analysis;
 using StripWolf.Server.Domain.Formats;
 

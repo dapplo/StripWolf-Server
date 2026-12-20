@@ -1,5 +1,3 @@
-using StripWolf.Server.Domain.Search;
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>Port: see the adapter <c>BookRepository</c></summary>

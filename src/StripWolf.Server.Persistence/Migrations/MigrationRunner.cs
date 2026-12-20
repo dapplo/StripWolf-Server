@@ -1,5 +1,3 @@
-using StripWolf.Server.Application.Persistence;
-using Microsoft.Data.Sqlite;
 using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Persistence.Migrations;

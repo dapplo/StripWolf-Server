@@ -1,11 +1,8 @@
 using System.IO.Hashing;
 using System.Net;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using StripWolf.Server.Application.Scanning;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Tests.Core;
-using StripWolf.Server.Tests.Shared;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace StripWolf.Server.Tests.Server;

@@ -1,5 +1,4 @@
 using StripWolf.Server.Domain;
-using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Tests.Data;

@@ -1,4 +1,3 @@
-using StripWolf.Server.Application.Persistence;
 namespace StripWolf.Server.Persistence.Sql;
 
 /// <summary>SQL for choosing the thumbnail a series shows</summary>

@@ -1,10 +1,3 @@
-using System.IO.Compression;
-using StripWolf.Server.Application.ComicFiles;
-using StripWolf.Server.Domain.Naming;
-using StripWolf.Server.Domain.Artwork;
-using StripWolf.Server.Application.IO;
-using StripWolf.Formats.Identifiers;
-
 namespace StripWolf.Server.Application.ComicFiles;
 
 /// <summary>A page to copy into the CBZ: the source entry (by name, as the analysis stored it) and its name in the CBZ.</summary>

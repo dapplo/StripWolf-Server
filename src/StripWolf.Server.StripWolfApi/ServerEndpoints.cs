@@ -1,5 +1,4 @@
 using StripWolf.Server.Application.Updates;
-using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.StripWolfApi;
 

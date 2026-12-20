@@ -1,4 +1,3 @@
-using StripWolf.Formats.Metadata;
 namespace StripWolf.Server.Domain;
 
 /// <summary>Library scan interval (Komga's <c>ScanIntervalDto</c>)</summary>
