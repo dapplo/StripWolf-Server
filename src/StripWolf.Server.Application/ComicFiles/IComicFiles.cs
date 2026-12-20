@@ -56,6 +56,13 @@ public interface IComicFiles
     bool ForgetCachedFile(string path);
 
     /// <summary>
+    /// Asks the operating system to read a whole file into its cache now, without waiting for it (Linux; elsewhere nothing
+    /// happens): the next book of a barcode or OCR search, so its pages come from memory when the search gets to it instead of
+    /// one disk seek each (<c>StripWolf:IdentificationReadAhead</c>). False when nothing was done.
+    /// </summary>
+    bool ReadAheadFile(string path);
+
+    /// <summary>
     /// <see cref="ForgetCachedFile"/> for every file in a folder and its subfolders (links are not followed); returns how many files
     /// were dropped. For the server's own data (thumbnails, caches) when it is idle.
     /// </summary>

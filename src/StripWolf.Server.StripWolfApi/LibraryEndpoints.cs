@@ -231,12 +231,42 @@ public static class LibraryEndpoints
             return tests.Cancel(id) ? Results.NoContent() : Results.NotFound();
         });
 
+        // the barcode and OCR test (docs/scan-speed.md): which identification speed, and read-ahead or not
+        admin.MapGet("/{id}/identification-test", async Task<Results<Ok<IdentificationTestDto>, NoContent>> (string id, HttpContext context, ILibraryRepository libraries,
+            IdentificationTestService tests) =>
+        {
+            _ = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            return tests.Get(id) is { } test ? TypedResults.Ok(test.ToDto()) : TypedResults.NoContent();
+        });
+
+        admin.MapPost("/{id}/identification-test", async (string id, HttpContext context, ILibraryRepository libraries, IdentificationTestService tests) =>
+        {
+            var library = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var request = context.Request.ContentLength is > 0 ? await Http.ReadJsonAsync<IdentificationTestRequestDto>(context) : new IdentificationTestRequestDto();
+            var size = request.SampleSize ?? IdentificationTestService.DefaultSampleSize;
+            if (size is < IdentificationTestService.MinSampleSize or > IdentificationTestService.MaxSampleSize)
+            {
+                throw ServiceException.BadRequest($"sampleSize must be {IdentificationTestService.MinSampleSize} to {IdentificationTestService.MaxSampleSize}");
+            }
+            var test = tests.Start(library, size) ?? throw new ServiceException(ServiceError.Conflict, "An identification test is queued or running already");
+            return TypedResults.Accepted($"/api/stripwolf/v1/admin/libraries/{id}/identification-test", test.ToDto());
+        });
+
+        admin.MapDelete("/{id}/identification-test", async (string id, HttpContext context, ILibraryRepository libraries, IdentificationTestService tests) =>
+        {
+            _ = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            return tests.Cancel(id) ? Results.NoContent() : Results.NotFound();
+        });
+
         admin.MapDelete("/{id}", async (string id, HttpContext context, ILibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress,
-            LibraryWatcher watcher, TaskQueue queue, ScanTestService tests, StripWolf.Server.Application.Backups.BackupService backups) =>
+            LibraryWatcher watcher, TaskQueue queue, ScanTestService tests, IdentificationTestService identificationTests,
+            StripWolf.Server.Application.Backups.BackupService backups) =>
         {
             // a backup first (unless a fresh one is there): the library's read progress, edits and lists go with it (docs/backup.md)
             await backups.BeforeDeletionAsync(context.RequestAborted);
             tests.Remove(id);
+            identificationTests.Remove(id);
             var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
             watcher.Refresh();
             files.Delete(removed);

@@ -22,8 +22,12 @@ public sealed class BookSearchRunner(ConversionService conversions, TaskQueue qu
     /// (the other workers finish their book) and is thrown again.
     /// </summary>
     /// <param name="self">The search as a task, for <see cref="TaskQueue.HasWaitingAhead"/></param>
+    /// <param name="ahead">
+    /// Called with the book a worker will most likely search next when it starts on one (the book as many places further as there are
+    /// workers), for reading it ahead (<see cref="BookReadAhead"/>); it must return at once
+    /// </param>
     public async Task<bool> RunAsync(ServerTask self, IReadOnlyList<string> books, int workers, Func<int> workersNow,
-        Func<int, string, CancellationToken, Task> search, CancellationToken cancellationToken)
+        Func<int, string, CancellationToken, Task> search, CancellationToken cancellationToken, Action<string>? ahead = null)
     {
         // no more workers than books (the number asked for is what a changed setting is compared with)
         var count = Math.Clamp(workers, 1, Math.Max(1, books.Count));
@@ -31,6 +35,21 @@ public sealed class BookSearchRunner(ConversionService conversions, TaskQueue qu
         var stopped = 0;
         // while someone reads: one book at a time, the others wait their turn here
         using var readerTurn = new SemaphoreSlim(1, 1);
+
+        // the next book of the list, null when all are taken
+        string? Take()
+        {
+            var index = Interlocked.Increment(ref next);
+            if (index >= books.Count)
+            {
+                return null;
+            }
+            if (ahead is not null && index + count < books.Count)
+            {
+                ahead(books[index + count]);
+            }
+            return books[index];
+        }
 
         async Task WorkAsync(int worker)
         {
@@ -47,9 +66,9 @@ public sealed class BookSearchRunner(ConversionService conversions, TaskQueue qu
                     }
                     if (!activity.IsInteractive)
                     {
-                        if (Interlocked.Increment(ref next) is var index && index < books.Count)
+                        if (Take() is { } book)
                         {
-                            await search(worker, books[index], cancellationToken);
+                            await search(worker, book, cancellationToken);
                             continue;
                         }
                         return;
@@ -66,9 +85,9 @@ public sealed class BookSearchRunner(ConversionService conversions, TaskQueue qu
                             Volatile.Write(ref stopped, 1);
                             return;
                         }
-                        if (Interlocked.Increment(ref next) is var index && index < books.Count)
+                        if (Take() is { } book)
                         {
-                            await search(worker, books[index], cancellationToken);
+                            await search(worker, book, cancellationToken);
                             continue;
                         }
                         return;

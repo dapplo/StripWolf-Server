@@ -34,6 +34,7 @@ public sealed class BarcodeService(
     ScanProgressTracker progressTracker,
     BookSearchRunner runner,
     IdentificationWorkers workers,
+    BookReadAhead readAhead,
     BackgroundThreads background,
     TimeProvider clock,
     ILogger<BarcodeService> logger)
@@ -103,7 +104,7 @@ public sealed class BarcodeService(
                     }
                 }
                 progress.BarcodeDone(isbn, upc);
-            }, cancellationToken);
+            }, cancellationToken, readAhead.WhenOn(library));
             if (!finished)
             {
                 logger.LogInformation("Reading barcodes of library {Library} paused after {Done} books: other work is queued", library.Name, done);
@@ -139,7 +140,9 @@ public sealed class BarcodeService(
     /// and stores the result: whether the book got an ISBN, and whether, without one, the barcode is an issue UPC (with its 5-digit
     /// add-on: <see cref="IssueCodes"/>) that the lookup can ask Metron about
     /// </summary>
-    internal async Task<(bool Isbn, bool Upc)> ScanAsync(Library library, string bookId, CancellationToken cancellationToken)
+    /// <remarks><paramref name="store"/> false (an identification test): every page is searched as for a book never searched before
+    /// and nothing is stored; the result says what would have been found</remarks>
+    internal async Task<(bool Isbn, bool Upc)> ScanAsync(Library library, string bookId, CancellationToken cancellationToken, bool store = true)
     {
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
             || LibraryRoots.ResolveBookPath(info.Url, library) is not { } path || !File.Exists(path)
@@ -149,7 +152,7 @@ public sealed class BarcodeService(
             return (false, false);
         }
         var candidates = BarcodePages.Candidates(pageList.Count);
-        if (BarcodePages.BackCoverDone(await barcodes.NoneByVersionAsync(bookId, info.FileSize, info.FileLastModified, cancellationToken), barcodeReader.Version,
+        if (store && BarcodePages.BackCoverDone(await barcodes.NoneByVersionAsync(bookId, info.FileSize, info.FileLastModified, cancellationToken), barcodeReader.Version,
                 Math.Max(pageList[^1].Width ?? 0, pageList[^1].Height ?? 0)))
         {
             candidates = candidates.Skip(1).ToList();
@@ -196,6 +199,10 @@ public sealed class BarcodeService(
         var result = barcode is not null ? BarcodeResults.Found
             : failed > 0 && failed == candidates.Count ? BarcodeResults.Failed
             : BarcodeResults.None;
+        if (!store)
+        {
+            return (barcode?.Isbn is not null, barcode is { Isbn: null } && IssueCodes.IsUpc(Gtin.DuplicateKey(barcode.Stored)));
+        }
         var isbn = await barcodes.SaveAsync(bookId, info.FileSize, info.FileLastModified, barcodeReader.Version, result, barcode?.Stored, page.Number, barcode?.Isbn,
             cancellationToken);
         return (isbn, !isbn && barcode is not null && IssueCodes.IsUpc(Gtin.DuplicateKey(barcode.Stored)));

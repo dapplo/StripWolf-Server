@@ -64,6 +64,14 @@ public sealed class StripWolfOptions
     public string IdentificationSpeed { get; set; } = Identification.IdentificationSpeeds.Balanced;
 
     /// <summary>
+    /// While the barcode search or the OCR searches a book, the operating system already reads the next one into its file cache
+    /// (<see cref="Identification.BookReadAhead"/>; Linux only). Off by default: it reads whole files where the search needs a few
+    /// pages, which helps on hard disks that seek for every page and costs time on disks that do not. The identification test
+    /// measures it on the library's disks.
+    /// </summary>
+    public bool IdentificationReadAhead { get; set; }
+
+    /// <summary>
     /// Books a scan reads from disk at the same time (the one sequential read per book that hashes it or reads it through), out of
     /// its <see cref="ScanWorkers"/>; the analysis and the covers still run <see cref="ScanWorkers"/> at a time. Spinning disks
     /// may stream one file each best (a two-disk mirror serves two reads at once, one per disk, and more make the disks seek between

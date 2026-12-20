@@ -112,6 +112,7 @@ public static class Composition
         // how many books the barcode search and the OCR search at the same time (StripWolf:IdentificationSpeed, read live)
         services.AddSingleton<IdentificationWorkers>();
         services.AddSingleton<BookSearchRunner>();
+        services.AddSingleton<BookReadAhead>();
         services.AddSingleton<IImageProcessor>(provider => new ImageService(new ImageServiceOptions
         {
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
@@ -199,6 +200,7 @@ public static class Composition
         services.AddSingleton<StripWolf.Server.Application.FileDetails.FileDetailsService>();
         services.AddSingleton<BarcodeService>();
         services.AddSingleton<ScanTestService>();
+        services.AddSingleton<IdentificationTestService>();
         services.AddSingleton<PageHashService>();
         services.AddSingleton<StripWolf.Server.Application.Panels.PanelService>();
         services.AddSingleton<StripWolf.Server.Application.Covers.CoverService>();

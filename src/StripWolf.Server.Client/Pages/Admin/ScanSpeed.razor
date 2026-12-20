@@ -34,6 +34,12 @@
                            ApplyLabel="@Text.ScanTestApply(_library.Name)" Applied="_applied" AppliedText="@Text.ScanTestApplied" OnApply="ApplyAsync" />
         </section>
 
+        <section class="panel" data-testid="identification-test">
+            <h2>@Text.IdentificationTest</h2>
+            <p class="muted small">@Text.IdentificationTestIntro</p>
+            <IdentificationTestPanel LibraryId="@LibraryId" />
+        </section>
+
         <section class="panel" data-testid="scan-history">
             <h2>@Text.ScanHistory</h2>
             @if (_history.Count == 0)

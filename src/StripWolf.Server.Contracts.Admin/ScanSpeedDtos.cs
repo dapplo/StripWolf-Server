@@ -94,6 +94,9 @@ public static class ScanTestProblems
     /// <summary>The library was deleted</summary>
     public const string LibraryGone = "LIBRARY_GONE";
 
+    /// <summary>Other background work came first or an admin paused it while the test ran (an identification test stops then)</summary>
+    public const string Interrupted = "INTERRUPTED";
+
     /// <summary>Something unexpected went wrong (the server's log says what)</summary>
     public const string Error = "ERROR";
 }

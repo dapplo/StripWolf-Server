@@ -107,6 +107,8 @@ public static partial class ContractMapper
     public static partial ScanSettingValuesDto ToDto(this ScanSettingValues source);
     public static partial ScanTestRunDto ToDto(this ScanTestRun source);
     public static partial ScanTestDto ToDto(this ScanTest source);
+    public static partial IdentificationTestRunDto ToDto(this IdentificationTestRun source);
+    public static partial IdentificationTestDto ToDto(this IdentificationTest source);
     public static partial SeriesDto ToDto(this Series source);
     public static partial SeriesBookListDto ToDto(this SeriesBookList source);
     public static partial SeriesBookRowDto ToDto(this SeriesBookRow source);

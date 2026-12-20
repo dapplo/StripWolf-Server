@@ -254,6 +254,7 @@ public static class ServerSettingDefinitions
         {
             Choices = IdentificationSpeeds.All,
         },
+        Flag("IdentificationReadAhead", Scanning, o => o.IdentificationReadAhead, (o, v) => o.IdentificationReadAhead = v),
         Integer("ImageWorkers", Scanning, ServerSettingApply.Restart, 1, 16, o => o.ImageWorkers, (o, v) => o.ImageWorkers = v),
         Integer("AnalysisTimeoutMinutes", Scanning, ServerSettingApply.Live, 0, 24 * 60, o => o.AnalysisTimeoutMinutes, (o, v) => o.AnalysisTimeoutMinutes = v),
         Integer("InteractiveQuietMilliseconds", Scanning, ServerSettingApply.Live, 0, 60_000, o => o.InteractiveQuietMilliseconds, (o, v) => o.InteractiveQuietMilliseconds = v),

@@ -184,6 +184,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case LookupIsbnTask lookup:
                 await services.GetRequiredService<IsbnLookup.IsbnLookupService>().RunAsync(lookup.LibraryId, cancellationToken);
                 break;
+            case Identification.IdentificationTestTask identificationTest:
+                await services.GetRequiredService<Identification.IdentificationTestService>().RunAsync(identificationTest.LibraryId, cancellationToken);
+                break;
             case ScanTestTask test:
                 await services.GetRequiredService<ScanTestService>().RunAsync(test.LibraryId, cancellationToken);
                 break;

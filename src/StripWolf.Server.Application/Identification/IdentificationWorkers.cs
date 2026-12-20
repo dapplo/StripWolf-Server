@@ -35,8 +35,26 @@ public sealed class IdentificationWorkers(StripWolfOptions options)
 
     private const long MemoryForTheRest = 1024L * 1024 * 1024;
 
+    private int _measured;
+
     /// <summary>Books the barcode search reads at the same time</summary>
-    public int Books => For(options.IdentificationSpeed, Environment.ProcessorCount);
+    public int Books => Volatile.Read(ref _measured) is > 0 and var measured ? measured : For(options.IdentificationSpeed, Environment.ProcessorCount);
+
+    /// <summary>
+    /// An identification test measures <paramref name="books"/> at the same time: until the result is disposed that is the number,
+    /// whatever the setting, so the image slots and the OCR's page turns follow it (the test runs as a background task, so no
+    /// search of a library runs beside it)
+    /// </summary>
+    public IDisposable Measure(int books)
+    {
+        Volatile.Write(ref _measured, Math.Clamp(books, 1, Max));
+        return new Measurement(this);
+    }
+
+    private sealed class Measurement(IdentificationWorkers workers) : IDisposable
+    {
+        public void Dispose() => Volatile.Write(ref workers._measured, 0);
+    }
 
     /// <summary>Books the OCR reads at the same time: <see cref="Books"/>, less on a machine with little memory</summary>
     public int OcrBooks => Math.Min(Books, ByMemory(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes));

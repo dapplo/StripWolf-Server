@@ -412,6 +412,95 @@ public class BarcodeServerTests
         }
     }
 
+    /// <summary>Waits for the library's identification test to end and returns it</summary>
+    internal static async Task<JsonNode> IdentificationTestAsync(HttpClient admin, string libraryId)
+    {
+        for (var i = 0; i < 600; i++)
+        {
+            var test = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/identification-test", Ct));
+            if (test["state"]!.GetValue<string>() is not ("QUEUED" or "RUNNING"))
+            {
+                return test;
+            }
+            await Task.Delay(100, Ct);
+        }
+        throw new TimeoutException("The identification test did not end");
+    }
+
+    [Fact]
+    public async Task An_identification_test_measures_every_speed_and_stores_nothing()
+    {
+        using var server = new TestServer();
+        for (var i = 1; i <= 7; i++)
+        {
+            // every second book has a barcode on its back cover
+            WriteComic(Path.Combine(server.LibraryPath, "Run", $"Run {i}.cbz"), BackCover(i % 2 == 0 ? TestBarcodes.WithCheckDigit($"97812345000{i}") : null, seed: i), color: i * 10);
+        }
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var libraryId = await LibraryAsync(admin, "Run", server.LibraryPath, barcodes: false);
+        await DocumentTests.SettleAsync(server);
+        var url = $"/api/stripwolf/v1/admin/libraries/{libraryId}/identification-test";
+
+        // none yet; admins only; the sample size has limits
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.GetAsync(url, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/stripwolf/v1/admin/libraries/nothing/identification-test", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.DeleteAsync(url, Ct)).StatusCode);
+        using (var anonymous = server.Anonymous())
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync(url, null, Ct)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(url, new { sampleSize = 4 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(url, new { sampleSize = 501 }, Ct)).StatusCode);
+
+        using var started = await admin.PostAsJsonAsync(url, new { sampleSize = 6 }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
+        Assert.Equal(("BALANCED", false), ((await TestServer.JsonAsync(started))["currentSpeed"]!.GetValue<string>(), (await TestServer.JsonAsync(await admin.GetAsync(url, Ct)))["currentReadAhead"]!.GetValue<bool>()));
+        var test = await IdentificationTestAsync(admin, libraryId);
+        Assert.Equal(("DONE", 6, 6, false, OperatingSystem.IsLinux()), (test["state"]!.GetValue<string>(), test["sampleSize"]!.GetValue<int>(),
+            test["sampleBooks"]!.GetValue<int>(), test["ocr"]!.GetValue<bool>(), test["readAheadSupported"]!.GetValue<bool>()));
+
+        // one run per speed that differs on this machine, slowest first, and one with read-ahead where it can be measured
+        var levels = StripWolf.Server.Application.Identification.IdentificationTestPlan.Levels(Environment.ProcessorCount);
+        var runs = test["runs"]!.AsArray();
+        Assert.Equal(levels.Count + (OperatingSystem.IsLinux() ? 1 : 0), runs.Count);
+        for (var i = 0; i < levels.Count; i++)
+        {
+            Assert.Equal((levels[i].Speed, levels[i].Workers, 0, false, 6), (runs[i]!["speed"]!.GetValue<string>(), runs[i]!["workers"]!.GetValue<int>(),
+                runs[i]!["ocrWorkers"]!.GetValue<int>(), runs[i]!["readAhead"]!.GetValue<bool>(), runs[i]!["books"]!.GetValue<int>()));
+        }
+        foreach (var run in runs)
+        {
+            // the sample is every n-th of the 7 books by path, so 3 of its 6 have a barcode: found in every run alike
+            Assert.Equal(3, run!["found"]!.GetValue<int>());
+            Assert.True(run["barcodeSeconds"]!.GetValue<double>() > 0);
+            Assert.True(run["booksPerMinute"]!.GetValue<double>() > 0);
+            Assert.True(run["peakMemoryBytes"]!.GetValue<long>() > 0);
+            Assert.Equal(0, run["ocrSeconds"]!.GetValue<double>());
+        }
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.True(runs[^1]!["readAhead"]!.GetValue<bool>());
+        }
+        Assert.Contains(test["recommendedSpeed"]!.GetValue<string>(), levels.Select(level => level.Speed));
+        Assert.NotNull(test["recommendedReadAhead"]);
+
+        // nothing stored: no book was searched as far as the library knows, no book got an ISBN, and the setting is what it was
+        var repository = server.Services.GetRequiredService<IBarcodeRepository>();
+        Assert.Equal(0, (await repository.CountAsync(libraryId, ComicBarcodes.Version, Ct)).Done);
+        Assert.All((await BooksAsync(admin)).Values, book => Assert.Equal("", Isbn(book).Isbn));
+        Assert.Equal("BALANCED", server.Services.GetRequiredService<StripWolfOptions>().IdentificationSpeed);
+        Assert.Equal(StripWolf.Server.Application.Identification.IdentificationWorkers.For("BALANCED", Environment.ProcessorCount),
+            server.Services.GetRequiredService<StripWolf.Server.Application.Identification.IdentificationWorkers>().Books);
+
+        // a second test replaces the first; a queued or running one can be cancelled
+        using var again = await admin.PostAsync(url, null, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
+        Assert.NotEqual(test["id"]!.GetValue<string>(), (await TestServer.JsonAsync(again))["id"]!.GetValue<string>());
+        var cancelled = await admin.DeleteAsync(url, Ct);
+        Assert.Contains(cancelled.StatusCode, new[] { HttpStatusCode.NoContent, HttpStatusCode.NotFound });
+        Assert.Contains((await IdentificationTestAsync(admin, libraryId))["state"]!.GetValue<string>(), new[] { "CANCELLED", "DONE" });
+    }
+
     [Fact]
     public async Task Barcodes_are_read_after_the_conversions_and_from_pdfs_too()
     {

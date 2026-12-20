@@ -173,7 +173,9 @@ number of processors, at most 4), while image work is limited by `ImageWorkers`.
 processor time and the settings they ran with, and has a **test run**: a sample of the library's books (100 by default) is read
 and analyzed like a scan, once per setting tried and with the file cache dropped before every run, without changing anything. It
 tries 1, 2, 4, 8 books read at once, then more workers, then larger or smaller reads, and goes on only while a step is at least
-5 % faster; the fastest settings can then be applied to the library with one click. Details: [scan-speed.md](scan-speed.md).
+5 % faster; the fastest settings can then be applied to the library with one click. The same page has a **Barcode and OCR test**: it
+measures the barcode search and the OCR of a sample at each speed setting and with read-ahead, and recommends the setting that
+is worth its processors and memory on this server. Details: [scan-speed.md](scan-speed.md).
 
 **Library statistics.** Each library's "Statistics" page (Manage libraries, the library's "More" menu) shows what the library holds in detail: books, series,
 pages, size on disk, average file and pages as tiles; a table of the **file formats** by extension (books, share, total, smallest,
@@ -831,6 +833,7 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 | `ScanWorkers` | 0 (processors, at most 4) | Books analyzed at the same time during a scan |
 | `ScanDiskReads` | 0 (no limit) | Books read from disk at the same time during a scan; for spinning disks try 1 per disk of a mirror. Each library can set its own in the library editor ("Books read from disk at once") |
 | `IdentificationSpeed` | `BALANCED` | Books the barcode search and the OCR search at the same time: `QUIET` (one), `BALANCED` (half the processors) or `FAST` (all processors but one) |
+| `IdentificationReadAhead` | false | While the barcode search or the OCR searches a book, the next one is read into the file cache (Linux; can help on hard disks) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
 | `MaxImagePixels` | 100 000 000 | Larger images are not decoded |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library folders must be inside these |

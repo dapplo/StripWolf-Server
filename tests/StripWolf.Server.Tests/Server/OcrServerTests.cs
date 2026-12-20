@@ -373,6 +373,45 @@ public class OcrServerTests
     }
 
     [Fact]
+    public async Task An_identification_test_reads_by_ocr_again_without_touching_what_is_stored()
+    {
+        var recognition = new UpcOnFrontCover("DIRECT EDITION", "00111>", "7 59606 04202 9");
+        using var server = new TestServer { ExtraServices = services => services.AddSingleton<ITextRecognition>(recognition) };
+        for (var number = 1; number <= 5; number++)
+        {
+            WriteComic(Path.Combine(server.LibraryPath, "Spider", $"Spider {number}.cbz"), PanelPage());
+        }
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = true, importOcrIsbn = true }, Ct);
+        var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        var ocr = server.Services.GetRequiredService<IOcrRepository>();
+        var bookId = (await BooksAsync(admin))["Spider 1"]["id"]!.GetValue<string>();
+        var stored = await ocr.GetAsync(bookId, Ct);
+        var before = recognition.FrontCovers;
+        Assert.Equal(5, before);
+
+        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/identification-test", new { sampleSize = 5 }, Ct)).EnsureSuccessStatusCode();
+        var test = await BarcodeServerTests.IdentificationTestAsync(admin, libraryId);
+        Assert.Equal(("DONE", true, 5), (test["state"]!.GetValue<string>(), test["ocr"]!.GetValue<bool>(), test["sampleBooks"]!.GetValue<int>()));
+        var runs = test["runs"]!.AsArray();
+        // every run read every front cover again from the file (what the searches kept does not count in a test), and found the UPCs
+        Assert.Equal(before + 5 * runs.Count, recognition.FrontCovers);
+        foreach (var run in runs)
+        {
+            Assert.Equal(5, run!["found"]!.GetValue<int>());
+            Assert.InRange(run["ocrWorkers"]!.GetValue<int>(), 1, run["workers"]!.GetValue<int>());
+            Assert.True(run["ocrSeconds"]!.GetValue<double>() > 0);
+        }
+        // the stored search is what it was
+        var after = await ocr.GetAsync(bookId, Ct);
+        Assert.Equal((stored!.Result, stored.Code, stored.Seconds, stored.ScannedDate), (after!.Result, after.Code, after.Seconds, after.ScannedDate));
+        var counts = await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct);
+        Assert.Equal((5, 0, 5), (counts.Done, counts.Found, counts.Upcs));
+    }
+
+    [Fact]
     public async Task Books_are_read_side_by_side_each_with_a_reader_of_its_own()
     {
         var recognition = new SideBySide();

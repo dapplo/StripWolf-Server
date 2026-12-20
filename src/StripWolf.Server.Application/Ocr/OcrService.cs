@@ -56,6 +56,7 @@ public sealed class OcrService(
     ScanProgressTracker progressTracker,
     BookSearchRunner runner,
     IdentificationWorkers workers,
+    BookReadAhead readAhead,
     BackgroundThreads background,
     StripWolfOptions options,
     TimeProvider clock,
@@ -162,7 +163,7 @@ public sealed class OcrService(
                 // ONNX Runtime and the decoder leave their freed working memory in the C heap; given back after each book, the
                 // process does not creep up over a run of thousands of books
                 NativeHeap.Trim();
-            }, cancellationToken);
+            }, cancellationToken, readAhead.WhenOn(library));
             if (!finished)
             {
                 logger.LogInformation("Reading imprint pages of library {Library} paused after {Done} books: other work is queued", library.Name, done);
@@ -268,9 +269,10 @@ public sealed class OcrService(
     /// (<see cref="IssueCodes"/>, for the lookup), and the text pages read
     /// </summary>
     /// <remarks><paramref name="buffer"/>: the pixel buffer of the caller, at least as many bytes as asked for (null: a new one per
-    /// page); never shared by two searches that run at the same time</remarks>
+    /// page); never shared by two searches that run at the same time. <paramref name="store"/> false (an identification test): the
+    /// book is read as if no search had kept anything of it, and nothing is stored; the result says what would have been found</remarks>
     internal async Task<(bool Isbn, bool Upc, int TextPages)> ScanAsync(ITextReader reader, string root, string bookId, ImprintPageOrder order,
-        CancellationToken cancellationToken, KnownUpcs? known = null, Func<int, byte[]>? buffer = null)
+        CancellationToken cancellationToken, KnownUpcs? known = null, Func<int, byte[]>? buffer = null, bool store = true)
     {
         buffer ??= static length => new byte[length];
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
@@ -303,7 +305,9 @@ public sealed class OcrService(
         }
         // what earlier searches of this file kept: a page read before gives its lines again, a page turned down is not tested again
         // (docs/ocr.md, "What is kept"); so a search by a new version reads only what no search read before
-        var kept = await ocr.GetPagesAsync(bookId, info.FileSize, info.FileLastModified, ImprintPages.ReadVersion, TextPage.Version, cancellationToken);
+        var kept = store
+            ? await ocr.GetPagesAsync(bookId, info.FileSize, info.FileLastModified, ImprintPages.ReadVersion, TextPage.Version, cancellationToken)
+            : new Dictionary<int, OcrPageText>();
         List<OcrPageText> learned = [];
         async Task<IReadOnlyList<string>?> LinesAsync(BookPageInfo page, bool textOnly)
         {
@@ -413,6 +417,10 @@ public sealed class OcrService(
             FailedPages = failedPages,
             PageTexts = learned,
         };
+        if (!store)
+        {
+            return (result.Isbn is not null, result.Isbn is null && code is not null && IssueCodes.IsUpc(Gtin.DuplicateKey(code.Stored)), textPages);
+        }
         if (code?.AddOn is not null)
         {
             // the next issues of the series can be completed from it

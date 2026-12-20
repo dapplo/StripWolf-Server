@@ -1517,6 +1517,33 @@
   <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Gleichzeitig untersuchte Bücher</value></data>
   <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Gleichzeitig von der Platte gelesene Bücher</value></data>
   <data name="SettingLabel_IdentificationSpeed" xml:space="preserve"><value>Tempo der Barcode- und OCR-Suche</value></data>
+  <data name="TaskType_IdentificationTest" xml:space="preserve"><value>Barcode- und OCR-Test</value></data>
+  <data name="SettingLabel_IdentificationReadAhead" xml:space="preserve"><value>Das nächste Buch für die Barcode- und OCR-Suche vorauslesen</value></data>
+  <data name="SettingHint_IdentificationReadAhead" xml:space="preserve"><value>Während ein Buch durchsucht wird, wird das nächste schon als Ganzes von der Platte gelesen. Das kann auf Festplatten helfen und kostet auf schnellen Datenträgern Zeit. Der Barcode- und OCR-Test auf der Seite „Scan-Tempo“ einer Bibliothek misst es. Nur unter Linux.</value></data>
+  <data name="IdentificationTest" xml:space="preserve"><value>Barcode- und OCR-Test</value></data>
+  <data name="IdentificationTestIntro" xml:space="preserve"><value>Durchsucht eine Stichprobe der Bücher dieser Bibliothek nach Barcodes und liest sie per OCR, einmal in jedem Tempo und einmal mit Vorauslesen. Nichts wird gespeichert. Der Test zeigt, welches Tempo auf diesem Server seine Prozessoren und seinen Speicher wert ist.</value></data>
+  <data name="IdentificationTestBooksHint" xml:space="preserve"><value>5 bis 500. Ein Buch dauert pro Lauf einige Sekunden, 40 Bücher also mehrere Minuten.</value></data>
+  <data name="IdentificationSpeed_QUIET" xml:space="preserve"><value>Ruhig</value></data>
+  <data name="IdentificationSpeed_BALANCED" xml:space="preserve"><value>Ausgewogen</value></data>
+  <data name="IdentificationSpeed_FAST" xml:space="preserve"><value>Schnell</value></data>
+  <data name="IdentificationWithReadAhead_1" xml:space="preserve"><value>{0} mit Vorauslesen</value></data>
+  <data name="IdentificationTestMeasuringBarcodes_2" xml:space="preserve"><value>Messe {0}: Barcode-Suche, {1} Bücher fertig</value></data>
+  <data name="IdentificationTestMeasuringOcr_2" xml:space="preserve"><value>Messe {0}: OCR, {1} Bücher fertig</value></data>
+  <data name="IdentificationTestRecommended_2" xml:space="preserve"><value>Empfohlen: {0}. Das ist {1} % schneller als die aktuelle Einstellung.</value></data>
+  <data name="IdentificationTestRecommendedSame_1" xml:space="preserve"><value>Empfohlen: {0}. Das ist etwa so schnell wie die aktuelle Einstellung und beansprucht den Server weniger.</value></data>
+  <data name="IdentificationTestApply" xml:space="preserve"><value>Diese Einstellung verwenden</value></data>
+  <data name="IdentificationTestApplied" xml:space="preserve"><value>Die Servereinstellungen verwenden sie jetzt.</value></data>
+  <data name="IdentificationTestFailed_Interrupted" xml:space="preserve"><value>Andere Hintergrundarbeit oder eine Pause hat den Test unterbrochen. Starte ihn erneut, wenn der Server nichts zu tun hat.</value></data>
+  <data name="IdentificationTestSample_1" xml:space="preserve"><value>{0} Bücher pro Lauf.</value></data>
+  <data name="IdentificationTestNoOcr" xml:space="preserve"><value>Ohne OCR: Diese Bibliothek liest keine Impressumseiten, oder die OCR kann auf diesem Server nicht laufen.</value></data>
+  <data name="IdentificationTestNoReadAhead" xml:space="preserve"><value>Vorauslesen wird nur unter Linux gemessen.</value></data>
+  <data name="IdentificationColumnWorkers" xml:space="preserve"><value>Bücher gleichzeitig</value></data>
+  <data name="IdentificationColumnBarcodes" xml:space="preserve"><value>Barcode-Suche</value></data>
+  <data name="IdentificationColumnOcr" xml:space="preserve"><value>OCR</value></data>
+  <data name="IdentificationColumnCpu" xml:space="preserve"><value>Prozessorzeit</value></data>
+  <data name="IdentificationColumnMemory" xml:space="preserve"><value>Höchster Speicherbedarf</value></data>
+  <data name="IdentificationWorkersOcr_2" xml:space="preserve"><value>{0} (OCR {1})</value></data>
+  <data name="BooksPerMinute_1" xml:space="preserve"><value>{0} Bücher/min</value></data>
   <data name="SettingLabel_ImageWorkers" xml:space="preserve"><value>Gleichzeitig dekodierte Bilder</value></data>
   <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Längste Untersuchung eines Buchs (Minuten)</value></data>
   <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Lesern Vorrang geben (Millisekunden)</value></data>

@@ -251,6 +251,7 @@ list the books by ISBN source `OCR`. The capability `ocrIsbn` is listed only whe
 |---|---|---|
 | `StripWolf:Ocr:ModelPath` | `ocr` next to the binary | the folder with the two model files |
 | `StripWolf:IdentificationSpeed` | `BALANCED` | books read at the same time, with the barcode search: `QUIET` one, `BALANCED` half the processors, `FAST` all but one (fewer with little memory) |
+| `StripWolf:IdentificationReadAhead` | false | read the next book into the file cache while one is read (Linux; the test on the scan speed page measures whether it helps) |
 | `StripWolf:Ocr:Threads` | 1 | ONNX Runtime threads for one page (more is faster, but runs at normal priority) |
 | `StripWolf:Ocr:MaxTextPages` | 3 | text pages read per book at most |
 | `StripWolf:Ocr:DetectionSide` | 1280 | long edge in pixels for finding the lines; memory grows with its square (about 120 MB at 1280, 70 MB at 960, 195 MB at 1600, 480 MB at 2560; small print may want 1600) |

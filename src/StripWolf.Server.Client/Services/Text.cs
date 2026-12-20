@@ -1598,6 +1598,7 @@ public static class Text
         "ScanLibrary" => L("TaskType_ScanLibrary"),
         "ScanChanges" => L("TaskType_ScanChanges"),
         "ScanTest" => L("TaskType_ScanTest"),
+        "IdentificationTest" => L("TaskType_IdentificationTest"),
         "AnalyzeLibrary" => L("TaskType_AnalyzeLibrary"),
         "AnalyzePending" => L("TaskType_AnalyzePending"),
         "RefreshMetadata" => L("TaskType_RefreshMetadata"),
@@ -2355,6 +2356,7 @@ public static class Text
         "ScanDiskReads" => L("SettingLabel_ScanDiskReads"),
         "ScanReadKilobytes" => L("SettingLabel_ScanReadKilobytes"),
         "IdentificationSpeed" => L("SettingLabel_IdentificationSpeed"),
+        "IdentificationReadAhead" => L("SettingLabel_IdentificationReadAhead"),
         "ImageWorkers" => L("SettingLabel_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingLabel_AnalysisTimeoutMinutes"),
         "InteractiveQuietMilliseconds" => L("SettingLabel_InteractiveQuietMilliseconds"),
@@ -2418,6 +2420,7 @@ public static class Text
         "ScanDiskReads" => L("SettingHint_ScanDiskReads"),
         "ScanReadKilobytes" => L("SettingHint_ScanReadKilobytes"),
         "IdentificationSpeed" => L("SettingHint_IdentificationSpeed"),
+        "IdentificationReadAhead" => L("SettingHint_IdentificationReadAhead"),
         "ImageWorkers" => L("SettingHint_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingHint_AnalysisTimeoutMinutes"),
         "InteractiveQuietMilliseconds" => L("SettingHint_InteractiveQuietMilliseconds"),
@@ -2725,6 +2728,37 @@ public static class Text
     public static string NewLibraryScanTestFailed(string? problem) =>
         problem == ScanTestProblems.NoBooks ? L("NewLibraryScanTestFailed_NoBooks") : ScanTestFailed(problem);
     public static string ScanTestCacheNotDropped => L("ScanTestCacheNotDropped");
+    public static string IdentificationTest => L("IdentificationTest");
+    public static string IdentificationTestIntro => L("IdentificationTestIntro");
+    public static string IdentificationTestBooksHint => L("IdentificationTestBooksHint");
+    public static string IdentificationSpeed(string speed) => speed switch
+    {
+        "QUIET" => L("IdentificationSpeed_QUIET"),
+        "FAST" => L("IdentificationSpeed_FAST"),
+        _ => L("IdentificationSpeed_BALANCED"),
+    };
+    /// <summary>A speed, with a note when the next book is read ahead</summary>
+    public static string IdentificationTestSetting(string speed, bool readAhead) =>
+        readAhead ? F("IdentificationWithReadAhead_1", IdentificationSpeed(speed)) : IdentificationSpeed(speed);
+    public static string IdentificationTestMeasuring(string setting, string? phase, int done) =>
+        phase == "OCR" ? F("IdentificationTestMeasuringOcr_2", setting, N(done)) : F("IdentificationTestMeasuringBarcodes_2", setting, N(done));
+    public static string IdentificationTestRecommended(string setting, double gainPercent) => gainPercent > 0
+        ? F("IdentificationTestRecommended_2", setting, gainPercent.ToString("0.#", CultureInfo.CurrentCulture))
+        : F("IdentificationTestRecommendedSame_1", setting);
+    public static string IdentificationTestApply => L("IdentificationTestApply");
+    public static string IdentificationTestApplied => L("IdentificationTestApplied");
+    public static string IdentificationTestFailed(string? problem) =>
+        problem == ScanTestProblems.Interrupted ? L("IdentificationTestFailed_Interrupted") : ScanTestFailed(problem);
+    public static string IdentificationTestSample(int books, bool ocr, bool readAhead) =>
+        F("IdentificationTestSample_1", N(books)) + (ocr ? "" : " " + L("IdentificationTestNoOcr")) + (readAhead ? "" : " " + L("IdentificationTestNoReadAhead"));
+    public static string IdentificationColumnWorkers => L("IdentificationColumnWorkers");
+    public static string IdentificationColumnBarcodes => L("IdentificationColumnBarcodes");
+    public static string IdentificationColumnOcr => L("IdentificationColumnOcr");
+    public static string IdentificationColumnCpu => L("IdentificationColumnCpu");
+    public static string IdentificationColumnMemory => L("IdentificationColumnMemory");
+    public static string IdentificationWorkers(int workers, int ocrWorkers) =>
+        ocrWorkers > 0 && ocrWorkers != workers ? F("IdentificationWorkersOcr_2", N(workers), N(ocrWorkers)) : N(workers);
+    public static string BooksPerMinute(double? rate) => rate is { } value and > 0 ? F("BooksPerMinute_1", value.ToString("0.#", CultureInfo.CurrentCulture)) : "";
     public static string ScanTestSample(int books, long bytes) => F("ScanTestSample_1", N(books), Bytes(bytes));
     public static string ScanTestTried => L("ScanTestTried");
     public static string ScanColumnSettings => L("ScanColumnSettings");

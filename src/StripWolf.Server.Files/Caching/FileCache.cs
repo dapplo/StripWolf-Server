@@ -15,10 +15,22 @@ internal static partial class FileCache
     /// <summary><c>POSIX_FADV_DONTNEED</c> (Linux, every architecture)</summary>
     private const int DontNeed = 4;
 
+    /// <summary><c>POSIX_FADV_WILLNEED</c> (Linux, every architecture)</summary>
+    private const int WillNeed = 3;
+
     private static volatile bool _available = OperatingSystem.IsLinux();
 
     /// <summary>Drops the cached pages of a file; false when nothing could be done (not Linux, the file is gone or unreadable)</summary>
-    public static bool Forget(string path)
+    public static bool Forget(string path) => Advise(path, DontNeed);
+
+    /// <summary>
+    /// Asks the kernel to read a whole file into its cache now (<c>posix_fadvise(POSIX_FADV_WILLNEED)</c>): it starts the reads in
+    /// file order and the call returns without waiting for them, so the pages a search wants a moment later come from memory instead
+    /// of one seek each. False when nothing could be done (not Linux, the file is gone or unreadable).
+    /// </summary>
+    public static bool ReadAhead(string path) => Advise(path, WillNeed);
+
+    private static bool Advise(string path, int advice)
     {
         if (!_available)
         {
@@ -32,7 +44,7 @@ internal static partial class FileCache
             {
                 handle.DangerousAddRef(ref added);
                 // offset 0 and length 0: the whole file
-                return PosixFadvise((int)handle.DangerousGetHandle(), 0, 0, DontNeed) == 0;
+                return PosixFadvise((int)handle.DangerousGetHandle(), 0, 0, advice) == 0;
             }
             finally
             {
