@@ -2509,4 +2509,33 @@ The link works once, until {1}.</value></data>
   <data name="FindInCatalogueTitlesApplied_1" xml:space="preserve"><value>1 album took its ISBN.</value></data>
   <data name="FindInCatalogueTitlesApplied_2" xml:space="preserve"><value>{0} albums took their ISBN.</value></data>
   <data name="TaskType_FillMatchedIssues" xml:space="preserve"><value>Filling in matched catalogue issues</value></data>
+  <data name="SettingsSearch" xml:space="preserve"><value>Find a setting</value></data>
+  <data name="SettingsNoMatch" xml:space="preserve"><value>No setting matches “{0}”.</value></data>
+  <data name="SettingsUnsaved" xml:space="preserve"><value>Changed, not saved yet</value></data>
+  <data name="SettingsUnsavedCount_1" xml:space="preserve"><value>1 change not saved yet</value></data>
+  <data name="SettingsUnsavedCount_2" xml:space="preserve"><value>{0} changes not saved yet</value></data>
+  <data name="SettingsTab_scanning" xml:space="preserve"><value>Scanning</value></data>
+  <data name="SettingsTab_catalogues" xml:space="preserve"><value>Catalogues</value></data>
+  <data name="SettingsTab_reading" xml:space="preserve"><value>Reading and files</value></data>
+  <data name="SettingsTab_accounts" xml:space="preserve"><value>Accounts and apps</value></data>
+  <data name="SettingsTab_server" xml:space="preserve"><value>Server</value></data>
+  <data name="SettingsTab_database" xml:space="preserve"><value>Database and backups</value></data>
+  <data name="DatabaseCleanup" xml:space="preserve"><value>Database cleanup</value></data>
+  <data name="DatabaseCleanupIntro" xml:space="preserve"><value>Once a day the server cleans up its database by itself: it deletes old change records and prepared downloads of books that are gone, and gives free room in the database file back to the disk once it is worth it. Clean up now runs it at once and gives back all free room, for example after you deleted a library.</value></data>
+  <data name="DatabaseFileSize" xml:space="preserve"><value>Database file</value></data>
+  <data name="DatabaseFree" xml:space="preserve"><value>Free room inside</value></data>
+  <data name="DatabaseLog" xml:space="preserve"><value>Write log (WAL)</value></data>
+  <data name="DatabaseLastCleanup" xml:space="preserve"><value>Last cleanup</value></data>
+  <data name="DatabaseNeverCleaned" xml:space="preserve"><value>Not yet</value></data>
+  <data name="DatabaseCleanUpNow" xml:space="preserve"><value>Clean up now</value></data>
+  <data name="DatabaseCleaning" xml:space="preserve"><value>Cleaning up…</value></data>
+  <data name="DatabaseCleanupWaiting" xml:space="preserve"><value>Starting…</value></data>
+  <data name="DatabaseCleanupStarted" xml:space="preserve"><value>Database cleanup started</value></data>
+  <data name="DatabaseCleanupFailed" xml:space="preserve"><value>The cleanup at {0} failed: {1}</value></data>
+  <data name="DatabaseCleanupChanges_0" xml:space="preserve"><value>no old change records to delete</value></data>
+  <data name="DatabaseCleanupChanges_1" xml:space="preserve"><value>1 old change record deleted</value></data>
+  <data name="DatabaseCleanupChanges_2" xml:space="preserve"><value>{0} old change records deleted</value></data>
+  <data name="DatabaseCleanupShrunk" xml:space="preserve"><value>Cleaned up at {0}: the database shrank from {1} to {2}; {3}.</value></data>
+  <data name="DatabaseCleanupNoDiskSpace" xml:space="preserve"><value>Cleaned up at {0}, but the disk has no room for the copy that shrinking the database file needs; {1}.</value></data>
+  <data name="DatabaseCleanupNothingFree" xml:space="preserve"><value>Cleaned up at {0}: the database file had no free room to give back; {1}.</value></data>
 </root>

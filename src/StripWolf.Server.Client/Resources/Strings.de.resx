@@ -2509,4 +2509,33 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="FindInCatalogueTitlesApplied_1" xml:space="preserve"><value>1 Album hat seine ISBN übernommen.</value></data>
   <data name="FindInCatalogueTitlesApplied_2" xml:space="preserve"><value>{0} Alben haben ihre ISBN übernommen.</value></data>
   <data name="TaskType_FillMatchedIssues" xml:space="preserve"><value>Zugeordnete Katalog-Hefte ausfüllen</value></data>
+  <data name="SettingsSearch" xml:space="preserve"><value>Einstellung suchen</value></data>
+  <data name="SettingsNoMatch" xml:space="preserve"><value>Keine Einstellung passt zu „{0}“.</value></data>
+  <data name="SettingsUnsaved" xml:space="preserve"><value>Geändert, noch nicht gespeichert</value></data>
+  <data name="SettingsUnsavedCount_1" xml:space="preserve"><value>1 Änderung noch nicht gespeichert</value></data>
+  <data name="SettingsUnsavedCount_2" xml:space="preserve"><value>{0} Änderungen noch nicht gespeichert</value></data>
+  <data name="SettingsTab_scanning" xml:space="preserve"><value>Scannen</value></data>
+  <data name="SettingsTab_catalogues" xml:space="preserve"><value>Kataloge</value></data>
+  <data name="SettingsTab_reading" xml:space="preserve"><value>Lesen und Dateien</value></data>
+  <data name="SettingsTab_accounts" xml:space="preserve"><value>Konten und Apps</value></data>
+  <data name="SettingsTab_server" xml:space="preserve"><value>Server</value></data>
+  <data name="SettingsTab_database" xml:space="preserve"><value>Datenbank und Sicherungen</value></data>
+  <data name="DatabaseCleanup" xml:space="preserve"><value>Datenbank aufräumen</value></data>
+  <data name="DatabaseCleanupIntro" xml:space="preserve"><value>Einmal am Tag räumt der Server seine Datenbank selbst auf: Er löscht alte Änderungseinträge und vorbereitete Downloads von Büchern, die es nicht mehr gibt, und gibt freien Platz in der Datenbankdatei an die Festplatte zurück, sobald es sich lohnt. Jetzt aufräumen macht das sofort und gibt allen freien Platz zurück, zum Beispiel nachdem du eine Bibliothek gelöscht hast.</value></data>
+  <data name="DatabaseFileSize" xml:space="preserve"><value>Datenbankdatei</value></data>
+  <data name="DatabaseFree" xml:space="preserve"><value>Freier Platz darin</value></data>
+  <data name="DatabaseLog" xml:space="preserve"><value>Schreibprotokoll (WAL)</value></data>
+  <data name="DatabaseLastCleanup" xml:space="preserve"><value>Zuletzt aufgeräumt</value></data>
+  <data name="DatabaseNeverCleaned" xml:space="preserve"><value>Noch nie</value></data>
+  <data name="DatabaseCleanUpNow" xml:space="preserve"><value>Jetzt aufräumen</value></data>
+  <data name="DatabaseCleaning" xml:space="preserve"><value>Räumt auf…</value></data>
+  <data name="DatabaseCleanupWaiting" xml:space="preserve"><value>Startet…</value></data>
+  <data name="DatabaseCleanupStarted" xml:space="preserve"><value>Aufräumen der Datenbank gestartet</value></data>
+  <data name="DatabaseCleanupFailed" xml:space="preserve"><value>Das Aufräumen um {0} ist fehlgeschlagen: {1}</value></data>
+  <data name="DatabaseCleanupChanges_0" xml:space="preserve"><value>keine alten Änderungseinträge zu löschen</value></data>
+  <data name="DatabaseCleanupChanges_1" xml:space="preserve"><value>1 alter Änderungseintrag gelöscht</value></data>
+  <data name="DatabaseCleanupChanges_2" xml:space="preserve"><value>{0} alte Änderungseinträge gelöscht</value></data>
+  <data name="DatabaseCleanupShrunk" xml:space="preserve"><value>Aufgeräumt um {0}: Die Datenbank ist von {1} auf {2} geschrumpft; {3}.</value></data>
+  <data name="DatabaseCleanupNoDiskSpace" xml:space="preserve"><value>Aufgeräumt um {0}, aber auf der Festplatte ist kein Platz für die Kopie, die das Verkleinern der Datenbankdatei braucht; {1}.</value></data>
+  <data name="DatabaseCleanupNothingFree" xml:space="preserve"><value>Aufgeräumt um {0}: Die Datenbankdatei hatte keinen freien Platz zum Zurückgeben; {1}.</value></data>
 </root>

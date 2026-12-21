@@ -1,6 +1,7 @@
 @page "/admin/settings"
 @inherits AppComponent
 @using System.Globalization
+@using StripWolf.Server.Contracts.Admin
 @using StripWolf.Server.Contracts.StripWolf
 
 <PageTitle>@Text.AdminSettings · @Text.AppName</PageTitle>
@@ -21,8 +22,63 @@
         {
             <p class="notice warn" role="status" data-testid="settings-restart">@Text.SettingsRestartNeeded</p>
         }
+        <div class="settings-search">
+            <Icon Name="search" />
+            <input type="search" placeholder="@Text.SettingsSearch" aria-label="@Text.SettingsSearch" @bind="_search" @bind:event="oninput"
+                   data-testid="settings-search" />
+        </div>
+        @if (!Searching)
+        {
+            <div class="tabs" role="tablist" aria-label="@Text.AdminSettings" data-testid="settings-tabs">
+                @foreach (var tab in SettingsTabs.All)
+                {
+                    var selected = tab == _tab;
+                    <button type="button" role="tab" id="@($"settings-tab-{tab}")" class="tab @(selected ? "active" : "")" aria-selected="@(selected ? "true" : "false")"
+                            aria-controls="settings-panel" data-testid="settings-tab" data-tab="@tab" @onclick="() => ShowTab(tab)">
+                        @Text.SettingsTab(tab)
+                        @if (TabChanged(tab))
+                        {
+                            <span class="tab-dot" title="@Text.SettingsUnsaved" data-testid="settings-tab-unsaved"></span>
+                        }
+                    </button>
+                }
+            </div>
+        }
+        <div id="settings-panel" role="@(Searching ? null : "tabpanel")" aria-labelledby="@(Searching ? null : $"settings-tab-{_tab}")">
+        @if (Searching ? SettingsTabs.Matches(_search, Text.DatabaseCleanup, Text.DatabaseCleanupIntro) : _tab == SettingsTabs.Database)
+        {
+            <section class="panel" data-testid="settings-database-cleanup">
+                <h2>@Text.DatabaseCleanup</h2>
+                <p class="hint">@Text.DatabaseCleanupIntro</p>
+                @if (_cleanup is null)
+                {
+                    <div class="spinner"></div>
+                }
+                else
+                {
+                    <dl class="meta" data-testid="database-cleanup-summary">
+                        <dt>@Text.DatabaseFileSize</dt><dd data-testid="database-size">@Text.Bytes(_cleanup.DatabaseBytes)</dd>
+                        <dt>@Text.DatabaseFree</dt><dd data-testid="database-free">@Text.Bytes(_cleanup.FreeBytes)</dd>
+                        <dt>@Text.DatabaseLog</dt><dd>@Text.Bytes(_cleanup.WalBytes)</dd>
+                        <dt>@Text.DatabaseLastCleanup</dt><dd>@(_cleanup.LastCleanup is { } last ? Text.DateAndTime(last.UtcDateTime) : Text.DatabaseNeverCleaned)</dd>
+                    </dl>
+                    @if (_cleanup.LastRun is { } run)
+                    {
+                        <p class="hint @(run.Error is not null || run.Compaction == "NO_DISK_SPACE" ? "warn" : "")" role="status" data-testid="database-cleanup-result">@CleanupResult(run)</p>
+                    }
+                    <div class="field-row">
+                        <button type="button" class="btn" disabled="@(_cleanup.Queued || _cleanup.Running || _busy)" data-testid="database-cleanup"
+                                @onclick="CleanUpAsync"><Icon Name="clean" /> @Text.DatabaseCleanUpNow</button>
+                        @if (_cleanup.Queued || _cleanup.Running)
+                        {
+                            <span class="hint" role="status" data-testid="database-cleanup-running">@(_cleanup.Running ? Text.DatabaseCleaning : Text.DatabaseCleanupWaiting)</span>
+                        }
+                    </div>
+                }
+            </section>
+        }
         <form @onsubmit="SaveAsync" @onsubmit:preventDefault data-testid="settings-form">
-            @foreach (var group in _settings.Settings.GroupBy(setting => setting.Group))
+            @foreach (var group in VisibleGroups())
             {
                 <section class="panel" data-testid="@($"settings-{group.Key}")">
                     <h2>@Text.SettingsGroup(group.Key)</h2>
@@ -122,10 +178,19 @@
                     }
                 </section>
             }
+            @if (Searching && !VisibleGroups().Any() && !SettingsTabs.Matches(_search, Text.DatabaseCleanup, Text.DatabaseCleanupIntro))
+            {
+                <p class="muted" data-testid="settings-no-match">@Text.SettingsNoMatch(_search.Trim())</p>
+            }
             <div class="settings-actions">
                 <button type="submit" class="btn primary" disabled="@_busy" data-testid="settings-save">@Text.SettingsSave</button>
+                @if (ChangedCount() is > 0 and var changed)
+                {
+                    <span class="hint" data-testid="settings-unsaved">@Text.SettingsUnsavedCount(changed)</span>
+                }
             </div>
         </form>
+        </div>
     }
 </AdminOnly>
 
@@ -134,13 +199,100 @@
     private ServerSettingsDto? _settings;
     private readonly Dictionary<string, string> _edits = new(StringComparer.Ordinal);
     private bool _busy;
+    private string _tab = SettingsTabs.Scanning;
+    private string _search = "";
+    private DatabaseCleanupStatusDto? _cleanup;
+    private bool _polling;
+
+    /// <summary>The tab shown, in the address so a link or a reload opens it again</summary>
+    [SupplyParameterFromQuery(Name = "tab")]
+    public string? Tab { get; set; }
+
+    protected override void OnParametersSet() => _tab = SettingsTabs.Parse(Tab);
 
     protected override async Task OnInitializedAsync()
     {
         if (Session.IsAdmin)
         {
             await TryAsync(async () => Show(await Api.ServerSettingsAsync(Token)));
+            await TryAsync(async () => _cleanup = await Api.DatabaseCleanupStatusAsync(Token));
+            _ = WatchCleanupAsync();
         }
+    }
+
+    private bool Searching => _search.Trim().Length > 0;
+
+    private void ShowTab(string tab)
+    {
+        _tab = tab;
+        Nav.NavigateTo(tab == SettingsTabs.Scanning ? "admin/settings" : $"admin/settings?tab={tab}", replace: true);
+    }
+
+    /// <summary>The groups shown: those of the open tab, or while searching every setting that matches, by group</summary>
+    private IEnumerable<IGrouping<string, ServerSettingDto>> VisibleGroups() => _settings is null ? [] : _settings.Settings
+        .Where(setting => Searching
+            ? SettingsTabs.Matches(_search, Text.SettingLabel(setting.Key), Text.SettingHint(setting.Key), Text.SettingsGroup(setting.Group),
+                setting.Key, Text.SettingsEnvironment(setting.Key))
+            : SettingsTabs.Of(setting.Group) == _tab)
+        .GroupBy(setting => setting.Group);
+
+    /// <summary>A setting whose box differs from the saved value (an empty secret box keeps the saved key)</summary>
+    private bool Changed(ServerSettingDto setting) =>
+        _edits.TryGetValue(setting.Key, out var edit) && (setting.Kind == "secret" ? edit.Length > 0 : edit != Display(setting, setting.Value));
+
+    private bool TabChanged(string tab) => _settings?.Settings.Any(setting => SettingsTabs.Of(setting.Group) == tab && Changed(setting)) == true;
+
+    private int ChangedCount() => _settings?.Settings.Count(Changed) ?? 0;
+
+    private async Task CleanUpAsync()
+    {
+        _busy = true;
+        await TryAsync(async () => _cleanup = await Api.CleanUpDatabaseAsync(Token), Text.DatabaseCleanupStarted);
+        _busy = false;
+        _ = WatchCleanupAsync();
+    }
+
+    /// <summary>Asks again every two seconds while a cleanup waits or runs, so its result shows when it ends</summary>
+    private async Task WatchCleanupAsync()
+    {
+        if (_polling)
+        {
+            return;
+        }
+        _polling = true;
+        try
+        {
+            while (_cleanup is { } status && (status.Queued || status.Running) && !IsDisposed)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), Token);
+                _cleanup = await Api.DatabaseCleanupStatusAsync(Token);
+                StateHasChanged();
+            }
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            // the next visit shows the result
+        }
+        finally
+        {
+            _polling = false;
+        }
+    }
+
+    private static string CleanupResult(DatabaseCleanupRunDto run)
+    {
+        var at = Text.DateAndTime(run.Finished.UtcDateTime);
+        if (run.Error is { } error)
+        {
+            return Text.DatabaseCleanupFailed(at, error);
+        }
+        var changes = Text.DatabaseCleanupChanges(run.PrunedChanges);
+        return run.Compaction switch
+        {
+            "INCREMENTAL" or "REBUILT" => Text.DatabaseCleanupShrunk(at, Text.Bytes(run.BytesBefore), Text.Bytes(run.BytesAfter), changes),
+            "NO_DISK_SPACE" => Text.DatabaseCleanupNoDiskSpace(at, changes),
+            _ => Text.DatabaseCleanupNothingFree(at, changes),
+        };
     }
 
     /// <summary>Shows the server's settings; the unsaved edits of other settings than <paramref name="saved"/> stay when asked to</summary>
@@ -205,14 +357,9 @@
             return;
         }
         var changed = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var setting in _settings.Settings)
+        foreach (var setting in _settings.Settings.Where(Changed))
         {
-            var edit = _edits[setting.Key] ?? "";
-            // an empty secret box keeps the saved key
-            if (setting.Kind == "secret" ? edit.Length > 0 : edit != Display(setting, setting.Value))
-            {
-                changed[setting.Key] = Wire(setting, edit);
-            }
+            changed[setting.Key] = Wire(setting, _edits[setting.Key] ?? "");
         }
         if (changed.Count == 0)
         {

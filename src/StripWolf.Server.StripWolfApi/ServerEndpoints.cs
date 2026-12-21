@@ -8,6 +8,8 @@ namespace StripWolf.Server.StripWolfApi;
 /// counted as activity (<see cref="ActivityMiddleware"/>), so watching the numbers changes none of them.
 /// The updates (docs/stripwolf-api.md, "Updates"): <c>GET server/update</c> (what the last check found), <c>POST server/update/check</c>
 /// (ask GitHub now) and <c>POST server/update/install</c> (a standalone download installs a newer version and restarts into it).
+/// The database cleanup (docs/stripwolf-api.md, "Database cleanup"): <c>GET server/database</c> (the file, the free room in it, the
+/// last cleanup) and <c>POST server/database/cleanup</c> (runs the daily cleanup at once and gives back every free page).
 /// </summary>
 public static class ServerEndpoints
 {
@@ -26,6 +28,21 @@ public static class ServerEndpoints
             await status.TrimAsync(context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(status.Get().ToDto());
+        });
+
+        group.MapGet("/database", async (HttpContext context, DatabaseCleanup cleanup) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(ToDto(await cleanup.StatusAsync(context.RequestAborted)));
+        });
+
+        // what a person asks for runs at once on the quick lane, also while the background work is paused
+        group.MapPost("/database/cleanup", async (HttpContext context, DatabaseCleanup cleanup, TaskQueue queue) =>
+        {
+            cleanup.Queued();
+            queue.Enqueue(new MaintenanceTask(Manual: true));
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Accepted((string?)null, ToDto(await cleanup.StatusAsync(context.RequestAborted)));
         });
 
         group.MapGet("/update", (HttpContext context, UpdateService updates) =>
@@ -69,6 +86,26 @@ public static class ServerEndpoints
         new UpdateInstallDto(status.Install.Phase.ToString().ToUpperInvariant(), status.Install.Version, status.Install.Bytes, status.Install.TotalBytes,
             status.Install.Error),
         status.LastUpdate is { } last ? new UpdateOutcomeDto(last.FromVersion, last.ToVersion, last.At, last.Error) : null);
+
+    private static DatabaseCleanupStatusDto ToDto(DatabaseCleanupStatus status) => new(
+        status.File.Bytes,
+        status.File.FreeBytes,
+        status.File.WalBytes,
+        status.LastDaily,
+        status.Queued,
+        status.Running,
+        status.Last is { } run
+            ? new DatabaseCleanupRunDto(run.Started, run.Finished, run.Manual, run.PrunedChanges,
+                run.Compaction?.Outcome switch
+                {
+                    null => null,
+                    DatabaseCompactionOutcome.Incremental => "INCREMENTAL",
+                    DatabaseCompactionOutcome.Rebuilt => "REBUILT",
+                    DatabaseCompactionOutcome.NoDiskSpace => "NO_DISK_SPACE",
+                    _ => "NOT_NEEDED",
+                },
+                run.Compaction?.BytesBefore ?? 0, run.Compaction?.BytesAfter ?? 0, run.Error)
+            : null);
 
     private static UpdateReleaseDto ToDto(UpdateRelease release) =>
         new(release.Version.Text, release.Name, release.PreRelease, release.Published, release.Notes, release.PageUrl);

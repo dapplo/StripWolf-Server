@@ -353,12 +353,18 @@ public sealed record FindUnfinishedWorkTask : ServerTask
     public override string Key => "unfinished-work";
 }
 
-/// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
-public sealed record MaintenanceTask : ServerTask
+/// <summary>
+/// The database cleanup (<see cref="DatabaseCleanup"/>): once a day by itself as a low-priority task, or at once on the quick lane when
+/// an admin asks for it (<paramref name="Manual"/>, "Clean up now"); one key for both, so asking while the daily run waits moves it to
+/// the quick lane as the manual run and asking twice queues it once
+/// </summary>
+public sealed record MaintenanceTask(bool Manual = false) : ServerTask
 {
     public override string Key => "maintenance";
 
-    public override bool LowPriority => true;
+    public override bool LowPriority => !Manual;
+
+    public override bool Immediate => Manual;
 }
 
 /// <summary>
