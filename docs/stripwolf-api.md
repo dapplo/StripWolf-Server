@@ -2667,6 +2667,37 @@ the background title search's result (`MATCHED`, `NONE`, `SKIPPED`, `FAILED`, `n
 an unsure one. `POST` with `{"books": [{"bookId", "isbn"}]}` (1 to 2000) makes those ISBNs the books' ISBNs with the source
 `MATCHED`, only for books of the series without an ISBN or a code from their file or barcode, and answers `{"applied"}`.
 
+## Missing books
+
+The numbers series lack and the remote servers' books that fill them (`docs/missing-books.md`). Every endpoint needs the `ADMIN`
+role (**403** otherwise); a series that is unknown or has no gaps is **404**.
+
+### GET admin/missing-books
+
+`?library_id=` (all libraries when left out) answers `{"series": […], "remotes": [{"id", "name", "problem"}], "toCheck"}`: `problem`
+says why a remote did not answer (`null` when it did), `toCheck` counts the series that wait for a look-up. A series:
+
+- `seriesId`, `libraryId`, `title`, `books` (how many are here), `first` and `last` (where it begins, its highest number);
+- `missing` (numbers), `ignored` (numbers an admin ignores), `complete` (marked complete; `missing` is then empty);
+- `found`: books on remotes by number, the best copy of a number first: `{"remoteId", "bookId", "number", "title", "fileName",
+  "size", "importState", "importError"}`; a `number` above `last` is a newer book; `importState` is that of
+  `GET admin/imports/remote`, `null` when it was never retrieved;
+- `checkedDate` (`null` until every remote was asked), `error` (a failed look-up), `checking` (a "Check now" waits or runs).
+
+### PUT admin/missing-books/{seriesId}
+
+`{"complete", "ignored": [4, 9]}` replaces the decisions about a series (**204**).
+
+### POST admin/missing-books/{seriesId}/check
+
+Looks the series up on every remote now (**202**); `checking` tells when it is done.
+
+### POST admin/missing-books/{seriesId}/retrieve
+
+`{"books": [{"remoteId", "bookId"}]}` (1 to 500, from `found`) downloads the books into the import folder of the series' library
+and answers the new picks (`[RemoteImportDto]`, see `GET admin/imports/remote`). **409** when the library has no import folder,
+**404** when none of the books was found for this series.
+
 ## Loose books
 
 Books in a library's root folder or one-shots folder (one-shots) with the series each may join, and joins that show such a book in a

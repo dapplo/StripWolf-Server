@@ -145,7 +145,7 @@ public sealed class LocalBookNames
         return !a.Any(char.IsAsciiDigit) && !b.Any(char.IsAsciiDigit) && Distance(a, b) <= Math.Max(a.Length, b.Length) / 5;
     }
 
-    private static readonly HashSet<string> Articles = new(StringComparer.Ordinal) { "the", "de", "het", "der", "die", "das", "le", "la", "les" };
+    internal static readonly HashSet<string> Articles = new(StringComparer.Ordinal) { "the", "de", "het", "der", "die", "das", "le", "la", "les" };
 
     /// <summary>Levenshtein distance: the letters to insert, delete or replace to turn one text into the other</summary>
     private static int Distance(string a, string b)

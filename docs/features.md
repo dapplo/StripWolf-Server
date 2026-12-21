@@ -745,6 +745,14 @@ changes no file: the server shows the book in that series everywhere (browser, a
 every scan keeps it there. "Take out" makes it a one-shot again. Nothing is joined by itself. Details:
 [loose-books.md](loose-books.md).
 
+## Missing books
+
+Admin page **Missing books**: the series with gaps in their numbers. The server looks for the missing books on your remote servers
+in the background and shows series with books found there on top. Tick the books you want and press "Retrieve missing": they are
+downloaded into the library's import folder and imported like any other file. Newer books than your last one are offered too, but
+not ticked. "Check now" looks a series up at once; mark a series as complete or ignore a number that never existed to take it off
+the list. Details: [missing-books.md](missing-books.md).
+
 ## For API clients
 
 The **Komga API** (`/api/v1/...`, `/api/v2/...`) is strictly Komga: Komga's field names, paging and sorting, search conditions

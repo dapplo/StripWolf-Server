@@ -66,6 +66,7 @@ public static class Api
         RemoteImportEndpoints.Map(app);
         LooseBookEndpoints.Map(app);
         SeriesMatchEndpoints.Map(app);
+        MissingBooksEndpoints.Map(app);
         SyncSourceEndpoints.Map(app);
         SseEndpoints.Map(app);
         return app;

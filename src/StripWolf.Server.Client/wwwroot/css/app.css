@@ -1299,6 +1299,23 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .pill-options .pill-new { color: var(--accent); }
 .pill-options .pill-new svg { width: 16px; height: 16px; flex: none; }
 
+/* missing books (admin) */
+.missing-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: sticky; top: var(--appbar-h); z-index: 5; padding: 10px 0; background: var(--bg); }
+.missing-filters { align-items: center; }
+.missing-series { margin-bottom: 12px; }
+.missing-series > p { margin: 10px 0 0; }
+.missing-head { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: flex-start; }
+.missing-head h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.missing-head p { margin: 2px 0 0; }
+.missing-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.missing-numbers { margin-top: 10px; align-items: center; }
+.missing-found { list-style: none; margin: 12px 0 0; padding: 0; }
+.missing-found li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); }
+.missing-found .check { flex: 1 1 260px; display: flex; gap: 10px; align-items: center; min-width: 0; }
+.missing-found img { width: 40px; height: 60px; flex: none; object-fit: cover; border-radius: 4px; background: var(--bg-hover); }
+.missing-state { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.missing-book-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+
 /* loose books (admin) */
 .loose-table td.actions { white-space: normal; }
 .loose-table td.actions .btn { margin: 2px 0 2px 6px; }

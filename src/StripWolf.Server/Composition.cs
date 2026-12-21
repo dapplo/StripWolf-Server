@@ -102,6 +102,7 @@ public static class Composition
         services.AddSingleton<IImportRepository, ImportRepository>();
         services.AddSingleton<ILooseBookRepository, LooseBookRepository>();
         services.AddSingleton<ICatalogueMatchRepository, CatalogueMatchRepository>();
+        services.AddSingleton<IMissingBooksRepository, MissingBooksRepository>();
         services.AddSingleton<IFileWriteRepository, FileWriteRepository>();
 
         // Core
@@ -252,6 +253,8 @@ public static class Composition
         // Books picked on remote servers (docs/imports.md): downloaded one at a time into import folders
         services.AddSingleton<RemoteImportService>();
         services.AddHostedService(provider => provider.GetRequiredService<RemoteImportService>());
+        // Missing numbers of the series and which remote servers have them (docs/missing-books.md)
+        services.AddSingleton<StripWolf.Server.Application.MissingBooks.MissingBooksService>();
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());

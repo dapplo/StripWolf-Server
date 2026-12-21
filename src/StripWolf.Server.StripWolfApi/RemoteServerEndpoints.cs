@@ -17,10 +17,13 @@ public static class RemoteServerEndpoints
             return TypedResults.Ok((await servers.ListAsync(context.RequestAborted)).Select(ToDto).ToList());
         });
 
-        group.MapPost("", async (HttpContext context, RemoteServerService servers) =>
+        group.MapPost("", async (HttpContext context, RemoteServerService servers, TaskQueue queue) =>
         {
             var body = await Http.ReadJsonAsync<RemoteServerRequestDto>(context);
-            return TypedResults.Ok(ToDto(await servers.CreateAsync(ToDomain(body), context.RequestAborted)));
+            var created = ToDto(await servers.CreateAsync(ToDomain(body), context.RequestAborted));
+            // there is a new place to look for missing books
+            queue.Enqueue(new FindUnfinishedWorkTask());
+            return TypedResults.Ok(created);
         });
 
         group.MapGet("/{id}", async (string id, HttpContext context, RemoteServerService servers) =>

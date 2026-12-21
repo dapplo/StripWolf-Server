@@ -715,6 +715,22 @@ public sealed class ApiClient(HttpClient http)
     public Task UnjoinLooseBookAsync(string libraryId, string path) =>
         SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/loose-books/joins?library_id={Esc(libraryId)}&path={Esc(path)}");
 
+    /// <summary>The series with missing numbers and what the remote servers have of them (<c>GET admin/missing-books</c>); "": every library</summary>
+    public Task<MissingBooksDto> MissingBooksAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/missing-books" + (libraryId.Length == 0 ? "" : "?library_id=" + Esc(libraryId)), AdminJsonContext.Default.MissingBooksDto, ct);
+
+    /// <summary>Marks a series complete (or not) and sets its ignored numbers (<c>PUT admin/missing-books/{id}</c>)</summary>
+    public Task ChooseMissingAsync(string seriesId, MissingChoiceDto body) =>
+        SendAsync(HttpMethod.Put, $"api/stripwolf/v1/admin/missing-books/{Esc(seriesId)}", body, AdminJsonContext.Default.MissingChoiceDto);
+
+    /// <summary>Looks a series up on the remote servers at once (<c>POST admin/missing-books/{id}/check</c>)</summary>
+    public Task CheckMissingAsync(string seriesId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/missing-books/{Esc(seriesId)}/check");
+
+    /// <summary>Downloads found books into the import folder of the series' library (<c>POST admin/missing-books/{id}/retrieve</c>)</summary>
+    public Task<List<RemoteImportDto>> RetrieveMissingAsync(string seriesId, MissingRetrieveDto body) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/missing-books/{Esc(seriesId)}/retrieve", body, AdminJsonContext.Default.MissingRetrieveDto,
+            AdminJsonContext.Default.ListRemoteImportDto);
+
     /// <summary>The catalogue volumes named like a series (<c>GET admin/series/{id}/catalogue-match/volumes</c>, "Find in catalogue")</summary>
     public Task<SeriesVolumesDto> SeriesVolumesAsync(string seriesId, string? name, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/volumes" + (string.IsNullOrWhiteSpace(name) ? "" : "?name=" + Esc(name.Trim())),

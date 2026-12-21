@@ -77,6 +77,7 @@
                         <li><NavLink class="nav-item" href="admin/ignored"><Icon Name="filter" /><span>@Text.IgnoredFiles</span>@if (Session.IgnoredAttention > 0) { <span class="nav-count" title="@Text.IgnoredAttention(Session.IgnoredAttention)" data-testid="ignored-badge">@Session.IgnoredAttention</span> }</NavLink></li>
                         <li><NavLink class="nav-item" href="admin/duplicates"><Icon Name="copy" /><span>@Text.Duplicates</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/loose-books"><Icon Name="folder" /><span>@Text.LooseBooks</span></NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/missing-books"><Icon Name="search" /><span>@Text.MissingBooks</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/repeated-pages"><Icon Name="grid" /><span>@Text.RepeatedPages</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/conversions"><Icon Name="refresh" /><span>@Text.Conversions</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/remote-servers"><Icon Name="external" /><span>@Text.RemoteServersTitle</span></NavLink></li>

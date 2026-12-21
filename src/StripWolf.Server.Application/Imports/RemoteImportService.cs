@@ -142,7 +142,9 @@ public sealed class RemoteImportService(
     /// Picks books of one remote series to import into a library's import folder. The books are read from the remote again (their
     /// names and sizes never come from the browser); books that wait or download already are left out. Returns the new entries.
     /// </summary>
-    public async Task<List<RemoteImport>> PickAsync(string remoteId, string libraryId, string seriesId, IReadOnlyList<string> bookIds, CancellationToken cancellationToken)
+    /// <param name="localSeries">The title of the series here the books belong to: they go into a folder of that name; null: the remote's name</param>
+    public async Task<List<RemoteImport>> PickAsync(string remoteId, string libraryId, string seriesId, IReadOnlyList<string> bookIds, CancellationToken cancellationToken,
+        string? localSeries = null)
     {
         if (bookIds.Count is 0 or > MaxPick)
         {
@@ -165,13 +167,13 @@ public sealed class RemoteImportService(
                 RemoteId = remoteId,
                 RemoteBookId = book.Id,
                 LibraryId = libraryId,
-                Series = book.SeriesTitle,
-                Folder = book.Oneshot ? null : book.Folder,
+                Series = localSeries ?? book.SeriesTitle,
+                Folder = book.Oneshot || localSeries is not null ? null : book.Folder,
                 FileName = book.FileName,
                 Size = book.Size,
                 Hash = book.Hash,
                 Isbn = book.Isbn,
-                Oneshot = book.Oneshot,
+                Oneshot = book.Oneshot && localSeries is null,
                 State = RemoteImportStates.Queued,
             }).ToList(), cancellationToken);
         logger.LogInformation("{Count} books of a remote series picked to import into library {Library}", added.Count, libraryId);

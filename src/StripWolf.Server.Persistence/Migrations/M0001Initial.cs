@@ -1701,4 +1701,41 @@ internal static class M0001Initial
         CREATE INDEX IF NOT EXISTS ix_book_catalogue_match_series ON book_catalogue_match (series_id);
         CREATE INDEX IF NOT EXISTS ix_book_catalogue_match_state ON book_catalogue_match (state) WHERE state IN ('PENDING', 'FAILED');
         """;
+
+    /// <summary>
+    /// Missing books (docs/missing-books.md); added in place before the first release and run on every open like
+    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string MissingBooksSql = """
+        -- an admin's decisions about a series' missing numbers: complete = nothing is missing; ignored: numbers that are not missing
+        -- ("4,17"). The missing numbers themselves are worked out from the books when they are asked for
+        CREATE TABLE IF NOT EXISTS missing_choice (
+            series_id TEXT PRIMARY KEY NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            complete INTEGER NOT NULL DEFAULT 0,
+            ignored TEXT NOT NULL DEFAULT ''
+        ) WITHOUT ROWID;
+        -- a series looked up on a remote server; numbers: those missing then ("4,17"), a new one makes the look-up due again
+        CREATE TABLE IF NOT EXISTS missing_remote_check (
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            remote_id TEXT NOT NULL REFERENCES sync_remote (id) ON DELETE CASCADE,
+            checked_date TEXT NOT NULL,
+            numbers TEXT NOT NULL,
+            error TEXT NULL,
+            PRIMARY KEY (series_id, remote_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_missing_remote_check_remote ON missing_remote_check (remote_id);
+        -- the books such a look-up found (missing here, or newer than the last one here)
+        CREATE TABLE IF NOT EXISTS missing_remote_book (
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            remote_id TEXT NOT NULL REFERENCES sync_remote (id) ON DELETE CASCADE,
+            remote_book_id TEXT NOT NULL,
+            remote_series_id TEXT NOT NULL,
+            number INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            file_name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            PRIMARY KEY (series_id, remote_id, remote_book_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_missing_remote_book_remote ON missing_remote_book (remote_id);
+        """;
 }

@@ -1739,6 +1739,7 @@ public static class Text
         "LookupIsbn" => L("TaskType_LookupIsbn"),
         "MatchIsbnByTitle" => L("TaskType_MatchIsbnByTitle"),
         "FillMatchedIssues" => L("TaskType_FillMatchedIssues"),
+        "FindMissingBooks" => L("TaskType_FindMissingBooks"),
         "WriteDetails" => L("TaskType_WriteDetails"),
         "AutomaticCovers" => L("TaskType_AutomaticCovers"),
         "CropWideCovers" => L("TaskType_CropWideCovers"),
@@ -3013,6 +3014,41 @@ public static class Text
         < 0 => L("BackgroundPriority_Low"),
         _ => L("BackgroundPriority_Normal"),
     };
+
+    // ---------- missing books (admins) ----------
+    public static string MissingBooks => L("MissingBooks");
+    public static string MissingBooksIntro => L("MissingBooksIntro");
+    public static string MissingAllLibraries => L("MissingAllLibraries");
+    public static string MissingFilterOpen => L("MissingFilterOpen");
+    public static string MissingFilterFound => L("MissingFilterFound");
+    public static string MissingFilterNotFound => L("MissingFilterNotFound");
+    public static string MissingFilterDone => L("MissingFilterDone");
+    public static string MissingNone => L("MissingNone");
+    public static string MissingNoRemotes => L("MissingNoRemotes");
+    public static string MissingNumbers => L("MissingNumbers");
+    public static string MissingIgnored => L("MissingIgnored");
+    public static string MissingComplete => L("MissingComplete");
+    public static string MissingCompleteUndo => L("MissingCompleteUndo");
+    public static string MissingIsComplete => L("MissingIsComplete");
+    public static string MissingCheckNow => L("MissingCheckNow");
+    public static string MissingChecking => L("MissingChecking");
+    public static string MissingNotChecked => L("MissingNotChecked");
+    public static string MissingNewer => L("MissingNewer");
+    public static string MissingOtherCopy => L("MissingOtherCopy");
+    public static string MissingSelectAll => L("MissingSelectAll");
+    public static string MissingSelectNone => L("MissingSelectNone");
+    public static string MissingOnImportPage => L("MissingOnImportPage");
+    public static string MissingSummary(int series, int numbers) => F("MissingSummary_2", N(series), N(numbers));
+    public static string MissingToCheck(int n) => n == 1 ? L("MissingToCheck_1") : F("MissingToCheck_2", N(n));
+    public static string MissingRemoteProblem(string remote, string problem) => F("MissingRemoteProblem_2", remote, problem);
+    public static string MissingHave(int books, int first, int last) => F("MissingHave_3", N(books), first, last);
+    public static string MissingIgnoreNumber(int number) => F("MissingIgnoreNumber_1", number);
+    public static string MissingRestoreNumber(int number) => F("MissingRestoreNumber_1", number);
+    public static string MissingChecked(string date) => F("MissingChecked_1", date);
+    public static string MissingCheckedNone(string date) => F("MissingCheckedNone_1", date);
+    public static string MissingRetrieve(int n) => n == 0 ? L("MissingRetrieve_0") : F("MissingRetrieve_1", N(n));
+    public static string MissingRetrieved(int n) => n == 1 ? L("MissingRetrieved_1") : F("MissingRetrieved_2", N(n));
+    public static string MissingNoImportFolder(string library) => F("MissingNoImportFolder_1", library);
 
     // ---------- loose books (admins) ----------
     public static string LooseBooks => L("LooseBooks");
