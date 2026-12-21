@@ -1733,6 +1733,7 @@ public static class Text
         "ReadBookIsbnText" => L("TaskType_ReadBookIsbnText"),
         "LookupIsbn" => L("TaskType_LookupIsbn"),
         "MatchIsbnByTitle" => L("TaskType_MatchIsbnByTitle"),
+        "FillMatchedIssues" => L("TaskType_FillMatchedIssues"),
         "WriteDetails" => L("TaskType_WriteDetails"),
         "AutomaticCovers" => L("TaskType_AutomaticCovers"),
         "CropWideCovers" => L("TaskType_CropWideCovers"),

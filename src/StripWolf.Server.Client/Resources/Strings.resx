@@ -2503,4 +2503,5 @@ The link works once, until {1}.</value></data>
   <data name="FindInCatalogueTitlesApplyHintNoLookup" xml:space="preserve"><value>Apply makes the ticked albums' ISBNs the books' ISBNs (as a match: a barcode or the OCR still replace them). Turn on "Fill in book details by ISBN or UPC" for the library to get their details.</value></data>
   <data name="FindInCatalogueTitlesApplied_1" xml:space="preserve"><value>1 album took its ISBN.</value></data>
   <data name="FindInCatalogueTitlesApplied_2" xml:space="preserve"><value>{0} albums took their ISBN.</value></data>
+  <data name="TaskType_FillMatchedIssues" xml:space="preserve"><value>Filling in matched catalogue issues</value></data>
 </root>

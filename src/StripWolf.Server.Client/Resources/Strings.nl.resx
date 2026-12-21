@@ -2503,4 +2503,5 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="FindInCatalogueTitlesApplyHintNoLookup" xml:space="preserve"><value>Toepassen maakt de ISBN's van de aangevinkte albums de ISBN's van de boeken (als match: een barcode of de OCR vervangen ze nog steeds). Zet "Boekdetails aanvullen via ISBN of UPC" aan voor de bibliotheek om hun gegevens te krijgen.</value></data>
   <data name="FindInCatalogueTitlesApplied_1" xml:space="preserve"><value>1 album kreeg zijn ISBN.</value></data>
   <data name="FindInCatalogueTitlesApplied_2" xml:space="preserve"><value>{0} albums kregen hun ISBN.</value></data>
+  <data name="TaskType_FillMatchedIssues" xml:space="preserve"><value>Gekoppelde catalogusnummers aanvullen</value></data>
 </root>

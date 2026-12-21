@@ -2503,4 +2503,5 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="FindInCatalogueTitlesApplyHintNoLookup" xml:space="preserve"><value>Übernehmen macht die ISBNs der angekreuzten Alben zu den ISBNs der Bücher (als Treffer: ein Barcode oder die OCR ersetzen sie weiterhin). Schalten Sie „Buchdetails per ISBN oder UPC ergänzen“ für die Bibliothek ein, um ihre Angaben zu bekommen.</value></data>
   <data name="FindInCatalogueTitlesApplied_1" xml:space="preserve"><value>1 Album hat seine ISBN übernommen.</value></data>
   <data name="FindInCatalogueTitlesApplied_2" xml:space="preserve"><value>{0} Alben haben ihre ISBN übernommen.</value></data>
+  <data name="TaskType_FillMatchedIssues" xml:space="preserve"><value>Zugeordnete Katalog-Hefte ausfüllen</value></data>
 </root>
