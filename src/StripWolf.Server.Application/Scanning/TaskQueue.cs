@@ -165,6 +165,19 @@ public sealed record ConvertLibraryTask(string LibraryId) : ServerTask
 }
 
 /// <summary>
+/// Let the books of a library take over the results of uploaded identification files for their file hash (see
+/// <see cref="Identification.KnownIdentificationService"/>): database work only, ahead of the barcode search and the OCR
+/// </summary>
+public sealed record ApplyIdentificationFileTask(string LibraryId) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => "identification-file:" + LibraryId;
+
+    public override bool LowPriority => true;
+}
+
+/// <summary>
 /// Read the barcode on the last page of the books of a library that have no ISBN (library option importBarcodeIsbn), after its scan
 /// and conversions (see <see cref="Barcodes.BarcodeService"/>)
 /// </summary>

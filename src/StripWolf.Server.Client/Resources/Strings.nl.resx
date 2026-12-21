@@ -451,10 +451,10 @@
   <data name="ImportComicInfoReadList" xml:space="preserve"><value>ComicInfo: leeslijsten (StoryArc, AlternateSeries)</value></data>
   <data name="ImportComicInfoSeriesAppendVolume" xml:space="preserve"><value>ComicInfo: deel aan de serietitel toevoegen</value></data>
   <data name="ImportLocalArtwork" xml:space="preserve"><value>Lokale afbeeldingen (omslagbestanden)</value></data>
-  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN uit de streepjescode op de omslagen</value></data>
-  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Boeken zonder ISBN in hun ComicInfo.xml krijgen het ISBN dat als streepjescode gedrukt staat: op de achterkant, anders op de voorkant of pagina 2 en 3 (waar Amerikaanse comics hun UPC drukken). Draait na scans en omzettingen op de achtergrond, één boek tegelijk.</value></data>
-  <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN uit de colofonpagina (tekstherkenning)</value></data>
-  <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes nog geen ISBN hebben: de eerste pagina's na de omslag en de laatste vóór de achterkant die alleen tekst bevatten (het colofon, met uitgever, makers en ISBN) worden op de server met tekstherkenning (OCR) gelezen. Er wordt niets verstuurd. Duurt ongeveer een seconde per tekstpagina (langer op een kleine NAS) en gebruikt intussen ongeveer 200 MB geheugen, op de achtergrond met de laagste prioriteit.</value></data>
+  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN of UPC uit de streepjescode op de omslagen</value></data>
+  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Boeken zonder ISBN in hun ComicInfo.xml krijgen het ISBN of de UPC die als streepjescode gedrukt staat: op de achterkant, anders op de voorkant of pagina 2 en 3 (waar Amerikaanse comics hun UPC drukken). Draait na scans en omzettingen op de achtergrond, één boek tegelijk.</value></data>
+  <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN of UPC via tekstherkenning (colofon, omslagen)</value></data>
+  <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes nog geen ISBN hebben: de eerste pagina's na de omslag en de laatste vóór de achterkant die alleen tekst bevatten (het colofon, met uitgever, makers en ISBN) worden op de server met tekstherkenning (OCR) gelezen, en de omslagen en pagina 2 en 3 op een UPC die als cijfers onder een streepjescode staat die het zoeken naar streepjescodes niet kon lezen. Er wordt niets verstuurd. Duurt ongeveer een seconde per tekstpagina (langer op een kleine NAS) en gebruikt intussen ongeveer 200 MB geheugen, op de achtergrond met de laagste prioriteit.</value></data>
   <data name="LookupIsbnMetadata" xml:space="preserve"><value>Boekdetails aanvullen via ISBN of UPC (online)</value></data>
   <data name="LookupIsbnMetadataHint" xml:space="preserve"><value>Boeken met een ISBN krijgen hun lege details (titel, samenvatting, nummer, datum, makers, uitgever en taal van de serie) van de nationale bibliotheek van het land van het ISBN (Duitsland, Frankrijk, Nederland, de VS), Open Library en Google Books. Strips zonder ISBN waarvan de streepjescode de UPC van een los nummer is, krijgen ze van Metron, zodra er bij Instellingen een Metron-account is ingevuld. Alleen de ISBN's en UPC's worden verstuurd; details uit ComicInfo.xml en je eigen wijzigingen gaan altijd voor. Draait op de achtergrond.</value></data>
   <data name="LookupIsbn" xml:space="preserve"><value>Aanvullen via ISBN</value></data>
@@ -1892,7 +1892,7 @@
   <data name="IdentificationFile" xml:space="preserve"><value>Herkenningsbestand</value></data>
   <data name="IdentificationFileIntro" xml:space="preserve"><value>Wat het zoeken naar streepjescodes en de tekstherkenning per stripbestand (op checksum) vonden, in één klein gecomprimeerd bestand. Upload het naar een opnieuw ingerichte server met dezelfde bestanden: die neemt de ISBN's en UPC's over in plaats van elke strip opnieuw te lezen, en dat scheelt uren. Het bevat geen accounts en geen leesvoortgang.</value></data>
   <data name="IdentificationFileDownload" xml:space="preserve"><value>Herkenningsbestand downloaden</value></data>
-  <data name="IdentificationFileUploadHint" xml:space="preserve"><value>Een herkenningsbestand van deze of een andere server. Boeken met een overeenkomend bestand nemen de resultaten over waar hun bibliotheek naar streepjescodes of ISBN-tekst zoekt, nu en wanneer ze later gescand worden; wat deze server zelf vond, gaat altijd voor.</value></data>
+  <data name="IdentificationFileUploadHint" xml:space="preserve"><value>Een herkenningsbestand van deze of een andere server. Boeken met een overeenkomend bestand nemen de resultaten over, nu en wanneer ze later gescand worden, ook in bibliotheken die zelf niet naar streepjescodes of ISBN-tekst zoeken; wat deze server zelf vond, gaat altijd voor.</value></data>
   <data name="IdentificationFileUpload" xml:space="preserve"><value>Herkenningsbestand uploaden</value></data>
   <data name="IdentificationFileUploaded" xml:space="preserve"><value>Het herkenningsbestand is ingelezen.</value></data>
   <data name="IdentificationFileUploadFailed" xml:space="preserve"><value>Het herkenningsbestand is niet ingelezen: {0}</value></data>
@@ -2061,6 +2061,7 @@
   <data name="TaskType_FindUnfinishedWork" xml:space="preserve"><value>Zoeken naar onafgemaakt werk</value></data>
   <data name="TaskType_HashLibrary" xml:space="preserve"><value>Bestandshashes berekenen</value></data>
   <data name="TaskType_ConvertLibrary" xml:space="preserve"><value>Omzettingen naar CBZ inplannen</value></data>
+  <data name="TaskType_ApplyIdentificationFile" xml:space="preserve"><value>Herkenningsbestand overnemen</value></data>
   <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Streepjescodes lezen</value></data>
   <data name="TaskType_HashPages" xml:space="preserve"><value>Herhaalde pagina's zoeken</value></data>
   <data name="TaskType_ReadPanels" xml:space="preserve"><value>ACBF-panelen lezen</value></data>

@@ -27,11 +27,10 @@ public interface IKnownIdentificationRepository
 
     /// <summary>
     /// The books of a library after <paramref name="afterBookId"/> (in id order, at most <paramref name="limit"/>) whose file hash has a
-    /// stored record with a result their library would search for and has no result of its own for at the file state it has now:
-    /// with <paramref name="barcodes"/> a barcode result for a book that waits for the barcode search, with <paramref name="ocr"/>
-    /// an OCR result for a book without an ISBN of its own
+    /// stored record with a result the book has none of its own for at the file state it has now: a barcode result for a book the
+    /// barcode search would read, an OCR result for a book without an ISBN of its own (whether the library's searches are on or not)
     /// </summary>
-    Task<List<KnownMatch>> ListMatchesAsync(string libraryId, bool barcodes, bool ocr, string? afterBookId, int limit, CancellationToken cancellationToken = default);
+    Task<List<KnownMatch>> ListMatchesAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Stores the results as if the book's searches had found them (in one transaction; a book whose file changed meanwhile is left

@@ -159,19 +159,19 @@ public sealed class KnownIdentificationRepository(Database database) : IKnownIde
     }
 
     /// <inheritdoc />
-    public Task<List<KnownMatch>> ListMatchesAsync(string libraryId, bool barcodes, bool ocr, string? afterBookId, int limit,
-        CancellationToken cancellationToken = default)
+    public Task<List<KnownMatch>> ListMatchesAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
-            // a barcode result for a book the barcode search would read, an OCR result for a book that needs an ISBN; neither over a
-            // result the book has of its own for the file state it has now (a search of this server wins)
+            // a barcode result for a book the barcode search would read, an OCR result for a book that needs an ISBN, whether the
+            // library searches or not (the results cost nothing); neither over a result the book has of its own for the file state it
+            // has now (a search of this server wins)
             var barcode = $"""
-                ($barcodes = 1 AND k.has_barcode = 1 AND {BarcodeRepository.Pending("0")}
+                (k.has_barcode = 1 AND {BarcodeRepository.Pending("0")}
                  AND (bc.book_id IS NULL OR bc.file_size <> b.file_size OR bc.file_last_modified <> b.file_last_modified))
                 """;
             var text = $"""
-                ($ocr = 1 AND k.has_ocr = 1 AND {BarcodeRepository.InCatalogue}
+                (k.has_ocr = 1 AND {BarcodeRepository.InCatalogue}
                  AND (bm.isbn = '' OR bm.isbn_source = '{IsbnSources.Matched}') AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
                  AND (bo.book_id IS NULL OR bo.file_size <> b.file_size OR bo.file_last_modified <> b.file_last_modified))
                 """;
@@ -188,7 +188,7 @@ public sealed class KnownIdentificationRepository(Database database) : IKnownIde
                 ORDER BY b.id
                 LIMIT $n
                 """);
-            command.P("$l", libraryId).P("$barcodes", barcodes).P("$ocr", ocr).P("$after", afterBookId ?? "").P("$n", limit);
+            command.P("$l", libraryId).P("$after", afterBookId ?? "").P("$n", limit);
             var list = new List<KnownMatch>();
             using var reader = command.ExecuteReader();
             while (reader.Read())

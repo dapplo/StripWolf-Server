@@ -746,7 +746,7 @@ stored as a GTIN with the source `OCR` for duplicates and the Metron lookup. Sta
 result, page, line, code), `isbn_source = 'OCR'`. Pipeline, rules, memory and platforms: `docs/ocr.md`.
 
 Both searches' results can be taken to another server per book file: an identification file (download/upload on the Backups page,
-`known_identification`), whose records books with the same file hash take over before their library's searches would read them
+`known_identification`), whose records books with the same file hash take over (also in libraries that do not search) before a search would read them
 (`KnownIdentificationService`, docs/identification-file.md).
 
 ### ISBN lookup

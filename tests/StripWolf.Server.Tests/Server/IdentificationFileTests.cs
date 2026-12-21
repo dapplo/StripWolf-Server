@@ -153,16 +153,16 @@ public class IdentificationFileTests
             Assert.Equal(3, result["files"]!.GetValue<int>());
             Assert.Equal(1, result["lookups"]!.GetValue<int>());
             Assert.Equal(3, result["skipped"]!.GetValue<int>());
-            // the library searches nothing yet: nothing is taken over
-            Assert.Equal(0, result["books"]!.GetValue<int>());
+            // taken over at once, although the library searches nothing itself
+            Assert.Equal(2, result["books"]!.GetValue<int>());
         }
         var status = await TestServer.JsonAsync(await admin.GetAsync(Url, Ct));
         Assert.Equal((3, 3, 1, 2), (status["files"]!.GetValue<int>(), status["withBarcode"]!.GetValue<int>(), status["withOcr"]!.GetValue<int>(),
             status["matchingBooks"]!.GetValue<int>()));
         Assert.NotNull(status["lastUpload"]);
-        Assert.Equal(("", null), Isbn((await BooksAsync(admin))["Saga 1"]));
+        Assert.Equal((IsbnA, "BARCODE"), Isbn((await BooksAsync(admin))["Saga 1"]));
 
-        // switched on: the known files take their results over, the other book is searched (and has no barcode)
+        // switched on: the other book is searched (and has no barcode); the results taken over stay
         (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { importBarcodeIsbn = true, importOcrIsbn = true }, Ct))
             .EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
@@ -246,6 +246,25 @@ public class IdentificationFileTests
         books = await BooksAsync(admin);
         Assert.Equal((IsbnA, "BARCODE"), Isbn(books["Saga 1"]));
         Assert.Equal((IsbnB, "BARCODE"), Isbn(books["Saga 2"]));
+    }
+
+    [Fact]
+    public async Task Books_scanned_after_the_upload_take_their_results_over()
+    {
+        using var server = new TestServer();
+        var path = Path.Combine(server.LibraryPath, "Saga", "Saga 1.cbz");
+        WriteComic(path, null, 10);
+        var hash = StripWolf.Archives.FileHashes.ComputeXxh128(path, Ct);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var barcodeVersion = server.Services.GetRequiredService<IBarcodeReader>().Version;
+        using (var upload = await UploadAsync(admin, Gzip([Header, $$$"""{"file":"{{{hash}}}","barcode":{"version":{{{barcodeVersion}}},"result":"FOUND","code":"{{{IsbnA}}}","page":3}}"""])))
+        {
+            Assert.Equal(1, (await TestServer.JsonAsync(upload))["files"]!.GetValue<int>());
+        }
+        // a library made afterwards, which does not search for barcodes: its scan finds the file, the book takes the result over
+        await LibraryAsync(admin, server.LibraryPath, barcodes: false);
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal((IsbnA, "BARCODE"), Isbn((await BooksAsync(admin))["Saga 1"]));
     }
 
     [Fact]

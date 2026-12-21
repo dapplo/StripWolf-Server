@@ -38,12 +38,13 @@ while the first scan runs. Deleting the stored records changes no book.
 
 ## How a book takes a result over
 
-Right after an upload and at the start of every run of a library's barcode search and OCR (before they wait for conversions or
-readers), the books whose file hash has a record take its results over, in batches:
+Right after an upload, when books got their file hash (a short database pass, `ApplyIdentificationFileTask`, queued after scans and
+hashing like the other passes) and at the start of every run of a library's barcode search and OCR, the books whose file hash has a
+record take its results over, in batches:
 
-- Only where the library's own search would run: the barcode result with `importBarcodeIsbn` for a book that waits for the barcode
-  search, the OCR result with `importOcrIsbn` for a book without an ISBN of its own (none from the file or a person, none locked). A
-  library with neither option takes nothing over; switching an option on later takes the results over then.
+- In every library, whether its barcode search and OCR are on or not: those options decide what the server reads itself, and a
+  result that is already known costs nothing. The barcode result goes to a book the barcode search would read (no ISBN from its file
+  or a person, none locked, no ComicInfo GTIN), the OCR result to a book without an ISBN of its own.
 - Never over a result of the server's own search of the same file state: the server's own reading wins.
 - Through the same writes as the searches' own results: the ISBN with the source `BARCODE` or `OCR` (only while the book has none),
   the barcode number in the duplicates and the UPC lookup, the OCR's other ISBNs and kept pages. The book shows the result as if the

@@ -451,10 +451,10 @@
   <data name="ImportComicInfoReadList" xml:space="preserve"><value>ComicInfo: Leselisten (StoryArc, AlternateSeries)</value></data>
   <data name="ImportComicInfoSeriesAppendVolume" xml:space="preserve"><value>ComicInfo: Band an den Serientitel anhängen</value></data>
   <data name="ImportLocalArtwork" xml:space="preserve"><value>Lokale Bilder (Titelbild-Dateien)</value></data>
-  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN aus dem Strichcode auf den Umschlägen</value></data>
-  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Bücher ohne ISBN in ihrer ComicInfo.xml bekommen die, die als Strichcode gedruckt ist: auf der Rückseite, sonst auf dem Titelbild oder den Seiten 2 und 3 (wo US-Comics ihren UPC drucken). Läuft nach Scans und Umwandlungen im Hintergrund, ein Buch nach dem anderen.</value></data>
-  <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN aus der Impressumsseite (Texterkennung)</value></data>
-  <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Bücher, die nach der Strichcode-Suche noch keine ISBN haben: Die ersten Seiten nach dem Titelbild und die letzten vor der Rückseite, die nur Text enthalten (das Impressum mit Verlag, Mitwirkenden und ISBN), werden auf dem Server per Texterkennung (OCR) gelesen. Es wird nichts verschickt. Dauert etwa eine Sekunde pro Textseite (auf einem kleinen NAS länger) und braucht dabei etwa 200 MB Speicher, im Hintergrund mit niedrigster Priorität.</value></data>
+  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN oder UPC aus dem Strichcode auf den Umschlägen</value></data>
+  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Bücher ohne ISBN in ihrer ComicInfo.xml bekommen die ISBN oder den UPC, die als Strichcode gedruckt sind: auf der Rückseite, sonst auf dem Titelbild oder den Seiten 2 und 3 (wo US-Comics ihren UPC drucken). Läuft nach Scans und Umwandlungen im Hintergrund, ein Buch nach dem anderen.</value></data>
+  <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN oder UPC per Texterkennung (Impressum, Umschläge)</value></data>
+  <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Bücher, die nach der Strichcode-Suche noch keine ISBN haben: Die ersten Seiten nach dem Titelbild und die letzten vor der Rückseite, die nur Text enthalten (das Impressum mit Verlag, Mitwirkenden und ISBN), werden auf dem Server per Texterkennung (OCR) gelesen, und die Umschläge und Seiten 2 und 3 nach einem UPC, der als Ziffern unter einem Strichcode steht, den die Strichcode-Suche nicht lesen konnte. Es wird nichts verschickt. Dauert etwa eine Sekunde pro Textseite (auf einem kleinen NAS länger) und braucht dabei etwa 200 MB Speicher, im Hintergrund mit niedrigster Priorität.</value></data>
   <data name="LookupIsbnMetadata" xml:space="preserve"><value>Buchdetails per ISBN oder UPC ergänzen (online)</value></data>
   <data name="LookupIsbnMetadataHint" xml:space="preserve"><value>Bücher mit ISBN bekommen ihre leeren Details (Titel, Zusammenfassung, Nummer, Datum, Mitwirkende, Verlag und Sprache der Serie) von der Nationalbibliothek des ISBN-Landes (Deutschland, Frankreich, Niederlande, USA), Open Library und Google Books. Comics ohne ISBN, deren Strichcode der UPC eines Einzelhefts ist, bekommen sie von Metron, sobald in den Einstellungen ein Metron-Konto eingetragen ist. Es werden nur die ISBNs und UPCs gesendet; Details aus der ComicInfo.xml und deine Änderungen haben immer Vorrang. Läuft im Hintergrund.</value></data>
   <data name="LookupIsbn" xml:space="preserve"><value>Per ISBN ergänzen</value></data>
@@ -1892,7 +1892,7 @@
   <data name="IdentificationFile" xml:space="preserve"><value>Erkennungsdatei</value></data>
   <data name="IdentificationFileIntro" xml:space="preserve"><value>Was die Strichcode-Suche und die Texterkennung gefunden haben, je Comic-Datei (nach ihrer Prüfsumme), in einer kleinen komprimierten Datei. Lade sie auf einen neu eingerichteten Server mit denselben Dateien hoch: Er übernimmt die ISBNs und UPCs, statt jeden Comic erneut zu lesen, und spart so Stunden. Sie enthält keine Konten und keinen Lesefortschritt.</value></data>
   <data name="IdentificationFileDownload" xml:space="preserve"><value>Erkennungsdatei herunterladen</value></data>
-  <data name="IdentificationFileUploadHint" xml:space="preserve"><value>Eine Erkennungsdatei dieses oder eines anderen Servers. Bücher mit passender Datei übernehmen ihre Ergebnisse, wo ihre Bibliothek nach Strichcodes oder ISBN-Text sucht, jetzt und wenn sie später gescannt werden; was dieser Server selbst gefunden hat, hat immer Vorrang.</value></data>
+  <data name="IdentificationFileUploadHint" xml:space="preserve"><value>Eine Erkennungsdatei dieses oder eines anderen Servers. Bücher mit passender Datei übernehmen ihre Ergebnisse, jetzt und wenn sie später gescannt werden, auch in Bibliotheken, die selbst nicht nach Strichcodes oder ISBN-Text suchen; was dieser Server selbst gefunden hat, hat immer Vorrang.</value></data>
   <data name="IdentificationFileUpload" xml:space="preserve"><value>Erkennungsdatei hochladen</value></data>
   <data name="IdentificationFileUploaded" xml:space="preserve"><value>Die Erkennungsdatei wurde eingelesen.</value></data>
   <data name="IdentificationFileUploadFailed" xml:space="preserve"><value>Die Erkennungsdatei wurde nicht eingelesen: {0}</value></data>
@@ -2061,6 +2061,7 @@
   <data name="TaskType_FindUnfinishedWork" xml:space="preserve"><value>Suche nach unerledigter Arbeit</value></data>
   <data name="TaskType_HashLibrary" xml:space="preserve"><value>Datei-Hashes berechnen</value></data>
   <data name="TaskType_ConvertLibrary" xml:space="preserve"><value>Umwandlungen in CBZ einreihen</value></data>
+  <data name="TaskType_ApplyIdentificationFile" xml:space="preserve"><value>Erkennungsdatei übernehmen</value></data>
   <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Strichcodes lesen</value></data>
   <data name="TaskType_HashPages" xml:space="preserve"><value>Wiederholte Seiten suchen</value></data>
   <data name="TaskType_ReadPanels" xml:space="preserve"><value>ACBF-Panels lesen</value></data>

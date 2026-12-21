@@ -5,10 +5,11 @@ namespace StripWolf.Server.Application.Identification;
 /// file (with the catalogue answers for the codes), and uploads such a file to a server set up afresh, which then takes the results
 /// over for every book whose file has the same hash instead of reading the file again: hours of barcode and OCR work saved.
 /// <para>
-/// The uploaded records are kept (<c>known_identification</c>): books scanned later take them over too. A library takes a result
-/// over only where its own search would run (library options <c>importBarcodeIsbn</c>, <c>importOcrIsbn</c>), and never over a
-/// result of its own search; it does so right after the upload and before each run of its barcode search and OCR
-/// (<see cref="ApplyAsync"/>). A result of an older reader version is taken over like one the server found itself: the search
+/// The uploaded records are kept (<c>known_identification</c>): books scanned later take them over too. Every library takes the
+/// results over, whether its barcode search and OCR are on or not (those options decide what the server reads itself; a result
+/// that is known costs nothing), but never over a result of its own search: right after the upload, when its books got their file
+/// hash (<see cref="ApplyIdentificationFileTask"/>, after scans and hashing) and before each run of its barcode search and OCR
+/// (<see cref="ApplyAsync(Library, CancellationToken)"/>). A result of an older reader version is taken over like one the server found itself: the search
 /// reads such a book again where a newer reader would (the OCR from the kept page lines, without reading the file).
 /// </para>
 /// </summary>
@@ -127,14 +128,27 @@ public sealed class KnownIdentificationService(
         return new KnownImport(files, lookups, skipped, books);
     }
 
+    /// <summary>Whether books of the library would take results over (<see cref="UnfinishedWork"/>)</summary>
+    public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken) =>
+        !library.Unavailable && (await known.ListMatchesAsync(library.Id, null, 1, cancellationToken)).Count > 0;
+
+    /// <summary>The run of <see cref="ApplyIdentificationFileTask"/></summary>
+    public async Task ApplyAsync(string libraryId, CancellationToken cancellationToken)
+    {
+        if (await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken) is { } library)
+        {
+            await ApplyAsync(library, cancellationToken);
+        }
+    }
+
     /// <summary>
-    /// Lets the books of a library take over the stored results of their files (where its searches would run and it has none of its
-    /// own); the number of books that took results over. Queues the catalogue lookup of the codes taken over and the OCR of the books
-    /// whose barcode search is done now.
+    /// Lets the books of a library take over the stored results of their files (where they have none of their own); the number of
+    /// books that took results over. Queues the catalogue lookup of the codes taken over and the OCR of the books whose barcode search
+    /// is done now.
     /// </summary>
     public async Task<int> ApplyAsync(Library library, CancellationToken cancellationToken)
     {
-        if (library.Unavailable || !(library.ImportBarcodeIsbn || library.ImportOcrIsbn))
+        if (library.Unavailable)
         {
             return 0;
         }
@@ -142,7 +156,7 @@ public sealed class KnownIdentificationService(
         string? after = null;
         while (true)
         {
-            var matches = await known.ListMatchesAsync(library.Id, library.ImportBarcodeIsbn, library.ImportOcrIsbn, after, Batch, cancellationToken);
+            var matches = await known.ListMatchesAsync(library.Id, after, Batch, cancellationToken);
             if (matches.Count == 0)
             {
                 break;

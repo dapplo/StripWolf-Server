@@ -1659,6 +1659,7 @@ public static class Text
         "FindUnfinishedWork" => L("TaskType_FindUnfinishedWork"),
         "HashLibrary" => L("TaskType_HashLibrary"),
         "ConvertLibrary" => L("TaskType_ConvertLibrary"),
+        "ApplyIdentificationFile" => L("TaskType_ApplyIdentificationFile"),
         "ReadBarcodes" => L("TaskType_ReadBarcodes"),
         "HashPages" => L("TaskType_HashPages"),
         "ReadPanels" => L("TaskType_ReadPanels"),

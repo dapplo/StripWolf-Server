@@ -1925,7 +1925,7 @@ This server's results as `stripwolf-identification-<date>.jsonl.gz` (`applicatio
 ### POST admin/identification-file
 
 The body is an identification file (up to 1 GiB). Its records are stored (replacing older ones of the same file hash), its catalogue
-answers go into the cache, and the books of every library take the results over where their searches would run:
+answers go into the cache, and the books of every library take the results over (whether the library searches itself or not):
 
 ```json
 { "files": 41230, "lookups": 9120, "skipped": 0, "books": 40987 }
