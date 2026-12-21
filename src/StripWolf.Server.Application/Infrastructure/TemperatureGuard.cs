@@ -48,10 +48,19 @@ public sealed class TemperatureGuard(ITemperatureSensors sensors, BackgroundPaus
     /// <summary>What the guard does now</summary>
     public HeatState State => Report.State;
 
+    /// <summary>
+    /// Takes the first reading while the host starts, before any other background service starts its work (this one is registered
+    /// right after the pause loader) and before the first request: <see cref="BackgroundService"/> runs <see cref="ExecuteAsync"/>
+    /// on the thread pool, so a reading there could come after both
+    /// </summary>
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        Check();
+        return base.StartAsync(cancellationToken);
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // the first reading before any other background service starts its work (this one is registered right after the pause loader)
-        Check();
         using var timer = new PeriodicTimer(Interval, clock);
         try
         {
