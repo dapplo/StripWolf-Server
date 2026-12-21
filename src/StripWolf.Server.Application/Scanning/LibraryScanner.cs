@@ -724,7 +724,7 @@ public sealed class LibraryScanner(
         {
             queue.Enqueue(new HashPagesTask(library.Id));
         }
-        await unfinished.QueueAsync(library, cancellationToken, task => task is ReadBarcodesTask or ReadIsbnTextTask or LookupIsbnTask);
+        await unfinished.QueueAsync(library, cancellationToken, task => task is ApplyIdentificationFileTask or ReadBarcodesTask or ReadIsbnTextTask or LookupIsbnTask);
     }
 
     /// <summary>
@@ -884,6 +884,8 @@ public sealed class LibraryScanner(
             }
         }
         logger.LogInformation("Hashed {Count} files of library {Library}", pending.Count, library.Name);
+        // files with a hash now may have results in an uploaded identification file
+        await unfinished.QueueAsync(library, cancellationToken, task => task is ApplyIdentificationFileTask);
     }
 
     /// <summary>

@@ -24,6 +24,9 @@ complete, so a crash never leaves a file that looks like a backup. The file has 
 A backup needs free space for the uncompressed copy and the zip; with less than twice the database size free it is not tried (the
 Backups page shows why).
 
+A backup is the whole database. To set up a server afresh without hours of barcode and OCR work, the smaller identification file
+(docs/identification-file.md) carries only what the searches found, per book file, to any server with the same files.
+
 ## When
 
 - **On a schedule** (`StripWolf:Backup:IntervalHours`, default 6, 1 to 24): checked once a minute, the first time 5 minutes after the

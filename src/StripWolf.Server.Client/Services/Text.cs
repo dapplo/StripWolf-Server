@@ -1659,6 +1659,7 @@ public static class Text
         "FindUnfinishedWork" => L("TaskType_FindUnfinishedWork"),
         "HashLibrary" => L("TaskType_HashLibrary"),
         "ConvertLibrary" => L("TaskType_ConvertLibrary"),
+        "ApplyIdentificationFile" => L("TaskType_ApplyIdentificationFile"),
         "ReadBarcodes" => L("TaskType_ReadBarcodes"),
         "HashPages" => L("TaskType_HashPages"),
         "ReadPanels" => L("TaskType_ReadPanels"),
@@ -2339,6 +2340,17 @@ public static class Text
     public static string BackupUploadFailed(string error) => F("BackupUploadFailed", error);
     public static string BackupStarted => L("BackupStarted");
     public static string BackupDocs => L("BackupDocs");
+    public static string IdentificationFile => L("IdentificationFile");
+    public static string IdentificationFileIntro => L("IdentificationFileIntro");
+    public static string IdentificationFileDownload => L("IdentificationFileDownload");
+    public static string IdentificationFileUploadHint => L("IdentificationFileUploadHint");
+    public static string IdentificationFileUpload => L("IdentificationFileUpload");
+    public static string IdentificationFileUploaded => L("IdentificationFileUploaded");
+    public static string IdentificationFileUploadFailed(string error) => F("IdentificationFileUploadFailed", error);
+    public static string IdentificationFileStored(int files, int books, System.DateTime? lastUpload) =>
+        F("IdentificationFileStored", N(files), N(books), lastUpload is { } time ? DateAndTime(time) : "");
+    public static string IdentificationFileForget => L("IdentificationFileForget");
+    public static string IdentificationFileForgetConfirm => L("IdentificationFileForgetConfirm");
 
     // updates (docs/install.md, "Updating")
     public static string UpdateTitle => L("UpdateTitle");

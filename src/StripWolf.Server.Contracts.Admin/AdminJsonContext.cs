@@ -54,6 +54,8 @@ namespace StripWolf.Server.Contracts.Admin;
 [JsonSerializable(typeof(ScanProgressDto))]
 [JsonSerializable(typeof(List<ScanHistoryEntryDto>))]
 [JsonSerializable(typeof(ScanTestDto))]
+[JsonSerializable(typeof(IdentificationFileDto))]
+[JsonSerializable(typeof(IdentificationFileUploadDto))]
 [JsonSerializable(typeof(IdentificationTestDto))]
 [JsonSerializable(typeof(IdentificationTestRequestDto))]
 [JsonSerializable(typeof(ScanTestRequestDto))]

@@ -745,6 +745,10 @@ the barcode search found no barcode), completed from the library's known series 
 stored as a GTIN with the source `OCR` for duplicates and the Metron lookup. State per book in `book_ocr` (file state, reader version,
 result, page, line, code), `isbn_source = 'OCR'`. Pipeline, rules, memory and platforms: `docs/ocr.md`.
 
+Both searches' results can be taken to another server per book file: an identification file (download/upload on the Backups page,
+`known_identification`), whose records books with the same file hash take over (also in libraries that do not search) before a search would read them
+(`KnownIdentificationService`, docs/identification-file.md).
+
 ### ISBN lookup
 
 Library option `lookupIsbnMetadata` (off by default: it sends ISBNs to third parties). Books with an ISBN get their empty details

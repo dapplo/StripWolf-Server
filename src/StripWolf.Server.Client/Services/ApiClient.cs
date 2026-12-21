@@ -840,6 +840,19 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>Where a backup file is uploaded to</summary>
     public const string BackupUploadUrl = "api/stripwolf/v1/admin/backups/upload";
 
+    /// <summary>The identification results stored from uploaded identification files (admins)</summary>
+    public Task<IdentificationFileDto> IdentificationFileAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/identification-file", AdminJsonContext.Default.IdentificationFileDto, ct);
+
+    /// <summary>Forgets the stored identification results (admins; results books took over stay)</summary>
+    public Task ForgetIdentificationFileAsync() => SendAsync(HttpMethod.Delete, "api/stripwolf/v1/admin/identification-file");
+
+    /// <summary>The download link of this server's identification file</summary>
+    public const string IdentificationFileDownloadUrl = "api/stripwolf/v1/admin/identification-file/download";
+
+    /// <summary>Where an identification file is uploaded to</summary>
+    public const string IdentificationFileUploadUrl = "api/stripwolf/v1/admin/identification-file";
+
     /// <summary>The server-wide settings with their values and origin (admins)</summary>
     public Task<ServerSettingsDto> ServerSettingsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/settings", AdminJsonContext.Default.ServerSettingsDto, ct);

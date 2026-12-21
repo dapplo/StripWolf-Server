@@ -35,6 +35,7 @@ public sealed class BarcodeService(
     BookSearchRunner runner,
     IdentificationWorkers workers,
     BookReadAhead readAhead,
+    KnownIdentificationService known,
     BackgroundThreads background,
     TimeProvider clock,
     ILogger<BarcodeService> logger)
@@ -74,6 +75,8 @@ public sealed class BarcodeService(
         {
             return;
         }
+        // books whose file has results from an identification file take them over first: those need no reading (and no waiting)
+        await known.ApplyAsync(library, cancellationToken);
         if (!await runner.WaitForConversionsAsync(Self, cancellationToken))
         {
             Yield(libraryId);
