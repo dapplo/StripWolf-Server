@@ -78,7 +78,9 @@ public sealed class SeriesMatchService(
         {
             return null;
         }
+        // the year as the title or, when the title leaves it out, the folder name gives it ("Batman (2016)")
         var (titleName, year) = IssueLineUp.SplitYear(found.Metadata.Title);
+        year ??= IssueLineUp.SplitYear(found.Name).Year;
         var searched = string.IsNullOrWhiteSpace(name) ? titleName : name.Trim()[..Math.Min(name.Trim().Length, CatalogueSearchQuery.MaxLength)];
         var (searchedName, searchedYear) = IssueLineUp.SplitYear(searched);
         year = searchedYear ?? (string.IsNullOrWhiteSpace(name) ? year : null);

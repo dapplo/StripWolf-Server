@@ -2451,4 +2451,42 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="SettingLabel_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Mindestabstand zweier Titelsuchen in einem Katalog (Sekunden)</value></data>
   <data name="SettingLabel_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Titel ohne sicheren Treffer erneut suchen nach (Tagen)</value></data>
   <data name="SettingHint_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Für die Bibliotheksoption „ISBN über den Titel finden“. Verdoppelt sich nach jeder Ablehnung durch den Katalog, bis zum 64-Fachen. Die DNB lehnte Titelsuchen schon im Abstand von 20 Sekunden ab; das Limit des Katalogs gilt auch für die ISBN-Abfragen.</value></data>
+  <data name="FindInCatalogue" xml:space="preserve"><value>Im Katalog suchen</value></data>
+  <data name="FindInCatalogueHint" xml:space="preserve"><value>Findet die Reihe in Metron und füllt leere Angaben der Bücher aus ihren Heften, nach einer Vorschau</value></data>
+  <data name="FindInCatalogueName" xml:space="preserve"><value>Name der Reihe</value></data>
+  <data name="FindInCatalogueNameHint" xml:space="preserve"><value>Ohne Jahr; das Jahr im Reihentitel wählt den Band, der in dem Jahr begann. Ändern Sie den Namen, wenn der Ordner nach einer Handlung benannt ist.</value></data>
+  <data name="FindInCatalogueNoMetron" xml:space="preserve"><value>Reihen werden in Metron gefunden. Tragen Sie unter Einstellungen (Online-Kataloge) ein Metron-API-Token ein.</value></data>
+  <data name="FindInCatalogueMatchedTo" xml:space="preserve"><value>Diese Reihe ist {0} zugeordnet: neue Bücher werden nach ihrer Nummer den Heften zugeordnet.</value></data>
+  <data name="FindInCatalogueNoVolumes" xml:space="preserve"><value>Metron kennt keine Reihe mit diesem Namen. Versuchen Sie einen anderen Namen, zum Beispiel ohne Untertitel.</value></data>
+  <data name="FindInCataloguePickVolume" xml:space="preserve"><value>Wählen Sie den Band, der diese Reihe ist. Mehrere Bände teilen sich einen Namen; das Jahr ist ihr Beginn.</value></data>
+  <data name="FindInCatalogueSuggested" xml:space="preserve"><value>passt</value></data>
+  <data name="FindInCatalogueCurrent" xml:space="preserve"><value>jetzt zugeordnet</value></data>
+  <data name="FindInCatalogueLoadingIssues" xml:space="preserve"><value>Die Hefte des Bandes werden geladen (100 pro Anfrage, je einige Sekunden)…</value></data>
+  <data name="FindInCatalogueSummary" xml:space="preserve"><value>{0} von {1} Büchern haben ein Heft mit ihrer Nummer; der Band hat {2} Hefte.</value></data>
+  <data name="FindInCatalogueTick" xml:space="preserve"><value>{0} zuordnen</value></data>
+  <data name="FindInCatalogueIssueCover" xml:space="preserve"><value>Cover von Heft #{0}</value></data>
+  <data name="FindInCatalogueIssue_1" xml:space="preserve"><value>Heft #{0}</value></data>
+  <data name="FindInCatalogueIssue_2" xml:space="preserve"><value>Heft #{0}, {1}</value></data>
+  <data name="FindInCatalogueReason_NO_NUMBER" xml:space="preserve"><value>Das Buch hat keine Nummer</value></data>
+  <data name="FindInCatalogueReason_NO_ISSUE" xml:space="preserve"><value>Der Band hat kein Heft mit dieser Nummer</value></data>
+  <data name="FindInCatalogueReason_SAME_NUMBER" xml:space="preserve"><value>ein anderes Buch hat dieselbe Nummer: vor dem Ankreuzen prüfen</value></data>
+  <data name="FindInCatalogueFills" xml:space="preserve"><value>Füllt aus: {0}</value></data>
+  <data name="FindInCatalogueFillsNothing" xml:space="preserve"><value>Nichts Leeres auszufüllen (der Link und fehlende Reihenangaben kommen dazu)</value></data>
+  <data name="FindInCatalogueState_PENDING" xml:space="preserve"><value>Zugeordnet; Angaben werden geholt</value></data>
+  <data name="FindInCatalogueState_APPLIED" xml:space="preserve"><value>Zugeordnet; ausgefüllt: {0}</value></data>
+  <data name="FindInCatalogueState_APPLIED_NONE" xml:space="preserve"><value>Zugeordnet; nichts war leer</value></data>
+  <data name="FindInCatalogueState_FAILED" xml:space="preserve"><value>Zugeordnet; Metron war nicht erreichbar, später neu versucht</value></data>
+  <data name="FindInCatalogueState_NONE" xml:space="preserve"><value>Bei der letzten Prüfung kein Heft mit seiner Nummer</value></data>
+  <data name="FindInCatalogueState_SKIPPED" xml:space="preserve"><value>Zuvor ausgelassen</value></data>
+  <data name="FindInCatalogueMissing" xml:space="preserve"><value>{0} Hefte dieses Bandes fehlen in der Reihe</value></data>
+  <data name="FindInCatalogueApplyHint" xml:space="preserve"><value>Übernehmen ordnet die angekreuzten Bücher zu und merkt sich den Band, damit neue Bücher sich selbst zuordnen. Danach werden die Angaben jedes Buchs aus Metron geholt, etwa 3 Sekunden pro Buch, und füllen nur Leeres aus; ein Barcode, die OCR oder Ihre Änderungen gewinnen weiterhin. Nicht angekreuzte Bücher werden nie von selbst zugeordnet.</value></data>
+  <data name="FindInCatalogueForget" xml:space="preserve"><value>Zuordnung vergessen</value></data>
+  <data name="FindInCatalogueForgetHint" xml:space="preserve"><value>Die Reihe vergisst ihren Band und neue Bücher werden nicht mehr zugeordnet; ausgefüllte Angaben bleiben</value></data>
+  <data name="FindInCatalogueForgotten" xml:space="preserve"><value>Die Reihe hat keine Katalog-Zuordnung mehr.</value></data>
+  <data name="FindInCatalogueApply_1" xml:space="preserve"><value>Übernehmen (1 Buch)</value></data>
+  <data name="FindInCatalogueApply_2" xml:space="preserve"><value>Übernehmen ({0} Bücher)</value></data>
+  <data name="FindInCatalogueApplied" xml:space="preserve"><value>{0} Bücher zugeordnet. Die Angaben von {1} werden jetzt aus Metron geholt, je etwa 3 Sekunden.</value></data>
+  <data name="FindInCatalogueIssueCount_1" xml:space="preserve"><value>1 Heft</value></data>
+  <data name="FindInCatalogueIssueCount_2" xml:space="preserve"><value>{0} Hefte</value></data>
+  <data name="IsbnLookupField_isbn" xml:space="preserve"><value>ISBN</value></data>
 </root>

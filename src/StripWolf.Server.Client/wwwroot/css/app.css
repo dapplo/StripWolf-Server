@@ -1403,3 +1403,12 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .crop-handle.se { right: -10px; bottom: -10px; cursor: nwse-resize; }
 .btn-row.end { justify-content: flex-end; }
 .cover-section .hint { font-size: .85rem; color: var(--text-muted); margin: 4px 0; }
+
+/* "Find in catalogue" on a series page: each book beside the issue it would get */
+.match-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.match-list li { display: flex; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+.match-list li.unplaced { opacity: .7; }
+.match-list img, .match-nocover { width: 48px; height: 72px; object-fit: contain; flex: none; border-radius: 4px; background: var(--bg-sunken); }
+.match-list .grow { flex: 1; min-width: 0; }
+.match-arrow { color: var(--text-muted); flex: none; }
+.match-missing { margin: 0 0 12px; }
