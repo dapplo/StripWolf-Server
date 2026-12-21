@@ -103,7 +103,8 @@ immutable`; a new cover has a new id. Pages and page thumbnails work the same wi
 `v`: revalidated with the strong ETag (304), as Komga. Details: `docs/architecture.md`, "Caching of covers and pages".
 
 ComicInfo data (`docs/comicinfo.md`) needs no extra endpoint: every `BookDto` (also in `sync`) carries `metadata.comicInfo`
-(`null` without ComicInfo.xml), and `GET /api/stripwolf/v1/books/{id}/pages` carries each page's `type`, `doublePage` and `bookmark`.
+(`null` without ComicInfo.xml), and `GET /api/stripwolf/v1/books/{id}/pages` carries each page's `type`, `doublePage` and `bookmark`. Its `fileName` is `""`
+unless the request has `?fileNames=true`: the server then reads the names from the book's file, which takes longer.
 Pages are deliberately not part of `sync` (too large); fetch them per book when a book is opened. Books can be searched by
 `character`, `team`, `location` and `pageType` with `POST /api/stripwolf/v1/books/list`, and by file name, path, author, ISBN and
 its source, the barcode search, ComicInfo presence, manga, page count, page size, file size, format and flags
@@ -700,7 +701,7 @@ Komga's:
 - `GET admin/page-hashes/unknown`: the repeated images no one decided on, most pages first: `PageHashUnknownDto` (`hash`, `size`,
   `matchCount`) plus `bookCount`, `seriesCount`, `bookId`, `pageNumber`, `mediaType`, `width`, `height`.
 - `GET admin/page-hashes/{hash}`: the pages with the image, by book path: `PageHashMatchDto` (`bookId`, `url`, `pageNumber`,
-  `fileName`, `fileSize`, `mediaType`) plus `seriesId`, `seriesTitle`, `bookTitle`, `libraryId` and `skipped`.
+  `fileName` (always `""` here), `fileSize`, `mediaType`) plus `seriesId`, `seriesTitle`, `bookTitle`, `libraryId` and `skipped`.
 - `GET admin/page-hashes/{hash}/thumbnail`, `GET admin/page-hashes/unknown/{hash}/thumbnail[?resize=]`: the image from the first book that has
   it (a page thumbnail; the unknown one without `resize` is the page itself, as Komga).
 - `PUT admin/page-hashes` with `{"hash": "...", "size": 12345, "action": "DELETE_AUTO"}`: records or changes the decision (202). The hash

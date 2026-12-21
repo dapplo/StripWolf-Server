@@ -33,7 +33,7 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
         (bc.reader_version >= {version}
          OR (bc.reader_version = {BarcodePages.LargePagesVersion - 1} AND {version} = {BarcodePages.LargePagesVersion} AND NOT EXISTS (
              SELECT 1 FROM media_page lp
-             WHERE lp.book_id = b.id AND lp.number IN (1, 2, 3, md.page_count) AND ({ReadLarger("MAX(COALESCE(lp.width, 0), COALESCE(lp.height, 0))")}))))
+             WHERE lp.book_key = b.book_key AND lp.number IN (1, 2, 3, md.page_count) AND ({ReadLarger("MAX(COALESCE(lp.width, 0), COALESCE(lp.height, 0))")}))))
         """;
 
     /// <summary><see cref="BarcodePages.IsReadLarger"/> for a long edge in SQL</summary>

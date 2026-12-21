@@ -443,14 +443,14 @@ public sealed class ImportRepository(Database database) : IImportRepository
             {
                 return book;
             }
-            var pages = session.Command("SELECT width, height, coalesce(file_size, 0), media_type FROM media_page WHERE book_id = $book ORDER BY number");
+            var pages = session.Command($"SELECT width, height, coalesce(file_size, 0), media_type FROM media_page WHERE book_key = {PageSql.BookKey("$book")} ORDER BY number");
             pages.P("$book", bookId);
             var list = new List<(int?, int?, long, string?)>();
             using (var reader = pages.ExecuteReader())
             {
                 while (reader.Read())
                 {
-                    list.Add((reader.IsDBNull(0) ? null : reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetInt32(1), reader.GetInt64(2), reader.StrOrNull(3)));
+                    list.Add((reader.IsDBNull(0) ? null : reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetInt32(1), reader.GetInt64(2), reader.PageMediaType(3)));
                 }
             }
             return list.Count == 0 ? book : book with { Quality = ImportQuality.Measure(list, book.FileSize) };

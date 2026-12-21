@@ -6,7 +6,7 @@ namespace StripWolf.Server.Persistence.Repositories;
 
 /// <summary>
 /// Repeated pages (docs/architecture.md, "Repeated pages"): the CRC-32 and size that archives declare per page find the candidates
-/// without reading a page (<c>ix_media_page_crc</c>); only those pages are hashed (XXH3-128 in <c>media_page.file_hash</c>, as
+/// without reading a page; only those pages are hashed (XXH3-128 in <c>media_page.file_hash</c>, as
 /// Komga's page hashes), and an admin's decision per hash (<c>page_hash</c>) makes readers skip the page in every book of a library
 /// with <c>hash_pages</c>. Nothing here changes a file.
 /// </summary>
@@ -49,13 +49,22 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
     {
         return database.WriteAsync(session =>
         {
-            var update = session.Command("UPDATE media_page SET crc32 = $c WHERE book_id = $b AND file_name = $f AND crc32 IS NULL");
+            var update = session.Command($"UPDATE media_page SET crc32 = $c WHERE book_key = {PageSql.BookKey("$b")} AND file_name = $f AND crc32 IS NULL");
             foreach (var (name, crc) in crcByEntryName)
             {
                 update.Parameters.Clear();
                 update.P("$c", (long)crc).P("$b", bookId).P("$f", name);
                 update.ExecuteNonQuery();
             }
+            // the names the checksums made unnecessary (PageSql.IdentifiedPages)
+            var names = session.Command($"""
+                UPDATE media_page SET file_name = NULL
+                WHERE book_key = {PageSql.BookKey("$b")} AND crc32 IS NOT NULL AND file_size IS NOT NULL AND NOT EXISTS (
+                    SELECT 1 FROM media_page o WHERE o.book_key = media_page.book_key AND o.number <> media_page.number
+                        AND o.crc32 = media_page.crc32 AND o.file_size = media_page.file_size)
+                """);
+            names.P("$b", bookId);
+            names.ExecuteNonQuery();
             var media = session.Command("UPDATE media SET page_crcs = 1 WHERE book_id = $b");
             media.P("$b", bookId);
             media.ExecuteNonQuery();
@@ -67,36 +76,89 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
     {
         return database.ReadAsync(session =>
         {
-            // r: CRC and size pairs seen often enough at all (the covering index alone); c: those in enough different files of the
-            // counted libraries
-            var command = session.Command($"""
-                WITH r AS MATERIALIZED (
-                    SELECT crc32, file_size FROM media_page WHERE crc32 IS NOT NULL GROUP BY crc32, file_size HAVING COUNT(*) >= $min),
-                c AS MATERIALIZED (
-                    SELECT mp.crc32, mp.file_size FROM {PageHashSql.CountedPages} JOIN r ON r.crc32 = mp.crc32 AND r.file_size = mp.file_size
-                    WHERE {PageHashSql.Counted}
-                    GROUP BY mp.crc32, mp.file_size HAVING COUNT(DISTINCT {PageHashSql.FileKey}) >= $min)
-                SELECT mp.book_id, mp.number FROM c JOIN media_page mp ON mp.crc32 = c.crc32 AND mp.file_size = c.file_size
-                    JOIN book b ON b.id = mp.book_id
-                WHERE b.library_id = $l AND b.deleted_date IS NULL AND mp.file_hash = ''
-                ORDER BY mp.book_id, mp.number
-                """);
-            command.P("$min", Math.Max(2, minBooks)).P("$l", libraryId);
+            // no index over the checksums of every page: only this task needs one, and it would be a third of the page table. The pages are
+            // read twice from start to end instead: first for the pairs seen often enough at all, then for the books they are in.
+            var minimum = Math.Max(2, minBooks);
+            var repeated = RepeatedChecksums(session, minimum, cancellationToken);
             var list = new List<PageToHash>();
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
+            if (repeated.Count == 0)
             {
-                list.Add(new PageToHash(reader.GetString(0), reader.GetInt32(1)));
+                return list;
             }
+            var books = new Dictionary<long, (string Id, string FileKey, bool Listed)>();
+            var counted = session.Command($"""
+                SELECT b.book_key, b.id, {PageHashSql.FileKey}, b.library_id = $l FROM book b JOIN library l ON l.id = b.library_id
+                WHERE {PageHashSql.Counted}
+                """);
+            counted.P("$l", libraryId);
+            using (var reader = counted.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    books[reader.GetInt64(0)] = (reader.GetString(1), reader.GetString(2), reader.Bool(3));
+                }
+            }
+            var files = repeated.ToDictionary(key => key, _ => new HashSet<string>(StringComparer.Ordinal));
+            var found = new List<(long Checksum, PageToHash Page)>();
+            var pages = session.Command($"""
+                SELECT book_key, number, {Checksum}, file_hash <> '' FROM media_page
+                WHERE crc32 IS NOT NULL AND file_size IS NOT NULL AND {Checksum} IN (SELECT value FROM json_each($checksums))
+                """);
+            pages.P("$checksums", "[" + string.Join(',', repeated) + "]");
+            using (var reader = pages.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    if (books.TryGetValue(reader.GetInt64(0), out var book))
+                    {
+                        var checksum = reader.GetInt64(2);
+                        files[checksum].Add(book.FileKey);
+                        if (book.Listed && !reader.Bool(3))
+                        {
+                            found.Add((checksum, new PageToHash(book.Id, reader.GetInt32(1))));
+                        }
+                    }
+                }
+            }
+            list.AddRange(found.Where(page => files[page.Checksum].Count >= minimum).Select(page => page.Page)
+                .OrderBy(page => page.BookId, StringComparer.Ordinal).ThenBy(page => page.Number));
             return list;
         }, cancellationToken);
+    }
+
+    /// <summary>A page's CRC-32 and size as one number in SQL (a page is far smaller than 4 GiB, so the size fits)</summary>
+    private const string Checksum = "((crc32 << 32) | file_size)";
+
+    /// <summary>The checksums at least <paramref name="minimum"/> pages of the server have (8 bytes of memory per page while it runs)</summary>
+    private static HashSet<long> RepeatedChecksums(DbSession session, int minimum, CancellationToken cancellationToken)
+    {
+        var all = new List<long>((int)session.Command("SELECT COALESCE(SUM(page_count), 0) FROM media").ScalarLong());
+        using (var command = session.NewCommand($"SELECT {Checksum} FROM media_page WHERE crc32 IS NOT NULL AND file_size IS NOT NULL"))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                all.Add(reader.GetInt64(0));
+            }
+        }
+        all.Sort();
+        var repeated = new HashSet<long>();
+        for (var i = minimum - 1; i < all.Count; i++)
+        {
+            if (all[i] == all[i - minimum + 1])
+            {
+                repeated.Add(all[i]);
+            }
+        }
+        return repeated;
     }
 
     public Task SavePageHashAsync(string bookId, int number, string hash, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
-            var command = session.Command("UPDATE media_page SET file_hash = $h WHERE book_id = $b AND number = $n");
+            var command = session.Command($"UPDATE media_page SET file_hash = $h WHERE book_key = {PageSql.BookKey("$b")} AND number = $n");
             command.P("$h", hash).P("$b", bookId).P("$n", number);
             command.ExecuteNonQuery();
             return true;
@@ -154,8 +216,8 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
         {
             // one row per hash; the bare columns come from the row of MIN(b.url) (SQLite's rule for a single min()), the first book by path
             var groups = $"""
-                SELECT mp.file_hash AS hash, mp.file_size AS size, COUNT(*) AS match_count, COUNT(DISTINCT mp.book_id) AS book_count,
-                    COUNT(DISTINCT b.series_id) AS series_count, MIN(b.url) AS url, mp.book_id, mp.number, mp.media_type, mp.width, mp.height
+                SELECT mp.file_hash AS hash, mp.file_size AS size, COUNT(*) AS match_count, COUNT(DISTINCT mp.book_key) AS book_count,
+                    COUNT(DISTINCT b.series_id) AS series_count, MIN(b.url) AS url, b.id, mp.number, mp.media_type, mp.width, mp.height
                 FROM {PageHashSql.CountedPages}
                 WHERE mp.file_hash <> '' AND {PageHashSql.Counted} AND NOT EXISTS (SELECT 1 FROM page_hash ph WHERE ph.hash = mp.file_hash)
                 GROUP BY mp.file_hash HAVING COUNT(DISTINCT {PageHashSql.FileKey}) >= $min
@@ -181,7 +243,7 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
             while (reader.Read())
             {
                 list.Add(new PageHashUnknown(reader.GetString(0), reader.LongOrNull(1), reader.Int(2), reader.Int(3), reader.Int(4), reader.GetString(6),
-                    reader.GetInt32(7), reader.GetString(8), reader.IntOrNull(9), reader.IntOrNull(10)));
+                    reader.GetInt32(7), reader.PageMediaType(8), reader.IntOrNull(9), reader.IntOrNull(10)));
             }
             return Page(list, page, total);
         }, cancellationToken);
@@ -204,22 +266,21 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
             var orderBy = OrderBy(page.Sort, property => property switch
             {
                 "url" => "b.url",
-                "fileName" => "mp.file_name",
                 "fileSize" or "size" => "mp.file_size",
                 "pageNumber" or "number" => "mp.number",
                 _ => null,
             }, "b.url", "mp.number");
             var skipped = $"EXISTS (SELECT 1 FROM page_hash ph WHERE ph.hash = mp.file_hash AND ph.action IN {PageHashSql.SkipActions})";
             using var command = session.NewCommand($"""
-                SELECT mp.book_id, b.url, mp.number, mp.file_name, mp.file_size, mp.media_type, b.series_id, sm.title, bm.title, b.library_id, {skipped}
-                {from} ORDER BY {orderBy}, mp.book_id{Limit(page)}
+                SELECT b.id, b.url, mp.number, COALESCE(mp.file_name, ''), mp.file_size, mp.media_type, b.series_id, sm.title, bm.title, b.library_id, {skipped}
+                {from} ORDER BY {orderBy}, b.id{Limit(page)}
                 """);
             command.P("$h", hash);
             var list = new List<PageHashMatch>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new PageHashMatch(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetString(3), reader.Long(4), reader.GetString(5),
+                list.Add(new PageHashMatch(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetString(3), reader.Long(4), reader.PageMediaType(5),
                     reader.GetString(6), reader.GetString(7), reader.GetString(8), reader.GetString(9), reader.Bool(10)));
             }
             return Page(list, page, total);
@@ -286,12 +347,12 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
     private static (string BookId, int Number, string MediaType, int? Width, int? Height)? Sample(DbSession session, string hash)
     {
         var command = session.Command($"""
-            SELECT mp.book_id, mp.number, mp.media_type, mp.width, mp.height FROM {PageHashSql.CountedPages}
+            SELECT b.id, mp.number, mp.media_type, mp.width, mp.height FROM {PageHashSql.CountedPages}
             WHERE mp.file_hash = $h AND {PageHashSql.Counted} ORDER BY b.url, mp.number LIMIT 1
             """);
         command.P("$h", hash);
         using var reader = command.ExecuteReader();
-        return reader.Read() ? (reader.GetString(0), reader.GetInt32(1), reader.GetString(2), reader.IntOrNull(3), reader.IntOrNull(4)) : null;
+        return reader.Read() ? (reader.GetString(0), reader.GetInt32(1), reader.PageMediaType(2), reader.IntOrNull(3), reader.IntOrNull(4)) : null;
     }
 
     /// <summary>The ORDER BY list from whitelisted sort properties (unknown ones are ignored, as Komga), else the defaults</summary>

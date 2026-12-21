@@ -15,13 +15,13 @@ internal static class PageHashSql
     public static string Skipped(string alias) => $"""
         (CASE WHEN {alias}.file_hash <> ''
             AND EXISTS (SELECT 1 FROM page_hash ph WHERE ph.hash = {alias}.file_hash AND ph.action IN {SkipActions})
-            AND EXISTS (SELECT 1 FROM book sb JOIN library sl ON sl.id = sb.library_id WHERE sb.id = {alias}.book_id AND sl.hash_pages = 1)
+            AND EXISTS (SELECT 1 FROM book sb JOIN library sl ON sl.id = sb.library_id WHERE sb.book_key = {alias}.book_key AND sl.hash_pages = 1)
          THEN 1 ELSE 0 END)
         """;
 
     /// <summary>The pages of the books that count (not in the trash, in a library with <c>hash_pages</c>): joins <c>b</c> and <c>l</c></summary>
     public const string CountedPages = """
-        media_page mp JOIN book b ON b.id = mp.book_id JOIN library l ON l.id = b.library_id
+        media_page mp JOIN book b ON b.book_key = mp.book_key JOIN library l ON l.id = b.library_id
         """;
 
     public const string Counted = "b.deleted_date IS NULL AND l.hash_pages = 1";

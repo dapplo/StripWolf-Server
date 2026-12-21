@@ -101,7 +101,7 @@ Behaviour that differs from Komga although the Komga API sends no field Komga do
   scans) and DELETE_MANUAL (on `delete-all`); here both make readers of the StripWolf API and the browser skip the page (`skip` in
   `GET /api/stripwolf/v1/books/{id}/pages`), the page keeps its number and `GET /api/v1/books/{id}/pages` lists it as before.
   `delete-all` marks the image DELETE_MANUAL (an existing DELETE action stays), `delete-match` answers 202 and does nothing,
-  `deleteCount` is always 0. Only CBZ, CBR, CB7 and comic EPUB pages are compared (not PDF pages), every page and not only the first
+  `deleteCount` is always 0. `GET /{hash}` reads each `fileName` from the book's file and does not sort by it. Only CBZ, CBR, CB7 and comic EPUB pages are compared (not PDF pages), every page and not only the first
   and last three, and only pages in at least three different books (`StripWolf:RepeatedPageMinBooks`; identical files count once)
   are hashed and listed as unknown (Komga: two pages anywhere). `GET .../{hash}/thumbnail` is the page thumbnail of the first book
   with the image (Komga stores one when the hash is marked); 404 when no book has it any more.
@@ -182,7 +182,7 @@ the number in the file name instead of the position. Locked fields and ComicInfo
 | `GET /api/v1/books/latest`, `/ondeck` | `LatestAsync`, `OnDeckAsync` | done | on-deck as Komga |
 | `GET /api/v1/books/{id}` | `BookRepository.GetAsync` | done | |
 | `GET /api/v1/books/{id}/previous`, `/next` | `SiblingInSeriesAsync` | done | |
-| `GET /api/v1/books/{id}/pages` | `PageDto`, `GetPagesAsync` | done | `width`, `height`, `sizeBytes` `null` when unknown |
+| `GET /api/v1/books/{id}/pages` | `PageDto`, `GetPagesAsync` | done | `width`, `height`, `sizeBytes` `null` when unknown; `fileName` is read from the book's file (`""` when that cannot be read) |
 | `GET /api/v1/books/{id}/pages/{n}`, `/thumbnail` | `GetPageInfosAsync`, `GetFileInfoAsync` | done | `PageService` (Web) reads the archive through `IComicFiles`; page thumbnails are JPEGs with a 300-pixel longest edge, as Komga's; `Cache-Control: private, max-age=0, must-revalidate` with a strong ETag (304), immutable with the current `?v=` (see "Deliberate deviations") |
 | `GET /api/v1/books/{id}/file`, `GET /api/v1/books/{id}/file/{name}` | `GetFileInfoAsync` | done | streamed with Range; the trailing name is ignored (Komga's download URL with a file name); a book with a CBZ stored by `convertToCbz` sends that CBZ (see "Deliberate deviations") |
 | `GET /api/v1/books/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | as for series |

@@ -35,7 +35,7 @@ public static class PageHashEndpoints
         {
             context.Response.Headers.CacheControl = "no-store";
             var page = await pageHashes.ListMatchesAsync(PageHashService.ParseHash(pageHash), Http.Paging(context), context.RequestAborted);
-            return TypedResults.Ok(page.ToDto(match => new PageHashMatchDto(match.BookId, match.Url, match.PageNumber, match.FileName, match.FileSize,
+            return TypedResults.Ok(page.ToDto(match => new PageHashMatchDto(match.BookId, match.Url, match.PageNumber, "", match.FileSize,
                 match.MediaType, match.SeriesId, match.SeriesTitle, match.BookTitle, match.LibraryId, match.Skipped)));
         });
 

@@ -203,6 +203,8 @@ internal static class M0001Initial
 
         CREATE TABLE book (
             id TEXT PRIMARY KEY NOT NULL,
+            -- a small number for the book in tables with many rows per book (media_page): the 13-character id would be repeated in each
+            book_key INTEGER NULL,
             series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
             library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
             name TEXT NOT NULL,
@@ -427,28 +429,7 @@ internal static class M0001Initial
         CREATE INDEX ix_media_status ON media (status) WHERE status <> 'READY';
         CREATE INDEX ix_media_content_kind ON media (content_kind) WHERE content_kind IS NOT NULL;
 
-        CREATE TABLE media_page (
-            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
-            number INTEGER NOT NULL,
-            file_name TEXT NOT NULL,
-            media_type TEXT NOT NULL,
-            width INTEGER NULL,
-            height INTEGER NULL,
-            file_size INTEGER NULL,
-            -- XXH3-128 of the page's bytes as Komga's page hashes, only for pages whose crc32 and size repeat in other books of
-            -- libraries with hash_pages (docs/architecture.md, "Repeated pages"); '' when not hashed
-            file_hash TEXT NOT NULL DEFAULT '',
-            -- the CRC-32 the archive's entry list declares for the page (ZIP, RAR, 7-Zip, EPUB); NULL when it declares none
-            crc32 INTEGER NULL,
-            -- from ComicInfo <Pages>: normalized page types separated by spaces (FrontCover, Story, Deleted, ...), double page, bookmark
-            page_type TEXT NULL,
-            double_page INTEGER NOT NULL DEFAULT 0,
-            bookmark TEXT NULL,
-            PRIMARY KEY (book_id, number)
-        ) WITHOUT ROWID;
-        CREATE INDEX ix_media_page_typed ON media_page (book_id) WHERE page_type IS NOT NULL;
-        CREATE INDEX ix_media_page_crc ON media_page (crc32, file_size, book_id) WHERE crc32 IS NOT NULL;
-        CREATE INDEX ix_media_page_hash ON media_page (file_hash) WHERE file_hash <> '';
+        """ + MediaPageSql + """
 
         CREATE TABLE "user" (
             id TEXT PRIMARY KEY NOT NULL,
@@ -687,6 +668,76 @@ internal static class M0001Initial
     /// runs it on databases made before it existed, so it must stay idempotent)
     /// </summary>
     /// <summary>
+    /// The pages of the books: the largest table (millions of rows), so a row holds nothing the server can get elsewhere. Also used by
+    /// <see cref="SlimMediaPages"/>.
+    /// </summary>
+    private const string MediaPageSql = """
+        CREATE UNIQUE INDEX ix_book_key ON book (book_key);
+
+        CREATE TABLE media_page (
+            book_key INTEGER NOT NULL REFERENCES book (book_key) ON DELETE CASCADE,
+            number INTEGER NOT NULL,
+            -- the page's archive entry, only when crc32 and file_size do not say which one it is (docs/architecture.md, "Page rows"):
+            -- the format declares no CRC-32, or two pages of the book share both; NULL otherwise and for PDFs
+            file_name TEXT NULL,
+            -- a code of PageSql.MediaTypes, or the media type itself when it has none
+            media_type NOT NULL,
+            width INTEGER NULL,
+            height INTEGER NULL,
+            file_size INTEGER NULL,
+            -- XXH3-128 of the page's bytes as Komga's page hashes, only for pages whose crc32 and size repeat in other books of
+            -- libraries with hash_pages (docs/architecture.md, "Repeated pages"); '' when not hashed
+            file_hash TEXT NOT NULL DEFAULT '',
+            -- the CRC-32 the archive's entry list declares for the page (ZIP, RAR, 7-Zip, EPUB); NULL when it declares none
+            crc32 INTEGER NULL,
+            -- from ComicInfo <Pages>: normalized page types separated by spaces (FrontCover, Story, Deleted, ...), double page, bookmark
+            page_type TEXT NULL,
+            double_page INTEGER NOT NULL DEFAULT 0,
+            bookmark TEXT NULL,
+            PRIMARY KEY (book_key, number)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_media_page_typed ON media_page (book_key) WHERE page_type IS NOT NULL;
+        CREATE INDEX ix_media_page_hash ON media_page (file_hash) WHERE file_hash <> '';
+        """;
+
+    /// <summary>
+    /// Rewrites the page table of a pre-release database, which repeated the book's id, the entry name and the media type as text in
+    /// every row and indexed every checksum (about two thirds of the whole file), into the form of <see cref="MediaPageSql"/>. One transaction: a server stopped in between
+    /// starts over. The daily maintenance gives the freed space back.
+    /// </summary>
+    private static void SlimMediaPages(DbSession session)
+    {
+        if (!HasColumn(session, "media_page", "book_id"))
+        {
+            return;
+        }
+        session.InTransaction(s =>
+        {
+            if (!HasColumn(s, "book", "book_key"))
+            {
+                s.Exec("ALTER TABLE book ADD COLUMN book_key INTEGER NULL;");
+            }
+            // keys in the order of the ids, the order of the old table: both tables are read and written from start to end
+            s.Exec($"""
+                UPDATE book SET book_key = k.n FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS n FROM book) k WHERE k.id = book.id;
+                DROP INDEX IF EXISTS ix_media_page_typed;
+                DROP INDEX IF EXISTS ix_media_page_crc;
+                DROP INDEX IF EXISTS ix_media_page_hash;
+                ALTER TABLE media_page RENAME TO media_page_old;
+                {MediaPageSql}
+                INSERT INTO media_page (book_key, number, file_name, media_type, width, height, file_size, file_hash, crc32, page_type, double_page, bookmark)
+                SELECT b.book_key, p.number,
+                    CASE WHEN p.file_name = '' OR (p.crc32 IS NOT NULL AND p.file_size IS NOT NULL AND p.same = 1) THEN NULL ELSE p.file_name END,
+                    {PageSql.MediaTypeCode("p.media_type")}, p.width, p.height, p.file_size, p.file_hash, p.crc32, p.page_type, p.double_page, p.bookmark
+                FROM (SELECT *, COUNT(*) OVER (PARTITION BY book_id, crc32, file_size) AS same FROM media_page_old) p
+                CROSS JOIN book b ON b.id = p.book_id;
+                DROP TABLE media_page_old;
+                """);
+            return true;
+        });
+    }
+
+    /// <summary>
     /// Column changes made to the initial migration after pre-releases had applied it (nothing is released yet), run on every open
     /// like <see cref="ConversionHistorySql"/>, so they must stay idempotent. The conversion target library became the library's write
     /// folder: <c>library.write_path</c> and <c>book.converted_file</c> are added; CBZs an older pre-release stored as books of a
@@ -742,6 +793,7 @@ internal static class M0001Initial
         {
             session.Exec("ALTER TABLE media_page ADD COLUMN crc32 INTEGER NULL;");
         }
+        SlimMediaPages(session);
         if (!HasColumn(session, "media", "page_crcs"))
         {
             session.Exec("ALTER TABLE media ADD COLUMN page_crcs INTEGER NOT NULL DEFAULT 0;");
@@ -765,10 +817,6 @@ internal static class M0001Initial
             // filled by the next analysis of a PDF ("Check again" on the ignored files list)
             session.Exec("ALTER TABLE media ADD COLUMN content_samples TEXT NULL;");
         }
-        session.Exec("""
-            CREATE INDEX IF NOT EXISTS ix_media_page_crc ON media_page (crc32, file_size, book_id) WHERE crc32 IS NOT NULL;
-            CREATE INDEX IF NOT EXISTS ix_media_page_hash ON media_page (file_hash) WHERE file_hash <> '';
-            """);
         if (!HasColumn(session, "library", "import_ocr_isbn"))
         {
             session.Exec("ALTER TABLE library ADD COLUMN import_ocr_isbn INTEGER NOT NULL DEFAULT 0;");

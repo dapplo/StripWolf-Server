@@ -196,6 +196,8 @@ public class ClientApiTests(ScannedServer server) : IClassFixture<ScannedServer>
 
         // Natural order: page-1, page-2, page-10
         var pages = await ReadAsync<List<ClientPageInfo>>(client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages", Ct));
+        Assert.All(pages, page => Assert.Equal("", page.FileName));
+        pages = await ReadAsync<List<ClientPageInfo>>(client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages?fileNames=true", Ct));
         Assert.Equal(["page-1.jpg", "page-2.png", "page-10.jpg"], pages.Select(page => page.FileName));
         Assert.Equal([1, 2, 3], pages.Select(page => page.Number));
         Assert.All(pages, page => Assert.Equal((400, 600), (page.Width, page.Height)));

@@ -56,7 +56,7 @@ public class AcbfServerTests
         var series = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{book["seriesId"]!.GetValue<string>()}", Ct));
         Assert.Equal("Wolf Tales (2)", series["metadata"]!["title"]!.GetValue<string>());
 
-        var pages = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages", Ct))).AsArray();
+        var pages = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages?fileNames=true", Ct))).AsArray();
         Assert.Equal(["cover.jpg", "p1.jpg", "p2.png"], pages.Select(page => page!["fileName"]!.GetValue<string>()));
         Assert.Equal(cover, await PageAsync(admin, bookId, 1));
         Assert.Equal(page2, await PageAsync(admin, bookId, 3));
@@ -136,7 +136,7 @@ public class AcbfServerTests
         var book = (await BooksAsync(admin, libraryId))["Book"];
         var bookId = book["id"]!.GetValue<string>();
         Assert.Equal("From ACBF", book["metadata"]!["title"]!.GetValue<string>());
-        var pages = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages", Ct))).AsArray();
+        var pages = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages?fileNames=true", Ct))).AsArray();
         Assert.Equal(["z.jpg", "a.jpg"], pages.Select(page => page!["fileName"]!.GetValue<string>()));
 
         // a metadata refresh reads it again

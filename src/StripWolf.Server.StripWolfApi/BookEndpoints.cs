@@ -74,7 +74,7 @@ public static class BookEndpoints
         group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, IThumbnailRepository thumbnails) =>
             Thumbnails.Serve(context, await thumbnails.GetBookCoverAsync(id, Http.ById(context.CurrentUser()), context.RequestAborted)));
 
-        group.MapGet("/{id}/pages", async Task<IResult> (string id, HttpContext context, IBookRepository books) =>
+        group.MapGet("/{id}/pages", async Task<IResult> (string id, HttpContext context, IBookRepository books, PageReader reader) =>
         {
             var user = context.CurrentUser();
             // the reader asks for the pages of books not analyzed yet too: 404 without an exception
@@ -88,7 +88,14 @@ public static class BookEndpoints
                 case "UNSUPPORTED": return ApiErrorResult.NotFound("Book format is not supported");
             }
             var list = await books.GetPagesAsync(id, Http.ById(user), context.RequestAborted);
-            return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list.ToDto(page => page.ToDto()));
+            if (list is null)
+            {
+                return ApiErrorResult.NotFound();
+            }
+            // the entry names are read from the book's file (docs/architecture.md, "Page rows"), only for a client that asks for them:
+            // neither the browser reader nor the app needs them
+            var names = Http.Flag(context, "fileNames") == true ? await reader.EntryNamesAsync(id, context.RequestAborted) : null;
+            return TypedResults.Ok(list.ToDto(page => (page with { FileName = names?.GetValueOrDefault(page.Number, "") ?? "" }).ToDto()));
         });
 
         group.MapGet("/{id}/panels", async Task<IResult> (string id, HttpContext context, StripWolf.Server.Application.Panels.PanelService panels) =>

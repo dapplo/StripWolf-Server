@@ -436,8 +436,8 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
     private const string WideCovers = """
         FROM book b
         CROSS JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = b.id AND t.type = 'GENERATED'
-        CROSS JOIN media_page p ON p.book_id = b.id AND p.number = COALESCE(
-            (SELECT MIN(fp.number) FROM media_page fp WHERE fp.book_id = b.id AND fp.page_type IS NOT NULL
+        CROSS JOIN media_page p ON p.book_key = b.book_key AND p.number = COALESCE(
+            (SELECT MIN(fp.number) FROM media_page fp WHERE fp.book_key = b.book_key AND fp.page_type IS NOT NULL
                 AND instr(' ' || fp.page_type || ' ', ' FrontCover ') > 0), 1)
         WHERE b.library_id = $l AND b.id > $after AND b.deleted_date IS NULL
           AND p.width >= p.height * $ratio
