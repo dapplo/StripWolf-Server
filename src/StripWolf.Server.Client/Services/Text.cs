@@ -1527,6 +1527,7 @@ public static class Text
         "PANELS" => F("Maintenance_PANELS", N(Left(done, total)), N(total)),
         "FILE_DETAILS" => F("Maintenance_FILE_DETAILS", N(Left(done, total)), N(total)),
         "WIDE_COVERS" => F("Maintenance_WIDE_COVERS", N(Left(done, total)), N(total)),
+        "CHECK_AGAIN" => F("Maintenance_CHECK_AGAIN", N(Left(done, total)), N(total)),
         _ => F("Maintenance_Other", N(Left(done, total)), N(total)),
     };
     public static string MaintenanceHint => L("MaintenanceHint");
@@ -1742,6 +1743,7 @@ public static class Text
         "WriteDetails" => L("TaskType_WriteDetails"),
         "AutomaticCovers" => L("TaskType_AutomaticCovers"),
         "CropWideCovers" => L("TaskType_CropWideCovers"),
+        "CheckFilesAgain" => L("TaskType_CheckFilesAgain"),
         "Maintenance" => L("TaskType_Maintenance"),
         _ => L("TaskType_Other"),
     };

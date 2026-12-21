@@ -434,7 +434,7 @@ end. Nothing is lost when it is killed earlier: every database change is one SQL
 temporary file and renamed into place, and everything unfinished is picked up at the next start:
 
 - **Queued and running tasks** that nothing else would queue again (scans, deep scans, analyses of a library, series or book,
-  metadata refreshes, emptying the trash) are saved in `pending_task` before the running task is cancelled
+  metadata refreshes, emptying the trash, the files left of a "Check all again") are saved in `pending_task` before the running task is cancelled
   (`Scanning/PendingTasks.cs`, `TaskWorker.StopAsync`) and queued again first, in their order, at the next start (`Scheduler`).
   A scan of watched changes, and changes the file watcher saw but had not scanned yet, become a scan of the library (the paths are
   kept in memory only). A task that still finished in the moment between saving and cancelling runs once more, which is harmless.
@@ -607,12 +607,18 @@ lock for long. `Immediate` is what a person asks for on one library, series or c
 to reread or do something else, directly on a comic or a series, as a user I expect this to be done as soon as possible"): Empty
 trash, "Read again" of a book's OCR (`ReadBookIsbnTextTask`, one book read with its own buffer, no library lock), Analyze and
 Refresh metadata of a series or book from its page or "Check again" of one ignored file (`Asked: true` on `AnalyzeSeriesTask` and
-`RefreshSeriesMetadataTask`; the same tasks queued by a scan or a bulk "Check all again" stay background work), and writing a
+`RefreshSeriesMetadataTask`; the same tasks queued by a scan stay background work), and writing a
 series' details into its files. They ignore a pause like Empty trash, because a person asked for them directly: the quick lane
 names its task to `BackgroundPause.Track` as exempt, so no pause wait in its flow holds it, also the ones deep inside a series
 analysis or a details write; the background work such a task queues afterwards waits for the resume as usual. Asking for a task
 that already waits in the background moves it to the quick lane (`TaskQueue.Promote`) instead of queueing it twice. While someone reads, file hashing pauses after each file for as long as that file took (at most 5 s): a whole-file
 read competes with page reads on the same disks, and the low I/O priority helps only under the BFQ scheduler.
+
+**"Check all again" is one task** per library (`CheckFilesAgainTask`), however many files it covers: `Scanning/FileRechecks.cs` holds
+the files, the task takes them one by one with the scan's workers, and the library's progress shows the catch-up task `CHECK_AGAIN`
+with the files left and the time left. It is background work with the priority of an analysis (a pause and the heat guard hold it, a
+library with a higher priority goes first between two files). Files asked for meanwhile join the list; a file pressed alone leaves it
+and runs at once on the quick lane. At a stop the files left are saved in `pending_task`, a row per file.
 
 ### Background priority of a library
 

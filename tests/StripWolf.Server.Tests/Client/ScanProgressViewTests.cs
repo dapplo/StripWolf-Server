@@ -122,6 +122,9 @@ public class ScanProgressViewTests
             BackgroundWorkView.Progress(new BackgroundTaskDto("CropWideCovers", "lib", true), scan with { Maintenance = MaintenanceTasks.WideCovers, MaintenanceDone = 10, MaintenanceTotal = 40 }));
         Assert.Equal("Cropping wide covers: 30 of 40 books left", Text.Maintenance(MaintenanceTasks.WideCovers, 10, 40));
         Assert.Equal("Writing details into files", Text.TaskType("WriteDetails"));
+        Assert.Equal("254 of 340 books left, about 8 min 00 s left",
+            BackgroundWorkView.Progress(new BackgroundTaskDto("CheckFilesAgain", "lib", true), scan with { Maintenance = MaintenanceTasks.CheckAgain, MaintenanceDone = 86, MaintenanceTotal = 340, MaintenanceEtaSeconds = 480 }));
+        Assert.Equal("Checking files again: 254 of 340 left", Text.Maintenance(MaintenanceTasks.CheckAgain, 86, 340));
     }
 
     [Fact]

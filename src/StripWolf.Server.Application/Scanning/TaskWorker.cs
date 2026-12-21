@@ -8,7 +8,7 @@ namespace StripWolf.Server.Application.Scanning;
 /// the <see cref="Scheduler"/> queues them again at the next start.
 /// </summary>
 public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryWatcher watcher, ServerActivity activity, IServiceProvider services,
-    IPendingTaskRepository pendingTasks, BackgroundPause pause, UnfinishedWork unfinished, ILogger<TaskWorker> logger) : BackgroundService
+    IPendingTaskRepository pendingTasks, BackgroundPause pause, UnfinishedWork unfinished, FileRechecks rechecks, ILogger<TaskWorker> logger) : BackgroundService
 {
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
@@ -22,7 +22,7 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
     {
         try
         {
-            var pending = PendingTasks.Collect(queue.Snapshot(), watcher.LibrariesWithChanges());
+            var pending = PendingTasks.Collect(queue.Snapshot(), watcher.LibrariesWithChanges(), rechecks.Left());
             await pendingTasks.SaveAsync(pending, cancellationToken);
             if (pending.Count > 0)
             {
@@ -143,6 +143,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case AnalyzeSeriesTask analyzeSeries:
                 await scanner.AnalyzeAsync(analyzeSeries.LibraryId, cancellationToken, analyzeSeries.SeriesId, analyzeSeries.BookId);
                 break;
+            case CheckFilesAgainTask checkAgain:
+                await scanner.CheckFilesAgainAsync(checkAgain.LibraryId, cancellationToken);
+                break;
             case RefreshSeriesMetadataTask refreshSeries:
                 await scanner.RefreshMetadataAsync(refreshSeries.LibraryId, cancellationToken, refreshSeries.SeriesId, refreshSeries.BookId);
                 break;
@@ -223,6 +226,7 @@ public sealed class Scheduler(
     LibraryWatcher watcher,
     IPendingTaskRepository pendingTasks,
     UnfinishedWork unfinished,
+    FileRechecks rechecks,
     Updates.UpdateService updates,
     StripWolfOptions options,
     IDatabaseMaintenance database,
@@ -324,7 +328,15 @@ public sealed class Scheduler(
         try
         {
             var resumed = 0;
-            foreach (var pending in await pendingTasks.TakeAllAsync(cancellationToken))
+            var saved = await pendingTasks.TakeAllAsync(cancellationToken);
+            foreach (var library in saved.Where(pending => pending is { Kind: PendingTasks.CheckAgain, BookId: not null }).GroupBy(pending => pending.LibraryId, StringComparer.Ordinal))
+            {
+                if (rechecks.Add(library.Key, library.Select(pending => pending.BookId!)))
+                {
+                    resumed++;
+                }
+            }
+            foreach (var pending in saved)
             {
                 if (PendingTasks.FromPending(pending) is { } task && queue.Enqueue(task))
                 {

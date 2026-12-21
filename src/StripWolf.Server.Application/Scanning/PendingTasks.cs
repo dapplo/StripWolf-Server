@@ -4,11 +4,14 @@ namespace StripWolf.Server.Application.Scanning;
 /// <summary>
 /// Which background tasks survive a restart, and how they are stored (<see cref="IPendingTaskRepository"/>). Saved are the tasks
 /// that nothing else would queue again: scans (a scan of watched changes becomes a scan of the library, the changed paths are kept
-/// in memory only), analyses, metadata refreshes, emptying the trash and a person's writing of a series' details into its files. Not saved are the tasks the server rebuilds from the
+/// in memory only), analyses, metadata refreshes, emptying the trash, the files left of a "Check all again" (a row per file) and a person's writing of a series' details into its files. Not saved are the tasks the server rebuilds from the
 /// database at every start: pending analysis, hashing, conversions, barcodes, ISBN lookups, maintenance.
 /// </summary>
 public static class PendingTasks
 {
+    /// <summary>One file left of a <see cref="CheckFilesAgainTask"/> (its book id); the start gives them back to <see cref="FileRechecks"/></summary>
+    public const string CheckAgain = "CHECK_AGAIN";
+
     public static PendingTask? ToPending(ServerTask task) => task switch
     {
         ScanLibraryTask scan => new PendingTask("SCAN", scan.LibraryId, Deep: scan.Deep),
@@ -37,10 +40,11 @@ public static class PendingTasks
     };
 
     /// <summary>
-    /// What to save: the running and queued tasks that are kept (each once), then a scan of every library whose watched changes
-    /// have not been scanned yet
+    /// What to save: the running and queued tasks that are kept (each once), then the files left to check again
+    /// (<see cref="FileRechecks.Left"/>) and a scan of every library whose watched changes have not been scanned yet
     /// </summary>
-    public static List<PendingTask> Collect(IEnumerable<ServerTask> tasks, IEnumerable<string> librariesWithChanges)
+    public static List<PendingTask> Collect(IEnumerable<ServerTask> tasks, IEnumerable<string> librariesWithChanges,
+        IEnumerable<(string LibraryId, string BookId)> checkAgain)
     {
         var list = new List<PendingTask>();
         foreach (var task in tasks)
@@ -50,6 +54,7 @@ public static class PendingTasks
                 list.Add(pending);
             }
         }
+        list.AddRange(checkAgain.Select(file => new PendingTask(CheckAgain, file.LibraryId, BookId: file.BookId)));
         foreach (var libraryId in librariesWithChanges)
         {
             var scan = new PendingTask("SCAN", libraryId);

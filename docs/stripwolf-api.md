@@ -2128,7 +2128,8 @@ search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when
   its first 10 seconds or 3 books.
 - `maintenance`, `maintenanceDone`, `maintenanceTotal` (after `ocrFound`): the catch-up task of the library that runs now,
   `PAGE_CHECKSUMS` (page checksums from the archives' entry lists, for the repeated pages), `PAGE_HASHES` (hashing the repeated
-  pages, counted in books), `PANELS` (ACBF panels) or `FILE_DETAILS` (writing details into the files), with the books it has to go through and has done; `null`, 0, `null` when
+  pages, counted in books), `PANELS` (ACBF panels) `FILE_DETAILS` (writing details into the files), `WIDE_COVERS` (cropping wide covers) or `CHECK_AGAIN` (the files of
+  `POST admin/ignored/check-again`; an admin asked for these, so not at the lowest priority), with the books it has to go through and has done; `null`, 0, `null` when
   none runs. They read books analyzed before the server stored this (a scan stores it for new books) and can take hours on a
   large library, so they are shown. A task of its own has `kind` `MAINTENANCE`. They run after the barcode search and before the
   OCR (`docs/architecture.md`, "Barcodes").
@@ -2291,8 +2292,9 @@ a page with margins, invisible OCR text) or after a repair. `POST admin/ignored/
 (`library_id`, `reason`, `search`; **400** for an unknown reason) and queues every listed file the server sorted by itself: reasons
 `NEEDS_A_LOOK`, `TEXT_BOOK`, `UNREADABLE`, `ENCRYPTED`, `UNSUPPORTED` without an admin's decision (`IGNORED_BY_ADMIN` and
 `INCLUDED` stay as they are). `POST admin/ignored/{id}/check-again` queues one file (**404** when the caller cannot see it); unlike
-`POST admin/books/{id}/analyze` it also reaches a text book kept out of the catalogue. One analysis per book, nothing more while that
-book's analysis waits or runs (`check` shows its state). A PDF whose CBZ the library stored (`convertToCbz`, write folder or writable
+`POST admin/books/{id}/analyze` it also reaches a text book kept out of the catalogue. A list is read by
+one background task per library (`CheckFilesAgain` in `admin/tasks/progress`, with the files left in the library's `maintenance`
+`CHECK_AGAIN`); one file alone is read at once. A file that waits or is read already is not added again (`check` shows its state). A PDF whose CBZ the library stored (`convertToCbz`, write folder or writable
 root) gets that CBZ made again after the re-read, since it was made with the rules of its time (page margins, picture crop): the
 stored CBZ is marked outdated (the book is presented as its PDF until then) and the library's conversion, which runs after the
 analyses, overwrites it. Answers **200** `{"queued": 12, "reconverting": 3}`. A file the new rules accept leaves the list (a PDF that
