@@ -279,9 +279,9 @@ public sealed class ApiClient(HttpClient http)
     public Task<List<GroupCountDto>> SeriesAlphabeticalGroupsAsync(string searchJson, CancellationToken ct = default) =>
         PostJsonTextAsync("api/stripwolf/v1/series/list/alphabetical-groups", searchJson, Json.ListGroupCountDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> SeriesNewAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/new?size={size}", Json.KomgaPageSeriesDto, ct);
+    public Task<KomgaPage<SeriesDto>> SeriesNewAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/new?size={size}&deleted=false", Json.KomgaPageSeriesDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> SeriesUpdatedAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/updated?size={size}", Json.KomgaPageSeriesDto, ct);
+    public Task<KomgaPage<SeriesDto>> SeriesUpdatedAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/updated?size={size}&deleted=false", Json.KomgaPageSeriesDto, ct);
 
     public Task<SeriesDto?> SeriesAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/series/{Esc(id)}", Json.SeriesDto, ct);
 

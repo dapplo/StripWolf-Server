@@ -56,6 +56,12 @@ public interface IScanRepository
     /// </summary>
     Task<List<string>> EmptyTrashAsync(string? libraryId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Hard-deletes the library's soft-deleted series that hold no book at all (their books all moved to other series): nothing of them
+    /// is left to restore. Returns the thumbnail file names to delete from disk.
+    /// </summary>
+    Task<List<string>> RemoveEmptySeriesAsync(string libraryId, CancellationToken cancellationToken = default);
+
     /// <summary>Non-deleted books whose media is UNKNOWN or OUTDATED (need analysis), oldest first; all of them unless <paramref name="limit"/> is given</summary>
     Task<List<string>> ListBooksToAnalyzeAsync(string? libraryId, int limit = int.MaxValue, CancellationToken cancellationToken = default);
 

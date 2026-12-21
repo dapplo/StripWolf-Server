@@ -122,7 +122,7 @@ else
             var filterToken = RestartToken();
             await TryAsync(async () =>
             {
-                var body = new SearchBody().Is(filter.Kind, filter.Value).ToJson();
+                var body = new SearchBody().WithoutTrash().Is(filter.Kind, filter.Value).ToJson();
                 var books = await Api.BooksListAsync(body, 0, 200, null, filterToken);
                 _books = books.Content;
                 _booksTotal = books.TotalElements;
@@ -144,7 +144,7 @@ else
         _collections = [];
         _readLists = [];
         var token = RestartToken();
-        var body = scope.ApplyTo(new SearchBody().FullText(q)).ToJson();
+        var body = scope.ApplyTo(new SearchBody().WithoutTrash().FullText(q)).ToJson();
         // four searches side by side; each fills in its own section when it answers instead of waiting for the slowest
         await Task.WhenAll(
             Section(async () =>

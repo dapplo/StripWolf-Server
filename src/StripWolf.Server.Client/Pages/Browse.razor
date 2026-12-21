@@ -298,6 +298,7 @@
     }
 
     private string BuildBody() => new SearchBody()
+        .WithoutTrash()
         .Is("libraryId", LibraryId)
         .AnyOf("readStatus", _query.ReadStatus)
         .AnyOf("genre", _query.Genres)

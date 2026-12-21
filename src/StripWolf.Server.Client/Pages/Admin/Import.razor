@@ -479,7 +479,7 @@
         }
         await TryAsync(async () =>
         {
-            var body = new SearchBody().Is("libraryId", libraryId).FullText(query).ToJson();
+            var body = new SearchBody().WithoutTrash().Is("libraryId", libraryId).FullText(query).ToJson();
             _seriesHits = [.. (await Api.SeriesListAsync(body, 0, 8, null, Token)).Content];
         });
     }
