@@ -23,6 +23,7 @@
   <data name="SkipToContent" xml:space="preserve"><value>Naar inhoud springen</value></data>
   <data name="Dismiss" xml:space="preserve"><value>Sluiten</value></data>
   <data name="Loading" xml:space="preserve"><value>Laden…</value></data>
+  <data name="ServerSectionLoading" xml:space="preserve"><value>Informatie wordt geladen…</value></data>
   <data name="NotFoundTitle" xml:space="preserve"><value>Niet gevonden</value></data>
   <data name="NotFoundText" xml:space="preserve"><value>Deze pagina of dit item bestaat niet, of je hebt er geen toegang toe.</value></data>
   <data name="BackHome" xml:space="preserve"><value>Terug naar start</value></data>
