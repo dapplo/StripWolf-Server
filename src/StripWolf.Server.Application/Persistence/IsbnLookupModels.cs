@@ -37,6 +37,9 @@ public static class IsbnLookupFields
     public const string Links = "links";
     public const string SeriesPublisher = "seriesPublisher";
     public const string SeriesLanguage = "seriesLanguage";
+
+    /// <summary>A collected edition's ISBN, from a match to a catalogue's issue (docs/isbn-lookup.md, "Find in catalogue")</summary>
+    public const string Isbn = "isbn";
 }
 
 

@@ -100,6 +100,7 @@ public static class Composition
         services.AddSingleton<ISyncSourceRepository, SyncSourceRepository>();
         services.AddSingleton<IImportRepository, ImportRepository>();
         services.AddSingleton<ILooseBookRepository, LooseBookRepository>();
+        services.AddSingleton<ICatalogueMatchRepository, CatalogueMatchRepository>();
         services.AddSingleton<IFileWriteRepository, FileWriteRepository>();
 
         // Core
@@ -220,6 +221,7 @@ public static class Composition
         services.AddSingleton<PlannedTasks>();
         services.AddHostedService(provider => provider.GetRequiredService<PlannedTasks>());
         services.AddSingleton<CatalogueSearchService>();
+        services.AddSingleton<SeriesMatchService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
         services.AddSingleton<EventHub>();

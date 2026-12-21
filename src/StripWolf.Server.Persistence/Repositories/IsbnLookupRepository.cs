@@ -232,141 +232,156 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
     {
         return database.WriteAsync(session =>
         {
-            var current = session.Command($"""
-                SELECT b.name, b.series_id, {Code}, bm.title, bm.title_lock, bm.summary, bm.summary_lock, bm.number_lock, bm.number_sort_lock,
-                       bm.number_source, bm.release_date, bm.release_date_lock, bm.authors_lock, bm.links_lock,
-                       EXISTS (SELECT 1 FROM book_author a WHERE a.book_id = b.id),
-                       sm.title, sm.publisher, sm.publisher_lock, sm.language, sm.language_lock, b.file_number
-                FROM book b JOIN book_metadata bm ON bm.book_id = b.id JOIN series_metadata sm ON sm.series_id = b.series_id
-                WHERE b.id = $b AND b.deleted_date IS NULL
-                """);
-            // the code the book is looked up by now: a book that got an ISBN since its UPC was looked up is left to the next run
-            current.P("$b", bookId).P("$upc", true);
-            string name, seriesId, title, summary, seriesTitle, publisher, language;
-            bool titleLock, summaryLock, numberLock, numberSortLock, numberImported, releaseSet, releaseLock, authorsLock, linksLock, hasAuthors,
-                publisherLock, languageLock;
-            using (var reader = current.ExecuteReader())
+            var filled = Fill(session, bookId, isbn, input, placeholderTitle);
+            if (filled is null)
             {
-                if (!reader.Read() || reader.GetString(2) != isbn)
-                {
-                    return null;
-                }
-                name = reader.GetString(0);
-                seriesId = reader.GetString(1);
-                title = reader.GetString(3);
-                titleLock = reader.Bool(4);
-                summary = reader.GetString(5);
-                summaryLock = reader.Bool(6);
-                numberLock = reader.Bool(7);
-                numberSortLock = reader.Bool(8);
-                numberImported = reader.Bool(9);
-                releaseSet = !reader.IsDBNull(10);
-                releaseLock = reader.Bool(11);
-                authorsLock = reader.Bool(12);
-                linksLock = reader.Bool(13);
-                hasAuthors = reader.Bool(14);
-                seriesTitle = reader.GetString(15);
-                publisher = reader.GetString(16);
-                publisherLock = reader.Bool(17);
-                language = reader.GetString(18);
-                languageLock = reader.Bool(19);
-                // the file name's number orders the series (docs/file-names.md): it stays
-                numberImported |= !reader.IsDBNull(20);
+                return null;
             }
-
-            var now = session.Now();
-            var filled = new List<string>();
-            // what a PDF's document information filled counts as empty: a catalogue knows better (docs/architecture.md, "PDF metadata")
-            var fromPdf = PdfMetadataSql.Get(session, bookId);
-            var titleFromPdf = fromPdf?.Title is { } pdfTitle && title == pdfTitle;
-            var newTitle = !titleLock && (title == name || (placeholderTitle is not null && title == placeholderTitle) || titleFromPdf) && !string.IsNullOrWhiteSpace(input.Title) && input.Title.Trim() != title ? input.Title.Trim() : null;
-            if (newTitle is not null) filled.Add(IsbnLookupFields.Title);
-            var summaryFromPdf = fromPdf?.Summary is { } pdfSummary && summary == pdfSummary;
-            var newSummary = !summaryLock && (summary.Length == 0 || summaryFromPdf) && !string.IsNullOrWhiteSpace(input.Summary) && input.Summary.Trim() != summary ? input.Summary.Trim() : null;
-            if (newSummary is not null) filled.Add(IsbnLookupFields.Summary);
-            var newRelease = !releaseLock && !releaseSet ? input.ReleaseDate : null;
-            if (newRelease is not null) filled.Add(IsbnLookupFields.ReleaseDate);
-            string? newNumber = null;
-            float? newNumberSort = null;
-            if (!numberLock && !numberSortLock && !numberImported && input.Number is { } number && SameSeries(input.Series, seriesTitle)
-                && float.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var sort) && float.IsFinite(sort))
-            {
-                newNumber = number;
-                newNumberSort = sort;
-                filled.Add(IsbnLookupFields.Number);
-            }
-
-            var update = session.Command("""
-                UPDATE book_metadata SET
-                    title = COALESCE($title, title), title_key = COALESCE($titleKey, title_key),
-                    summary = COALESCE($summary, summary),
-                    release_date = COALESCE($release, release_date),
-                    number = COALESCE($number, number), number_sort = COALESCE($numberSort, number_sort),
-                    number_source = CASE WHEN $number IS NULL THEN number_source ELSE 1 END,
-                    last_modified_date = $now
-                WHERE book_id = $b
-                """);
-            update.P("$title", newTitle).P("$titleKey", newTitle is null ? null : TextKey.Fold(newTitle)).P("$summary", newSummary).P("$release", newRelease)
-                .P("$number", newNumber).P("$numberSort", newNumberSort).P("$now", now).P("$b", bookId);
-            if (filled.Count > 0)
-            {
-                update.ExecuteNonQuery();
-            }
-
-            var authorsFromPdf = hasAuthors && PdfMetadataSql.AuthorsFromPdf(session, bookId, fromPdf);
-            if (!authorsLock && (!hasAuthors || authorsFromPdf) && input.Authors.Count > 0)
-            {
-                MetadataWrites.ReplaceBookAuthors(session, bookId, input.Authors);
-                filled.Add(IsbnLookupFields.Authors);
-            }
-            var replaced = new List<PdfMetadataSql.Field>();
-            if (titleFromPdf && newTitle is not null) replaced.Add(PdfMetadataSql.Field.Title);
-            if (summaryFromPdf && newSummary is not null) replaced.Add(PdfMetadataSql.Field.Summary);
-            if (authorsFromPdf && filled.Contains(IsbnLookupFields.Authors)) replaced.Add(PdfMetadataSql.Field.Authors);
-            PdfMetadataSql.Forget(session, bookId, replaced);
-            if (!linksLock && input.Links.Count > 0 && AddLinks(session, bookId, input.Links))
-            {
-                filled.Add(IsbnLookupFields.Links);
-            }
-
-            var newPublisher = !publisherLock && publisher.Length == 0 && !string.IsNullOrWhiteSpace(input.Publisher) ? input.Publisher.Trim() : null;
-            var newLanguage = !languageLock && language.Length == 0 && !string.IsNullOrWhiteSpace(input.Language) ? input.Language.Trim() : null;
-            if (newPublisher is not null || newLanguage is not null)
-            {
-                var series = session.Command("""
-                    UPDATE series_metadata SET publisher = COALESCE($publisher, publisher), language = COALESCE($language, language), last_modified_date = $now
-                    WHERE series_id = $s
-                    """);
-                series.P("$publisher", newPublisher).P("$language", newLanguage).P("$now", now).P("$s", seriesId);
-                series.ExecuteNonQuery();
-                var touchSeries = session.Command("UPDATE series SET last_modified_date = $now WHERE id = $s");
-                touchSeries.P("$now", now).P("$s", seriesId);
-                touchSeries.ExecuteNonQuery();
-                Writes.IndexSeries(session, seriesId);
-                Writes.Log(session, ChangeKind.Series, seriesId);
-                if (newPublisher is not null) filled.Add(IsbnLookupFields.SeriesPublisher);
-                if (newLanguage is not null) filled.Add(IsbnLookupFields.SeriesLanguage);
-            }
-
             // "title:DNB,summary:GOOGLEBOOKS,links:DNB+GOOGLEBOOKS": the field and the catalogue it came from
             Record(session, bookId, isbn, result,
-                string.Join(',', filled.Select(f => input.FieldSources.TryGetValue(f, out var source) ? f + ":" + source : f)), now);
-            if (filled.Any(f => f is not IsbnLookupFields.SeriesPublisher and not IsbnLookupFields.SeriesLanguage))
-            {
-                var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
-                touch.P("$now", now).P("$b", bookId);
-                touch.ExecuteNonQuery();
-                Writes.Log(session, ChangeKind.Book, bookId);
-                Writes.IndexBook(session, bookId);
-                if (newNumber is not null)
-                {
-                    // the numbering of the series follows (an imported number is kept)
-                    ScanRepository.SortBooks(session, seriesId);
-                }
-                MetadataWrites.RefreshSeriesAggregates(session, seriesId);
-            }
+                string.Join(',', filled.Select(f => input.FieldSources.TryGetValue(f, out var source) ? f + ":" + source : f)), session.Now());
             return filled;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Fills the book's empty fields from <paramref name="input"/> by the rules of <see cref="ApplyAsync"/>, in the caller's transaction;
+    /// with <paramref name="code"/>, only while the book is still looked up by it. Returns the filled fields, or null when the book is
+    /// gone or its code changed. Also used for a book matched to a catalogue's issue (docs/isbn-lookup.md, "Find in catalogue").
+    /// </summary>
+    internal static List<string>? Fill(DbSession session, string bookId, string? code, IsbnMetadataInput input, string? placeholderTitle)
+    {
+        var current = session.Command($"""
+            SELECT b.name, b.series_id, {Code}, bm.title, bm.title_lock, bm.summary, bm.summary_lock, bm.number_lock, bm.number_sort_lock,
+                   bm.number_source, bm.release_date, bm.release_date_lock, bm.authors_lock, bm.links_lock,
+                   EXISTS (SELECT 1 FROM book_author a WHERE a.book_id = b.id),
+                   sm.title, sm.publisher, sm.publisher_lock, sm.language, sm.language_lock, b.file_number
+            FROM book b JOIN book_metadata bm ON bm.book_id = b.id JOIN series_metadata sm ON sm.series_id = b.series_id
+            WHERE b.id = $b AND b.deleted_date IS NULL
+            """);
+        // the code the book is looked up by now: a book that got an ISBN since its UPC was looked up is left to the next run
+        current.P("$b", bookId).P("$upc", true);
+        string name, seriesId, title, summary, seriesTitle, publisher, language;
+        bool titleLock, summaryLock, numberLock, numberSortLock, numberImported, releaseSet, releaseLock, authorsLock, linksLock, hasAuthors,
+            publisherLock, languageLock;
+        using (var reader = current.ExecuteReader())
+        {
+            if (!reader.Read() || (code is not null && reader.GetString(2) != code))
+            {
+                return null;
+            }
+            name = reader.GetString(0);
+            seriesId = reader.GetString(1);
+            title = reader.GetString(3);
+            titleLock = reader.Bool(4);
+            summary = reader.GetString(5);
+            summaryLock = reader.Bool(6);
+            numberLock = reader.Bool(7);
+            numberSortLock = reader.Bool(8);
+            numberImported = reader.Bool(9);
+            releaseSet = !reader.IsDBNull(10);
+            releaseLock = reader.Bool(11);
+            authorsLock = reader.Bool(12);
+            linksLock = reader.Bool(13);
+            hasAuthors = reader.Bool(14);
+            seriesTitle = reader.GetString(15);
+            publisher = reader.GetString(16);
+            publisherLock = reader.Bool(17);
+            language = reader.GetString(18);
+            languageLock = reader.Bool(19);
+            // the file name's number orders the series (docs/file-names.md): it stays
+            numberImported |= !reader.IsDBNull(20);
+        }
+
+        var now = session.Now();
+        var filled = new List<string>();
+        // what a PDF's document information filled counts as empty: a catalogue knows better (docs/architecture.md, "PDF metadata")
+        var fromPdf = PdfMetadataSql.Get(session, bookId);
+        var titleFromPdf = fromPdf?.Title is { } pdfTitle && title == pdfTitle;
+        var newTitle = !titleLock && (title == name || (placeholderTitle is not null && title == placeholderTitle) || titleFromPdf) && !string.IsNullOrWhiteSpace(input.Title) && input.Title.Trim() != title ? input.Title.Trim() : null;
+        if (newTitle is not null) filled.Add(IsbnLookupFields.Title);
+        var summaryFromPdf = fromPdf?.Summary is { } pdfSummary && summary == pdfSummary;
+        var newSummary = !summaryLock && (summary.Length == 0 || summaryFromPdf) && !string.IsNullOrWhiteSpace(input.Summary) && input.Summary.Trim() != summary ? input.Summary.Trim() : null;
+        if (newSummary is not null) filled.Add(IsbnLookupFields.Summary);
+        var newRelease = !releaseLock && !releaseSet ? input.ReleaseDate : null;
+        if (newRelease is not null) filled.Add(IsbnLookupFields.ReleaseDate);
+        string? newNumber = null;
+        float? newNumberSort = null;
+        if (!numberLock && !numberSortLock && !numberImported && input.Number is { } number && SameSeries(input.Series, seriesTitle)
+            && float.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var sort) && float.IsFinite(sort))
+        {
+            newNumber = number;
+            newNumberSort = sort;
+            filled.Add(IsbnLookupFields.Number);
+        }
+
+        var update = session.Command("""
+            UPDATE book_metadata SET
+                title = COALESCE($title, title), title_key = COALESCE($titleKey, title_key),
+                summary = COALESCE($summary, summary),
+                release_date = COALESCE($release, release_date),
+                number = COALESCE($number, number), number_sort = COALESCE($numberSort, number_sort),
+                number_source = CASE WHEN $number IS NULL THEN number_source ELSE 1 END,
+                last_modified_date = $now
+            WHERE book_id = $b
+            """);
+        update.P("$title", newTitle).P("$titleKey", newTitle is null ? null : TextKey.Fold(newTitle)).P("$summary", newSummary).P("$release", newRelease)
+            .P("$number", newNumber).P("$numberSort", newNumberSort).P("$now", now).P("$b", bookId);
+        if (filled.Count > 0)
+        {
+            update.ExecuteNonQuery();
+        }
+
+        var authorsFromPdf = hasAuthors && PdfMetadataSql.AuthorsFromPdf(session, bookId, fromPdf);
+        if (!authorsLock && (!hasAuthors || authorsFromPdf) && input.Authors.Count > 0)
+        {
+            MetadataWrites.ReplaceBookAuthors(session, bookId, input.Authors);
+            filled.Add(IsbnLookupFields.Authors);
+        }
+        var replaced = new List<PdfMetadataSql.Field>();
+        if (titleFromPdf && newTitle is not null) replaced.Add(PdfMetadataSql.Field.Title);
+        if (summaryFromPdf && newSummary is not null) replaced.Add(PdfMetadataSql.Field.Summary);
+        if (authorsFromPdf && filled.Contains(IsbnLookupFields.Authors)) replaced.Add(PdfMetadataSql.Field.Authors);
+        PdfMetadataSql.Forget(session, bookId, replaced);
+        if (!linksLock && input.Links.Count > 0 && AddLinks(session, bookId, input.Links))
+        {
+            filled.Add(IsbnLookupFields.Links);
+        }
+
+        var newPublisher = !publisherLock && publisher.Length == 0 && !string.IsNullOrWhiteSpace(input.Publisher) ? input.Publisher.Trim() : null;
+        var newLanguage = !languageLock && language.Length == 0 && !string.IsNullOrWhiteSpace(input.Language) ? input.Language.Trim() : null;
+        if (newPublisher is not null || newLanguage is not null)
+        {
+            var series = session.Command("""
+                UPDATE series_metadata SET publisher = COALESCE($publisher, publisher), language = COALESCE($language, language), last_modified_date = $now
+                WHERE series_id = $s
+                """);
+            series.P("$publisher", newPublisher).P("$language", newLanguage).P("$now", now).P("$s", seriesId);
+            series.ExecuteNonQuery();
+            var touchSeries = session.Command("UPDATE series SET last_modified_date = $now WHERE id = $s");
+            touchSeries.P("$now", now).P("$s", seriesId);
+            touchSeries.ExecuteNonQuery();
+            Writes.IndexSeries(session, seriesId);
+            Writes.Log(session, ChangeKind.Series, seriesId);
+            if (newPublisher is not null) filled.Add(IsbnLookupFields.SeriesPublisher);
+            if (newLanguage is not null) filled.Add(IsbnLookupFields.SeriesLanguage);
+        }
+
+        if (filled.Any(f => f is not IsbnLookupFields.SeriesPublisher and not IsbnLookupFields.SeriesLanguage))
+        {
+            var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
+            touch.P("$now", now).P("$b", bookId);
+            touch.ExecuteNonQuery();
+            Writes.Log(session, ChangeKind.Book, bookId);
+            Writes.IndexBook(session, bookId);
+            if (newNumber is not null)
+            {
+                // the numbering of the series follows (an imported number is kept)
+                ScanRepository.SortBooks(session, seriesId);
+            }
+            MetadataWrites.RefreshSeriesAggregates(session, seriesId);
+        }
+        return filled;
     }
 
     /// <summary>

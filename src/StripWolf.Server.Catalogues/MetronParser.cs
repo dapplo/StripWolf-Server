@@ -110,6 +110,81 @@ public static class MetronParser
         return hits;
     }
 
+    /// <summary>The host of Metron's cover images (<c>image</c> of an issue)</summary>
+    public const string ImageHost = "static.metron.cloud";
+
+    /// <summary>An https URL on <see cref="ImageHost"/> without user info or port: the only cover images the server fetches</summary>
+    public static bool IsImageUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo)
+        && string.Equals(uri.Host, ImageHost, StringComparison.OrdinalIgnoreCase) && url!.Length <= 500;
+
+    /// <summary>
+    /// The series of a series list (<c>/api/series/?name=…</c>, docs/isbn-lookup.md "Find in catalogue"): <c>id</c>, <c>series</c>
+    /// (the display name, "Batman (2016)": the year is taken out), <c>year_began</c>, <c>year_end</c>, <c>issue_count</c>,
+    /// <c>publisher.name</c>, <c>series_type.name</c>; and whether <c>next</c> names another page. Throws <see cref="JsonException"/>
+    /// on malformed JSON or an answer that is not a list.
+    /// </summary>
+    public static MetronPage<CatalogueVolume> ParseSeriesList(Stream json)
+    {
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
+        var (results, next) = Results(document.RootElement);
+        var volumes = new List<CatalogueVolume>();
+        foreach (var series in results.EnumerateArray())
+        {
+            if (Id(series) is not { } id || BookRecords.Clean(OpenLibraryParser.Str(series, "series")) is not { } display)
+            {
+                continue;
+            }
+            var began = Int(series, "year_began");
+            var name = began is { } year ? display.Replace("(" + year.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")", " ", StringComparison.Ordinal) : display;
+            name = string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            volumes.Add(new CatalogueVolume(LookupSources.Metron, id, name.Length == 0 ? display : name, began, Int(series, "year_end"), Int(series, "issue_count") ?? 0,
+                series.TryGetProperty("publisher", out var publisher) && publisher.ValueKind == JsonValueKind.Object ? BookRecords.Clean(OpenLibraryParser.Str(publisher, "name")) : null,
+                series.TryGetProperty("series_type", out var type) && type.ValueKind == JsonValueKind.Object ? BookRecords.Clean(OpenLibraryParser.Str(type, "name")) : null));
+        }
+        return new MetronPage<CatalogueVolume>(volumes, next);
+    }
+
+    /// <summary>
+    /// The issues of an issue list (<c>/api/issue/?series_id=…</c>, docs/isbn-lookup.md "Find in catalogue"): <c>id</c>,
+    /// <c>number</c>, <c>cover_date</c> (else <c>store_date</c>), <c>image</c> (only on <see cref="ImageHost"/>); and whether
+    /// <c>next</c> names another page. Throws <see cref="JsonException"/> on malformed JSON or an answer that is not a list.
+    /// </summary>
+    public static MetronPage<CatalogueIssue> ParseIssueList(Stream json)
+    {
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
+        var (results, next) = Results(document.RootElement);
+        var issues = new List<CatalogueIssue>();
+        foreach (var issue in results.EnumerateArray())
+        {
+            if (Id(issue) is not { } id || BookRecords.Clean(OpenLibraryParser.Str(issue, "number"), 20) is not { } number)
+            {
+                continue;
+            }
+            var image = OpenLibraryParser.Str(issue, "image");
+            issues.Add(new CatalogueIssue(id, number,
+                BookRecords.ParseDate(OpenLibraryParser.Str(issue, "cover_date")) ?? BookRecords.ParseDate(OpenLibraryParser.Str(issue, "store_date")),
+                IsImageUrl(image) ? image : null));
+        }
+        return new MetronPage<CatalogueIssue>(issues, next);
+    }
+
+    private static (JsonElement Results, bool Next) Results(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
+        {
+            throw new JsonException("not a Metron list (no results)");
+        }
+        return (results, root.TryGetProperty("next", out var next) && next.ValueKind == JsonValueKind.String && next.GetString()!.Length > 0);
+    }
+
+    private static string? Id(JsonElement item) =>
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var value) && value > 0
+            ? value.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+
+    private static int? Int(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : null;
+
     private static BookRecord? Issue(JsonElement issue)
     {
         if (issue.ValueKind != JsonValueKind.Object || !issue.TryGetProperty("id", out _))
@@ -188,3 +263,6 @@ public static class MetronParser
         _ => null,
     };
 }
+
+/// <summary>One page of a Metron list: its entries, and whether another page follows</summary>
+public sealed record MetronPage<T>(List<T> Items, bool HasNext);
