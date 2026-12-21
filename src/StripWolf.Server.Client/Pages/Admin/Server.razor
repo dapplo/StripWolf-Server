@@ -1,6 +1,7 @@
 @page "/admin/server"
 @inherits AppComponent
 @using StripWolf.Server.Contracts.StripWolf
+@using System.Reflection
 
 <PageTitle>@Text.AdminServer · @Text.AppName</PageTitle>
 
@@ -14,7 +15,11 @@
     </div>
     <p class="muted page-intro">@Text.ServerIntro</p>
 
-    @if (_update is { } u)
+    @if (_update is null && _loadingUpdate)
+    {
+        @LoadingPanel(Text.UpdateTitle, "server-update-loading")
+    }
+    else if (_update is { } u)
     {
         var install = u.Install;
         <section class="panel" data-testid="server-update">
@@ -110,23 +115,36 @@
     <section class="panel">
         <h2>@Text.ServerProcess</h2>
         <dl class="meta" data-testid="server-process">
-            <dt>@Text.Version</dt><dd>@(_status?.Version ?? _info?.Build.Version ?? "…")</dd>
+            <dt>@Text.Version</dt><dd data-testid="server-version">@(_status?.Version ?? _info?.Build.Version ?? ClientVersion)</dd>
             @if (_status is { } s)
             {
                 <dt>@Text.Uptime</dt><dd data-testid="server-uptime">@Text.RunningSince(s.UptimeSeconds, s.StartedAt)</dd>
                 <dt>@Text.Runtime</dt><dd>@s.Runtime@(s.NativeAot ? " · Native AOT" : "") · @s.Os · @s.Architecture</dd>
                 <dt>@Text.Processor</dt><dd data-testid="server-cpu">@Text.CpuUse(s.Processors, s.Cpu.AveragePercent, s.Cpu.RecentPercent, s.Cpu.RecentSeconds)</dd>
             }
+            else if (_loadingStatus)
+            {
+                <dt>@Text.Uptime</dt><dd>@LoadingLine</dd>
+            }
             <dt>@Text.KomgaApi</dt><dd>/api/v1, /api/v2</dd>
             @if (_caps is not null)
             {
                 <dt>@Text.ServerFeatures</dt><dd><ul class="chips">@foreach (var f in _caps.Features) { <li><span class="chip">@f</span></li> }</ul></dd>
             }
+            else if (_loadingCaps)
+            {
+                <dt>@Text.ServerFeatures</dt><dd>@LoadingLine</dd>
+            }
             <dt>@Text.Libraries</dt><dd>@Session.Libraries.Count</dd>
         </dl>
     </section>
 
-    @if (_status is { } status)
+    @if (_status is null && _loadingStatus)
+    {
+        @LoadingPanel(Text.ServerMemory, "server-memory-loading")
+        @LoadingPanel(Text.ServerStorage, "server-storage-loading")
+    }
+    else if (_status is { } status)
     {
         var m = status.Memory;
         var d = status.Storage;
@@ -238,7 +256,11 @@
             <p class="muted small">@Text.SizesMeasured(d.MeasuredAt)</p>
         </section>
     }
-    @if (_catalogues is { Count: > 0 })
+    @if (_catalogues is null && _loadingCatalogues)
+    {
+        @LoadingPanel(Text.OnlineCatalogues, "isbn-catalogues-loading")
+    }
+    else if (_catalogues is { Count: > 0 })
     {
         <section class="panel" data-testid="isbn-catalogues">
             <h2>@Text.OnlineCatalogues</h2>
@@ -263,7 +285,11 @@
             </div>
         </section>
     }
-    @if (_ocrPages is { Count: > 0 })
+    @if (_ocrPages is null && _loadingOcr)
+    {
+        @LoadingPanel(Text.OcrPageOrder, "ocr-page-order-loading")
+    }
+    else if (_ocrPages is { Count: > 0 })
     {
         <section class="panel" data-testid="ocr-page-order">
             <h2>@Text.OcrPageOrder</h2>
@@ -327,18 +353,38 @@
     private string? _confirmInstall;
     private CancellationTokenSource? _updatePoll;
 
+    // Every section is on the page from the start: what the browser client knows itself (its version, the Komga API, the libraries)
+    // shows at once, every other section shows "Loading information" until its own request answers. The requests run side by side,
+    // so a slow one (the OCR statistics, the folder sizes) holds back nothing else.
+    private bool _loadingStatus = true;
+    private bool _loadingCaps = true;
+    private bool _loadingCatalogues = true;
+    private bool _loadingOcr = true;
+    private bool _loadingUpdate = true;
+
+    /// <summary>The version of this browser client: the server serves the client it was built with, so it stands for the server's version until the status answers</summary>
+    private static readonly string ClientVersion =
+        typeof(Server).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "…";
+
+    private RenderFragment LoadingLine => @<span class="loading-line" role="status"><span class="spinner inline" aria-hidden="true"></span> @Text.ServerSectionLoading</span>;
+
+    private RenderFragment LoadingPanel(string title, string testId) =>
+        @<section class="panel panel-loading" data-testid="@testId" aria-busy="true">
+            <h2>@title</h2>
+            <p class="muted">@LoadingLine</p>
+        </section>;
+
     protected override async Task OnInitializedAsync()
     {
         if (!Session.IsAdmin)
         {
             return;
         }
-        await RefreshAsync();
-        if (_status is null)
-        {
-            // an older server without the status endpoint: at least the version
-            await TryAsync(async () => _info = await Api.ServerInfoAsync(Token));
-        }
+        await Task.WhenAll(RefreshAsync(), LoadCapabilitiesAsync());
+    }
+
+    private async Task LoadCapabilitiesAsync()
+    {
         try
         {
             _caps = await Api.CapabilitiesAsync(Token);
@@ -347,46 +393,97 @@
         {
             _caps = null;
         }
+        finally
+        {
+            _loadingCaps = false;
+            StateHasChanged();
+        }
     }
 
     // only on request: no polling, so an open tab neither keeps the server awake nor away from giving memory back
     private async Task RefreshAsync()
     {
         _busy = true;
+        _loadingStatus = _loadingCatalogues = _loadingOcr = _loadingUpdate = true;
         try
         {
-            await TryAsync(async () => _status = await Api.ServerStatusAsync(Token));
-            try
-            {
-                _catalogues = await Api.IsbnCataloguesAsync(Token);
-            }
-            catch (Exception e) when (e is ApiException or HttpRequestException)
-            {
-                // an older server without the catalogue health
-                _catalogues = null;
-            }
-            try
-            {
-                _ocrPages = await Api.OcrPageOrderAsync(Token);
-            }
-            catch (Exception e) when (e is ApiException or HttpRequestException)
-            {
-                _ocrPages = null;
-            }
-            try
-            {
-                _update = await Api.UpdateStatusAsync(Token);
-                FollowInstall();
-            }
-            catch (Exception e) when (e is ApiException or HttpRequestException)
-            {
-                // an older server without the update check
-                _update = null;
-            }
+            await Task.WhenAll(LoadStatusAsync(), LoadCataloguesAsync(), LoadOcrPagesAsync(), LoadUpdateAsync());
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    private async Task LoadStatusAsync()
+    {
+        try
+        {
+            await TryAsync(async () => _status = await Api.ServerStatusAsync(Token));
+            if (_status is null && _info is null)
+            {
+                // an older server without the status endpoint: at least the version
+                await TryAsync(async () => _info = await Api.ServerInfoAsync(Token));
+            }
+        }
+        finally
+        {
+            _loadingStatus = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadCataloguesAsync()
+    {
+        try
+        {
+            _catalogues = await Api.IsbnCataloguesAsync(Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // an older server without the catalogue health
+            _catalogues = null;
+        }
+        finally
+        {
+            _loadingCatalogues = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadOcrPagesAsync()
+    {
+        try
+        {
+            _ocrPages = await Api.OcrPageOrderAsync(Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _ocrPages = null;
+        }
+        finally
+        {
+            _loadingOcr = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadUpdateAsync()
+    {
+        try
+        {
+            _update = await Api.UpdateStatusAsync(Token);
+            FollowInstall();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // an older server without the update check
+            _update = null;
+        }
+        finally
+        {
+            _loadingUpdate = false;
+            StateHasChanged();
         }
     }
 

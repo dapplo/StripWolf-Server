@@ -23,6 +23,7 @@
   <data name="SkipToContent" xml:space="preserve"><value>Zum Inhalt springen</value></data>
   <data name="Dismiss" xml:space="preserve"><value>Schließen</value></data>
   <data name="Loading" xml:space="preserve"><value>Wird geladen…</value></data>
+  <data name="ServerSectionLoading" xml:space="preserve"><value>Informationen werden geladen…</value></data>
   <data name="NotFoundTitle" xml:space="preserve"><value>Nicht gefunden</value></data>
   <data name="NotFoundText" xml:space="preserve"><value>Diese Seite oder dieser Eintrag existiert nicht, oder du hast keinen Zugriff darauf.</value></data>
   <data name="BackHome" xml:space="preserve"><value>Zurück zur Startseite</value></data>

@@ -35,6 +35,7 @@ public static class Text
     public static string SkipToContent => L("SkipToContent");
     public static string Dismiss => L("Dismiss");
     public static string Loading => L("Loading");
+    public static string ServerSectionLoading => L("ServerSectionLoading");
     public static string NotFoundTitle => L("NotFoundTitle");
     public static string NotFoundText => L("NotFoundText");
     public static string BackHome => L("BackHome");
