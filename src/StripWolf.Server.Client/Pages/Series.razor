@@ -46,6 +46,8 @@ else
                     <button type="button" class="btn" @onclick="() => _shelves = true"><Icon Name="shelf" /> @Text.ShelvesButton</button>
                     <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditMetadata</button>
                     <button type="button" class="btn" @onclick="() => _changingCover = true" data-testid="change-cover"><Icon Name="image" /> @Text.ChangeCover</button>
+                    @* docs/isbn-lookup.md, "Find in catalogue" *@
+                    <button type="button" class="btn" title="@Text.FindInCatalogueHint" data-testid="find-in-catalogue" @onclick="() => _matching = true"><Icon Name="search" /> @Text.FindInCatalogue</button>
                     @* docs/comicinfo.md, "Writing details into the files" *@
                     <button type="button" class="btn" title="@Text.WriteSeriesDetailsHint" data-testid="write-series-file-details"
                             @onclick="() => _confirmDetails = true"><Icon Name="save" /> @Text.WriteSeriesDetails</button>
@@ -190,6 +192,10 @@ else
     {
         <CoverDialog Series="_series" Books="_books" OnClose="() => _changingCover = false" OnChanged="ReloadAsync" />
     }
+    @if (_matching)
+    {
+        <SeriesMatchDialog SeriesId="@_series.Id" OnClose="() => _matching = false" OnChanged="ReloadAsync" />
+    }
     @if (_shelves)
     {
         <AddToShelfDialog SeriesId="@_series.Id" OnClose="() => _shelves = false" OnChanged="ReloadAsync" />
@@ -212,6 +218,7 @@ else
     private bool _addToCollection;
     private bool _shelves;
     private bool _confirmDetails;
+    private bool _matching;
 
     private async Task WriteFileDetailsAsync()
     {

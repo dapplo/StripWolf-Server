@@ -399,6 +399,17 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
     private async Task<CatalogueSearchAnswer> SearchOneAsync(string stateName, string source, string url, string accept, Func<Stream, List<CatalogueHit>> parse,
         CancellationToken cancellationToken)
     {
+        var answer = await ListOneAsync(stateName, source, url, accept, parse, cancellationToken);
+        return new CatalogueSearchAnswer(answer.Outcome, answer.Items, answer.RetryAfter, answer.Problem);
+    }
+
+    /// <summary>
+    /// One request for a list (search hits, Metron's series or issues), paced and rate limited under <paramref name="stateName"/> like
+    /// the ISBN lookups; not counted in the catalogue's health (an empty list says nothing about the catalogue)
+    /// </summary>
+    private async Task<CatalogueListAnswer<T>> ListOneAsync<T>(string stateName, string source, string url, string accept, Func<Stream, List<T>> parse,
+        CancellationToken cancellationToken)
+    {
         SourceState state;
         lock (_lock)
         {
@@ -413,12 +424,12 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             UnblockForNewCredential(state, source);
             if (state.BlockedUntil > clock.GetUtcNow())
             {
-                return new CatalogueSearchAnswer(CatalogueOutcome.RateLimited, [], state.BlockedUntil, state.BlockedProblem);
+                return new CatalogueListAnswer<T>(CatalogueOutcome.RateLimited, [], state.BlockedUntil, state.BlockedProblem);
             }
-            List<CatalogueHit> hits = [];
-            var answer = await RequestAsync(state, source, "a title search", url, cancellationToken, body =>
+            List<T> items = [];
+            var answer = await RequestAsync(state, source, "a search", url, cancellationToken, body =>
             {
-                hits = parse(body);
+                items = parse(body);
                 return null;
             }, accept, Math.Max(_settings.TimeoutSeconds, SearchTimeoutSeconds));
             if (answer.Outcome == CatalogueOutcome.RateLimited)
@@ -426,18 +437,135 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
                 Block(state, source, answer.RetryAfter, answer.Problem);
                 logger.LogWarning("Catalogue search: {Source} asked to slow down ({Problem}); not asked again before {Until:u}", source,
                     answer.Problem ?? "rate limit", state.BlockedUntil);
-                return new CatalogueSearchAnswer(CatalogueOutcome.RateLimited, [], state.BlockedUntil, answer.Problem);
+                return new CatalogueListAnswer<T>(CatalogueOutcome.RateLimited, [], state.BlockedUntil, answer.Problem);
             }
             if (answer.Outcome == CatalogueOutcome.Failed)
             {
-                return new CatalogueSearchAnswer(CatalogueOutcome.Failed, [], Problem: answer.Problem);
+                return new CatalogueListAnswer<T>(CatalogueOutcome.Failed, [], Problem: answer.Problem);
             }
-            return new CatalogueSearchAnswer(hits.Count > 0 ? CatalogueOutcome.Found : CatalogueOutcome.NotFound, hits);
+            return new CatalogueListAnswer<T>(items.Count > 0 ? CatalogueOutcome.Found : CatalogueOutcome.NotFound, items);
         }
         finally
         {
             state.LastRequest = clock.GetTimestamp();
             state.Gate.Release();
+        }
+    }
+
+    /// <summary>Most pages of a Metron list read for one answer (100 entries each)</summary>
+    public const int MaxMetronPages = 10;
+
+    /// <summary>
+    /// Searches Metron's series by name (docs/isbn-lookup.md, "Find in catalogue"): <c>/api/series/?name=</c> with the name's words
+    /// (<see cref="CatalogueSearchSources.MetronSeriesWords"/>), at most 3 pages (300 volumes; the list is sorted by name, so the
+    /// volumes named exactly like the series come early); nothing without a Metron account or a word to search
+    /// </summary>
+    public async Task<CatalogueListAnswer<CatalogueVolume>> SearchVolumesAsync(string source, string name, CancellationToken cancellationToken)
+    {
+        var words = CatalogueSearchSources.MetronSeriesWords(name);
+        if (source != LookupSources.Metron || !HasMetronAccount(_settings) || words.Count == 0)
+        {
+            return new CatalogueListAnswer<CatalogueVolume>(CatalogueOutcome.NotFound, []);
+        }
+        return await PagesAsync("https://metron.cloud/api/series/?name=" + Uri.EscapeDataString(string.Join(' ', words)), 3, MetronParser.ParseSeriesList, cancellationToken);
+    }
+
+    /// <summary>
+    /// The issues of a Metron series (<c>/api/issue/?series_id=</c>, docs/isbn-lookup.md "Find in catalogue"): 100 per request, at
+    /// most <see cref="MaxMetronPages"/> requests
+    /// </summary>
+    public async Task<CatalogueListAnswer<CatalogueIssue>> IssuesAsync(string source, string volumeId, CancellationToken cancellationToken)
+    {
+        if (source != LookupSources.Metron || !HasMetronAccount(_settings) || volumeId.Length is 0 or > 12 || !volumeId.All(char.IsAsciiDigit))
+        {
+            return new CatalogueListAnswer<CatalogueIssue>(CatalogueOutcome.NotFound, []);
+        }
+        return await PagesAsync("https://metron.cloud/api/issue/?series_id=" + volumeId, MaxMetronPages, MetronParser.ParseIssueList, cancellationToken);
+    }
+
+    /// <summary>The pages of a Metron list, one request each, while the answer says there is a next one (at most <paramref name="maxPages"/>)</summary>
+    private async Task<CatalogueListAnswer<T>> PagesAsync<T>(string url, int maxPages, Func<Stream, MetronPage<T>> parse, CancellationToken cancellationToken)
+    {
+        var items = new List<T>();
+        for (var page = 1; page <= maxPages; page++)
+        {
+            var more = false;
+            var answer = await ListOneAsync(LookupSources.Metron, LookupSources.Metron, page == 1 ? url : url + "&page=" + page.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "application/json", body =>
+                {
+                    var read = parse(body);
+                    more = read.HasNext;
+                    return read.Items;
+                }, cancellationToken);
+            if (answer.Outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
+            {
+                // half a list would place books wrongly or call issues missing: all or nothing
+                return answer with { Items = [] };
+            }
+            items.AddRange(answer.Items);
+            if (!more)
+            {
+                break;
+            }
+        }
+        return new CatalogueListAnswer<T>(items.Count > 0 ? CatalogueOutcome.Found : CatalogueOutcome.NotFound, items);
+    }
+
+    /// <summary>Largest cover image read (Metron's are about 100 to 500 KiB)</summary>
+    public const int MaxCoverBytes = 4 * 1024 * 1024;
+
+    // cover images come from a CDN, not the API: not paced with the API, but only two at a time
+    private readonly SemaphoreSlim _coverGate = new(2, 2);
+
+    /// <summary>
+    /// A catalogue's cover image (docs/isbn-lookup.md, "Find in catalogue"): only an https URL on Metron's image host
+    /// (<see cref="MetronParser.ImageHost"/>), no redirects to another host, at most <see cref="MaxCoverBytes"/>; null otherwise or
+    /// when it cannot be read. Not paced with the API (the images are on a CDN), two at a time.
+    /// </summary>
+    public async Task<byte[]?> CoverImageAsync(string source, string url, CancellationToken cancellationToken)
+    {
+        if (source != LookupSources.Metron || !MetronParser.IsImageUrl(url))
+        {
+            return null;
+        }
+        await _coverGate.WaitAsync(cancellationToken);
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(_settings.TimeoutSeconds, 1, 300)));
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.TryAddWithoutValidation("User-Agent", UserAgent());
+            using var response = await SendFollowingRedirectsAsync(request, timeout.Token);
+            if (response is null || !response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxCoverBytes)
+            {
+                return null;
+            }
+            await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
+            using var memory = new MemoryStream();
+            var buffer = new byte[16 * 1024];
+            int read;
+            while ((read = await stream.ReadAsync(buffer, timeout.Token)) > 0)
+            {
+                if (memory.Length + read > MaxCoverBytes)
+                {
+                    return null;
+                }
+                memory.Write(buffer, 0, read);
+            }
+            return memory.ToArray();
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
+        {
+            logger.LogDebug("A catalogue cover could not be read: {Reason}", exception.Message);
+            return null;
+        }
+        finally
+        {
+            _coverGate.Release();
         }
     }
 

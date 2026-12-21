@@ -265,6 +265,23 @@ public sealed record MatchIsbnByTitleTask(string LibraryId) : ServerTask
 }
 
 /// <summary>
+/// Fill in the details of the issues that books of matched series were matched to, and line up the new books of those series with
+/// their volume (docs/isbn-lookup.md, "Find in catalogue", see <see cref="IsbnLookup.SeriesMatchService"/>): for one series at once on
+/// the quick lane (<see cref="SeriesId"/> set: an admin applied a match), else for the library on the network lane beside the scans
+/// </summary>
+public sealed record FillMatchedIssuesTask(string LibraryId, string? SeriesId = null) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => SeriesId is null ? "catalogue-match:" + LibraryId : "catalogue-match-series:" + SeriesId;
+
+    public override bool NetworkOnly => SeriesId is null;
+
+    /// <summary>A person's series runs at once</summary>
+    public override bool Immediate => SeriesId is not null;
+}
+
+/// <summary>
 /// Write the details of the books into their files (docs/comicinfo.md, "Writing details into the files"): every book of one series
 /// (<see cref="SeriesId"/> set, a person asked for it), else the books of the library whose details changed since their file was last
 /// compared with them (the library option <see cref="Library.WriteDetailsToFiles"/>, after the other work)
@@ -425,7 +442,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         }
     }
 
-    private static bool FindsFileFacts(ServerTask task) => task is not (LookupIsbnTask or MatchIsbnByTitleTask);
+    private static bool FindsFileFacts(ServerTask task) => task is not (LookupIsbnTask or MatchIsbnByTitleTask or FillMatchedIssuesTask);
 
     /// <summary>
     /// For a task that gives way between steps (the crop of wide covers; the barcode, OCR, repeated pages and panel searches): the

@@ -1614,4 +1614,43 @@ internal static class M0001Initial
             searched_date TEXT NOT NULL
         ) WITHOUT ROWID;
         """;
+
+    /// <summary>
+    /// Series matched to a catalogue volume and books to its issues (docs/isbn-lookup.md, "Find in catalogue"); added in place before
+    /// the first release and run on every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string CatalogueMatchSql = """
+        -- the catalogue volume (a Metron series) an admin matched a series to: the series' books are lined up with its issues by number,
+        -- also books that come later
+        CREATE TABLE IF NOT EXISTS series_catalogue_match (
+            series_id TEXT PRIMARY KEY NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            source TEXT NOT NULL,
+            volume_id TEXT NOT NULL,
+            volume_name TEXT NOT NULL,
+            year_began INTEGER NULL,
+            matched_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
+            matched_date TEXT NOT NULL
+        ) WITHOUT ROWID;
+        -- a book of such a series and its issue. state: PENDING (the issue's details are still to be fetched and filled in), APPLIED
+        -- (fields: what was filled), FAILED (Metron could not be asked: tried again), NONE (the volume had no issue with the book's
+        -- number when it was checked: checked again later or when the number changes), SKIPPED (an admin left it unticked: never
+        -- matched by itself). number: the book's number when it was matched; by_person: an admin ticked it (else matched by number
+        -- when the book came); record: the issue's details as fetched (JSON), so a failed fill does not ask again
+        CREATE TABLE IF NOT EXISTS book_catalogue_match (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            series_id TEXT NOT NULL,
+            source TEXT NOT NULL,
+            volume_id TEXT NOT NULL,
+            issue_id TEXT NOT NULL DEFAULT '',
+            number TEXT NOT NULL DEFAULT '',
+            state TEXT NOT NULL,
+            fields TEXT NOT NULL DEFAULT '',
+            by_person INTEGER NOT NULL DEFAULT 0,
+            record TEXT NULL,
+            matched_date TEXT NOT NULL,
+            checked_date TEXT NOT NULL
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_book_catalogue_match_series ON book_catalogue_match (series_id);
+        CREATE INDEX IF NOT EXISTS ix_book_catalogue_match_state ON book_catalogue_match (state) WHERE state IN ('PENDING', 'FAILED');
+        """;
 }

@@ -193,6 +193,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case MatchIsbnByTitleTask titleMatch:
                 await services.GetRequiredService<IsbnLookup.TitleMatchService>().RunAsync(titleMatch.LibraryId, cancellationToken);
                 break;
+            case FillMatchedIssuesTask fillMatched:
+                await services.GetRequiredService<IsbnLookup.SeriesMatchService>().RunAsync(fillMatched, cancellationToken);
+                break;
             case Identification.IdentificationTestTask identificationTest:
                 await services.GetRequiredService<Identification.IdentificationTestService>().RunAsync(identificationTest.LibraryId, cancellationToken);
                 break;
@@ -306,8 +309,8 @@ public sealed class Scheduler(
                     {
                         // lookups that failed or were partial become due after FailedRetryHours, unknown ISBNs after
                         // NotFoundRetryDays (queued only when a book is due); title searches likewise, and for books whose barcode
-                        // and OCR searches finished meanwhile
-                        await unfinished.QueueAsync(library, stoppingToken, task => task is LookupIsbnTask or MatchIsbnByTitleTask);
+                        // and OCR searches finished meanwhile; matched series' new books and fills
+                        await unfinished.QueueAsync(library, stoppingToken, task => task is LookupIsbnTask or MatchIsbnByTitleTask or FillMatchedIssuesTask);
                     }
                 }
             }

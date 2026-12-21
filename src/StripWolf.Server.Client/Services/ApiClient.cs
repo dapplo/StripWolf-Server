@@ -715,6 +715,36 @@ public sealed class ApiClient(HttpClient http)
     public Task UnjoinLooseBookAsync(string libraryId, string path) =>
         SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/loose-books/joins?library_id={Esc(libraryId)}&path={Esc(path)}");
 
+    /// <summary>The catalogue volumes named like a series (<c>GET admin/series/{id}/catalogue-match/volumes</c>, "Find in catalogue")</summary>
+    public Task<SeriesVolumesDto> SeriesVolumesAsync(string seriesId, string? name, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/volumes" + (string.IsNullOrWhiteSpace(name) ? "" : "?name=" + Esc(name.Trim())),
+            AdminJsonContext.Default.SeriesVolumesDto, ct);
+
+    /// <summary>The series' books lined up with a volume's issues (<c>GET admin/series/{id}/catalogue-match/issues</c>); changes nothing</summary>
+    public Task<SeriesMatchPreviewDto> SeriesMatchPreviewAsync(string seriesId, string volumeId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/issues?volume_id={Esc(volumeId)}", AdminJsonContext.Default.SeriesMatchPreviewDto, ct);
+
+    /// <summary>Matches the series to a volume and the books to their issues (<c>POST admin/series/{id}/catalogue-match</c>)</summary>
+    public Task<SeriesMatchResultDto> ApplySeriesMatchAsync(string seriesId, SeriesMatchApplyDto body) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match", body,
+            AdminJsonContext.Default.SeriesMatchApplyDto, AdminJsonContext.Default.SeriesMatchResultDto);
+
+    /// <summary>Forgets the series' volume (<c>DELETE admin/series/{id}/catalogue-match</c>); what was filled in stays</summary>
+    public Task ForgetSeriesMatchAsync(string seriesId) =>
+        SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match");
+
+    /// <summary>A German, French or Dutch series' books with their title search's best album (<c>GET admin/series/{id}/catalogue-match/titles</c>)</summary>
+    public Task<SeriesTitleReviewDto> SeriesTitleReviewAsync(string seriesId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/titles", AdminJsonContext.Default.SeriesTitleReviewDto, ct);
+
+    /// <summary>Takes the picked albums' ISBNs (<c>POST admin/series/{id}/catalogue-match/titles</c>)</summary>
+    public Task<SeriesTitleResultDto> ApplySeriesTitlesAsync(string seriesId, SeriesTitleApplyDto body) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/titles", body,
+            AdminJsonContext.Default.SeriesTitleApplyDto, AdminJsonContext.Default.SeriesTitleResultDto);
+
+    /// <summary>The address of a catalogue's cover through the server (<c>GET admin/catalogue-covers</c>)</summary>
+    public static string CatalogueCoverUrl(string imageUrl) => "api/stripwolf/v1/admin/catalogue-covers?url=" + Esc(imageUrl);
+
     /// <summary>Series of a library that share a name (<c>GET admin/duplicates/series</c>)</summary>
     public Task<List<SameNameSeriesGroupDto>> SameNameSeriesAsync(string? libraryId, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/duplicates/series?library_id={Esc(libraryId ?? "")}", AdminJsonContext.Default.ListSameNameSeriesGroupDto, ct);

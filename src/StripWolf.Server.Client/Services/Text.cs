@@ -868,7 +868,70 @@ public static class Text
 
     public static string IsbnPrefixList(IReadOnlyList<string> prefixes) => string.Join(", ", prefixes.Select(p => p switch { "*" => L("IsbnPrefixList_1"), "UPC" => L("IsbnPrefixList_Upc"), _ => p }));
 
-    private static string IsbnLookupField(string field) => field switch
+    // "Find in catalogue" on a series page (docs/isbn-lookup.md)
+    public static string FindInCatalogue => L("FindInCatalogue");
+    public static string FindInCatalogueHint => L("FindInCatalogueHint");
+    public static string FindInCatalogueName => L("FindInCatalogueName");
+    public static string FindInCatalogueNameHint => L("FindInCatalogueNameHint");
+    public static string FindInCatalogueNoMetron => L("FindInCatalogueNoMetron");
+    public static string FindInCatalogueMatchedTo(string volume) => F("FindInCatalogueMatchedTo", volume);
+    public static string FindInCatalogueNoVolumes => L("FindInCatalogueNoVolumes");
+    public static string FindInCataloguePickVolume => L("FindInCataloguePickVolume");
+    public static string FindInCatalogueSuggested => L("FindInCatalogueSuggested");
+    public static string FindInCatalogueCurrent => L("FindInCatalogueCurrent");
+    public static string FindInCatalogueLoadingIssues => L("FindInCatalogueLoadingIssues");
+    public static string FindInCatalogueSummary(int placed, int books, int issues) => F("FindInCatalogueSummary", N(placed), N(books), N(issues));
+    public static string FindInCatalogueTick(string name) => F("FindInCatalogueTick", name);
+    public static string FindInCatalogueIssueCover(string number) => F("FindInCatalogueIssueCover", number);
+    public static string FindInCatalogueIssue(string number, string? month) => month is null ? F("FindInCatalogueIssue_1", number) : F("FindInCatalogueIssue_2", number, month);
+    public static string FindInCatalogueReason(string? reason) => reason switch
+    {
+        "NO_NUMBER" => L("FindInCatalogueReason_NO_NUMBER"),
+        "NO_ISSUE" => L("FindInCatalogueReason_NO_ISSUE"),
+        "SAME_NUMBER" => L("FindInCatalogueReason_SAME_NUMBER"),
+        _ => reason ?? "",
+    };
+    public static string FindInCatalogueFills(IReadOnlyList<string> fields) =>
+        fields.Count == 0 ? L("FindInCatalogueFillsNothing") : F("FindInCatalogueFills", string.Join(", ", fields.Select(IsbnLookupField)));
+    public static string FindInCatalogueState(string state, IReadOnlyList<string> fields) => state switch
+    {
+        "PENDING" => L("FindInCatalogueState_PENDING"),
+        "APPLIED" when fields.Count > 0 => F("FindInCatalogueState_APPLIED", string.Join(", ", fields.Select(IsbnLookupField))),
+        "APPLIED" => L("FindInCatalogueState_APPLIED_NONE"),
+        "FAILED" => L("FindInCatalogueState_FAILED"),
+        "NONE" => L("FindInCatalogueState_NONE"),
+        "SKIPPED" => L("FindInCatalogueState_SKIPPED"),
+        _ => state,
+    };
+    public static string FindInCatalogueMissing(int n) => F("FindInCatalogueMissing", N(n));
+    public static string FindInCatalogueApplyHint => L("FindInCatalogueApplyHint");
+    public static string FindInCatalogueForget => L("FindInCatalogueForget");
+    public static string FindInCatalogueForgetHint => L("FindInCatalogueForgetHint");
+    public static string FindInCatalogueForgotten => L("FindInCatalogueForgotten");
+    public static string FindInCatalogueApply(int n) => n == 1 ? L("FindInCatalogueApply_1") : F("FindInCatalogueApply_2", N(n));
+    public static string FindInCatalogueApplied(int matched, int pending) => F("FindInCatalogueApplied", N(matched), N(pending));
+    public static string FindInCatalogueIssueCount(int n) => n == 1 ? L("FindInCatalogueIssueCount_1") : F("FindInCatalogueIssueCount_2", N(n));
+
+    public static string FindInCatalogueTitlesHint(IReadOnlyList<string> catalogues) => F("FindInCatalogueTitlesHint", string.Join(", ", catalogues));
+    public static string FindInCatalogueTitlesOff => L("FindInCatalogueTitlesOff");
+    public static string FindInCatalogueTitleState(string isbn, string? source, string? result, string? candidate, double? score) => (isbn, result) switch
+    {
+        ({ Length: > 0 }, _) => F("FindInCatalogueTitle_HAS", isbn, IsbnFromShort(source)),
+        (_, _) when candidate is not null => F("FindInCatalogueTitle_CANDIDATE", candidate, (score ?? 0).ToString("0.#", CultureInfo.CurrentCulture)),
+        (_, "SKIPPED") => L("FindInCatalogueTitle_SKIPPED"),
+        (_, "FAILED") => L("FindInCatalogueTitle_FAILED"),
+        (_, null) => L("FindInCatalogueTitle_WAITING"),
+        _ => L("FindInCatalogueTitle_NONE"),
+    };
+    public static string FindInCatalogueShowAlbum => L("FindInCatalogueShowAlbum");
+    public static string FindInCatalogueCandidate(CatalogueDetailsDto details) => !details.Found ? L("FindInCatalogueCandidateNotFound")
+        : string.Join(" · ", new[] { details.Series is null ? null : details.Series + (details.Number is null ? "" : " " + details.Number), details.Title, details.Publisher,
+            details.ReleaseDate?.Year.ToString(CultureInfo.InvariantCulture) }.Where(s => !string.IsNullOrEmpty(s)));
+    public static string FindInCatalogueTitlesApplyHint => L("FindInCatalogueTitlesApplyHint");
+    public static string FindInCatalogueTitlesApplyHintNoLookup => L("FindInCatalogueTitlesApplyHintNoLookup");
+    public static string FindInCatalogueTitlesApplied(int n) => n == 1 ? L("FindInCatalogueTitlesApplied_1") : F("FindInCatalogueTitlesApplied_2", N(n));
+
+    public static string IsbnLookupField(string field) => field switch
     {
         "title" => L("IsbnLookupField_title"),
         "summary" => L("IsbnLookupField_summary"),
@@ -878,6 +941,7 @@ public static class Text
         "links" => L("IsbnLookupField_links"),
         "seriesPublisher" => L("IsbnLookupField_seriesPublisher"),
         "seriesLanguage" => L("IsbnLookupField_seriesLanguage"),
+        "isbn" => L("IsbnLookupField_isbn"),
         _ => field,
     };
 
@@ -1669,6 +1733,7 @@ public static class Text
         "ReadBookIsbnText" => L("TaskType_ReadBookIsbnText"),
         "LookupIsbn" => L("TaskType_LookupIsbn"),
         "MatchIsbnByTitle" => L("TaskType_MatchIsbnByTitle"),
+        "FillMatchedIssues" => L("TaskType_FillMatchedIssues"),
         "WriteDetails" => L("TaskType_WriteDetails"),
         "AutomaticCovers" => L("TaskType_AutomaticCovers"),
         "CropWideCovers" => L("TaskType_CropWideCovers"),

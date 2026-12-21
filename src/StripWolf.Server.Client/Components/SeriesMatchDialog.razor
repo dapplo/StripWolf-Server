@@ -1,0 +1,361 @@
+@inherits AppComponent
+@using System.Globalization
+@using StripWolf.Server.Contracts.Admin
+@* "Find in catalogue" on a series page (docs/isbn-lookup.md): finds the volumes named like the series in Metron, lines up the
+   series' books with the picked volume's issues and shows what each book would get. Changes nothing until Apply. *@
+
+<Modal Title="@Text.FindInCatalogue" Wide="true" OnClose="OnClose">
+    <ChildContent>
+    <div class="series-match" data-testid="series-match">
+        @if (_titles is null && _starting)
+        {
+            <div class="spinner" role="status" aria-label="@Text.Loading"></div>
+        }
+        else if (_titles is { Catalogues.Count: > 0 } review)
+        {
+            <p class="hint">@Text.FindInCatalogueTitlesHint(review.Catalogues.Select(Text.CatalogueName).ToList())</p>
+            @if (!review.SearchesInBackground)
+            {
+                <p class="notice">@Text.FindInCatalogueTitlesOff</p>
+            }
+            <ul class="match-list" data-testid="series-match-titles">
+                @foreach (var row in review.Books)
+                {
+                    var canTick = row.Isbn.Length == 0 && row.CandidateIsbn is not null;
+                    <li @key="row.BookId" class="@(canTick ? "" : "unplaced")">
+                        <label class="check">
+                            <input type="checkbox" checked="@_ticked.Contains(row.BookId)" disabled="@(!canTick)" aria-label="@Text.FindInCatalogueTick(row.Name)"
+                                   @onchange="() => Toggle(row.BookId)" />
+                        </label>
+                        <CoverImg Src="@Live.Cover("books", row.BookId, row.ThumbnailId)" alt="" width="48" height="72" loading="lazy" decoding="async" />
+                        <div class="grow">
+                            <div class="ellipsis"><strong>@(row.Number.Length > 0 ? "#" + row.Number : "–")</strong> @row.Title</div>
+                            <div class="small muted">@Text.FindInCatalogueTitleState(row.Isbn, row.IsbnSource, row.Result, row.CandidateIsbn, row.Score)</div>
+                            @if (canTick)
+                            {
+                                @if (_details.TryGetValue(row.CandidateIsbn!, out var details))
+                                {
+                                    <div class="small">@(details is null ? Text.Loading : Text.FindInCatalogueCandidate(details))</div>
+                                }
+                                else
+                                {
+                                    <button type="button" class="link-btn small" @onclick="() => DetailsAsync(row.CandidateIsbn!)">@Text.FindInCatalogueShowAlbum</button>
+                                }
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+            <p class="hint">@(review.LooksUpDetails ? Text.FindInCatalogueTitlesApplyHint : Text.FindInCatalogueTitlesApplyHintNoLookup)</p>
+        }
+        else if (_volume is null)
+        {
+            <form class="field" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                <label for="sm-name">@Text.FindInCatalogueName</label>
+                <div class="field-row">
+                    <input id="sm-name" @bind="_name" maxlength="200" />
+                    <button type="submit" class="btn" disabled="@_loading" data-testid="series-match-search"><Icon Name="search" /> @Text.Search</button>
+                </div>
+                <span class="hint">@Text.FindInCatalogueNameHint</span>
+            </form>
+            @if (_loading)
+            {
+                <div class="spinner" role="status" aria-label="@Text.Loading"></div>
+            }
+            else if (_volumes is { } found)
+            {
+                @if (!found.CanSearch)
+                {
+                    <p class="notice">@Text.FindInCatalogueNoMetron</p>
+                }
+                @if (found.Unavailable.Count > 0)
+                {
+                    <p class="notice warn" role="alert">@Text.IsbnUnavailable(found.Unavailable)</p>
+                }
+                @if (found.Matched is { } matched)
+                {
+                    <p class="hint">@Text.FindInCatalogueMatchedTo(VolumeLabel(matched.VolumeName, matched.YearBegan))</p>
+                }
+                @if (found.CanSearch && found.Volumes.Count == 0 && found.Unavailable.Count == 0)
+                {
+                    <p class="notice" data-testid="series-match-none">@Text.FindInCatalogueNoVolumes</p>
+                }
+                else if (found.Volumes.Count > 0)
+                {
+                    <p class="hint">@Text.FindInCataloguePickVolume</p>
+                    <ul class="cs-list" data-testid="series-match-volumes">
+                        @foreach (var volume in found.Volumes)
+                        {
+                            <li @key="volume.Id">
+                                <button type="button" class="cs-candidate" @onclick="() => PickAsync(volume)">
+                                    <span class="cs-title">
+                                        @VolumeLabel(volume.Name, volume.YearBegan)
+                                        @if (volume.Id == found.SuggestedId)
+                                        {
+                                            <span class="chip accent">@Text.FindInCatalogueSuggested</span>
+                                        }
+                                        @if (volume.Id == found.Matched?.VolumeId)
+                                        {
+                                            <span class="chip tag-ok">@Text.FindInCatalogueCurrent</span>
+                                        }
+                                    </span>
+                                    <span class="cs-meta">@VolumeMeta(volume)</span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        }
+        else
+        {
+            <div class="cs-picked">
+                <p class="cs-title">@VolumeLabel(_volume.Name, _volume.YearBegan)</p>
+                <p class="cs-meta">@VolumeMeta(_volume)</p>
+            </div>
+            @if (_preview is null)
+            {
+                <div class="spinner" role="status" aria-label="@Text.Loading"></div>
+                <p class="hint">@Text.FindInCatalogueLoadingIssues</p>
+            }
+            else
+            {
+                @if (_preview.Unavailable.Count > 0)
+                {
+                    <p class="notice warn" role="alert">@Text.IsbnUnavailable(_preview.Unavailable)</p>
+                }
+                <p class="hint" data-testid="series-match-summary">@Text.FindInCatalogueSummary(_preview.Books.Count(b => b.Issue is not null), _preview.Books.Count, _preview.IssueCount)</p>
+                <ul class="match-list" data-testid="series-match-books">
+                    @foreach (var row in _preview.Books)
+                    {
+                        var ticked = _ticked.Contains(row.BookId);
+                        <li @key="row.BookId" class="@(row.Issue is null ? "unplaced" : "")">
+                            <label class="check">
+                                <input type="checkbox" checked="@ticked" disabled="@(row.Issue is null)" aria-label="@Text.FindInCatalogueTick(row.Name)"
+                                       @onchange="() => Toggle(row.BookId)" />
+                            </label>
+                            <CoverImg Src="@Live.Cover("books", row.BookId, row.ThumbnailId)" alt="" width="48" height="72" loading="lazy" decoding="async" />
+                            <span class="match-arrow" aria-hidden="true">→</span>
+                            @if (row.Issue?.ImageUrl is { } image)
+                            {
+                                <img src="@ApiClient.CatalogueCoverUrl(image)" alt="@Text.FindInCatalogueIssueCover(row.Issue.Number)" width="48" height="72" loading="lazy" decoding="async" />
+                            }
+                            else
+                            {
+                                <span class="match-nocover" aria-hidden="true"></span>
+                            }
+                            <div class="grow">
+                                <div class="ellipsis">
+                                    <strong>@(row.Number.Length > 0 ? "#" + row.Number : "–")</strong> @row.Title
+                                </div>
+                                <div class="small muted">
+                                    @if (row.Issue is { } issue)
+                                    {
+                                        @Text.FindInCatalogueIssue(issue.Number, issue.CoverDate is { } d ? Month(d) : null)
+                                        @if (row.Reason == "SAME_NUMBER")
+                                        {
+                                            <span> · @Text.FindInCatalogueReason(row.Reason)</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        @Text.FindInCatalogueReason(row.Reason)
+                                    }
+                                </div>
+                                @if (row.Issue is not null)
+                                {
+                                    <div class="small">@Text.FindInCatalogueFills(row.Fills)</div>
+                                }
+                                @if (row.Current is { } current && current.VolumeId == _volume.Id)
+                                {
+                                    <div class="small muted">@Text.FindInCatalogueState(current.State, current.Fields)</div>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+                @if (_preview.Missing.Count > 0)
+                {
+                    <details class="match-missing">
+                        <summary>@Text.FindInCatalogueMissing(_preview.Missing.Count)</summary>
+                        <p class="small">@string.Join(", ", _preview.Missing.Select(i => "#" + i.Number))</p>
+                    </details>
+                }
+                <p class="hint">@Text.FindInCatalogueApplyHint</p>
+            }
+        }
+    </div>
+    </ChildContent>
+    <Footer>
+        @if (_titles is { Catalogues.Count: > 0 })
+        {
+            <button type="button" class="btn primary" disabled="@(_busy || _ticked.Count == 0)" data-testid="series-match-titles-apply" @onclick="ApplyTitlesAsync">
+                @Text.FindInCatalogueApply(_ticked.Count)
+            </button>
+        }
+        @if (_volume is not null)
+        {
+            <button type="button" class="btn" disabled="@_busy" @onclick="Back">@Text.Back</button>
+        }
+        @if (_volumes?.Matched is not null)
+        {
+            <button type="button" class="btn" disabled="@_busy" title="@Text.FindInCatalogueForgetHint" data-testid="series-match-forget" @onclick="ForgetAsync">@Text.FindInCatalogueForget</button>
+        }
+        @if (_preview is not null)
+        {
+            <button type="button" class="btn primary" disabled="@(_busy || _preview.Books.Count == 0)" data-testid="series-match-apply" @onclick="ApplyAsync">
+                @Text.FindInCatalogueApply(_ticked.Count)
+            </button>
+        }
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string SeriesId { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string _name = "";
+    private SeriesVolumesDto? _volumes;
+    private CatalogueVolumeDto? _volume;
+    private SeriesMatchPreviewDto? _preview;
+    private HashSet<string> _ticked = [];
+    private bool _loading;
+    private bool _busy;
+
+    private SeriesTitleReviewDto? _titles;
+    private bool _starting = true;
+    private readonly Dictionary<string, StripWolf.Server.Contracts.StripWolf.CatalogueDetailsDto?> _details = new(StringComparer.Ordinal);
+
+    protected override async Task OnInitializedAsync()
+    {
+        // a German, French or Dutch series: the albums the title search found; any other: the volumes of Metron
+        await TryAsync(async () => _titles = await Api.SeriesTitleReviewAsync(SeriesId, Token));
+        _starting = false;
+        if (_titles is { Catalogues.Count: > 0 })
+        {
+            return;
+        }
+        await LoadVolumesAsync(null);
+        if (_volumes is { } found)
+        {
+            _name = found.Name;
+            // the matched volume, else the one that fits, opens at once
+            if (found.Volumes.FirstOrDefault(v => v.Id == (found.Matched?.VolumeId ?? found.SuggestedId)) is { } first)
+            {
+                await PickAsync(first);
+            }
+        }
+    }
+
+    private Task SearchAsync() => LoadVolumesAsync(_name);
+
+    private async Task LoadVolumesAsync(string? name)
+    {
+        _loading = true;
+        await TryAsync(async () => _volumes = await Api.SeriesVolumesAsync(SeriesId, name, Token));
+        _loading = false;
+    }
+
+    private async Task PickAsync(CatalogueVolumeDto volume)
+    {
+        _volume = volume;
+        _preview = null;
+        StateHasChanged();
+        if (!await TryAsync(async () => _preview = await Api.SeriesMatchPreviewAsync(SeriesId, volume.Id, Token)))
+        {
+            _volume = null;
+            return;
+        }
+        _ticked = _preview!.Books.Where(b => b.Ticked).Select(b => b.BookId).ToHashSet(StringComparer.Ordinal);
+    }
+
+    private void Back()
+    {
+        _volume = null;
+        _preview = null;
+    }
+
+    private void Toggle(string bookId)
+    {
+        if (!_ticked.Remove(bookId))
+        {
+            _ticked.Add(bookId);
+        }
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (_preview is null || _volume is null)
+        {
+            return;
+        }
+        _busy = true;
+        SeriesMatchResultDto? result = null;
+        var body = new SeriesMatchApplyDto(_volume, _preview.Books.Select(b => new SeriesMatchPickDto(b.BookId, _ticked.Contains(b.BookId) ? b.Issue?.Id : null)).ToList());
+        if (await TryAsync(async () => result = await Api.ApplySeriesMatchAsync(SeriesId, body)))
+        {
+            Toaster.Info(Text.FindInCatalogueApplied(result!.Matched, result.Pending));
+            await OnChanged.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task DetailsAsync(string isbn)
+    {
+        _details[isbn] = null;
+        StripWolf.Server.Contracts.StripWolf.CatalogueDetailsDto? found = null;
+        if (await TryAsync(async () => found = await Api.CatalogueDetailsAsync(isbn, Token)))
+        {
+            _details[isbn] = found;
+        }
+        else
+        {
+            _details.Remove(isbn);
+        }
+    }
+
+    private async Task ApplyTitlesAsync()
+    {
+        if (_titles is null)
+        {
+            return;
+        }
+        _busy = true;
+        var picks = _titles.Books.Where(b => _ticked.Contains(b.BookId) && b.CandidateIsbn is not null)
+            .Select(b => new SeriesTitlePickDto(b.BookId, b.CandidateIsbn!)).ToList();
+        SeriesTitleResultDto? result = null;
+        if (await TryAsync(async () => result = await Api.ApplySeriesTitlesAsync(SeriesId, new SeriesTitleApplyDto(picks))))
+        {
+            Toaster.Info(Text.FindInCatalogueTitlesApplied(result!.Applied));
+            await OnChanged.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task ForgetAsync()
+    {
+        _busy = true;
+        if (await TryAsync(() => Api.ForgetSeriesMatchAsync(SeriesId), Text.FindInCatalogueForgotten))
+        {
+            await LoadVolumesAsync(_name);
+            Back();
+        }
+        _busy = false;
+    }
+
+    private static string VolumeLabel(string name, int? year) => year is { } y ? $"{name} ({y.ToString(CultureInfo.InvariantCulture)})" : name;
+
+    private static string VolumeMeta(CatalogueVolumeDto volume) =>
+        string.Join(" · ", new[] { Text.FindInCatalogueIssueCount(volume.IssueCount), volume.Publisher, volume.Type, Years(volume) }.Where(s => !string.IsNullOrEmpty(s)));
+
+    private static string? Years(CatalogueVolumeDto volume) => volume switch
+    {
+        { YearBegan: { } begin, YearEnd: { } end } when end != begin => $"{begin}–{end}",
+        _ => null,
+    };
+
+    private static string Month(DateOnly date) => date.ToString("MMM yyyy", CultureInfo.CurrentCulture);
+}

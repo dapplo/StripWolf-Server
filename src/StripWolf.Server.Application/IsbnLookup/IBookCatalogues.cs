@@ -43,7 +43,22 @@ public interface IBookCatalogues
     /// hit with the edition's ISBNs (empty for a single issue); <see cref="CatalogueOutcome.NotFound"/> for an unknown id or catalogue
     /// </summary>
     Task<CatalogueSearchAnswer> RecordAsync(string source, string recordId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The volumes of <paramref name="source"/> (Metron's series) whose name has the words of <paramref name="name"/>
+    /// (docs/isbn-lookup.md, "Find in catalogue"), unranked; nothing without a Metron account. Paced like the lookups.
+    /// </summary>
+    Task<CatalogueListAnswer<CatalogueVolume>> SearchVolumesAsync(string source, string name, CancellationToken cancellationToken);
+
+    /// <summary>Every issue of a volume (a Metron series), in a few paced requests; all or nothing</summary>
+    Task<CatalogueListAnswer<CatalogueIssue>> IssuesAsync(string source, string volumeId, CancellationToken cancellationToken);
+
+    /// <summary>A cover image of the catalogue (an issue's <see cref="CatalogueIssue.ImageUrl"/>), bounded; null for another host or when it cannot be read</summary>
+    Task<byte[]?> CoverImageAsync(string source, string url, CancellationToken cancellationToken);
 }
+
+/// <summary>What a catalogue answered for a list (volumes, issues, search hits)</summary>
+public sealed record CatalogueListAnswer<T>(CatalogueOutcome Outcome, IReadOnlyList<T> Items, DateTimeOffset? RetryAfter = null, string? Problem = null);
 
 /// <summary>What a catalogue search answered</summary>
 /// <param name="Outcome"><see cref="CatalogueOutcome.Found"/> with hits, <see cref="CatalogueOutcome.NotFound"/> without, or why it could not be asked</param>

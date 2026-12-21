@@ -88,6 +88,25 @@ public sealed class TitleMatchRepository(Database database) : ITitleMatchReposit
             return true;
         }, cancellationToken);
 
+    public Task<Dictionary<string, BookTitleMatch>> SeriesResultsAsync(string seriesId, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT t.book_id, t.result, t.isbn, t.score, t.searched_date
+                FROM book_title_match t JOIN book b ON b.id = t.book_id
+                WHERE b.series_id = $s AND b.deleted_date IS NULL
+                """);
+            command.P("$s", seriesId);
+            var results = new Dictionary<string, BookTitleMatch>(StringComparer.Ordinal);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                results[reader.GetString(0)] = new BookTitleMatch(reader.GetString(0), reader.GetString(1), reader.StrOrNull(2),
+                    reader.IsDBNull(3) ? null : reader.GetDouble(3), reader.Time(4));
+            }
+            return results;
+        }, cancellationToken);
+
     private static void Record(DbSession session, string bookId, string result, string? isbn, double? score)
     {
         var command = session.Command("""
