@@ -38,4 +38,10 @@ public interface ITitleMatchRepository
     /// changed meanwhile (then only the search is recorded, as <see cref="TitleMatchResults.None"/>)
     /// </summary>
     Task<bool> ApplyAsync(string bookId, string isbn, double score, CancellationToken cancellationToken = default);
+
+    /// <summary>The title search results of the books of a series (not deleted), by book (docs/isbn-lookup.md, "Find in catalogue")</summary>
+    Task<Dictionary<string, BookTitleMatch>> SeriesResultsAsync(string seriesId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>A book's last title search: its result, the best candidate (also when it was not sure enough) and when</summary>
+public sealed record BookTitleMatch(string BookId, string Result, string? Isbn, double? Score, DateTime SearchedDate);

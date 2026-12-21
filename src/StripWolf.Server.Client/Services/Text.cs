@@ -912,6 +912,25 @@ public static class Text
     public static string FindInCatalogueApplied(int matched, int pending) => F("FindInCatalogueApplied", N(matched), N(pending));
     public static string FindInCatalogueIssueCount(int n) => n == 1 ? L("FindInCatalogueIssueCount_1") : F("FindInCatalogueIssueCount_2", N(n));
 
+    public static string FindInCatalogueTitlesHint(IReadOnlyList<string> catalogues) => F("FindInCatalogueTitlesHint", string.Join(", ", catalogues));
+    public static string FindInCatalogueTitlesOff => L("FindInCatalogueTitlesOff");
+    public static string FindInCatalogueTitleState(string isbn, string? source, string? result, string? candidate, double? score) => (isbn, result) switch
+    {
+        ({ Length: > 0 }, _) => F("FindInCatalogueTitle_HAS", isbn, IsbnFromShort(source)),
+        (_, _) when candidate is not null => F("FindInCatalogueTitle_CANDIDATE", candidate, (score ?? 0).ToString("0.#", CultureInfo.CurrentCulture)),
+        (_, "SKIPPED") => L("FindInCatalogueTitle_SKIPPED"),
+        (_, "FAILED") => L("FindInCatalogueTitle_FAILED"),
+        (_, null) => L("FindInCatalogueTitle_WAITING"),
+        _ => L("FindInCatalogueTitle_NONE"),
+    };
+    public static string FindInCatalogueShowAlbum => L("FindInCatalogueShowAlbum");
+    public static string FindInCatalogueCandidate(CatalogueDetailsDto details) => !details.Found ? L("FindInCatalogueCandidateNotFound")
+        : string.Join(" · ", new[] { details.Series is null ? null : details.Series + (details.Number is null ? "" : " " + details.Number), details.Title, details.Publisher,
+            details.ReleaseDate?.Year.ToString(CultureInfo.InvariantCulture) }.Where(s => !string.IsNullOrEmpty(s)));
+    public static string FindInCatalogueTitlesApplyHint => L("FindInCatalogueTitlesApplyHint");
+    public static string FindInCatalogueTitlesApplyHintNoLookup => L("FindInCatalogueTitlesApplyHintNoLookup");
+    public static string FindInCatalogueTitlesApplied(int n) => n == 1 ? L("FindInCatalogueTitlesApplied_1") : F("FindInCatalogueTitlesApplied_2", N(n));
+
     public static string IsbnLookupField(string field) => field switch
     {
         "title" => L("IsbnLookupField_title"),

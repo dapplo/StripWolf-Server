@@ -2489,4 +2489,18 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="FindInCatalogueIssueCount_1" xml:space="preserve"><value>1 Heft</value></data>
   <data name="FindInCatalogueIssueCount_2" xml:space="preserve"><value>{0} Hefte</value></data>
   <data name="IsbnLookupField_isbn" xml:space="preserve"><value>ISBN</value></data>
+  <data name="FindInCatalogueTitlesHint" xml:space="preserve"><value>Die Titelsuche im Hintergrund sucht jedes Album in {0}. Sichere Treffer wurden schon zur ISBN des Albums; hier können Sie unsichere übernehmen, die Sie erkennen.</value></data>
+  <data name="FindInCatalogueTitlesOff" xml:space="preserve"><value>Diese Bibliothek sucht Alben noch nicht nach Titel. Schalten Sie in den Einstellungen der Bibliothek „ISBN über den Titel finden“ ein oder nutzen Sie „Details abrufen“ bei einem Buch.</value></data>
+  <data name="FindInCatalogueTitle_HAS" xml:space="preserve"><value>ISBN {0} ({1})</value></data>
+  <data name="FindInCatalogueTitle_CANDIDATE" xml:space="preserve"><value>Unsicher: {0}, Wertung {1}</value></data>
+  <data name="FindInCatalogueTitle_NONE" xml:space="preserve"><value>Nichts gefunden</value></data>
+  <data name="FindInCatalogueTitle_SKIPPED" xml:space="preserve"><value>Nichts zu suchen: kein eigener Titel</value></data>
+  <data name="FindInCatalogueTitle_FAILED" xml:space="preserve"><value>Der Katalog war nicht erreichbar; später neu gesucht</value></data>
+  <data name="FindInCatalogueTitle_WAITING" xml:space="preserve"><value>Noch nicht gesucht</value></data>
+  <data name="FindInCatalogueShowAlbum" xml:space="preserve"><value>Dieses Album zeigen</value></data>
+  <data name="FindInCatalogueCandidateNotFound" xml:space="preserve"><value>Die Kataloge wissen nichts weiter über diese ISBN</value></data>
+  <data name="FindInCatalogueTitlesApplyHint" xml:space="preserve"><value>Übernehmen macht die ISBNs der angekreuzten Alben zu den ISBNs der Bücher (als Treffer: ein Barcode oder die OCR ersetzen sie weiterhin); die ISBN-Suche füllt danach leere Angaben aus.</value></data>
+  <data name="FindInCatalogueTitlesApplyHintNoLookup" xml:space="preserve"><value>Übernehmen macht die ISBNs der angekreuzten Alben zu den ISBNs der Bücher (als Treffer: ein Barcode oder die OCR ersetzen sie weiterhin). Schalten Sie „Buchdetails per ISBN oder UPC ergänzen“ für die Bibliothek ein, um ihre Angaben zu bekommen.</value></data>
+  <data name="FindInCatalogueTitlesApplied_1" xml:space="preserve"><value>1 Album hat seine ISBN übernommen.</value></data>
+  <data name="FindInCatalogueTitlesApplied_2" xml:space="preserve"><value>{0} Alben haben ihre ISBN übernommen.</value></data>
 </root>

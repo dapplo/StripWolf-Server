@@ -59,6 +59,29 @@ public static class SeriesMatchEndpoints
             return TypedResults.Ok(new SeriesMatchResultDto(result.Matched, result.Pending, result.Skipped));
         });
 
+        group.MapGet("/titles", async (string id, HttpContext context, SeriesMatchService service) =>
+        {
+            var user = context.CurrentUser();
+            var review = await service.TitlesAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new SeriesTitleReviewDto([.. review.Languages], [.. review.Catalogues], review.SearchesInBackground, review.LooksUpDetails,
+                review.Rows.Select(row => new SeriesTitleRowDto(row.Book.Id, row.Book.Name, row.Book.Metadata.Number, row.Book.Metadata.Title, row.Book.ThumbnailId,
+                    row.Book.Metadata.Isbn, row.Book.Metadata.IsbnSource, row.Search?.Result, row.Search?.Isbn, row.Search?.Score, row.Search?.SearchedDate)).ToList()));
+        });
+
+        group.MapPost("/titles", async (string id, HttpContext context, SeriesMatchService service) =>
+        {
+            var body = await Http.ReadJsonAsync<SeriesTitleApplyDto>(context);
+            if (body.Books is not { Count: > 0 and <= MaxBooks } books || books.Any(b => string.IsNullOrEmpty(b.BookId) || string.IsNullOrEmpty(b.Isbn)))
+            {
+                throw ServiceException.BadRequest($"books must name 1 to {MaxBooks} books, each with an ISBN");
+            }
+            var user = context.CurrentUser();
+            var applied = await service.ApplyTitlesAsync(id, [.. books.Select(b => (b.BookId, b.Isbn))], user.Id, user.Access, context.RequestAborted)
+                ?? throw ServiceException.NotFound();
+            return TypedResults.Ok(new SeriesTitleResultDto(applied));
+        });
+
         group.MapDelete("", async (string id, HttpContext context, SeriesMatchService service) =>
         {
             var user = context.CurrentUser();

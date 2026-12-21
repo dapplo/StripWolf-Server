@@ -2489,4 +2489,18 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="FindInCatalogueIssueCount_1" xml:space="preserve"><value>1 nummer</value></data>
   <data name="FindInCatalogueIssueCount_2" xml:space="preserve"><value>{0} nummers</value></data>
   <data name="IsbnLookupField_isbn" xml:space="preserve"><value>ISBN</value></data>
+  <data name="FindInCatalogueTitlesHint" xml:space="preserve"><value>De titelzoektocht op de achtergrond zoekt elk album in {0}. Zekere vondsten werden al het ISBN van het album; hier kunt u onzekere overnemen die u herkent.</value></data>
+  <data name="FindInCatalogueTitlesOff" xml:space="preserve"><value>Deze bibliotheek zoekt albums nog niet op titel. Zet bij de instellingen van de bibliotheek "ISBN zoeken via de titel" aan, of gebruik Gegevens ophalen bij een boek.</value></data>
+  <data name="FindInCatalogueTitle_HAS" xml:space="preserve"><value>ISBN {0} ({1})</value></data>
+  <data name="FindInCatalogueTitle_CANDIDATE" xml:space="preserve"><value>Onzeker: {0}, score {1}</value></data>
+  <data name="FindInCatalogueTitle_NONE" xml:space="preserve"><value>Niets gevonden</value></data>
+  <data name="FindInCatalogueTitle_SKIPPED" xml:space="preserve"><value>Niets te zoeken: geen eigen titel</value></data>
+  <data name="FindInCatalogueTitle_FAILED" xml:space="preserve"><value>De catalogus was niet bereikbaar; later opnieuw gezocht</value></data>
+  <data name="FindInCatalogueTitle_WAITING" xml:space="preserve"><value>Nog niet gezocht</value></data>
+  <data name="FindInCatalogueShowAlbum" xml:space="preserve"><value>Dit album tonen</value></data>
+  <data name="FindInCatalogueCandidateNotFound" xml:space="preserve"><value>De catalogi weten niets meer over dit ISBN</value></data>
+  <data name="FindInCatalogueTitlesApplyHint" xml:space="preserve"><value>Toepassen maakt de ISBN's van de aangevinkte albums de ISBN's van de boeken (als match: een barcode of de OCR vervangen ze nog steeds); de ISBN-zoektocht vult daarna lege gegevens aan.</value></data>
+  <data name="FindInCatalogueTitlesApplyHintNoLookup" xml:space="preserve"><value>Toepassen maakt de ISBN's van de aangevinkte albums de ISBN's van de boeken (als match: een barcode of de OCR vervangen ze nog steeds). Zet "Boekdetails aanvullen via ISBN of UPC" aan voor de bibliotheek om hun gegevens te krijgen.</value></data>
+  <data name="FindInCatalogueTitlesApplied_1" xml:space="preserve"><value>1 album kreeg zijn ISBN.</value></data>
+  <data name="FindInCatalogueTitlesApplied_2" xml:space="preserve"><value>{0} albums kregen hun ISBN.</value></data>
 </root>

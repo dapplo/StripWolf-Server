@@ -33,6 +33,16 @@ public sealed record SeriesMatchPreview(string Source, string VolumeId, IReadOnl
 public sealed record SeriesMatchResult(int Matched, int Pending, int Skipped);
 
 /// <summary>
+/// The books of a German, French or Dutch series with what the background title search found for each (<see cref="SeriesMatchService.TitlesAsync"/>)
+/// </summary>
+/// <param name="Languages">The series' languages (its own, else its library's naming languages)</param>
+/// <param name="Catalogues">The national libraries searched for them (DNB, BnF, KB); empty when the series is in another language</param>
+/// <param name="SearchesInBackground">The library searches its books by title in the background (option matchIsbnByTitle)</param>
+/// <param name="LooksUpDetails">The library fills details by ISBN (option lookupIsbnMetadata): an ISBN taken here brings its details</param>
+public sealed record SeriesTitleReview(IReadOnlyList<string> Languages, IReadOnlyList<string> Catalogues, bool SearchesInBackground, bool LooksUpDetails,
+    IReadOnlyList<(Book Book, BookTitleMatch? Search)> Rows);
+
+/// <summary>
 /// "Find in catalogue" for a series (docs/isbn-lookup.md): finds the volumes of the series' name in Metron, lines up the series' books
 /// with the issues of the volume an admin picks by number (an overview; changes nothing), and on the admin's word matches the ticked
 /// books. The series remembers its volume. The matched issues' details (title, date, summary, credits; an ISBN for a collected
@@ -44,6 +54,7 @@ public sealed class SeriesMatchService(
     ISeriesRepository series,
     ILibraryRepository libraries,
     ICatalogueMatchRepository matches,
+    ITitleMatchRepository titleMatches,
     IBookCatalogues catalogues,
     IImageProcessor images,
     TaskQueue queue,
@@ -183,6 +194,60 @@ public sealed class SeriesMatchService(
             logger.LogDebug("A catalogue cover could not be read: {Reason}", exception.Message);
             return false;
         }
+    }
+
+    /// <summary>
+    /// The series' books with the best album the background title search found for each, also the unsure ones (score below
+    /// <see cref="TitleMatchService.MinScore"/>), for a person to take (docs/isbn-lookup.md, "Find in catalogue"). Only for a series in
+    /// German, French or Dutch (<see cref="SeriesTitleReview.Catalogues"/> is empty otherwise: English series are matched by volume).
+    /// Null when the caller cannot see the series.
+    /// </summary>
+    public async Task<SeriesTitleReview?> TitlesAsync(string seriesId, string userId, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (await series.GetAsync(seriesId, userId, access, cancellationToken) is not { } found)
+        {
+            return null;
+        }
+        var library = await libraries.GetAsync(found.LibraryId, LibraryAccess.All, cancellationToken);
+        var languages = CatalogueSearchSources.Normalize(found.Metadata.Language) is { } language
+            ? [language]
+            : (library?.NamingLanguages ?? []).Select(CatalogueSearchSources.Normalize).OfType<string>().Distinct().ToList();
+        var sources = languages.Count == 0 || languages.Any(l => !TitleMatchService.Catalogues.Any(CatalogueSearchSources.For(l).Contains))
+            ? [] : CatalogueSearchSources.ForLanguages(languages).Where(TitleMatchService.Catalogues.Contains).ToList();
+        var searched = sources.Count == 0 ? [] : await titleMatches.SeriesResultsAsync(seriesId, cancellationToken);
+        var rows = sources.Count == 0 ? [] : (await LineUpBooksAsync(seriesId, userId, access, cancellationToken))
+            .Select(book => (book, searched.GetValueOrDefault(book.Id))).ToList();
+        return new SeriesTitleReview(languages, sources, library?.MatchIsbnByTitle == true, library?.LookupIsbnMetadata == true, rows);
+    }
+
+    /// <summary>
+    /// Takes the ISBNs a person ticked in <see cref="TitlesAsync"/> as the books' ISBNs (source <c>MATCHED</c>, as a sure match of the
+    /// title search: only while a book has none and no code from its file or barcode, so a barcode or the OCR still replace it); the
+    /// library's ISBN lookup then fills their details. Returns how many were taken; null when the caller cannot see the series.
+    /// </summary>
+    public async Task<int?> ApplyTitlesAsync(string seriesId, IReadOnlyList<(string BookId, string Isbn)> picks, string userId, LibraryAccess access,
+        CancellationToken cancellationToken)
+    {
+        if (await TitlesAsync(seriesId, userId, access, cancellationToken) is not { } review)
+        {
+            return null;
+        }
+        var rows = review.Rows.ToDictionary(r => r.Book.Id, StringComparer.Ordinal);
+        var applied = 0;
+        foreach (var (bookId, isbn) in picks.DistinctBy(p => p.BookId))
+        {
+            if (rows.TryGetValue(bookId, out var row) && StripWolf.Formats.Identifiers.Isbn.Normalize(isbn) is { } code
+                && await titleMatches.ApplyAsync(bookId, code, row.Search?.Isbn == code ? row.Search.Score ?? 0 : 0, cancellationToken))
+            {
+                applied++;
+            }
+        }
+        if (applied > 0 && review.LooksUpDetails && rows.Values.FirstOrDefault().Book is { } any)
+        {
+            queue.Enqueue(new LookupIsbnTask(any.LibraryId));
+        }
+        logger.LogInformation("Find in catalogue: {Applied} of {Picked} albums of series {Series} took the ISBN a person picked", applied, picks.Count, seriesId);
+        return applied;
     }
 
     /// <summary>Whether a run would find matches to fill in or new books of matched series (<see cref="Scanning.UnfinishedWork"/>)</summary>

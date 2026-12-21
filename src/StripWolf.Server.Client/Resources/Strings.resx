@@ -2489,4 +2489,18 @@ The link works once, until {1}.</value></data>
   <data name="FindInCatalogueIssueCount_1" xml:space="preserve"><value>1 issue</value></data>
   <data name="FindInCatalogueIssueCount_2" xml:space="preserve"><value>{0} issues</value></data>
   <data name="IsbnLookupField_isbn" xml:space="preserve"><value>ISBN</value></data>
+  <data name="FindInCatalogueTitlesHint" xml:space="preserve"><value>The background title search looks for each album in {0}. Sure finds already became the album's ISBN; here you can take the unsure ones you recognise.</value></data>
+  <data name="FindInCatalogueTitlesOff" xml:space="preserve"><value>This library does not search albums by title yet. Turn on "Find the ISBN by title" in the library's settings, or use Fetch details on a book.</value></data>
+  <data name="FindInCatalogueTitle_HAS" xml:space="preserve"><value>ISBN {0} ({1})</value></data>
+  <data name="FindInCatalogueTitle_CANDIDATE" xml:space="preserve"><value>Not sure: {0}, score {1}</value></data>
+  <data name="FindInCatalogueTitle_NONE" xml:space="preserve"><value>Nothing found</value></data>
+  <data name="FindInCatalogueTitle_SKIPPED" xml:space="preserve"><value>Nothing to search: no title of its own</value></data>
+  <data name="FindInCatalogueTitle_FAILED" xml:space="preserve"><value>The catalogue could not be asked; searched again later</value></data>
+  <data name="FindInCatalogueTitle_WAITING" xml:space="preserve"><value>Not searched yet</value></data>
+  <data name="FindInCatalogueShowAlbum" xml:space="preserve"><value>Show this album</value></data>
+  <data name="FindInCatalogueCandidateNotFound" xml:space="preserve"><value>The catalogues know nothing more about this ISBN</value></data>
+  <data name="FindInCatalogueTitlesApplyHint" xml:space="preserve"><value>Apply makes the ticked albums' ISBNs the books' ISBNs (as a match: a barcode or the OCR still replace them); the ISBN lookup then fills in their empty details.</value></data>
+  <data name="FindInCatalogueTitlesApplyHintNoLookup" xml:space="preserve"><value>Apply makes the ticked albums' ISBNs the books' ISBNs (as a match: a barcode or the OCR still replace them). Turn on "Fill in book details by ISBN or UPC" for the library to get their details.</value></data>
+  <data name="FindInCatalogueTitlesApplied_1" xml:space="preserve"><value>1 album took its ISBN.</value></data>
+  <data name="FindInCatalogueTitlesApplied_2" xml:space="preserve"><value>{0} albums took their ISBN.</value></data>
 </root>

@@ -733,6 +733,15 @@ public sealed class ApiClient(HttpClient http)
     public Task ForgetSeriesMatchAsync(string seriesId) =>
         SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match");
 
+    /// <summary>A German, French or Dutch series' books with their title search's best album (<c>GET admin/series/{id}/catalogue-match/titles</c>)</summary>
+    public Task<SeriesTitleReviewDto> SeriesTitleReviewAsync(string seriesId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/titles", AdminJsonContext.Default.SeriesTitleReviewDto, ct);
+
+    /// <summary>Takes the picked albums' ISBNs (<c>POST admin/series/{id}/catalogue-match/titles</c>)</summary>
+    public Task<SeriesTitleResultDto> ApplySeriesTitlesAsync(string seriesId, SeriesTitleApplyDto body) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/titles", body,
+            AdminJsonContext.Default.SeriesTitleApplyDto, AdminJsonContext.Default.SeriesTitleResultDto);
+
     /// <summary>The address of a catalogue's cover through the server (<c>GET admin/catalogue-covers</c>)</summary>
     public static string CatalogueCoverUrl(string imageUrl) => "api/stripwolf/v1/admin/catalogue-covers?url=" + Esc(imageUrl);
 

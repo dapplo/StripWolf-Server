@@ -68,3 +68,32 @@ public sealed record SeriesMatchPickDto(string BookId, string? IssueId);
 /// <param name="Pending">Of those, the books whose issue's details are fetched and filled in now, about 3 seconds each</param>
 /// <param name="Skipped">Books left out</param>
 public sealed record SeriesMatchResultDto(int Matched, int Pending, int Skipped);
+
+/// <summary>
+/// <c>GET /api/stripwolf/v1/admin/series/{id}/catalogue-match/titles</c>: for a German, French or Dutch series, each book with the best
+/// album the background title search found for it (also the unsure ones the search did not take), for an admin to pick
+/// </summary>
+/// <param name="Languages">The series' languages (its own, else its library's naming languages)</param>
+/// <param name="Catalogues">The national libraries searched (<c>DNB</c>, <c>BNF</c>, <c>KB</c>); empty for a series in another
+/// language: it is matched by volume (<c>volumes</c>, <c>issues</c>) instead</param>
+/// <param name="SearchesInBackground">The library searches its books by title (option <c>matchIsbnByTitle</c>)</param>
+/// <param name="LooksUpDetails">The library fills details by ISBN (option <c>lookupIsbnMetadata</c>)</param>
+public sealed record SeriesTitleReviewDto(List<string> Languages, List<string> Catalogues, bool SearchesInBackground, bool LooksUpDetails, List<SeriesTitleRowDto> Books);
+
+/// <summary>A book and its title search</summary>
+/// <param name="Isbn">The book's ISBN now, empty without one</param>
+/// <param name="IsbnSource">Where it came from (<c>COMICINFO</c>, <c>BARCODE</c>, <c>OCR</c>, <c>USER</c>, <c>MATCHED</c>), or null</param>
+/// <param name="Result">The title search's result: <c>MATCHED</c>, <c>NONE</c> (not sure enough), <c>SKIPPED</c> (nothing to search),
+/// <c>FAILED</c>; null when never searched</param>
+/// <param name="CandidateIsbn">The best album found, also when it was not sure enough; its details: <c>GET /api/stripwolf/v1/isbn-lookup/{isbn}</c></param>
+/// <param name="Score">Its score (a sure match has 14 or more)</param>
+public sealed record SeriesTitleRowDto(string BookId, string Name, string Number, string Title, string? ThumbnailId, string Isbn, string? IsbnSource, string? Result,
+    string? CandidateIsbn, double? Score, DateTime? SearchedDate);
+
+/// <summary>Body of <c>POST /api/stripwolf/v1/admin/series/{id}/catalogue-match/titles</c>: the books whose candidate to take</summary>
+public sealed record SeriesTitleApplyDto(List<SeriesTitlePickDto> Books);
+
+public sealed record SeriesTitlePickDto(string BookId, string Isbn);
+
+/// <summary>How many books took their ISBN (a book that got one meanwhile keeps it)</summary>
+public sealed record SeriesTitleResultDto(int Applied);

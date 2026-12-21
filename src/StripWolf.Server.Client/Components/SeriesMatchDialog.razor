@@ -7,7 +7,48 @@
 <Modal Title="@Text.FindInCatalogue" Wide="true" OnClose="OnClose">
     <ChildContent>
     <div class="series-match" data-testid="series-match">
-        @if (_volume is null)
+        @if (_titles is null && _starting)
+        {
+            <div class="spinner" role="status" aria-label="@Text.Loading"></div>
+        }
+        else if (_titles is { Catalogues.Count: > 0 } review)
+        {
+            <p class="hint">@Text.FindInCatalogueTitlesHint(review.Catalogues.Select(Text.CatalogueName).ToList())</p>
+            @if (!review.SearchesInBackground)
+            {
+                <p class="notice">@Text.FindInCatalogueTitlesOff</p>
+            }
+            <ul class="match-list" data-testid="series-match-titles">
+                @foreach (var row in review.Books)
+                {
+                    var canTick = row.Isbn.Length == 0 && row.CandidateIsbn is not null;
+                    <li @key="row.BookId" class="@(canTick ? "" : "unplaced")">
+                        <label class="check">
+                            <input type="checkbox" checked="@_ticked.Contains(row.BookId)" disabled="@(!canTick)" aria-label="@Text.FindInCatalogueTick(row.Name)"
+                                   @onchange="() => Toggle(row.BookId)" />
+                        </label>
+                        <CoverImg Src="@Live.Cover("books", row.BookId, row.ThumbnailId)" alt="" width="48" height="72" loading="lazy" decoding="async" />
+                        <div class="grow">
+                            <div class="ellipsis"><strong>@(row.Number.Length > 0 ? "#" + row.Number : "–")</strong> @row.Title</div>
+                            <div class="small muted">@Text.FindInCatalogueTitleState(row.Isbn, row.IsbnSource, row.Result, row.CandidateIsbn, row.Score)</div>
+                            @if (canTick)
+                            {
+                                @if (_details.TryGetValue(row.CandidateIsbn!, out var details))
+                                {
+                                    <div class="small">@(details is null ? Text.Loading : Text.FindInCatalogueCandidate(details))</div>
+                                }
+                                else
+                                {
+                                    <button type="button" class="link-btn small" @onclick="() => DetailsAsync(row.CandidateIsbn!)">@Text.FindInCatalogueShowAlbum</button>
+                                }
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+            <p class="hint">@(review.LooksUpDetails ? Text.FindInCatalogueTitlesApplyHint : Text.FindInCatalogueTitlesApplyHintNoLookup)</p>
+        }
+        else if (_volume is null)
         {
             <form class="field" @onsubmit="SearchAsync" @onsubmit:preventDefault>
                 <label for="sm-name">@Text.FindInCatalogueName</label>
@@ -146,6 +187,12 @@
     </div>
     </ChildContent>
     <Footer>
+        @if (_titles is { Catalogues.Count: > 0 })
+        {
+            <button type="button" class="btn primary" disabled="@(_busy || _ticked.Count == 0)" data-testid="series-match-titles-apply" @onclick="ApplyTitlesAsync">
+                @Text.FindInCatalogueApply(_ticked.Count)
+            </button>
+        }
         @if (_volume is not null)
         {
             <button type="button" class="btn" disabled="@_busy" @onclick="Back">@Text.Back</button>
@@ -176,8 +223,19 @@
     private bool _loading;
     private bool _busy;
 
+    private SeriesTitleReviewDto? _titles;
+    private bool _starting = true;
+    private readonly Dictionary<string, StripWolf.Server.Contracts.StripWolf.CatalogueDetailsDto?> _details = new(StringComparer.Ordinal);
+
     protected override async Task OnInitializedAsync()
     {
+        // a German, French or Dutch series: the albums the title search found; any other: the volumes of Metron
+        await TryAsync(async () => _titles = await Api.SeriesTitleReviewAsync(SeriesId, Token));
+        _starting = false;
+        if (_titles is { Catalogues.Count: > 0 })
+        {
+            return;
+        }
         await LoadVolumesAsync(null);
         if (_volumes is { } found)
         {
@@ -238,6 +296,39 @@
         if (await TryAsync(async () => result = await Api.ApplySeriesMatchAsync(SeriesId, body)))
         {
             Toaster.Info(Text.FindInCatalogueApplied(result!.Matched, result.Pending));
+            await OnChanged.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task DetailsAsync(string isbn)
+    {
+        _details[isbn] = null;
+        StripWolf.Server.Contracts.StripWolf.CatalogueDetailsDto? found = null;
+        if (await TryAsync(async () => found = await Api.CatalogueDetailsAsync(isbn, Token)))
+        {
+            _details[isbn] = found;
+        }
+        else
+        {
+            _details.Remove(isbn);
+        }
+    }
+
+    private async Task ApplyTitlesAsync()
+    {
+        if (_titles is null)
+        {
+            return;
+        }
+        _busy = true;
+        var picks = _titles.Books.Where(b => _ticked.Contains(b.BookId) && b.CandidateIsbn is not null)
+            .Select(b => new SeriesTitlePickDto(b.BookId, b.CandidateIsbn!)).ToList();
+        SeriesTitleResultDto? result = null;
+        if (await TryAsync(async () => result = await Api.ApplySeriesTitlesAsync(SeriesId, new SeriesTitleApplyDto(picks))))
+        {
+            Toaster.Info(Text.FindInCatalogueTitlesApplied(result!.Applied));
             await OnChanged.InvokeAsync();
             await OnClose.InvokeAsync();
         }

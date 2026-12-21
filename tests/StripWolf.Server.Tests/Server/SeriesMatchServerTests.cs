@@ -114,6 +114,8 @@ public class SeriesMatchServerTests
         Assert.Equal("2894", volumes["suggestedId"]!.GetValue<string>());
         Assert.Equal("2894", volumes["volumes"]![0]!["id"]!.GetValue<string>());
         Assert.Null(volumes["matched"]);
+        // an English series has no title review: it is matched by volume
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync(prefix + "/titles", Ct)))["catalogues"]!.AsArray());
 
         // the overview: the volume's issues in two requests, each book beside its issue; nothing changes
         var preview = await TestServer.JsonAsync(await admin.GetAsync(prefix + "/issues?volume_id=2894", Ct));
@@ -214,5 +216,45 @@ public class SeriesMatchServerTests
         // only admins
         using var user = server.Anonymous();
         Assert.Equal(HttpStatusCode.Unauthorized, (await user.GetAsync(prefix + "/volumes", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_dutch_series_shows_the_title_searchs_unsure_albums_and_takes_the_ticked_ones()
+    {
+        var server = new TestServer();
+        using var _s = server;
+        var path = Path.Combine(server.LibraryPath, "Suske en Wiske", "Suske en Wiske 001 - Op het eiland Amoras.cbz");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        CoreTestFiles.WriteZip(path, [("01.jpg", CoreTestFiles.Jpeg(200, 300)), ("02.jpg", CoreTestFiles.Jpeg(200, 300))]);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Nederlands", root = server.LibraryPath, importBarcodeIsbn = false, namingLanguages = new[] { "nl" } }, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        var seriesId = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+        var bookId = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+        var prefix = $"/api/stripwolf/v1/admin/series/{seriesId}/catalogue-match/titles";
+
+        // not searched yet
+        var review = await TestServer.JsonAsync(await admin.GetAsync(prefix, Ct));
+        Assert.Equal(["KB"], review["catalogues"]!.AsArray().Select(c => c!.GetValue<string>()));
+        Assert.Null(review["books"]![0]!["result"]);
+
+        // the background search found an album, not sure enough to take it
+        await server.Services.GetRequiredService<StripWolf.Server.Application.Persistence.ITitleMatchRepository>()
+            .RecordAsync(bookId, "NONE", "9789002123450", 12.5, Ct);
+        var row = (await TestServer.JsonAsync(await admin.GetAsync(prefix, Ct)))["books"]![0]!;
+        Assert.Equal("NONE", row["result"]!.GetValue<string>());
+        Assert.Equal("9789002123450", row["candidateIsbn"]!.GetValue<string>());
+        Assert.Equal(12.5, row["score"]!.GetValue<double>());
+        Assert.Equal("", row["isbn"]!.GetValue<string>());
+
+        var result = await TestServer.JsonAsync(await admin.PostAsJsonAsync(prefix, new { books = new[] { new { bookId, isbn = "9789002123450" } } }, Ct));
+        Assert.Equal(1, result["applied"]!.GetValue<int>());
+        var book = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}", Ct)))["metadata"]!;
+        Assert.Equal("9789002123450", book["isbn"]!.GetValue<string>());
+        Assert.Equal("MATCHED", book["isbnSource"]!.GetValue<string>());
+        // a book with an ISBN keeps it
+        Assert.Equal(0, (await TestServer.JsonAsync(await admin.PostAsJsonAsync(prefix, new { books = new[] { new { bookId, isbn = "9789002123467" } } }, Ct)))["applied"]!.GetValue<int>());
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(prefix, new { books = Array.Empty<object>() }, Ct)).StatusCode);
     }
 }
