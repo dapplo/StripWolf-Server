@@ -2009,6 +2009,7 @@
   <data name="Maintenance_PAGE_HASHES" xml:space="preserve"><value>Hashing repeated pages: {0} of {1} books left</value></data>
   <data name="Maintenance_PANELS" xml:space="preserve"><value>Reading ACBF panels: {0} of {1} books left</value></data>
   <data name="Maintenance_WIDE_COVERS" xml:space="preserve"><value>Cropping wide covers: {0} of {1} books left</value></data>
+  <data name="Maintenance_CHECK_AGAIN" xml:space="preserve"><value>Checking files again: {0} of {1} left</value></data>
   <data name="Maintenance_Other" xml:space="preserve"><value>Catching up: {0} of {1} books left</value></data>
   <data name="MaintenanceHint" xml:space="preserve"><value>Books analyzed before the server stored this are read once in the background, at the lowest priority, after the barcodes and before the OCR. New books get it from their scan.</value></data>
   <data name="ImportReasonText_BETTER_QUALITY" xml:space="preserve"><value>Better than the library's copy: it replaces it (the old file stays, hidden)</value></data>
@@ -2076,6 +2077,7 @@
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online catalogue lookup</value></data>
   <data name="TaskType_AutomaticCovers" xml:space="preserve"><value>Making chosen covers automatic</value></data>
   <data name="TaskType_CropWideCovers" xml:space="preserve"><value>Cropping wide covers</value></data>
+  <data name="TaskType_CheckFilesAgain" xml:space="preserve"><value>Checking files again</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Database maintenance</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Other task</value></data>
   <data name="TryAnyway" xml:space="preserve"><value>Try anyway</value></data>

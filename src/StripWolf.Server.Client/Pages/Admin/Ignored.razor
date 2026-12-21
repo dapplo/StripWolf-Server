@@ -43,6 +43,17 @@
             <span class="muted small">@Text.CheckAllAgainNote</span>
         </div>
     }
+    @foreach (var library in Session.Libraries.Where(library => _libraryId.Length == 0 || library.Id == _libraryId))
+    {
+        @* "Check all again" is one background task per library: how many files it has left *@
+        if (Live.Scans.GetValueOrDefault(library.Id) is { Maintenance: MaintenanceTasks.CheckAgain, MaintenanceTotal: > 0 and var total } scan)
+        {
+            <div class="check-all-progress" data-testid="check-all-progress" data-library="@library.Id">
+                <span>@library.Name · @ScanProgressView.Maintenance(scan)</span>
+                <progress max="@total" value="@scan.MaintenanceDone" aria-label="@ScanProgressView.Maintenance(scan)"></progress>
+            </div>
+        }
+    }
 
     @if (_page is null)
     {
@@ -262,6 +273,7 @@
     protected override async Task OnInitializedAsync()
     {
         _libraryId = LibraryParameter ?? "";
+        Live.ProgressChanged += OnProgress;
         // a file that is read again changes its book: show the new state as soon as the server reports it
         OnLiveChange(async change =>
         {
@@ -276,7 +288,11 @@
         {
             StartPolling();
         }
+        // a "Check all again" that runs already; the live stream keeps it up to date
+        await Live.LoadProgressAsync();
     }
+
+    private void OnProgress() => _ = InvokeAsync(StateHasChanged);
 
     private async Task ReloadAsync()
     {
@@ -523,6 +539,7 @@
 
     public override void Dispose()
     {
+        Live.ProgressChanged -= OnProgress;
         _debounce?.Cancel();
         _poll?.Cancel();
         base.Dispose();

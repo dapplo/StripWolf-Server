@@ -57,6 +57,9 @@ public static class MaintenanceTasks
 
     /// <summary>Cropping the covers of wrap-around scans made before the automatic crop to their front cover (landscape albums are looked at and stay whole)</summary>
     public const string WideCovers = "WIDE_COVERS";
+
+    /// <summary>Reading the files again that an admin asked for with "Check all again" on the ignored files (normal priority, not the lowest)</summary>
+    public const string CheckAgain = "CHECK_AGAIN";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressDto.Phase"/>), in this order</summary>

@@ -34,7 +34,7 @@ public static class BackgroundWorkView
     /// <summary>
     /// How far a running task is, from its library's progress (the type is already on the line, so only the counts): a scan or analysis
     /// with the files it found or has left to compare and the books it has left, the barcode and OCR searches and the catch-up tasks
-    /// (repeated pages, ACBF panels, details into files, cropping wide covers) with the books they have left, and the time left where
+    /// (repeated pages, ACBF panels, details into files, cropping wide covers, checking files again) with the books they have left, and the time left where
     /// it is known ("120 of 800 books left, about 12 min left"); null for a task that reports no progress (file hashing, the catalogue
     /// lookup) and before the task reports
     /// </summary>
@@ -73,6 +73,7 @@ public static class BackgroundWorkView
         MaintenanceTasks.Panels => "ReadPanels",
         MaintenanceTasks.FileDetails => "WriteDetails",
         MaintenanceTasks.WideCovers => "CropWideCovers",
+        MaintenanceTasks.CheckAgain => "CheckFilesAgain",
         _ => null,
     };
 

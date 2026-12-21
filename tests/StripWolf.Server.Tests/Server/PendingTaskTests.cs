@@ -50,12 +50,14 @@ public sealed class PendingTaskTests
     {
         var pending = PendingTasks.Collect(
             [new ScanLibraryTask("l1", Deep: true), new HashLibraryTask("l1"), new ScanChangesTask("l2"), new ScanLibraryTask("l2"), new EmptyTrashTask("l1")],
-            ["l1", "l3"]);
+            ["l1", "l3"], [("l1", "b1"), ("l2", "b2")]);
         Assert.Equal(
         [
             new PendingTask("SCAN", "l1", Deep: true),
             new PendingTask("SCAN", "l2"),
             new PendingTask("TRASH", "l1"),
+            new PendingTask("CHECK_AGAIN", "l1", BookId: "b1"),
+            new PendingTask("CHECK_AGAIN", "l2", BookId: "b2"),
             new PendingTask("SCAN", "l3"),
         ], pending);
     }
@@ -114,6 +116,47 @@ public sealed class PendingTaskTests
             Assert.Equal(31, books.Count);
             Assert.All(books, book => Assert.Equal("READY", book!["media"]!["status"]!.GetValue<string>()));
             Assert.Empty(await server.Services.GetRequiredService<IPendingTaskRepository>().TakeAllAsync(Ct));
+        }
+        finally
+        {
+            server.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task The_files_left_of_a_check_all_again_go_on_after_the_start_as_one_task()
+    {
+        var server = new TestServer();
+        try
+        {
+            string key;
+            string libraryId;
+            List<string> ids;
+            using (var client = server.WithApiKey(key = await UploadServer.ClaimAndKeyAsync(server)))
+            {
+                WriteBooks(Path.Combine(server.LibraryPath, "Series"), 5);
+                libraryId = (await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)))["id"]!.GetValue<string>();
+                await server.WaitForIdleAsync();
+                var books = (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
+                ids = [.. books.Select(book => book!["id"]!.GetValue<string>())];
+                // paused, so nothing is read before the stop; the pause is kept over the restart
+                await server.Services.GetRequiredService<BackgroundPause>().PauseAsync(Ct);
+                Assert.True(server.Services.GetRequiredService<FileRechecks>().Add(libraryId, ids));
+            }
+
+            server = await server.RestartAsync();
+            using var restarted = server.WithApiKey(key);
+            var queue = server.Services.GetRequiredService<TaskQueue>();
+            var rechecks = server.Services.GetRequiredService<FileRechecks>();
+            for (var i = 0; i < 300 && rechecks.Count(libraryId).Total < ids.Count; i++)
+            {
+                await Task.Delay(100, Ct);
+            }
+            Assert.Equal((0, ids.Count), rechecks.Count(libraryId));
+            await server.Services.GetRequiredService<BackgroundPause>().ResumeAsync(Ct);
+            await server.WaitForIdleAsync();
+            Assert.Equal((0, 0), rechecks.Count(libraryId));
+            Assert.Empty(queue.Snapshot());
         }
         finally
         {

@@ -398,6 +398,14 @@ public sealed class ScanProgress
         Changed();
     }
 
+    /// <summary>The books of the running catch-up task changed from outside (more were added, or one was done elsewhere)</summary>
+    internal void MaintenanceCounts(int done, int total)
+    {
+        Volatile.Write(ref _maintenanceDone, done);
+        Volatile.Write(ref _maintenanceTotal, total);
+        Changed();
+    }
+
     /// <summary>One more book of the running catch-up task is done</summary>
     internal void MaintenanceBookDone()
     {

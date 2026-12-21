@@ -271,6 +271,7 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         var all = await ListAsync(admin);
         var pause = server.Services.GetRequiredService<BackgroundPause>();
         var queue = server.Services.GetRequiredService<TaskQueue>();
+        var rechecks = server.Services.GetRequiredService<FileRechecks>();
         await pause.PauseAsync(Ct);
         try
         {
@@ -281,14 +282,20 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
             Assert.Equal(1, shapes["queued"]!.GetValue<int>());
             foreach (var path in new[] { "Comics/Notes.pdf", "Novels/Essay.pdf", "Novels/Novel.epub", "Other Novel.epub", "Shapes/Shapes.pdf" })
             {
-                Assert.Single(queue.Snapshot(), task => task.Key == AnalyzeSeriesTask.BookKey(all[path]["id"]!.GetValue<string>()));
+                Assert.False(rechecks.IsReading(all[path]["id"]!.GetValue<string>()));
             }
+            // one task per library for all its files, not one per file (the first may be held by the pause already when the second
+            // press queues its own, which then finds nothing left)
+            Assert.DoesNotContain(queue.Snapshot(), task => task is AnalyzeSeriesTask);
+            Assert.All(queue.Snapshot().OfType<CheckFilesAgainTask>().GroupBy(task => task.LibraryId), tasks => Assert.InRange(tasks.Count(), 1, 2));
             Assert.Equal("PAUSED", (await ListAsync(admin))["Comics/Notes.pdf"]["check"]!.GetValue<string>());
             // nothing to do for an admin's decisions; one file alone works for a text book too
             var decided = await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/admin/ignored/check-again?reason=IGNORED_BY_ADMIN", null, Ct));
             Assert.Equal(0, decided["queued"]!.GetValue<int>());
             var one = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/admin/ignored/{all["Novels/Essay.pdf"]["id"]!.GetValue<string>()}/check-again", null, Ct));
             Assert.Equal(1, one["queued"]!.GetValue<int>());
+            // that one runs at once, although the list waits for the paused background work
+            Assert.Null(rechecks.IsReading(all["Novels/Essay.pdf"]["id"]!.GetValue<string>()));
             Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/stripwolf/v1/admin/ignored/nope/check-again", null, Ct)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync("/api/stripwolf/v1/admin/ignored/check-again?reason=NOPE", null, Ct)).StatusCode);
             using var reader = server.WithApiKey(server.ReaderKey);

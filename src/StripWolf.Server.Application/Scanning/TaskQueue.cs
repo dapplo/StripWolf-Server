@@ -118,6 +118,18 @@ public sealed record AnalyzeSeriesTask(string LibraryId, string SeriesId, string
 }
 
 /// <summary>
+/// Read the files of a library again that an admin asked for as a whole list ("Check all again" of the ignored files): one task for all
+/// of them, which takes them from <see cref="FileRechecks"/> and shows how many are left. Background work, unlike "Check again" of one
+/// file (<see cref="AnalyzeSeriesTask"/> with <see cref="AnalyzeSeriesTask.Asked"/>), which runs beside it.
+/// </summary>
+public sealed record CheckFilesAgainTask(string LibraryId) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => "check-again:" + LibraryId;
+}
+
+/// <summary>
 /// Re-read ComicInfo.xml of the books of one series, or of one book (<see cref="BookId"/> set); <see cref="Asked"/>: a person asked
 /// for it, so it runs at once (<see cref="ServerTask.Immediate"/>)
 /// </summary>

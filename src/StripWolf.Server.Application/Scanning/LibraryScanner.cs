@@ -29,6 +29,7 @@ public sealed class LibraryScanner(
     IScanHistoryRepository history,
     ILooseBookRepository looseBooks,
     UnfinishedWork unfinished,
+    FileRechecks rechecks,
     TimeProvider clock,
     ILogger<LibraryScanner> logger)
 {
@@ -685,7 +686,7 @@ public sealed class LibraryScanner(
         {
             return;
         }
-        // one book (a "Check again" of the ignored files list may queue hundreds): looked up alone, not by listing the library
+        // one book: looked up alone, not by listing the library
         var ids = bookId is not null
             ? await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is { Deleted: false } info
                 && info.LibraryId == libraryId && (seriesId is null || info.SeriesId == seriesId) ? [info.Id] : []
@@ -704,6 +705,75 @@ public sealed class LibraryScanner(
         else
         {
             done = await AnalyzeBooksAsync(library, ids, cancellationToken);
+        }
+        await QueueAnalysisWorkAsync(library, done, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the files of a library again that an admin asked for as a list (<see cref="FileRechecks"/>), with the scan's workers, and
+    /// shows how many are left as a catch-up task. Files added meanwhile are read too. Gives way between files to a task of a library
+    /// with a higher priority and goes on with the files left after it.
+    /// </summary>
+    public async Task CheckFilesAgainAsync(string libraryId, CancellationToken cancellationToken)
+    {
+        var (before, total) = rechecks.Count(libraryId);
+        if (total == 0)
+        {
+            return;
+        }
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is null || library.Unavailable)
+        {
+            rechecks.Clear(libraryId);
+            return;
+        }
+        logger.LogInformation("Checking {Count} files of library {Library} again", total - before, library.Name);
+        var self = new CheckFilesAgainTask(libraryId);
+        var progress = progressTracker.Find(libraryId);
+        var own = progress is null;
+        progress ??= progressTracker.Start(libraryId, ScanKinds.Maintenance, ScanSettings.For(library, options).Workers, ScanPhases.Analyzing);
+        progress.MaintenanceStarted(MaintenanceTasks.CheckAgain, total, before);
+        var gaveWay = false;
+        var done = 0;
+
+        // handed to the workers one by one, so each step sees the files added or taken over meanwhile
+        IEnumerable<string> Files()
+        {
+            // a pause does not end the task: its workers wait for the resume at their next file, like those of a scan
+            while (!(gaveWay = !queue.IsPaused && queue.HasWaitingAhead(self)) && rechecks.Next(libraryId) is { } id)
+            {
+                yield return id;
+            }
+        }
+
+        try
+        {
+            done = await AnalyzeBooksAsync(library, Files(), total - before, cancellationToken, begin: id => rechecks.Begin(libraryId, id), end: id =>
+            {
+                rechecks.Done(libraryId, id);
+                if (rechecks.Count(libraryId) is { Total: > 0 } count)
+                {
+                    progress.MaintenanceCounts(count.Done, count.Total);
+                }
+            });
+            if (gaveWay)
+            {
+                queue.GiveWay(self);
+            }
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // no file stays "queued" on the list without a task that reads it
+            rechecks.Clear(libraryId);
+            throw;
+        }
+        finally
+        {
+            progress.MaintenanceEnded();
+            if (own)
+            {
+                progress.End(cancellationToken.IsCancellationRequested ? ScanPhases.Cancelled : ScanPhases.Done);
+            }
         }
         await QueueAnalysisWorkAsync(library, done, cancellationToken);
     }
@@ -896,7 +966,15 @@ public sealed class LibraryScanner(
     /// sequential reads. While someone uses the server
     /// (<see cref="ServerActivity.IsInteractive"/>) only one book is analyzed at a time (<see cref="BackgroundThrottle"/>).
     /// </summary>
-    private async Task<int> AnalyzeBooksAsync(Library library, IReadOnlyList<string> bookIds, CancellationToken cancellationToken, ScanProgress? tracked = null)
+    private Task<int> AnalyzeBooksAsync(Library library, IReadOnlyList<string> bookIds, CancellationToken cancellationToken, ScanProgress? tracked = null) =>
+        AnalyzeBooksAsync(library, bookIds, bookIds.Count, cancellationToken, tracked);
+
+    /// <param name="bookIds">read one by one as workers get free, so it may be a list that changes meanwhile</param>
+    /// <param name="total">how many books that are, for the progress</param>
+    /// <param name="begin">called when a worker starts with a book (after it waited for a pause or a reader); false skips the book</param>
+    /// <param name="end">called when a book that began is done, analyzed or gone</param>
+    private async Task<int> AnalyzeBooksAsync(Library library, IEnumerable<string> bookIds, int total, CancellationToken cancellationToken,
+        ScanProgress? tracked = null, Func<string, bool>? begin = null, Action<string>? end = null)
     {
         var patches = new ConcurrentDictionary<string, SeriesPatch?>(StringComparer.Ordinal);
         var series = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
@@ -906,15 +984,20 @@ public sealed class LibraryScanner(
         var throttle = new BackgroundThrottle(activity, clock, settings.Workers, pause);
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = throttle.Workers, CancellationToken = cancellationToken };
         using var diskReads = BookProcessor.CreateDiskReadLimit(settings);
-        tracked?.StartAnalysis(bookIds.Count, throttle);
+        tracked?.StartAnalysis(total, throttle);
         try
         {
             await Parallel.ForEachAsync(bookIds, parallel, async (bookId, token) =>
             {
                 using var turn = await throttle.EnterAsync(token);
-                if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, token) is not { Deleted: false } info)
+                if (begin?.Invoke(bookId) == false)
+                {
+                    return;
+                }
+                if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, token) is not { Deleted: false } info || info.LibraryId != library.Id)
                 {
                     tracked?.BookDone(0, error: false);
+                    end?.Invoke(bookId);
                     return;
                 }
                 series.TryAdd(info.SeriesId, 0);
@@ -931,12 +1014,13 @@ public sealed class LibraryScanner(
                 }
                 patches[bookId] = result.SeriesPatch;
                 tracked?.BookDone(info.FileSize, result.Problem, result.Ignored);
+                end?.Invoke(bookId);
                 var count = Interlocked.Increment(ref done);
                 lock (progress)
                 {
                     if (progress.Elapsed > ProgressInterval)
                     {
-                        logger.LogInformation("Library {Library}: analyzed {Done} of {Total} books", library.Name, count, bookIds.Count);
+                        logger.LogInformation("Library {Library}: analyzed {Done} of {Total} books", library.Name, count, total);
                         progress.Restart();
                     }
                 }

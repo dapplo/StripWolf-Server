@@ -645,7 +645,7 @@ over the art, count as comics by themselves. Every file the server sorted by its
 which reads just that file again with today's rules (`POST admin/ignored/{id}/check-again`): for a file that was repaired or
 replaced (a normal scan already re-reads a file whose size or modification time changed, but not one whose repair kept both), or
 after an update that recognizes more files, such as PDF scans fitted to a page with margins or PDFs with an invisible OCR text
-layer that once counted as text books. "Check all again" above the list does that for every such file the filters show. A PDF
+layer that once counted as text books. "Check all again" above the list does that for every such file the filters show, as one background task that counts down the files left (on this page and on "Manage libraries"). A PDF
 whose CBZ the library stored gets that CBZ made again afterwards, with today's page rendering (margins cut to the picture). Your own
 decisions (ignored, treated as comic) stay. The row shows that the check is queued (or waits for a paused background work) or running until it ran, then "Checked again …: still failing" with the time when the file is still broken; a fixed file leaves the list with a note. Pressing it again meanwhile queues nothing more. Decisions are stored by library and path, so they survive rescans. A file with pages shows a small cover, its name opens its book
 page, and **"Look"** opens it in the reader to decide what it is (also text books kept out of the catalogue). On a tablet or a

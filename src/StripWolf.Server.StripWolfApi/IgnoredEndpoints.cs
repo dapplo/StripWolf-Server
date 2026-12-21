@@ -11,13 +11,13 @@ public static class IgnoredEndpoints
     {
         var group = app.MapGroup(Api.AdminPrefix).RequireAuthorization(Policies.Admin);
 
-        group.MapGet("/ignored", async (HttpContext context, IIgnoredFileRepository ignored, TaskQueue queue, BackgroundPause pause) =>
+        group.MapGet("/ignored", async (HttpContext context, IIgnoredFileRepository ignored, TaskQueue queue, FileRechecks rechecks, BackgroundPause pause) =>
         {
             var user = context.CurrentUser();
             var (libraryId, reason, search) = Filters(context);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok((await ignored.ListAsync(user.Access, Http.Paging(context, withSort: false), libraryId, reason, search, context.RequestAborted))
-                .ToDto(file => (file with { Check = CheckState(file.Id, queue, pause) }).ToDto()));
+                .ToDto(file => (file with { Check = CheckState(file.Id, queue, rechecks, pause) }).ToDto()));
         });
 
         // "Check again" of every listed file the server decided about by itself (same filters as GET ignored): read with today's rules
@@ -75,7 +75,7 @@ public static class IgnoredEndpoints
 
     /// <summary>
     /// Queues a re-read of the files (only those the server decided about by itself, <see cref="IgnoredReasons.CanCheckAgain"/>):
-    /// one analysis per book, which is skipped while that book's analysis waits or runs. A PDF with a CBZ in its library's write
+    /// one task per library for a whole list (<see cref="FileRechecks"/>); a file that waits or is read already is not added again. A PDF with a CBZ in its library's write
     /// folder gets that CBZ made again after the re-read, since it was made with the rules of its time (page margins, PDF classifier);
     /// the library's conversion, which runs after the analyses, does that.
     /// </summary>
@@ -102,16 +102,30 @@ public static class IgnoredEndpoints
         var queue = services.GetRequiredService<TaskQueue>();
         var conversions = services.GetRequiredService<IConversionRepository>();
         var libraries = services.GetRequiredService<ILibraryRepository>();
+        var rechecks = services.GetRequiredService<FileRechecks>();
         var storesCbz = new Dictionary<string, bool>(StringComparer.Ordinal);
         var convert = new HashSet<string>(StringComparer.Ordinal);
         int queued = 0, reconverting = 0;
+        if (asked)
+        {
+            foreach (var info in books)
+            {
+                rechecks.CheckNow(info);
+                queued++;
+            }
+        }
+        else
+        {
+            foreach (var library in books.GroupBy(info => info.LibraryId, StringComparer.Ordinal))
+            {
+                if (rechecks.Add(library.Key, library.Select(info => info.Id)))
+                {
+                    queued += library.Count();
+                }
+            }
+        }
         foreach (var info in books)
         {
-            if (!queue.IsRunning(AnalyzeSeriesTask.BookKey(info.Id)))
-            {
-                queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id, asked));
-            }
-            queued++;
             if (!PdfPages.IsPdf(info))
             {
                 continue;
@@ -135,16 +149,21 @@ public static class IgnoredEndpoints
     }
 
     /// <summary>
-    /// The state of a "Check again" (<c>POST books/{id}/analyze</c>) of a file: its task runs, waits, or waits while the background
-    /// work is paused; null when none is queued (the queue keeps one per book, so a second press queues nothing)
+    /// The state of a "Check again" of a file, alone (<c>POST books/{id}/analyze</c>) or as part of a list ("Check all again"): it is
+    /// read, waits, or waits while the background work is paused; null when none is asked for
     /// </summary>
-    internal static string? CheckState(string bookId, TaskQueue queue, BackgroundPause pause)
+    internal static string? CheckState(string bookId, TaskQueue queue, FileRechecks rechecks, BackgroundPause pause)
     {
         var key = AnalyzeSeriesTask.BookKey(bookId);
         var running = queue.IsRunning(key);
         if (!running && !queue.IsQueued(key))
         {
-            return null;
+            return rechecks.IsReading(bookId) switch
+            {
+                true => Domain.IgnoredFileChecks.Running,
+                false => pause.IsPaused ? Domain.IgnoredFileChecks.Paused : Domain.IgnoredFileChecks.Queued,
+                null => null,
+            };
         }
         // while paused the worker holds a background task it took without running it; a single "Check again" runs on the quick lane
         return pause.IsPaused && !queue.IsImmediate(key) ? Domain.IgnoredFileChecks.Paused : running ? Domain.IgnoredFileChecks.Running : Domain.IgnoredFileChecks.Queued;
