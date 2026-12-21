@@ -184,6 +184,7 @@ public static class Composition
         services.AddSingleton<ScanProgressTracker>();
         services.AddSingleton<BookProcessor>();
         services.AddSingleton<LocalArtwork>();
+        services.AddSingleton<UnfinishedWork>();
         services.AddSingleton<LibraryScanner>();
         // file watchers of the libraries with watchForChanges (started and checked by the Scheduler)
         services.AddSingleton<LibraryWatcher>();

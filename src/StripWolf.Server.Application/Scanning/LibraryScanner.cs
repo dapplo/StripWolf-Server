@@ -28,6 +28,7 @@ public sealed class LibraryScanner(
     BackgroundPause pause,
     IScanHistoryRepository history,
     ILooseBookRepository looseBooks,
+    UnfinishedWork unfinished,
     TimeProvider clock,
     ILogger<LibraryScanner> logger)
 {
@@ -495,30 +496,10 @@ public sealed class LibraryScanner(
         {
             thumbnailFiles.Delete(await scans.EmptyTrashAsync(libraryId, cancellationToken));
         }
-        if (library.HashFiles)
-        {
-            queue.Enqueue(new HashLibraryTask(libraryId));
-        }
-        if (library.ConvertToCbz || options.ConvertOnScan)
-        {
-            // low priority: after the covers of every queued analysis, alongside hashing
-            queue.Enqueue(new ConvertLibraryTask(libraryId));
-        }
-        // also when nothing was analyzed: deleted books leave the counts of the ISBN searches, which the searches check again (the
-        // books searched before keep their result, moved ones included: it belongs to the book id)
-        if (library.ImportBarcodeIsbn)
-        {
-            queue.Enqueue(new ReadBarcodesTask(libraryId));
-        }
-        if (library.HashPages)
-        {
-            // also when nothing was analyzed: deleted books can end a repeat, and the books of another library can start one
-            queue.Enqueue(new HashPagesTask(libraryId));
-        }
-        if (library.ImportOcrIsbn)
-        {
-            queue.Enqueue(new ReadIsbnTextTask(libraryId));
-        }
+        // the passes with work left (hashing and the conversions after the covers of every queued analysis, then the searches); also
+        // when nothing was analyzed: deleted books can end a repeated page and leave the counts of the ISBN searches, which the check
+        // shows again (the books searched before keep their result, moved ones included: it belongs to the book id)
+        await unfinished.QueueAsync(library, cancellationToken);
         return analyzed;
     }
 
@@ -709,16 +690,37 @@ public sealed class LibraryScanner(
                 .Select(book => book.Id)
                 .ToList();
         logger.LogInformation("Analyzing {Count} books of library {Library}", ids.Count, library.Name);
+        var done = 0;
         if (seriesId is null && bookId is null)
         {
             // a whole library: tracked like a scan (single series and books are quick)
             var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, ScanSettings.For(library, options).Workers, ScanPhases.Analyzing, library.ImportBarcodeIsbn, library.ImportOcrIsbn);
-            await TrackAsync(progress, library, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
+            await TrackAsync(progress, library, async () => done = await AnalyzeBooksAsync(library, ids, cancellationToken, progress));
         }
         else
         {
-            await AnalyzeBooksAsync(library, ids, cancellationToken);
+            done = await AnalyzeBooksAsync(library, ids, cancellationToken);
         }
+        await QueueAnalysisWorkAsync(library, done, cancellationToken);
+    }
+
+    /// <summary>
+    /// After an analysis outside a scan (a scan looks for all of its library's work when it ends): the searches the analyzed books may
+    /// need, the barcodes, OCR and catalogue lookup only when they have work (<see cref="UnfinishedWork"/>). The repeated pages always:
+    /// the analyzed pages' checksums may repeat others, and the query that would tell reads every page of the server, too much to ask
+    /// after each comic a person analyzes (the pass asks it itself)
+    /// </summary>
+    private async Task QueueAnalysisWorkAsync(Library library, int done, CancellationToken cancellationToken)
+    {
+        if (done == 0)
+        {
+            return;
+        }
+        if (library.HashPages)
+        {
+            queue.Enqueue(new HashPagesTask(library.Id));
+        }
+        await unfinished.QueueAsync(library, cancellationToken, task => task is ReadBarcodesTask or ReadIsbnTextTask or LookupIsbnTask);
     }
 
     /// <summary>
@@ -739,8 +741,19 @@ public sealed class LibraryScanner(
         }
         logger.LogInformation("Analyzing {Count} books of library {Library} that were not analyzed yet", ids.Count, library.Name);
         var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, ScanSettings.For(library, options).Workers, ScanPhases.Analyzing, library.ImportBarcodeIsbn, library.ImportOcrIsbn);
-        await TrackAsync(progress, library, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
+        var done = 0;
+        await TrackAsync(progress, library, async () => done = await AnalyzeBooksAsync(library, ids, cancellationToken, progress));
+        await QueueAnalysisWorkAsync(library, done, cancellationToken);
     }
+
+    /// <summary>Whether <see cref="AnalyzePendingAsync"/> would find books to analyze (<see cref="UnfinishedWork"/>)</summary>
+    public async Task<bool> HasBooksToAnalyzeAsync(Library library, CancellationToken cancellationToken) =>
+        !library.Unavailable && (await scans.ListBooksToAnalyzeAsync(library.Id, limit: 1, cancellationToken)).Count > 0;
+
+    /// <summary>Whether <see cref="HashAsync"/> would find files without a hash (<see cref="UnfinishedWork"/>)</summary>
+    public async Task<bool> HasFilesToHashAsync(Library library, CancellationToken cancellationToken) =>
+        library is { Unavailable: false, HashFiles: true }
+        && (await scans.ListBookFilesAsync(library.Id, cancellationToken)).Any(book => !book.Deleted && book.FileHash.Length == 0);
 
     /// <summary>Re-reads ComicInfo.xml of every book (of the library, one series or one book) and refreshes the series (Komga's metadata refresh)</summary>
     public async Task RefreshMetadataAsync(string libraryId, CancellationToken cancellationToken, string? seriesId = null, string? bookId = null)
@@ -934,26 +947,6 @@ public sealed class LibraryScanner(
         if (!series.IsEmpty)
         {
             await RefreshSeriesAsync(library, series.Keys.ToHashSet(StringComparer.Ordinal), patches, cancellationToken);
-        }
-        if (done > 0 && library.ImportBarcodeIsbn)
-        {
-            // the lowest priority: after everything else this scan queued (hashing, conversions), see Barcodes.BarcodeService
-            queue.Enqueue(new ReadBarcodesTask(library.Id));
-        }
-        if (done > 0 && library.HashPages)
-        {
-            // the new pages' checksums may repeat others (lowest priority, see PageHashes.PageHashService)
-            queue.Enqueue(new HashPagesTask(library.Id));
-        }
-        if (done > 0 && library.ImportOcrIsbn)
-        {
-            // after the barcodes (cheaper, and the OCR only reads books the barcode search is done with), see Ocr.OcrService
-            queue.Enqueue(new ReadIsbnTextTask(library.Id));
-        }
-        if (done > 0 && library.LookupIsbnMetadata)
-        {
-            // also the lowest priority, after the barcodes (which may find more ISBNs), see IsbnLookup.IsbnLookupService
-            queue.Enqueue(new LookupIsbnTask(library.Id));
         }
         return done;
     }

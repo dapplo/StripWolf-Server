@@ -8,7 +8,7 @@ namespace StripWolf.Server.Application.Scanning;
 /// the <see cref="Scheduler"/> queues them again at the next start.
 /// </summary>
 public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryWatcher watcher, ISyncRepository sync, IDatabaseMaintenance database, ServerActivity activity, IServiceProvider services,
-    IPendingTaskRepository pendingTasks, BackgroundPause pause, ILogger<TaskWorker> logger) : BackgroundService
+    IPendingTaskRepository pendingTasks, BackgroundPause pause, UnfinishedWork unfinished, ILogger<TaskWorker> logger) : BackgroundService
 {
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
@@ -149,6 +149,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case EmptyTrashTask trash:
                 await scanner.EmptyTrashAsync(trash.LibraryId, cancellationToken);
                 break;
+            case FindUnfinishedWorkTask:
+                await unfinished.QueueAllAsync(cancellationToken);
+                break;
             case HashLibraryTask hash:
                 await scanner.HashAsync(hash.LibraryId, cancellationToken);
                 break;
@@ -225,6 +228,7 @@ public sealed class Scheduler(
     ThumbnailFiles thumbnailFiles,
     LibraryWatcher watcher,
     IPendingTaskRepository pendingTasks,
+    UnfinishedWork unfinished,
     Updates.UpdateService updates,
     StripWolfOptions options,
     TimeProvider clock,
@@ -247,59 +251,15 @@ public sealed class Scheduler(
             await ResumePendingAsync(stoppingToken);
             foreach (var library in await libraries.ListAsync(LibraryAccess.All, stoppingToken))
             {
-                if (options.ScanOnStartup || library.ScanOnStartup)
+                // not after a resumed deep scan, which does everything a scan does
+                if ((options.ScanOnStartup || library.ScanOnStartup) && !queue.IsQueued(new ScanLibraryTask(library.Id, Deep: true).Key))
                 {
-                    // not after a resumed deep scan, which does everything a scan does
-                    if (!queue.IsQueued(new ScanLibraryTask(library.Id, Deep: true).Key))
-                    {
-                        queue.Enqueue(new ScanLibraryTask(library.Id));
-                    }
-                }
-                else
-                {
-                    // books a scan registered but could not analyze before the server stopped (a scan analyzes them anyway)
-                    queue.Enqueue(new AnalyzePendingTask(library.Id));
-                }
-                if (library.HashFiles)
-                {
-                    // files a stop interrupted before they were hashed (low priority, after the scans; nothing when all have a hash)
-                    queue.Enqueue(new HashLibraryTask(library.Id));
-                }
-                if (options.ConvertOnScan || library.ConvertToCbz)
-                {
-                    // resume the conversions a restart interrupted (books converted already are skipped); low priority, after the scans
-                    queue.Enqueue(new ConvertLibraryTask(library.Id));
-                }
-                if (library.ImportBarcodeIsbn)
-                {
-                    // books whose barcode was not read yet (the lowest priority: after the scans and conversions)
-                    queue.Enqueue(new ReadBarcodesTask(library.Id));
-                }
-                if (library.HashPages)
-                {
-                    // page checksums and hashes a stop interrupted (the lowest priority; nothing to do when all are done)
-                    queue.Enqueue(new HashPagesTask(library.Id));
-                }
-                // covers of wrap-around scans made before they were cropped to their front cover (low priority; nothing to do when all are)
-                queue.Enqueue(new CropWideCoversTask(library.Id));
-                // the ACBF panels of books analyzed before panels were kept (the lowest priority; nothing to do when all are read)
-                queue.Enqueue(new ReadPanelsTask(library.Id));
-                if (library.ImportOcrIsbn)
-                {
-                    // books whose imprint page was not read yet (after the barcodes, which are cheaper)
-                    queue.Enqueue(new ReadIsbnTextTask(library.Id));
-                }
-                if (library.LookupIsbnMetadata)
-                {
-                    // books whose ISBN was not looked up yet (after the barcodes, which may find more ISBNs)
-                    queue.Enqueue(new LookupIsbnTask(library.Id));
-                }
-                if (library.WriteDetailsToFiles)
-                {
-                    // details that changed while the server was stopped (low priority; nothing to do when every file has them)
-                    queue.Enqueue(new WriteDetailsTask(library.Id));
+                    queue.Enqueue(new ScanLibraryTask(library.Id));
                 }
             }
+            // what a stop left unfinished (books not analyzed yet, files not hashed, conversions, searches, ...): one quick look that
+            // queues only the passes with work, instead of every pass of every library (each scan looks again for its library)
+            queue.Enqueue(new FindUnfinishedWorkTask());
 
             await SyncWatchersAsync(stoppingToken);
 
@@ -329,11 +289,8 @@ public sealed class Scheduler(
                     lastDetailsWrite = now;
                     foreach (var library in await libraries.ListAsync(LibraryAccess.All, stoppingToken))
                     {
-                        if (library.WriteDetailsToFiles)
-                        {
-                            // details changed by edits, catalogues or scans since the last run; the run ends at once when there are none
-                            queue.Enqueue(new WriteDetailsTask(library.Id));
-                        }
+                        // details changed by edits, catalogues or scans since the last run (queued only when there are some)
+                        await unfinished.QueueAsync(library, stoppingToken, task => task is WriteDetailsTask);
                     }
                 }
                 if (now - lastLookupRetry >= LookupRetryCheck)
@@ -341,12 +298,9 @@ public sealed class Scheduler(
                     lastLookupRetry = now;
                     foreach (var library in await libraries.ListAsync(LibraryAccess.All, stoppingToken))
                     {
-                        if (library.LookupIsbnMetadata)
-                        {
-                            // lookups that failed or were partial become due after FailedRetryHours, unknown ISBNs after
-                            // NotFoundRetryDays; the run ends at once when no book is due
-                            queue.Enqueue(new LookupIsbnTask(library.Id));
-                        }
+                        // lookups that failed or were partial become due after FailedRetryHours, unknown ISBNs after
+                        // NotFoundRetryDays (queued only when a book is due)
+                        await unfinished.QueueAsync(library, stoppingToken, task => task is LookupIsbnTask);
                     }
                 }
             }

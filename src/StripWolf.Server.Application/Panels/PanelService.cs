@@ -174,6 +174,10 @@ public sealed class PanelService(
         return result.Found;
     }
 
+    /// <summary>Whether a run would find books whose ACBF panels were not read yet (<see cref="Scanning.UnfinishedWork"/>)</summary>
+    public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken) =>
+        library is { Unavailable: false } && await panels.CountBooksWithoutPanelsAsync(library.Id, cancellationToken) > 0;
+
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);

@@ -76,6 +76,27 @@ public sealed class OcrService(
     private readonly PriorityGate _recognition = new(() => workers.OcrBooks, reservedSlots: 0);
 
     /// <summary>
+    /// Whether a run would find books to read (<see cref="Scanning.UnfinishedWork"/>). Like a run that finds none, it shows the
+    /// library's whole stored search on its last task when there is nothing to read (deleted books leave the counts).
+    /// </summary>
+    public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken)
+    {
+        if (library is not { Unavailable: false, ImportOcrIsbn: true } || !engine.IsAvailable)
+        {
+            return false;
+        }
+        if ((await ocr.ListPendingAsync(library.Id, ImprintPages.Version, barcodeReader.Version, cancellationToken)).Count > 0)
+        {
+            return true;
+        }
+        if (progressTracker.Find(library.Id) is { } current)
+        {
+            current.OcrStarted(await ocr.CountAsync(library.Id, ImprintPages.Version, barcodeReader.Version, cancellationToken));
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Searches the imprint pages of the library's books that need it, <see cref="IdentificationWorkers.OcrBooks"/> at the same
     /// time. Returns early (and queues the task again) when other work is queued or that number changed; the books done so far keep
     /// their result.
