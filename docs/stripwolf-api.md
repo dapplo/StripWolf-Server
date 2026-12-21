@@ -2598,6 +2598,51 @@ aside (`held`), so it is not placed again by itself. **409** when the item is no
 `?libraryId=` (optional, all import folders without it) deletes the kept originals of placed files now instead of after
 `StripWolf:ImportKeepOriginalsDays` (10 days). Answers `{"deleted": 3}`. Undo still works afterwards, from the placed file.
 
+## Find in catalogue
+
+A series matched to a catalogue (`docs/isbn-lookup.md`, "Find in catalogue"). Every endpoint needs the `ADMIN` role (**403**
+otherwise); an unknown or hidden series answers **404**.
+
+### GET admin/series/{id}/catalogue-match/volumes
+
+`?name=` (optional; else the series title without its year) answers `{"name", "year", "canSearch", "volumes": [CatalogueVolumeDto],
+"suggestedId", "matched", "unavailable"}`: Metron's volumes of that name, best first (at most 50). A volume: `{"catalogue": "METRON",
+"id", "name", "yearBegan", "yearEnd", "issueCount", "publisher", "type"}`. `year` is the year in the title or folder name ("(2016)")
+or in `name`; `suggestedId` the volume that fits, or `null`; `matched` (`{"catalogue", "volumeId", "volumeName", "yearBegan",
+"matchedDate"}`) the series' volume now, or `null`. Without a Metron account `canSearch` is `false` and nothing is asked;
+`unavailable` lists Metron when it could not be asked (as in "ISBN lookup").
+
+### GET admin/series/{id}/catalogue-match/issues
+
+`?volume_id=` (digits, **400** otherwise) answers `{"catalogue", "volumeId", "issueCount", "books": [SeriesMatchRowDto], "missing":
+[CatalogueIssueDto], "matched", "unavailable"}` and changes nothing. A row, in the series' order: `{"bookId", "name", "number",
+"title", "releaseDate", "thumbnailId", "issue", "reason", "fills", "ticked", "current"}`; `issue` (`{"id", "number", "coverDate",
+"imageUrl"}`) is the volume's issue with the book's number or `null`, `reason` `NO_NUMBER`, `NO_ISSUE`, `SAME_NUMBER` or `null`,
+`fills` the fields a match fills (`title`, `releaseDate`, `summary`, `authors`), `ticked` whether to match it as it is, `current`
+the book's match (`{"catalogue", "volumeId", "issueId", "state", "fields", "byPerson"}`, `state` `PENDING`, `APPLIED`, `FAILED`,
+`NONE` or `SKIPPED`) or `null`. `missing`: the volume's issues no book has.
+
+### POST admin/series/{id}/catalogue-match, DELETE admin/series/{id}/catalogue-match
+
+`POST` with `{"volume": CatalogueVolumeDto, "books": [{"bookId", "issueId"}]}` (1 to 2000 books; `issueId` `null` leaves a book out:
+it is then never matched by itself) matches the series and answers `{"matched", "pending", "skipped"}`; `pending` books get their
+issue's details now (about 3 s each). **400** for another catalogue than `METRON` or a malformed id. `DELETE` forgets the series'
+volume and matches (**204**, **404** when it had none); filled details stay.
+
+### GET admin/catalogue-covers
+
+`?url=` an issue's `imageUrl`: the cover, fetched by the server from Metron's image host only (https, no other host, at most 4 MiB)
+and answered as a small JPEG (`private, max-age=86400`); **404** for any other address or an unreadable image.
+
+### GET admin/series/{id}/catalogue-match/titles, POST admin/series/{id}/catalogue-match/titles
+
+For a German, French or Dutch series. `GET` answers `{"languages", "catalogues", "searchesInBackground", "looksUpDetails", "books":
+[SeriesTitleRowDto]}`; `catalogues` (`DNB`, `BNF`, `KB`) is empty for a series in another language (match it by volume). A row:
+`{"bookId", "name", "number", "title", "thumbnailId", "isbn", "isbnSource", "result", "candidateIsbn", "score", "searchedDate"}`:
+the background title search's result (`MATCHED`, `NONE`, `SKIPPED`, `FAILED`, `null` when never searched) and its best album, also
+an unsure one. `POST` with `{"books": [{"bookId", "isbn"}]}` (1 to 2000) makes those ISBNs the books' ISBNs with the source
+`MATCHED`, only for books of the series without an ISBN or a code from their file or barcode, and answers `{"applied"}`.
+
 ## Loose books
 
 Books in a library's root folder or one-shots folder (one-shots) with the series each may join, and joins that show such a book in a

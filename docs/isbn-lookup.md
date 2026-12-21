@@ -303,6 +303,46 @@ of "Fetch details" by itself for the books that nothing else identified, and tak
   one is planned (`PlannedTasks`); at one a minute, 4,400 Dutch books take about three days. The hourly retry check and every scan
   queue the task again for books whose barcode and OCR searches finished meanwhile.
 
+## Find in catalogue (a series)
+
+An admin's **Find in catalogue** on a series page (`SeriesMatchService`, admin API "Find in catalogue" in `docs/stripwolf-api.md`)
+matches a whole series at once, after an overview of what would change. It works in two ways, by the series' language (its own,
+else its library's naming languages):
+
+**English and other series: by volume, in Metron** (needs the Metron account of "UPC lookup"):
+
+1. **Volumes**: Metron's series list by the series name (`/api/series/?name=`, at most 3 pages): every volume with its start year,
+   issue count, publisher and type. Several volumes share a name ("Batman (2011)", "Batman (2016)"); the year in the series title
+   or folder name ("Batman (2016)": the year the volume began, as Metron and Mylar name them) suggests the volume that began then;
+   without one, a volume is suggested only when it is the only one of that name, or the only single-issue volume with enough issues
+   for the series' highest number (`IssueLineUp.Rank`). The admin picks; another name can be searched (folders named after a
+   storyline).
+2. **Overview**: the volume's issue list (`/api/issue/?series_id=`, 100 per request, all or nothing) lined up with the series'
+   books by number (`IssueLineUp.Place`: "007" = "7", "½" = "0.5"). Each book shows its cover beside the issue's (fetched through the
+   server, `GET admin/catalogue-covers`, only from Metron's image host, made small), the issue's number and cover date, and which
+   of its fields a match fills: those still empty or the file name's (title, release date, summary, credits; locked ones never).
+   Metron's list has no titles, credits or summaries, so their values come once the details are fetched. Books without an issue
+   (`NO_NUMBER`, `NO_ISSUE`) are listed; two books with one number are both shown with the issue but not ticked (`SAME_NUMBER`).
+   The volume's issues the series lacks are listed too. Nothing changes.
+3. **Apply** matches the ticked books (`book_catalogue_match`, `PENDING`) and remembers the volume (`series_catalogue_match`); an
+   unticked book is `SKIPPED` and never matched by itself. Then `FillMatchedIssuesTask` (at once, on the quick lane: a person asked)
+   fetches each issue's details (`/api/issue/{id}/`, one request each at Metron's 3.1 s pace) and fills the book's empty fields by
+   the rules of "What is filled", adds the Metron page as a link, and for a collected edition with an ISBN, the ISBN as `MATCHED`
+   while the book has none. A barcode, the OCR, ComicInfo.xml and edits still win. A rate limit plans the rest for the end of the
+   block; a failure is tried again after `FailedRetryHours`.
+4. **New books**: after each scan or analysis and with the hourly retry check, the library's `FillMatchedIssuesTask` (network lane)
+   lines up the numbered books of matched series that have no match yet with the volume's issue list (one or two requests per
+   series) and fills in those with an issue; a book whose number the volume lacks (`NONE`) is looked at again after 30 days, or when
+   its number changes. **Forget match** drops the volume and the matches; what was filled stays.
+
+**German, French and Dutch series: the title search's albums.** These have no numbered volumes in a catalogue; the background title
+search ("Matching by title") searches each album and takes only sure finds (score 14 or more). The overview lists the series'
+books with the best album the search found for each, also the unsure ones it left (with their score), whether it was searched,
+and the ISBN a book has. The admin can show an album's details (`GET isbn-lookup/{isbn}`) and ticks the right ones; Apply makes
+their ISBNs the books' ISBNs as `MATCHED` (only while a book has none and no code from its file or barcode), and the ISBN lookup
+fills their details when the library has that option on. Books are searched only by the background search (or "Fetch details"
+per book): a series-wide search now would ask the catalogues faster than they allow.
+
 ## Configuration
 
 Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
@@ -330,7 +370,6 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
 - Filling gaps of a translation from its original (a German Splitter album from the French album): catalogues rarely record the
   original's ISBN (MARC 765 / UNIMARC 454 hold a title at best), and matching by title is not reliable enough to write into a book
   without a person's pick ("Fetch details" does it with one).
-- A review list of the title search's unsure candidates (score below 14) per series, for a person to confirm many at once.
 - Further catalogues (ComicVine needs a key and matches by series, not ISBN; the Bedetheque has no API).
-- Metron candidates with their covers (Metron's list names a cover image, and its `cover_hash_near` search finds issues by the
-  cover's perceptual hash): the browser would load images from metron.cloud, so it is left for a server-side cover check.
+- Comparing a book's cover with Metron's (its `cover_hash_near` search finds issues by the cover's perceptual hash) to suggest a
+  volume or settle `SAME_NUMBER`; "Find in catalogue" shows both covers for a person to compare.
