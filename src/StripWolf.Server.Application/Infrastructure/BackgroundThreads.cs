@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace StripWolf.Server.Application.Infrastructure;
@@ -14,6 +15,12 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// </list>
 /// Threads are started when work is queued (at most <see cref="MaximumConcurrencyLevel"/>) and end after a minute without work, so an
 /// idle server holds none. Tasks queued here never run inline on another thread. Continuations of awaited tasks go back to the pool.
+/// <para>
+/// While the server runs warm (<see cref="BackgroundPause.SlowedForHeat"/>, the <see cref="TemperatureGuard"/>) the threads rest after
+/// each piece of work as long as it took (at most <see cref="MaxRest"/>), and no thread starts the next piece before that rest is
+/// over, nor while another thread works: one piece at a time, and the processor works about half the time and can cool down. This covers every kind of background work that computes (scans,
+/// hashing, covers, conversions, barcodes, OCR) in one place; the pieces are short (a page, a file), so the rests are too.
+/// </para>
 /// </summary>
 public sealed partial class BackgroundThreads : TaskScheduler
 {
@@ -29,16 +36,35 @@ public sealed partial class BackgroundThreads : TaskScheduler
 
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(60);
 
+    /// <summary>The longest rest after one piece of work while the server runs warm</summary>
+    public static readonly TimeSpan MaxRest = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long a resting thread sleeps before it looks again whether the server is still warm</summary>
+    private static readonly TimeSpan RestPoll = TimeSpan.FromSeconds(1);
+
+    /// <summary>How often a thread that waits for another one's piece of work looks again</summary>
+    private static readonly TimeSpan OthersPoll = TimeSpan.FromMilliseconds(20);
+
     private readonly object _lock = new();
     private readonly Queue<Task> _queue = new();
     private readonly int _max;
+    private readonly BackgroundPause? _pause;
     private int _threads;
     private int _idle;
 
+    /// <summary>Until when (<see cref="Stopwatch.GetTimestamp"/>) no piece of work starts while the server runs warm</summary>
+    private long _restUntil;
+
+    /// <summary>Pieces of work running now (counted only with a pause to ask)</summary>
+    private int _running;
+
     /// <summary>Creates the scheduler; no thread is started before work arrives</summary>
-    public BackgroundThreads(int maxThreads)
+    /// <param name="maxThreads">The most threads at the same time</param>
+    /// <param name="pause">Tells whether the server runs warm (the threads rest between pieces of work); null: they never rest</param>
+    public BackgroundThreads(int maxThreads, BackgroundPause? pause = null)
     {
         _max = Math.Clamp(maxThreads, 1, 64);
+        _pause = pause;
     }
 
     /// <inheritdoc />
@@ -117,8 +143,69 @@ public sealed partial class BackgroundThreads : TaskScheduler
                 }
                 task = _queue.Dequeue();
             }
-            TryExecuteTask(task);
+            if (_pause is null)
+            {
+                TryExecuteTask(task);
+                continue;
+            }
+            if (!WaitWhileWarm())
+            {
+                Interlocked.Increment(ref _running);
+            }
+            var start = Stopwatch.GetTimestamp();
+            try
+            {
+                TryExecuteTask(task);
+                if (_pause.SlowedForHeat)
+                {
+                    var end = Stopwatch.GetTimestamp();
+                    var rest = Math.Min(end - start, (long)(MaxRest.TotalSeconds * Stopwatch.Frequency));
+                    // the latest end of a rest wins: several threads that worked side by side rest until the last of them is done
+                    var until = end + rest;
+                    var current = Volatile.Read(ref _restUntil);
+                    while (until > current && Interlocked.CompareExchange(ref _restUntil, until, current) is var seen && seen != current)
+                    {
+                        current = seen;
+                    }
+                }
+            }
+            finally
+            {
+                // only after the rest is set: work queued the moment this piece completed must not slip in before it
+                Interlocked.Decrement(ref _running);
+            }
         }
+    }
+
+    /// <summary>
+    /// While the server runs warm: sleeps until no other piece of work runs and the rest after the last one is over (one piece at a
+    /// time), or the server is no longer warm. Waiting for a running piece ends after <see cref="MaxRest"/> at the latest, so work that
+    /// waits for other background work can never hold the threads up for good. True when it counted this thread's piece as running
+    /// (taking the one turn at once, so two threads never both see the other idle).
+    /// </summary>
+    private bool WaitWhileWarm()
+    {
+        var waitedForOthers = TimeSpan.Zero;
+        while (_pause!.SlowedForHeat)
+        {
+            var remaining = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), Volatile.Read(ref _restUntil));
+            if (remaining > TimeSpan.Zero)
+            {
+                Thread.Sleep(remaining < RestPoll ? remaining : RestPoll);
+                continue;
+            }
+            if (Interlocked.CompareExchange(ref _running, 1, 0) == 0)
+            {
+                return true;
+            }
+            if (waitedForOthers >= MaxRest)
+            {
+                return false;
+            }
+            Thread.Sleep(OthersPoll);
+            waitedForOthers += OthersPoll;
+        }
+        return false;
     }
 
     /// <summary>

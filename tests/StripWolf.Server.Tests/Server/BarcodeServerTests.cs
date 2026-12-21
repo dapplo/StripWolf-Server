@@ -454,7 +454,7 @@ public class BarcodeServerTests
 
         using var started = await admin.PostAsJsonAsync(url, new { sampleSize = 6 }, Ct);
         Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
-        Assert.Equal(("BALANCED", false), ((await TestServer.JsonAsync(started))["currentSpeed"]!.GetValue<string>(), (await TestServer.JsonAsync(await admin.GetAsync(url, Ct)))["currentReadAhead"]!.GetValue<bool>()));
+        Assert.Equal(("QUIET", false), ((await TestServer.JsonAsync(started))["currentSpeed"]!.GetValue<string>(), (await TestServer.JsonAsync(await admin.GetAsync(url, Ct)))["currentReadAhead"]!.GetValue<bool>()));
         var test = await IdentificationTestAsync(admin, libraryId);
         Assert.Equal(("DONE", 6, 6, false, OperatingSystem.IsLinux()), (test["state"]!.GetValue<string>(), test["sampleSize"]!.GetValue<int>(),
             test["sampleBooks"]!.GetValue<int>(), test["ocr"]!.GetValue<bool>(), test["readAheadSupported"]!.GetValue<bool>()));
@@ -488,8 +488,8 @@ public class BarcodeServerTests
         var repository = server.Services.GetRequiredService<IBarcodeRepository>();
         Assert.Equal(0, (await repository.CountAsync(libraryId, ComicBarcodes.Version, Ct)).Done);
         Assert.All((await BooksAsync(admin)).Values, book => Assert.Equal("", Isbn(book).Isbn));
-        Assert.Equal("BALANCED", server.Services.GetRequiredService<StripWolfOptions>().IdentificationSpeed);
-        Assert.Equal(StripWolf.Server.Application.Identification.IdentificationWorkers.For("BALANCED", Environment.ProcessorCount),
+        Assert.Equal("QUIET", server.Services.GetRequiredService<StripWolfOptions>().IdentificationSpeed);
+        Assert.Equal(1,
             server.Services.GetRequiredService<StripWolf.Server.Application.Identification.IdentificationWorkers>().Books);
 
         // a second test replaces the first; a queued or running one can be cancelled

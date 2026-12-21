@@ -712,6 +712,7 @@ public sealed class ConversionService(
             TargetProblems = targetProblems,
             Paused = paused,
             BackgroundPausedSince = adminPause.PausedSince,
+            Heat = adminPause.Heat,
         };
     }
 

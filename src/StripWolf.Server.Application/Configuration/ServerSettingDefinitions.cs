@@ -215,6 +215,7 @@ public sealed record ServerSettingDefinition(
 public static class ServerSettingDefinitions
 {
     public const string Scanning = "scanning";
+    public const string Temperature = "temperature";
     public const string Conversions = "conversions";
     public const string Reading = "reading";
     public const string Uploads = "uploads";
@@ -282,6 +283,13 @@ public static class ServerSettingDefinitions
         Integer("ImageWorkers", Scanning, ServerSettingApply.Restart, 1, 16, o => o.ImageWorkers, (o, v) => o.ImageWorkers = v),
         Integer("AnalysisTimeoutMinutes", Scanning, ServerSettingApply.Live, 0, 24 * 60, o => o.AnalysisTimeoutMinutes, (o, v) => o.AnalysisTimeoutMinutes = v),
         Integer("InteractiveQuietMilliseconds", Scanning, ServerSettingApply.Live, 0, 60_000, o => o.InteractiveQuietMilliseconds, (o, v) => o.InteractiveQuietMilliseconds = v),
+
+        // the temperature guard (TemperatureGuard reads them at every reading; HeatLimitsFile is a mount, container-only)
+        Flag("HeatGuard", Temperature, o => o.HeatGuard, (o, v) => o.HeatGuard = v),
+        Integer("HeatSlowCelsius", Temperature, ServerSettingApply.Live, 0, 120, o => o.HeatSlowCelsius, (o, v) => o.HeatSlowCelsius = v),
+        Integer("HeatPauseCelsius", Temperature, ServerSettingApply.Live, 0, 120, o => o.HeatPauseCelsius, (o, v) => o.HeatPauseCelsius = v),
+        Integer("HeatCoolDownCelsius", Temperature, ServerSettingApply.Live, 1, 30, o => o.HeatCoolDownCelsius, (o, v) => o.HeatCoolDownCelsius = v),
+        Text("HeatSensor", Temperature, ServerSettingKind.Text, 200, o => o.HeatSensor, (o, v) => o.HeatSensor = v),
 
         // conversions
         Flag("ConvertOnScan", Conversions, o => o.ConvertOnScan, (o, v) => o.ConvertOnScan = v),

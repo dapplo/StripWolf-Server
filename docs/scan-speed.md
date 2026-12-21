@@ -103,7 +103,7 @@ The scan is not the slow part of a large library: finding the barcodes and readi
 processors, the memory and the disks of the machine:
 
 - **Speed of the barcode and OCR search** (`StripWolf:IdentificationSpeed`): how many books are searched at the same time.
-  `QUIET` one, `BALANCED` (the default) as many as half the processors, `FAST` all processors but one. The OCR reads fewer at the
+  `QUIET` (the default) one, `BALANCED` as many as half the processors, `FAST` all processors but one. The OCR reads fewer at the
   same time when the server may use little memory (one book per 512 MB after the first GB). While someone reads, it is one book at
   a time at every speed.
 - **Time slot with another speed** (`StripWolf:IdentificationSlot`, `StripWolf:IdentificationSlotSpeed`): between two times of

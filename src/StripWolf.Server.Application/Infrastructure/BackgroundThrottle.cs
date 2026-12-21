@@ -4,8 +4,10 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// The parallelism of one background job (a scan analyzing books with several workers): each worker takes a turn per item with
 /// <see cref="EnterAsync"/>. While <see cref="ServerActivity.IsInteractive"/> only one turn runs at a time, otherwise up to
 /// <see cref="Workers"/>; the other workers wait until the item ahead of them is done or the server is quiet again. One worker always
-/// keeps going, so background work is slowed down by readers but never stopped, however often a client polls. Only an admin's
-/// <see cref="BackgroundPause"/> stops it: then no turn starts until the work is resumed.
+/// keeps going, so background work is slowed down by readers but never stopped, however often a client polls. While the server runs
+/// warm (<see cref="BackgroundPause.SlowedForHeat"/>, the <see cref="TemperatureGuard"/>) also only one turn runs. Only a
+/// <see cref="BackgroundPause"/> stops it (an admin's, or the guard's when the server is hot): then no turn starts until the work is
+/// resumed.
 /// </summary>
 public sealed class BackgroundThrottle
 {
@@ -44,8 +46,8 @@ public sealed class BackgroundThrottle
         }
     }
 
-    /// <summary>Turns allowed now: one while the server is interactive, else <see cref="Workers"/></summary>
-    public int Allowed => _activity.IsInteractive ? 1 : Workers;
+    /// <summary>Turns allowed now: one while the server is interactive or warm, else <see cref="Workers"/></summary>
+    public int Allowed => _activity.IsInteractive || _pause?.SlowedForHeat == true ? 1 : Workers;
 
     /// <summary>A turn had to wait because someone used the server (fewer turns than <see cref="Workers"/> were allowed)</summary>
     public bool Slowed => Volatile.Read(ref _slowed) != 0;
@@ -78,7 +80,7 @@ public sealed class BackgroundThrottle
                     _running++;
                     return new Turn(this);
                 }
-                if (allowed < Workers)
+                if (allowed < Workers && _activity.IsInteractive)
                 {
                     _slowed = 1;
                 }

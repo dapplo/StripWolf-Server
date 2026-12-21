@@ -1,0 +1,22 @@
+@inherits AppComponent
+
+@* The temperature guard's notice where background work is shown (Manage libraries, Conversions): while the server runs warm the
+   work is slowed down, while it runs hot it is paused; both end by themselves once it has cooled down (docs/architecture.md,
+   "Temperature guard"). Nothing at the normal level. *@
+@if (Heat is { Level: "PAUSED" } paused)
+{
+    <div class="notice warn" role="status" data-testid="heat-paused">
+        <span><Icon Name="pause" /> @Text.HeatPaused(paused.Celsius, paused.PauseAt - paused.CoolDown)</span>
+    </div>
+}
+else if (Heat is { Level: "SLOW" } slow)
+{
+    <div class="notice" role="status" data-testid="heat-slow">
+        <span>@Text.HeatSlow(slow.Celsius, slow.SlowAt - slow.CoolDown)</span>
+    </div>
+}
+
+@code {
+    /// <summary>What the temperature guard does now (from tasks/progress or conversions); null shows nothing</summary>
+    [Parameter] public HeatStateDto? Heat { get; set; }
+}

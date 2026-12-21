@@ -40,10 +40,11 @@ public class IdentificationWorkersTests
     {
         var options = new StripWolfOptions();
         var workers = new IdentificationWorkers(options, TimeProvider.System);
-        Assert.Equal(IdentificationSpeeds.Balanced, options.IdentificationSpeed);
-        Assert.Equal(IdentificationWorkers.For("BALANCED", Environment.ProcessorCount), workers.Books);
-        options.IdentificationSpeed = IdentificationSpeeds.Quiet;
+        // quiet by default (a Synology overheated at balanced)
+        Assert.Equal(IdentificationSpeeds.Quiet, options.IdentificationSpeed);
         Assert.Equal((1, 1), (workers.Books, workers.OcrBooks));
+        options.IdentificationSpeed = IdentificationSpeeds.Balanced;
+        Assert.Equal(IdentificationWorkers.For("BALANCED", Environment.ProcessorCount), workers.Books);
         options.IdentificationSpeed = IdentificationSpeeds.Fast;
         Assert.Equal(IdentificationWorkers.For("FAST", Environment.ProcessorCount), workers.Books);
         Assert.InRange(workers.OcrBooks, 1, workers.Books);

@@ -2400,4 +2400,36 @@ The link works once, until {1}.</value></data>
   <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Between these two times of every day the barcode and OCR search runs at the speed chosen below, for example fast at night and quiet by day. A slot may run over midnight. A running search changes over at its next book.</value></data>
   <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Speed inside the time slot</value></data>
   <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Counts only while a time slot is set.</value></data>
+  <data name="SettingsGroup_temperature" xml:space="preserve"><value>Temperature</value></data>
+  <data name="SettingLabel_HeatGuard" xml:space="preserve"><value>Slow down or pause when the server runs hot</value></data>
+  <data name="SettingHint_HeatGuard" xml:space="preserve"><value>Reads the processor temperature every 10 seconds. When it gets warm, background work runs one book at a time with rests; when it gets hot, it pauses and goes on by itself once the server has cooled down. Reading is never slowed down. Does nothing where no temperature can be read (see the Server page).</value></data>
+  <data name="SettingLabel_HeatSlowCelsius" xml:space="preserve"><value>Slow down from (°C)</value></data>
+  <data name="SettingHint_HeatSlowCelsius" xml:space="preserve"><value>0: 20 °C below the limit, 75 °C on a Synology. The Server page shows the limit and where it comes from.</value></data>
+  <data name="SettingLabel_HeatPauseCelsius" xml:space="preserve"><value>Pause from (°C)</value></data>
+  <data name="SettingHint_HeatPauseCelsius" xml:space="preserve"><value>0: 10 °C below the limit, 85 °C on a Synology, which shuts itself down at 95 °C.</value></data>
+  <data name="SettingLabel_HeatCoolDownCelsius" xml:space="preserve"><value>Cool down by (°C)</value></data>
+  <data name="SettingHint_HeatCoolDownCelsius" xml:space="preserve"><value>How far the temperature must fall below a threshold, for 30 seconds, before the work speeds up again, so it does not switch back and forth.</value></data>
+  <data name="SettingLabel_HeatSensor" xml:space="preserve"><value>Sensor</value></data>
+  <data name="SettingHint_HeatSensor" xml:space="preserve"><value>Empty: the hottest processor sensor. Otherwise a sensor as the Server page lists it, for example hwmon:coretemp/temp1.</value></data>
+  <data name="HeatPaused_2" xml:space="preserve"><value>Background work is paused because the server is too hot ({0}). It goes on by itself once the temperature is below {1}; reading is not affected.</value></data>
+  <data name="HeatSlow_2" xml:space="preserve"><value>Background work is slowed down because the server is warm ({0}): one book at a time, with rests. It runs at full speed again below {1}.</value></data>
+  <data name="TemperatureTitle" xml:space="preserve"><value>Temperature</value></data>
+  <data name="TemperatureIntro" xml:space="preserve"><value>When the processor gets warm, background work slows down; when it gets hot, it pauses until the server has cooled down. Change the thresholds under Settings, Temperature.</value></data>
+  <data name="HeatLevel_NORMAL" xml:space="preserve"><value>Normal speed</value></data>
+  <data name="HeatLevel_SLOW" xml:space="preserve"><value>Slowed down</value></data>
+  <data name="HeatLevel_PAUSED" xml:space="preserve"><value>Paused, too hot</value></data>
+  <data name="HeatLevel_OFF" xml:space="preserve"><value>Guard switched off</value></data>
+  <data name="HeatLevel_NO_SENSOR" xml:space="preserve"><value>No temperature readable</value></data>
+  <data name="HeatThresholds_3" xml:space="preserve"><value>Slows down from {0}, pauses from {1}, steps back {2} below.</value></data>
+  <data name="HeatLimit_SYNOLOGY_1" xml:space="preserve"><value>Limit {0}: the temperature at which this Synology shuts itself down (its scemd.xml).</value></data>
+  <data name="HeatLimit_SENSOR_1" xml:space="preserve"><value>Limit {0}: the critical temperature the sensor reports.</value></data>
+  <data name="HeatLimit_DEFAULT_1" xml:space="preserve"><value>Limit {0}: the shutdown temperature of Synology processors. To use your model's own value, mount /usr/syno/etc.defaults/scemd.xml read-only at /synology/scemd.xml.</value></data>
+  <data name="HeatNoSensorHint" xml:space="preserve"><value>The server finds no processor temperature. Docker shows the sensors in /sys to containers by default; on a virtual machine or Windows there may be none.</value></data>
+  <data name="TemperatureSensors" xml:space="preserve"><value>Sensors</value></data>
+  <data name="TemperatureSensor" xml:space="preserve"><value>Sensor</value></data>
+  <data name="TemperatureNow" xml:space="preserve"><value>Now</value></data>
+  <data name="TemperatureHigh" xml:space="preserve"><value>High</value></data>
+  <data name="TemperatureCritical" xml:space="preserve"><value>Critical</value></data>
+  <data name="TemperatureGuarded" xml:space="preserve"><value>the guard goes by this one</value></data>
+  <data name="TemperatureProcessor" xml:space="preserve"><value>Processor</value></data>
 </root>

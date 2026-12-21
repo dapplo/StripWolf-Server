@@ -9,6 +9,12 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// cancelled or forgotten, everything goes on where it stopped after <see cref="ResumeAsync"/>. New work (a scan that is due, the
 /// file watcher's changes, an upload) is queued meanwhile and waits. Reading is never paused: a conversion a reader waits for runs.
 /// The pause survives a restart (setting <see cref="SettingName"/>): the startup work is queued but waits.
+/// <para>
+/// The <see cref="TemperatureGuard"/> holds the same work when the server runs hot (<see cref="SetHeat"/>): at the slow level the
+/// background work runs one book at a time and its threads rest as long as they worked (<see cref="SlowedForHeat"/>), at the pause
+/// level it waits exactly as for an admin's pause, and goes on by itself once the server has cooled down. The heat pause is not
+/// saved (the guard measures again right after a start) and an admin's resume does not end it.
+/// </para>
 /// </summary>
 public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvider clock, ILogger<BackgroundPause> logger)
 {
@@ -22,6 +28,7 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
     private TaskCompletionSource _resumed = Resumed();
     private Task? _loaded;
     private DateTime? _since;
+    private HeatState? _heat;
 
     /// <summary>Raised after a pause or a resume (outside the lock); handlers must return at once</summary>
     public event Action? Changed;
@@ -38,8 +45,50 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
         }
     }
 
-    /// <summary>The background work is paused</summary>
-    public bool IsPaused => PausedSince is not null;
+    /// <summary>The background work is paused: by an admin, or because the server is too hot</summary>
+    public bool IsPaused
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _since is not null || _heat?.Level == HeatLevels.Paused;
+            }
+        }
+    }
+
+    /// <summary>What the temperature guard does now; null before its first reading (or in a setup without one)</summary>
+    public HeatState? Heat
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _heat;
+            }
+        }
+    }
+
+    /// <summary>The temperature guard slows the background work down (or pauses it): one book at a time, with rests</summary>
+    public bool SlowedForHeat => HeatLevels.Slowing(Heat?.Level);
+
+    /// <summary>
+    /// The temperature guard's new state (<see cref="TemperatureGuard"/>): at <see cref="HeatLevels.Paused"/> the work waits as for an
+    /// admin's pause, at any other level the heat holds nothing (an admin's pause still does)
+    /// </summary>
+    public void SetHeat(HeatState heat)
+    {
+        bool changed;
+        lock (_lock)
+        {
+            changed = _heat?.Level != heat.Level;
+            _heat = heat;
+        }
+        if (changed)
+        {
+            Update();
+        }
+    }
 
     /// <summary>Reads the saved pause (once; later calls return the same task)</summary>
     public Task LoadAsync(CancellationToken cancellationToken = default)
@@ -90,7 +139,7 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
     public async Task ResumeAsync(CancellationToken cancellationToken = default)
     {
         await LoadAsync(cancellationToken);
-        if (!IsPaused)
+        if (PausedSince is null)
         {
             return;
         }
@@ -201,7 +250,16 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
         lock (_lock)
         {
             _since = since;
-            if (since is null)
+        }
+        Update();
+    }
+
+    /// <summary>Lets the waiting work go on when neither the admin nor the heat holds it any more, else makes new waits wait</summary>
+    private void Update()
+    {
+        lock (_lock)
+        {
+            if (_since is null && _heat?.Level != HeatLevels.Paused)
             {
                 _resumed.TrySetResult();
             }

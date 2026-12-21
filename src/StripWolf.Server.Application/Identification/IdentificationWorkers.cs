@@ -27,8 +27,12 @@ public static class IdentificationSpeeds
 /// number is read before every book, a running search changes over at the next book after the slot begins or ends; nothing has
 /// to wake it.
 /// </para>
+/// <para>
+/// While the server runs warm (<see cref="BackgroundPause.SlowedForHeat"/>, the <see cref="TemperatureGuard"/>) the searches read one
+/// book at a time, whatever the speed: a running search starts over with one worker at its next book.
+/// </para>
 /// </summary>
-public sealed class IdentificationWorkers(StripWolfOptions options, TimeProvider clock)
+public sealed class IdentificationWorkers(StripWolfOptions options, TimeProvider clock, BackgroundPause? pause = null)
 {
     /// <summary>The most books searched at the same time, whatever the machine (the background threads and image slots are sized for it)</summary>
     public const int Max = ScanSettings.MaxWorkers;
@@ -44,7 +48,9 @@ public sealed class IdentificationWorkers(StripWolfOptions options, TimeProvider
     private int _measured;
 
     /// <summary>Books the barcode search reads at the same time</summary>
-    public int Books => Volatile.Read(ref _measured) is > 0 and var measured ? measured : For(Speed, Environment.ProcessorCount);
+    public int Books => Volatile.Read(ref _measured) is > 0 and var measured ? measured
+        : pause?.SlowedForHeat == true ? 1
+        : For(Speed, Environment.ProcessorCount);
 
     /// <summary>The speed that counts now: the slot's inside the time slot, else the setting</summary>
     public string Speed => SpeedAt(options.IdentificationSpeed, options.IdentificationSlot, options.IdentificationSlotSpeed, TimeOnly.FromDateTime(clock.GetLocalNow().DateTime));

@@ -152,6 +152,7 @@ services:
       - /volume2/Books2/StripWolf:/library            # write folders: uploads, kept conversions, imports, syncs
       - /volume2/Books2/StripWolf-Import:/import      # optional: import folders (inboxes)
       - /volume2/Backup/stripwolf:/backups            # recommended: backups on another volume, see "Backups"
+      - /usr/syno/etc.defaults/scemd.xml:/synology/scemd.xml:ro   # optional: the NAS's shutdown temperature, see "Heat"
     labels:                          # TSDProxy: publish as https://stripwolf.<tailnet>.ts.net, also on the internet (Funnel)
       - "tsdproxy.enable=true"
       - "tsdproxy.name=stripwolf"
@@ -214,6 +215,13 @@ For DSM 7.2 with **Container Manager** (Package Center). DSM 7.1's "Docker" pack
 **Memory on a Synology.** Container Manager counts the system's file cache of the books the server read as the container's
 memory, so it can show far more than the server uses. The server's admin page **Server** shows both figures, split. A
 `mem_limit` (1 GB is plenty) caps what Container Manager shows without slowing the server down.
+
+**Heat.** Barcode and OCR searches keep the processor busy for hours on a large collection, and a Synology shuts itself down when
+its processor reaches 95 °C. The server reads the processor temperature itself (the sensors in `/sys`, which every container sees)
+and slows its background work down from 75 °C and pauses it from 85 °C, going on by itself once the NAS has cooled down (admin
+page **Server**, section Temperature; thresholds under **Settings**, Temperature). With the optional `scemd.xml` line of the compose
+example it uses your model's own shutdown temperature instead of 95 °C. Keep the fans and dust filters clean, and consider the
+fan mode "Cool mode" (Control Panel, Hardware & Power) on a NAS that is busy for long.
 
 ### Other Docker hosts
 

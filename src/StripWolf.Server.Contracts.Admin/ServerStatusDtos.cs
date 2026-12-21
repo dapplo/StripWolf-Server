@@ -16,6 +16,7 @@ namespace StripWolf.Server.Contracts.Admin;
 /// <param name="Cpu">Processor time used</param>
 /// <param name="Memory">Memory used</param>
 /// <param name="Storage">The data folder and what is in it</param>
+/// <param name="Temperature">The temperatures the server can read and what its temperature guard does</param>
 public sealed record ServerStatusDto(
     string Version,
     string Runtime,
@@ -27,7 +28,8 @@ public sealed record ServerStatusDto(
     int Processors,
     ServerCpuDto Cpu,
     ServerMemoryDto Memory,
-    ServerStorageDto Storage);
+    ServerStorageDto Storage,
+    ServerTemperatureDto? Temperature = null);
 
 /// <summary>Processor time of the server process</summary>
 /// <param name="TotalSeconds">Processor seconds used since the start (all threads)</param>
@@ -115,3 +117,35 @@ public sealed record ServerStorageDto(
     long FreeBytes,
     long TotalBytes,
     DateTime MeasuredAt);
+
+/// <summary>What the temperature guard does now (docs/architecture.md, "Temperature guard")</summary>
+/// <param name="Level"><c>NORMAL</c>, <c>SLOW</c> (one book at a time, with rests), <c>PAUSED</c> (background work waits until it
+/// cooled down), <c>OFF</c> (StripWolf:HeatGuard false) or <c>NO_SENSOR</c> (no processor temperature can be read)</param>
+/// <param name="Celsius">The temperature the guard goes by; null without a sensor</param>
+/// <param name="Sensor">That sensor (e.g. <c>coretemp Package id 0</c>); null without one</param>
+/// <param name="SlowAt">From this temperature on (°C) the background work slows down</param>
+/// <param name="PauseAt">From this temperature on (°C) the background work pauses</param>
+/// <param name="CoolDown">Degrees below a threshold the temperature must fall before the guard steps back</param>
+/// <param name="Since">When the guard entered the current level (UTC); null at the normal level</param>
+public sealed record HeatStateDto(string Level, double? Celsius, string? Sensor, int SlowAt, int PauseAt, int CoolDown, DateTime? Since);
+
+/// <summary>The temperatures the server can read and what the temperature guard makes of them</summary>
+/// <param name="State">What the guard does now</param>
+/// <param name="Limit">The temperature to stay away from (°C)</param>
+/// <param name="LimitSource">Where it comes from: <c>SYNOLOGY</c> (the Synology's shutdown temperature, its scemd.xml mounted),
+/// <c>SENSOR</c> (the sensor's critical temperature) or <c>DEFAULT</c> (95 °C)</param>
+/// <param name="Sensors">Every temperature sensor the server can read, hottest first</param>
+/// <param name="MeasuredAt">When the sensors were last read (UTC); null before the first time</param>
+/// <param name="SensorId">The id of the sensor the guard goes by; null without one</param>
+public sealed record ServerTemperatureDto(HeatStateDto State, double Limit, string LimitSource, IReadOnlyList<TemperatureSensorDto> Sensors, DateTime? MeasuredAt,
+    string? SensorId = null);
+
+/// <summary>One temperature sensor</summary>
+/// <param name="Id">What StripWolf:HeatSensor names it by (<c>hwmon:coretemp/temp1</c>, <c>thermal:x86_pkg_temp</c>)</param>
+/// <param name="Name">The driver or zone</param>
+/// <param name="Label">The driver's label of the reading; null without one</param>
+/// <param name="Celsius">The temperature now</param>
+/// <param name="HighCelsius">The temperature the hardware calls high; null when not reported</param>
+/// <param name="CriticalCelsius">The temperature the hardware calls critical; null when not reported</param>
+/// <param name="Processor">The sensor measures a processor or its board (the guard goes by these)</param>
+public sealed record TemperatureSensorDto(string Id, string Name, string? Label, double Celsius, double? HighCelsius, double? CriticalCelsius, bool Processor);

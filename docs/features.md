@@ -335,7 +335,7 @@ by default as in Komga) the server looks for that barcode and uses it as the boo
   image is taken; other product codes (a magazine's EAN) are noted but not used as an ISBN.
 - It is the **last thing the server does**: after the scan, the analysis and all conversions to CBZ. Any
   other task jumps ahead of it, and it pauses while someone reads. How many books it searches at the same time is the server
-  setting **Speed of the barcode and OCR search** (Settings, Scanning): *Quiet* one book, *Balanced* (the default) as many as half
+  setting **Speed of the barcode and OCR search** (Settings, Scanning): *Quiet* (the default) one book, *Balanced* as many as half
   the processors, *Fast* all processors but one. The OCR follows the same setting and reads fewer books at the same time on a
   server with little memory (each needs about 200 MB). While someone reads it is always one book at a time. A synthetic test set of scanned back covers takes about 50 ms
   per book on one core (numbers in [benchmarks.md](benchmarks.md#barcodes)).
@@ -832,9 +832,14 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 | `ScanOnStartup` | `true` | Scan every library when the server starts |
 | `ScanWorkers` | 0 (processors, at most 4) | Books analyzed at the same time during a scan |
 | `ScanDiskReads` | 0 (no limit) | Books read from disk at the same time during a scan; for spinning disks try 1 per disk of a mirror. Each library can set its own in the library editor ("Books read from disk at once") |
-| `IdentificationSpeed` | `BALANCED` | Books the barcode search and the OCR search at the same time: `QUIET` (one), `BALANCED` (half the processors) or `FAST` (all processors but one) |
+| `IdentificationSpeed` | `QUIET` | Books the barcode search and the OCR search at the same time: `QUIET` (one), `BALANCED` (half the processors) or `FAST` (all processors but one) |
 | `IdentificationSlot` | (none) | A time slot of every day in which `IdentificationSlotSpeed` counts instead of `IdentificationSpeed`, written `HH:mm-HH:mm` (`23:00-07:00`: over midnight), in the server's time zone (the container's `TZ`; the image carries the time zone database); a running search changes over at its next book (`IdentificationWorkers.Speed`) |
 | `IdentificationSlotSpeed` | `FAST` | The speed inside `IdentificationSlot`: `QUIET`, `BALANCED` or `FAST` |
+| `HeatGuard` | `true` | Slow down background work when the processor runs warm, pause it when it runs hot, go on by itself when it cooled down |
+| `HeatSlowCelsius`, `HeatPauseCelsius` | `0` | The thresholds in °C; 0: 20 and 10 °C below the limit (75 and 85 °C on a Synology, which shuts down at 95 °C) |
+| `HeatCoolDownCelsius` | `5` | How far below a threshold the temperature must stay for 30 s before the work speeds up again |
+| `HeatSensor` | (none) | The sensor to go by (the Server page lists them); empty: the hottest processor sensor |
+| `HeatLimitsFile` | `/synology/scemd.xml` | Mount a Synology's `/usr/syno/etc.defaults/scemd.xml` here (read-only) to use the model's own shutdown temperature |
 | `IdentificationReadAhead` | false | While the barcode search or the OCR searches a book, the next one is read into the file cache (Linux; can help on hard disks) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
 | `MaxImagePixels` | 100 000 000 | Larger images are not decoded |
