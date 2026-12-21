@@ -44,6 +44,12 @@ public sealed class PageHashService(
     /// <summary>At least two books make a repeat</summary>
     public int MinBooks => Math.Max(2, options.RepeatedPageMinBooks);
 
+    /// <summary>Whether a run would find page checksums to read or pages to hash (<see cref="Scanning.UnfinishedWork"/>)</summary>
+    public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken) =>
+        library is { Unavailable: false, HashPages: true }
+        && (await pageHashes.CountBooksWithoutCrcsAsync(library.Id, cancellationToken) > 0
+            || (await pageHashes.ListPagesToHashAsync(library.Id, MinBooks, cancellationToken)).Count > 0);
+
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);

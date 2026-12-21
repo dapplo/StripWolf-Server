@@ -503,6 +503,62 @@ public sealed class ConversionService(
     }
 
     /// <summary>
+    /// Whether a run of <see cref="QueueLibraryAsync"/> (<see cref="ConvertLibraryTask"/>) would do anything (<see cref="UnfinishedWork"/>):
+    /// queue a conversion, delete stored CBZs whose original is gone, or log a changed problem of the write folder
+    /// </summary>
+    public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken)
+    {
+        if (library is not { Unavailable: false })
+        {
+            return false;
+        }
+        if (library.ConvertToCbz)
+        {
+            var problem = TargetProblemText(library);
+            lock (_lock)
+            {
+                if (problem is null ? _targetProblems.ContainsKey(library.Id) : _targetProblems.GetValueOrDefault(library.Id) != problem)
+                {
+                    return true;
+                }
+            }
+            if (problem is null)
+            {
+                if (HasStaleStored(library))
+                {
+                    return true;
+                }
+                var candidates = await conversions.ListCandidatesAsync(library.Id, library.ConvertTextBooks, library.ConvertSolidArchives, cancellationToken);
+                lock (_lock)
+                {
+                    return candidates.Any(candidate => MayQueue(LibraryKey(candidate.BookId)));
+                }
+            }
+        }
+        if (options.ConvertOnScan)
+        {
+            lock (_lock)
+            {
+                if (_notPreConverted.ContainsValue(library.Id))
+                {
+                    // counted again by a run (the cache may have room now)
+                    return true;
+                }
+            }
+            var pending = await AheadOfTimeCandidatesAsync(library, cancellationToken);
+            lock (_lock)
+            {
+                return pending.Any(info => MayQueue(CacheKey(info.Id)));
+            }
+        }
+        return false;
+    }
+
+    /// <summary>A book's conversion is neither queued nor failed a short while ago (under the lock)</summary>
+    private bool MayQueue(string key) =>
+        !_jobs.ContainsKey(key) && !(_failures.TryGetValue(key, out var failure) && DateTime.UtcNow - failure.Time < FailureMemory);
+
+    /// <summary>
     /// After a scan: queues the library conversions of every PDF/comic EPUB of a library that has no current CBZ (library option
     /// convertToCbz with a write folder), or else, with StripWolf:ConvertOnScan, the conversions ahead of time into the cache
     /// </summary>
@@ -539,7 +595,7 @@ public sealed class ConversionService(
             foreach (var candidate in candidates)
             {
                 var key = LibraryKey(candidate.BookId);
-                if (_jobs.ContainsKey(key) || (_failures.TryGetValue(key, out var failure) && DateTime.UtcNow - failure.Time < FailureMemory))
+                if (!MayQueue(key))
                 {
                     continue;
                 }
@@ -568,41 +624,22 @@ public sealed class ConversionService(
     {
         try
         {
-            var folders = LibraryFolders.Of(library);
-            if (LibraryRoots.WriteFolder(library) is not { } write || !Directory.Exists(folders.Root) || (folders.Write is not null && !folders.WriteAvailable))
-            {
-                // nothing stored, or a folder is missing (an unmounted share): every original would look gone
-                return;
-            }
-            var top = Path.Join(PathSafety.GetCanonicalPath(write), LibraryRoots.ConvertedFolderName);
-            if (!Directory.Exists(top) || new FileInfo(top).LinkTarget is not null)
-            {
-                return;
-            }
             var removed = 0;
-            foreach (var file in new DirectoryInfo(top).EnumerateFiles("*.cbz", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            foreach (var (file, gone) in StaleStored(library))
             {
-                var relative = Path.GetRelativePath(top, file.FullName);
-                var original = relative[..^".cbz".Length];
-                if (File.Exists(Path.Join(folders.Root, original)) || (folders.Write is { } other && File.Exists(Path.Join(other, original))))
+                if (gone)
                 {
-                    continue;
+                    LibraryFiles.Delete(library, file.FullName);
+                    removed++;
                 }
-                LibraryFiles.Delete(library, file.FullName);
-                removed++;
+                else
+                {
+                    file.Delete();
+                }
             }
             if (removed > 0)
             {
                 logger.LogInformation("Library {Library}: {Count} stored CBZs of books that are gone were deleted", library.Name, removed);
-            }
-            // half-written CBZs of a server that was killed (a conversion deletes its own; one being written now is younger)
-            var oldest = DateTime.UtcNow - WritingLeftoverAge;
-            foreach (var file in new DirectoryInfo(top).EnumerateFiles("*" + WritingSuffix, new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
-            {
-                if (file.LastWriteTimeUtc < oldest)
-                {
-                    file.Delete();
-                }
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -612,10 +649,56 @@ public sealed class ConversionService(
     }
 
     /// <summary>
-    /// Queues the comic PDFs, EPUBs and solid archives of a library without a CBZ in the cache, as long as their sizes fit the pinned share of the
-    /// converted cache (what is already pinned plus what is queued); the rest is counted as not pre-converted
+    /// What <see cref="PruneStored"/> deletes: the stored CBZs whose original is gone (<c>Gone</c>), then the half-written CBZs of a
+    /// server that was killed (a conversion deletes its own; one being written now is younger than <see cref="WritingLeftoverAge"/>).
+    /// Nothing when nothing is stored, or a folder is missing (an unmounted share: every original would look gone).
     /// </summary>
-    private async Task QueueAheadOfTimeAsync(Library library, CancellationToken cancellationToken)
+    private static IEnumerable<(FileInfo File, bool Gone)> StaleStored(Library library)
+    {
+        var folders = LibraryFolders.Of(library);
+        if (LibraryRoots.WriteFolder(library) is not { } write || !Directory.Exists(folders.Root) || (folders.Write is not null && !folders.WriteAvailable))
+        {
+            yield break;
+        }
+        var top = Path.Join(PathSafety.GetCanonicalPath(write), LibraryRoots.ConvertedFolderName);
+        if (!Directory.Exists(top) || new FileInfo(top).LinkTarget is not null)
+        {
+            yield break;
+        }
+        var walk = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in new DirectoryInfo(top).EnumerateFiles("*.cbz", walk))
+        {
+            var original = Path.GetRelativePath(top, file.FullName)[..^".cbz".Length];
+            if (!File.Exists(Path.Join(folders.Root, original)) && !(folders.Write is { } other && File.Exists(Path.Join(other, original))))
+            {
+                yield return (file, true);
+            }
+        }
+        var oldest = DateTime.UtcNow - WritingLeftoverAge;
+        foreach (var file in new DirectoryInfo(top).EnumerateFiles("*" + WritingSuffix, walk))
+        {
+            if (file.LastWriteTimeUtc < oldest)
+            {
+                yield return (file, false);
+            }
+        }
+    }
+
+    /// <summary>Whether <see cref="PruneStored"/> would delete anything; false when the folder cannot be read (the run would only warn)</summary>
+    private static bool HasStaleStored(Library library)
+    {
+        try
+        {
+            return StaleStored(library).Any();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The comic PDFs, EPUBs and solid archives of a library that have no CBZ in the cache</summary>
+    private async Task<List<BookFileInfo>> AheadOfTimeCandidatesAsync(Library library, CancellationToken cancellationToken)
     {
         var convertText = library.ConvertTextBooks && library.IncludeTextBooks;
         var candidates = await conversions.ListCandidatesAsync(library.Id, convertText, library.ConvertSolidArchives, cancellationToken);
@@ -634,6 +717,16 @@ public sealed class ConversionService(
                 pending.Add(info);
             }
         }
+        return pending;
+    }
+
+    /// <summary>
+    /// Queues the comic PDFs, EPUBs and solid archives of a library without a CBZ in the cache, as long as their sizes fit the pinned share of the
+    /// converted cache (what is already pinned plus what is queued); the rest is counted as not pre-converted
+    /// </summary>
+    private async Task QueueAheadOfTimeAsync(Library library, CancellationToken cancellationToken)
+    {
+        var pending = await AheadOfTimeCandidatesAsync(library, cancellationToken);
         int queued = 0, skipped = 0;
         var budget = caches.PinnedBudget;
         lock (_lock)
@@ -645,7 +738,7 @@ public sealed class ConversionService(
             foreach (var info in pending)
             {
                 var key = CacheKey(info.Id);
-                if (_jobs.ContainsKey(key) || (_failures.TryGetValue(key, out var failure) && DateTime.UtcNow - failure.Time < FailureMemory))
+                if (!MayQueue(key))
                 {
                     continue;
                 }

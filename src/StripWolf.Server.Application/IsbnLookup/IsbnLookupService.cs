@@ -71,6 +71,11 @@ public sealed class IsbnLookupService(
     public Task<Dictionary<string, int>> CountPendingAsync(CancellationToken cancellationToken) =>
         lookups.CountPendingAsync(RetryFailedBefore, RetryNoneBefore, catalogues.LooksUpUpcs, cancellationToken);
 
+    /// <summary>Whether a run would find books to look up now (<see cref="Scanning.UnfinishedWork"/>)</summary>
+    public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken) =>
+        library is { LookupIsbnMetadata: true } && catalogues.InUse.Count > 0
+        && (await lookups.ListPendingAsync(library.Id, RetryFailedBefore, RetryNoneBefore, catalogues.LooksUpUpcs, cancellationToken)).Count > 0;
+
     /// <summary>
     /// Looks up the library's books that need it. The books are grouped by their list of catalogues (an English UPC asks Metron, a
     /// Dutch ISBN the KB, a German one the DNB, ...) and the groups run side by side, each one book at a time: every catalogue still

@@ -168,6 +168,10 @@ public sealed class CoverService(
     public Task<bool> SetSeriesCoverBookAsync(string seriesId, string? bookId, CancellationToken cancellationToken) =>
         thumbnails.SetSeriesCoverBookAsync(seriesId, bookId, cancellationToken);
 
+    /// <summary>Whether <see cref="CropWideCoversAsync"/> would find covers to crop (<see cref="Scanning.UnfinishedWork"/>)</summary>
+    public async Task<bool> HasWideCoversAsync(Library library, CancellationToken cancellationToken) =>
+        library is { Unavailable: false } && await thumbnails.CountWideCoversAsync(library.Id, null, cancellationToken) > 0;
+
     /// <summary>
     /// Makes the covers of a library's wrap-around scans again from their front cover (<see cref="CoverCrop.Automatic"/>): books
     /// without a chosen crop whose cover page and generated cover are wide, or whose cover was cropped before the crop moved to the

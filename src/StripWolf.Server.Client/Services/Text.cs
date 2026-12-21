@@ -1656,6 +1656,7 @@ public static class Text
         "AnalyzeSeries" => L("TaskType_AnalyzeSeries"),
         "RefreshSeriesMetadata" => L("TaskType_RefreshSeriesMetadata"),
         "EmptyTrash" => L("TaskType_EmptyTrash"),
+        "FindUnfinishedWork" => L("TaskType_FindUnfinishedWork"),
         "HashLibrary" => L("TaskType_HashLibrary"),
         "ConvertLibrary" => L("TaskType_ConvertLibrary"),
         "ReadBarcodes" => L("TaskType_ReadBarcodes"),

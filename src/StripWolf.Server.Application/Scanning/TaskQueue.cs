@@ -300,6 +300,15 @@ public sealed record AutomaticCoversTask(string LibraryId, IReadOnlyList<string>
     public override bool Immediate => true;
 }
 
+/// <summary>
+/// Look for the work the libraries have left (a stop interrupted it, or it was never done) and queue only the passes that have some
+/// (<see cref="UnfinishedWork"/>): one task at the start instead of a pass of every kind for every library that would only end at once
+/// </summary>
+public sealed record FindUnfinishedWorkTask : ServerTask
+{
+    public override string Key => "unfinished-work";
+}
+
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
 public sealed record MaintenanceTask : ServerTask
 {

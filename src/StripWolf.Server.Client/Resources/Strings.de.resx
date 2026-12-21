@@ -2048,6 +2048,7 @@
   <data name="TaskType_AnalyzeSeries" xml:space="preserve"><value>Serie oder Buch analysieren</value></data>
   <data name="TaskType_RefreshSeriesMetadata" xml:space="preserve"><value>Metadaten einer Serie auffrischen</value></data>
   <data name="TaskType_EmptyTrash" xml:space="preserve"><value>Papierkorb leeren</value></data>
+  <data name="TaskType_FindUnfinishedWork" xml:space="preserve"><value>Suche nach unerledigter Arbeit</value></data>
   <data name="TaskType_HashLibrary" xml:space="preserve"><value>Datei-Hashes berechnen</value></data>
   <data name="TaskType_ConvertLibrary" xml:space="preserve"><value>Umwandlungen in CBZ einreihen</value></data>
   <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Strichcodes lesen</value></data>

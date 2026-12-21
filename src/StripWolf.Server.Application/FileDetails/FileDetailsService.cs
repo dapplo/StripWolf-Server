@@ -117,6 +117,14 @@ public sealed class FileDetailsService(
     }
 
     /// <summary>
+    /// Whether a run of the library option (<see cref="WriteDetailsTask"/> without a series) would find books whose details changed
+    /// since their file was last compared with them (<see cref="Scanning.UnfinishedWork"/>)
+    /// </summary>
+    public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken) =>
+        library is { Unavailable: false, WriteDetailsToFiles: true } && LibraryRoots.WriteFolder(library) is not null
+        && await writes.CountDetailsDueAsync(library.Id, cancellationToken) > 0;
+
+    /// <summary>
     /// A run (<see cref="WriteDetailsTask"/>): every book of a series, or (the library option) every book of the library whose details
     /// changed since its file was last compared with them. Pauses with the background work, gives way to readers.
     /// </summary>
