@@ -2445,4 +2445,10 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="TemperatureCritical" xml:space="preserve"><value>Kritiek</value></data>
   <data name="TemperatureGuarded" xml:space="preserve"><value>hierop let de bewaking</value></data>
   <data name="TemperatureProcessor" xml:space="preserve"><value>Processor</value></data>
+  <data name="MatchIsbnByTitle" xml:space="preserve"><value>ISBN zoeken via de titel (online, langzaam)</value></data>
+  <data name="MatchIsbnByTitleHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes en met OCR nog geen ISBN of UPC hebben, worden op hun titel gezocht in de nationale bibliotheek van hun taal (Duits: DNB, Frans: BnF, Nederlands: KB), hoogstens één zoekactie per minuut. Alleen een zekere treffer wordt het ISBN van het boek: de volledige titel, en daarbij de serie en het nummer of de uitgever. Het kan een andere uitgave van hetzelfde album zijn; een latere vondst via streepjescode of OCR vervangt het, en als je het verwijdert, wordt het niet opnieuw gezet. Heeft de taal van de bibliotheek of de serie nodig; Engelse strips worden niet gezocht. Stuurt de titels naar deze catalogi.</value></data>
+  <data name="TaskType_MatchIsbnByTitle" xml:space="preserve"><value>ISBN's zoeken via de titel</value></data>
+  <data name="SettingLabel_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Minimale tijd tussen twee titelzoekacties in één catalogus (seconden)</value></data>
+  <data name="SettingLabel_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Titels zonder zekere treffer opnieuw zoeken na (dagen)</value></data>
+  <data name="SettingHint_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Voor de bibliotheekoptie ‘ISBN zoeken via de titel’. Verdubbelt na elke weigering door de catalogus, tot 64 keer. De DNB weigerde titelzoekacties al bij 20 seconden tussenruimte; de limiet van de catalogus geldt ook voor de ISBN-opvragingen.</value></data>
 </root>

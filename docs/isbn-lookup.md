@@ -271,6 +271,38 @@ docs/stripwolf-api.md "ISBN lookup").
 - Searches are paced and rate limited with the lookups of the same catalogue, may take up to 45 s (the BnF searches titles
   slowly), and are not counted in the catalogue health.
 
+## Matching by title (background)
+
+The library option **Find the ISBN by title** (`matchIsbnByTitle`, admin API, default off: it sends the titles out) makes the search
+of "Fetch details" by itself for the books that nothing else identified, and takes only what is sure (`TitleMatchService`):
+
+- **Which books**: in the catalogue, without an ISBN (a `MATCHED` one counts as one), none locked, no GTIN in ComicInfo.xml and no
+  barcode code (UPC, press code), and only once the barcode search and the OCR search are done with the book where the library has
+  them on: the exact evidence always comes first, and a later barcode or OCR find still replaces what the title search set.
+- **What is searched**: the book's own values, as "Fetch details" without changes: its title (a book without a title of its own,
+  "Deel 02", is skipped: without a title a match scores 5 at most), in the catalogue of its series' or library's language. Only
+  German (DNB), French (BnF) and Dutch (KB) are searched: a book without a known language is skipped (every catalogue would be
+  asked, for a guess), and so are English books (Metron's issue search was right for only 83% of the unique top hits in a trial
+  on 2026-12-21, and the Library of Congress' title search was not measured).
+- **What is taken**: the first candidate, when it has an ISBN and a score of at least 14: the full title (10 points) and the series
+  (2) with the number (3), or the publisher's ISBN prefix (up to 2.5). Measured on 195 Dutch albums whose ISBN the barcode or OCR
+  had read (2026-12-21): 122 (63%) reached 14, 103 of them the exact edition and 19 another edition of the same album, not one a
+  wrong album; every wrong first candidate scored 13 or less, mostly 10 (the title alone). German showed the same on 26 books. A
+  candidate whose ISBN another book of the series already has is not taken (one of the two is wrong, or they are duplicates).
+- **The result**: the ISBN with the source `MATCHED`, as if a person had picked it in "Fetch details": not locked, replaced by a
+  barcode or OCR find, and the ISBN lookup fills the book's empty details from it when the library has that option on. Each search
+  is kept in `book_title_match` (`MATCHED`, `NONE`, `SKIPPED`, `FAILED`, with the best candidate's ISBN and score): a book that got
+  its ISBN this way is never searched again, so an ISBN a person removed stays removed; `NONE` and `SKIPPED` are looked at again
+  after `TitleMatchRetryDays` (90), `FAILED` after `FailedRetryHours`.
+- **Pace**: the catalogues limit title searches strictly. In the trial the DNB answered 429/503 after 17 quick searches, after 6
+  at 6 s apart and after 2 at 20 s, and each refusal also blocks the server's own ISBN lookups at the DNB. So the background search
+  makes **one search per run** (`MatchIsbnByTitleTask`, on the network lane beside the ISBN lookups, stopped by an admin's pause),
+  at least `TitleMatchIntervalSeconds` (60) apart per catalogue across all libraries; every refusal or failure doubles that
+  spacing (up to 64 times, about an hour) and the next search waits for the end of the catalogue's block plus the spacing, so the
+  ISBN lookups and a person's "Fetch details" get the catalogue back first; every answer halves it again. Between runs the next
+  one is planned (`PlannedTasks`); at one a minute, 4,400 Dutch books take about three days. The hourly retry check and every scan
+  queue the task again for books whose barcode and OCR searches finished meanwhile.
+
 ## Configuration
 
 Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
@@ -286,7 +318,9 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
 | `RequestIntervalMilliseconds` | 1100 | Least time between two requests to one catalogue |
 | `TimeoutSeconds` | 15 | Longest request |
 | `NotFoundRetryDays` | 30 | An ISBN nobody knew is asked again after this |
-| `FailedRetryHours` | 6 | A failed lookup is tried again after this |
+| `FailedRetryHours` | 6 | A failed lookup (or background title search) is tried again after this |
+| `TitleMatchIntervalSeconds` | 60 | Least time between two background title searches in one catalogue (doubles after each refusal) |
+| `TitleMatchRetryDays` | 90 | A book whose title search found no sure match, or had nothing to search, is looked at again after this |
 
 ## Not done (yet)
 
@@ -296,7 +330,7 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
 - Filling gaps of a translation from its original (a German Splitter album from the French album): catalogues rarely record the
   original's ISBN (MARC 765 / UNIMARC 454 hold a title at best), and matching by title is not reliable enough to write into a book
   without a person's pick ("Fetch details" does it with one).
-- Searching by title in the background, or for many books at once (a review list per series): "Fetch details" works on one book.
+- A review list of the title search's unsure candidates (score below 14) per series, for a person to confirm many at once.
 - Further catalogues (ComicVine needs a key and matches by series, not ISBN; the Bedetheque has no API).
 - Metron candidates with their covers (Metron's list names a cover image, and its `cover_hash_near` search finds issues by the
   cover's perceptual hash): the browser would load images from metron.cloud, so it is left for a server-side cover check.

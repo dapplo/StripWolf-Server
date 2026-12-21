@@ -684,6 +684,8 @@ public static class Text
     public static string ImportOcrIsbnHint => L("ImportOcrIsbnHint");
     public static string LookupIsbnMetadata => L("LookupIsbnMetadata");
     public static string LookupIsbnMetadataHint => L("LookupIsbnMetadataHint");
+    public static string MatchIsbnByTitle => L("MatchIsbnByTitle");
+    public static string MatchIsbnByTitleHint => L("MatchIsbnByTitleHint");
     public static string LookupIsbn => L("LookupIsbn");
     public static string LookupIsbnHint => L("LookupIsbnHint");
     public static string LookupUpc => L("LookupUpc");
@@ -1666,6 +1668,7 @@ public static class Text
         "ReadIsbnText" => L("TaskType_ReadIsbnText"),
         "ReadBookIsbnText" => L("TaskType_ReadBookIsbnText"),
         "LookupIsbn" => L("TaskType_LookupIsbn"),
+        "MatchIsbnByTitle" => L("TaskType_MatchIsbnByTitle"),
         "WriteDetails" => L("TaskType_WriteDetails"),
         "AutomaticCovers" => L("TaskType_AutomaticCovers"),
         "CropWideCovers" => L("TaskType_CropWideCovers"),
@@ -2478,6 +2481,8 @@ public static class Text
         "IsbnLookup:TimeoutSeconds" => L("SettingLabel_IsbnLookup_TimeoutSeconds"),
         "IsbnLookup:NotFoundRetryDays" => L("SettingLabel_IsbnLookup_NotFoundRetryDays"),
         "IsbnLookup:FailedRetryHours" => L("SettingLabel_IsbnLookup_FailedRetryHours"),
+        "IsbnLookup:TitleMatchIntervalSeconds" => L("SettingLabel_IsbnLookup_TitleMatchIntervalSeconds"),
+        "IsbnLookup:TitleMatchRetryDays" => L("SettingLabel_IsbnLookup_TitleMatchRetryDays"),
         "Ocr:MaxTextPages" => L("SettingLabel_Ocr_MaxTextPages"),
         "Ocr:Threads" => L("SettingLabel_Ocr_Threads"),
         "Ocr:DetectionSide" => L("SettingLabel_Ocr_DetectionSide"),
@@ -2531,6 +2536,7 @@ public static class Text
         "IsbnLookup:MetronApiToken" => L("SettingHint_IsbnLookup_MetronApiToken"),
         "IsbnLookup:MetronUsername" => L("SettingHint_IsbnLookup_MetronUsername"),
         "IsbnLookup:MetronPassword" => L("SettingHint_IsbnLookup_MetronPassword"),
+        "IsbnLookup:TitleMatchIntervalSeconds" => L("SettingHint_IsbnLookup_TitleMatchIntervalSeconds"),
         "Ocr:Threads" => L("SettingHint_Ocr_Threads"),
         "Ocr:DetectionSide" => L("SettingHint_Ocr_DetectionSide"),
         "Backup:Enabled" => L("SettingHint_Backup_Enabled"),

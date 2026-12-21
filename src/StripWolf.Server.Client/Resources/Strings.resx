@@ -2445,4 +2445,10 @@ The link works once, until {1}.</value></data>
   <data name="TemperatureCritical" xml:space="preserve"><value>Critical</value></data>
   <data name="TemperatureGuarded" xml:space="preserve"><value>the guard goes by this one</value></data>
   <data name="TemperatureProcessor" xml:space="preserve"><value>Processor</value></data>
+  <data name="MatchIsbnByTitle" xml:space="preserve"><value>Find the ISBN by title (online, slow)</value></data>
+  <data name="MatchIsbnByTitleHint" xml:space="preserve"><value>Books still without an ISBN or UPC after the barcode and OCR searches are searched by their title in the national library of their language (German: DNB, French: BnF, Dutch: KB), one search a minute or slower. Only a sure match becomes the book's ISBN: its full title, and its series and number or publisher. It may be another edition of the same album; a later barcode or OCR find replaces it, and if you remove it, it is not set again. Needs the library's or series' language; English comics are not searched. Sends the titles to these catalogues.</value></data>
+  <data name="TaskType_MatchIsbnByTitle" xml:space="preserve"><value>Finding ISBNs by title</value></data>
+  <data name="SettingLabel_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Least time between two title searches in one catalogue (seconds)</value></data>
+  <data name="SettingLabel_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Search titles without a sure match again after (days)</value></data>
+  <data name="SettingHint_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>For the library option "Find the ISBN by title". Doubles after every refusal of the catalogue, up to 64 times. The DNB refused title searches already at 20 seconds apart; the catalogue's limit is shared with the ISBN lookups.</value></data>
 </root>
