@@ -1,3 +1,4 @@
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Domain.Lookup;
 
 namespace StripWolf.Server.StripWolfApi;

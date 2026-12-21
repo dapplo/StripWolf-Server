@@ -158,6 +158,15 @@ public sealed record Library
     /// writable library), or of the CBZ it keeps of another format. Default false: it changes the comic files.
     /// </summary>
     public bool WriteDetailsToFiles { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: books still without an ISBN or issue UPC after the barcode and OCR searches are searched by their title in
+    /// the national library of their language (German DNB, French BnF, Dutch KB), slowly in the background; only a sure match (the
+    /// first candidate with a score of at least 14: its title, and its series and number or publisher) becomes the
+    /// book's ISBN, with the source <see cref="IsbnSources.Matched"/>, which a later barcode or OCR find replaces (docs/isbn-lookup.md,
+    /// "Matching by title"). Default false: it sends the titles to these catalogues.
+    /// </summary>
+    public bool MatchIsbnByTitle { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -241,6 +250,9 @@ public sealed record LibraryCreation
 
     /// <summary>StripWolf addition: see <see cref="Library.WriteDetailsToFiles"/> (default false)</summary>
     public bool WriteDetailsToFiles { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="Library.MatchIsbnByTitle"/> (default false)</summary>
+    public bool MatchIsbnByTitle { get; init; }
 }
 
 /// <summary>
@@ -323,6 +335,9 @@ public sealed record LibraryUpdate
 
     /// <summary>StripWolf addition: see <see cref="Library.WriteDetailsToFiles"/></summary>
     public bool? WriteDetailsToFiles { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="Library.MatchIsbnByTitle"/></summary>
+    public bool? MatchIsbnByTitle { get; init; }
 }
 
 /// <summary>The values of <see cref="Library.BackgroundPriority"/></summary>

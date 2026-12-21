@@ -251,6 +251,20 @@ public sealed record LookupIsbnTask(string LibraryId) : ServerTask
 }
 
 /// <summary>
+/// Search the catalogues by title for the books of a library still without an ISBN or UPC after the barcode and OCR searches (library
+/// option matchIsbnByTitle), on the worker's network lane (see <see cref="IsbnLookup.TitleMatchService"/>). A run searches each
+/// catalogue at most once and plans the next run for when the catalogue may be asked again, so the lane is never held for long.
+/// </summary>
+public sealed record MatchIsbnByTitleTask(string LibraryId) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => "title-match:" + LibraryId;
+
+    public override bool NetworkOnly => true;
+}
+
+/// <summary>
 /// Fill in the details of the issues that books of matched series were matched to, and line up the new books of those series with
 /// their volume (docs/isbn-lookup.md, "Find in catalogue", see <see cref="IsbnLookup.SeriesMatchService"/>): for one series at once on
 /// the quick lane (<see cref="SeriesId"/> set: an admin applied a match), else for the library on the network lane beside the scans
@@ -414,7 +428,8 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     /// A task that changes what the catalogue knows about the files is queued or running: a scan, analysis, file hashing, conversion,
     /// metadata refresh, or a barcode or OCR search for ISBNs. A remote sync waits for these, so it compares with a catalogue that has
     /// every file, its hash and its ISBN. The ISBN catalogue lookup is not counted: it finds no ISBNs, only data for known ones, and
-    /// waits for a catalogue's quota to come back
+    /// waits for a catalogue's quota to come back; nor is the title search, which runs for days at one search a minute and finds only
+    /// guesses (<see cref="MatchIsbnByTitleTask"/>)
     /// </summary>
     public bool HasFileWork
     {
@@ -427,7 +442,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         }
     }
 
-    private static bool FindsFileFacts(ServerTask task) => task is not (LookupIsbnTask or FillMatchedIssuesTask);
+    private static bool FindsFileFacts(ServerTask task) => task is not (LookupIsbnTask or MatchIsbnByTitleTask or FillMatchedIssuesTask);
 
     /// <summary>
     /// For a task that gives way between steps (the crop of wide covers; the barcode, OCR, repeated pages and panel searches): the

@@ -69,6 +69,7 @@ public static partial class ContractMapper
     [MapperIgnoreSource(nameof(Library.ScanReadKilobytes))]
     [MapperIgnoreSource(nameof(Library.BackgroundPriority))]
     [MapperIgnoreSource(nameof(Library.WriteDetailsToFiles))]
+    [MapperIgnoreSource(nameof(Library.MatchIsbnByTitle))]
     [MapperIgnoreTarget(nameof(LibraryDto.AcceptsUploads))]
     private static partial LibraryDto ToClientDto(this Library source);
 

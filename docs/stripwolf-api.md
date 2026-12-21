@@ -77,7 +77,9 @@ What these endpoints add to Komga's:
   of a scan's whole-file read, 0 or 64 to 16384 KiB; 0: the server setting `ScanReadKilobytes`; see "Scan speed"), `backgroundPriority` (1 high, 0 normal, -1 low: the order of
   the library's background work against other libraries, docs/architecture.md "Background priority of a library"; other values
   400), `writeDetailsToFiles` (default false: the server writes the details of the library's books into their files by itself,
-  docs/comicinfo.md "Writing details into the files"); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST admin/filesystem` entry (`false`:
+  docs/comicinfo.md "Writing details into the files"), `matchIsbnByTitle` (default false: books without an ISBN or UPC after the
+  barcode and OCR searches get the ISBN of a sure match of a title search in the background, docs/isbn-lookup.md "Matching by
+  title"); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST admin/filesystem` entry (`false`:
   the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
   server's user may not read; such a folder cannot be opened) and `truncated` of the listing (more than 2,000 entries, the rest
   left out). Their meaning: `docs/architecture.md` and the

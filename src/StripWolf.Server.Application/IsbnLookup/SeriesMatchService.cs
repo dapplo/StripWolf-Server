@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json;
-using StripWolf.Server.Application.Imaging;
 
 namespace StripWolf.Server.Application.IsbnLookup;
 

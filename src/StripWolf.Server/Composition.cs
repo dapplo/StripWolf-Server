@@ -89,6 +89,7 @@ public static class Composition
         services.AddSingleton<IOcrRepository, OcrRepository>();
         services.AddSingleton<IKnownIdentificationRepository, KnownIdentificationRepository>();
         services.AddSingleton<IIsbnLookupRepository, IsbnLookupRepository>();
+        services.AddSingleton<ITitleMatchRepository, TitleMatchRepository>();
         services.AddSingleton<IDuplicateRepository, DuplicateRepository>();
         services.AddSingleton<IPageHashRepository, PageHashRepository>();
         services.AddSingleton<IPanelRepository, PanelRepository>();
@@ -221,6 +222,8 @@ public static class Composition
         services.AddSingleton<PlannedTasks>();
         services.AddHostedService(provider => provider.GetRequiredService<PlannedTasks>());
         services.AddSingleton<CatalogueSearchService>();
+        services.AddSingleton<TitleMatchPace>();
+        services.AddSingleton<TitleMatchService>();
         services.AddSingleton<SeriesMatchService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open

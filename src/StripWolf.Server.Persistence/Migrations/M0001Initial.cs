@@ -45,6 +45,9 @@ internal static class M0001Initial
             -- 1: the server writes the books' details into their files by itself (docs/comicinfo.md, "Writing details into the files");
             -- off by default: it changes the comic files
             write_details_to_files INTEGER NOT NULL DEFAULT 0,
+            -- 1: books without an ISBN or UPC after the barcode and OCR searches get one from a sure match of a catalogue search by
+            -- their title (docs/isbn-lookup.md, "Matching by title"); off by default: it sends titles out
+            match_isbn_by_title INTEGER NOT NULL DEFAULT 0,
             scan_force_modified_time INTEGER NOT NULL DEFAULT 0,
             scan_interval TEXT NOT NULL DEFAULT 'EVERY_6H',
             scan_on_startup INTEGER NOT NULL DEFAULT 0,
@@ -785,6 +788,10 @@ internal static class M0001Initial
         if (!HasColumn(session, "library", "write_details_to_files"))
         {
             session.Exec("ALTER TABLE library ADD COLUMN write_details_to_files INTEGER NOT NULL DEFAULT 0;");
+        }
+        if (!HasColumn(session, "library", "match_isbn_by_title"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN match_isbn_by_title INTEGER NOT NULL DEFAULT 0;");
         }
         PatchSyncRemote(session);
         if (!HasColumn(session, "sync_remote", "sync"))
@@ -1587,6 +1594,25 @@ internal static class M0001Initial
             record BLOB NOT NULL,
             imported_date TEXT NOT NULL
         );
+        """;
+
+    /// <summary>
+    /// The background title search of books without an ISBN (library option match_isbn_by_title, docs/isbn-lookup.md, "Matching by
+    /// title"; added in place before the first release, run on every open like <see cref="ConversionHistorySql"/>, so it must stay
+    /// idempotent)
+    /// </summary>
+    internal const string BookTitleMatchSql = """
+        -- the last title search of a book: result MATCHED (isbn became the book's ISBN, source MATCHED; never searched again, so an ISBN
+        -- a person removed stays removed), NONE (no sure match), SKIPPED (nothing to search: no title of its own, no catalogue for its
+        -- language; both searched again after StripWolf:IsbnLookup:TitleMatchRetryDays) or FAILED (a catalogue could not be asked:
+        -- again after FailedRetryHours); isbn and score: the best candidate, also when it was not sure enough
+        CREATE TABLE IF NOT EXISTS book_title_match (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            result TEXT NOT NULL,
+            isbn TEXT NULL,
+            score REAL NULL,
+            searched_date TEXT NOT NULL
+        ) WITHOUT ROWID;
         """;
 
     /// <summary>

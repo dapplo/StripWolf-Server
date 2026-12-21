@@ -725,7 +725,7 @@ public sealed class LibraryScanner(
             queue.Enqueue(new HashPagesTask(library.Id));
         }
         await unfinished.QueueAsync(library, cancellationToken, task => task is ApplyIdentificationFileTask or ReadBarcodesTask or ReadIsbnTextTask or LookupIsbnTask
-            or FillMatchedIssuesTask);
+            or MatchIsbnByTitleTask or FillMatchedIssuesTask);
     }
 
     /// <summary>

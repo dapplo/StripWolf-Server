@@ -141,6 +141,14 @@ public sealed record AdminLibraryDto
     /// (docs/comicinfo.md, "Writing details into the files"). Default false: it changes the comic files.
     /// </summary>
     public bool WriteDetailsToFiles { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: books still without an ISBN or issue UPC after the barcode and OCR searches are searched by their title in
+    /// the national library of their language, slowly in the background; only a sure match becomes the book's ISBN (source
+    /// <c>MATCHED</c>, replaced by a later barcode or OCR find; docs/isbn-lookup.md, "Matching by title"). Default false: it sends the
+    /// titles to these catalogues.
+    /// </summary>
+    public bool MatchIsbnByTitle { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -224,6 +232,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.WriteDetailsToFiles"/> (default false)</summary>
     public bool WriteDetailsToFiles { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.MatchIsbnByTitle"/> (default false)</summary>
+    public bool MatchIsbnByTitle { get; init; }
 }
 
 /// <summary>
@@ -314,4 +325,7 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.WriteDetailsToFiles"/></summary>
     public bool? WriteDetailsToFiles { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.MatchIsbnByTitle"/></summary>
+    public bool? MatchIsbnByTitle { get; init; }
 }
