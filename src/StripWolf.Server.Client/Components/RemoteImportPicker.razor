@@ -108,7 +108,9 @@
                                             @if (book.Isbn.Length > 0) { <div class="muted small">ISBN @book.Isbn</div> }
                                         </td>
                                         <td class="small">@Text.Bytes(book.Size)</td>
-                                        <td class="small"><span class="chip @StatusClass(book)">@Text.RemoteBookStatus(book.Status, book.Import?.State)</span></td>
+                                        <td class="small"><span class="chip @StatusClass(book)">@Text.RemoteBookStatus(book.Status, book.Import?.State)</span>
+                                            @if (book.Local is { } local) { <div class="remote-book-local"><a href="@($"book/{local.Id}")" data-testid="remote-import-local">@local.FileName</a> <span class="muted">@Session.LibraryName(local.LibraryId)</span></div> }
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
@@ -376,7 +378,7 @@
 
     private static string StatusClass(RemoteBookPickDto book) => book.Status switch
     {
-        RemoteBookStatuses.InLibrary => "ok",
+        RemoteBookStatuses.InLibrary or RemoteBookStatuses.SameName => "ok",
         RemoteBookStatuses.Picked => ImportClass(book.Import?.State),
         _ => "",
     };

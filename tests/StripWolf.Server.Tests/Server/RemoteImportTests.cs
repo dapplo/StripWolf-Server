@@ -5,6 +5,7 @@ using StripWolf.Server.Application.Imports;
 using StripWolf.Server.Application.RemoteSync;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Remotes;
+using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
 
@@ -214,6 +215,51 @@ public sealed class RemoteImportTests
         // a pick can be forgotten; the downloaded file stays in the import folder
         (await admin.DeleteAsync($"{Base}/admin/imports/remote/{download["id"]}", Ct)).EnsureSuccessStatusCode();
         Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync($"{Base}/admin/imports/remote", Ct))).AsArray());
+    }
+
+    [Fact]
+    public async Task A_book_here_in_another_file_is_shown_and_a_sync_does_not_copy_it()
+    {
+        var (remote, syncKey) = await RemoteAsync();
+        await using var _ = remote;
+        // the same comic as the remote's "Beta 01.cbz", another file under another ending
+        var (local, admin, libraryId, _) = await LocalAsync(remote, root =>
+        {
+            Directory.CreateDirectory(Path.Combine(root, "Beta"));
+            CoreTestFiles.WriteZip(Path.Combine(root, "Beta", "Beta 01.zip"), [("1.jpg", CoreTestFiles.Jpeg(210, 310)), ("2.jpg", CoreTestFiles.Jpeg(220, 320))]);
+        });
+        await using var __ = local;
+        using var ___ = admin;
+        var id = (await TestServer.JsonAsync(await admin.PostAsJsonAsync($"{Base}/admin/remotes",
+            new { name = "Friend", kind = "STRIPWOLF", url = RemoteUrl, apiKey = syncKey, libraryId, scheduleHours = 0 }, Ct)))["id"]!.GetValue<string>();
+
+        var beta = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync($"{Base}/admin/remote-servers/{id}/series?search=beta", Ct)))["content"]!.AsArray())!;
+        var book = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync($"{Base}/admin/remote-servers/{id}/series/{beta["id"]}/books", Ct))).AsArray())!;
+        Assert.Equal("SAME_NAME", book["status"]!.GetValue<string>());
+        Assert.Equal("Beta 01.zip", book["local"]!["fileName"]!.GetValue<string>());
+        Assert.Equal(libraryId, book["local"]!["libraryId"]!.GetValue<string>());
+        var localId = book["local"]!["id"]!.GetValue<string>();
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"{Base}/books/{localId}", Ct)).StatusCode);
+
+        // the sync's check lists it as here
+        var run = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"{Base}/admin/remotes/{id}/run", new { dryRun = true }, Ct));
+        JsonNode detail;
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (true)
+        {
+            detail = await TestServer.JsonAsync(await admin.GetAsync($"{Base}/admin/remotes/runs/{run["id"]}", Ct));
+            if (detail["run"]!["state"]!.GetValue<string>() is not ("QUEUED" or "RUNNING"))
+            {
+                break;
+            }
+            Assert.True(DateTime.UtcNow < deadline, "the run did not end");
+            await Task.Delay(100, Ct);
+        }
+        Assert.Equal("DONE", detail["run"]!["state"]!.GetValue<string>());
+        Assert.Equal(1, detail["run"]!["booksPresent"]!.GetValue<int>());
+        var same = Assert.Single(detail["books"]!.AsArray(), entry => entry!["result"]!.GetValue<string>() == "SAME_NAME")!;
+        Assert.Equal(("Beta 01.cbz", localId), (same["name"]!.GetValue<string>(), same["localBookId"]!.GetValue<string>()));
+        Assert.DoesNotContain(detail["books"]!.AsArray(), entry => entry!["result"]!.GetValue<string>() == "MISSING" && entry["name"]!.GetValue<string>() == "Beta 01.cbz");
     }
 
     [Fact]

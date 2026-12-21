@@ -17,6 +17,9 @@ public static class RemoteBookStatuses
     /// <summary>This server has it: the same file, the same ISBN, or a file of the same name and size</summary>
     public const string InLibrary = "IN_LIBRARY";
 
+    /// <summary>This server has it in another file: a book of the same series, number and title (<see cref="RemoteBookChoice.Local"/>)</summary>
+    public const string SameName = "SAME_NAME";
+
     /// <summary>Picked: <see cref="RemoteBookChoice.Import"/> tells how far it got</summary>
     public const string Picked = "PICKED";
 }
@@ -25,7 +28,8 @@ public static class RemoteBookStatuses
 /// <param name="Book">The book on the remote</param>
 /// <param name="Status">One of <see cref="RemoteBookStatuses"/></param>
 /// <param name="Import">Its newest pick, null when it was never picked (or that was forgotten)</param>
-public sealed record RemoteBookChoice(RemoteBook Book, string Status, RemoteImport? Import);
+/// <param name="Local">The local book of the same name (<see cref="RemoteBookStatuses.SameName"/>), else null</param>
+public sealed record RemoteBookChoice(RemoteBook Book, string Status, RemoteImport? Import, LocalBookName? Local = null);
 
 /// <summary>
 /// Imports books an admin picks on a remote Komga or StripWolf Server (docs/imports.md, "Import from a remote server"). The admin
@@ -84,12 +88,42 @@ public sealed class RemoteImportService(
         var books = await remoteServers.SeriesBooksAsync(remoteId, seriesId, cancellationToken);
         var keys = await LocalKeysAsync(cancellationToken);
         var picked = await repository.LatestAsync(remoteId, books.Select(book => book.Id).ToList(), cancellationToken);
+        var sameName = await SameNameAsync(remoteId, books.Where(book => !RemoteSyncService.Has(keys, book) && !picked.ContainsKey(book.Id)).ToList(), cancellationToken);
         return books.Select(book =>
         {
             var import = picked.GetValueOrDefault(book.Id);
-            var status = RemoteSyncService.Has(keys, book) ? RemoteBookStatuses.InLibrary : import is not null ? RemoteBookStatuses.Picked : RemoteBookStatuses.New;
-            return new RemoteBookChoice(book, status, import is null ? null : Live(import));
+            var local = sameName.GetValueOrDefault(book.Id);
+            var status = RemoteSyncService.Has(keys, book) ? RemoteBookStatuses.InLibrary
+                : import is not null ? RemoteBookStatuses.Picked
+                : local is not null ? RemoteBookStatuses.SameName
+                : RemoteBookStatuses.New;
+            return new RemoteBookChoice(book, status, import is null ? null : Live(import), local);
         }).ToList();
+    }
+
+    /// <summary>The local books that are one of <paramref name="books"/> in another file, by remote book id</summary>
+    private async Task<Dictionary<string, LocalBookName>> SameNameAsync(string remoteId, List<RemoteBook> books, CancellationToken cancellationToken)
+    {
+        var found = new Dictionary<string, LocalBookName>(StringComparer.Ordinal);
+        if (books.Count == 0)
+        {
+            return found;
+        }
+        var names = new LocalBookNames(await remotes.LocalBookNamesAsync(LocalBookNames.Candidates(books), cancellationToken));
+        var remoteLibraries = await remoteServers.LibrariesAsync(remoteId, cancellationToken);
+        var localLibraries = await libraries.ListAsync(LibraryAccess.All, cancellationToken);
+        foreach (var inLibrary in books.GroupBy(book => book.LibraryId, StringComparer.Ordinal))
+        {
+            var otherLanguage = RemoteSyncMatching.InOtherLanguage(remoteLibraries.FirstOrDefault(library => library.Id == inLibrary.Key)?.Name, localLibraries);
+            foreach (var book in inLibrary)
+            {
+                if (names.Find(book, otherLanguage) is { } local)
+                {
+                    found[book.Id] = local;
+                }
+            }
+        }
+        return found;
     }
 
     private async Task<LocalBookKeys> LocalKeysAsync(CancellationToken cancellationToken)

@@ -2087,6 +2087,7 @@ public static class Text
     public static string RemoteBookStatus(string status, string? importState) => status switch
     {
         RemoteBookStatuses.InLibrary => L("RemoteBookStatus_IN_LIBRARY"),
+        RemoteBookStatuses.SameName => L("RemoteBookStatus_SAME_NAME"),
         RemoteBookStatuses.Picked when importState is not null => RemoteImportStateName(importState),
         _ => L("RemoteBookStatus_NEW"),
     };
@@ -2265,6 +2266,7 @@ public static class Text
     {
         SyncBookResults.Copied => L("SyncBookResult_Copied"),
         SyncBookResults.Missing => L("SyncBookResult_Missing"),
+        SyncBookResults.SameName => L("RemoteBookStatus_SAME_NAME"),
         SyncBookResults.Failed => L("SyncBookResult_Failed"),
         _ => result,
     };

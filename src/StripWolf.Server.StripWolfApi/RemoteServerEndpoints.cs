@@ -63,7 +63,8 @@ public static class RemoteServerEndpoints
             var books = await RemoteSyncEndpoints.Remote(() => remoteImports.BooksAsync(id, seriesId, context.RequestAborted));
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(books.Select(choice => new RemoteBookPickDto(choice.Book.Id, choice.Book.SeriesId, choice.Book.FileName, choice.Book.Size,
-                choice.Book.Title, choice.Book.Number, choice.Book.Isbn, choice.Status, choice.Import is { } import ? RemoteImportEndpoints.ToDto(import) : null)).ToList());
+                choice.Book.Title, choice.Book.Number, choice.Book.Isbn, choice.Status, choice.Import is { } import ? RemoteImportEndpoints.ToDto(import) : null,
+                choice.Local is { } local ? new RemoteBookLocalDto(local.Id, local.LibraryId, local.FileName) : null)).ToList());
         });
 
         group.MapGet("/{id}/series/{seriesId}/thumbnail", (string id, string seriesId, HttpContext context, RemoteServerService servers) =>

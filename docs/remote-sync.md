@@ -81,7 +81,8 @@ copies the books. Every run replaces the list with what it found.
 1. Check the remote (kind, key; fatal problems end the run as `FAILED`). Record the libraries it offers (new ones as above).
 2. List every book of the mapped libraries. Books of excluded series, or of series with a skipped label, count as excluded.
 3. A remote book is **present** when this server copied it from that remote before (remembered by remote book id, so a deleted copy
-   is not fetched again), or a book here has the same XXH3-128 file hash, or the same ISBN-13, or the same file name and size.
+   is not fetched again), or a book here has the same XXH3-128 file hash, or the same ISBN-13, or the same file name and size, or
+   the same series, number and title in another file (a CBR here, a CBZ there; `docs/imports.md`, "The same comic in another file").
    Komga leaves the hash empty while its library is not hashed: then ISBN and name + size decide.
 4. Each missing book is placed (above); waiting series are stored for the remote's page.
 5. Every placed book is downloaded (at most 3 attempts, resumed with a range), with the download speed limit, into a temporary
@@ -90,7 +91,8 @@ copies the books. Every run replaces the list with what it found.
    remote are checked against the hash it sent.
 6. Before each book the free space is checked (`UploadReserveBytes`); a full disk ends the run.
 
-"Check only" (`dryRun`) does steps 1 to 4 and lists the books a sync would copy in the report; it also fills the waiting list, so
+"Check only" (`dryRun`) does steps 1 to 4 and lists the books a sync would copy in the report, and those it
+would not because they are here in another file, with a link to the local book (a wrong one can still be imported by hand on the Import page); it also fills the waiting list, so
 decisions can be made before the first copy.
 
 States: `DONE`, `PARTIAL` (some books failed: they are tried again next run), `FAILED` (the remote could not be read), `CANCELLED`.

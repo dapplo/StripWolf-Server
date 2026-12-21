@@ -2346,9 +2346,10 @@ Answers `{"content": [{"id", "libraryId", "title", "books"}], "next": "…"}` (K
 
 The books of one remote series (Komga: `GET /api/v1/series/{id}/books`, by number; StripWolf: `GET sync-source/books?seriesId=`, by
 file name), each with what became of it here: `[{"id", "seriesId", "fileName", "size", "title", "number", "isbn", "status",
-"import"}]`. `title` and `number` come from Komga's book metadata ("" and `null` from a StripWolf Server); `status` is `NEW`,
-`IN_LIBRARY` (this server has it: the same file hash, the same ISBN, or a file of the same name and size, in any library) or
-`PICKED` (`import` is the newest pick, `RemoteImportDto` below).
+"import", "local"}]`. `title` and `number` come from Komga's book metadata ("" and `null` from a StripWolf Server); `status` is `NEW`,
+`IN_LIBRARY` (this server has it: the same file hash, the same ISBN, or a file of the same name and size, in any library),
+`SAME_NAME` (this server has it in another file: a book of the same series, number and title, `docs/imports.md`; `local` is that book,
+`{"id", "libraryId", "fileName"}`, else `null`) or `PICKED` (`import` is the newest pick, `RemoteImportDto` below).
 
 ### GET admin/remote-servers/{id}/series/{seriesId}/thumbnail, GET admin/remote-servers/{id}/books/{bookId}/thumbnail
 
@@ -2484,7 +2485,8 @@ The reports. `GET admin/remotes/runs?remoteId=&before=&size=` (size default 50, 
 synced because nobody mapped them yet), `booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error`, while running `current` (`{"series", "name", "bytes",
 "size"}` of the download) and, while queued, `waitingFor`: `LOCAL_WORK` (this server still scans, analyses, hashes, converts or searches pages for ISBNs) or
 `PAUSED` (background work is paused); null while it only waits for another run. `GET admin/remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
-for a dry run, every missing one (`result` `COPIED`, `FAILED`, `MISSING`; at most 10,000 per run). The newest 500 runs are kept.
+for a dry run, every missing one (`result` `COPIED`, `FAILED`, `MISSING`) and every one found here in another
+file (`SAME_NAME`, `localBookId` is that book; at most 10,000 per run). The newest 500 runs are kept.
 
 ### GET / PUT admin/remotes/settings
 
