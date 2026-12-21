@@ -49,6 +49,19 @@ public sealed class StallWatchdog(Database database, RequestTracker requests, Ta
 
     private void Run()
     {
+        try
+        {
+            Watch();
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested)
+        {
+            // stopped while waiting for the thread pool: the wait throws instead of returning. On a thread of its own an exception
+            // nobody catches would end the whole process (or, under the test runner, fail the run)
+        }
+    }
+
+    private void Watch()
+    {
         var lastReport = long.MinValue;
         var stalled = false;
         var stallStart = 0L;
@@ -152,6 +165,8 @@ public sealed class StallWatchdog(Database database, RequestTracker requests, Ta
     public void Dispose()
     {
         _stop.Cancel();
+        // the thread must be out of its waits before their handles go: it leaves within moments of the cancel
+        _thread?.Join(TimeSpan.FromSeconds(5));
         _stop.Dispose();
         _poolAnswered.Dispose();
     }
