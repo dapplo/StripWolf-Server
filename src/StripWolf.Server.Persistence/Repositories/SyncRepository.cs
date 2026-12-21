@@ -93,29 +93,46 @@ public sealed class SyncRepository(Database database) : ISyncRepository
 
     /// <summary>
     /// Deletes change rows older than <paramref name="maxAge"/> and keeps at most <paramref name="maxRows"/>; clients with an older
-    /// cursor will be told to resync. Returns the number of deleted rows.
+    /// cursor will be told to resync. Before that, rows older than <see cref="SupersededAge"/> that a later row of the same entity
+    /// supersedes are deleted: every reader takes only the last row of an entity after its cursor, so they change no answer (a scan
+    /// of a large library logs each book many times: on Robin's NAS 1.4 million rows for 162,000 entities, 111 MB of the database).
+    /// Returns the number of deleted rows.
     /// </summary>
     public Task<int> PruneAsync(TimeSpan maxAge, int maxRows = 1_000_000, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
+            // the live change feed (EventHub) reads the rows of the last moments and takes "added" from the row at its cursor
+            var superseded = session.Command($"""
+                DELETE FROM change_log
+                WHERE created_date < $t AND kind <> '{ChangeKind.Access}'
+                  AND EXISTS (SELECT 1 FROM change_log later
+                              WHERE later.entity_id = change_log.entity_id AND later.seq > change_log.seq
+                                AND later.kind = change_log.kind AND later.user_id IS change_log.user_id)
+                """);
+            superseded.P("$t", session.Now() - SupersededAge);
+            var deleted = superseded.ExecuteNonQuery();
+
             var max = session.Command("SELECT COALESCE(MAX(seq), 0) FROM change_log").ScalarLong();
             var byAge = session.Command("SELECT COALESCE(MAX(seq), 0) FROM change_log WHERE created_date < $t");
             byAge.P("$t", session.Now() - maxAge);
             var cut = Math.Max(byAge.ScalarLong(), max - maxRows);
             if (cut <= 0)
             {
-                return 0;
+                return deleted;
             }
             var delete = session.Command("DELETE FROM change_log WHERE seq <= $cut");
             delete.P("$cut", cut);
-            var deleted = delete.ExecuteNonQuery();
+            deleted += delete.ExecuteNonQuery();
             var meta = session.Command("UPDATE meta SET value = CAST(MAX(CAST(value AS INTEGER), $cut) AS TEXT) WHERE key = 'change_log_min_cursor'");
             meta.P("$cut", cut);
             meta.ExecuteNonQuery();
             return deleted;
         }, cancellationToken);
     }
+
+    /// <summary>How old a superseded change row must be before <see cref="PruneAsync"/> deletes it</summary>
+    public static readonly TimeSpan SupersededAge = TimeSpan.FromDays(1);
 
     private static string AccessKey(string userId) => "access_cursor:" + userId;
 

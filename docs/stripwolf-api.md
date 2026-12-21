@@ -235,7 +235,8 @@ GET /api/stripwolf/v1/sync?since=18342&limit=500
 ```
 
 `resync: true` means the server cannot tell what changed since your cursor: the cursor is older than the retained change log (the
-log keeps 30 days), it comes from another server or a restored database, or the user's access (shared libraries, restrictions)
+log keeps 30 days; the daily maintenance also drops rows older than a day that a later row of the same entity supersedes, which
+changes no answer), it comes from another server or a restored database, or the user's access (shared libraries, restrictions)
 changed. **Drop the local state** for this server and start a full pass with `GET sync` (no `since`). A `continuation` can also
 answer `resync: true` (when the log was pruned during a very long pass); start over in the same way.
 

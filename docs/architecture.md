@@ -309,6 +309,11 @@ mosaics scale every tile into its cell, and clients only get width and height as
 
 Timestamps are stored as UTC ISO-8601 text and serialized exactly as Komga does: `yyyy-MM-dd'T'HH:mm:ss'Z'`.
 
+**Daily maintenance** (`MaintenanceTask`, queued by the `Scheduler`): prunes the change log (rows older than 30 days, at most a
+million, and rows older than a day superseded by a later row of the same entity), `PRAGMA optimize`, and gives free database pages
+back (`CompactAsync`). The day counts from the last run, which the database keeps (`meta` key `last_maintenance`): a server
+restarted more often than once a day (an update with every pre-release) still runs it.
+
 ## Scanning
 
 As in Komga: each folder under a library root that directly contains book files is a **series** (named after the folder; its

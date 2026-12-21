@@ -428,6 +428,27 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
             return new RestoreRecord(name, created, restored);
         }, cancellationToken);
 
+    /// <summary>The meta key of <see cref="LastMaintenanceAsync"/></summary>
+    internal const string LastMaintenanceKey = "last_maintenance";
+
+    /// <inheritdoc />
+    public Task<DateTimeOffset?> LastMaintenanceAsync(CancellationToken cancellationToken = default) =>
+        ReadAsync(session =>
+        {
+            var value = session.Command("SELECT value FROM meta WHERE key = $k").P("$k", LastMaintenanceKey).ScalarString();
+            return DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal,
+                out var at) ? at : (DateTimeOffset?)null;
+        }, cancellationToken);
+
+    /// <inheritdoc />
+    public Task NoteMaintenanceAsync(DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        WriteAsync(session =>
+        {
+            session.Command("INSERT INTO meta (key, value) VALUES ($k, $v) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
+                .P("$k", LastMaintenanceKey).P("$v", at.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture))
+                .ExecuteNonQuery();
+        }, cancellationToken);
+
     /// <inheritdoc />
     public Task<long> ChangeMarkerAsync(CancellationToken cancellationToken = default) =>
         ReadAsync(session => session.Command("SELECT COALESCE(MAX(seq), 0) FROM change_log").ScalarLong(), cancellationToken);
