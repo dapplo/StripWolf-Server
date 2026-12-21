@@ -8,6 +8,11 @@ namespace StripWolf.Server.Application.IsbnLookup;
 public sealed record CatalogueSearchResult(CatalogueSearchQuery Query, IReadOnlyList<string> Catalogues, IReadOnlyList<CatalogueCandidate> Candidates,
     IReadOnlyList<UnavailableCatalogue> Unavailable);
 
+/// <summary>What a catalogue search for a book looks for, and where (<see cref="CatalogueSearchService.PlanAsync"/>)</summary>
+/// <param name="Languages">The book's languages (ISO 639-1): its series' language, else its library's naming languages; empty when none is known</param>
+/// <param name="Sources">The catalogues of these languages that can be searched now (every one when no language is known)</param>
+public sealed record BookSearchPlan(Book Book, CatalogueSearchQuery Query, IReadOnlyList<string> Languages, IReadOnlyList<string> Sources);
+
 /// <summary>
 /// "Fetch details" (docs/isbn-lookup.md): finds a book's album in the national library of its language by the title from its name,
 /// for a person to pick from. Never changes a book: the person's pick is saved as an edit (ISBN source <see cref="IsbnSources.Matched"/>).
@@ -24,14 +29,12 @@ public sealed class CatalogueSearchService(IBookRepository books, ISeriesReposit
     /// </summary>
     public async Task<CatalogueSearchResult?> SearchAsync(string bookId, CatalogueSearchQuery? query, string userId, LibraryAccess access, CancellationToken cancellationToken)
     {
-        if (await books.GetAsync(bookId, userId, access, cancellationToken) is not { } book)
+        if (await PlanAsync(bookId, query, userId, access, cancellationToken) is not { } plan)
         {
             return null;
         }
-        var library = await libraries.GetAsync(book.LibraryId, LibraryAccess.All, cancellationToken);
-        query = Bounded(query ?? DefaultQuery(book, library));
-        var languages = await LanguagesAsync(book, library, userId, access, cancellationToken);
-        var sources = CatalogueSearchSources.ForLanguages(languages).Where(catalogues.CanSearch).ToList();
+        var (book, sources) = (plan.Book, plan.Sources.ToList());
+        query = plan.Query;
         if (query.IsEmpty || sources.Count == 0)
         {
             return new CatalogueSearchResult(query, sources, [], []);
@@ -51,11 +54,33 @@ public sealed class CatalogueSearchService(IBookRepository books, ISeriesReposit
                     break;
             }
         }
-        var seriesIsbns = await lookups.SeriesIsbnsAsync(book.SeriesId, book.Id, cancellationToken);
-        var candidates = CandidateScorer.Rank(query, answers.SelectMany(a => a.Hits), languages, seriesIsbns, MaxCandidates);
+        var candidates = await RankAsync(plan, answers.SelectMany(a => a.Hits), cancellationToken);
         logger.LogInformation("Catalogue search for book {Book} in {Catalogues}: {Hits} records, {Candidates} candidates",
             book.Id, string.Join(", ", sources), answers.Sum(a => a.Hits.Count), candidates.Count);
         return new CatalogueSearchResult(query, sources, candidates, unavailable);
+    }
+
+    /// <summary>
+    /// What a search for the book would look for (<paramref name="query"/>, else the book's own values: <see cref="DefaultQuery"/>) and
+    /// where: the catalogues of its language that can be searched now; null when the caller cannot see the book
+    /// </summary>
+    public async Task<BookSearchPlan?> PlanAsync(string bookId, CatalogueSearchQuery? query, string userId, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (await books.GetAsync(bookId, userId, access, cancellationToken) is not { } book)
+        {
+            return null;
+        }
+        var library = await libraries.GetAsync(book.LibraryId, LibraryAccess.All, cancellationToken);
+        var languages = await LanguagesAsync(book, library, userId, access, cancellationToken);
+        var sources = CatalogueSearchSources.ForLanguages(languages).Where(catalogues.CanSearch).ToList();
+        return new BookSearchPlan(book, Bounded(query ?? DefaultQuery(book, library)), languages, sources);
+    }
+
+    /// <summary>The candidates among <paramref name="hits"/> (the records the plan's catalogues found), best first (<see cref="CandidateScorer"/>)</summary>
+    public async Task<IReadOnlyList<CatalogueCandidate>> RankAsync(BookSearchPlan plan, IEnumerable<CatalogueHit> hits, CancellationToken cancellationToken)
+    {
+        var seriesIsbns = await lookups.SeriesIsbnsAsync(plan.Book.SeriesId, plan.Book.Id, cancellationToken);
+        return CandidateScorer.Rank(plan.Query, hits, plan.Languages, seriesIsbns, MaxCandidates);
     }
 
     /// <summary>

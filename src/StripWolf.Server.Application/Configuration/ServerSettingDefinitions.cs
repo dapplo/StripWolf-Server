@@ -351,6 +351,8 @@ public static class ServerSettingDefinitions
         Integer("IsbnLookup:TimeoutSeconds", IsbnLookup, ServerSettingApply.Live, 1, 300, o => o.IsbnLookup.TimeoutSeconds, (o, v) => o.IsbnLookup.TimeoutSeconds = v),
         Integer("IsbnLookup:NotFoundRetryDays", IsbnLookup, ServerSettingApply.Live, 0, 3650, o => o.IsbnLookup.NotFoundRetryDays, (o, v) => o.IsbnLookup.NotFoundRetryDays = v),
         Integer("IsbnLookup:FailedRetryHours", IsbnLookup, ServerSettingApply.Live, 0, 24 * 365, o => o.IsbnLookup.FailedRetryHours, (o, v) => o.IsbnLookup.FailedRetryHours = v),
+        Integer("IsbnLookup:TitleMatchIntervalSeconds", IsbnLookup, ServerSettingApply.Live, 10, 24 * 3600, o => o.IsbnLookup.TitleMatchIntervalSeconds, (o, v) => o.IsbnLookup.TitleMatchIntervalSeconds = v),
+        Integer("IsbnLookup:TitleMatchRetryDays", IsbnLookup, ServerSettingApply.Live, 1, 3650, o => o.IsbnLookup.TitleMatchRetryDays, (o, v) => o.IsbnLookup.TitleMatchRetryDays = v),
 
         // OCR
         Integer("Ocr:MaxTextPages", Ocr, ServerSettingApply.Live, 1, 20, o => o.Ocr.MaxTextPages, (o, v) => o.Ocr.MaxTextPages = v),

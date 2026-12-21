@@ -133,6 +133,11 @@ public static class LibraryEndpoints
                 // the books that have an ISBN already; the lowest priority, after the scan and the barcodes
                 queue.Enqueue(new LookupIsbnTask(id));
             }
+            if (update.MatchIsbnByTitle == true && !current.MatchIsbnByTitle)
+            {
+                // the books whose barcode and OCR searches are done; one search at a time, on the network lane
+                queue.Enqueue(new MatchIsbnByTitleTask(id));
+            }
             watcher.Refresh();
             return TypedResults.NoContent();
         });

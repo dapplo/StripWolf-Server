@@ -87,6 +87,7 @@ public sealed class UnfinishedWork(TaskQueue queue, ILibraryRepository libraries
         yield return (new ReadPanelsTask(library.Id), token => services.GetRequiredService<Panels.PanelService>().HasWorkAsync(library, token));
         yield return (new ReadIsbnTextTask(library.Id), token => services.GetRequiredService<Ocr.OcrService>().HasWorkAsync(library, token));
         yield return (new LookupIsbnTask(library.Id), token => services.GetRequiredService<IsbnLookup.IsbnLookupService>().HasWorkAsync(library, token));
+        yield return (new MatchIsbnByTitleTask(library.Id), token => services.GetRequiredService<IsbnLookup.TitleMatchService>().HasWorkAsync(library, token));
         yield return (new WriteDetailsTask(library.Id), token => services.GetRequiredService<FileDetails.FileDetailsService>().HasWorkAsync(library, token));
     }
 }

@@ -448,6 +448,17 @@ public sealed class IsbnLookupSettings
 
     /// <summary>A lookup that failed (network, error answer, rate limit) is tried again after this many hours</summary>
     public int FailedRetryHours { get; set; } = 6;
+
+    /// <summary>
+    /// Least time between two background title searches in the same catalogue (library option <c>matchIsbnByTitle</c>,
+    /// docs/isbn-lookup.md, "Matching by title"); it doubles after every refusal (up to 64 times) and halves again with every answer.
+    /// The DNB refused title searches after a few at 20 s apart, so this stays slow: a person's "Fetch details" and the ISBN lookups
+    /// share the catalogue's limits.
+    /// </summary>
+    public int TitleMatchIntervalSeconds { get; set; } = 60;
+
+    /// <summary>A book whose title search found no sure match (or had nothing to search) is searched again after this many days</summary>
+    public int TitleMatchRetryDays { get; set; } = 90;
 }
 
 /// <summary><c>StripWolf:AccessLog</c>: who uses the server without being signed in (docs/access-log.md)</summary>

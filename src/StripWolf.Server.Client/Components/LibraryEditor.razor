@@ -69,6 +69,7 @@
                             <div class="option"><label class="check"><input type="checkbox" @bind="_barcode" aria-describedby="lib-barcode-hint" data-testid="import-barcode-isbn" /> @Text.ImportBarcodeIsbn</label><span id="lib-barcode-hint" class="hint">@Text.ImportBarcodeIsbnHint</span></div>
                             <div class="option"><label class="check"><input type="checkbox" @bind="_ocr" aria-describedby="lib-ocr-hint" data-testid="import-ocr-isbn" /> @Text.ImportOcrIsbn</label><span id="lib-ocr-hint" class="hint">@Text.ImportOcrIsbnHint</span></div>
                             <div class="option"><label class="check"><input type="checkbox" @bind="_isbnLookup" aria-describedby="lib-lookup-hint" data-testid="lookup-isbn-metadata" /> @Text.LookupIsbnMetadata</label><span id="lib-lookup-hint" class="hint">@Text.LookupIsbnMetadataHint</span></div>
+                            <div class="option"><label class="check"><input type="checkbox" @bind="_titleMatch" aria-describedby="lib-title-match-hint" data-testid="match-isbn-by-title" /> @Text.MatchIsbnByTitle</label><span id="lib-title-match-hint" class="hint">@Text.MatchIsbnByTitleHint</span></div>
                         </fieldset>
                         <fieldset class="naming-languages" aria-describedby="lib-languages-hint" data-testid="naming-languages">
                             <legend>@Text.NamingLanguages</legend>
@@ -209,7 +210,7 @@
 
     private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
     private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _hashPages, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
-        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _barcode = true, _ocr, _isbnLookup, _writable, _writeDetails, _convert, _convertText, _includeText, _convertSolid = true,
+        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _barcode = true, _ocr, _isbnLookup, _titleMatch, _writable, _writeDetails, _convert, _convertText, _includeText, _convertSolid = true,
         _watch = true;
     private int _settle = 60;
     private int _diskReads;
@@ -290,7 +291,7 @@
         ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified,
         EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, HashPages = _hashPages, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
         ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
-        ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, Writable = _writable,
+        ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, MatchIsbnByTitle = _titleMatch, Writable = _writable,
         ConvertToCbz = _convert, WritePath = string.IsNullOrWhiteSpace(_writePath) ? null : _writePath.Trim(), ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
         ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb, BackgroundPriority = _priority, WriteDetailsToFiles = _writeDetails, NamingLanguages = Languages(),
     };
@@ -442,6 +443,7 @@
         _artwork = l.ImportLocalArtwork;
         _barcode = l.ImportBarcodeIsbn;
         _isbnLookup = l.LookupIsbnMetadata;
+        _titleMatch = l.MatchIsbnByTitle;
         _ocr = l.ImportOcrIsbn;
         _writable = l.Writable;
         _writeDetails = l.WriteDetailsToFiles;
@@ -512,7 +514,7 @@
                 ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified, EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, HashPages = _hashPages,
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
-                ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, Writable = _writable, ConvertToCbz = _convert, WritePath = new Optional<string?>(writePath), ConvertTextBooks = _convertText,
+                ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, MatchIsbnByTitle = _titleMatch, Writable = _writable, ConvertToCbz = _convert, WritePath = new Optional<string?>(writePath), ConvertTextBooks = _convertText,
                 IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb,
                 BackgroundPriority = _priority, WriteDetailsToFiles = _writeDetails, NamingLanguages = Languages(),
             };

@@ -2445,4 +2445,10 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="TemperatureCritical" xml:space="preserve"><value>Kritisch</value></data>
   <data name="TemperatureGuarded" xml:space="preserve"><value>danach richtet sich der Wächter</value></data>
   <data name="TemperatureProcessor" xml:space="preserve"><value>Prozessor</value></data>
+  <data name="MatchIsbnByTitle" xml:space="preserve"><value>ISBN über den Titel finden (online, langsam)</value></data>
+  <data name="MatchIsbnByTitleHint" xml:space="preserve"><value>Bücher, die nach der Strichcode- und der OCR-Suche noch keine ISBN oder UPC haben, werden über ihren Titel in der Nationalbibliothek ihrer Sprache gesucht (Deutsch: DNB, Französisch: BnF, Niederländisch: KB), höchstens eine Suche pro Minute. Nur ein sicherer Treffer wird die ISBN des Buchs: der ganze Titel und dazu Serie und Nummer oder der Verlag. Es kann eine andere Ausgabe desselben Albums sein; ein späterer Fund per Strichcode oder OCR ersetzt sie, und wenn du sie entfernst, wird sie nicht wieder gesetzt. Braucht die Sprache der Bibliothek oder der Serie; englische Comics werden nicht gesucht. Sendet die Titel an diese Kataloge.</value></data>
+  <data name="TaskType_MatchIsbnByTitle" xml:space="preserve"><value>ISBNs über den Titel finden</value></data>
+  <data name="SettingLabel_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Mindestabstand zweier Titelsuchen in einem Katalog (Sekunden)</value></data>
+  <data name="SettingLabel_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Titel ohne sicheren Treffer erneut suchen nach (Tagen)</value></data>
+  <data name="SettingHint_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Für die Bibliotheksoption „ISBN über den Titel finden“. Verdoppelt sich nach jeder Ablehnung durch den Katalog, bis zum 64-Fachen. Die DNB lehnte Titelsuchen schon im Abstand von 20 Sekunden ab; das Limit des Katalogs gilt auch für die ISBN-Abfragen.</value></data>
 </root>
