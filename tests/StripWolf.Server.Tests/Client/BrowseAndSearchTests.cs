@@ -32,6 +32,18 @@ public class SearchBodyTests
     }
 
     [Fact]
+    public void WithoutTrashLeavesOutDeletedSeriesAndBooks()
+    {
+        var json = new SearchBody().WithoutTrash().Is("libraryId", "L1").ToJson();
+
+        var request = SearchRequestParser.Parse(System.Text.Encoding.UTF8.GetBytes(json), SearchTarget.Series);
+
+        var all = Assert.IsType<AllOfCondition>(request.Condition);
+        Assert.Equal(new BooleanCondition(SearchField.Deleted, false), all.Conditions[0]);
+        Assert.Equal(new StringCondition(SearchField.LibraryId, SearchOperator.Is, "L1"), all.Conditions[1]);
+    }
+
+    [Fact]
     public void ValuesAreEscapedNotConcatenated()
     {
         var json = new SearchBody().Is("title", "a\"},{\"x").ToJson();

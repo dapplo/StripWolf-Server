@@ -13,6 +13,7 @@ public sealed class SearchBody
 {
     private readonly List<(string Field, string Operator, IReadOnlyList<string> Values)> _groups = [];
     private string? _fullText;
+    private bool _withoutTrash;
 
     /// <summary>field is <c>value</c> (any of <paramref name="values"/>); an empty list adds nothing</summary>
     public SearchBody AnyOf(string field, IReadOnlyList<string>? values)
@@ -32,6 +33,13 @@ public sealed class SearchBody
         return this;
     }
 
+    /// <summary>Leaves out what waits in the trash (<c>deleted isFalse</c>): series and books whose files are gone</summary>
+    public SearchBody WithoutTrash()
+    {
+        _withoutTrash = true;
+        return this;
+    }
+
     public SearchBody FullText(string? text)
     {
         _fullText = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
@@ -46,6 +54,14 @@ public sealed class SearchBody
             w.WriteStartObject();
             w.WriteStartObject("condition");
             w.WriteStartArray("allOf");
+            if (_withoutTrash)
+            {
+                w.WriteStartObject();
+                w.WriteStartObject("deleted");
+                w.WriteString("operator", "isFalse");
+                w.WriteEndObject();
+                w.WriteEndObject();
+            }
             foreach (var (field, op, values) in _groups)
             {
                 if (values.Count == 1)

@@ -488,15 +488,39 @@ public sealed class ScanRepository(Database database) : IScanRepository
         return files;
     }
 
+    /// <summary>
+    /// Hard-deletes the library's soft-deleted series that hold no book at all, not even a trashed one: all their books went to other
+    /// series (one-shots moved into a series folder, books moved between folders), so the trash has nothing of them to give back and
+    /// they would only stay as empty places. Labels already followed the books. Returns the thumbnail file names to delete from disk.
+    /// </summary>
+    public async Task<List<string>> RemoveEmptySeriesAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        var files = new List<string>();
+        while (await database.WriteAsync(session => DeleteSeriesBatch(session, """
+            SELECT s.id FROM series s WHERE s.library_id = $l AND s.deleted_date IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM book b WHERE b.series_id = s.id)
+            LIMIT $n
+            """, libraryId, files, rememberGone: false), cancellationToken))
+        {
+        }
+        return files;
+    }
+
     /// <summary>Deletes up to <see cref="TrashSeriesBatch"/> trashed series with all their books; false when none was left</summary>
-    private static bool EmptyTrashedSeries(DbSession session, string? libraryId, List<string> files)
+    private static bool EmptyTrashedSeries(DbSession session, string? libraryId, List<string> files) => DeleteSeriesBatch(session, """
+        SELECT id FROM series WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL LIMIT $n
+        """, libraryId, files, rememberGone: true);
+
+    /// <summary>
+    /// Hard-deletes up to <see cref="TrashSeriesBatch"/> series chosen by <paramref name="selectSql"/> (parameters <c>$l</c> library,
+    /// <c>$n</c> batch size) with all their books; false when none was left. With <paramref name="rememberGone"/> a labelled series
+    /// leaves a "gone from disk" record; an emptied series needs none, its labels followed its books.
+    /// </summary>
+    private static bool DeleteSeriesBatch(DbSession session, string selectSql, string? libraryId, List<string> files, bool rememberGone)
     {
         session.Exec("CREATE TEMP TABLE IF NOT EXISTS trash_batch (id TEXT PRIMARY KEY) WITHOUT ROWID");
         session.Exec("DELETE FROM temp.trash_batch");
-        var batch = session.Command("""
-            INSERT INTO temp.trash_batch (id)
-            SELECT id FROM series WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL LIMIT $n
-            """);
+        var batch = session.Command("INSERT INTO temp.trash_batch (id) " + selectSql);
         batch.P("$l", libraryId).P("$n", TrashSeriesBatch);
         if (batch.ExecuteNonQuery() == 0)
         {
@@ -509,7 +533,10 @@ public sealed class ScanRepository(Database database) : IScanRepository
             WHERE b.series_id IN (SELECT id FROM temp.trash_batch)
             """, files);
         // labelled series leave a "gone from disk" record (with their books' hashes, so before the books go)
-        GoneSeriesSql.Remember(session, "SELECT id FROM temp.trash_batch", null);
+        if (rememberGone)
+        {
+            GoneSeriesSql.Remember(session, "SELECT id FROM temp.trash_batch", null);
+        }
         session.Exec("DELETE FROM book WHERE series_id IN (SELECT id FROM temp.trash_batch)");
         session.Exec("DELETE FROM series WHERE id IN (SELECT id FROM temp.trash_batch)");
         return true;

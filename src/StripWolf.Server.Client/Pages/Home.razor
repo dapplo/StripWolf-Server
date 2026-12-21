@@ -95,7 +95,7 @@ else
     {
         var token = Token;
         // all five in parallel; one failing shelf does not hide the others
-        var keep = Load(() => Api.BooksListAsync(new SearchBody().Is("readStatus", "IN_PROGRESS").ToJson(), 0, ShelfSize, "readProgress.readDate,desc", token));
+        var keep = Load(() => Api.BooksListAsync(new SearchBody().WithoutTrash().Is("readStatus", "IN_PROGRESS").ToJson(), 0, ShelfSize, "readProgress.readDate,desc", token));
         var deck = Load(() => Api.BooksOnDeckAsync(ShelfSize, token));
         var latest = Load(() => Api.BooksLatestAsync(ShelfSize, token));
         var added = Load(() => Api.SeriesNewAsync(ShelfSize, token));

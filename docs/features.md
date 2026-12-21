@@ -243,7 +243,8 @@ names the library, the books and the time left) instead of the task count. The n
 ![The card of "Graphic novels" on a phone: the totals as two rows of tiles, then each setting with its label above the value](images/library-card-phone.png)
 
 **Missing files.** A file that disappears is soft-deleted (kept in the trash until "Empty trash", or automatically with the
-library's "Empty trash after scan"). When a library's root folder is missing (an unmounted disk), the library is marked
+library's "Empty trash after scan"); the browser's library pages, search and home page leave the trash out. A series whose books
+all moved elsewhere (a one-shot moved into a series folder) holds nothing to restore: the scan removes it right away. When a library's root folder is missing (an unmounted disk), the library is marked
 unavailable and nothing is deleted.
 
 Admins also have per library, under the card's "More" menu with a line on what each does: "Deep scan" (a scan that reads every

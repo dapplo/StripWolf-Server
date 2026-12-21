@@ -125,7 +125,7 @@
         try
         {
             await Task.Delay(300, token);
-            var body = Scope.ApplyTo(new SearchBody().FullText(q)).ToJson();
+            var body = Scope.ApplyTo(new SearchBody().WithoutTrash().FullText(q)).ToJson();
             var series = Api.SeriesListAsync(body, 0, 5, null, token);
             var books = Api.BooksListAsync(body, 0, 5, null, token);
             // the series suggestions show as soon as they are there, the books join them when their search answers

@@ -226,6 +226,45 @@ public class IsolatedServerTests
     }
 
     [Fact]
+    public async Task A_series_emptied_by_moves_goes_away_while_a_vanished_series_waits_in_the_trash()
+    {
+        using var server = new TestServer();
+        TestComics.WriteLibrary(server.LibraryPath);
+        (await ClaimAsync(server, TestServer.AdminEmail, TestServer.AdminPassword)).EnsureSuccessStatusCode();
+        using var admin = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/admin/libraries",
+            Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Comics", ["root"] = server.LibraryPath })), Ct)))["id"]!.GetValue<string>();
+        await server.WaitForIdleAsync();
+
+        async Task<Dictionary<string, string>> SeriesAsync(string deleted)
+        {
+            var page = await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/series/list?size=50",
+                Json("""{"condition":{"deleted":{"operator":"OP"}}}""".Replace("OP", deleted, StringComparison.Ordinal)), Ct));
+            return page["content"]!.AsArray().ToDictionary(series => series!["name"]!.GetValue<string>(), series => series!["id"]!.GetValue<string>());
+        }
+        var before = await SeriesAsync("isFalse");
+        var lonelySeries = before["Lonely"];
+        var lonelyBook = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{lonelySeries}/books", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+
+        // the one-shot moves into a series folder, and a whole series folder disappears
+        File.Move(Path.Combine(server.LibraryPath, "Lonely.cbz"), Path.Combine(server.LibraryPath, "Beta", "Lonely.cbz"));
+        Directory.Delete(Path.Combine(server.LibraryPath, "Alpha"), recursive: true);
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).Dispose();
+        await server.WaitForIdleAsync();
+
+        // the book kept its id and joined Beta; its old series held nothing anymore and is gone, not waiting in the trash
+        var book = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{lonelyBook}", Ct));
+        Assert.Equal(before["Beta"], book["seriesId"]!.GetValue<string>());
+        using (var gone = await admin.GetAsync($"/api/stripwolf/v1/series/{lonelySeries}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        }
+        Assert.Equal(["Beta"], (await SeriesAsync("isFalse")).Keys);
+        // Alpha's books are in the trash: the series stays there until the trash is emptied
+        Assert.Equal(["Alpha"], (await SeriesAsync("isTrue")).Keys);
+    }
+
+    [Fact]
     public async Task Configured_library_roots_are_enforced()
     {
         using var server = new RestrictedRootsServer();

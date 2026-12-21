@@ -465,7 +465,7 @@ public sealed class LibraryScanner(
     }
 
     /// <summary>
-    /// After the comparison: local artwork, analysis of new and changed books (all with <paramref name="deep"/>), then empty trash
+    /// After the comparison: local artwork, removal of emptied series, analysis of new and changed books (all with <paramref name="deep"/>), then empty trash
     /// (only with <paramref name="emptyTrash"/>), hashing and conversion as configured
     /// </summary>
     private async Task<int> FinishAsync(Library library, LibraryScan walk, List<SeriesFileRow> storedSeries, List<BookFileRow> storedBooks, bool deep,
@@ -485,6 +485,10 @@ public sealed class LibraryScanner(
                 progress.Errors(1);
             }
         }
+
+        // series whose books all went elsewhere (a one-shot moved into a series folder) are not trash: they go right away, with or
+        // without "empty trash after scan", so the library shows no empty places
+        thumbnailFiles.Delete(await scans.RemoveEmptySeriesAsync(libraryId, cancellationToken));
 
         var toAnalyze = deep
             ? (await scans.ListBookFilesAsync(libraryId, cancellationToken)).Where(book => !book.Deleted).Select(book => book.Id).ToList()
