@@ -124,6 +124,32 @@ public class OcrServerTests
     }
 
     [Fact]
+    public async Task Books_in_the_write_folder_are_read_too()
+    {
+        // uploads and converted CBZs sit in the library's write folder, beside its root (Robin's NAS: /comics/... and /library/...)
+        using var server = new TestServer();
+        var writePath = Path.Combine(server.Root, "written");
+        WriteComic(Path.Combine(server.LibraryPath, "Harbor", "Harbor 1.cbz"), PanelPage());
+        WriteComic(Path.Combine(writePath, "Harbor", "Harbor 2.cbz"), PanelPage(), Imprint());
+
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Comics", root = server.LibraryPath, writePath, convertToCbz = false, importOcrIsbn = true }, Ct);
+        var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+
+        var books = await BooksAsync(admin);
+        Assert.Equal((Isbn, "OCR"), IsbnOf(books["Harbor 2"]));
+        var ocr = server.Services.GetRequiredService<IOcrRepository>();
+        Assert.Equal(OcrResults.NoTextPage, (await ocr.GetAsync(books["Harbor 1"]["id"]!.GetValue<string>(), Ct))?.Result);
+        // nothing is left "still to read" on the library card
+        Assert.Empty(await PendingAsync(ocr, libraryId));
+        var stats = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/libraries/stats", Ct))).AsArray()
+            .Single(s => s!["libraryId"]!.GetValue<string>() == libraryId)!;
+        Assert.Equal(0, stats["booksOcrPendingCount"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task Books_are_read_only_after_their_barcode_search()
     {
         using var server = new TestServer();
