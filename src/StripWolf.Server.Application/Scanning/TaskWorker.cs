@@ -7,7 +7,7 @@ namespace StripWolf.Server.Application.Scanning;
 /// server stops, the running and queued tasks that nothing else would queue again are saved first (<see cref="PendingTasks"/>) and
 /// the <see cref="Scheduler"/> queues them again at the next start.
 /// </summary>
-public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryWatcher watcher, ISyncRepository sync, IDatabaseMaintenance database, ServerActivity activity, IServiceProvider services,
+public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryWatcher watcher, ServerActivity activity, IServiceProvider services,
     IPendingTaskRepository pendingTasks, BackgroundPause pause, UnfinishedWork unfinished, ILogger<TaskWorker> logger) : BackgroundService
 {
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -202,25 +202,8 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case ScanTestTask test:
                 await services.GetRequiredService<ScanTestService>().RunAsync(test.LibraryId, cancellationToken);
                 break;
-            case MaintenanceTask:
-                await services.GetRequiredService<Conversion.ConversionService>().PruneAheadOfTimeAsync(cancellationToken);
-                var pruned = await sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: cancellationToken);
-                await database.OptimizeAsync(cancellationToken);
-                logger.LogInformation("Maintenance: pruned {Count} change log rows", pruned);
-                // the next daily run counts from here, also across restarts (the scheduler reads it at its start)
-                await database.NoteMaintenanceAsync(services.GetRequiredService<TimeProvider>().GetUtcNow(), cancellationToken);
-                var disk = services.GetRequiredService<Uploads.DiskSpace>();
-                var compaction = await database.CompactAsync(disk.Available, cancellationToken: cancellationToken);
-                if (compaction.Outcome == DatabaseCompactionOutcome.NoDiskSpace)
-                {
-                    logger.LogWarning("Maintenance: the database has {Free} free bytes to give back, but the disk has no room for the copy that VACUUM needs",
-                        compaction.FreeBytesBefore);
-                }
-                else if (compaction.Outcome != DatabaseCompactionOutcome.NotNeeded)
-                {
-                    logger.LogInformation("Maintenance: database compacted ({Outcome}) from {Before} to {After} bytes", compaction.Outcome,
-                        compaction.BytesBefore, compaction.BytesAfter);
-                }
+            case MaintenanceTask maintenance:
+                await services.GetRequiredService<DatabaseCleanup>().RunAsync(maintenance.Manual, cancellationToken);
                 break;
         }
     }

@@ -122,4 +122,34 @@ public sealed class CompactionTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task Asked_for_it_gives_back_even_a_little_free_space_and_reports_the_file()
+    {
+        var folder = NewFolder();
+        try
+        {
+            await using var database = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
+            await FillAndDeleteAsync(database, 2);
+            var state = await database.FileStateAsync(Ct);
+            Assert.Equal(Size(database), state.Bytes);
+            Assert.True(state.FreeBytes > 1 * MiB, $"{state.FreeBytes} free bytes");
+
+            // what "Clean up now" passes: any free page counts
+            var result = await database.CompactAsync(_ => long.MaxValue, minFreeShare: 0, minFreeBytes: 1, cancellationToken: Ct);
+
+            Assert.Equal(DatabaseCompactionOutcome.Incremental, result.Outcome);
+            var after = await database.FileStateAsync(Ct);
+            Assert.Equal(0, after.FreeBytes);
+            Assert.True(after.Bytes < state.Bytes);
+            Assert.Equal(0, after.WalBytes);
+            Assert.Equal(DatabaseCompactionOutcome.NotNeeded,
+                (await database.CompactAsync(_ => long.MaxValue, minFreeShare: 0, minFreeBytes: 1, cancellationToken: Ct)).Outcome);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

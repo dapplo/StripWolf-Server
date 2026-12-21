@@ -475,6 +475,8 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
             var freeBytes = free * pageSize;
             if (freeBytes < minFreeBytes || freeBytes < before * minFreeShare)
             {
+                // the WAL is still cut back, so a cleanup also gives back what a big write left in it
+                Checkpoint("TRUNCATE");
                 return new DatabaseCompaction(DatabaseCompactionOutcome.NotNeeded, before, before, freeBytes);
             }
             DatabaseCompactionOutcome outcome;
@@ -512,6 +514,25 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
         {
             ExitWrite();
         }
+    }
+
+    /// <inheritdoc />
+    public Task<DatabaseFileState> FileStateAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (IsInMemory)
+        {
+            return Task.FromResult(new DatabaseFileState(0, 0, 0));
+        }
+        // page_count and freelist_count are read from the database header, which every connection sees current (unlike auto_vacuum)
+        return ReadAsync(session =>
+        {
+            var pageSize = session.Command("PRAGMA page_size;").ScalarLong();
+            var pages = session.Command("PRAGMA page_count;").ScalarLong();
+            var free = session.Command("PRAGMA freelist_count;").ScalarLong();
+            var wal = new FileInfo(FilePath + "-wal");
+            return new DatabaseFileState(pages * pageSize, free * pageSize, wal.Exists ? wal.Length : 0);
+        }, cancellationToken);
     }
 
     private long Pragma(string name)

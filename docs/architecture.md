@@ -312,7 +312,10 @@ Timestamps are stored as UTC ISO-8601 text and serialized exactly as Komga does:
 **Daily maintenance** (`MaintenanceTask`, queued by the `Scheduler`): prunes the change log (rows older than 30 days, at most a
 million, and rows older than a day superseded by a later row of the same entity), `PRAGMA optimize`, and gives free database pages
 back (`CompactAsync`). The day counts from the last run, which the database keeps (`meta` key `last_maintenance`): a server
-restarted more often than once a day (an update with every pre-release) still runs it.
+restarted more often than once a day (an update with every pre-release) still runs it. The work itself is `DatabaseCleanup`, which
+also remembers the last run for the Settings page. An admin can start it at once (Settings > Database and backups > "Clean up now",
+`POST admin/server/database/cleanup`): that queues `MaintenanceTask(Manual: true)` on the quick lane (`Immediate`, also while the
+background work is paused), and it gives back every free page instead of waiting for a quarter of the file.
 
 ## Scanning
 
@@ -1086,6 +1089,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
   - `server`, `server/trim` (admins): what the process uses (memory, processor, database and data folder sizes) and "Free memory now"; not counted as activity.
+  - `server/database`, `server/database/cleanup` (admins): the database file, the free room in it and its last cleanup, and "Clean up now".
   - `tasks/progress` (admins): the progress of library scans and analyses (also pushed as the event `StripWolfScanProgress`), with the conversions and ignored books per scan and, on request, per library.
   - `pairing`, `pairing/{id}`, `pairing/redeem`, `pairing/sign-in`: connecting the StripWolf app, or signing in a browser on another device, with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.

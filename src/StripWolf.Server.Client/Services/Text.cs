@@ -2463,6 +2463,40 @@ public static class Text
         _ => "",
     };
 
+    public static string SettingsSearch => L("SettingsSearch");
+    public static string SettingsNoMatch(string search) => F("SettingsNoMatch", search);
+    public static string SettingsUnsaved => L("SettingsUnsaved");
+    public static string SettingsUnsavedCount(int n) => n == 1 ? L("SettingsUnsavedCount_1") : F("SettingsUnsavedCount_2", N(n));
+
+    public static string SettingsTab(string tab) => tab switch
+    {
+        "scanning" => L("SettingsTab_scanning"),
+        "catalogues" => L("SettingsTab_catalogues"),
+        "reading" => L("SettingsTab_reading"),
+        "accounts" => L("SettingsTab_accounts"),
+        "server" => L("SettingsTab_server"),
+        "database" => L("SettingsTab_database"),
+        _ => tab,
+    };
+
+    // database cleanup (Settings > Database and backups)
+    public static string DatabaseCleanup => L("DatabaseCleanup");
+    public static string DatabaseCleanupIntro => L("DatabaseCleanupIntro");
+    public static string DatabaseFileSize => L("DatabaseFileSize");
+    public static string DatabaseFree => L("DatabaseFree");
+    public static string DatabaseLog => L("DatabaseLog");
+    public static string DatabaseLastCleanup => L("DatabaseLastCleanup");
+    public static string DatabaseNeverCleaned => L("DatabaseNeverCleaned");
+    public static string DatabaseCleanUpNow => L("DatabaseCleanUpNow");
+    public static string DatabaseCleaning => L("DatabaseCleaning");
+    public static string DatabaseCleanupWaiting => L("DatabaseCleanupWaiting");
+    public static string DatabaseCleanupStarted => L("DatabaseCleanupStarted");
+    public static string DatabaseCleanupFailed(string at, string error) => F("DatabaseCleanupFailed", at, error);
+    public static string DatabaseCleanupChanges(int n) => n == 0 ? L("DatabaseCleanupChanges_0") : n == 1 ? L("DatabaseCleanupChanges_1") : F("DatabaseCleanupChanges_2", N(n));
+    public static string DatabaseCleanupShrunk(string at, string before, string after, string changes) => F("DatabaseCleanupShrunk", at, before, after, changes);
+    public static string DatabaseCleanupNoDiskSpace(string at, string changes) => F("DatabaseCleanupNoDiskSpace", at, changes);
+    public static string DatabaseCleanupNothingFree(string at, string changes) => F("DatabaseCleanupNothingFree", at, changes);
+
     public static string SettingsEnvironment(string key) => "StripWolf__" + key.Replace(":", "__", StringComparison.Ordinal);
 
     public static string SettingsGroup(string group) => group switch

@@ -817,6 +817,18 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.ServerStatusDto, ct))!;
     }
 
+    /// <summary>The database file, the free room in it and its last cleanup (admins)</summary>
+    public Task<DatabaseCleanupStatusDto> DatabaseCleanupStatusAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/server/database", AdminJsonContext.Default.DatabaseCleanupStatusDto, ct);
+
+    /// <summary>"Clean up the database now" (admins): queues the cleanup at once, returns the status with it waiting</summary>
+    public async Task<DatabaseCleanupStatusDto> CleanUpDatabaseAsync(CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync("api/stripwolf/v1/admin/server/database/cleanup", null, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.DatabaseCleanupStatusDto, ct))!;
+    }
+
     /// <summary>What the last update check found and whether the server can install an update itself (admins)</summary>
     public Task<UpdateStatusDto> UpdateStatusAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/server/update", AdminJsonContext.Default.UpdateStatusDto, ct);

@@ -1748,6 +1748,24 @@ on "Refresh"; it does not poll.
 "Free memory now": gives memory back at once, exactly like the idle trim (`docs/architecture.md`, "Memory"), and answers the status
 afterwards. Safe at any time; while a scan runs it frees less and the scan takes it back.
 
+## Database cleanup
+
+The daily database cleanup (`docs/architecture.md`, "Daily maintenance"), shown on Settings > Database and backups.
+
+### GET admin/server/database
+
+`DatabaseCleanupStatusDto`: `databaseBytes` (the file), `freeBytes` (free pages inside it that a cleanup gives back), `walBytes`
+(the write-ahead log beside it), `lastCleanup` (the last run, daily or asked for, kept across restarts; null when it never ran),
+`queued` and `running` (a cleanup asked for waits or runs now) and `lastRun`, the last run since the server started (null before):
+`started`, `finished`, `manual`, `prunedChanges` (change log rows deleted), `compaction` (`NOT_NEEDED`, `INCREMENTAL`, `REBUILT`,
+`NO_DISK_SPACE`; null when the run failed before it), `bytesBefore`, `bytesAfter`, `error`.
+
+### POST admin/server/database/cleanup
+
+"Clean up now": queues the cleanup on the quick lane, so it runs at once, also while the background work is paused, and gives back
+every free page (the daily run only from a quarter of the file and 8 MiB on). Answers 202 with the status above (`queued` true).
+Asking again while one waits does not queue a second one.
+
 ## Updates
 
 Whether a newer server version was released, and the self-update of the standalone downloads (docs/install.md, "Updating"). Admins

@@ -1144,7 +1144,17 @@ section.gone { margin-top: 2rem; }
 .setting .setting-origin { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .setting .setting-origin code { font-size: .75rem; overflow-wrap: anywhere; }
 .setting .field-row .btn { flex: none; }
-.settings-actions { position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); display: flex; gap: 8px; }
+.settings-actions { position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.settings-search { position: relative; max-width: 420px; margin: 0 0 12px; }
+.settings-search .icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.settings-search input { width: 100%; padding-left: 36px; }
+/* tabs (Settings): scroll sideways on a phone instead of wrapping into rows */
+.tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); margin: 0 0 16px; scrollbar-width: thin; }
+.tab { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; background: none; border: 0; border-bottom: 2px solid transparent;
+    margin-bottom: -1px; color: var(--text-muted); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.tab:hover { color: var(--text); background: var(--bg-hover); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 /* import folders (Pages/Admin/Import.razor) */
 .import-item { display: flex; gap: 16px; align-items: flex-start; }
 .import-cover { width: 96px; height: 144px; object-fit: contain; border-radius: 6px; background: var(--bg-hover); flex: none; }
