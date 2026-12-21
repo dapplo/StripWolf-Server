@@ -255,59 +255,60 @@ public sealed class OcrRepository(Database database) : IOcrRepository
     /// when the ISBN was set. The barcode number goes to <c>book_gtin</c> with the source <c>OCR</c> (or the earlier one is removed).
     /// </summary>
     public Task<bool> SaveAsync(string bookId, long fileSize, DateTime fileLastModified, int readerVersion, OcrScan scan,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session => Save(session, bookId, fileSize, fileLastModified, readerVersion, scan), cancellationToken);
+
+    /// <summary><see cref="SaveAsync"/> in a write session (also used by <see cref="KnownIdentificationRepository"/>)</summary>
+    internal static bool Save(DbSession session, string bookId, long fileSize, DateTime fileLastModified, int readerVersion, OcrScan scan)
     {
-        return database.WriteAsync(session =>
+        var now = session.Now();
+        var save = session.Command("""
+            INSERT INTO book_ocr (book_id, file_size, file_last_modified, reader_version, result, isbn, page, line, pages, seconds, scanned_date, code, code_page,
+                read_pages, failed_pages)
+            SELECT id, file_size, file_last_modified, $v, $r, $isbn, $p, $line, $pages, $seconds, $now, $code, $cp, $read, $failed FROM book
+            WHERE id = $b AND file_size = $size AND file_last_modified = $mod
+            ON CONFLICT (book_id) DO UPDATE SET file_size = excluded.file_size, file_last_modified = excluded.file_last_modified,
+                reader_version = excluded.reader_version, result = excluded.result, isbn = excluded.isbn, page = excluded.page,
+                line = excluded.line, pages = excluded.pages, seconds = excluded.seconds, scanned_date = excluded.scanned_date,
+                code = excluded.code, code_page = excluded.code_page, read_pages = excluded.read_pages, failed_pages = excluded.failed_pages
+            """);
+        save.P("$v", readerVersion).P("$r", scan.Result).P("$isbn", scan.Isbn).P("$p", scan.Page).P("$line", scan.Line).P("$pages", scan.Pages)
+            .P("$seconds", Math.Round(scan.Seconds, 2)).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified)
+            .P("$code", scan.Code).P("$cp", scan.CodePage).P("$read", PageList(scan.ReadPages)).P("$failed", PageList(scan.FailedPages));
+        // the pages kept belong to one file state: those of another go
+        var sameFile = session.Command("SELECT COUNT(*) FROM book_ocr WHERE book_id = $b AND file_size = $size AND file_last_modified = $mod");
+        sameFile.P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
+        var keepPages = sameFile.ScalarLong() > 0;
+        if (save.ExecuteNonQuery() == 0)
         {
-            var now = session.Now();
-            var save = session.Command("""
-                INSERT INTO book_ocr (book_id, file_size, file_last_modified, reader_version, result, isbn, page, line, pages, seconds, scanned_date, code, code_page,
-                    read_pages, failed_pages)
-                SELECT id, file_size, file_last_modified, $v, $r, $isbn, $p, $line, $pages, $seconds, $now, $code, $cp, $read, $failed FROM book
-                WHERE id = $b AND file_size = $size AND file_last_modified = $mod
-                ON CONFLICT (book_id) DO UPDATE SET file_size = excluded.file_size, file_last_modified = excluded.file_last_modified,
-                    reader_version = excluded.reader_version, result = excluded.result, isbn = excluded.isbn, page = excluded.page,
-                    line = excluded.line, pages = excluded.pages, seconds = excluded.seconds, scanned_date = excluded.scanned_date,
-                    code = excluded.code, code_page = excluded.code_page, read_pages = excluded.read_pages, failed_pages = excluded.failed_pages
+            return false;
+        }
+        if (!keepPages)
+        {
+            var drop = session.Command("DELETE FROM book_ocr_page WHERE book_id = $b");
+            drop.P("$b", bookId);
+            drop.ExecuteNonQuery();
+        }
+        foreach (var page in scan.PageTexts)
+        {
+            var keep = session.Command("""
+                INSERT INTO book_ocr_page (book_id, page, version, lines) VALUES ($b, $p, $v, $lines)
+                ON CONFLICT (book_id, page) DO UPDATE SET version = excluded.version, lines = excluded.lines
                 """);
-            save.P("$v", readerVersion).P("$r", scan.Result).P("$isbn", scan.Isbn).P("$p", scan.Page).P("$line", scan.Line).P("$pages", scan.Pages)
-                .P("$seconds", Math.Round(scan.Seconds, 2)).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified)
-                .P("$code", scan.Code).P("$cp", scan.CodePage).P("$read", PageList(scan.ReadPages)).P("$failed", PageList(scan.FailedPages));
-            // the pages kept belong to one file state: those of another go
-            var sameFile = session.Command("SELECT COUNT(*) FROM book_ocr WHERE book_id = $b AND file_size = $size AND file_last_modified = $mod");
-            sameFile.P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
-            var keepPages = sameFile.ScalarLong() > 0;
-            if (save.ExecuteNonQuery() == 0)
-            {
-                return false;
-            }
-            if (!keepPages)
-            {
-                var drop = session.Command("DELETE FROM book_ocr_page WHERE book_id = $b");
-                drop.P("$b", bookId);
-                drop.ExecuteNonQuery();
-            }
-            foreach (var page in scan.PageTexts)
-            {
-                var keep = session.Command("""
-                    INSERT INTO book_ocr_page (book_id, page, version, lines) VALUES ($b, $p, $v, $lines)
-                    ON CONFLICT (book_id, page) DO UPDATE SET version = excluded.version, lines = excluded.lines
-                    """);
-                keep.P("$b", bookId).P("$p", page.Page).P("$v", page.Version).P("$lines", page.Lines is null ? null : OcrPageLines.Pack(page.Lines));
-                keep.ExecuteNonQuery();
-            }
-            // the barcode number read as text: duplicates and the UPC lookup see it like a scanned barcode's
-            Writes.SetGtin(session, bookId, IsbnSources.Ocr, scan.Code);
-            // every ISBN of the page: the book's other ISBNs beside the primary one (docs/isbn-lookup.md, "Several ISBNs")
-            var isbnsChanged = Writes.SetIsbns(session, bookId, IsbnSources.Ocr, scan.Isbn is null ? [] : scan.Isbns.Count > 0 ? scan.Isbns : [scan.Isbn]);
-            var applied = scan.Isbn is not null && Apply(session, bookId, scan.Isbn, now);
-            if (applied || isbnsChanged)
-            {
-                Writes.Log(session, ChangeKind.Book, bookId);
-                Writes.IndexBook(session, bookId);
-            }
-            return applied;
-        }, cancellationToken);
+            keep.P("$b", bookId).P("$p", page.Page).P("$v", page.Version).P("$lines", page.Lines is null ? null : OcrPageLines.Pack(page.Lines));
+            keep.ExecuteNonQuery();
+        }
+        // the barcode number read as text: duplicates and the UPC lookup see it like a scanned barcode's
+        Writes.SetGtin(session, bookId, IsbnSources.Ocr, scan.Code);
+        // every ISBN of the page: the book's other ISBNs beside the primary one (docs/isbn-lookup.md, "Several ISBNs")
+        var isbnsChanged = Writes.SetIsbns(session, bookId, IsbnSources.Ocr, scan.Isbn is null ? [] : scan.Isbns.Count > 0 ? scan.Isbns : [scan.Isbn]);
+        var applied = scan.Isbn is not null && Apply(session, bookId, scan.Isbn, now);
+        if (applied || isbnsChanged)
+        {
+            Writes.Log(session, ChangeKind.Book, bookId);
+            Writes.IndexBook(session, bookId);
+        }
+        return applied;
     }
 
     /// <summary>
@@ -330,7 +331,7 @@ public sealed class OcrRepository(Database database) : IOcrRepository
     /// <summary>Page numbers as stored: comma-separated, null for none</summary>
     private static string? PageList(IReadOnlyList<int> pages) => pages.Count == 0 ? null : string.Join(',', pages);
 
-    private static List<int> PageList(string? stored) =>
+    internal static List<int> PageList(string? stored) =>
         stored is null ? [] : [.. stored.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(page => int.Parse(page, CultureInfo.InvariantCulture))];
 
     /// <summary>Sets the book's ISBN read by the OCR while it has none (or one matched by title) and it is not locked</summary>

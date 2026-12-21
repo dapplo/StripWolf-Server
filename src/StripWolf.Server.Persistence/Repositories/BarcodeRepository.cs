@@ -155,43 +155,45 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
     /// the ISBN was set.
     /// </summary>
     public Task<bool> SaveAsync(string bookId, long fileSize, DateTime fileLastModified, int readerVersion, string result, string? code, int page, string? isbn,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session => Save(session, bookId, fileSize, fileLastModified, readerVersion, result, code, page, isbn), cancellationToken);
+
+    /// <summary><see cref="SaveAsync"/> in a write session (also used by <see cref="KnownIdentificationRepository"/>)</summary>
+    internal static bool Save(DbSession session, string bookId, long fileSize, DateTime fileLastModified, int readerVersion, string result, string? code, int page,
+        string? isbn)
     {
-        return database.WriteAsync(session =>
+        var now = session.Now();
+        var save = session.Command("""
+            INSERT INTO book_barcode (book_id, file_size, file_last_modified, reader_version, result, code, page, scanned_date)
+            SELECT id, file_size, file_last_modified, $v, $r, $c, $p, $now FROM book WHERE id = $b AND file_size = $size AND file_last_modified = $mod
+            ON CONFLICT (book_id) DO UPDATE SET file_size = excluded.file_size, file_last_modified = excluded.file_last_modified,
+                reader_version = excluded.reader_version, result = excluded.result, code = excluded.code, page = excluded.page,
+                scanned_date = excluded.scanned_date
+            """);
+        save.P("$v", readerVersion).P("$r", result).P("$c", code).P("$p", page).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
+        if (save.ExecuteNonQuery() == 0)
         {
-            var now = session.Now();
-            var save = session.Command("""
-                INSERT INTO book_barcode (book_id, file_size, file_last_modified, reader_version, result, code, page, scanned_date)
-                SELECT id, file_size, file_last_modified, $v, $r, $c, $p, $now FROM book WHERE id = $b AND file_size = $size AND file_last_modified = $mod
-                ON CONFLICT (book_id) DO UPDATE SET file_size = excluded.file_size, file_last_modified = excluded.file_last_modified,
-                    reader_version = excluded.reader_version, result = excluded.result, code = excluded.code, page = excluded.page,
-                    scanned_date = excluded.scanned_date
-                """);
-            save.P("$v", readerVersion).P("$r", result).P("$c", code).P("$p", page).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
-            if (save.ExecuteNonQuery() == 0)
-            {
-                return false;
-            }
-            Writes.SetGtin(session, bookId, IsbnSources.Barcode, result == BarcodeResults.Found ? code : null);
-            if (isbn is null)
-            {
-                return false;
-            }
-            var apply = session.Command($"""
-                UPDATE book_metadata SET isbn = $isbn, isbn_source = '{IsbnSources.Barcode}', last_modified_date = $now
-                WHERE book_id = $b AND (isbn = '' OR isbn_source = '{IsbnSources.Matched}') AND isbn_lock = 0
-                """);
-            apply.P("$isbn", isbn).P("$now", now).P("$b", bookId);
-            if (apply.ExecuteNonQuery() == 0)
-            {
-                return false;
-            }
-            var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
-            touch.P("$now", now).P("$b", bookId);
-            touch.ExecuteNonQuery();
-            Writes.Log(session, ChangeKind.Book, bookId);
-            Writes.IndexBook(session, bookId);
-            return true;
-        }, cancellationToken);
+            return false;
+        }
+        Writes.SetGtin(session, bookId, IsbnSources.Barcode, result == BarcodeResults.Found ? code : null);
+        if (isbn is null)
+        {
+            return false;
+        }
+        var apply = session.Command($"""
+            UPDATE book_metadata SET isbn = $isbn, isbn_source = '{IsbnSources.Barcode}', last_modified_date = $now
+            WHERE book_id = $b AND (isbn = '' OR isbn_source = '{IsbnSources.Matched}') AND isbn_lock = 0
+            """);
+        apply.P("$isbn", isbn).P("$now", now).P("$b", bookId);
+        if (apply.ExecuteNonQuery() == 0)
+        {
+            return false;
+        }
+        var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
+        touch.P("$now", now).P("$b", bookId);
+        touch.ExecuteNonQuery();
+        Writes.Log(session, ChangeKind.Book, bookId);
+        Writes.IndexBook(session, bookId);
+        return true;
     }
 }

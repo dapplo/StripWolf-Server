@@ -1889,6 +1889,16 @@
   <data name="BackupUploadFailed" xml:space="preserve"><value>Het bestand is niet toegevoegd: {0}</value></data>
   <data name="BackupStarted" xml:space="preserve"><value>Back-up gestart</value></data>
   <data name="BackupDocs" xml:space="preserve"><value>Elke back-up bevat het servergeheim en de wachtwoord-hashes: bewaar downloads veilig. Als de server niet kan starten omdat de database ontbreekt of beschadigd is, toont hij in plaats daarvan een herstelpagina (docs/backup.md).</value></data>
+  <data name="IdentificationFile" xml:space="preserve"><value>Herkenningsbestand</value></data>
+  <data name="IdentificationFileIntro" xml:space="preserve"><value>Wat het zoeken naar streepjescodes en de tekstherkenning per stripbestand (op checksum) vonden, in één klein gecomprimeerd bestand. Upload het naar een opnieuw ingerichte server met dezelfde bestanden: die neemt de ISBN's en UPC's over in plaats van elke strip opnieuw te lezen, en dat scheelt uren. Het bevat geen accounts en geen leesvoortgang.</value></data>
+  <data name="IdentificationFileDownload" xml:space="preserve"><value>Herkenningsbestand downloaden</value></data>
+  <data name="IdentificationFileUploadHint" xml:space="preserve"><value>Een herkenningsbestand van deze of een andere server. Boeken met een overeenkomend bestand nemen de resultaten over waar hun bibliotheek naar streepjescodes of ISBN-tekst zoekt, nu en wanneer ze later gescand worden; wat deze server zelf vond, gaat altijd voor.</value></data>
+  <data name="IdentificationFileUpload" xml:space="preserve"><value>Herkenningsbestand uploaden</value></data>
+  <data name="IdentificationFileUploaded" xml:space="preserve"><value>Het herkenningsbestand is ingelezen.</value></data>
+  <data name="IdentificationFileUploadFailed" xml:space="preserve"><value>Het herkenningsbestand is niet ingelezen: {0}</value></data>
+  <data name="IdentificationFileStored" xml:space="preserve"><value>Bestanden opgeslagen uit uploads: {0} · Overeenkomende boeken: {1} · Laatste upload: {2}</value></data>
+  <data name="IdentificationFileForget" xml:space="preserve"><value>Vergeten</value></data>
+  <data name="IdentificationFileForgetConfirm" xml:space="preserve"><value>De opgeslagen herkenningsresultaten vergeten? Boeken houden de overgenomen resultaten; later gescande boeken worden zoals gewoonlijk gelezen.</value></data>
   <data name="SettingsGroup_backups" xml:space="preserve"><value>Back-ups</value></data>
   <data name="SettingLabel_Backup_Enabled" xml:space="preserve"><value>Volgens planning back-ups maken</value></data>
   <data name="SettingLabel_Backup_IntervalHours" xml:space="preserve"><value>Uren tussen back-ups</value></data>

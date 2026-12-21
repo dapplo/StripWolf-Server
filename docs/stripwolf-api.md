@@ -1903,6 +1903,41 @@ Checks the backup, then restarts the server on it: **202**, and the server goes 
 database (`before-restore`), puts the backup in its place, prepares it (apps get `resync: true` from `GET sync`, unfinished uploads are
 dropped) and scans the libraries for files added since. **400** for a backup that is not usable.
 
+## Identification file
+
+What the barcode search and the OCR found per book file, as a file to take to another server (docs/identification-file.md). Admins
+only (**403** otherwise); the file holds codes and imprint text of comics, no accounts or secrets.
+
+### GET admin/identification-file
+
+The records stored from uploads, `Cache-Control: no-store`:
+
+```json
+{ "files": 41230, "withBarcode": 41230, "withOcr": 23810, "matchingBooks": 40987, "lastUpload": "2026-12-21T10:12:00Z" }
+```
+
+`matchingBooks`: books of the catalogue whose file has a record. `lastUpload`: null without records.
+
+### GET admin/identification-file/download
+
+This server's results as `stripwolf-identification-<date>.jsonl.gz` (`application/gzip`), written while it is sent.
+
+### POST admin/identification-file
+
+The body is an identification file (up to 1 GiB). Its records are stored (replacing older ones of the same file hash), its catalogue
+answers go into the cache, and the books of every library take the results over where their searches would run:
+
+```json
+{ "files": 41230, "lookups": 9120, "skipped": 0, "books": 40987 }
+```
+
+`skipped`: lines that were not valid. `books`: books that took results over at once (books scanned later take theirs over before
+their search). **400** with the reason for a file that is not an identification file this server reads.
+
+### DELETE admin/identification-file
+
+Forgets the stored records (results books took over stay). 204.
+
 ## Server settings
 
 Server-wide settings admins change in the browser, on top of the container's configuration (`docs/architecture.md`, "Settings in the

@@ -1889,6 +1889,16 @@
   <data name="BackupUploadFailed" xml:space="preserve"><value>The file was not added: {0}</value></data>
   <data name="BackupStarted" xml:space="preserve"><value>Backup started</value></data>
   <data name="BackupDocs" xml:space="preserve"><value>Each backup holds the server secret and the password hashes: keep downloads safe. If the server cannot start because the database is missing or damaged, it shows a recovery page instead (docs/backup.md).</value></data>
+  <data name="IdentificationFile" xml:space="preserve"><value>Identification file</value></data>
+  <data name="IdentificationFileIntro" xml:space="preserve"><value>What the barcode search and the text recognition found, per comic file (by its checksum), in one small compressed file. Upload it to a freshly set up server with the same files: it takes the ISBNs and UPCs over instead of reading every comic again, which saves hours. It holds no accounts and no reading progress.</value></data>
+  <data name="IdentificationFileDownload" xml:space="preserve"><value>Download identification file</value></data>
+  <data name="IdentificationFileUploadHint" xml:space="preserve"><value>An identification file of this or another server. Books whose file matches take its results over where their library searches for barcodes or ISBN text, now and when they are scanned later; results this server found itself always win.</value></data>
+  <data name="IdentificationFileUpload" xml:space="preserve"><value>Upload identification file</value></data>
+  <data name="IdentificationFileUploaded" xml:space="preserve"><value>The identification file was read.</value></data>
+  <data name="IdentificationFileUploadFailed" xml:space="preserve"><value>The identification file was not read: {0}</value></data>
+  <data name="IdentificationFileStored" xml:space="preserve"><value>Files stored from uploads: {0} · Matching books: {1} · Last upload: {2}</value></data>
+  <data name="IdentificationFileForget" xml:space="preserve"><value>Forget</value></data>
+  <data name="IdentificationFileForgetConfirm" xml:space="preserve"><value>Forget the stored identification results? Books keep the results they took over; books scanned later are read as usual.</value></data>
   <data name="SettingsGroup_backups" xml:space="preserve"><value>Backups</value></data>
   <data name="SettingLabel_Backup_Enabled" xml:space="preserve"><value>Back up on a schedule</value></data>
   <data name="SettingLabel_Backup_IntervalHours" xml:space="preserve"><value>Hours between backups</value></data>

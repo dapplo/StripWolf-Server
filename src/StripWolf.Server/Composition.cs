@@ -87,6 +87,7 @@ public static class Composition
         services.AddSingleton<IIgnoredFileRepository, IgnoredFileRepository>();
         services.AddSingleton<IBarcodeRepository, BarcodeRepository>();
         services.AddSingleton<IOcrRepository, OcrRepository>();
+        services.AddSingleton<IKnownIdentificationRepository, KnownIdentificationRepository>();
         services.AddSingleton<IIsbnLookupRepository, IsbnLookupRepository>();
         services.AddSingleton<IDuplicateRepository, DuplicateRepository>();
         services.AddSingleton<IPageHashRepository, PageHashRepository>();
@@ -206,6 +207,7 @@ public static class Composition
         services.AddSingleton<StripWolf.Server.Application.FileDetails.WriteTargets>();
         services.AddSingleton<StripWolf.Server.Application.FileDetails.BookFileWriter>();
         services.AddSingleton<StripWolf.Server.Application.FileDetails.FileDetailsService>();
+        services.AddSingleton<KnownIdentificationService>();
         services.AddSingleton<BarcodeService>();
         services.AddSingleton<ScanTestService>();
         services.AddSingleton<IdentificationTestService>();

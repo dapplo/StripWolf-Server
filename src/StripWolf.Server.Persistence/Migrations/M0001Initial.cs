@@ -1570,4 +1570,22 @@ internal static class M0001Initial
             crop_height REAL NOT NULL
         ) WITHOUT ROWID;
         """;
+
+    /// <summary>
+    /// Identification results taken from an identification file (docs/identification-file.md; added in place before the first release,
+    /// run on every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent)
+    /// </summary>
+    internal const string KnownIdentificationSql = """
+        -- what the barcode search and the OCR found in a book file elsewhere (another server, or this one before it was set up again),
+        -- by the file's XXH3-128 (book.file_hash), from an identification file an admin uploaded: a book with that hash takes the
+        -- results over before its library's searches would read it (docs/identification-file.md). has_barcode/has_ocr: which
+        -- results the record holds; record: the file's line of the book file (JSON, zlib-compressed)
+        CREATE TABLE IF NOT EXISTS known_identification (
+            file_hash TEXT PRIMARY KEY NOT NULL,
+            has_barcode INTEGER NOT NULL,
+            has_ocr INTEGER NOT NULL,
+            record BLOB NOT NULL,
+            imported_date TEXT NOT NULL
+        );
+        """;
 }

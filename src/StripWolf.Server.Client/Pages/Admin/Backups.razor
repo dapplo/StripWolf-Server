@@ -145,12 +145,34 @@
                 <button type="button" class="btn" disabled="@_busy" @onclick="UploadAsync" data-testid="backup-upload"><Icon Name="upload" /> @Text.BackupUploadButton</button>
             </div>
             <p class="muted small">@Text.BackupDocs</p>
+
+            <h2>@Text.IdentificationFile</h2>
+            <p class="muted small">@Text.IdentificationFileIntro</p>
+            <div class="field-row">
+                <a class="btn" href="@ApiClient.IdentificationFileDownloadUrl" download data-testid="identification-download"><Icon Name="download" /> @Text.IdentificationFileDownload</a>
+            </div>
+            <p class="muted small">@Text.IdentificationFileUploadHint</p>
+            <div class="field-row">
+                <input type="file" accept=".gz,application/gzip" @ref="_identificationFile" data-testid="identification-file" aria-label="@Text.IdentificationFileUpload" />
+                <button type="button" class="btn" disabled="@_busy" @onclick="UploadIdentificationAsync" data-testid="identification-upload"><Icon Name="upload" /> @Text.IdentificationFileUpload</button>
+            </div>
+            @if (_identification is { Files: > 0 } known)
+            {
+                <p class="small" data-testid="identification-stored">
+                    @Text.IdentificationFileStored(known.Files, known.MatchingBooks, known.LastUpload)
+                    <button type="button" class="btn small" disabled="@_busy" @onclick="() => _forgetIdentification = true" data-testid="identification-forget"><Icon Name="delete" /> @Text.IdentificationFileForget</button>
+                </p>
+            }
         }
 
         @if (_restore is { } chosen)
         {
             <ConfirmDialog Title="@Text.BackupRestoreTitle" Message="@Text.BackupRestoreConfirm(chosen.Created)" ConfirmLabel="@Text.BackupRestore"
                            OnCancel="() => _restore = null" OnConfirm="() => RestoreAsync(chosen)" />
+        }
+        @if (_forgetIdentification)
+        {
+            <ConfirmDialog Message="@Text.IdentificationFileForgetConfirm" OnCancel="() => _forgetIdentification = false" OnConfirm="ForgetIdentificationAsync" />
         }
         @if (_delete is { } doomed)
         {
@@ -166,6 +188,9 @@
     private BackupDto? _delete;
     private DateTime? _restarting;
     private ElementReference _file;
+    private ElementReference _identificationFile;
+    private IdentificationFileDto? _identification;
+    private bool _forgetIdentification;
     private CancellationTokenSource? _poll;
 
     private BackupDto? LastGood => _overview?.Backups.FirstOrDefault(b => b.Counts is not null && !b.Suspicious);
@@ -175,7 +200,7 @@
     private async Task LoadAsync()
     {
         var token = RestartToken();
-        if (await TryAsync(async () => _overview = await Api.BackupsAsync(token)) && _overview is not null)
+        if (await TryAsync(async () => (_overview, _identification) = (await Api.BackupsAsync(token), await Api.IdentificationFileAsync(token))) && _overview is not null)
         {
             Session.NoteBackups(_overview);
             if (_overview.Running is not null)
@@ -250,6 +275,33 @@
         else
         {
             Toaster.Error(Text.BackupUploadFailed(error));
+        }
+        _busy = false;
+    }
+
+    private async Task UploadIdentificationAsync()
+    {
+        _busy = true;
+        var error = await Interop.UploadFileAsync(_identificationFile, ApiClient.IdentificationFileUploadUrl);
+        if (error is null)
+        {
+            Toaster.Info(Text.IdentificationFileUploaded);
+            await LoadAsync();
+        }
+        else
+        {
+            Toaster.Error(Text.IdentificationFileUploadFailed(error));
+        }
+        _busy = false;
+    }
+
+    private async Task ForgetIdentificationAsync()
+    {
+        _forgetIdentification = false;
+        _busy = true;
+        if (await TryAsync(() => Api.ForgetIdentificationFileAsync()))
+        {
+            await LoadAsync();
         }
         _busy = false;
     }

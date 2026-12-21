@@ -57,6 +57,7 @@ public sealed class OcrService(
     BookSearchRunner runner,
     IdentificationWorkers workers,
     BookReadAhead readAhead,
+    KnownIdentificationService knownResults,
     BackgroundThreads background,
     StripWolfOptions options,
     TimeProvider clock,
@@ -104,7 +105,13 @@ public sealed class OcrService(
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
-        if (library is not { Unavailable: false, ImportOcrIsbn: true } || !engine.IsAvailable)
+        if (library is not { Unavailable: false, ImportOcrIsbn: true })
+        {
+            return;
+        }
+        // books whose file has results from an identification file take them over first: those need no reading (and no waiting)
+        await knownResults.ApplyAsync(library, cancellationToken);
+        if (!engine.IsAvailable)
         {
             return;
         }
@@ -234,6 +241,8 @@ public sealed class OcrService(
         }
         // forgotten first: the library's run, which may reach the book meanwhile, reads it too, and the page shows no old result
         await ocr.ForgetAsync(book.Id, cancellationToken);
+        // nor does the record of an identification file put the old result back
+        await knownResults.ForgetAsync(book.Id, cancellationToken);
         queue.Enqueue(new ReadBookIsbnTextTask(book.LibraryId, book.Id));
         return true;
     }

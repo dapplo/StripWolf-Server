@@ -1889,6 +1889,16 @@
   <data name="BackupUploadFailed" xml:space="preserve"><value>Die Datei wurde nicht hinzugefügt: {0}</value></data>
   <data name="BackupStarted" xml:space="preserve"><value>Sicherung gestartet</value></data>
   <data name="BackupDocs" xml:space="preserve"><value>Jede Sicherung enthält das Server-Geheimnis und die Passwort-Hashes: bewahre Downloads sicher auf. Kann der Server nicht starten, weil die Datenbank fehlt oder beschädigt ist, zeigt er stattdessen eine Wiederherstellungsseite (docs/backup.md).</value></data>
+  <data name="IdentificationFile" xml:space="preserve"><value>Erkennungsdatei</value></data>
+  <data name="IdentificationFileIntro" xml:space="preserve"><value>Was die Strichcode-Suche und die Texterkennung gefunden haben, je Comic-Datei (nach ihrer Prüfsumme), in einer kleinen komprimierten Datei. Lade sie auf einen neu eingerichteten Server mit denselben Dateien hoch: Er übernimmt die ISBNs und UPCs, statt jeden Comic erneut zu lesen, und spart so Stunden. Sie enthält keine Konten und keinen Lesefortschritt.</value></data>
+  <data name="IdentificationFileDownload" xml:space="preserve"><value>Erkennungsdatei herunterladen</value></data>
+  <data name="IdentificationFileUploadHint" xml:space="preserve"><value>Eine Erkennungsdatei dieses oder eines anderen Servers. Bücher mit passender Datei übernehmen ihre Ergebnisse, wo ihre Bibliothek nach Strichcodes oder ISBN-Text sucht, jetzt und wenn sie später gescannt werden; was dieser Server selbst gefunden hat, hat immer Vorrang.</value></data>
+  <data name="IdentificationFileUpload" xml:space="preserve"><value>Erkennungsdatei hochladen</value></data>
+  <data name="IdentificationFileUploaded" xml:space="preserve"><value>Die Erkennungsdatei wurde eingelesen.</value></data>
+  <data name="IdentificationFileUploadFailed" xml:space="preserve"><value>Die Erkennungsdatei wurde nicht eingelesen: {0}</value></data>
+  <data name="IdentificationFileStored" xml:space="preserve"><value>Aus Uploads gespeicherte Dateien: {0} · Passende Bücher: {1} · Letzter Upload: {2}</value></data>
+  <data name="IdentificationFileForget" xml:space="preserve"><value>Vergessen</value></data>
+  <data name="IdentificationFileForgetConfirm" xml:space="preserve"><value>Die gespeicherten Erkennungsergebnisse vergessen? Bücher behalten die übernommenen Ergebnisse; später gescannte Bücher werden wie gewohnt gelesen.</value></data>
   <data name="SettingsGroup_backups" xml:space="preserve"><value>Sicherungen</value></data>
   <data name="SettingLabel_Backup_Enabled" xml:space="preserve"><value>Nach Zeitplan sichern</value></data>
   <data name="SettingLabel_Backup_IntervalHours" xml:space="preserve"><value>Stunden zwischen Sicherungen</value></data>
