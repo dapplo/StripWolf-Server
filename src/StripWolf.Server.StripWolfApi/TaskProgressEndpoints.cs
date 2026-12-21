@@ -41,7 +41,7 @@ public static class TaskProgressEndpoints
             }
             context.Response.Headers.CacheControl = "no-store";
             await pause.LoadAsync(context.RequestAborted);
-            return TypedResults.Ok(new TasksProgress(scans, queue.Pending, waiting, running, counts) { BackgroundPausedSince = pause.PausedSince, Tasks = tasks }.ToDto());
+            return TypedResults.Ok(new TasksProgress(scans, queue.Pending, waiting, running, counts) { BackgroundPausedSince = pause.PausedSince, Heat = pause.Heat, Tasks = tasks }.ToDto());
         }).RequireAuthorization(Policies.Admin);
 
         app.MapPost(Api.AdminPrefix + "/tasks/pause", async (HttpContext context, BackgroundPause pause) =>

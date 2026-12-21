@@ -242,6 +242,12 @@ public sealed record TasksProgress(IReadOnlyList<ScanProgressInfo> Scans, int Ta
     public DateTime? BackgroundPausedSince { get; init; }
 
     /// <summary>
+    /// What the temperature guard does now (<c>level</c> <c>SLOW</c> or <c>PAUSED</c> while the server runs warm or hot, see
+    /// <c>GET admin/server</c>); null in a setup without one
+    /// </summary>
+    public HeatState? Heat { get; init; }
+
+    /// <summary>
     /// The background tasks of the server's queue, running first, then the waiting ones in the order they would run (only with
     /// <c>?libraries=true</c>, else null): what <c>tasksPending</c> counts, so an admin can see what the server is busy with. Tasks of
     /// libraries the admin cannot see are left out.

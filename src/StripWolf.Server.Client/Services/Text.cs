@@ -1223,6 +1223,56 @@ public static class Text
     public static string BackgroundResumedToast => L("BackgroundResumedToast");
     public static string BackgroundPaused(DateTime since) =>
         F("BackgroundPaused_1", DateAndTime(since));
+
+    /// <summary>A temperature in degrees Celsius ("–" when unknown)</summary>
+    public static string Celsius(double? celsius) => celsius is { } c ? c.ToString("0.#", CultureInfo.CurrentCulture) + " °C" : "–";
+
+    /// <summary>The notice while the temperature guard pauses the background work</summary>
+    public static string HeatPaused(double? celsius, int below) => F("HeatPaused_2", Celsius(celsius), Celsius(below));
+
+    /// <summary>The notice while the temperature guard slows the background work down</summary>
+    public static string HeatSlow(double? celsius, int below) => F("HeatSlow_2", Celsius(celsius), Celsius(below));
+
+    public static string TemperatureTitle => L("TemperatureTitle");
+
+    public static string TemperatureIntro => L("TemperatureIntro");
+
+    /// <summary>What the guard does now: NORMAL, SLOW, PAUSED, OFF or NO_SENSOR</summary>
+    public static string HeatLevel(string level) => level switch
+    {
+        "NORMAL" => L("HeatLevel_NORMAL"),
+        "SLOW" => L("HeatLevel_SLOW"),
+        "PAUSED" => L("HeatLevel_PAUSED"),
+        "OFF" => L("HeatLevel_OFF"),
+        "NO_SENSOR" => L("HeatLevel_NO_SENSOR"),
+        _ => level,
+    };
+
+    public static string HeatThresholds(int slowAt, int pauseAt, int coolDown) => F("HeatThresholds_3", Celsius(slowAt), Celsius(pauseAt), Celsius(coolDown));
+
+    /// <summary>Where the limit comes from: SYNOLOGY, SENSOR or DEFAULT</summary>
+    public static string HeatLimit(string source, double limit) => source switch
+    {
+        "SYNOLOGY" => F("HeatLimit_SYNOLOGY_1", Celsius(limit)),
+        "SENSOR" => F("HeatLimit_SENSOR_1", Celsius(limit)),
+        _ => F("HeatLimit_DEFAULT_1", Celsius(limit)),
+    };
+
+    public static string HeatNoSensorHint => L("HeatNoSensorHint");
+
+    public static string TemperatureSensors => L("TemperatureSensors");
+
+    public static string TemperatureSensor => L("TemperatureSensor");
+
+    public static string TemperatureNow => L("TemperatureNow");
+
+    public static string TemperatureHigh => L("TemperatureHigh");
+
+    public static string TemperatureCritical => L("TemperatureCritical");
+
+    public static string TemperatureGuarded => L("TemperatureGuarded");
+
+    public static string TemperatureProcessor => L("TemperatureProcessor");
     public static string ConversionNow => L("ConversionNow");
     public static string ConversionIdle => L("ConversionIdle");
     public static string ConversionWaiting(int n) => n switch { 0 => L("ConversionWaiting_1"), 1 => L("ConversionWaiting_2"), _ => F("ConversionWaiting_3", n) };
@@ -2331,6 +2381,7 @@ public static class Text
     public static string SettingsGroup(string group) => group switch
     {
         "scanning" => L("SettingsGroup_scanning"),
+        "temperature" => L("SettingsGroup_temperature"),
         "conversions" => L("SettingsGroup_conversions"),
         "reading" => L("SettingsGroup_reading"),
         "uploads" => L("SettingsGroup_uploads"),
@@ -2369,6 +2420,11 @@ public static class Text
         "ImageWorkers" => L("SettingLabel_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingLabel_AnalysisTimeoutMinutes"),
         "InteractiveQuietMilliseconds" => L("SettingLabel_InteractiveQuietMilliseconds"),
+        "HeatGuard" => L("SettingLabel_HeatGuard"),
+        "HeatSlowCelsius" => L("SettingLabel_HeatSlowCelsius"),
+        "HeatPauseCelsius" => L("SettingLabel_HeatPauseCelsius"),
+        "HeatCoolDownCelsius" => L("SettingLabel_HeatCoolDownCelsius"),
+        "HeatSensor" => L("SettingLabel_HeatSensor"),
         "ConvertOnScan" => L("SettingLabel_ConvertOnScan"),
         "ConversionReserveBytes" => L("SettingLabel_ConversionReserveBytes"),
         "ConversionQueueMax" => L("SettingLabel_ConversionQueueMax"),
@@ -2435,6 +2491,11 @@ public static class Text
         "ImageWorkers" => L("SettingHint_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingHint_AnalysisTimeoutMinutes"),
         "InteractiveQuietMilliseconds" => L("SettingHint_InteractiveQuietMilliseconds"),
+        "HeatGuard" => L("SettingHint_HeatGuard"),
+        "HeatSlowCelsius" => L("SettingHint_HeatSlowCelsius"),
+        "HeatPauseCelsius" => L("SettingHint_HeatPauseCelsius"),
+        "HeatCoolDownCelsius" => L("SettingHint_HeatCoolDownCelsius"),
+        "HeatSensor" => L("SettingHint_HeatSensor"),
         "ConvertOnScan" => L("SettingHint_ConvertOnScan"),
         "ConversionReserveBytes" => L("SettingHint_ConversionReserveBytes"),
         "ConversionQueueMax" => L("SettingHint_ConversionQueueMax"),

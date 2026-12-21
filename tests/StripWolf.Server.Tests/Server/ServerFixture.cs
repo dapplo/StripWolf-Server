@@ -68,6 +68,8 @@ public class TestServer : WebApplicationFactory<Program>
         builder.UseSetting("StripWolf:ImageWorkers", "1");
         // no request to GitHub from the tests (UpdateTests give the update check a release feed of their own)
         builder.UseSetting("StripWolf:Update:Check", "false");
+        // the machine's own temperature must not slow the tests down (HeatGuardTests give the guard sensors of their own)
+        builder.UseSetting("StripWolf:HeatGuard", "false");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         foreach (var (key, value) in Settings)
         {

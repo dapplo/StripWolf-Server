@@ -101,9 +101,15 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `ThumbnailWidth`, `ThumbnailHeight` | 300 × 300 | Bounding box of generated covers: the longest edge is 300 pixels, as Komga's default thumbnail size (JPEG, quality 85, never upscaled); the height is also that of read list and collection mosaics (212 × 300, as Komga). A change applies to covers generated from then on; stored covers are kept (see "Storage") |
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations of background work (covers of a scan, conversions); requests may use one slot more and go first (see "Readers before background work") |
-| `IdentificationSpeed` | `BALANCED` | How many books the barcode search and the OCR search at the same time: `QUIET` one, `BALANCED` half the processors, `FAST` all processors but one (at least two when there are two); the OCR fewer when the server may use little memory (one book per 512 MB after the first GB); one book at a time while someone reads; changed in the browser it counts at the next book (see "Barcodes") |
+| `IdentificationSpeed` | `QUIET` | How many books the barcode search and the OCR search at the same time: `QUIET` one (the default since a Synology shut itself down at 95 °C after hours of balanced searching), `BALANCED` half the processors, `FAST` all processors but one (at least two when there are two); the OCR fewer when the server may use little memory (one book per 512 MB after the first GB); one book at a time while someone reads; changed in the browser it counts at the next book (see "Barcodes") |
 | `IdentificationSlot` | (none) | A time slot of every day in which `IdentificationSlotSpeed` counts instead of `IdentificationSpeed`, written `HH:mm-HH:mm` (`23:00-07:00`: over midnight), in the server's time zone (the container's `TZ`; the image carries the time zone database); a running search changes over at its next book (`IdentificationWorkers.Speed`) |
 | `IdentificationSlotSpeed` | `FAST` | The speed inside `IdentificationSlot`: `QUIET`, `BALANCED` or `FAST` |
+| `HeatGuard` | `true` | The temperature guard: background work slows down when the processor runs warm and pauses when it runs hot (see "Temperature guard") |
+| `HeatSlowCelsius` | `0` | From this processor temperature on (°C) background work runs one book at a time with rests; 0: 20 °C below the limit (75 °C on a Synology) |
+| `HeatPauseCelsius` | `0` | From this processor temperature on (°C) background work pauses; 0: 10 °C below the limit (85 °C on a Synology) |
+| `HeatCoolDownCelsius` | `5` | Degrees the temperature must stay below a threshold (three readings, 30 s) before the guard steps back |
+| `HeatSensor` | (none) | The sensor the guard goes by, as `GET admin/server` lists it (`hwmon:coretemp/temp1`); empty: the hottest processor sensor |
+| `HeatLimitsFile` | `/synology/scemd.xml` | Where a Synology's `/usr/syno/etc.defaults/scemd.xml` is mounted (read-only), so the guard knows the model's shutdown temperature; container only |
 | `IdentificationReadAhead` | false | The next book of each barcode or OCR worker is read into the file cache ahead (`BookReadAhead`, `posix_fadvise(WILLNEED)`, Linux); measured by the identification test (docs/scan-speed.md) |
 | `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots; one book at a time while someone uses the server; a library's own `scanWorkers` wins over it (docs/scan-speed.md) |
 | `ScanDiskReads` | 0 | Of those, books read from disk at the same time (the whole-file read that hashes a book or reads it through); 0: no limit; a library's own `scanDiskReads` (library editor: "Books read from disk at once") wins over it. For spinning disks to try: 1 per disk of a mirror (a limit made the scan much slower on a disk that answers requests in parallel, see benchmarks.md); a scan test measures it (docs/scan-speed.md) |
@@ -521,6 +527,36 @@ conversions" button on Manage libraries and Conversions, `POST admin/tasks/pause
 task, `BackgroundThrottle` gives no turn (a running scan stops before its next book), hashing stops before its next file, the
 lowest tasks give way as if other work were queued (`TaskQueue.HasWaitingAbove`), and the conversion worker runs only conversions a
 person asked for or reads. Nothing is cancelled; the pause is kept in the `meta` table (`setting:background_paused_since`) across restarts until an admin resumes.
+
+### Temperature guard
+
+A small NAS cools a long stretch of full load badly: Robin's Synology shut itself down at 95 °C after hours of barcode and OCR searching
+on half its processors (2026-12-21). A NAS slows its processor and spins its fans up by itself, but that did not help there, and other
+setups (quiet fan profiles, a warm cupboard, dust) fare no better. So the server watches the processor temperature itself
+(`Infrastructure/TemperatureGuard.cs`) and takes its own load away before the machine has to:
+
+- **Reading**: every 10 s, through the port `ITemperatureSensors` (`SysfsTemperatureSensors`): Linux's `/sys/class/hwmon` (`coretemp`,
+  `k10temp`; the DSM 7 kernels have them) and `/sys/class/thermal` (ARM boards, ACPI), which Docker shows a container read-only by
+  default. The guard goes by the hottest processor sensor, or the one `HeatSensor` names; disks are listed but not guarded (their
+  limits are far lower, and the processor's heat is what the background work makes). Without a readable sensor (Windows, many virtual
+  machines) it does nothing and says so on the Server page.
+- **The limit** is the lowest of: the processor temperature at which a Synology shuts down (its fan profiles in
+  `/usr/syno/etc.defaults/scemd.xml`, a `cpu_temperature` with `action="SHUTDOWN"`, 95 °C on the models we know; a container sees the
+  file only when it is mounted at `HeatLimitsFile`), the critical temperature the sensor reports (Intel says 100 or 105 °C, which is
+  above a Synology's shutdown), and 95 °C. The thresholds default to 20 °C (slow) and 10 °C (pause) below it, so 75 and 85 °C on a
+  Synology; `HeatSlowCelsius` and `HeatPauseCelsius` set them directly.
+- **Slow** (`HeatLevels.Slow`): `BackgroundPause.SlowedForHeat`. Scans analyze one book at a time (`BackgroundThrottle.Allowed`), the
+  barcode and OCR searches read one book at a time (`IdentificationWorkers.Books`; a running search starts over with one worker at its
+  next book), and the `BackgroundThreads`, where every kind of background work computes (analysis, hashing, covers, conversions,
+  barcodes, OCR), run one piece at a time and rest after it as long as it took (at most 30 s): the processor works about half the
+  time. Requests do not run on those threads, so reading is not slowed down.
+- **Pause** (`HeatLevels.Paused`): `BackgroundPause.SetHeat` holds the work exactly like an admin's pause (`IsPaused`, `WaitAsync`), but
+  it is not saved, an admin's resume does not end it, and it ends by itself. What a person asks for on one book still runs.
+- **Stepping back**: up at the first reading above a threshold, down only after three readings in a row (30 s) at least
+  `HeatCoolDownCelsius` (5 °C) below it, so it does not switch back and forth; from the pause to the slow level while it is still warm.
+- **Shown**: `GET admin/server` (`temperature`: every sensor, the limit and where it comes from, the guard's state) on the Server page;
+  `heat` on `GET admin/tasks/progress` and `GET admin/conversions`, a notice on Manage libraries and Conversions. Level changes are
+  logged as warnings.
 
 Database: SQLite in WAL mode lets the pooled read connections read while the scan writes (readers never wait for the writer); each
 scan write is one short transaction per book step, so a request write (read progress) waits for at most one of them (p99 below

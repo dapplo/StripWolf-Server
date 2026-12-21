@@ -10,7 +10,8 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// <c>DataPath</c>. Nothing here touches the database; the two disk caches know their size; the thumbnail and upload folders are
 /// walked at most once a minute (thousands of covers on a slow disk), so pressing "Refresh" repeatedly costs nothing.
 /// </summary>
-public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance database, CacheFolders caches, IdleTrimmer trimmer, TimeProvider clock)
+public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance database, CacheFolders caches, IdleTrimmer trimmer, TimeProvider clock,
+    TemperatureGuard? heat = null)
 {
     private static readonly TimeSpan FolderSizesValid = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan RecentCpuWindow = TimeSpan.FromHours(1);
@@ -92,7 +93,8 @@ public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance databas
             Processors: processors,
             Cpu: new ServerCpu(Math.Round(cpu.TotalSeconds, 1), Percent(cpu, uptime, processors), recentPercent, recentSeconds is { } s ? Math.Round(s) : null),
             Memory: memory,
-            Storage: storage);
+            Storage: storage,
+            Temperature: heat?.Report);
     }
 
     /// <summary>Gives memory back now ("Free memory now"), like the idle trim</summary>

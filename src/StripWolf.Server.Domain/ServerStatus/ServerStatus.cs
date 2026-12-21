@@ -16,6 +16,7 @@ namespace StripWolf.Server.Domain;
 /// <param name="Cpu">Processor time used</param>
 /// <param name="Memory">Memory used</param>
 /// <param name="Storage">The data folder and what is in it</param>
+/// <param name="Temperature">The temperatures the server can read and what its temperature guard does</param>
 public sealed record ServerStatusReport(
     string Version,
     string Runtime,
@@ -27,7 +28,8 @@ public sealed record ServerStatusReport(
     int Processors,
     ServerCpu Cpu,
     ServerMemory Memory,
-    ServerStorage Storage);
+    ServerStorage Storage,
+    ServerTemperature? Temperature = null);
 
 /// <summary>Processor time of the server process</summary>
 /// <param name="TotalSeconds">Processor seconds used since the start (all threads)</param>

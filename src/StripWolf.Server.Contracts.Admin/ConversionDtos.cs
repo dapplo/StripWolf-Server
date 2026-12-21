@@ -92,6 +92,12 @@ public sealed record ConversionOverviewDto(
     /// someone asked for or reads run meanwhile. Null while they run.
     /// </summary>
     public DateTime? BackgroundPausedSince { get; init; }
+
+    /// <summary>
+    /// What the temperature guard does now (<c>level</c> <c>SLOW</c> or <c>PAUSED</c> while the server runs warm or hot, see
+    /// <c>GET admin/server</c>); null in a setup without one
+    /// </summary>
+    public HeatStateDto? Heat { get; init; }
 }
 
 /// <summary>

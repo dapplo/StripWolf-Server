@@ -108,7 +108,12 @@ public static class Composition
         // the admins' values from the browser on top of the container's (loaded first in InitializeStripWolfAsync)
         services.AddSingleton<ServerSettings>();
         // room for the most scan workers a library may set (threads start only when work waits and end after a minute without)
-        services.AddSingleton(_ => new BackgroundThreads(ScanSettings.MaxWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1));
+        // (they rest between pieces of work while the temperature guard slows the background work down)
+        services.AddSingleton(provider => new BackgroundThreads(ScanSettings.MaxWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1,
+            provider.GetRequiredService<BackgroundPause>()));
+        // the processor temperature (/sys, and a Synology's scemd.xml when mounted) and the guard that slows down or pauses on it
+        services.AddSingleton<ITemperatureSensors>(_ => new SysfsTemperatureSensors(options));
+        services.AddSingleton<TemperatureGuard>();
         // how many books the barcode search and the OCR search at the same time (StripWolf:IdentificationSpeed, read live)
         services.AddSingleton<IdentificationWorkers>();
         services.AddSingleton<BookSearchRunner>();
@@ -157,7 +162,9 @@ public static class Composition
         services.AddSingleton<AccessLog>();
         // first: the saved pause is known before any background work starts
         services.AddHostedService<BackgroundPauseLoader>();
-        // second: the libraries' background priorities are known before any background work is taken
+        // the first temperature reading, before any background work starts
+        services.AddHostedService(provider => provider.GetRequiredService<TemperatureGuard>());
+        // then: the libraries' background priorities are known before any background work is taken
         services.AddHostedService<LibraryPrioritiesLoader>();
         services.AddHostedService<AccessLogWriter>();
         services.AddSingleton<PairingCodes>();

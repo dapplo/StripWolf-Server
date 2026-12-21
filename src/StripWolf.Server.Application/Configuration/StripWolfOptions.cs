@@ -57,11 +57,40 @@ public sealed class StripWolfOptions
 
     /// <summary>
     /// How much of the machine the barcode search and the OCR may use (<see cref="Identification.IdentificationSpeeds"/>):
-    /// <c>QUIET</c> one book at a time, <c>BALANCED</c> (the default) as many books as half the processors, <c>FAST</c> all processors
+    /// <c>QUIET</c> (the default) one book at a time, <c>BALANCED</c> as many books as half the processors, <c>FAST</c> all processors
     /// but one. The OCR reads fewer at the same time on a machine with little memory, and readers come first at every speed
-    /// (<see cref="Identification.IdentificationWorkers"/>).
+    /// (<see cref="Identification.IdentificationWorkers"/>). Quiet by default since a Synology shut itself down at 95 °C after hours of
+    /// balanced searching (2026-12-21): a small NAS cools a whole collection's first pass badly; the time slot gives the night more.
     /// </summary>
-    public string IdentificationSpeed { get; set; } = Identification.IdentificationSpeeds.Balanced;
+    public string IdentificationSpeed { get; set; } = Identification.IdentificationSpeeds.Quiet;
+
+    /// <summary>
+    /// The temperature guard (<see cref="Infrastructure.TemperatureGuard"/>): background work slows down from
+    /// <see cref="HeatSlowCelsius"/> and pauses from <see cref="HeatPauseCelsius"/> on, and goes on by itself once the processor has
+    /// cooled down. On by default; it does nothing where no temperature can be read.
+    /// </summary>
+    public bool HeatGuard { get; set; } = true;
+
+    /// <summary>From this processor temperature on (°C) background work runs one book at a time with rests; 0: 20 °C below the limit (75 °C on a Synology)</summary>
+    public int HeatSlowCelsius { get; set; }
+
+    /// <summary>From this processor temperature on (°C) background work pauses; 0: 10 °C below the limit (85 °C on a Synology)</summary>
+    public int HeatPauseCelsius { get; set; }
+
+    /// <summary>Degrees the temperature must fall below a threshold before the guard steps back (so it does not switch every few seconds)</summary>
+    public int HeatCoolDownCelsius { get; set; } = 5;
+
+    /// <summary>
+    /// The sensor the guard goes by, as the Server page lists it (<c>hwmon:coretemp/temp1</c>); empty: the hottest processor sensor
+    /// </summary>
+    public string? HeatSensor { get; set; }
+
+    /// <summary>
+    /// Where a Synology's fan profiles are mounted into the container (<c>/usr/syno/etc.defaults/scemd.xml</c>, read-only): the guard
+    /// then keeps away from the temperature at which the Synology shuts itself down. Without it the guard assumes 95 °C (or the
+    /// sensor's lower critical temperature).
+    /// </summary>
+    public string? HeatLimitsFile { get; set; } = "/synology/scemd.xml";
 
     /// <summary>
     /// A time slot of every day with a speed of its own (<see cref="IdentificationSlotSpeed"/>), written <c>HH:mm-HH:mm</c> in the

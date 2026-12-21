@@ -1592,7 +1592,8 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
                       "reason": "No CBZ is stored: its write folder /volume1/comics-converted does not exist. Its PDFs, EPUBs and solid archives are converted into the conversion cache after each scan instead. Set a write folder in the library settings.",
                       "code": "WRITE_FOLDER_MISSING", "folder": "/volume1/comics-converted"}],
   "paused": {"folder": "/volume1/comics/Extra", "freeBytes": 524288000, "neededBytes": 1180000000, "since": "2026-12-15T06:00:00Z"},
-  "backgroundPausedSince": null
+  "backgroundPausedSince": null,
+  "heat": {"level": "NORMAL", "celsius": 61.0, "sensor": "coretemp Package id 0", "slowAt": 75, "pauseAt": 85, "coolDown": 5, "since": null}
 }
 ```
 
@@ -1621,6 +1622,8 @@ Barcode and OCR reading, which otherwise wait for the conversions, do not wait f
 
 `backgroundPausedSince` is set while an admin paused the scans, imports and conversions (`POST admin/tasks/pause`, see "Task progress"):
 only conversions someone asked for (`POST admin/conversions/{bookId}`) or reads (`ON_DEMAND`) run meanwhile; the rest wait in the queue.
+`heat` is the temperature guard's state, the same as in `GET admin/tasks/progress` (see "Task progress"); at `PAUSED` the conversions
+wait as for an admin's pause.
 
 ### POST admin/conversions/{bookId}
 
@@ -1699,6 +1702,16 @@ on "Refresh"; it does not poll.
     "convertedCacheBytes": 734003200, "convertedCacheMaxBytes": 5368709120,
     "uploadsBytes": 0, "freeBytes": 1203982336000, "totalBytes": 3990593110016,
     "measuredAt": "2026-12-12T17:47:30Z"
+  },
+  "temperature": {
+    "state": {"level": "SLOW", "celsius": 77.0, "sensor": "coretemp Package id 0", "slowAt": 75, "pauseAt": 85, "coolDown": 5, "since": "2026-12-21T09:12:40Z"},
+    "limit": 95, "limitSource": "SYNOLOGY",
+    "sensors": [
+      {"id": "hwmon:coretemp/temp1", "name": "coretemp", "label": "Package id 0", "celsius": 77.0, "highCelsius": 105, "criticalCelsius": 105, "processor": true},
+      {"id": "hwmon:coretemp/temp2", "name": "coretemp", "label": "Core 0", "celsius": 75.0, "highCelsius": 105, "criticalCelsius": 105, "processor": true}
+    ],
+    "measuredAt": "2026-12-21T09:13:20Z",
+    "sensorId": "hwmon:coretemp/temp1"
   }
 }
 ```
@@ -1716,6 +1729,14 @@ on "Refresh"; it does not poll.
   `GET admin/server` (at most an hour ago, null otherwise), over `recentSeconds`.
 - `storage.databaseWalBytes`: the `-wal` and `-shm` files next to the database. `freeBytes`, `totalBytes`: the data folder's volume
   (0 when unknown).
+- `temperature`: the temperature guard (`docs/architecture.md`, "Temperature guard"). `state.level`: `NORMAL`, `SLOW` (background work
+  one book at a time with rests), `PAUSED` (it waits until the server has cooled down), `OFF` (`StripWolf:HeatGuard` false) or
+  `NO_SENSOR` (no processor temperature readable; `sensors` may then be empty). `state.celsius` and `state.sensor` are the sensor it goes
+  by (`sensorId`), `slowAt` and `pauseAt` the thresholds in °C, `coolDown` how far below one the temperature must fall before it steps
+  back, `since` when it entered its level. `limit` is the temperature it keeps away from and `limitSource` where that comes from:
+  `SYNOLOGY` (the shutdown temperature in the Synology's `scemd.xml`, mounted at `StripWolf:HeatLimitsFile`), `SENSOR` (the sensor's
+  critical temperature) or `DEFAULT` (95 °C). `sensors`: every sensor the server can read (Linux `/sys/class/hwmon` and
+  `/sys/class/thermal`), hottest first; `id` is what `StripWolf:HeatSensor` takes, `processor` whether the guard may go by it.
 
 ### POST admin/server/trim
 
@@ -1957,6 +1978,7 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
   "conversionRunning": true,
   "libraries": null,
   "backgroundPausedSince": null,
+  "heat": {"level": "NORMAL", "celsius": 61.0, "sensor": "coretemp Package id 0", "slowAt": 75, "pauseAt": 85, "coolDown": 5, "since": null},
   "tasks": null
 }
 ```
@@ -2077,6 +2099,9 @@ search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when
 
 - `backgroundPausedSince` (after `libraries`): when an admin paused the background work (`POST admin/tasks/pause` below), `null` while it
   runs.
+- `heat`: what the temperature guard does (the `temperature.state` of `GET admin/server`): at `SLOW` the background work runs one book
+  at a time with rests, at `PAUSED` it waits like for an admin's pause, without `backgroundPausedSince` (there is nothing to resume: it
+  goes on by itself once the server has cooled down). `null` without a guard.
 
 The same `ScanProgressDto` is pushed on the event stream as **`StripWolfScanProgress`** (`GET /api/stripwolf/v1/events`), to admins who can
 see the library: when an admin connects (running scans), about once a second while a scan runs (at most once per flush of the

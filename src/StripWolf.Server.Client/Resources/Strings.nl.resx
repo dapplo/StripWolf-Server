@@ -2400,4 +2400,36 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Tussen deze twee tijdstippen loopt het zoeken naar barcodes en met OCR elke dag op de hieronder gekozen snelheid, bijvoorbeeld ’s nachts snel en overdag rustig. Een tijdvak mag over middernacht lopen. Een lopende zoektocht schakelt bij het volgende boek om.</value></data>
   <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Snelheid binnen het tijdvak</value></data>
   <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Telt alleen zolang er een tijdvak is ingesteld.</value></data>
+  <data name="SettingsGroup_temperature" xml:space="preserve"><value>Temperatuur</value></data>
+  <data name="SettingLabel_HeatGuard" xml:space="preserve"><value>Afremmen of pauzeren als de server heet wordt</value></data>
+  <data name="SettingHint_HeatGuard" xml:space="preserve"><value>Leest elke 10 seconden de processortemperatuur. Wordt het warm, dan loopt het achtergrondwerk één boek tegelijk met pauzes; wordt het heet, dan pauzeert het en gaat het vanzelf verder zodra de server is afgekoeld. Lezen wordt nooit afgeremd. Zonder leesbare temperatuur gebeurt er niets (zie de pagina Server).</value></data>
+  <data name="SettingLabel_HeatSlowCelsius" xml:space="preserve"><value>Afremmen vanaf (°C)</value></data>
+  <data name="SettingHint_HeatSlowCelsius" xml:space="preserve"><value>0: 20 °C onder de grens, 75 °C op een Synology. De pagina Server toont de grens en waar die vandaan komt.</value></data>
+  <data name="SettingLabel_HeatPauseCelsius" xml:space="preserve"><value>Pauzeren vanaf (°C)</value></data>
+  <data name="SettingHint_HeatPauseCelsius" xml:space="preserve"><value>0: 10 °C onder de grens, 85 °C op een Synology, die zichzelf bij 95 °C uitschakelt.</value></data>
+  <data name="SettingLabel_HeatCoolDownCelsius" xml:space="preserve"><value>Afkoelen met (°C)</value></data>
+  <data name="SettingHint_HeatCoolDownCelsius" xml:space="preserve"><value>Hoe ver de temperatuur 30 seconden lang onder een drempel moet liggen voordat het werk weer sneller gaat, zodat het niet heen en weer schakelt.</value></data>
+  <data name="SettingLabel_HeatSensor" xml:space="preserve"><value>Sensor</value></data>
+  <data name="SettingHint_HeatSensor" xml:space="preserve"><value>Leeg: de heetste processorsensor. Anders een sensor zoals de pagina Server die toont, bijvoorbeeld hwmon:coretemp/temp1.</value></data>
+  <data name="HeatPaused_2" xml:space="preserve"><value>Het achtergrondwerk is gepauzeerd omdat de server te heet is ({0}). Het gaat vanzelf verder zodra de temperatuur onder {1} ligt; lezen merkt er niets van.</value></data>
+  <data name="HeatSlow_2" xml:space="preserve"><value>Het achtergrondwerk is afgeremd omdat de server warm is ({0}): één boek tegelijk, met pauzes. Onder {1} loopt het weer op volle snelheid.</value></data>
+  <data name="TemperatureTitle" xml:space="preserve"><value>Temperatuur</value></data>
+  <data name="TemperatureIntro" xml:space="preserve"><value>Wordt de processor warm, dan gaat het achtergrondwerk langzamer; wordt hij heet, dan pauzeert het tot de server is afgekoeld. De drempels wijzig je onder Instellingen, Temperatuur.</value></data>
+  <data name="HeatLevel_NORMAL" xml:space="preserve"><value>Normale snelheid</value></data>
+  <data name="HeatLevel_SLOW" xml:space="preserve"><value>Afgeremd</value></data>
+  <data name="HeatLevel_PAUSED" xml:space="preserve"><value>Gepauzeerd, te heet</value></data>
+  <data name="HeatLevel_OFF" xml:space="preserve"><value>Bewaking uitgeschakeld</value></data>
+  <data name="HeatLevel_NO_SENSOR" xml:space="preserve"><value>Geen temperatuur leesbaar</value></data>
+  <data name="HeatThresholds_3" xml:space="preserve"><value>Remt af vanaf {0}, pauzeert vanaf {1}, schakelt {2} eronder terug.</value></data>
+  <data name="HeatLimit_SYNOLOGY_1" xml:space="preserve"><value>Grens {0}: de temperatuur waarbij deze Synology zichzelf uitschakelt (haar scemd.xml).</value></data>
+  <data name="HeatLimit_SENSOR_1" xml:space="preserve"><value>Grens {0}: de kritieke temperatuur die de sensor meldt.</value></data>
+  <data name="HeatLimit_DEFAULT_1" xml:space="preserve"><value>Grens {0}: de uitschakeltemperatuur van Synology-processors. Koppel voor de waarde van je eigen model /usr/syno/etc.defaults/scemd.xml alleen-lezen aan /synology/scemd.xml.</value></data>
+  <data name="HeatNoSensorHint" xml:space="preserve"><value>De server vindt geen processortemperatuur. Docker toont containers standaard de sensoren in /sys; in een virtuele machine of onder Windows zijn er misschien geen.</value></data>
+  <data name="TemperatureSensors" xml:space="preserve"><value>Sensoren</value></data>
+  <data name="TemperatureSensor" xml:space="preserve"><value>Sensor</value></data>
+  <data name="TemperatureNow" xml:space="preserve"><value>Nu</value></data>
+  <data name="TemperatureHigh" xml:space="preserve"><value>Hoog</value></data>
+  <data name="TemperatureCritical" xml:space="preserve"><value>Kritiek</value></data>
+  <data name="TemperatureGuarded" xml:space="preserve"><value>hierop let de bewaking</value></data>
+  <data name="TemperatureProcessor" xml:space="preserve"><value>Processor</value></data>
 </root>

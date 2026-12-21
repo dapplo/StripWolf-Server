@@ -19,6 +19,7 @@
     {
         <BackgroundPauseBar PausedSince="_pausedSince" Changed="LoadAsync" />
     }
+    <HeatNotice Heat="_heat" />
     @if (_tasks.Count > 0 || _libraries.Any(l => _counts.TryGetValue(l.Id, out var c) && BackgroundWorkView.Conversions(c) is not null))
     {
         var names = _libraries.ToDictionary(l => l.Id, l => l.Name, StringComparer.Ordinal);
@@ -297,6 +298,7 @@
     private string _conversions = "";
     /// <summary>When an admin paused the scans, imports and conversions (null: they run)</summary>
     private DateTime? _pausedSince;
+    private HeatStateDto? _heat;
     private bool _progressLoaded;
     private Dictionary<string, LibraryCountsDto> _counts = new(StringComparer.Ordinal);
 
@@ -375,6 +377,7 @@
             }
             _conversions = Text.ConversionsPending(loaded.ConversionsWaiting, loaded.ConversionRunning);
             _pausedSince = loaded.BackgroundPausedSince;
+            _heat = loaded.Heat;
             _progressLoaded = true;
             _counts = (loaded.Libraries ?? []).ToDictionary(counts => counts.LibraryId, StringComparer.Ordinal);
             _tasks = loaded.Tasks ?? [];

@@ -130,6 +130,61 @@
     {
         var m = status.Memory;
         var d = status.Storage;
+        @if (status.Temperature is { } t)
+        {
+            var heat = t.State;
+            <section class="panel" data-testid="server-temperature">
+                <h2>@Text.TemperatureTitle</h2>
+                <p class="muted small">@Text.TemperatureIntro</p>
+                <dl class="meta">
+                    <dt>@Text.TemperatureNow</dt>
+                    <dd data-testid="temperature-now"><strong>@Text.Celsius(heat.Celsius)</strong>@(heat.Sensor is { } guardedName ? " · " + guardedName : "")</dd>
+                    <dt>@Text.TemperatureTitle</dt>
+                    <dd data-testid="temperature-level"><span class="chip@(heat.Level is "PAUSED" ? " warn" : "")">@Text.HeatLevel(heat.Level)</span></dd>
+                    @if (heat.Level is not "OFF")
+                    {
+                        <dt></dt><dd>@Text.HeatThresholds(heat.SlowAt, heat.PauseAt, heat.CoolDown)</dd>
+                        <dt></dt><dd class="muted small" data-testid="temperature-limit">@Text.HeatLimit(t.LimitSource, t.Limit)</dd>
+                    }
+                </dl>
+                @if (heat.Level == "NO_SENSOR" && t.Sensors.Count == 0)
+                {
+                    <p class="muted small" data-testid="temperature-no-sensor">@Text.HeatNoSensorHint</p>
+                }
+                @if (t.Sensors.Count > 0)
+                {
+                    <h3>@Text.TemperatureSensors</h3>
+                    <div class="table-wrap">
+                        <table class="table" data-testid="temperature-sensors">
+                            <thead><tr><th>@Text.TemperatureSensor</th><th>@Text.TemperatureNow</th><th>@Text.TemperatureHigh</th><th>@Text.TemperatureCritical</th></tr></thead>
+                            <tbody>
+                                @foreach (var sensor in t.Sensors)
+                                {
+                                    var guarded = sensor.Id == t.SensorId;
+                                    <tr>
+                                        <td>
+                                            @(sensor.Label is { } l ? sensor.Name + " " + l : sensor.Name)
+                                            @if (sensor.Processor)
+                                            {
+                                                <span class="chip">@Text.TemperatureProcessor</span>
+                                            }
+                                            @if (guarded)
+                                            {
+                                                <span class="muted small"> (@Text.TemperatureGuarded)</span>
+                                            }
+                                            <br /><code class="small">@sensor.Id</code>
+                                        </td>
+                                        <td>@Text.Celsius(sensor.Celsius)</td>
+                                        <td>@Text.Celsius(sensor.HighCelsius)</td>
+                                        <td>@Text.Celsius(sensor.CriticalCelsius)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        }
         <section class="panel">
             <h2>@Text.ServerMemory</h2>
             <dl class="meta" data-testid="server-memory">

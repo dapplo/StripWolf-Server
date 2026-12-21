@@ -259,7 +259,7 @@ list the books by ISBN source `OCR`. The capability `ocrIsbn` is listed only whe
 | Setting | Default | |
 |---|---|---|
 | `StripWolf:Ocr:ModelPath` | `ocr` next to the binary | the folder with the two model files |
-| `StripWolf:IdentificationSpeed` | `BALANCED` | books read at the same time, with the barcode search: `QUIET` one, `BALANCED` half the processors, `FAST` all but one (fewer with little memory) |
+| `StripWolf:IdentificationSpeed` | `QUIET` | books read at the same time, with the barcode search: `QUIET` one, `BALANCED` half the processors, `FAST` all but one (fewer with little memory) |
 | `StripWolf:IdentificationSlot` | (none) | a time slot of every day (`23:00-07:00`, server time zone) with a speed of its own |
 | `StripWolf:IdentificationSlotSpeed` | `FAST` | the speed inside the time slot |
 | `StripWolf:IdentificationReadAhead` | false | read the next book into the file cache while one is read (Linux; the test on the scan speed page measures whether it helps) |
