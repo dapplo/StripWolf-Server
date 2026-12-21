@@ -2541,4 +2541,41 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="DatabaseCleanupShrunk" xml:space="preserve"><value>Aufgeräumt um {0}: Die Datenbank ist von {1} auf {2} geschrumpft; {3}.</value></data>
   <data name="DatabaseCleanupNoDiskSpace" xml:space="preserve"><value>Aufgeräumt um {0}, aber auf der Festplatte ist kein Platz für die Kopie, die das Verkleinern der Datenbankdatei braucht; {1}.</value></data>
   <data name="DatabaseCleanupNothingFree" xml:space="preserve"><value>Aufgeräumt um {0}: Die Datenbankdatei hatte keinen freien Platz zum Zurückgeben; {1}.</value></data>
+  <data name="TaskType_FindMissingBooks" xml:space="preserve"><value>Fehlende Bücher auf anderen Servern suchen</value></data>
+  <data name="MissingBooks" xml:space="preserve"><value>Fehlende Bücher</value></data>
+  <data name="MissingBooksIntro" xml:space="preserve"><value>Serien, deren Nummern Lücken haben. Der Server sucht die fehlenden Bücher von selbst auf deinen anderen Servern; heruntergeladen wird erst, wenn du sie abrufst. Abgerufene Bücher gehen durch den Importordner ihrer Bibliothek.</value></data>
+  <data name="MissingAllLibraries" xml:space="preserve"><value>Alle Bibliotheken</value></data>
+  <data name="MissingFilterOpen" xml:space="preserve"><value>Fehlend</value></data>
+  <data name="MissingFilterFound" xml:space="preserve"><value>Auf einem anderen Server</value></data>
+  <data name="MissingFilterNotFound" xml:space="preserve"><value>Nicht gefunden</value></data>
+  <data name="MissingFilterDone" xml:space="preserve"><value>Vollständig oder ignoriert</value></data>
+  <data name="MissingSummary_2" xml:space="preserve"><value>{0} Serien, {1} fehlende Nummern</value></data>
+  <data name="MissingToCheck_1" xml:space="preserve"><value>Noch 1 Serie nachzuschlagen</value></data>
+  <data name="MissingToCheck_2" xml:space="preserve"><value>Noch {0} Serien nachzuschlagen</value></data>
+  <data name="MissingNone" xml:space="preserve"><value>Keine fehlenden Nummern gefunden.</value></data>
+  <data name="MissingNoRemotes" xml:space="preserve"><value>Füge einen anderen Server hinzu, um zu sehen, welche fehlenden Bücher er hat.</value></data>
+  <data name="MissingRemoteProblem_2" xml:space="preserve"><value>{0} antwortet nicht: {1}</value></data>
+  <data name="MissingHave_3" xml:space="preserve"><value>{0} Bücher hier, Nummern {1} bis {2}</value></data>
+  <data name="MissingNumbers" xml:space="preserve"><value>Es fehlen:</value></data>
+  <data name="MissingIgnoreNumber_1" xml:space="preserve"><value>Nummer {0} fehlt nicht</value></data>
+  <data name="MissingIgnored" xml:space="preserve"><value>Fehlt nicht:</value></data>
+  <data name="MissingRestoreNumber_1" xml:space="preserve"><value>Nummer {0} wieder als fehlend zählen</value></data>
+  <data name="MissingComplete" xml:space="preserve"><value>Als vollständig markieren</value></data>
+  <data name="MissingCompleteUndo" xml:space="preserve"><value>Nicht vollständig</value></data>
+  <data name="MissingIsComplete" xml:space="preserve"><value>Vollständig</value></data>
+  <data name="MissingCheckNow" xml:space="preserve"><value>Jetzt suchen</value></data>
+  <data name="MissingChecking" xml:space="preserve"><value>Suche auf den anderen Servern…</value></data>
+  <data name="MissingCheckedNone_1" xml:space="preserve"><value>Gesucht {0}: kein anderer Server hat sie</value></data>
+  <data name="MissingChecked_1" xml:space="preserve"><value>Gesucht {0}</value></data>
+  <data name="MissingNotChecked" xml:space="preserve"><value>Noch nicht gesucht</value></data>
+  <data name="MissingNewer" xml:space="preserve"><value>Neuer als dein letztes</value></data>
+  <data name="MissingOtherCopy" xml:space="preserve"><value>Weiteres Exemplar</value></data>
+  <data name="MissingRetrieve_0" xml:space="preserve"><value>Fehlende abrufen</value></data>
+  <data name="MissingRetrieve_1" xml:space="preserve"><value>Fehlende abrufen ({0})</value></data>
+  <data name="MissingSelectAll" xml:space="preserve"><value>Alle fehlenden auswählen</value></data>
+  <data name="MissingSelectNone" xml:space="preserve"><value>Keine auswählen</value></data>
+  <data name="MissingRetrieved_1" xml:space="preserve"><value>1 Buch wird heruntergeladen</value></data>
+  <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} Bücher werden heruntergeladen</value></data>
+  <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} hat noch keinen Importordner. Lege einen fest, um Bücher abzurufen:</value></data>
+  <data name="MissingOnImportPage" xml:space="preserve"><value>siehe Import-Seite</value></data>
 </root>

@@ -2541,4 +2541,41 @@ The link works once, until {1}.</value></data>
   <data name="DatabaseCleanupShrunk" xml:space="preserve"><value>Cleaned up at {0}: the database shrank from {1} to {2}; {3}.</value></data>
   <data name="DatabaseCleanupNoDiskSpace" xml:space="preserve"><value>Cleaned up at {0}, but the disk has no room for the copy that shrinking the database file needs; {1}.</value></data>
   <data name="DatabaseCleanupNothingFree" xml:space="preserve"><value>Cleaned up at {0}: the database file had no free room to give back; {1}.</value></data>
+  <data name="TaskType_FindMissingBooks" xml:space="preserve"><value>Looking for missing books on remote servers</value></data>
+  <data name="MissingBooks" xml:space="preserve"><value>Missing books</value></data>
+  <data name="MissingBooksIntro" xml:space="preserve"><value>Series whose numbers have gaps. The server looks for the missing books on your remote servers by itself; nothing is downloaded until you retrieve it. Retrieved books go through the import folder of their library.</value></data>
+  <data name="MissingAllLibraries" xml:space="preserve"><value>All libraries</value></data>
+  <data name="MissingFilterOpen" xml:space="preserve"><value>Missing</value></data>
+  <data name="MissingFilterFound" xml:space="preserve"><value>On a remote server</value></data>
+  <data name="MissingFilterNotFound" xml:space="preserve"><value>Not found</value></data>
+  <data name="MissingFilterDone" xml:space="preserve"><value>Complete or ignored</value></data>
+  <data name="MissingSummary_2" xml:space="preserve"><value>{0} series, {1} missing numbers</value></data>
+  <data name="MissingToCheck_1" xml:space="preserve"><value>1 series still to look up</value></data>
+  <data name="MissingToCheck_2" xml:space="preserve"><value>{0} series still to look up</value></data>
+  <data name="MissingNone" xml:space="preserve"><value>No missing numbers found.</value></data>
+  <data name="MissingNoRemotes" xml:space="preserve"><value>Add a remote server to see which missing books it has.</value></data>
+  <data name="MissingRemoteProblem_2" xml:space="preserve"><value>{0} does not answer: {1}</value></data>
+  <data name="MissingHave_3" xml:space="preserve"><value>{0} books here, numbers {1} to {2}</value></data>
+  <data name="MissingNumbers" xml:space="preserve"><value>Missing:</value></data>
+  <data name="MissingIgnoreNumber_1" xml:space="preserve"><value>Number {0} is not missing</value></data>
+  <data name="MissingIgnored" xml:space="preserve"><value>Not missing:</value></data>
+  <data name="MissingRestoreNumber_1" xml:space="preserve"><value>Count number {0} as missing again</value></data>
+  <data name="MissingComplete" xml:space="preserve"><value>Mark as complete</value></data>
+  <data name="MissingCompleteUndo" xml:space="preserve"><value>Not complete</value></data>
+  <data name="MissingIsComplete" xml:space="preserve"><value>Complete</value></data>
+  <data name="MissingCheckNow" xml:space="preserve"><value>Check now</value></data>
+  <data name="MissingChecking" xml:space="preserve"><value>Looking on the remote servers…</value></data>
+  <data name="MissingCheckedNone_1" xml:space="preserve"><value>Looked up {0}: no remote server has them</value></data>
+  <data name="MissingChecked_1" xml:space="preserve"><value>Looked up {0}</value></data>
+  <data name="MissingNotChecked" xml:space="preserve"><value>Not looked up yet</value></data>
+  <data name="MissingNewer" xml:space="preserve"><value>Newer than your last one</value></data>
+  <data name="MissingOtherCopy" xml:space="preserve"><value>Another copy</value></data>
+  <data name="MissingRetrieve_0" xml:space="preserve"><value>Retrieve missing</value></data>
+  <data name="MissingRetrieve_1" xml:space="preserve"><value>Retrieve missing ({0})</value></data>
+  <data name="MissingSelectAll" xml:space="preserve"><value>Select all missing</value></data>
+  <data name="MissingSelectNone" xml:space="preserve"><value>Select none</value></data>
+  <data name="MissingRetrieved_1" xml:space="preserve"><value>1 book is being downloaded</value></data>
+  <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} books are being downloaded</value></data>
+  <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} has no import folder yet. Give it one to retrieve books:</value></data>
+  <data name="MissingOnImportPage" xml:space="preserve"><value>see the Import page</value></data>
 </root>

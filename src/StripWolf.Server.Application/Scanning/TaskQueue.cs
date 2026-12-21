@@ -294,6 +294,23 @@ public sealed record FillMatchedIssuesTask(string LibraryId, string? SeriesId = 
 }
 
 /// <summary>
+/// Look up on the remote servers which of them have the missing books of a library's series (docs/missing-books.md, see
+/// <see cref="MissingBooks.MissingBooksService"/>): on the network lane beside the scans, or for one series at once on the quick lane
+/// (<see cref="SeriesId"/> set: an admin pressed "Check now")
+/// </summary>
+public sealed record FindMissingBooksTask(string LibraryId, string? SeriesId = null) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => SeriesId is null ? "missing-books:" + LibraryId : "missing-books-series:" + SeriesId;
+
+    public override bool NetworkOnly => SeriesId is null;
+
+    /// <summary>A person's series runs at once</summary>
+    public override bool Immediate => SeriesId is not null;
+}
+
+/// <summary>
 /// Write the details of the books into their files (docs/comicinfo.md, "Writing details into the files"): every book of one series
 /// (<see cref="SeriesId"/> set, a person asked for it), else the books of the library whose details changed since their file was last
 /// compared with them (the library option <see cref="Library.WriteDetailsToFiles"/>, after the other work)
@@ -460,7 +477,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         }
     }
 
-    private static bool FindsFileFacts(ServerTask task) => task is not (LookupIsbnTask or MatchIsbnByTitleTask or FillMatchedIssuesTask);
+    private static bool FindsFileFacts(ServerTask task) => task is not (LookupIsbnTask or MatchIsbnByTitleTask or FillMatchedIssuesTask or FindMissingBooksTask);
 
     /// <summary>
     /// For a task that gives way between steps (the crop of wide covers; the barcode, OCR, repeated pages and panel searches): the

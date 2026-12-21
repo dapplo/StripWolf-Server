@@ -58,6 +58,7 @@ More, with screenshots: [docs/features.md](docs/features.md).
 - [Import folders](docs/imports.md): an inbox per library for new comics, its decisions, journal and undo.
 - [Remote sync](docs/remote-sync.md): copying the comics this server lacks from a friend's Komga or StripWolf Server.
 - [Loose books](docs/loose-books.md): one-shots in a library's folder and joining them to a series.
+- [Missing books](docs/missing-books.md): the numbers a series lacks, found on remote servers and retrieved from there.
 - [ISBN lookup](docs/isbn-lookup.md): book details from online catalogues by ISBN or UPC, and "Fetch details" by title.
 - [OCR](docs/ocr.md): ISBNs read from imprint pages.
 - [Access log](docs/access-log.md): requests without sign-in, per address and day.

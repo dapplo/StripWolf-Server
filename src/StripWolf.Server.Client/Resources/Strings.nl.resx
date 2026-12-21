@@ -2541,4 +2541,41 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="DatabaseCleanupShrunk" xml:space="preserve"><value>Opgeruimd om {0}: de database kromp van {1} naar {2}; {3}.</value></data>
   <data name="DatabaseCleanupNoDiskSpace" xml:space="preserve"><value>Opgeruimd om {0}, maar de schijf heeft geen ruimte voor de kopie die het verkleinen van het databasebestand nodig heeft; {1}.</value></data>
   <data name="DatabaseCleanupNothingFree" xml:space="preserve"><value>Opgeruimd om {0}: het databasebestand had geen vrije ruimte om terug te geven; {1}.</value></data>
+  <data name="TaskType_FindMissingBooks" xml:space="preserve"><value>Ontbrekende boeken op andere servers zoeken</value></data>
+  <data name="MissingBooks" xml:space="preserve"><value>Ontbrekende boeken</value></data>
+  <data name="MissingBooksIntro" xml:space="preserve"><value>Series met gaten in hun nummering. De server zoekt de ontbrekende boeken zelf op je andere servers; er wordt pas iets gedownload als je het ophaalt. Opgehaalde boeken gaan via de importmap van hun bibliotheek.</value></data>
+  <data name="MissingAllLibraries" xml:space="preserve"><value>Alle bibliotheken</value></data>
+  <data name="MissingFilterOpen" xml:space="preserve"><value>Ontbrekend</value></data>
+  <data name="MissingFilterFound" xml:space="preserve"><value>Op een andere server</value></data>
+  <data name="MissingFilterNotFound" xml:space="preserve"><value>Niet gevonden</value></data>
+  <data name="MissingFilterDone" xml:space="preserve"><value>Compleet of genegeerd</value></data>
+  <data name="MissingSummary_2" xml:space="preserve"><value>{0} series, {1} ontbrekende nummers</value></data>
+  <data name="MissingToCheck_1" xml:space="preserve"><value>Nog 1 serie op te zoeken</value></data>
+  <data name="MissingToCheck_2" xml:space="preserve"><value>Nog {0} series op te zoeken</value></data>
+  <data name="MissingNone" xml:space="preserve"><value>Geen ontbrekende nummers gevonden.</value></data>
+  <data name="MissingNoRemotes" xml:space="preserve"><value>Voeg een andere server toe om te zien welke ontbrekende boeken die heeft.</value></data>
+  <data name="MissingRemoteProblem_2" xml:space="preserve"><value>{0} antwoordt niet: {1}</value></data>
+  <data name="MissingHave_3" xml:space="preserve"><value>{0} boeken hier, nummers {1} tot en met {2}</value></data>
+  <data name="MissingNumbers" xml:space="preserve"><value>Ontbreekt:</value></data>
+  <data name="MissingIgnoreNumber_1" xml:space="preserve"><value>Nummer {0} ontbreekt niet</value></data>
+  <data name="MissingIgnored" xml:space="preserve"><value>Ontbreekt niet:</value></data>
+  <data name="MissingRestoreNumber_1" xml:space="preserve"><value>Nummer {0} weer als ontbrekend tellen</value></data>
+  <data name="MissingComplete" xml:space="preserve"><value>Als compleet markeren</value></data>
+  <data name="MissingCompleteUndo" xml:space="preserve"><value>Niet compleet</value></data>
+  <data name="MissingIsComplete" xml:space="preserve"><value>Compleet</value></data>
+  <data name="MissingCheckNow" xml:space="preserve"><value>Nu zoeken</value></data>
+  <data name="MissingChecking" xml:space="preserve"><value>Zoeken op de andere servers…</value></data>
+  <data name="MissingCheckedNone_1" xml:space="preserve"><value>Gezocht {0}: geen andere server heeft ze</value></data>
+  <data name="MissingChecked_1" xml:space="preserve"><value>Gezocht {0}</value></data>
+  <data name="MissingNotChecked" xml:space="preserve"><value>Nog niet gezocht</value></data>
+  <data name="MissingNewer" xml:space="preserve"><value>Nieuwer dan je laatste</value></data>
+  <data name="MissingOtherCopy" xml:space="preserve"><value>Ander exemplaar</value></data>
+  <data name="MissingRetrieve_0" xml:space="preserve"><value>Ontbrekende ophalen</value></data>
+  <data name="MissingRetrieve_1" xml:space="preserve"><value>Ontbrekende ophalen ({0})</value></data>
+  <data name="MissingSelectAll" xml:space="preserve"><value>Alle ontbrekende selecteren</value></data>
+  <data name="MissingSelectNone" xml:space="preserve"><value>Niets selecteren</value></data>
+  <data name="MissingRetrieved_1" xml:space="preserve"><value>1 boek wordt gedownload</value></data>
+  <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} boeken worden gedownload</value></data>
+  <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} heeft nog geen importmap. Stel er een in om boeken op te halen:</value></data>
+  <data name="MissingOnImportPage" xml:space="preserve"><value>zie de importpagina</value></data>
 </root>

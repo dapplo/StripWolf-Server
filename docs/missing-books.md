@@ -1,0 +1,50 @@
+# Missing books
+
+The admin page **Missing books** (`/admin/missing-books`, API in `stripwolf-api.md`, "Missing books") shows which numbers a series
+lacks, looks for them on the known remote servers (`remote-sync.md`, `imports.md` "From a remote server") and downloads the ones an
+admin picks.
+
+## Which numbers are missing
+
+The gaps are worked out from the stored book numbers whenever they are asked for (`GapFinder`), so they are right after every scan,
+import or edit.
+
+- **A number must be real.** It counts when it stands in the file name or ComicInfo.xml or when somebody set it. The number a
+  server gives a book that has none is only its position in the series (a special `S06` listed as 27) and does not count: it would
+  make false gaps.
+- `7`, `007`, `7.0` and `7a` are number 7. 0, numbers between two (`7.5`) and numbers above 9999 (dates, codes) are left out.
+- **Where a series begins**: at 1 when at least half of 1 to its highest number is here; otherwise at its first number when at least
+  half from there on is here (a run that starts later). A folder that fits neither, such as a reading order with numbers of many
+  series, is not listed, nor is a series with fewer than two numbers.
+- One-shots and deleted, ignored or superseded books do not take part.
+
+What comes after the highest number here cannot be known from the numbers. When a remote has books that go on after it (at most 5
+from one to the next), they are offered as "Newer than your last one".
+
+An admin can mark a series as **complete**, which takes all its numbers off the list, or ignore single numbers (never published, not
+wanted). Both can be undone. Folder name tags such as `(c)` play no part.
+
+## Looking for them on the remote servers
+
+`FindMissingBooksTask` runs on the network lane, per library, after a scan, at the start, when a remote server is added and when the
+hourly check finds a series that is due: never looked up, looked up more than 7 days ago (12 hours when the look-up failed), or
+with a number that is missing since. It rests a second between two series and lets other work go ahead after a minute, since a
+remote belongs to someone else. "Check now" looks up one series at once, ahead of the background work.
+
+Per series the remote is searched for the title and the folder name, without articles and status tags. A remote series counts when
+its name is the same apart from case, accents, punctuation and a leading or trailing article ("Rode Ridder, De"), and when its
+library is not one of another language. Of its books, those count whose *file name* gives a missing or following number and
+that are not here already (the same file, or the same book in another file). A remote that does not answer is named on the page; its
+series stay due.
+
+## Retrieving
+
+Nothing is downloaded by itself. "Retrieve missing" downloads the ticked books as imports from a remote (`imports.md`): into the
+library's import folder, in a folder named after the series here, and then the import places them like any other file, by the
+folder's own rules. The library therefore needs an import folder. The best copy of each missing number is ticked at first (CBZ before other
+formats, then the larger file); newer books and further copies are not.
+
+## Code
+
+`GapFinder` (Domain), `MissingBooksService` (Application), `MissingBooksRepository` (Persistence; tables `missing_choice`,
+`missing_remote_check`, `missing_remote_book`), `MissingBooksEndpoints` (StripWolfApi), `Pages/Admin/MissingBooks.razor` (Client).

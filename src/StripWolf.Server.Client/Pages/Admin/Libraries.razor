@@ -93,7 +93,7 @@
     {
         <p class="muted small" data-testid="conversions-pending"><a href="admin/conversions">@_conversions</a></p>
     }
-    <p class="muted small"><a href="admin/duplicates" data-testid="duplicates-link"><Icon Name="copy" /> @Text.Duplicates</a> · <a href="admin/ignored">@Text.IgnoredFiles</a> · <a href="admin/loose-books" data-testid="loose-books-link">@Text.LooseBooks</a></p>
+    <p class="muted small"><a href="admin/duplicates" data-testid="duplicates-link"><Icon Name="copy" /> @Text.Duplicates</a> · <a href="admin/ignored">@Text.IgnoredFiles</a> · <a href="admin/loose-books" data-testid="loose-books-link">@Text.LooseBooks</a> · <a href="admin/missing-books" data-testid="missing-books-link">@Text.MissingBooks</a></p>
     @if (_libraries.Count == 0 && _librariesFailed)
     {
         <div class="empty" role="alert" data-testid="libraries-failed">
