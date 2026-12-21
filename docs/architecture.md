@@ -837,6 +837,17 @@ same: the library's write folder (`convertToCbz`), else the converted cache (ahe
 the cache, `PageService` reads pages and page thumbnails from it (the entry `0001.jpg` … of the page; same bytes, so ETags and
 media types do not change). Until then, and when the conversion fails, pages come from the solid archive as before.
 
+The barcode search and the OCR read several pages of a book, some at the front and some at the back, and ask for the back cover
+first. On a solid archive without a CBZ each of those pages would be a pass of its own from the start of the archive, so they
+fetch their pages together (`Reading/PagesAhead.cs`, from `PageReader.Ahead`): the wanted pages are split at their widest gap
+into a front and a back group, and the first page asked of a group reads that whole group in one sequential pass
+(`IComicArchive.ReadEntriesUntil`, which stops after the group's last page) and holds the other pages' bytes until they are
+asked for. A search that finds its code on the front pages never reads to the back; one that needs both reads the archive twice
+instead of once per page. At most 64 MiB are held per book; a page that does not fit, or a pass that fails, is read the usual
+way. Measured on eight real solid CBRs of 30 to 150 MB: the OCR of the five books without a barcode took 12.7 s instead of
+28.4 s (one worker); the barcode search stayed at 9 s, because its front pages are cheap to reach either way. A converted CBZ
+always wins: with one, no pages are fetched ahead.
+
 `Files/Archives/CbzRepacker.cs` writes the CBZ in **one sequential pass** (`IComicArchive.ReadEntries`, never random access): each page
 entry is copied byte for byte into a stored (not deflated) ZIP entry named by its page number, in page order. A page that comes
 earlier in the archive's physical order than its turn is spilled to a temporary file (in `DataPath/cache/tmp`, deleted at once and
