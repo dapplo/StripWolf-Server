@@ -28,6 +28,15 @@ public interface IDatabaseMaintenance
 
     /// <summary>Returns cached memory of idle connections to the system; the number of connections trimmed</summary>
     Task<int> ReleaseMemoryAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// When the daily maintenance (<c>MaintenanceTask</c>) last ran, kept in the database so a server restarted more often than once
+    /// a day still runs it; null when it never ran
+    /// </summary>
+    Task<DateTimeOffset?> LastMaintenanceAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Notes that the daily maintenance ran at <paramref name="at"/></summary>
+    Task NoteMaintenanceAsync(DateTimeOffset at, CancellationToken cancellationToken = default);
 }
 
 /// <summary>What <see cref="IDatabaseMaintenance.CompactAsync"/> did</summary>

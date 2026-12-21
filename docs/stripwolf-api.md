@@ -235,7 +235,8 @@ GET /api/stripwolf/v1/sync?since=18342&limit=500
 ```
 
 `resync: true` means the server cannot tell what changed since your cursor: the cursor is older than the retained change log (the
-log keeps 30 days), it comes from another server or a restored database, or the user's access (shared libraries, restrictions)
+log keeps 30 days; the daily maintenance also drops rows older than a day that a later row of the same entity supersedes, which
+changes no answer), it comes from another server or a restored database, or the user's access (shared libraries, restrictions)
 changed. **Drop the local state** for this server and start a full pass with `GET sync` (no `since`). A `continuation` can also
 answer `resync: true` (when the log was pruned during a very long pass); start over in the same way.
 
@@ -1725,8 +1726,10 @@ on "Refresh"; it does not poll.
 - `memory.container`: the memory of the server's control group, the figure Docker and Synology's Container Manager show
   (cgroup v1 or v2; null where there is none, e.g. Windows). `usageBytes` is everything charged to it, `processBytes` the
   processes' own memory (`rss`, `anon`), `fileCacheBytes` cached file contents (of it `activeFileCacheBytes` read repeatedly and
-  `inactiveFileCacheBytes` read once, which `docker stats` leaves out), the rest is kernel memory. `limitBytes`: the group's memory
-  limit, null without one.
+  `inactiveFileCacheBytes` read once, which `docker stats` and Synology's Container Manager leave out: they show `usageBytes`
+  minus `inactiveFileCacheBytes`), the rest is kernel memory. `databaseCachedBytes`: how much of the file cache is the database
+  and its `-wal` file (Linux `mincore`, reads nothing from the disk; it stays cached when memory is given back while the setting
+  `KeepDatabaseCached` is on), null where it cannot be told. `limitBytes`: the group's memory limit, null without one.
 - `cpu.averagePercent`: processor time since the start in percent of all processors; `recentPercent` the same since the previous
   `GET admin/server` (at most an hour ago, null otherwise), over `recentSeconds`.
 - `storage.databaseWalBytes`: the `-wal` and `-shm` files next to the database. `freeBytes`, `totalBytes`: the data folder's volume

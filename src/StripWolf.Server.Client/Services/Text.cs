@@ -1004,6 +1004,11 @@ public static class Text
     public static string MemoryAvailableHint => L("MemoryAvailableHint");
     public static string ContainerMemory => L("ContainerMemory");
     public static string ContainerTotal => L("ContainerTotal");
+    public static string ContainerShown => L("ContainerShown");
+    public static string ContainerShownHint => L("ContainerShownHint");
+    public static string ContainerDatabase => L("ContainerDatabase");
+    public static string ContainerDatabaseHint => L("ContainerDatabaseHint");
+    public static string ContainerDatabaseValue(long cached, long size) => F("ContainerDatabaseValue", Bytes(cached), Bytes(size));
     public static string ContainerProcess => L("ContainerProcess");
     public static string ContainerProcessHint => L("ContainerProcessHint");
     public static string ContainerFileCache => L("ContainerFileCache");

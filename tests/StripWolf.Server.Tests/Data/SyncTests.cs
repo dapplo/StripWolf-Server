@@ -1,4 +1,5 @@
 using StripWolf.Server.Domain;
+using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -179,4 +180,41 @@ public sealed class SyncTests
         await db.Sync.PruneAsync(TimeSpan.FromDays(3650), cancellationToken: Ct);
         Assert.Equal(min, await db.Sync.MinimumCursorAsync(Ct));
     }
+
+    [Fact]
+    public async Task Pruning_deletes_superseded_rows_older_than_a_day_without_changing_any_answer()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var user = await db.AddUserAsync();
+        var series = await db.AddSeriesAsync(library, "S", 3, "1", "2");
+        await db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdate { Title = "First" }, LibraryAccess.All, Ct);
+        await db.Progress.UpdateAsync(user.Id, series.BooksAdded[0], new ReadProgressUpdate(2, null), LibraryAccess.All, Ct);
+        var cursor = await db.Sync.CurrentCursorAsync(Ct);
+        await db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdate { Title = "Second" }, LibraryAccess.All, Ct);
+        await db.Progress.UpdateAsync(user.Id, series.BooksAdded[0], new ReadProgressUpdate(3, null), LibraryAccess.All, Ct);
+        db.Clock.Advance(TimeSpan.FromDays(2));
+        // a change of the last day keeps the rows it supersedes... none here: it is the newest row of its entity
+        await db.Progress.UpdateAsync(user.Id, series.BooksAdded[1], new ReadProgressUpdate(1, null), LibraryAccess.All, Ct);
+
+        static string Answer(SyncResult result) => string.Join("|", result.Series.Select(s => s.Id + ":" + s.Metadata.Title).Order())
+            + "#" + string.Join("|", result.Books.Select(b => b.Id).Order())
+            + "#" + string.Join("|", result.ReadProgress.Select(p => p.BookId + ":" + p.Progress.Page).Order());
+        var fromStart = Answer(await db.Sync.GetChangesAsync(0, user.Id, LibraryAccess.All, cancellationToken: Ct));
+        var fromCursor = Answer(await db.Sync.GetChangesAsync(cursor, user.Id, LibraryAccess.All, cancellationToken: Ct));
+        var rowsBefore = await RowsAsync(db);
+
+        var deleted = await db.Sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: Ct);
+
+        Assert.True(deleted > 0);
+        Assert.Equal(rowsBefore - deleted, await RowsAsync(db));
+        // nothing was older than 30 days: no client has to resync
+        Assert.Equal(0, await db.Sync.MinimumCursorAsync(Ct));
+        Assert.Equal(fromStart, Answer(await db.Sync.GetChangesAsync(0, user.Id, LibraryAccess.All, cancellationToken: Ct)));
+        Assert.Equal(fromCursor, Answer(await db.Sync.GetChangesAsync(cursor, user.Id, LibraryAccess.All, cancellationToken: Ct)));
+        Assert.Equal(0, await db.Sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: Ct));
+    }
+
+    private static Task<long> RowsAsync(TestDatabase db) =>
+        db.Database.ReadAsync(session => session.Command("SELECT COUNT(*) FROM change_log").ScalarLong(), Ct);
 }

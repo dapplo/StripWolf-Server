@@ -63,6 +63,12 @@ public interface IComicFiles
     bool ReadAheadFile(string path);
 
     /// <summary>
+    /// How many bytes of a file the operating system holds in its cache right now (Linux; reads nothing from the disk); null where
+    /// it cannot be told (other systems, the file is gone or unreadable)
+    /// </summary>
+    long? CachedBytes(string path);
+
+    /// <summary>
     /// <see cref="ForgetCachedFile"/> for every file in a folder and its subfolders (links are not followed); returns how many files
     /// were dropped. For the server's own data (thumbnails, caches) when it is idle.
     /// </summary>

@@ -226,9 +226,15 @@
             <section class="panel">
                 <h2>@Text.ContainerMemory</h2>
                 <dl class="meta" data-testid="server-container-memory">
-                    <dt>@Text.ContainerTotal</dt><dd data-testid="container-total"><strong>@Text.Bytes(c.UsageBytes)</strong></dd>
+                    <dt title="@Text.ContainerShownHint">@Text.ContainerShown</dt><dd data-testid="container-shown"><strong>@Text.Bytes(Math.Max(0, c.UsageBytes - c.InactiveFileCacheBytes))</strong></dd>
+                    <dt>@Text.ContainerTotal</dt><dd data-testid="container-total">@Text.Bytes(c.UsageBytes)</dd>
                     <dt title="@Text.ContainerProcessHint">@Text.ContainerProcess</dt><dd data-testid="container-process">@Text.Bytes(c.ProcessBytes)</dd>
                     <dt>@Text.ContainerFileCache</dt><dd data-testid="container-file-cache">@Text.ContainerFileCacheValue(c.FileCacheBytes, c.ActiveFileCacheBytes, c.InactiveFileCacheBytes)</dd>
+                    @if (c.DatabaseCachedBytes is { } database)
+                    {
+                        <dt title="@Text.ContainerDatabaseHint">@Text.ContainerDatabase</dt>
+                        <dd data-testid="container-database">@Text.ContainerDatabaseValue(database, status.Storage.DatabaseBytes + status.Storage.DatabaseWalBytes)</dd>
+                    }
                     @if (other > 0)
                     {
                         <dt>@Text.ContainerOther</dt><dd>@Text.Bytes(other)</dd>

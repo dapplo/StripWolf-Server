@@ -207,6 +207,8 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 var pruned = await sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: cancellationToken);
                 await database.OptimizeAsync(cancellationToken);
                 logger.LogInformation("Maintenance: pruned {Count} change log rows", pruned);
+                // the next daily run counts from here, also across restarts (the scheduler reads it at its start)
+                await database.NoteMaintenanceAsync(services.GetRequiredService<TimeProvider>().GetUtcNow(), cancellationToken);
                 var disk = services.GetRequiredService<Uploads.DiskSpace>();
                 var compaction = await database.CompactAsync(disk.Available, cancellationToken: cancellationToken);
                 if (compaction.Outcome == DatabaseCompactionOutcome.NoDiskSpace)
@@ -240,6 +242,7 @@ public sealed class Scheduler(
     UnfinishedWork unfinished,
     Updates.UpdateService updates,
     StripWolfOptions options,
+    IDatabaseMaintenance database,
     TimeProvider clock,
     ILogger<Scheduler> logger) : BackgroundService
 {
@@ -272,7 +275,14 @@ public sealed class Scheduler(
 
             await SyncWatchersAsync(stoppingToken);
 
-            var lastMaintenance = started;
+            // counted from the last run, which the database keeps: a server restarted more often than once a day (an update with
+            // every pre-release) would otherwise never get to it, and the change log and the free pages of the database would grow
+            var lastMaintenance = await database.LastMaintenanceAsync(stoppingToken) is { } ran && ran <= started ? ran : started;
+            if (lastMaintenance == started)
+            {
+                // a new database (or a clock that went back): the first day counts from now, across restarts too
+                await database.NoteMaintenanceAsync(started, stoppingToken);
+            }
             var lastLookupRetry = started;
             var lastDetailsWrite = started;
             using var timer = new PeriodicTimer(Tick, clock);

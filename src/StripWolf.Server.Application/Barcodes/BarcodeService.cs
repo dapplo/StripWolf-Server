@@ -99,11 +99,21 @@ public sealed class BarcodeService(
         var lookupBatch = new IsbnLookupBatch();
         var watch = Stopwatch.StartNew();
         int done = 0, found = 0, upcs = 0;
+        // every book read ahead leaves the file cache again, searched or not
+        using var booksAhead = readAhead.Begin(library, count);
         try
         {
             var finished = await runner.RunAsync(Self, pending, count, () => workers.Books, async (_, bookId, token) =>
             {
-                var (isbn, upc) = await ScanAsync(library, bookId, token);
+                bool isbn, upc;
+                try
+                {
+                    (isbn, upc) = await ScanAsync(library, bookId, token);
+                }
+                finally
+                {
+                    booksAhead.Done(bookId);
+                }
                 Interlocked.Increment(ref done);
                 if (isbn)
                 {
@@ -128,7 +138,7 @@ public sealed class BarcodeService(
                     }
                 }
                 progress.BarcodeDone(isbn, upc);
-            }, cancellationToken, readAhead.WhenOn(library));
+            }, cancellationToken, booksAhead.Next);
             if (!finished)
             {
                 logger.LogInformation("Reading barcodes of library {Library} paused after {Done} books: other work is queued", library.Name, done);

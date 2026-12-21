@@ -577,6 +577,11 @@
   <data name="MemoryAvailableHint" xml:space="preserve"><value>De geheugenlimiet van de container, anders het RAM van de machine</value></data>
   <data name="ContainerMemory" xml:space="preserve"><value>Container (zoals Docker en Synology tellen)</value></data>
   <data name="ContainerTotal" xml:space="preserve"><value>Totaal</value></data>
+  <data name="ContainerShown" xml:space="preserve"><value>Getoond door Container Manager</value></data>
+  <data name="ContainerShownHint" xml:space="preserve"><value>Wat docker stats en Synology’s Container Manager tonen: het totaal zonder de eenmaal gelezen bestandscache, die de kernel als eerste terugneemt</value></data>
+  <data name="ContainerDatabase" xml:space="preserve"><value>Daarvan in de bestandscache: de database</value></data>
+  <data name="ContainerDatabaseValue" xml:space="preserve"><value>{0} van {1}</value></data>
+  <data name="ContainerDatabaseHint" xml:space="preserve"><value>Het deel van het databasebestand en zijn write-ahead-log in de bestandscache. Het blijft daar bij het vrijgeven van geheugen zolang de instelling „Database in het geheugen houden” aan staat, zodat beheerpagina's en zoekopdrachten het niet opnieuw van de schijf hoeven te lezen.</value></data>
   <data name="ContainerProcess" xml:space="preserve"><value>Serverproces</value></data>
   <data name="ContainerProcessHint" xml:space="preserve"><value>Geheugen dat het serverprogramma zelf inneemt (heaps en stacks); hetzelfde als „In gebruik” hierboven zonder ingelezen bestanden</value></data>
   <data name="ContainerFileCache" xml:space="preserve"><value>Bestandscache</value></data>

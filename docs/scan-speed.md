@@ -115,7 +115,10 @@ processors, the memory and the disks of the machine:
 - **Read the next book ahead** (`StripWolf:IdentificationReadAhead`, off by default, Linux only): while a worker searches a
   book, the operating system already reads that worker's next book into its file cache, whole and in file order. A search reads a
   few pages from all over an archive; on a hard disk each is a seek, from the cache none. It reads the whole file where the search
-  needs a part of it, so on a disk without seek times it can cost more than it gains.
+  needs a part of it, so on a disk without seek times it can cost more than it gains. Every file read ahead leaves the cache
+  again (`ReadAheadRun`): when its book's search is over, also a search that opened no file because earlier searches kept every
+  page it needed; when a found series moved ahead of it (at most twice as many books as workers are read ahead at a time); and
+  when the run ends or gives way. Before, such files stayed in the cache, which Docker and Synology count as the container's memory.
 
 The **Barcode and OCR test** on the same page measures both on the library's own books. It takes a sample (40 books by default,
 5 to 500, every n-th analyzed book in path order) and runs it through the real searches without storing anything: first the

@@ -105,6 +105,86 @@ internal static partial class FileCache
         return forgotten;
     }
 
+    /// <summary>
+    /// How many bytes of a file are in the cache right now (Linux: <c>mincore</c> over a read-only mapping of the file, which reads
+    /// nothing from the disk); null when it cannot be told (not Linux, the file is gone or unreadable)
+    /// </summary>
+    public static long? CachedBytes(string path)
+    {
+        if (!_available)
+        {
+            return null;
+        }
+        try
+        {
+            using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var length = RandomAccess.GetLength(handle);
+            if (length == 0)
+            {
+                return 0;
+            }
+            var added = false;
+            try
+            {
+                handle.DangerousAddRef(ref added);
+                var address = Mmap(0, (nuint)length, ProtRead, MapShared, (int)handle.DangerousGetHandle(), 0);
+                if (address == MapFailed)
+                {
+                    return null;
+                }
+                try
+                {
+                    var pageSize = Environment.SystemPageSize;
+                    // one byte per page; the lowest bit says whether it is in memory
+                    var pages = new byte[(length + pageSize - 1) / pageSize];
+                    if (Mincore(address, (nuint)length, pages) != 0)
+                    {
+                        return null;
+                    }
+                    long resident = 0;
+                    foreach (var page in pages)
+                    {
+                        resident += page & 1;
+                    }
+                    return Math.Min(length, resident * pageSize);
+                }
+                finally
+                {
+                    _ = Munmap(address, (nuint)length);
+                }
+            }
+            finally
+            {
+                if (added)
+                {
+                    handle.DangerousRelease();
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary><c>PROT_READ</c>, <c>MAP_SHARED</c> and <c>MAP_FAILED</c> (Linux, every architecture)</summary>
+    private const int ProtRead = 1;
+    private const int MapShared = 1;
+    private static readonly nint MapFailed = -1;
+
+    [LibraryImport("libc.so.6", EntryPoint = "mmap")]
+    private static partial nint Mmap(nint address, nuint length, int protection, int flags, int fileDescriptor, long offset);
+
+    [LibraryImport("libc.so.6", EntryPoint = "munmap")]
+    private static partial int Munmap(nint address, nuint length);
+
+    [LibraryImport("libc.so.6", EntryPoint = "mincore")]
+    private static partial int Mincore(nint address, nuint length, [Out] byte[] vector);
+
     [LibraryImport("libc.so.6", EntryPoint = "posix_fadvise")]
     private static partial int PosixFadvise(int fileDescriptor, long offset, long length, int advice);
 }

@@ -157,6 +157,8 @@ public sealed class OcrService(
         var lookupBatch = new IsbnLookupBatch();
         var watch = Stopwatch.StartNew();
         int done = 0, found = 0, upcs = 0, textPages = 0;
+        // every book read ahead leaves the file cache again, searched or not
+        using var booksAhead = readAhead.Begin(library, count);
         try
         {
             var finished = await runner.RunAsync(Self, pending, count, () => workers.OcrBooks, async (worker, bookId, token) =>
@@ -164,7 +166,17 @@ public sealed class OcrService(
                 var reader = readers[worker] ??= await background.Run(engine.Load, token);
                 // the worker's page buffer, reused from page to page instead of a new array of several MB on the large object heap
                 byte[] Buffer(int length) => buffers[worker] is { } pixels && pixels.Length >= length ? pixels : buffers[worker] = new byte[length];
-                var (isbn, upc, read) = await ScanAsync(reader, library, bookId, order, token, known, Buffer);
+                bool isbn, upc;
+                int read;
+                try
+                {
+                    (isbn, upc, read) = await ScanAsync(reader, library, bookId, order, token, known, Buffer);
+                }
+                finally
+                {
+                    // also a search that took every page from what earlier ones kept and opened no file
+                    booksAhead.Done(bookId);
+                }
                 Interlocked.Increment(ref done);
                 Interlocked.Add(ref textPages, read);
                 if (upc)
@@ -194,7 +206,7 @@ public sealed class OcrService(
                 // ONNX Runtime and the decoder leave their freed working memory in the C heap; given back after each book, the
                 // process does not creep up over a run of thousands of books
                 NativeHeap.Trim();
-            }, cancellationToken, readAhead.WhenOn(library));
+            }, cancellationToken, booksAhead.Next);
             if (!finished)
             {
                 logger.LogInformation("Reading imprint pages of library {Library} paused after {Done} books: other work is queued", library.Name, done);

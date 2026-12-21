@@ -11,7 +11,7 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// walked at most once a minute (thousands of covers on a slow disk), so pressing "Refresh" repeatedly costs nothing.
 /// </summary>
 public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance database, CacheFolders caches, IdleTrimmer trimmer, TimeProvider clock,
-    TemperatureGuard? heat = null)
+    IComicFiles comicFiles, TemperatureGuard? heat = null)
 {
     private static readonly TimeSpan FolderSizesValid = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan RecentCpuWindow = TimeSpan.FromHours(1);
@@ -61,7 +61,7 @@ public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance databas
             LastTrimAt: trimmedAt?.UtcDateTime,
             WorkingSetAfterTrimBytes: trimmedAt is null ? null : trimmer.WorkingSetAfterTrim,
             IdleTrimSeconds: (int)trimmer.Delay.TotalSeconds,
-            Container: ContainerMemoryReader.Read());
+            Container: ContainerMemoryReader.Read() is { } container ? container with { DatabaseCachedBytes = DatabaseCached() } : null);
 
         var folders = GetFolderSizes(now);
         var databaseFile = database.FilePath ?? "";
@@ -95,6 +95,16 @@ public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance databas
             Memory: memory,
             Storage: storage,
             Temperature: heat?.Report);
+    }
+
+    /// <summary>The cached bytes of the database file and its write-ahead log (no disk reads); null when they cannot be told</summary>
+    private long? DatabaseCached()
+    {
+        if (database.FilePath is not { Length: > 0 } file || comicFiles.CachedBytes(file) is not { } main)
+        {
+            return null;
+        }
+        return main + (File.Exists(file + "-wal") ? comicFiles.CachedBytes(file + "-wal") ?? 0 : 0);
     }
 
     /// <summary>Gives memory back now ("Free memory now"), like the idle trim</summary>
