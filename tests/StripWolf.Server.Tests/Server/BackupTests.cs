@@ -433,14 +433,36 @@ public class BackupTests
         Assert.Equal(DatabaseState.Damaged, startup.Inspect().State);
     }
 
-    /// <summary>Overwrites a few pages in the middle of a database file with noise</summary>
+    /// <summary>
+    /// Overwrites a page in use in the middle of a database file with noise: the root page of the b-tree in the middle of the file.
+    /// A fixed offset could hit a free page, which no check reads (the file's layout depends on what the server wrote before).
+    /// </summary>
     internal static void Damage(string file)
     {
-        var length = new FileInfo(file).Length;
+        long pageSize;
+        long page;
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
+        {
+            connection.Open();
+            using var size = connection.CreateCommand();
+            size.CommandText = "PRAGMA page_size";
+            pageSize = (long)size.ExecuteScalar()!;
+            using var roots = connection.CreateCommand();
+            roots.CommandText = "SELECT rootpage FROM sqlite_schema WHERE rootpage > 1 ORDER BY rootpage";
+            var pages = new List<long>();
+            using (var reader = roots.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    pages.Add(reader.GetInt64(0));
+                }
+            }
+            page = pages[pages.Count / 2];
+        }
         using var stream = new FileStream(file, FileMode.Open, FileAccess.Write);
-        var noise = new byte[4096 * 4];
+        var noise = new byte[pageSize];
         new Random(7).NextBytes(noise);
-        stream.Position = Math.Max(4096, length / 2 / 4096 * 4096);
+        stream.Position = (page - 1) * pageSize;
         stream.Write(noise);
     }
 
