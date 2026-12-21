@@ -185,6 +185,8 @@ public sealed class BarcodeService(
         BarcodeResult? barcode = null;
         var page = pageList[^1];
         var failed = 0;
+        // a solid archive is read once for all its candidate pages, not once per page
+        await using var ahead = pages.Ahead(book, [.. candidates.Select(number => pageList[number - 1])]);
         try
         {
             foreach (var number in candidates)
@@ -192,7 +194,7 @@ public sealed class BarcodeService(
                 var candidate = pageList[number - 1];
                 try
                 {
-                    barcode = await ReadAsync(book, candidate, cancellationToken);
+                    barcode = await ReadAsync(book, candidate, ahead, cancellationToken);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
@@ -230,7 +232,7 @@ public sealed class BarcodeService(
     }
 
     /// <summary>The barcode of a page: a PDF page from its converted CBZ or rendered (not cached), any other page from the archive</summary>
-    private async Task<BarcodeResult?> ReadAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
+    private async Task<BarcodeResult?> ReadAsync(ReadableBook book, BookPageInfo page, PagesAhead? ahead, CancellationToken cancellationToken)
     {
         if (PdfPages.IsPdf(book.Info))
         {
@@ -253,7 +255,7 @@ public sealed class BarcodeService(
             return await background.Run(() => barcodeReader.FindInPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel), cancellationToken);
         }
         // an archive opened for this is closed by the caller once the book's pages are searched
-        await using (var bytes = await pages.ReadPageAsync(book, page, cancellationToken))
+        await using (var bytes = await pages.ReadPageAsync(book, page, cancellationToken, ahead))
         {
             return await images.ReadLuminanceAsync(bytes, barcodeReader.MinLongEdge, barcodeReader.Find, cancellationToken, WorkPriority.Background);
         }

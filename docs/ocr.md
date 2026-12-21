@@ -31,6 +31,10 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
    `MaxTextPages` limit then spends its pages on the likely ones; the back cover is not counted in it, and is still read as a
    whole page without the text page test). The order is worked out at the start of each run from the stored finds; the Server page shows it per
    library ("Where the OCR finds ISBNs", `GET admin/ocr/page-order`).
+
+   **Solid archives.** A solid RAR or 7z without a converted CBZ gives its pages only in archive order, so the pages of the plan
+   that still have to be read are fetched in one pass for the front pages and one for the back pages (`PagesAhead`, see "Solid
+   archives" in `docs/architecture.md`). The order in which the pages are tested stays the plan's.
 2. **Text pages only.** `TextPage.Measure` decodes each page small (longer edge at least 400 px, a JPEG through the scaled IDCT)
    and looks at it in 16 × 16 px tiles: a page of text only is at least 80 % plain paper, at most 15 % ink, at most 6 % of its tiles
    are mostly ink or grey (a small logo or vignette is fine, a panel is not), and at least 4 tiles have some ink (not a blank page).

@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text.Json.Nodes;
 using StripWolf.Server.Files.Archives;
+using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Tests.Server;
 
@@ -93,6 +94,74 @@ public class SolidArchiveServerTests
         var time = File.GetLastWriteTimeUtc(path);
         File.WriteAllBytes(path, new byte[new FileInfo(path).Length]);
         File.SetLastWriteTimeUtc(path, time);
+    }
+
+    private static async Task<byte[]> BytesAsync(Stream stream)
+    {
+        await using (stream)
+        {
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, Ct);
+            return buffer.ToArray();
+        }
+    }
+
+    [Fact]
+    public async Task A_search_fetches_the_pages_of_a_solid_archive_in_one_pass_for_the_front_and_one_for_the_back()
+    {
+        using var server = Server(convertOnScan: false);
+        WriteSolidSeries(server.LibraryPath);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var library = await LibraryAsync(admin, new { name = "Comics", root = server.LibraryPath, convertSolidArchives = false, importBarcodeIsbn = false });
+        await DocumentTests.SettleAsync(server);
+        var books = await BooksAsync(admin, library["id"]!.GetValue<string>());
+        var reader = server.Services.GetRequiredService<PageReader>();
+        var repository = server.Services.GetRequiredService<IBookRepository>();
+
+        foreach (var name in (string[])["Solid RAR", "Solid 7z"])
+        {
+            var book = await reader.ResolveAsync(books[name]["id"]!.GetValue<string>(), LibraryAccess.System, Ct);
+            var pages = (await repository.GetPageInfosAsync(book.Info.Id, LibraryAccess.System, Ct))!;
+            Assert.Equal(4, pages.Count);
+            var expected = new List<byte[]>();
+            foreach (var page in pages)
+            {
+                expected.Add(await BytesAsync(await reader.ReadEntryAsync(book, page, Ct)));
+            }
+
+            // pages 1 and 2 are the front group, page 4 the back group; page 3 is not wanted
+            await using var ahead = reader.Ahead(book, [pages[0], pages[1], pages[3]]);
+            Assert.NotNull(ahead);
+            Assert.Equal(expected[1], await BytesAsync((await ahead.TakeAsync(pages[1], Ct))!));
+            Assert.Equal(expected[0], await BytesAsync((await ahead.TakeAsync(pages[0], Ct))!));
+            Assert.Equal(1, ahead.Passes);
+            // a page is handed out once; a page that was not wanted is not held: both are read the usual way
+            Assert.Null(await ahead.TakeAsync(pages[0], Ct));
+            Assert.Null(await ahead.TakeAsync(pages[2], Ct));
+            Assert.Equal(1, ahead.Passes);
+            Assert.Equal(expected[2], await BytesAsync(await reader.ReadPageAsync(book, pages[2], Ct, ahead)));
+            Assert.Equal(expected[3], await BytesAsync(await reader.ReadPageAsync(book, pages[3], Ct, ahead)));
+            Assert.Equal(2, ahead.Passes);
+            // one page alone is not worth a holder
+            Assert.Null(reader.Ahead(book, [pages[3]]));
+        }
+
+        // an archive whose pages can be opened one by one needs none
+        var plain = await reader.ResolveAsync(books["Plain"]["id"]!.GetValue<string>(), LibraryAccess.System, Ct);
+        Assert.Null(reader.Ahead(plain, (await repository.GetPageInfosAsync(plain.Info.Id, LibraryAccess.System, Ct))!));
+    }
+
+    [Theory]
+    [InlineData(new[] { 1, 2, 3, 4 }, 4, 0)]
+    [InlineData(new[] { 1, 2, 3, 13, 47, 48, 49, 50 }, 4, 4)]
+    [InlineData(new[] { 1, 2, 3, 50 }, 3, 1)]
+    [InlineData(new[] { 1, 3, 5 }, 1, 2)]
+    [InlineData(new[] { 7 }, 1, 0)]
+    [InlineData(new int[0], 0, 0)]
+    public void Wanted_pages_are_split_at_their_widest_gap(int[] numbers, int front, int back)
+    {
+        var groups = PagesAhead.Groups([.. numbers.Select(number => new BookPageInfo(number, $"{number}.jpg", "image/jpeg", null, null, null))]);
+        Assert.Equal((front, back), (groups[0].Count, groups.Length > 1 ? groups[1].Count : 0));
     }
 
     [Fact]
