@@ -304,7 +304,7 @@ public sealed class IdentificationTestService(
                     {
                         var reader = readers[worker] ??= await background.Run(engine.Load, token);
                         byte[] Buffer(int length) => buffers[worker] is { } pixels && pixels.Length >= length ? pixels : buffers[worker] = new byte[length];
-                        var (isbn, upc, _) = await ocr.ScanAsync(reader, library.Root, bookId, order, token, null, Buffer, store: false);
+                        var (isbn, upc, _) = await ocr.ScanAsync(reader, library, bookId, order, token, null, Buffer, store: false);
                         Done(bookId, isbn || upc);
                         NativeHeap.Trim();
                     }, cancellationToken, next))

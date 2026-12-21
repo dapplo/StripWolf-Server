@@ -157,7 +157,7 @@ public sealed class OcrService(
                 var reader = readers[worker] ??= await background.Run(engine.Load, token);
                 // the worker's page buffer, reused from page to page instead of a new array of several MB on the large object heap
                 byte[] Buffer(int length) => buffers[worker] is { } pixels && pixels.Length >= length ? pixels : buffers[worker] = new byte[length];
-                var (isbn, upc, read) = await ScanAsync(reader, library.Root, bookId, order, token, known, Buffer);
+                var (isbn, upc, read) = await ScanAsync(reader, library, bookId, order, token, known, Buffer);
                 Interlocked.Increment(ref done);
                 Interlocked.Add(ref textPages, read);
                 if (upc)
@@ -267,7 +267,7 @@ public sealed class OcrService(
         {
             var order = await PageOrderAsync(libraryId, cancellationToken);
             var known = new KnownUpcs(await ocr.KnownUpcsAsync(libraryId, cancellationToken));
-            var (isbn, upc, _) = await ScanAsync(reader, library.Root, bookId, order, cancellationToken, known, Buffer);
+            var (isbn, upc, _) = await ScanAsync(reader, library, bookId, order, cancellationToken, known, Buffer);
             logger.LogInformation("Read the imprint pages of book {BookId} again by OCR: {Result}", bookId, isbn ? "ISBN found" : upc ? "issue UPC found" : "no ISBN");
             if ((isbn || upc) && library.LookupIsbnMetadata)
             {
@@ -295,12 +295,12 @@ public sealed class OcrService(
     /// <remarks><paramref name="buffer"/>: the pixel buffer of the caller, at least as many bytes as asked for (null: a new one per
     /// page); never shared by two searches that run at the same time. <paramref name="store"/> false (an identification test): the
     /// book is read as if no search had kept anything of it, and nothing is stored; the result says what would have been found</remarks>
-    internal async Task<(bool Isbn, bool Upc, int TextPages)> ScanAsync(ITextReader reader, string root, string bookId, ImprintPageOrder order,
+    internal async Task<(bool Isbn, bool Upc, int TextPages)> ScanAsync(ITextReader reader, Library library, string bookId, ImprintPageOrder order,
         CancellationToken cancellationToken, KnownUpcs? known = null, Func<int, byte[]>? buffer = null, bool store = true)
     {
         buffer ??= static length => new byte[length];
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
-            || LibraryRoots.ResolveBookPath(info.Url, root) is not { } path || !File.Exists(path)
+            || LibraryRoots.ResolveBookPath(info.Url, library) is not { } path || !File.Exists(path)
             || await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) is not { Count: > 0 } pageList)
         {
             // gone or changed meanwhile: the next scan sees it
