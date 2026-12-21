@@ -6,8 +6,8 @@ namespace StripWolf.Server.Application.RemoteSync;
 /// <summary>
 /// Copies the books a remote Komga or StripWolf Server has and this server lacks into local libraries (docs/remote-sync.md). A run
 /// lists the books of the remote libraries that are mapped to a local library, leaves out excluded series (by id or label) and every
-/// book this server already has (the same file hash, the same ISBN, the same file name and size, or copied by an earlier run of the
-/// remote), places each remaining series (a remembered placement, the local series of that name in the mapped library, or a new
+/// book this server already has (the same file hash, the same ISBN, the same file name and size, the same series, number and title in
+/// another file, or copied by an earlier run of the remote), places each remaining series (a remembered placement, the local series of that name in the mapped library, or a new
 /// series there; unclear ones wait for an admin's decision), then downloads the books one at a time into the write folders, at most
 /// at the download speed limit, checks each file like an upload and adds it to the catalogue. One run at a time for the whole
 /// server; remotes with a schedule run by themselves. A run starts only once this server's own scans, analysis, file hashing,
@@ -556,6 +556,7 @@ public sealed class RemoteSyncService(
             // where each remote library goes: its mapping, or (new on the remote) the remote's library for unmapped ones
             var maps = await repository.SeeLibrariesAsync(remoteId, await servers.LibrariesAsync(endpoint, cancellationToken), cancellationToken);
             var targets = new Dictionary<string, Library>(StringComparer.Ordinal);
+            var otherLanguage = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             var newLibraries = new List<string>();
             foreach (var map in maps)
             {
@@ -573,6 +574,7 @@ public sealed class RemoteSyncService(
                     throw new ServiceException(ServiceError.Conflict, $"The library for {map.Name} is gone, has no write folder, or its folder is unavailable");
                 }
                 targets[map.RemoteLibraryId] = local;
+                otherLanguage[map.RemoteLibraryId] = RemoteSyncMatching.InOtherLanguage(map.Name, localLibraries.Values);
             }
             live.Update(run => run with { NewLibraries = newLibraries });
 
@@ -581,6 +583,8 @@ public sealed class RemoteSyncService(
             var skipLabels = remote.SkipLabels.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var copied = await repository.CopiedAsync(remoteId, cancellationToken);
             var keys = await repository.LocalBookKeysAsync(cancellationToken);
+            var names = new LocalBookNames(await repository.LocalBookNamesAsync(_ => true, cancellationToken));
+            var sameName = new List<SyncRunBook>();
             var placer = new Placer(remote, localLibraries, await repository.LocalSeriesAsync(cancellationToken),
                 (await repository.ListPlacementsAsync(remoteId, cancellationToken)).ToDictionary(placement => placement.SeriesId, StringComparer.Ordinal));
             var missing = new List<(RemoteBook Book, Placing Target)>();
@@ -597,6 +601,14 @@ public sealed class RemoteSyncService(
                 else if (copied.Contains(book.Id) || Has(keys, book))
                 {
                     live.Update(run => run with { BooksSeen = run.BooksSeen + 1, BooksPresent = run.BooksPresent + 1 });
+                }
+                else if (names.Find(book, otherLanguage[book.LibraryId]) is { } local)
+                {
+                    live.Update(run => run with { BooksSeen = run.BooksSeen + 1, BooksPresent = run.BooksPresent + 1 });
+                    if (live.Run.DryRun)
+                    {
+                        sameName.Add(new SyncRunBook(book.Id, book.SeriesTitle, book.FileName, book.Size, SyncBookResults.SameName, null, local.Id));
+                    }
                 }
                 else
                 {
@@ -621,7 +633,7 @@ public sealed class RemoteSyncService(
             await repository.UpdateRunAsync(live.Run, CancellationToken.None);
             if (live.Run.DryRun)
             {
-                await repository.AddRunBooksAsync(live.Id, missing.Select(item => new SyncRunBook(item.Book.Id, item.Book.SeriesTitle, item.Book.FileName, item.Book.Size, SyncBookResults.Missing, null, null)).ToList(), CancellationToken.None);
+                await repository.AddRunBooksAsync(live.Id, missing.Select(item => new SyncRunBook(item.Book.Id, item.Book.SeriesTitle, item.Book.FileName, item.Book.Size, SyncBookResults.Missing, null, null)).Concat(sameName).ToList(), CancellationToken.None);
                 return;
             }
             var temps = new HashSet<string>(StringComparer.Ordinal);

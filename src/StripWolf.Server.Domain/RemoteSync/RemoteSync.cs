@@ -57,6 +57,9 @@ public static class SyncBookResults
     /// <summary>A dry run: it would have been copied</summary>
     public const string Missing = "MISSING";
 
+    /// <summary>A dry run: it is not copied, a local book has the same series, number and title in another file</summary>
+    public const string SameName = "SAME_NAME";
+
     /// <summary>Could not be copied (<see cref="SyncRunBook.Error"/>)</summary>
     public const string Failed = "FAILED";
 }
@@ -365,3 +368,13 @@ public sealed record SyncRemoteOverview(RemoteServer Remote, SyncRun? LastRun, D
 
 /// <summary>A remote series with whether it is excluded</summary>
 public sealed record RemoteSeriesChoice(RemoteSeries Series, bool Excluded);
+
+/// <summary>A local book by its names, to recognize a remote book that is the same comic in another file</summary>
+/// <param name="Id">The book</param>
+/// <param name="LibraryId">Its library</param>
+/// <param name="SeriesTitle">The title of its series</param>
+/// <param name="SeriesFolder">The folder name of its series</param>
+/// <param name="FileName">Its file name with extension</param>
+/// <param name="Title">Its title</param>
+/// <param name="Oneshot">A one-shot (its series is the book itself)</param>
+public sealed record LocalBookName(string Id, string LibraryId, string SeriesTitle, string SeriesFolder, string FileName, string Title, bool Oneshot);

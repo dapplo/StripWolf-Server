@@ -2251,6 +2251,7 @@
   <data name="RemoteImportQueued_0" xml:space="preserve"><value>Nichts Neues herunterzuladen: Diese Comics sind schon unterwegs</value></data>
   <data name="RemoteBookStatus_NEW" xml:space="preserve"><value>Fehlt</value></data>
   <data name="RemoteBookStatus_IN_LIBRARY" xml:space="preserve"><value>Schon da</value></data>
+  <data name="RemoteBookStatus_SAME_NAME" xml:space="preserve"><value>Als andere Datei da</value></data>
   <data name="RemoteImportState_QUEUED" xml:space="preserve"><value>Wartet</value></data>
   <data name="RemoteImportState_DOWNLOADING" xml:space="preserve"><value>Wird heruntergeladen</value></data>
   <data name="RemoteImportState_DOWNLOADED" xml:space="preserve"><value>Heruntergeladen</value></data>

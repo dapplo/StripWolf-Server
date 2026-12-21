@@ -33,6 +33,10 @@ public static class SyncBookResults
 {
     public const string Copied = "COPIED";
     public const string Missing = "MISSING";
+
+    /// <summary>A dry run: not copied, the local book <see cref="SyncRunBookDto.LocalBookId"/> has the same series, number and title in another file</summary>
+    public const string SameName = "SAME_NAME";
+
     public const string Failed = "FAILED";
 }
 
@@ -247,7 +251,7 @@ public sealed record SyncCurrentBookDto(string Series, string Name, long Bytes, 
 /// <param name="NextBefore">Pass as <c>before</c> for the next (older) page; null when there is none</param>
 public sealed record SyncRunPageDto(IReadOnlyList<SyncRunDto> Content, long? NextBefore);
 
-/// <summary>A book of a run: copied, failed, or missing (a dry run)</summary>
+/// <summary>A book of a run: copied, failed, or (a dry run) missing or here in another file</summary>
 public sealed record SyncRunBookDto(string RemoteBookId, string Series, string Name, long Size, string Result, string? Error, string? LocalBookId);
 
 /// <summary>A run with its books (<c>GET remotes/runs/{id}</c>)</summary>

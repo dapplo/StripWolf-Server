@@ -1372,8 +1372,9 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .remote-books { margin-top: 16px; }
 .remote-books-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .remote-books-head h3 { margin: 0; }
-.remote-book-cover { width: 48px; height: 72px; object-fit: cover; border-radius: 4px; background: var(--bg-hover); display: block; }
+.remote-book-cover { width: 48px; min-width: 48px; height: 72px; object-fit: cover; border-radius: 4px; background: var(--bg-hover); display: block; }
 .remote-book-table td { vertical-align: middle; }
+.remote-book-local { margin-top: 4px; overflow-wrap: anywhere; }
 
 /* the cover dialog (CoverDialog.razor) */
 .cover-section { margin-top: 14px; }

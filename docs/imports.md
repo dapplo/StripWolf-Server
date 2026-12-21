@@ -153,8 +153,24 @@ comparison existed (with no `quality`) are identified once more by themselves.
 Comics can also come from another Komga or StripWolf Server (a friend's, an old Komga): the Import page's section **Import from a
 remote server** searches a server's series (by a part of the title, in one of its libraries or all), shows a series' books with
 their covers, and marks each as **Missing**, **Already here** (this server has the same file, the same ISBN, or a file of the same
-name and size, in any library, like the sync) or how far an earlier pick got. The admin ticks books ("Tick the missing ones" is the
+name and size, in any library, like the sync), **Here in another file** (below, with a link to the book here) or how far an earlier
+pick got. The admin ticks books ("Tick the missing ones" is the
 default when a series opens), picks a library with an import folder, and presses **Import**.
+
+**The same comic in another file** (`Application/RemoteSync/LocalBookNames.cs`): a CBR here is the remote's CBZ when their series,
+number and title agree. The names come from the file names (`docs/file-names.md`), the series title and folder, and the titles both
+servers show; a number a server lists is not used, it can be just the position in the series.
+
+- **Series**: one of the names (title, folder, or what the file name says) is the same, ignoring case, accents, punctuation and
+  collection status tags.
+- **Number**: never a different one.
+- **Title**: the same words but for small typing errors ("De Laguna Van Fortuna", "De Lagune Van Fortuna"), or with the same number
+  one is the other with something added ("(Andere scan)"). "Deel 1" and the series' own name count as no title. A title known on one
+  side only is no match: "Azimut 1" is another book in Dutch than in German.
+- **No title in either file name** ("Secret Six v3 006"): the same number and series in the file names, years at most one apart, and
+  not in a library whose name says another language than the remote's.
+
+Such books are not ticked by default, but can be ticked, for example for a better scan: the import then compares the two copies.
 
 Each picked book is downloaded, one at a time and at most at the sync's download speed limit (both share it), into that import
 folder, into a folder named after its series (the remote's folder name when it tells it, else the series title; one-shots at the

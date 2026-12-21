@@ -10,9 +10,9 @@ public static class RemoteSyncMatching
     /// <summary>Words that name a language in a library name, grouped by language (in German, English, French and Dutch)</summary>
     private static readonly string[][] Languages =
     [
-        ["nederlands", "dutch", "niederlandisch", "neerlandais", "nl", "vlaams", "flemish"],
+        ["nederlands", "nederlandse", "nederlandstalig", "dutch", "niederlandisch", "neerlandais", "nl", "vlaams", "flemish"],
         ["english", "englisch", "engels", "anglais", "en"],
-        ["deutsch", "german", "duits", "allemand", "de"],
+        ["deutsch", "deutsche", "german", "duits", "allemand", "de"],
         ["francais", "french", "franzosisch", "frans", "fr"],
         ["espanol", "spanish", "spanisch", "spaans", "espagnol", "es"],
         ["italiano", "italian", "italienisch", "italiaans", "italien", "it"],
@@ -45,6 +45,12 @@ public static class RemoteSyncMatching
         var sameLanguage = targets.Where(target => Language(Key(target.Name)) == language).ToList();
         return sameLanguage.Count == 1 ? sameLanguage[0].Id : null;
     }
+
+    /// <summary>The local libraries whose names say another language than the remote library's; none when that says no language</summary>
+    public static HashSet<string> InOtherLanguage(string? remoteName, IEnumerable<Library> libraries) =>
+        Language(Key(remoteName)) is { } language
+            ? libraries.Where(library => Language(Key(library.Name)) is { } local && local != language).Select(library => library.Id).ToHashSet(StringComparer.Ordinal)
+            : [];
 
     /// <summary>The language group a name mentions (index into <see cref="Languages"/>), null: none or more than one</summary>
     private static int? Language(string key)

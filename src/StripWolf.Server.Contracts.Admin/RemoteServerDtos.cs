@@ -41,6 +41,9 @@ public static class RemoteBookStatuses
     /// <summary>This server has it (the same file, the same ISBN, or a file of the same name and size)</summary>
     public const string InLibrary = "IN_LIBRARY";
 
+    /// <summary>This server has it in another file, such as a CBR for the remote's CBZ: a book of the same series, number and title (<see cref="RemoteBookPickDto.Local"/>)</summary>
+    public const string SameName = "SAME_NAME";
+
     /// <summary>Picked: <see cref="RemoteBookPickDto.Import"/> tells how far it got</summary>
     public const string Picked = "PICKED";
 }
@@ -55,7 +58,15 @@ public static class RemoteBookStatuses
 /// <param name="Isbn">Its ISBN, "" when unknown</param>
 /// <param name="Status">One of <see cref="RemoteBookStatuses"/></param>
 /// <param name="Import">Its newest pick, null when it was never picked</param>
-public sealed record RemoteBookPickDto(string Id, string SeriesId, string FileName, long Size, string Title, string? Number, string Isbn, string Status, RemoteImportDto? Import);
+/// <param name="Local">The book here with the same series, number and title (<see cref="RemoteBookStatuses.SameName"/>), else null</param>
+public sealed record RemoteBookPickDto(string Id, string SeriesId, string FileName, long Size, string Title, string? Number, string Isbn, string Status, RemoteImportDto? Import,
+    RemoteBookLocalDto? Local = null);
+
+/// <summary>The local book a remote book was recognized as by its names</summary>
+/// <param name="Id">The local book's id</param>
+/// <param name="LibraryId">Its library</param>
+/// <param name="FileName">Its file name</param>
+public sealed record RemoteBookLocalDto(string Id, string LibraryId, string FileName);
 
 /// <summary>States of a picked remote book (<see cref="RemoteImportDto.State"/>)</summary>
 public static class RemoteImportStates

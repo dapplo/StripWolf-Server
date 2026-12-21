@@ -50,6 +50,12 @@ public interface IRemoteSyncRepository
     /// <summary>The keys of every local book (not in the trash), to compare a remote with</summary>
     Task<LocalBookKeys> LocalBookKeysAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The names of the local books (not in the trash) that <paramref name="keep"/> accepts, to find the same comic in another file.
+    /// A book hidden by its replacement gives the id of the replacement.
+    /// </summary>
+    Task<List<LocalBookName>> LocalBookNamesAsync(Func<LocalBookName, bool> keep, CancellationToken cancellationToken = default);
+
     /// <summary>Stores a new run (its id is set here); keeps only the newest runs</summary>
     Task<SyncRun> AddRunAsync(SyncRun run, CancellationToken cancellationToken = default);
 

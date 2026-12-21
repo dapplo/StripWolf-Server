@@ -2251,6 +2251,7 @@
   <data name="RemoteImportQueued_0" xml:space="preserve"><value>Niets nieuws om te downloaden: die strips komen al</value></data>
   <data name="RemoteBookStatus_NEW" xml:space="preserve"><value>Ontbreekt</value></data>
   <data name="RemoteBookStatus_IN_LIBRARY" xml:space="preserve"><value>Al aanwezig</value></data>
+  <data name="RemoteBookStatus_SAME_NAME" xml:space="preserve"><value>Aanwezig als ander bestand</value></data>
   <data name="RemoteImportState_QUEUED" xml:space="preserve"><value>Wacht</value></data>
   <data name="RemoteImportState_DOWNLOADING" xml:space="preserve"><value>Wordt gedownload</value></data>
   <data name="RemoteImportState_DOWNLOADED" xml:space="preserve"><value>Gedownload</value></data>

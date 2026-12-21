@@ -273,6 +273,30 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
             return keys;
         }, cancellationToken);
 
+    public Task<List<LocalBookName>> LocalBookNamesAsync(Func<LocalBookName, bool> keep, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT COALESCE((SELECT r.id FROM book r WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL LIMIT 1), b.id),
+                    b.library_id, COALESCE(sm.title, s.name), s.name, b.url, COALESCE(bm.title, ''), b.oneshot
+                FROM book b JOIN series s ON s.id = b.series_id LEFT JOIN series_metadata sm ON sm.series_id = s.id
+                    LEFT JOIN book_metadata bm ON bm.book_id = b.id
+                WHERE b.deleted_date IS NULL
+                """);
+            var list = new List<LocalBookName>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var book = new LocalBookName(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+                    Path.GetFileName(reader.GetString(4)), reader.GetString(5), reader.Bool(6));
+                if (keep(book))
+                {
+                    list.Add(book);
+                }
+            }
+            return list;
+        }, cancellationToken);
+
     private const string RunColumns = """
         id, remote_id, remote_name, trigger, state, dry_run, queued_date, started_date, ended_date, books_seen, books_present,
         books_excluded, books_missing, books_copied, books_failed, bytes_copied, bytes_missing, error, books_waiting, series_waiting, new_libraries
