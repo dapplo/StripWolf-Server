@@ -14,6 +14,7 @@ namespace StripWolf.Server.Application.Panels;
 public sealed class PanelService(
     ILibraryRepository libraries,
     IBookRepository books,
+    PageReader pageReader,
     WriteTargets targets,
     BookFileWriter writer,
     IPanelRepository panels,
@@ -57,7 +58,8 @@ public sealed class PanelService(
         {
             return null;
         }
-        return await panels.SaveEditedPanelsAsync(bookId, number, reviewed, pagePanels, cancellationToken);
+        var names = await pageReader.EntryNamesAsync(bookId, cancellationToken);
+        return await panels.SaveEditedPanelsAsync(bookId, number, reviewed, pagePanels, names.GetValueOrDefault(number, ""), cancellationToken);
     }
 
     /// <summary>
@@ -121,8 +123,13 @@ public sealed class PanelService(
             await conversions.ConvertNowAsync(bookId, cancellationToken);
             return new PanelFileWrite(PanelFileState.Converting, null, false, 0);
         }
-        var pages = state == PanelFileState.Writable
-            ? PanelFilePages.Of(pageList, stored, edits, page => page.FileName)
+        var names = state == PanelFileState.Writable ? await pageReader.EntryNamesAsync(bookId, cancellationToken) : null;
+        if (names is not null && names.Count < pageList.Count)
+        {
+            throw new ServiceException(ServiceError.UnprocessableEntity, "The book's file cannot be read or has changed: scan its library first");
+        }
+        var pages = names is not null
+            ? PanelFilePages.Of(pageList, stored, edits, page => names[page.Number])
             : PanelFilePages.Of(pageList, stored, edits, page => ConversionService.ConvertedEntryName(info, page.Number, page.MediaType));
 
         PanelFileResult result;
@@ -165,7 +172,9 @@ public sealed class PanelService(
         {
             return false;
         }
-        var result = await panels.SavePageTypeAsync(bookId, number, StripWolf.Formats.Metadata.ComicPageTypes.Canonical(pageType), doublePage, cancellationToken);
+        var names = await pageReader.EntryNamesAsync(bookId, cancellationToken);
+        var result = await panels.SavePageTypeAsync(bookId, number, StripWolf.Formats.Metadata.ComicPageTypes.Canonical(pageType), doublePage,
+            names.GetValueOrDefault(number, ""), cancellationToken);
         if (result.Found && result.CoverPage != result.PreviousCoverPage
             && await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is { } library)
         {
@@ -254,7 +263,7 @@ public sealed class PanelService(
             try
             {
                 using var lease = await archives.AcquireAsync(path, info.FileSize, info.FileLastModified, format, cancellationToken);
-                var pages = pageList.ConvertAll(page => new BookPage(page.Number, page.FileName, page.MediaType, page.Width, page.Height, page.FileSize ?? 0));
+                var pages = PageEntryFinder.Name(lease.Archive, pageList, info.PageCount).ConvertAll(page => new BookPage(page.Number, page.FileName, page.MediaType, page.Width, page.Height, page.FileSize ?? 0));
                 if (comicFiles.ReadPageFrames(lease.Archive, pages) is { } frames)
                 {
                     for (var i = 0; i < frames.Count && i < pageList.Count; i++)

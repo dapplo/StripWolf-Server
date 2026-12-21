@@ -63,7 +63,7 @@ public class PageHashServerTests
     private static Task<List<(string Book, int Number, string Hash, long? Crc)>> PagesAsync(TestServer server) =>
         server.Services.GetRequiredService<Database>().ReadAsync(session =>
         {
-            var command = session.Command("SELECT b.name, mp.number, mp.file_hash, mp.crc32 FROM media_page mp JOIN book b ON b.id = mp.book_id ORDER BY b.name, mp.number");
+            var command = session.Command("SELECT b.name, mp.number, mp.file_hash, mp.crc32 FROM media_page mp JOIN book b ON b.book_key = mp.book_key ORDER BY b.name, mp.number");
             using var reader = command.ExecuteReader();
             var list = new List<(string, int, string, long?)>();
             while (reader.Read())
@@ -137,6 +137,7 @@ public class PageHashServerTests
         Assert.Empty(await SkippedAsync(admin, books["Delta 1"]));
         var komgaPages = (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{books["Alpha 1"]}/pages", Ct))).AsArray();
         Assert.All(komgaPages, page => Assert.Null(page!["skip"]));
+        Assert.Equal(["00.jpg", "01.jpg", "02.jpg", "50.jpg"], komgaPages.Select(page => page!["fileName"]!.GetValue<string>()));
         Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/page-hashes/unknown", Ct)))["content"]!.AsArray());
 
         var known = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/v1/page-hashes?action=DELETE_AUTO", Ct)))["content"]!.AsArray())!;
@@ -147,6 +148,9 @@ public class PageHashServerTests
         var matchesPage = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/page-hashes/{CreditsHash}", Ct));
         Assert.Equal(5, matchesPage["totalElements"]!.GetValue<int>());
         Assert.All(matchesPage["content"]!.AsArray(), match => Assert.True(match!["skipped"]!.GetValue<bool>()));
+        var komgaMatches = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/page-hashes/{CreditsHash}", Ct));
+        Assert.Equal(["00.jpg", "00.jpg", "00.jpg", "99.jpg", "99.jpg"],
+            komgaMatches["content"]!.AsArray().Select(match => match!["fileName"]!.GetValue<string>()).Order(StringComparer.Ordinal));
         using (var thumbnail = await admin.GetAsync($"/api/v1/page-hashes/{CreditsHash}/thumbnail", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, thumbnail.StatusCode);
@@ -215,7 +219,11 @@ public class PageHashServerTests
         var database = server.Services.GetRequiredService<Database>();
         await database.WriteAsync(session =>
         {
-            session.Exec("UPDATE media_page SET crc32 = NULL, file_hash = ''; UPDATE media SET page_crcs = 0;");
+            session.Exec("""
+                UPDATE media_page SET crc32 = NULL, file_hash = '',
+                    file_name = printf('%02d.jpg', CASE (SELECT b.name FROM book b WHERE b.book_key = media_page.book_key) WHEN 'Only credits' THEN 0 ELSE number - 1 END);
+                UPDATE media SET page_crcs = 0;
+                """);
             return true;
         }, Ct);
         Assert.All(await PagesAsync(server), page => Assert.Null(page.Crc));
@@ -226,6 +234,8 @@ public class PageHashServerTests
         var pages = await PagesAsync(server);
         Assert.All(pages, page => Assert.NotNull(page.Crc));
         Assert.Equal(4, pages.Count(page => page.Hash == CreditsHash));
+        // the names the checksums replaced are gone from the database; the Komga API still tells them, from the files
+        Assert.Equal(0L, await database.ReadAsync(session => (long)session.Command("SELECT COUNT(*) FROM media_page WHERE file_name IS NOT NULL").ExecuteScalar()!, Ct));
         Assert.Equal(0, server.Services.GetRequiredService<ArchiveCache>().Count);
 
         (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/page-hashes", new { hash = CreditsHash, action = "DELETE_MANUAL" }, Ct)).EnsureSuccessStatusCode();

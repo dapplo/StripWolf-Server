@@ -204,13 +204,13 @@ public sealed class BookProcessor(
             }
             else
             {
-                await GenerateCoverAsync(book.Id, path, analysis.Format, analysis.Pages[cover - 1].FileName, cover, crop, cancellationToken);
+                await GenerateCoverAsync(book.Id, path, analysis.Format, Entry(analysis.Pages[cover - 1].FileName), cover, crop, cancellationToken);
             }
         }
         else if (path is not null && analysis.Format is BookFormat.Epub && analysis.CoverEntryName is { } coverEntry)
         {
             // a text EPUB keeps its cover image
-            await GenerateCoverAsync(book.Id, path, BookFormat.Epub, coverEntry, 0, default, cancellationToken);
+            await GenerateCoverAsync(book.Id, path, BookFormat.Epub, Entry(coverEntry), 0, default, cancellationToken);
         }
         if (ready && (library.ConvertToCbz || options.ConvertOnScan) && (analysis.Format is BookFormat.Pdf or BookFormat.Epub || analysis.IsSolid))
         {
@@ -330,7 +330,7 @@ public sealed class BookProcessor(
         var crop = await CoverCropAsync(bookId, coverPage, pages.Select(page => (page.Width, page.Height)).ToList(), false, cancellationToken);
         return pdf
             ? await GeneratePdfCoverAsync(bookId, path, coverPage, crop, cancellationToken)
-            : await GenerateCoverAsync(bookId, path, null, pages[coverPage - 1].FileName, coverPage, crop, cancellationToken);
+            : await GenerateCoverAsync(bookId, path, null, archive => PageEntryFinder.Find(archive, pages[coverPage - 1], pages.Count), coverPage, crop, cancellationToken);
     }
 
     /// <summary>
@@ -420,14 +420,17 @@ public sealed class BookProcessor(
         }
     }
 
-    private async Task<bool> GenerateCoverAsync(string bookId, string path, BookFormat? format, string entryName, int coverPage, CoverPart crop,
+    /// <summary>The archive entry of a known name</summary>
+    private static Func<IComicArchive, ComicArchiveEntry?> Entry(string name) => archive => archive.FindEntry(name);
+
+    private async Task<bool> GenerateCoverAsync(string bookId, string path, BookFormat? format, Func<IComicArchive, ComicArchiveEntry?> findEntry, int coverPage, CoverPart crop,
         CancellationToken cancellationToken)
     {
         try
         {
             CoverCrop? used = null;
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated,
-                async destination => { var details = await WriteCoverAsync(path, format, entryName, crop, destination, cancellationToken); used = details.Crop; return details; },
+                async destination => { var details = await WriteCoverAsync(path, format, findEntry, crop, destination, cancellationToken); used = details.Crop; return details; },
                 cancellationToken);
             var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
@@ -464,13 +467,13 @@ public sealed class BookProcessor(
             alignCropToFold: part.AlignToFold);
     }
 
-    private async Task<ImageDetails> WriteCoverAsync(string path, BookFormat? format, string entryName, CoverPart crop, Stream destination, CancellationToken cancellationToken)
+    private async Task<ImageDetails> WriteCoverAsync(string path, BookFormat? format, Func<IComicArchive, ComicArchiveEntry?> findEntry, CoverPart crop, Stream destination, CancellationToken cancellationToken)
     {
         // opened and read on a background thread (the archive directory and the entry are file reads), decoded at background priority
         await using var source = await background.Run(() =>
         {
             using var archive = comicFiles.Open(path, null, format);
-            var entry = archive.FindEntry(entryName) ?? throw new InvalidDataException("The cover page is gone");
+            var entry = findEntry(archive) ?? throw new InvalidDataException("The cover page is gone");
             if (entry.Size > images.MaxSourceBytes)
             {
                 throw new ImageTooLargeException($"The cover page is larger than the limit of {images.MaxSourceBytes} bytes.");
@@ -551,7 +554,7 @@ public sealed class BookProcessor(
                     }
                     else
                     {
-                        await WriteCoverAsync(path, format, analysis.Pages[cover - 1].FileName, default, Stream.Null, cancellationToken);
+                        await WriteCoverAsync(path, format, Entry(analysis.Pages[cover - 1].FileName), default, Stream.Null, cancellationToken);
                     }
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)

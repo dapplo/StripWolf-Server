@@ -109,13 +109,13 @@ public sealed class PageReader(
         var read = new Dictionary<int, PooledBufferStream>();
         // several pages may share a file name only in a broken catalogue: the first counts
         var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var page in wanted)
-        {
-            numbers.TryAdd(page.FileName, page.Number);
-        }
         try
         {
             using var lease = await archives.AcquireAsync(book.Path, book.Info.FileSize, book.Info.FileLastModified, FormatOf(book.Info), cancellationToken);
+            foreach (var page in PageEntryFinder.Name(lease.Archive, wanted, book.Info.PageCount))
+            {
+                numbers.TryAdd(page.FileName, page.Number);
+            }
             var left = numbers.Count;
             var room = maxBytes;
             // decompressing is processor work: on the background threads, like the searches' other work
@@ -202,12 +202,58 @@ public sealed class PageReader(
             }
         }
         var lease = await archives.AcquireAsync(book.Path, book.Info.FileSize, book.Info.FileLastModified, FormatOf(book.Info), cancellationToken);
-        if (lease.Archive.FindEntry(page.FileName) is { } entry)
+        if (PageEntryFinder.Find(lease.Archive, page, book.Info.PageCount) is { } entry)
         {
             return (lease, entry);
         }
         lease.Dispose();
         throw ServiceException.NotFound("Book analysis failed");
+    }
+
+    /// <summary>
+    /// The archive entry names of a book's pages by number, read from the entry list of its file (the database keeps only the few it
+    /// needs): for the Komga API and for writes that must name an entry. A PDF page has none; a page whose name cannot be read (the file
+    /// is gone or damaged) is left out. <paramref name="readNext"/>: the caller is likely to read the book, so its archive stays open;
+    /// otherwise an archive opened only for the names is closed again.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<int, string>> EntryNamesAsync(string bookId, CancellationToken cancellationToken, bool readNext = true)
+    {
+        var names = new Dictionary<int, string>();
+        if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { } info
+            || await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) is not { } pages)
+        {
+            return names;
+        }
+        if (pages.Exists(page => page.FileName.Length == 0 && page.Crc32 is not null))
+        {
+            try
+            {
+                var book = await ResolveAsync(bookId, LibraryAccess.System, cancellationToken);
+                using var reserved = readNext ? null : archives.ReserveForBackgroundWork();
+                var close = !readNext && !archives.Contains(book.Path);
+                try
+                {
+                    using var lease = await archives.AcquireAsync(book.Path, info.FileSize, info.FileLastModified, FormatOf(info), cancellationToken);
+                    pages = PageEntryFinder.Name(lease.Archive, pages, info.PageCount);
+                }
+                finally
+                {
+                    if (close)
+                    {
+                        archives.ReleaseAfterBackgroundWork(book.Path);
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is ServiceException or ArchiveException or InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                logger.LogDebug("The page names of book {BookId} could not be read: {Reason}", bookId, exception.Message);
+            }
+        }
+        foreach (var page in pages.Where(page => page.FileName.Length > 0))
+        {
+            names[page.Number] = page.FileName;
+        }
+        return names;
     }
 
     public static BookFormat? FormatOf(BookFileInfo info) => BookFormats.FromMediaType(info.MediaType);

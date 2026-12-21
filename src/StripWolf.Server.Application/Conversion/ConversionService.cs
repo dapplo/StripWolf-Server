@@ -1582,8 +1582,8 @@ public sealed class ConversionService(
                     }
                     else
                     {
-                        var source = epub!.FindEntry(page.FileName) ?? throw new IOException("A page of the EPUB is missing");
-                        await using var input = epub.OpenEntry(source);
+                        var source = PageEntryFinder.Find(epub!, page, pages.Count) ?? throw new IOException("A page of the EPUB is missing");
+                        await using var input = epub!.OpenEntry(source);
                         await using var entry = await zip.CreateEntry(PageEntryName(page.Number, page.MediaType), CompressionLevel.NoCompression).OpenAsync(cancellationToken);
                         await input.CopyToAsync(entry, cancellationToken);
                     }
@@ -1612,7 +1612,6 @@ public sealed class ConversionService(
     {
         var fallback = comicFiles.WriteComicInfo(await BuildComicInfoAsync(book.Info, pages, null, cancellationToken));
         var format = BookFormats.FromMediaType(book.Info.MediaType);
-        var repackPages = pages.Select(page => new RepackPage(page.FileName, PageEntryName(page.Number, page.MediaType))).ToList();
         var repackOptions = new RepackOptions
         {
             MaxTotalBytes = (book.Info.FileSize * 20) + (64L * 1024 * 1024),
@@ -1626,6 +1625,8 @@ public sealed class ConversionService(
             {
                 logger.LogInformation("Book {BookId} is no longer a solid archive; it is converted anyway", book.Info.Id);
             }
+            var repackPages = PageEntryFinder.Name(archive, pages, pages.Count)
+                .ConvertAll(page => new RepackPage(page.FileName, PageEntryName(page.Number, page.MediaType)));
             using var file = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024);
             var result = comicFiles.Repack(archive, repackPages, file, repackOptions, job.SetPagesDone, cancellationToken);
             file.Flush(flushToDisk: true);

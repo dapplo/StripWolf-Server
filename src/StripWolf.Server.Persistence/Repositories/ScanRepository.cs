@@ -631,7 +631,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
             // page hashes are read only for repeated pages (docs/architecture.md, "Repeated pages"): a page with the same CRC-32 and
             // size as before keeps its hash, so a new analysis of an unchanged page does not read it again
             var hashes = new Dictionary<(long Crc, long Size), string>();
-            var known = session.Command("SELECT crc32, file_size, file_hash FROM media_page WHERE book_id = $b AND file_hash <> '' AND crc32 IS NOT NULL AND file_size IS NOT NULL");
+            var known = session.Command($"SELECT crc32, file_size, file_hash FROM media_page WHERE book_key = {PageSql.BookKey("$b")} AND file_hash <> '' AND crc32 IS NOT NULL AND file_size IS NOT NULL");
             known.P("$b", bookId);
             using (var reader = known.ExecuteReader())
             {
@@ -643,19 +643,20 @@ public sealed class ScanRepository(Database database) : IScanRepository
             // panels a person or the detection made stay with their page, found again by checksum or name (docs/panels.md)
             var keptPanels = PagePanelWrites.TakeKept(session, bookId);
             var keptEdits = PageEditWrites.TakeKept(session, bookId);
-            var delete = session.Command("DELETE FROM media_page WHERE book_id = $b");
+            var delete = session.Command($"DELETE FROM media_page WHERE book_key = {PageSql.BookKey("$b")}");
             delete.P("$b", bookId);
             delete.ExecuteNonQuery();
-            var insert = session.Command("""
-                INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size, file_hash, crc32, page_type, double_page, bookmark)
-                VALUES ($b, $n, $f, $t, $w, $h, $s, $hash, $crc, $type, $double, $bookmark)
+            var insert = session.Command($"""
+                INSERT INTO media_page (book_key, number, file_name, media_type, width, height, file_size, file_hash, crc32, page_type, double_page, bookmark)
+                VALUES ({PageSql.BookKey("$b")}, $n, $f, $t, $w, $h, $s, $hash, $crc, $type, $double, $bookmark)
                 """);
             var number = 1;
+            var identified = PageSql.IdentifiedPages(analysis.Pages);
             foreach (var page in analysis.Pages)
             {
                 var hash = page.FileHash.Length == 0 && page.Crc32 is { } crc && page.FileSize is { } size ? hashes.GetValueOrDefault((crc, size), "") : page.FileHash;
                 insert.Parameters.Clear();
-                insert.P("$b", bookId).P("$n", number++).P("$f", page.FileName).P("$t", page.MediaType).P("$w", page.Width).P("$h", page.Height)
+                insert.P("$b", bookId).P("$n", number++).P("$f", identified.Contains(page) || page.FileName.Length == 0 ? null : page.FileName).P("$t", PageSql.MediaTypeValue(page.MediaType)).P("$w", page.Width).P("$h", page.Height)
                     .P("$s", page.FileSize).P("$hash", hash).P("$crc", page.Crc32 is { } value ? (long?)value : null).P("$type", page.PageType)
                     .P("$double", page.DoublePage).P("$bookmark", page.Bookmark);
                 insert.ExecuteNonQuery();
@@ -692,13 +693,13 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 return new PageMetadataResult(false, 1, 1);
             }
             var before = CoverPage(session, bookId);
-            var clear = session.Command("UPDATE media_page SET page_type = NULL, double_page = 0, bookmark = NULL WHERE book_id = $b");
+            var clear = session.Command($"UPDATE media_page SET page_type = NULL, double_page = 0, bookmark = NULL WHERE book_key = {PageSql.BookKey("$b")}");
             clear.P("$b", bookId);
             clear.ExecuteNonQuery();
-            var update = session.Command("""
+            var update = session.Command($"""
                 UPDATE media_page SET page_type = $type, double_page = $double, bookmark = $bookmark,
                     width = COALESCE(width, $w), height = COALESCE(height, $h)
-                WHERE book_id = $b AND number = $n
+                WHERE book_key = {PageSql.BookKey("$b")} AND number = $n
                 """);
             foreach (var page in pages)
             {
@@ -798,8 +799,8 @@ public sealed class ScanRepository(Database database) : IScanRepository
 
     internal static int CoverPage(DbSession session, string bookId)
     {
-        var command = session.Command("""
-            SELECT MIN(number) FROM media_page WHERE book_id = $b AND page_type IS NOT NULL AND instr(' ' || page_type || ' ', ' FrontCover ') > 0
+        var command = session.Command($"""
+            SELECT MIN(number) FROM media_page WHERE book_key = {PageSql.BookKey("$b")} AND page_type IS NOT NULL AND instr(' ' || page_type || ' ', ' FrontCover ') > 0
             """);
         command.P("$b", bookId);
         return command.ExecuteScalar() is long number ? (int)number : 1;
@@ -1300,9 +1301,9 @@ public sealed class ScanRepository(Database database) : IScanRepository
     {
         var id = Tsid.New();
         var insert = session.Command("""
-            INSERT INTO book (id, series_id, library_id, name, url, number, file_size, file_last_modified, oneshot, file_title, file_number, file_number_sort,
+            INSERT INTO book (id, book_key, series_id, library_id, name, url, number, file_size, file_last_modified, oneshot, file_title, file_number, file_number_sort,
                 created_date, last_modified_date)
-            VALUES ($id, $s, $l, $n, $u, 0, $size, $m, $o, $ft, $fn, $fs, $now, $now)
+            VALUES ($id, (SELECT COALESCE(MAX(book_key), 0) + 1 FROM book), $s, $l, $n, $u, 0, $size, $m, $o, $ft, $fn, $fs, $now, $now)
             """);
         insert.P("$id", id).P("$s", seriesId).P("$l", libraryId).P("$n", book.Name).P("$u", book.Url).P("$size", book.FileSize)
             .P("$m", book.FileLastModified).P("$o", book.Oneshot).P("$ft", book.Title).P("$fn", book.Number).P("$fs", book.NumberSort).P("$now", now);

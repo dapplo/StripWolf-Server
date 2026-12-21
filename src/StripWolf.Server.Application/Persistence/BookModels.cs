@@ -26,10 +26,12 @@ public sealed record BookFileInfo(
 /// <summary>
 /// One stored page of a book (1-based number), with ComicInfo's page types (space separated), double page and bookmark;
 /// <see cref="Skip"/>: an admin marked the page's image as a repeated page to skip (library option hashPages, docs/architecture.md,
-/// "Repeated pages"); never set on every page of a book
+/// "Repeated pages"); never set on every page of a book. <see cref="FileName"/> is the page's archive entry only when the database has
+/// to keep it, else "" and <see cref="Crc32"/> with the size says which entry it is (<see cref="Reading.PageEntryFinder"/>); "" without
+/// a checksum for a PDF page.
 /// </summary>
 public sealed record BookPageInfo(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize,
-    string? PageType = null, bool DoublePage = false, string? Bookmark = null, bool Skip = false);
+    string? PageType = null, bool DoublePage = false, string? Bookmark = null, bool Skip = false, uint? Crc32 = null);
 
 
 /// <summary>Which superseded books (originals replaced by an upload, see docs/architecture.md) a book search returns</summary>

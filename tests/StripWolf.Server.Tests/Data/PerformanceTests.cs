@@ -383,7 +383,7 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         }, Ct);
         output.WriteLine(string.Join("\n", plans));
         Assert.Equal(2, plans.Count(line => line.Contains("SEARCH b USING INDEX ux_book_library_url (library_id=?)", StringComparison.Ordinal)));
-        Assert.Contains(plans, line => line.Contains("SEARCH p USING PRIMARY KEY (book_id=?)", StringComparison.Ordinal));
+        Assert.Contains(plans, line => line.Contains("SEARCH p USING PRIMARY KEY (book_key=?)", StringComparison.Ordinal));
         Assert.DoesNotContain(plans, line => line.StartsWith("SCAN p", StringComparison.Ordinal) || line.StartsWith("SCAN md", StringComparison.Ordinal));
 
         await db.Libraries.DetailStatsAsync(library.Id, Ct); // warm the page cache
@@ -424,6 +424,7 @@ public sealed class PerformanceTests(ITestOutputHelper output)
                 '2024-01-01T00:00:00.000Z', s.created_date, s.created_date
             FROM series s, k
             """);
+        s.Exec("UPDATE book SET book_key = rowid");
         s.Exec("""
             INSERT INTO book_metadata (book_id, title, title_key, number, number_sort, created_date, last_modified_date, release_date)
             SELECT id, name, lower(name), CAST(number AS TEXT), number, created_date, created_date, printf('%04d-01-01', 1950 + (rowid % 70)) FROM book
@@ -437,8 +438,8 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         s.Exec("INSERT INTO media (book_id, status, media_type, page_count, created_date, last_modified_date) SELECT id, 'READY', 'application/zip', 10, created_date, created_date FROM book");
         s.Exec("""
             WITH RECURSIVE pg(p) AS (SELECT 1 UNION ALL SELECT p + 1 FROM pg WHERE p < 10)
-            INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size)
-            SELECT b.id, p, printf('%03d.jpg', p), 'image/jpeg', 1000, 1500, 200000 FROM book b, pg
+            INSERT INTO media_page (book_key, number, media_type, width, height, file_size, crc32)
+            SELECT b.book_key, p, 0, 1000, 1500, 200000, b.book_key * 10 + p FROM book b, pg
             """);
         // the user read book 1 of the first 2,000 series and is on page 3 of book 2 in every tenth of them
         s.Command("""

@@ -288,17 +288,17 @@ public sealed class BookRepository(Database database) : IBookRepository
                 return null;
             }
             var command = session.Command($"""
-                SELECT mp.number, mp.file_name, mp.media_type, mp.width, mp.height, mp.file_size, mp.page_type, mp.double_page, mp.bookmark,
+                SELECT mp.number, mp.file_name, mp.media_type, mp.width, mp.height, mp.file_size, mp.page_type, mp.double_page, mp.bookmark, mp.crc32,
                     {PageHashSql.Skipped("mp")}
-                FROM media_page mp WHERE mp.book_id = $id ORDER BY mp.number
+                FROM media_page mp WHERE mp.book_key = {PageSql.BookKey("$id")} ORDER BY mp.number
                 """);
             command.P("$id", bookId);
             var list = new List<BookPageInfo>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new BookPageInfo(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.IntOrNull(3), reader.IntOrNull(4), reader.LongOrNull(5),
-                    reader.StrOrNull(6), reader.Bool(7), reader.StrOrNull(8), reader.Bool(9)));
+                list.Add(new BookPageInfo(reader.GetInt32(0), reader.Str(1), reader.PageMediaType(2), reader.IntOrNull(3), reader.IntOrNull(4), reader.LongOrNull(5),
+                    reader.StrOrNull(6), reader.Bool(7), reader.StrOrNull(8), reader.Bool(10), reader.LongOrNull(9) is { } crc ? (uint)crc : null));
             }
             // a book whose every page is a repeated one (a book of scanner pages) is read as it is
             return list.TrueForAll(page => page.Skip) ? list.ConvertAll(page => page with { Skip = false }) : list;

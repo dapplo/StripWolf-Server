@@ -14,13 +14,13 @@ internal static class PageEditWrites
 
     /// <summary>
     /// Stores a page's type and double-page flag and applies them; false when the book has no such page. <paramref name="pageType"/>
-    /// is canonical (checked by the caller), null for none.
+    /// is canonical (checked by the caller), null for none; <paramref name="fileName"/> is the page's entry name when the caller could
+    /// read it from the archive ("" otherwise): a new analysis finds a page whose image changed by it.
     /// </summary>
-    public static bool Save(DbSession session, string bookId, int number, string? pageType, bool doublePage, DateTime now)
+    public static bool Save(DbSession session, string bookId, int number, string? pageType, bool doublePage, string fileName, DateTime now)
     {
-        var select = session.Command("SELECT file_name, crc32, file_size FROM media_page WHERE book_id = $b AND number = $n");
+        var select = session.Command($"SELECT file_name, crc32, file_size FROM media_page WHERE book_key = {PageSql.BookKey("$b")} AND number = $n");
         select.P("$b", bookId).P("$n", number);
-        string fileName;
         long? crc, size;
         using (var reader = select.ExecuteReader())
         {
@@ -28,7 +28,7 @@ internal static class PageEditWrites
             {
                 return false;
             }
-            (fileName, crc, size) = (reader.GetString(0), reader.LongOrNull(1), reader.LongOrNull(2));
+            (fileName, crc, size) = (reader.StrOrNull(0) ?? fileName, reader.LongOrNull(1), reader.LongOrNull(2));
         }
         Insert(session, bookId, number, new KeptEdit(pageType, doublePage, fileName, crc, size), now, replace: true);
         Apply(session, bookId);
@@ -91,11 +91,11 @@ internal static class PageEditWrites
     /// <summary>Writes the book's edits over the page types <c>media_page</c> has (from ComicInfo)</summary>
     public static void Apply(DbSession session, string bookId)
     {
-        var update = session.Command("""
+        var update = session.Command($"""
             UPDATE media_page SET
-                page_type = (SELECT e.page_type FROM page_edit e WHERE e.book_id = media_page.book_id AND e.number = media_page.number),
-                double_page = (SELECT e.double_page FROM page_edit e WHERE e.book_id = media_page.book_id AND e.number = media_page.number)
-            WHERE book_id = $b AND number IN (SELECT number FROM page_edit WHERE book_id = $b)
+                page_type = (SELECT e.page_type FROM page_edit e WHERE e.book_id = $b AND e.number = media_page.number),
+                double_page = (SELECT e.double_page FROM page_edit e WHERE e.book_id = $b AND e.number = media_page.number)
+            WHERE book_key = {PageSql.BookKey("$b")} AND number IN (SELECT number FROM page_edit WHERE book_id = $b)
             """);
         update.P("$b", bookId);
         update.ExecuteNonQuery();

@@ -81,13 +81,13 @@ internal static class PagePanelWrites
     public static void SaveAcbf(DbSession session, string bookId, IReadOnlyDictionary<int, IReadOnlyList<Panel>> panelsByPage, DateTime now)
     {
         var pages = new Dictionary<int, (string FileName, long? Crc, long? Size)>();
-        var select = session.Command("SELECT number, file_name, crc32, file_size FROM media_page WHERE book_id = $b");
+        var select = session.Command($"SELECT number, file_name, crc32, file_size FROM media_page WHERE book_key = {PageSql.BookKey("$b")}");
         select.P("$b", bookId);
         using (var reader = select.ExecuteReader())
         {
             while (reader.Read())
             {
-                pages[reader.GetInt32(0)] = (reader.GetString(1), reader.LongOrNull(2), reader.LongOrNull(3));
+                pages[reader.GetInt32(0)] = (reader.Str(1), reader.LongOrNull(2), reader.LongOrNull(3));
             }
         }
         var existing = session.Command("SELECT source FROM page_panel WHERE book_id = $b AND number = $n");
@@ -118,13 +118,13 @@ internal static class PagePanelWrites
 
     /// <summary>
     /// A person's panels for one page (the panel editor): stored as <see cref="PanelSources.Edited"/> in place of whatever the page had;
-    /// no panels and not reviewed removes the page's row. Null when the book has no such page.
+    /// no panels and not reviewed removes the page's row. <paramref name="fileName"/> is the page's entry name when the caller could read
+    /// it from the archive ("" otherwise): a new analysis finds a page whose image changed by it. Null when the book has no such page.
     /// </summary>
-    public static PagePanels? SaveEdited(DbSession session, string bookId, int number, bool reviewed, IReadOnlyList<Panel> panels, DateTime now)
+    public static PagePanels? SaveEdited(DbSession session, string bookId, int number, bool reviewed, IReadOnlyList<Panel> panels, string fileName, DateTime now)
     {
-        var select = session.Command("SELECT file_name, crc32, file_size FROM media_page WHERE book_id = $b AND number = $n");
+        var select = session.Command($"SELECT file_name, crc32, file_size FROM media_page WHERE book_key = {PageSql.BookKey("$b")} AND number = $n");
         select.P("$b", bookId).P("$n", number);
-        string fileName;
         long? crc, size;
         using (var reader = select.ExecuteReader())
         {
@@ -132,7 +132,7 @@ internal static class PagePanelWrites
             {
                 return null;
             }
-            (fileName, crc, size) = (reader.GetString(0), reader.LongOrNull(1), reader.LongOrNull(2));
+            (fileName, crc, size) = (reader.StrOrNull(0) ?? fileName, reader.LongOrNull(1), reader.LongOrNull(2));
         }
         if (!reviewed && panels.Count == 0)
         {

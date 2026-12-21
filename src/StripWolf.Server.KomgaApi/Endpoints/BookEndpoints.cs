@@ -63,7 +63,7 @@ public static class BookEndpoints
         group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, IThumbnailRepository thumbnails) =>
             Thumbnails.Serve(context, await thumbnails.GetBookCoverAsync(id, Http.ById(context.CurrentUser()), context.RequestAborted)));
 
-        group.MapGet("/{id}/pages", async Task<IResult> (string id, HttpContext context, IBookRepository books) =>
+        group.MapGet("/{id}/pages", async Task<IResult> (string id, HttpContext context, IBookRepository books, PageReader reader) =>
         {
             var user = context.CurrentUser();
             // the reader asks for the pages of books not analyzed yet too: 404 without an exception
@@ -77,7 +77,13 @@ public static class BookEndpoints
                 case "UNSUPPORTED": return ApiErrorResult.NotFound("Book format is not supported");
             }
             var list = await books.GetPagesAsync(id, user.Access, context.RequestAborted);
-            return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list.ToDto(page => page.ToKomgaPage()));
+            if (list is null)
+            {
+                return ApiErrorResult.NotFound();
+            }
+            // the database does not keep the entry names (docs/architecture.md, "Page rows"): they come from the book's file
+            var names = await reader.EntryNamesAsync(id, context.RequestAborted);
+            return TypedResults.Ok(list.ToDto(page => (page with { FileName = names.GetValueOrDefault(page.Number, "") }).ToKomgaPage()));
         });
 
         group.MapGet("/{id}/pages/{number}", async (string id, string number, HttpContext context, PageService pages) =>

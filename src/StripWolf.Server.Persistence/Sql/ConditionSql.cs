@@ -107,7 +107,7 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
             SearchField.Solid when !IsSeries => condition.Value ? "md.solid = 1" : "md.solid = 0",
             SearchField.Converted when !IsSeries => condition.Value ? "b.converted_file IS NOT NULL" : "b.converted_file IS NULL",
             SearchField.Uploaded when !IsSeries => condition.Value ? "b.uploaded_date IS NOT NULL" : "b.uploaded_date IS NULL",
-            SearchField.DoublePage when !IsSeries => Exists("SELECT 1 FROM media_page x WHERE x.book_id = b.id AND x.double_page = 1", condition.Value),
+            SearchField.DoublePage when !IsSeries => Exists("SELECT 1 FROM media_page x WHERE x.book_key = b.book_key AND x.double_page = 1", condition.Value),
             _ => throw Unsupported(condition.Field),
         };
     }
@@ -175,8 +175,8 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
                 return NullableMembership("b.id", op, value, v => $"SELECT book_id FROM book_location WHERE name = {v}", "SELECT book_id FROM book_location");
             case SearchField.PageType when !IsSeries:
                 // page_type holds canonical names separated by single spaces
-                return Membership("b.id", op,
-                    $"SELECT book_id FROM media_page WHERE page_type IS NOT NULL AND instr(' ' || page_type || ' ', ' ' || {p.Add(value)} || ' ') > 0");
+                return Membership("b.book_key", op,
+                    $"SELECT book_key FROM media_page WHERE page_type IS NOT NULL AND instr(' ' || page_type || ' ', ' ' || {p.Add(value)} || ' ') > 0");
             case SearchField.FileName when !IsSeries:
                 // the last path segment of the file (either separator)
                 return Text("sw_fold(substr(b.url, length(rtrim(b.url, replace(replace(b.url, '/', ''), '\\', ''))) + 1))", op, value!);
@@ -361,8 +361,8 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
             SearchField.PageCount when !IsSeries => ("md.page_count", false),
             SearchField.FileSize when !IsSeries => ("b.file_size", false),
             // the book's largest page (pages without a known size do not count; a book without any is null and never matches)
-            SearchField.PageWidth when !IsSeries => ("(SELECT max(x.width) FROM media_page x WHERE x.book_id = b.id)", true),
-            SearchField.PageHeight when !IsSeries => ("(SELECT max(x.height) FROM media_page x WHERE x.book_id = b.id)", true),
+            SearchField.PageWidth when !IsSeries => ("(SELECT max(x.width) FROM media_page x WHERE x.book_key = b.book_key)", true),
+            SearchField.PageHeight when !IsSeries => ("(SELECT max(x.height) FROM media_page x WHERE x.book_key = b.book_key)", true),
             _ => throw Unsupported(condition.Field),
         };
         return condition.Operator switch

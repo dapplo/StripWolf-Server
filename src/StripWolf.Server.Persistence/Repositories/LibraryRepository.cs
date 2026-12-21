@@ -426,7 +426,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
             {
                 while (reader.Read())
                 {
-                    images.Add(new PageImageStats(reader.GetString(0), reader.Long(1),
+                    images.Add(new PageImageStats(reader.PageMediaType(0), reader.Long(1),
                         new NumberSummary(reader.Long(2), reader.Long(3), reader.Long(4), reader.Long(5), null),
                         new NumberSummary(reader.Long(6), reader.Long(7), reader.Long(8), reader.Long(9), null),
                         new NumberSummary(reader.Long(6), reader.Long(10), reader.Long(11), reader.Long(12), null),
@@ -585,7 +585,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                 MAX(CASE WHEN p.width > 0 AND p.height > 0 THEN p.height END),
                 COUNT(CASE WHEN p.width > p.height AND p.height > 0 THEN 1 END)
             FROM book b
-            CROSS JOIN media_page p ON p.book_id = b.id
+            CROSS JOIN media_page p ON p.book_key = b.book_key
             WHERE b.library_id = $library AND b.deleted_date IS NULL
             GROUP BY p.media_type
             """);

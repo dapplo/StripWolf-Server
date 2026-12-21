@@ -30,10 +30,17 @@ public static class PageHashEndpoints
             return TypedResults.Ok(page.ToDto(unknown => new PageHashUnknownDto(unknown.Hash, unknown.Size, unknown.MatchCount)));
         });
 
-        group.MapGet("/{pageHash}", async (string pageHash, HttpContext context, IPageHashRepository pageHashes) =>
+        group.MapGet("/{pageHash}", async (string pageHash, HttpContext context, IPageHashRepository pageHashes, PageReader reader) =>
         {
             var page = await pageHashes.ListMatchesAsync(PageHashService.ParseHash(pageHash), Http.Paging(context), context.RequestAborted);
-            return TypedResults.Ok(page.ToDto(match => new PageHashMatchDto(match.BookId, match.Url, match.PageNumber, match.FileName, match.FileSize, match.MediaType)));
+            // the entry names are read from the books' files (docs/architecture.md, "Page rows")
+            var names = new Dictionary<string, IReadOnlyDictionary<int, string>>(StringComparer.Ordinal);
+            foreach (var bookId in page.Content.Select(match => match.BookId).Distinct())
+            {
+                names[bookId] = await reader.EntryNamesAsync(bookId, context.RequestAborted, readNext: false);
+            }
+            return TypedResults.Ok(page.ToDto(match => new PageHashMatchDto(match.BookId, match.Url, match.PageNumber,
+                names[match.BookId].GetValueOrDefault(match.PageNumber, ""), match.FileSize, match.MediaType)));
         });
 
         group.MapGet("/{pageHash}/thumbnail", (string pageHash, HttpContext context, IPageHashRepository pageHashes, PageService pages) =>

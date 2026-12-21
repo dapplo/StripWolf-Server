@@ -23,9 +23,11 @@ public interface IPanelRepository
 
     /// <summary>
     /// A person's panels for one page (source EDITED, replacing what the page had); no panels and not reviewed removes the page's
-    /// panels. Null when the book has no such page.
+    /// panels. <paramref name="fileName"/>: the page's archive entry when known, by which a new analysis finds a page whose image
+    /// changed. Null when the book has no such page.
     /// </summary>
-    Task<PagePanels?> SaveEditedPanelsAsync(string bookId, int number, bool reviewed, IReadOnlyList<Panel> panels, CancellationToken cancellationToken = default);
+    Task<PagePanels?> SaveEditedPanelsAsync(string bookId, int number, bool reviewed, IReadOnlyList<Panel> panels, string fileName = "",
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Stores the ACBF panels read from a book's file by page number (pages with a person's panels keep theirs) and marks its panels as
@@ -36,9 +38,10 @@ public interface IPanelRepository
     /// <summary>
     /// Sets a page's type (canonical ComicInfo page types separated by spaces, null for none) and double-page flag as a person chose
     /// them in the panel editor; they win over ComicInfo's, also after a new analysis. The cover page (first FrontCover, else 1) before
-    /// and after; not found when the book has no such page.
+    /// and after; not found when the book has no such page. <paramref name="fileName"/> as for <see cref="SaveEditedPanelsAsync"/>.
     /// </summary>
-    Task<PageMetadataResult> SavePageTypeAsync(string bookId, int number, string? pageType, bool doublePage, CancellationToken cancellationToken = default);
+    Task<PageMetadataResult> SavePageTypeAsync(string bookId, int number, string? pageType, bool doublePage, string fileName = "",
+        CancellationToken cancellationToken = default);
 
     /// <summary>The page types a person set for a book, by page number</summary>
     Task<IReadOnlyDictionary<int, (string? PageType, bool DoublePage)>> GetPageEditsAsync(string bookId, CancellationToken cancellationToken = default);

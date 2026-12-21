@@ -18,6 +18,7 @@ public sealed class CoverService(
     IBookRepository books,
     IThumbnailRepository thumbnails,
     IPanelRepository panels,
+    PageReader pageReader,
     BookProcessor processor,
     TaskQueue queue,
     ScanProgressTracker progressTracker,
@@ -63,15 +64,17 @@ public sealed class CoverService(
         }
         if (ComicInfoPages.CoverPage(pages.Select(p => p.PageType).ToList()) != page)
         {
+            var names = await pageReader.EntryNamesAsync(bookId, cancellationToken);
             foreach (var other in pages.Where(p => p.Number != page && ComicPageTypes.Contains(p.PageType, ComicPageTypes.FrontCover)))
             {
-                await panels.SavePageTypeAsync(bookId, other.Number, Without(other.PageType, ComicPageTypes.FrontCover), other.DoublePage, cancellationToken);
+                await panels.SavePageTypeAsync(bookId, other.Number, Without(other.PageType, ComicPageTypes.FrontCover), other.DoublePage,
+                    names.GetValueOrDefault(other.Number, ""), cancellationToken);
             }
             var target = pages[page - 1];
             if (!ComicPageTypes.Contains(target.PageType, ComicPageTypes.FrontCover))
             {
                 // the front cover's other types (a Story page) make no sense on a cover; a double page stays one
-                await panels.SavePageTypeAsync(bookId, page, ComicPageTypes.FrontCover, target.DoublePage, cancellationToken);
+                await panels.SavePageTypeAsync(bookId, page, ComicPageTypes.FrontCover, target.DoublePage, names.GetValueOrDefault(page, ""), cancellationToken);
             }
         }
         await thumbnails.SetBookCoverSettingAsync(bookId, !automatic, automatic ? null : crop, cancellationToken);
