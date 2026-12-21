@@ -77,7 +77,10 @@ public sealed record ServerMemory(
 /// <param name="ProcessBytes">The processes' own memory (anonymous memory: heaps, stacks; <c>rss</c>, <c>anon</c>)</param>
 /// <param name="FileCacheBytes">Cached file contents (<c>cache</c>, <c>file</c>)</param>
 /// <param name="ActiveFileCacheBytes">The part of it read more than once lately (the kernel keeps it longest)</param>
-/// <param name="InactiveFileCacheBytes">The part read once (the kernel takes it back first; <c>docker stats</c> leaves it out)</param>
+/// <param name="InactiveFileCacheBytes">The part read once (the kernel takes it back first; <c>docker stats</c> and Synology's
+/// Container Manager leave it out: they show <paramref name="UsageBytes"/> minus this)</param>
+/// <param name="DatabaseCachedBytes">How much of the file cache is the database and its write-ahead log (they stay cached while the
+/// setting KeepDatabaseCached is on); null where it cannot be told (not Linux, an in-memory database)</param>
 public sealed record ContainerMemory(
     int CgroupVersion,
     long UsageBytes,
@@ -85,7 +88,8 @@ public sealed record ContainerMemory(
     long ProcessBytes,
     long FileCacheBytes,
     long ActiveFileCacheBytes,
-    long InactiveFileCacheBytes);
+    long InactiveFileCacheBytes,
+    long? DatabaseCachedBytes = null);
 
 /// <summary>Disk use of the data folder (StripWolf:DataPath)</summary>
 /// <param name="DataPath">The data folder as the server sees it (inside the container: <c>/data</c>)</param>

@@ -577,6 +577,11 @@
   <data name="MemoryAvailableHint" xml:space="preserve"><value>Das Speicherlimit des Containers, sonst der RAM des Rechners</value></data>
   <data name="ContainerMemory" xml:space="preserve"><value>Container (wie Docker und Synology zählen)</value></data>
   <data name="ContainerTotal" xml:space="preserve"><value>Gesamt</value></data>
+  <data name="ContainerShown" xml:space="preserve"><value>Anzeige im Container Manager</value></data>
+  <data name="ContainerShownHint" xml:space="preserve"><value>Was docker stats und der Container Manager von Synology zeigen: die Summe ohne den nur einmal gelesenen Dateicache, den der Kernel zuerst zurücknimmt</value></data>
+  <data name="ContainerDatabase" xml:space="preserve"><value>Davon im Dateicache: die Datenbank</value></data>
+  <data name="ContainerDatabaseValue" xml:space="preserve"><value>{0} von {1}</value></data>
+  <data name="ContainerDatabaseHint" xml:space="preserve"><value>Der Teil der Datenbankdatei und ihres Write-Ahead-Logs im Dateicache. Er bleibt dort, wenn Speicher freigegeben wird, solange die Einstellung „Datenbank im Speicher halten“ an ist, damit Verwaltungsseiten und Suchen sie nicht wieder von der Festplatte lesen müssen.</value></data>
   <data name="ContainerProcess" xml:space="preserve"><value>Serverprozess</value></data>
   <data name="ContainerProcessHint" xml:space="preserve"><value>Speicher, den das Serverprogramm selbst belegt (Heaps und Stacks); wie „Belegt“ oben ohne eingeblendete Dateien</value></data>
   <data name="ContainerFileCache" xml:space="preserve"><value>Dateicache</value></data>

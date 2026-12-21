@@ -577,6 +577,11 @@
   <data name="MemoryAvailableHint" xml:space="preserve"><value>The container's memory limit, else the machine's RAM</value></data>
   <data name="ContainerMemory" xml:space="preserve"><value>Container (as Docker and Synology count it)</value></data>
   <data name="ContainerTotal" xml:space="preserve"><value>Total</value></data>
+  <data name="ContainerShown" xml:space="preserve"><value>Shown by Container Manager</value></data>
+  <data name="ContainerShownHint" xml:space="preserve"><value>What docker stats and Synology’s Container Manager show: the total minus the file cache read only once, which the kernel takes back first</value></data>
+  <data name="ContainerDatabase" xml:space="preserve"><value>Of the file cache: the database</value></data>
+  <data name="ContainerDatabaseValue" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="ContainerDatabaseHint" xml:space="preserve"><value>The part of the database file and its write-ahead log in the file cache. It stays there when memory is given back while the setting “Keep the database in memory” is on, so admin pages and searches need not read it from the disk again.</value></data>
   <data name="ContainerProcess" xml:space="preserve"><value>Server process</value></data>
   <data name="ContainerProcessHint" xml:space="preserve"><value>Memory the server program itself holds (heaps and stacks); the same as “In use” above minus mapped files</value></data>
   <data name="ContainerFileCache" xml:space="preserve"><value>File cache</value></data>

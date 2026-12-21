@@ -38,4 +38,30 @@ public class FileCacheTests
         Assert.Equal(OperatingSystem.IsLinux() ? 3 : 0, new ComicFiles().ForgetCachedFiles(temp.Path));
         Assert.Equal(0, new ComicFiles().ForgetCachedFiles(Path.Join(temp.Path, "gone")));
     }
+
+    [Fact]
+    public async Task The_cached_part_of_a_file_is_measured_on_linux_only()
+    {
+        using var temp = new TempFolder();
+        var path = temp.File("database.db");
+        var data = new byte[1024 * 1024];
+        new Random(3).NextBytes(data);
+        await File.WriteAllBytesAsync(path, data, TestContext.Current.CancellationToken);
+        _ = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
+        var files = new ComicFiles();
+
+        var cached = files.CachedBytes(path);
+
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.Null(cached);
+            return;
+        }
+        Assert.NotNull(cached);
+        Assert.InRange(cached.Value, 0, data.Length);
+        var empty = temp.File("empty.db");
+        await File.WriteAllBytesAsync(empty, [], TestContext.Current.CancellationToken);
+        Assert.Equal(0, files.CachedBytes(empty));
+        Assert.Null(files.CachedBytes(temp.File("gone.db")));
+    }
 }
