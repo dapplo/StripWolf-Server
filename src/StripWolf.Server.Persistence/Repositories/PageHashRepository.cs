@@ -270,13 +270,14 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
         return database.ReadAsync(session =>
         {
             var p = new SqlParams();
+            // <> '' again for the pages of each hash: the index only holds pages with one, and SQLite uses it only when the query says so
             using var command = session.NewCommand($"""
                 WITH u AS MATERIALIZED (SELECT mp.file_hash AS hash FROM {PageHashSql.CountedPages} WHERE {UndecidedPages}
                     GROUP BY mp.file_hash HAVING COUNT(DISTINCT {PageHashSql.FileKey}) >= {p.Add(Math.Max(2, minBooks))})
                 SELECT NULL, COUNT(*) FROM u
                 UNION ALL
                 SELECT x.library_id, COUNT(*) FROM (SELECT DISTINCT b.library_id, mp.file_hash FROM u CROSS JOIN {PageHashSql.CountedPages}
-                    WHERE mp.file_hash = u.hash AND {PageHashSql.Counted}) x GROUP BY x.library_id
+                    WHERE mp.file_hash = u.hash AND mp.file_hash <> '' AND {PageHashSql.Counted}) x GROUP BY x.library_id
                 """);
             p.ApplyTo(command);
             return Db.Tally(command);

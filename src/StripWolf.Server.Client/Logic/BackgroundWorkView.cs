@@ -56,11 +56,29 @@ public static class BackgroundWorkView
             },
             "ReadBarcodes" when scan.BarcodesTotal is > 0 and var total && scan.BarcodesDone < total => Text.BooksOf(scan.BarcodesDone, total),
             "ReadIsbnText" when scan.OcrTotal is > 0 and var total && scan.OcrDone < total => Text.BooksOf(scan.OcrDone, total),
+            // its name does not say that it renames files, so its progress does
+            "ConvertLibrary" when scan is { Maintenance: MaintenanceTasks.PlainNames, MaintenanceTotal: > 0 and var total }
+                => WithEta(Text.Maintenance(MaintenanceTasks.PlainNames, scan.MaintenanceDone, total), scan.MaintenanceEtaSeconds),
             _ when scan.Maintenance is { } maintenance && TaskOf(maintenance) == task.Type && scan.MaintenanceTotal is > 0 and var total
                 => WithEta(Text.BooksOf(scan.MaintenanceDone, total), scan.MaintenanceEtaSeconds),
             _ => null,
         };
     }
+
+    /// <summary>
+    /// The books a task still has to go through, from its library's totals: the barcode and OCR searches, whose books are counted
+    /// whether they run or wait ("36,927 books left"); null for the other types and when none is left
+    /// </summary>
+    public static string? Left(BackgroundTaskDto task, LibraryStatsDto? stats) => task.Type switch
+    {
+        "ReadBarcodes" when stats?.BooksBarcodePendingCount is > 0 and var left => Text.BooksLeft(left),
+        "ReadIsbnText" when stats?.BooksOcrPendingCount is > 0 and var left => Text.BooksLeft(left),
+        _ => null,
+    };
+
+    /// <summary>What a helper does now: "48 books at hand, 43 books a minute" (the speed once it is known)</summary>
+    public static string Helper(HelperDto helper) =>
+        Text.HelperHolding(helper.Holding) + (helper.BooksPerMinute is { } speed ? ", " + Text.HelperSpeed(speed) : "");
 
     private static bool IsScan(string kind) => kind is ScanKinds.Scan or ScanKinds.DeepScan or ScanKinds.Analyze or ScanKinds.Changes;
 

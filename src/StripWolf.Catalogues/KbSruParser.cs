@@ -1,7 +1,7 @@
 using System.Xml;
 using System.Xml.Linq;
 
-namespace StripWolf.Server.Catalogues;
+namespace StripWolf.Catalogues;
 
 /// <summary>
 /// Searches and reads the KB's SRU interface (<c>https://jsru.kb.nl/sru/sru</c>, collection GGC, <c>recordSchema=dcx</c>: Dublin Core

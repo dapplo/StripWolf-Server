@@ -2254,7 +2254,7 @@ search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when
   its first 10 seconds or 3 books.
 - `maintenance`, `maintenanceDone`, `maintenanceTotal` (after `ocrFound`): the catch-up task of the library that runs now,
   `PAGE_CHECKSUMS` (page checksums from the archives' entry lists, for the repeated pages), `PAGE_HASHES` (hashing the repeated
-  pages, counted in books), `PANELS` (ACBF panels) `FILE_DETAILS` (writing details into the files), `WIDE_COVERS` (cropping wide covers) or `CHECK_AGAIN` (the files of
+  pages, counted in books), `PANELS` (ACBF panels) `FILE_DETAILS` (writing details into the files), `WIDE_COVERS` (cropping wide covers), `PLAIN_NAMES` (renaming stored CBZs of older versions to `Book.cbz`) or `CHECK_AGAIN` (the files of
   `POST admin/ignored/check-again`; an admin asked for these, so not at the lowest priority), with the books it has to go through and has done; `null`, 0, `null` when
   none runs. They read books analyzed before the server stored this (a scan stores it for new books) and can take hours on a
   large library, so they are shown. A task of its own has `kind` `MAINTENANCE`. They run after the barcode search and before the

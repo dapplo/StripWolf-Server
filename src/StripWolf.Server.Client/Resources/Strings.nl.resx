@@ -2099,7 +2099,7 @@
   <data name="TaskType_EmptyTrash" xml:space="preserve"><value>Prullenbak legen</value></data>
   <data name="TaskType_FindUnfinishedWork" xml:space="preserve"><value>Zoeken naar onafgemaakt werk</value></data>
   <data name="TaskType_HashLibrary" xml:space="preserve"><value>Bestandshashes berekenen</value></data>
-  <data name="TaskType_ConvertLibrary" xml:space="preserve"><value>Omzettingen naar CBZ inplannen</value></data>
+  <data name="TaskType_ConvertLibrary" xml:space="preserve"><value>Omzettingen naar CBZ voorbereiden</value></data>
   <data name="TaskType_ApplyIdentificationFile" xml:space="preserve"><value>Herkenningsbestand overnemen</value></data>
   <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Streepjescodes lezen</value></data>
   <data name="TaskType_HashPages" xml:space="preserve"><value>Herhaalde pagina's zoeken</value></data>
@@ -2694,4 +2694,36 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="HelperProblem_REMOVED" xml:space="preserve"><value>Deze computer is op de server verwijderd. Verbind hem opnieuw met een nieuwe code.</value></data>
   <data name="SettingLabel_HelpersReplaceServer" xml:space="preserve"><value>Zoeken naar barcodes en OCR aan helpers overlaten</value></data>
   <data name="SettingHint_HelpersReplaceServer" xml:space="preserve"><value>Zolang een helper (een andere computer, zie ‘Helpers’) boeken te doorzoeken heeft, zoekt deze server niet zelf en blijft hij koel. Uit: beide zoeken, dat gaat sneller. Zonder verbonden helper zoekt de server altijd zelf.</value></data>
+  <data name="TaskHint_ScanLibrary" xml:space="preserve"><value>Zoekt nieuwe, gewijzigde en verwijderde bestanden in de map van de bibliotheek.</value></data>
+  <data name="TaskHint_ScanChanges" xml:space="preserve"><value>Kijkt alleen in de mappen die zijn gewijzigd.</value></data>
+  <data name="TaskHint_ScanTest" xml:space="preserve"><value>Meet hoe snel boeken met verschillende instellingen worden gelezen. Verandert niets aan de bibliotheek.</value></data>
+  <data name="TaskHint_IdentificationTest" xml:space="preserve"><value>Meet het lezen van streepjescodes en de tekstherkenning met verschillende instellingen.</value></data>
+  <data name="TaskHint_AnalyzeLibrary" xml:space="preserve"><value>Opent elk boek opnieuw en leest pagina's, cover en gegevens.</value></data>
+  <data name="TaskHint_AnalyzePending" xml:space="preserve"><value>Opent de boeken die zijn gevonden maar nog niet gelezen.</value></data>
+  <data name="TaskHint_RefreshMetadata" xml:space="preserve"><value>Leest de gegevens in de bestanden opnieuw, zonder naar de pagina's te kijken.</value></data>
+  <data name="TaskHint_AnalyzeSeries" xml:space="preserve"><value>Opent de boeken van één serie, of één boek, opnieuw.</value></data>
+  <data name="TaskHint_RefreshSeriesMetadata" xml:space="preserve"><value>Leest de gegevens in de bestanden van één serie of boek opnieuw.</value></data>
+  <data name="TaskHint_EmptyTrash" xml:space="preserve"><value>Verwijdert boeken waarvan de bestanden weg zijn uit de database.</value></data>
+  <data name="TaskHint_FindUnfinishedWork" xml:space="preserve"><value>Kijkt wat er nog openstond toen de server stopte en plant dat in.</value></data>
+  <data name="TaskHint_HashLibrary" xml:space="preserve"><value>Leest elk nieuw bestand helemaal voor een controlegetal, om dubbele en verplaatste bestanden te herkennen.</value></data>
+  <data name="TaskHint_ConvertLibrary" xml:space="preserve"><value>Zoekt de boeken die nog een CBZ nodig hebben en ruimt de omgezette bestanden op. De omzettingen zelf staan apart in de lijst.</value></data>
+  <data name="TaskHint_ApplyIdentificationFile" xml:space="preserve"><value>Neemt eerder gevonden streepjescodes en OCR-resultaten over, zodat ze niet opnieuw gezocht hoeven te worden.</value></data>
+  <data name="TaskHint_ReadBarcodes" xml:space="preserve"><value>Zoekt de streepjescode op de omslag, om het ISBN of de UPC te vinden.</value></data>
+  <data name="TaskHint_HashPages" xml:space="preserve"><value>Vergelijkt pagina's tussen boeken, om scannerpagina's en reclame te vinden die in veel boeken voorkomen.</value></data>
+  <data name="TaskHint_ReadPanels" xml:space="preserve"><value>Leest de paneelposities die in strips in ACBF-formaat zijn opgeslagen.</value></data>
+  <data name="TaskHint_ReadIsbnText" xml:space="preserve"><value>Leest de gedrukte tekst in boeken zonder bruikbare streepjescode, om het ISBN of de UPC te vinden.</value></data>
+  <data name="TaskHint_ReadBookIsbnText" xml:space="preserve"><value>Leest de gedrukte tekst van de gevraagde strip, om het ISBN of de UPC te vinden.</value></data>
+  <data name="TaskHint_LookupIsbn" xml:space="preserve"><value>Vraagt online catalogi naar de gegevens van boeken met een ISBN of UPC.</value></data>
+  <data name="TaskHint_MatchIsbnByTitle" xml:space="preserve"><value>Zoekt boeken zonder ISBN op titel in online catalogi.</value></data>
+  <data name="TaskHint_FillMatchedIssues" xml:space="preserve"><value>Haalt de gegevens op van de nummers die aan een catalogusserie zijn gekoppeld.</value></data>
+  <data name="TaskHint_FindMissingBooks" xml:space="preserve"><value>Vraagt de andere servers naar de nummers die in de series ontbreken.</value></data>
+  <data name="TaskHint_WriteDetails" xml:space="preserve"><value>Schrijft gewijzigde gegevens in de CBZ-bestanden, zodat andere apps ze ook zien.</value></data>
+  <data name="TaskHint_AutomaticCovers" xml:space="preserve"><value>Laat de server de covers van de gekozen boeken weer zelf kiezen.</value></data>
+  <data name="TaskHint_CropWideCovers" xml:space="preserve"><value>Snijdt covers die samen met de achterkant zijn gescand bij tot de voorkant.</value></data>
+  <data name="TaskHint_CheckFilesAgain" xml:space="preserve"><value>Leest bestanden opnieuw die eerder niet gelezen konden worden.</value></data>
+  <data name="TaskHint_Maintenance" xml:space="preserve"><value>Ruimt de database op en maakt het bestand kleiner.</value></data>
+  <data name="Maintenance_PLAIN_NAMES" xml:space="preserve"><value>Omgezette bestanden hun gewone naam geven: nog {0} van {1}</value></data>
+  <data name="BooksLeft_1" xml:space="preserve"><value>nog 1 boek</value></data>
+  <data name="BooksLeft_2" xml:space="preserve"><value>nog {0} boeken</value></data>
+  <data name="BackgroundWorkHelperHint" xml:space="preserve"><value>Zoekt op een andere computer naar streepjescodes en ISBN's. Deze server deelt de boeken uit en bewaart de resultaten, dat houdt ook zijn processor bezig.</value></data>
 </root>

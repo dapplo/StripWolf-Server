@@ -12,6 +12,7 @@ global using StripWolf.Server.Domain;
 global using StripWolf.Server.Domain.Artwork;
 global using StripWolf.Server.Domain.Formats;
 global using StripWolf.Server.Domain.Lookup;
+global using StripWolf.Formats.Catalogues;
 global using StripWolf.Formats.Identifiers;
 global using StripWolf.Server.Domain.Naming;
 global using StripWolf.Formats.Naming;

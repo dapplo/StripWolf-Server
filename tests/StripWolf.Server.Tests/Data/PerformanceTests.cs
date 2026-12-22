@@ -481,6 +481,77 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"loose books took {watch.Elapsed.TotalMilliseconds} ms");
     }
 
+    /// <summary>
+    /// The tab numbers of the Libraries page (<c>GET admin/libraries/attention</c>) are counted while someone waits: each repeated
+    /// image must be found through the hash index (reading every page per image took minutes on a large library), and the undecided
+    /// duplicates may not grow with groups times books. Also without planner statistics.
+    /// </summary>
+    [Fact]
+    public async Task Tab_numbers_are_fast_without_planner_statistics()
+    {
+        const int images = 1000;
+        const int pairs = 5000;
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var user = await db.AddUserAsync();
+        await db.Database.WriteAsync(s =>
+        {
+            Seed(s, library.Id, user.Id);
+            s.Exec($"""
+                UPDATE library SET hash_pages = 1;
+                UPDATE media_page SET file_hash = 'image ' || (book_key % {images}) WHERE number = 10 AND book_key <= {images * 3};
+                UPDATE book SET file_hash = 'hash ' || (book_key % {pairs}) WHERE book_key <= {pairs * 2};
+                DELETE FROM sqlite_stat1;
+                """);
+        }, Ct);
+
+        var watch = Stopwatch.StartNew();
+        var repeated = await new PageHashRepository(db.Database).CountUnknownAsync(3, Ct);
+        var pagesTook = watch.Elapsed;
+        watch.Restart();
+        var duplicates = await new DuplicateRepository(db.Database).CountUndecidedAsync(LibraryAccess.All, Ct);
+        output.WriteLine($"{images} repeated images: {pagesTook.TotalMilliseconds:F1} ms, {pairs} duplicates: {watch.Elapsed.TotalMilliseconds:F1} ms");
+
+        Assert.Equal(images, repeated.All);
+        Assert.Equal(images, repeated.Libraries[library.Id]);
+        Assert.Equal(pairs, duplicates.All);
+        Assert.True(pagesTook < TimeSpan.FromSeconds(2), $"repeated pages took {pagesTook.TotalMilliseconds} ms");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"duplicates took {watch.Elapsed.TotalMilliseconds} ms");
+    }
+
+    /// <summary>
+    /// Recording a stored CBZ also takes its path from any other book that had it. That book is found through an index: reading
+    /// every book of the library per CBZ kept a processor busy for minutes when all CBZs of a library were renamed.
+    /// </summary>
+    [Fact]
+    public async Task Recording_a_stored_cbz_does_not_read_the_whole_library()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var user = await db.AddUserAsync();
+        await db.Database.WriteAsync(s =>
+        {
+            Seed(s, library.Id, user.Id);
+            s.Exec("DELETE FROM sqlite_stat1");
+        }, Ct);
+        var conversions = new ConversionRepository(db.Database);
+        await conversions.RecordAsync("B00000000000101", "/data/one.cbz", "stamp", 1, Ct);
+
+        var watch = Stopwatch.StartNew();
+        for (var i = 1; i <= 200; i++)
+        {
+            Assert.True(await conversions.RecordAsync($"B{i:D12}02", $"/data/{i}.cbz", "stamp", 1, Ct));
+        }
+        watch.Stop();
+        output.WriteLine($"200 stored CBZs recorded: {watch.Elapsed.TotalMilliseconds:F1} ms");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"recording took {watch.Elapsed.TotalMilliseconds} ms");
+
+        // the path moves to the other book
+        Assert.True(await conversions.RecordAsync("B00000000000103", "/data/one.cbz", "stamp", 1, Ct));
+        Assert.Null(await conversions.GetStoredAsync("B00000000000101", Ct));
+        Assert.Equal("/data/one.cbz", (await conversions.GetStoredAsync("B00000000000103", Ct))?.File);
+    }
+
     /// <summary>The large library: <see cref="SeriesCount"/> series of <see cref="BooksPerSeries"/> books, as described on the class</summary>
     private static void Seed(DbSession s, string libraryId, string userId)
     {

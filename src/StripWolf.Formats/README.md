@@ -10,6 +10,9 @@ dependencies, Native AOT and trimming safe. Every parser treats its input as unt
   `AcbfWriter` for a minimal ACBF that holds pages and frames (recognized by `AcbfDocument.IsPanelDocument`, which gives no book
   metadata); `AcbfRewriter.ReplaceFrames` puts new frames into an existing document and keeps the rest. Details: [comicinfo.md](https://github.com/dapplo/StripWolf-Server/blob/main/docs/comicinfo.md),
   [acbf.md](https://github.com/dapplo/StripWolf-Server/blob/main/docs/acbf.md).
+- `StripWolf.Formats.Catalogues`: what an online catalogue knows about a book (`BookRecord`), merging the answers of several
+  (`BookRecordMerge`), which catalogues know an ISBN (`IsbnSourceGroups`), scoring title searches (`CandidateScorer`), and the
+  interface of the client in Dapplo.StripWolf.Catalogues (`IBookCatalogues`).
 - `StripWolf.Formats.Containers`: `ComicContainerDetector` tells ZIP, RAR (4 or 5), 7-Zip, TAR, PDF, EPUB and standalone ACBF
   apart by their first bytes, not the extension, so a `.cbr` that is really a ZIP is opened as a ZIP.
 - `StripWolf.Formats.Archives`: the types of a comic archive reader (`IComicArchive`, `ComicArchiveEntry`, `ArchiveLimits`, the

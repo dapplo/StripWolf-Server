@@ -46,7 +46,7 @@ public class EnglishCatalogueSearchServerTests
         {
             server.Settings["StripWolf:IsbnLookup:MetronApiToken"] = "metron-token";
         }
-        server.ExtraServices = services => services.AddSingleton(new StripWolf.Server.Catalogues.CatalogueTransport(fake));
+        server.ExtraServices = services => services.AddSingleton(new StripWolf.Catalogues.CatalogueTransport(fake));
         var path = Path.Combine(server.LibraryPath, "Moon Knight", "Moon Knight 001.cbz");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         CoreTestFiles.WriteZip(path, [("01.jpg", CoreTestFiles.Jpeg(200, 300)), ("02.jpg", CoreTestFiles.Jpeg(200, 300))]);

@@ -767,39 +767,72 @@ public sealed class ConversionService(
     /// <summary>
     /// Gives the CBZs of <see cref="LongNames"/> the plain name, without converting anything: the original's name is noted in the CBZ
     /// first, then it is renamed, then recorded, so a server that is killed in between finishes it the next time. A file that cannot
-    /// be renamed stays in use as it is. A book that is being converted is left alone.
+    /// be renamed stays in use as it is. A book that is being converted is left alone. After an update this can be thousands of files,
+    /// so it is shown on the library's progress as a catch-up task (<see cref="MaintenanceTasks.PlainNames"/>) and waits while the
+    /// background work is paused.
     /// </summary>
     private async Task ShortenNamesAsync(Library library, List<StoredBookFile> stored, CancellationToken cancellationToken)
     {
+        // counted first, but looked at again one by one below: a conversion may take a name in the meantime
+        var total = LongNames(stored).Count();
+        if (total == 0)
+        {
+            return;
+        }
         int renamed = 0, failed = 0;
         string? reason = null;
-        foreach (var (book, original, plain) in LongNames(stored))
+        var progress = scanProgress.Find(library.Id);
+        var own = progress is null;
+        progress ??= scanProgress.Start(library.Id, ScanKinds.Maintenance, 1, ScanPhases.Analyzing);
+        progress.MaintenanceStarted(MaintenanceTasks.PlainNames, total);
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
+            foreach (var (book, original, plain) in LongNames(stored))
             {
-                lock (_names)
+                cancellationToken.ThrowIfCancellationRequested();
+                await adminPause.WaitAsync(cancellationToken);
+                try
                 {
-                    lock (_lock)
+                    lock (_names)
                     {
-                        if (book.Stamp is null || _jobs.Values.Any(job => job.StoredFile == plain || (job.Running && job.BookId == book.BookId)))
+                        lock (_lock)
                         {
-                            continue;
+                            if (book.Stamp is null || _jobs.Values.Any(job => job.StoredFile == plain || (job.Running && job.BookId == book.BookId)))
+                            {
+                                continue;
+                            }
+                        }
+                        if (File.Exists(book.File))
+                        {
+                            if (File.Exists(plain))
+                            {
+                                // a conversion took the name while this waited (for the resume of the background work)
+                                continue;
+                            }
+                            comicFiles.MarkOriginal(book.File, original);
+                            LibraryFiles.Rename(library, book.File, Path.GetFileName(plain));
                         }
                     }
-                    if (File.Exists(book.File))
-                    {
-                        comicFiles.MarkOriginal(book.File, original);
-                        LibraryFiles.Rename(library, book.File, Path.GetFileName(plain));
-                    }
+                    await conversions.RecordAsync(book.BookId, plain, book.Stamp, new FileInfo(plain).Length, CancellationToken.None);
+                    renamed++;
                 }
-                await conversions.RecordAsync(book.BookId, plain, book.Stamp, new FileInfo(plain).Length, CancellationToken.None);
-                renamed++;
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    failed++;
+                    reason ??= exception.Message;
+                }
+                finally
+                {
+                    progress.MaintenanceBookDone();
+                }
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        }
+        finally
+        {
+            progress.MaintenanceEnded();
+            if (own)
             {
-                failed++;
-                reason ??= exception.Message;
+                progress.End(cancellationToken.IsCancellationRequested ? ScanPhases.Cancelled : ScanPhases.Done);
             }
         }
         if (renamed > 0)

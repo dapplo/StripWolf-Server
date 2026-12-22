@@ -69,7 +69,7 @@ public class SeriesMatchServerTests
         {
             server.Settings["StripWolf:IsbnLookup:MetronApiToken"] = "metron-token";
         }
-        server.ExtraServices = services => services.AddSingleton(new StripWolf.Server.Catalogues.CatalogueTransport(fake));
+        server.ExtraServices = services => services.AddSingleton(new StripWolf.Catalogues.CatalogueTransport(fake));
         WriteBook(server, "Moon Knight 001.cbz");
         WriteBook(server, "Moon Knight 002.cbz");
         WriteBook(server, "Moon Knight 099.cbz");

@@ -405,7 +405,7 @@ public sealed class OcrSettings
 }
 
 /// <summary><c>StripWolf:IsbnLookup</c></summary>
-public sealed class IsbnLookupSettings
+public sealed class IsbnLookupSettings : ICatalogueSettings
 {
     /// <summary>
     /// The catalogues to ask about an ISBN whose registration group has no list of its own (<see cref="SourcesByGroup"/>), in this

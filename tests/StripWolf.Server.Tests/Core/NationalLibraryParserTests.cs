@@ -1,6 +1,6 @@
 using System.Text;
-using StripWolf.Server.Domain.Lookup;
-using StripWolf.Server.Catalogues;
+using StripWolf.Formats.Catalogues;
+using StripWolf.Catalogues;
 
 namespace StripWolf.Server.Tests.Core;
 

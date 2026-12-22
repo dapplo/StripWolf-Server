@@ -43,7 +43,7 @@ public sealed class DatabaseTests
             // a pre-release database from before the write folder: the new columns are added, the old conversion column is let be
             await third.WriteAsync(session => session.Exec("""
                 ALTER TABLE library DROP COLUMN write_path;
-                ALTER TABLE book DROP COLUMN converted_file;
+                DROP INDEX ix_book_converted_file; ALTER TABLE book DROP COLUMN converted_file;
                 ALTER TABLE book ADD COLUMN converted_from_book_id TEXT NULL;
                 """), Ct);
             await third.DisposeAsync();

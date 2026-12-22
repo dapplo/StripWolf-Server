@@ -1,4 +1,5 @@
 using System.Globalization;
+using StripWolf.Formats.Catalogues;
 
 namespace StripWolf.Server.Domain.Lookup;
 

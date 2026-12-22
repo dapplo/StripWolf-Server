@@ -2,7 +2,8 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using StripWolf.Server.Catalogues;
+using StripWolf.Catalogues;
+using StripWolf.Formats.Catalogues;
 
 namespace StripWolf.Server.Tests.Server;
 
@@ -233,7 +234,7 @@ public sealed class ServerSettingsTests
                 Assert.Equal("browser-key", options.IsbnLookup.GoogleBooksApiKey);
                 // the catalogue client takes the new list at once
                 var catalogues = (CatalogueClient)server.Services.GetRequiredService<IBookCatalogues>();
-                Assert.Equal([StripWolf.Server.Domain.Lookup.LookupSources.OpenLibrary], catalogues.SourcesFor("9789012345678"));
+                Assert.Equal([StripWolf.Formats.Catalogues.LookupSources.OpenLibrary], catalogues.SourcesFor("9789012345678"));
             }
 
             server = await server.RestartAsync();

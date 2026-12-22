@@ -1,5 +1,5 @@
 using StripWolf.Server.Contracts.StripWolf;
-using StripWolf.Server.Domain.Lookup;
+using StripWolf.Formats.Catalogues;
 using AuthorDto = StripWolf.Server.Contracts.Komga.AuthorDto;
 using WebLinkDto = StripWolf.Server.Contracts.Komga.WebLinkDto;
 using System.Buffers.Binary;
@@ -204,7 +204,7 @@ public static class StripWolfEndpoints
         // (docs/stripwolf-api.md, "ISBN lookup"); changes nothing
         group.MapGet("/catalogue-records/{catalogue}/{id}", async (string catalogue, string id, HttpContext context, CatalogueSearchService search) =>
         {
-            if (StripWolf.Server.Domain.Lookup.LookupSources.Parse(catalogue) != StripWolf.Server.Domain.Lookup.LookupSources.Metron)
+            if (StripWolf.Formats.Catalogues.LookupSources.Parse(catalogue) != StripWolf.Formats.Catalogues.LookupSources.Metron)
             {
                 throw ServiceException.BadRequest("Only METRON records can be asked for by id");
             }
@@ -212,7 +212,7 @@ public static class StripWolfEndpoints
             {
                 throw ServiceException.BadRequest("Not a record id");
             }
-            var details = await search.RecordAsync(StripWolf.Server.Domain.Lookup.LookupSources.Metron, id, context.RequestAborted);
+            var details = await search.RecordAsync(StripWolf.Formats.Catalogues.LookupSources.Metron, id, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(DetailsDto(details));
         }).RequireAuthorization(Policies.Admin);
@@ -313,7 +313,7 @@ public static class StripWolfEndpoints
             context.Response.Headers.CacheControl = "no-store";
             // Metron is asked about issue UPCs ("UPC") besides the ISBN lists that name it
             return TypedResults.Ok(catalogues.Health().Select(h => new IsbnCatalogueDto(h.Source,
-                h.Source == StripWolf.Server.Domain.Lookup.LookupSources.Metron ? [.. catalogues.Groups.PrefixesOf(h.Source), "UPC"] : catalogues.Groups.PrefixesOf(h.Source),
+                h.Source == StripWolf.Formats.Catalogues.LookupSources.Metron ? [.. catalogues.Groups.PrefixesOf(h.Source), "UPC"] : catalogues.Groups.PrefixesOf(h.Source),
                 CatalogueStatus.Status(h), h.Asked, h.Found, h.NotFound, h.Failed, h.Unreadable, h.RateLimited, h.ProblemsInARow,
                 h.LastAsked, h.LastFound, h.LastProblem, h.LastProblemReason, h.BlockedUntil)).ToList());
         }).RequireAuthorization(Policies.Admin);

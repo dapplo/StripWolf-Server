@@ -150,7 +150,7 @@ public class IsbnLookupServerTests
         server.Settings["StripWolf:IsbnLookup:RequestIntervalMilliseconds"] = "0";
         server.ExtraServices = services =>
         {
-            services.AddSingleton(new StripWolf.Server.Catalogues.CatalogueTransport(fake));
+            services.AddSingleton(new StripWolf.Catalogues.CatalogueTransport(fake));
         };
         return server;
     }
@@ -459,7 +459,7 @@ public class IsbnLookupServerTests
             .Single(c => c!["source"]!.GetValue<string>() == "GOOGLEBOOKS")!;
         Assert.Equal("RATE_LIMITED", google["status"]!.GetValue<string>());
         Assert.Equal(0, google["failed"]!.GetValue<int>());
-        Assert.Equal(StripWolf.Server.Catalogues.CatalogueClient.GoogleKeyRefused, google["lastProblem"]!.GetValue<string>());
+        Assert.Equal(StripWolf.Catalogues.CatalogueClient.GoogleKeyRefused, google["lastProblem"]!.GetValue<string>());
         // both book pages say why Google was not asked, also the one that met the block without asking
         foreach (var name in new[] { "Reihe 1", "Reihe 2" })
         {
@@ -467,7 +467,7 @@ public class IsbnLookupServerTests
             var unavailable = Assert.Single(lookup["unavailable"]!.AsArray())!;
             Assert.Equal("GOOGLEBOOKS", unavailable["source"]!.GetValue<string>());
             Assert.Equal("RATE_LIMITED", unavailable["reason"]!.GetValue<string>());
-            Assert.Equal(StripWolf.Server.Catalogues.CatalogueClient.GoogleKeyRefused, unavailable["problem"]!.GetValue<string>());
+            Assert.Equal(StripWolf.Catalogues.CatalogueClient.GoogleKeyRefused, unavailable["problem"]!.GetValue<string>());
         }
 
         // another key ends the block at once

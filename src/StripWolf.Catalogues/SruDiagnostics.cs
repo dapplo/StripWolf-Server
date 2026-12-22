@@ -1,7 +1,7 @@
 using System.Xml;
 using System.Xml.Linq;
 
-namespace StripWolf.Server.Catalogues;
+namespace StripWolf.Catalogues;
 
 /// <summary>
 /// An SRU server answers a query it cannot run (an index or record schema that was renamed or removed) with a diagnostic instead of

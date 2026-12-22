@@ -69,7 +69,7 @@ public class MetronLookupServerTests
             server.Settings["StripWolf:IsbnLookup:MetronUsername"] = "robin";
             server.Settings["StripWolf:IsbnLookup:MetronPassword"] = "secret";
         }
-        server.ExtraServices = services => services.AddSingleton(new StripWolf.Server.Catalogues.CatalogueTransport(fake));
+        server.ExtraServices = services => services.AddSingleton(new StripWolf.Catalogues.CatalogueTransport(fake));
         return server;
     }
 
@@ -179,7 +179,7 @@ public class MetronLookupServerTests
         var metron = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/isbn-lookup/catalogues", Ct))).AsArray()
             .Single(c => c!["source"]!.GetValue<string>() == "METRON")!;
         Assert.Equal("RATE_LIMITED", metron["status"]!.GetValue<string>());
-        Assert.Equal(StripWolf.Server.Catalogues.CatalogueClient.MetronSignInRefused, metron["lastProblem"]!.GetValue<string>());
+        Assert.Equal(StripWolf.Catalogues.CatalogueClient.MetronSignInRefused, metron["lastProblem"]!.GetValue<string>());
         // the book asked about is tried again later and its page says why not now; the others (Metron is the only catalogue of a
         // UPC) wait unasked for the block to end, when the lookup is planned to go on
         var books = await BooksAsync(admin);

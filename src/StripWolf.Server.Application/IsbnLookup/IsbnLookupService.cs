@@ -50,17 +50,6 @@ public sealed class IsbnLookupService(
     TimeProvider clock,
     ILogger<IsbnLookupService> logger)
 {
-    private static readonly IReadOnlyDictionary<string, string> LinkLabels = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        [LookupSources.Dnb] = "Deutsche Nationalbibliothek",
-        [LookupSources.Bnf] = "Bibliothèque nationale de France",
-        [LookupSources.Kb] = "KB, nationale bibliotheek",
-        [LookupSources.Loc] = "Library of Congress",
-        [LookupSources.OpenLibrary] = "Open Library",
-        [LookupSources.GoogleBooks] = "Google Books",
-        [LookupSources.Metron] = "Metron",
-    };
-
     private IsbnLookupSettings Settings => options.IsbnLookup;
 
     private DateTime RetryFailedBefore => clock.GetUtcNow().UtcDateTime - TimeSpan.FromHours(Math.Max(0, Settings.FailedRetryHours));
@@ -311,7 +300,7 @@ public sealed class IsbnLookupService(
         var failed = false;
         foreach (var source in catalogues.SourcesFor(isbn))
         {
-            if (Complete(records))
+            if (BookRecordMerge.IsComplete(records))
             {
                 break;
             }
@@ -330,7 +319,7 @@ public sealed class IsbnLookupService(
 
     /// <summary>The catalogue pages of the records, as the book's links</summary>
     public static List<WebLink> Links(IEnumerable<BookRecord> records) =>
-        records.Where(r => r.Url is not null).Select(r => new WebLink(LinkLabels.GetValueOrDefault(r.Source, r.Source), r.Url!)).ToList();
+        records.Where(r => r.Url is not null).Select(r => new WebLink(LookupSources.Name(r.Source), r.Url!)).ToList();
 
     /// <summary>
     /// The catalogues of <paramref name="isbn"/>'s list that cannot be asked about it now: blocked by a rate limit, or their last
@@ -360,11 +349,6 @@ public sealed class IsbnLookupService(
         }
         return unavailable;
     }
-
-    /// <summary>Every value a book can get is known: no need to ask the next catalogue</summary>
-    private static bool Complete(List<BookRecord> records) =>
-        BookRecordMerge.Merge(records) is { Title: not null, Publisher: not null, ReleaseDate: not null, Summary: not null, Language: not null } merged
-        && merged.Authors.Count > 0;
 
     /// <summary>The catalogue's answer from the cache when it is fresh, else asked (and cached)</summary>
     private async Task<(CatalogueOutcome Outcome, BookRecord? Record)> AskAsync(string source, string isbn, CancellationToken cancellationToken)

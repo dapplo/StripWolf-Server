@@ -1,7 +1,7 @@
 using System.Xml;
 using System.Xml.Linq;
 
-namespace StripWolf.Server.Catalogues;
+namespace StripWolf.Catalogues;
 
 /// <summary>
 /// Reads a MARC 21 (MARCXML, "slim" schema) SRU answer into a <see cref="BookRecord"/>: the Deutsche Nationalbibliothek's
