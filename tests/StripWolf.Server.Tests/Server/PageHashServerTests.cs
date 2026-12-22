@@ -113,6 +113,10 @@ public class PageHashServerTests
         Assert.Equal(3, item["seriesCount"]!.GetValue<int>());
         Assert.Equal(books["Alpha 1"], item["bookId"]!.GetValue<string>());
         Assert.Equal(1, item["pageNumber"]!.GetValue<int>());
+        foreach (var (library, count) in new[] { (comics, 1), (other, 0) })
+        {
+            Assert.Equal(count, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/page-hashes/unknown?library_id={library}", Ct)))["totalElements"]!.GetValue<int>());
+        }
         var komgaUnknown = await TestServer.JsonAsync(await admin.GetAsync("/api/v1/page-hashes/unknown", Ct));
         var komgaItem = Assert.Single(komgaUnknown["content"]!.AsArray())!.AsObject();
         Assert.Equal(["hash", "size", "matchCount"], komgaItem.Select(p => p.Key));
@@ -139,6 +143,11 @@ public class PageHashServerTests
         Assert.All(komgaPages, page => Assert.Null(page!["skip"]));
         Assert.Equal(["00.jpg", "01.jpg", "02.jpg", "50.jpg"], komgaPages.Select(page => page!["fileName"]!.GetValue<string>()));
         Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/page-hashes/unknown", Ct)))["content"]!.AsArray());
+
+        foreach (var (library, count) in new[] { (comics, 1), (other, 0) })
+        {
+            Assert.Equal(count, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/page-hashes?library_id={library}", Ct)))["totalElements"]!.GetValue<int>());
+        }
 
         var known = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/v1/page-hashes?action=DELETE_AUTO", Ct)))["content"]!.AsArray())!;
         Assert.Equal(CreditsHash, known["hash"]!.GetValue<string>());

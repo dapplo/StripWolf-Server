@@ -51,32 +51,6 @@ public sealed class Session
     /// <summary>Show the Upload entry: the role and at least one writable library</summary>
     public bool CanUpload => UploadLibraries.Any();
 
-    /// <summary>Admins: files on the ignored list that need a look (unclassified or unreadable), for the navigation badge</summary>
-    public int IgnoredAttention { get; private set; }
-
-    /// <summary>Reloads <see cref="IgnoredAttention"/> (admins only; a server without the list counts 0)</summary>
-    public async Task RefreshIgnoredAsync()
-    {
-        var count = 0;
-        if (IsAdmin)
-        {
-            try
-            {
-                var summary = await _api.IgnoredSummaryAsync();
-                count = summary.NeedsALook + summary.Failed;
-            }
-            catch (Exception e) when (e is ApiException or HttpRequestException)
-            {
-                count = 0;
-            }
-        }
-        if (count != IgnoredAttention)
-        {
-            IgnoredAttention = count;
-            Changed?.Invoke();
-        }
-    }
-
     /// <summary>Admins: the backups need a look (damage, a failed check or backup, no recent backup), for the navigation badge</summary>
     public bool BackupAlert { get; private set; }
 
@@ -150,7 +124,6 @@ public sealed class Session
     {
         User = user;
         await ReloadLibrariesAsync();
-        await RefreshIgnoredAsync();
         await RefreshBackupsAsync();
     }
 
@@ -191,7 +164,6 @@ public sealed class Session
     {
         User = null;
         Libraries = [];
-        IgnoredAttention = 0;
         Changed?.Invoke();
     }
 

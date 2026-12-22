@@ -767,20 +767,33 @@ public sealed class ConversionService(
         }
     }
 
-    /// <summary>The admin view: queue, current job, recent failures and the cache</summary>
-    public async Task<ConversionOverview> GetOverviewAsync(Func<string, bool> libraryVisible, CancellationToken cancellationToken)
+    /// <summary>How many of the recent failures each library has</summary>
+    public Dictionary<string, int> FailuresByLibrary()
+    {
+        lock (_lock)
+        {
+            return _failureLog.Values.CountBy(failure => failure.LibraryId).ToDictionary(StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// The admin view: queue, current job, recent failures and the cache. With <paramref name="libraryId"/> the jobs, failures,
+    /// problems and the waiting count of that library; the current job stays whichever the worker is on.
+    /// </summary>
+    public async Task<ConversionOverview> GetOverviewAsync(Func<string, bool> libraryVisible, string? libraryId, CancellationToken cancellationToken)
     {
         List<(Job Job, bool Running, int Done, int Total)> shown;
         int waiting, notPreConverted;
         List<ConversionFailure> failures;
         ConversionPause? paused;
+        bool Asked(string library) => libraryVisible(library) && (libraryId is null || library == libraryId);
         lock (_lock)
         {
             var running = _jobs.Values.FirstOrDefault(job => job.Converting);
-            var next = _jobs.Values.Where(job => !job.Converting && libraryVisible(job.LibraryId)).OrderBy(job => job.Priority).ThenByDescending(LibraryPriorityOf).ThenBy(job => job.Sequence).Take(10);
+            var next = _jobs.Values.Where(job => !job.Converting && Asked(job.LibraryId)).OrderBy(job => job.Priority).ThenByDescending(LibraryPriorityOf).ThenBy(job => job.Sequence).Take(10);
             shown = (running is null || !libraryVisible(running.LibraryId) ? next : next.Prepend(running)).Select(job => (job, job.Converting, job.PagesDone, job.PagesTotal)).ToList();
-            waiting = _jobs.Count - (running is null ? 0 : 1);
-            failures = _failureLog.Values.Where(failure => libraryVisible(failure.LibraryId)).OrderByDescending(failure => failure.Time).ToList();
+            waiting = _jobs.Values.Count(job => job != running && (libraryId is null || job.LibraryId == libraryId));
+            failures = _failureLog.Values.Where(failure => Asked(failure.LibraryId)).OrderByDescending(failure => failure.Time).ToList();
             notPreConverted = _notPreConverted.Count;
             paused = _paused;
         }
@@ -794,7 +807,7 @@ public sealed class ConversionService(
         var targetProblems = new List<ConversionTargetProblem>();
         foreach (var library in await libraries.ListAsync(LibraryAccess.All, cancellationToken))
         {
-            if (libraryVisible(library.Id) && library.ConvertToCbz && TargetProblem(library) is { } problem)
+            if (Asked(library.Id) && library.ConvertToCbz && TargetProblem(library) is { } problem)
             {
                 targetProblems.Add(new ConversionTargetProblem(library.Id, library.Name, TargetProblemText(library)!, problem.Code, problem.Folder));
             }

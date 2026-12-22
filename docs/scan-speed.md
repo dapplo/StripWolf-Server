@@ -11,7 +11,7 @@ uses them, per library (library editor) or for the whole server (Settings page, 
 | `scanReadKilobytes` | `ScanReadKilobytes` (1024) | Size of each read of that whole-file read, 64 to 16384 KiB |
 
 A library value of 0 means "the server setting". The browser shows all of this on the **Scan speed** page of each library
-(Manage libraries, "Scan speed"); the API is in `docs/stripwolf-api.md`, "Scan speed".
+("Libraries" in the administration, "Scan speed"); the API is in `docs/stripwolf-api.md`, "Scan speed".
 
 ![Scan speed page](images/scan-speed.png)
 

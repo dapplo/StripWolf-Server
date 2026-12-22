@@ -107,12 +107,13 @@ public sealed class IgnoredFileRepository(Database database) : IIgnoredFileRepos
     }
 
     /// <summary>Counts per reason of the files <paramref name="access"/> can see</summary>
-    public Task<IgnoredSummary> SummaryAsync(LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<IgnoredSummary> SummaryAsync(LibraryAccess access, string? libraryId = null, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
             var p = new SqlParams();
-            using var command = session.NewCommand($"SELECT reason, COUNT(*) FROM ({Rows} AND {AccessSql.Books(access.WithIgnored(), p)}) GROUP BY reason");
+            var inLibrary = string.IsNullOrEmpty(libraryId) ? "" : $" WHERE library_id = {p.Add(libraryId)}";
+            using var command = session.NewCommand($"SELECT reason, COUNT(*) FROM ({Rows} AND {AccessSql.Books(access.WithIgnored(), p)}){inLibrary} GROUP BY reason");
             p.ApplyTo(command);
             var counts = IgnoredReasons.All.ToDictionary(reason => reason, _ => 0, StringComparer.Ordinal);
             using var reader = command.ExecuteReader();

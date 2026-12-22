@@ -258,6 +258,8 @@ public static class Composition
         services.AddHostedService(provider => provider.GetRequiredService<RemoteImportService>());
         // Missing numbers of the series and which remote servers have them (docs/missing-books.md)
         services.AddSingleton<StripWolf.Server.Application.MissingBooks.MissingBooksService>();
+        // What waits for an admin on the browser's Libraries page
+        services.AddSingleton<StripWolf.Server.Application.Libraries.LibraryAttentionService>();
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());

@@ -1,0 +1,53 @@
+@inject Interop Interop
+@* The tabs of a page (Settings, Libraries): a row that scrolls sideways on a phone, or with Small the smaller switch between the
+   views inside a tab. The page shows the panel: id "{Id}-panel", role "tabpanel", labelled by TabId(Id, Active). *@
+<div @ref="_bar" class="@(Small ? "segments" : "tabs")" role="tablist" aria-label="@Label" data-testid="@($"{Id}-tabs")">
+    @foreach (var tab in Tabs)
+    {
+        var selected = tab.Key == Active;
+        <button @key="tab.Key" type="button" role="tab" id="@TabId(Id, tab.Key)" class="@(Small ? "segment" : "tab") @(selected ? "active" : "")"
+                aria-selected="@(selected ? "true" : "false")" aria-controls="@($"{Id}-panel")" data-testid="@($"{Id}-tab")" data-tab="@tab.Key"
+                @onclick="() => OnSelect.InvokeAsync(tab.Key)">
+            @tab.Label
+            @if (tab.Count > 0)
+            {
+                <span class="tab-count" title="@tab.CountTitle" data-testid="@($"{Id}-tab-count")"><span aria-hidden="true">@Text.Count(tab.Count)</span><span class="visually-hidden">(@tab.CountTitle)</span></span>
+            }
+            @if (tab.Mark is not null)
+            {
+                <span class="tab-dot" title="@tab.Mark" data-testid="@($"{Id}-tab-mark")"></span>
+            }
+        </button>
+    }
+</div>
+
+@code {
+    private ElementReference _bar;
+    private string? _revealed;
+
+    /// <summary>Starts the ids and test ids of the bar, its tabs and its panel, unique on the page</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<TabItem> Tabs { get; set; } = [];
+    [Parameter, EditorRequired] public string Active { get; set; } = "";
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+
+    /// <summary>What the tabs are of, for screen readers</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The smaller switch between the views inside a tab</summary>
+    [Parameter] public bool Small { get; set; }
+
+    /// <summary>The id of a tab's button, for the panel's <c>aria-labelledby</c></summary>
+    public static string TabId(string id, string key) => $"{id}-tab-{key}";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // on a phone the open tab can lie outside the row: when a link opened it, or when the numbers that came in made the row wider
+        var shown = $"{Active} {string.Join(' ', Tabs.Select(tab => tab.Count))}";
+        if (_revealed != shown)
+        {
+            _revealed = shown;
+            await Interop.CallAsync("revealTab", _bar);
+        }
+    }
+}

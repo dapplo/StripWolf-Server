@@ -1032,7 +1032,7 @@ h2[id^="lib-"] { scroll-margin-top: calc(var(--appbar-h) + 12px); }
 .scan-conversions { font-variant-numeric: tabular-nums; }
 .chip a { color: inherit; }
 
-/* library cards (administration: Manage libraries): totals as tiles, then labelled settings */
+/* library cards (administration: Libraries): totals as tiles, then labelled settings */
 .library-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 8px; margin: 4px 0 16px; }
 .library-stats > div { background: var(--bg-sunken); border-radius: var(--radius-sm); padding: 8px 12px; min-width: 0; }
 .library-stats dt { color: var(--text-muted); font-size: .8rem; }
@@ -1160,14 +1160,31 @@ section.gone { margin-top: 2rem; }
 .settings-search { position: relative; max-width: 420px; margin: 0 0 12px; }
 .settings-search .icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
 .settings-search input { width: 100%; padding-left: 36px; }
-/* tabs (Settings): scroll sideways on a phone instead of wrapping into rows */
+/* tabs (Components/TabBar.razor): scroll sideways on a phone instead of wrapping into rows */
 .tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); margin: 0 0 16px; scrollbar-width: thin; }
 .tab { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; background: none; border: 0; border-bottom: 2px solid transparent;
     margin-bottom: -1px; color: var(--text-muted); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .tab:hover { color: var(--text); background: var(--bg-hover); }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 .tab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-/* import folders (Pages/Admin/Import.razor) */
+.tab-count { padding: 0 7px; border-radius: 10px; background: var(--bg-hover); color: var(--text-muted); font-size: .75rem; line-height: 1.6; font-variant-numeric: tabular-nums; }
+/* the views inside a tab */
+.segments { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.segment { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--text-muted);
+    font: inherit; font-size: .9rem; cursor: pointer; }
+.segment:hover { color: var(--text); background: var(--bg-hover); }
+.segment.active { color: var(--text); background: var(--bg-hover); border-color: var(--accent); font-weight: 500; }
+/* the Libraries page (Pages/Admin/Libraries.razor): the library filter beside the title, and each view's intro with its buttons */
+.libraries-head { min-height: 44px; } /* as high with the filter as without, so the tabs do not move */
+.library-filter { width: auto; max-width: 100%; }
+.view-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; margin-bottom: 16px; }
+.view-head > p { flex: 1 1 320px; max-width: 75ch; margin: 0; }
+.view-head .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+@media (max-width: 600px) { .view-head .actions { margin-left: 0; } }
+.library-view .page-intro { margin-top: 0; }
+.view-search { max-width: 480px; }
+.loose-library + .loose-library { margin-top: 28px; }
+/* import folders (Components/LibraryViews/ImportView.razor) */
 .import-item { display: flex; gap: 16px; align-items: flex-start; }
 .import-cover { width: 96px; height: 144px; object-fit: contain; border-radius: 6px; background: var(--bg-hover); flex: none; }
 .import-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }

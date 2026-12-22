@@ -5,7 +5,7 @@ using static StripWolf.Server.Client.Services.Localized;
 
 namespace StripWolf.Server.Client.Logic;
 
-/// <summary>The wording of a library card on "Manage libraries": its settings and totals as short labelled values</summary>
+/// <summary>The wording of a library card on the Libraries page: its settings and totals as short labelled values</summary>
 public static class LibraryCardView
 {
     private static string N(long n) => n.ToString("N0", CultureInfo.CurrentCulture);
@@ -151,7 +151,7 @@ public static class LibraryCardView
     }
 
     /// <summary>The duplicates page filtered to one library</summary>
-    public static string DuplicatesLink(string libraryId) => "admin/duplicates?library=" + Uri.EscapeDataString(libraryId);
+    public static string DuplicatesLink(string libraryId) => LibraryTabs.Link(LibraryTabs.Duplicates, libraryId);
 
     /// <summary>How long ago, in a few words: "just now", "5 min ago", "3 h ago", "2 days ago"</summary>
     public static string Ago(DateTime when, DateTime now)

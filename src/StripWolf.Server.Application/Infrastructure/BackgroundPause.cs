@@ -115,7 +115,7 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
         {
             since = since.ToUniversalTime();
             Set(since);
-            logger.LogWarning("Scans, imports and conversions are paused since {Since:u} (an admin paused them); resume them on Manage libraries", since);
+            logger.LogWarning("Scans, imports and conversions are paused since {Since:u} (an admin paused them); resume them on the Libraries page", since);
         }
     }
 

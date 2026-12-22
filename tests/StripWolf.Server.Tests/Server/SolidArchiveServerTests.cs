@@ -374,6 +374,11 @@ public class SolidArchiveServerTests
         var failure = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions", Ct)))["failures"]!.AsArray().Single()!;
         Assert.Equal((rar, "SOLID_RAR"), (failure["bookId"]!.GetValue<string>(), failure["source"]!.GetValue<string>()));
         Assert.False(string.IsNullOrWhiteSpace(failure["reason"]!.GetValue<string>()));
+        // it is a failure of its library only, and waits for the admin there
+        Assert.Single((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/conversions?library_id={libraryId}", Ct)))["failures"]!.AsArray());
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions?library_id=other", Ct)))["failures"]!.AsArray());
+        var attention = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/libraries/attention", Ct));
+        Assert.Equal((1, 1), (attention["all"]!["conversions"]!.GetValue<int>(), attention["libraries"]![libraryId]!["conversions"]!.GetValue<int>()));
         // the book stays as it was
         Assert.Equal("READY", (await BooksAsync(admin, libraryId))["Solid RAR"]["media"]!["status"]!.GetValue<string>());
 

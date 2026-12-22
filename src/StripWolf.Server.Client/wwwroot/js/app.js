@@ -720,6 +720,14 @@ export function cropFrame(stage, dotnet) {
     };
 }
 
+// Scrolls a row of tabs sideways (never the page) so that the open tab is in view
+export function revealTab(bar) {
+    const tab = bar?.querySelector('[aria-selected="true"]');
+    if (!tab || bar.scrollWidth <= bar.clientWidth) return;
+    const left = tab.offsetLeft - bar.offsetLeft;
+    bar.scrollLeft = left - (bar.clientWidth - tab.offsetWidth) / 2;
+}
+
 // Whether the server answers again after a restart (any answer without the recovery page's header); false while it is away
 export async function serverIsUp() {
     try {

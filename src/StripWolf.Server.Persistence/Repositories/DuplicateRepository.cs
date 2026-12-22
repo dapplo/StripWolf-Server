@@ -286,6 +286,24 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
         }, cancellationToken);
     }
 
+    public Task<LibraryTally> CountUndecidedAsync(LibraryAccess access, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            var members = Members(access, p);
+            using var command = session.NewCommand($"""
+                WITH m AS MATERIALIZED ({members}), {GroupsCte},
+                u AS MATERIALIZED (SELECT g.reason, g.key FROM g WHERE {KeptOfGroup} IS NULL)
+                SELECT NULL, COUNT(*) FROM u
+                UNION ALL
+                SELECT x.library_id, COUNT(*) FROM (SELECT DISTINCT m.library_id, m.reason, m.key FROM m JOIN u ON u.reason = m.reason AND u.key = m.key) x GROUP BY x.library_id
+                """);
+            p.ApplyTo(command);
+            return Db.Tally(command);
+        }, cancellationToken);
+    }
+
     public Task<List<DuplicateMatch>> MatchesAsync(LibraryAccess access, string? fileHash, string? isbn, string? gtin, int limit,
         CancellationToken cancellationToken = default)
     {

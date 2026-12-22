@@ -111,7 +111,7 @@ Files and archive contents are treated as untrusted:
 
 ## Libraries and scanning
 
-A **library** is a folder inside the container (for example `/comics`), added by an admin on "Manage libraries". Inside it, as in
+A **library** is a folder inside the container (for example `/comics`), added by an admin on the "Libraries" page. Inside it, as in
 Komga:
 
 - every folder that directly contains book files is a **series**, named after the folder;
@@ -169,7 +169,7 @@ file costs one database lookup and is not opened, so a rescan of an unchanged li
 cover thumbnail (a JPEG of at most 300 × 300 pixels, Komga's default size; a JPEG cover is decoded at reduced size). Several books are analyzed in parallel (`ScanWorkers`, by default the
 number of processors, at most 4), while image work is limited by `ImageWorkers`. A **deep scan** analyzes every book again.
 
-**Scan speed.** Each library's "Scan speed" page (Manage libraries) lists its finished scans with their duration, books, MB/s,
+**Scan speed.** Each library's "Scan speed" page ("Libraries" in the administration) lists its finished scans with their duration, books, MB/s,
 processor time and the settings they ran with, and has a **test run**: a sample of the library's books (100 by default) is read
 and analyzed like a scan, once per setting tried and with the file cache dropped before every run, without changing anything. It
 tries 1, 2, 4, 8 books read at once, then more workers, then larger or smaller reads, and goes on only while a step is at least
@@ -177,7 +177,7 @@ tries 1, 2, 4, 8 books read at once, then more workers, then larger or smaller r
 measures the barcode search and the OCR of a sample at each speed setting and with read-ahead, and recommends the setting that
 is worth its processors and memory on this server. Details: [scan-speed.md](scan-speed.md).
 
-**Library statistics.** Each library's "Statistics" page (Manage libraries, the library's "More" menu) shows what the library holds in detail: books, series,
+**Library statistics.** Each library's "Statistics" page ("Libraries", the library's "More" menu) shows what the library holds in detail: books, series,
 pages, size on disk, average file and pages as tiles; a table of the **file formats** by extension (books, share, total, smallest,
 average and largest file, pages on average with the fewest and most), noting files whose content is another format than their
 extension says (a `.cbr` that is a ZIP archive); bars of the **file sizes** and **pages per book** with smallest, median, average
@@ -208,9 +208,15 @@ runs as no read access), and saving a library with such a folder says so instead
 
 **Live updates.** What a scan finds shows up in open browser tabs without reloading: the server pushes Komga's server-sent
 events (`/api/stripwolf/v1/events`), and the library grid, home shelves, series and book pages load again within seconds (at most every
-five seconds while a scan keeps changing things); admins see the number of running background tasks next to "Manage libraries".
+five seconds while a scan keeps changing things); admins see the number of running background tasks next to "Libraries".
 
-**Library cards.** "Manage libraries" shows each library as a card: first its totals as four tiles (**series**, **books**,
+**The Libraries page.** Everything about the libraries is on one admin page, "Libraries", with five tabs: **Overview** (the library
+cards below), **Clean up** (ignored files, duplicates, repeated pages), **Series** (loose books, missing books), **Conversions**, and
+**Import and sync** (import folders, sync from other servers, remote servers). A number on a tab says how many things wait for your
+decision there. "All libraries" beside the title chooses one library for every tab (not for the sync and the remote servers, which belong to
+no single library). Links to the earlier separate pages still work.
+
+**Library cards.** The "Overview" tab shows each library as a card: first its totals as four tiles (**series**, **books**,
 **pages** and the size **on disk**: every file of the library the server knows, from the database, no folder is walked), then its
 settings with labels: **Location** (the root folder), **Files** (read-only: StripWolf never changes files there; or writable:
 uploads and converted books are stored there), **Scan schedule** in words ("Every 6 hours", "Daily, and at server start",
@@ -234,11 +240,11 @@ conversions to CBZ it queued as they go on ("1 of 4 left to convert to CBZ", the
 when no scan runs, its **CBZ conversions** ("13 of 240 books left to convert", waiting, converting, failed, not pre-converted
 because the cache is full) and its **ignored files** (kept out of the catalogue, need a look, unreadable), linking to the
 "Conversions" page and to the ignored files list of that library. In the
-navigation, "Manage libraries" carries the percentage of the running analysis (with a pause sign while slowed down; its tooltip
+navigation, "Libraries" carries the percentage of the running analysis (with a pause sign while slowed down; its tooltip
 names the library, the books and the time left) instead of the task count. The numbers come live from the server's event stream
 (`StripWolfScanProgress`), and from `GET /api/stripwolf/v1/admin/tasks/progress` when the page opens.
 
-![The "Manage libraries" page: the card of "Comics" with its totals (96 series, 2,400 books, 9,318 pages, 850.5 MB on disk), its labelled settings (location, read-only, every 6 hours, watching for changes) and a scan in progress in the row "Scanning now" (1,494 of 2,400 books left, the speed, the time left, "Slowed down while someone reads"; the navigation shows 37 %), and below it the card of "Graphic novels" after its scan](images/scan-progress.png)
+![The library cards: the card of "Comics" with its totals (96 series, 2,400 books, 9,318 pages, 850.5 MB on disk), its labelled settings (location, read-only, every 6 hours, watching for changes) and a scan in progress in the row "Scanning now" (1,494 of 2,400 books left, the speed, the time left, "Slowed down while someone reads"; the navigation shows 37 %), and below it the card of "Graphic novels" after its scan](images/scan-progress.png)
 
 ![The card of "Graphic novels" on a phone: the totals as two rows of tiles, then each setting with its label above the value](images/library-card-phone.png)
 
@@ -656,7 +662,7 @@ over the art, count as comics by themselves. Every file the server sorted by its
 which reads just that file again with today's rules (`POST admin/ignored/{id}/check-again`): for a file that was repaired or
 replaced (a normal scan already re-reads a file whose size or modification time changed, but not one whose repair kept both), or
 after an update that recognizes more files, such as PDF scans fitted to a page with margins or PDFs with an invisible OCR text
-layer that once counted as text books. "Check all again" above the list does that for every such file the filters show, as one background task that counts down the files left (on this page and on "Manage libraries"). A PDF
+layer that once counted as text books. "Check all again" above the list does that for every such file the filters show, as one background task that counts down the files left (on this page and on the Overview tab). A PDF
 whose CBZ the library stored gets that CBZ made again afterwards, with today's page rendering (margins cut to the picture). Your own
 decisions (ignored, treated as comic) stay. The row shows that the check is queued (or waits for a paused background work) or running until it ran, then "Checked again …: still failing" with the time when the file is still broken; a fixed file leaves the list with a note. Pressing it again meanwhile queues nothing more. Decisions are stored by library and path, so they survive rescans. A file with pages shows a small cover, its name opens its book
 page, and **"Look"** opens it in the reader to decide what it is (also text books kept out of the catalogue). On a tablet or a

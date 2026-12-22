@@ -8,7 +8,7 @@ writable library created by the server, the Upload role in the users admin and t
 resume, a file refused by name and one refused by content, replacing a book of the writable library (the original file kept
 unchanged and hidden, the new file in its place) and bringing it back, replacing a book of the read-only
 library and bringing it back, deleting files, the upload page on a phone), PDFs and EPUBs (a library of a comic PDF, a
-text PDF, a comic EPUB and a text EPUB: the text books kept out of the catalogue and listed on the "Ignored files" page
+text PDF, a comic EPUB and a text EPUB: the text books kept out of the catalogue and listed under "Ignored files"
 (filters, the text PDF's cover and "Look" opening it in the reader, download link, "Treat as comic" and undo, the page on a phone and on a tablet with the side menu, where the rows turn into cards so file names stay readable), the format labels, the PDF and the EPUB in the reader, the text EPUB's download-only
 note, "Download as CBZ" with the ComicInfo.xml and bookmarks checked, the original still sent by the Komga download, and
 the conversions ahead of time into the cache and the "Conversions" admin page, the library editor's write folder (created by
@@ -18,7 +18,7 @@ by default, both converted ahead of time, "Solid archive (converted)" on the boo
 updates (a book copied into a library and scanned appears on the open series page of the admin and of the restricted user
 without a reload, and goes again after "Empty trash"), watching for changes (the kids library's "Watch for changes" switch and a settle time of 2 s in the library editor, a series
 folder copied in under a temporary name and renamed, imported by itself after the settle time and shown as "Scan of changed
-folders", a rename keeping the book, the deleted folder marked deleted), scan progress (the panel on "Manage libraries" and the badge in the
+folders", a rename keeping the book, the deleted folder marked deleted), scan progress (the panel on the Libraries page and the badge in the
 navigation while a 900-book scan runs and a child reads: phase, "x of 900 books", speed, time left, "Slowed down while someone
 reads", the same numbers from `GET /api/stripwolf/v1/admin/tasks/progress`, and the result once it ended; with two comics, two solid
 archives and two text books among the books: "2 ignored", "4 of 4 converted to CBZ" as the conversions finish, the library's

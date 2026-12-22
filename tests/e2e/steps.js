@@ -1601,7 +1601,7 @@ step('restricted-user', async (state) => {
     return books.length === 2 && books.every((b) => b.media.status === 'READY');
   }, 'the kids scan', 60000);
   await page.reload();
-  await page.locator('table, .library-list, #main').getByText('Kids').first().waitFor();
+  await page.locator('#library-view-panel').getByRole('heading', { name: 'Kids' }).waitFor();
   await shot(page, 'admin-libraries');
   // the series poster next to the books became the selected SIDECAR cover
   const littleWolf = (await api(page, 'GET', `/api/stripwolf/v1/series?library_id=${kidsLibrary}&unpaged=true`)).json.content[0];
@@ -1630,7 +1630,7 @@ step('restricted-user', async (state) => {
   assert.deepEqual(await kidPage.locator('.grid .card-title').allTextContents(), ['Little Wolf']);
   const nav = await kidPage.locator('#nav').textContent();
   assert.ok(nav.includes('Kids') && !nav.includes('Comics'), nav);
-  assert.ok(!nav.includes('Manage libraries'), 'no admin links: ' + nav);
+  assert.equal(await kidPage.locator('#nav a[href="admin/libraries"]').count(), 0, 'no admin links: ' + nav);
   const libs = (await api(kidPage, 'GET', '/api/stripwolf/v1/libraries')).json.map((l) => l.name);
   assert.deepEqual(libs, ['Kids']);
   const kites = state.kitesBooks[0];
@@ -2514,7 +2514,7 @@ step('scan-progress', async (state) => {
   const kidPage = await newPage(state.browser, 'kid-reading');
   await signIn(kidPage, reader);
   await page.goto('/admin/libraries');
-  await page.getByRole('heading', { name: 'Manage libraries' }).waitFor();
+  await page.getByRole('heading', { name: 'Libraries', level: 1 }).waitFor();
 
   // reading: one request after another keeps the server interactive, so the scan analyzes one book at a time
   let reading = true;
@@ -2580,13 +2580,13 @@ step('scan-progress', async (state) => {
   assert.deepEqual([totals.convertible, totals.converted, totals.ignored], [4, 4, 2], JSON.stringify(totals));
   await shot(page, 'scan-progress-done');
   await section.getByTestId('library-ignored').getByRole('link', { name: 'Ignored files' }).click();
-  await page.waitForURL(/admin\/ignored\?library=/);
-  assert.equal(await page.locator('#ignored-library').inputValue(), state.bulkLibrary);
+  await page.waitForURL(/admin\/libraries\?tab=ignored&library=/);
+  assert.equal(await page.getByTestId('library-filter').inputValue(), state.bulkLibrary);
   await page.locator('tr[data-path="Bulk Docs/Field Guide.pdf"]').waitFor();
   // only the files of that library
   assert.equal(await page.locator('tr[data-path="Reading/Field Guide.pdf"]').count(), 0);
   await page.goto('/admin/libraries');
-  await page.getByRole('heading', { name: 'Manage libraries' }).waitFor();
+  await page.getByRole('heading', { name: 'Libraries', level: 1 }).waitFor();
 
   await kidPage.context().close();
   assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${state.bulkLibrary}`)).status, 204);
@@ -2685,14 +2685,22 @@ step('barcodes-and-duplicates', async (state) => {
   await hd.waitForURL(/\/book\//);
   await hd.context().close();
 
-  // the duplicates page is linked from "Manage libraries"
+  // the duplicates are a view of the Libraries page: the tab says how many wait, the filter and the back button keep to it
   await page.goto('/admin/libraries');
-  // its icon stays text-sized (an unsized inline SVG once filled the whole page)
-  const linkIcon = await page.getByTestId('duplicates-link').locator('svg').boundingBox();
-  assert.ok(linkIcon && linkIcon.width < 40 && linkIcon.height < 40, `duplicates link icon is ${JSON.stringify(linkIcon)}`);
-  await page.getByTestId('duplicates-link').click();
-  await page.waitForURL(/admin\/duplicates$/);
-  await page.getByRole('heading', { name: 'Duplicates' }).waitFor();
+  const tab = (key) => page.locator(`[data-testid=libraries-tab][data-tab=${key}]`);
+  await tab('cleanup').getByTestId('libraries-tab-count').waitFor();
+  await tab('cleanup').click();
+  await page.locator('[data-testid=library-view-tab][data-tab=duplicates]').click();
+  await page.waitForURL(/admin\/libraries\?tab=duplicates$/);
+  await page.getByTestId('library-filter').selectOption(library);
+  await page.waitForURL(new RegExp(`tab=duplicates&library=${library}$`));
+  await tab('conversions').click();
+  await page.waitForURL(new RegExp(`tab=conversions&library=${library}$`));
+  await page.goBack();
+  await page.locator('[data-testid=library-view][data-view=duplicates]').waitFor();
+  // the address the page had before leads to the same place
+  await page.goto(`/admin/duplicates?library=${library}`);
+  await page.waitForURL(new RegExp(`admin/libraries\\?tab=duplicates&library=${library}$`));
   assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${library}`)).status, 204);
 });
 

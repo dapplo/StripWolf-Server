@@ -795,12 +795,12 @@ public sealed class ApiClient(HttpClient http)
         SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/duplicates/choice?reason={Esc(reason)}&key={Esc(key)}");
 
     /// <summary>Repeated page images no admin decided on (<c>GET page-hashes/unknown</c>, admins), most pages first</summary>
-    public Task<KomgaPage<PageHashUnknownDto>> UnknownPageHashesAsync(int page, int size, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/admin/page-hashes/unknown?page={page}&size={size}", AdminJsonContext.Default.KomgaPagePageHashUnknownDto, ct);
+    public Task<KomgaPage<PageHashUnknownDto>> UnknownPageHashesAsync(string? libraryId, int page, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/page-hashes/unknown?page={page}&size={size}&library_id={Esc(libraryId ?? "")}", AdminJsonContext.Default.KomgaPagePageHashUnknownDto, ct);
 
     /// <summary>Page images an admin decided on with one of <paramref name="actions"/> (<c>GET page-hashes</c>, admins)</summary>
-    public Task<KomgaPage<PageHashKnownDto>> KnownPageHashesAsync(IEnumerable<string> actions, int page, int size, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/admin/page-hashes?page={page}&size={size}" + string.Concat(actions.Select(a => "&action=" + Esc(a))), AdminJsonContext.Default.KomgaPagePageHashKnownDto, ct);
+    public Task<KomgaPage<PageHashKnownDto>> KnownPageHashesAsync(string? libraryId, IEnumerable<string> actions, int page, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/page-hashes?page={page}&size={size}&library_id={Esc(libraryId ?? "")}" + string.Concat(actions.Select(a => "&action=" + Esc(a))), AdminJsonContext.Default.KomgaPagePageHashKnownDto, ct);
 
     /// <summary>The pages with an image (<c>GET page-hashes/{hash}</c>, admins)</summary>
     public Task<KomgaPage<PageHashMatchDto>> PageHashMatchesAsync(string hash, int size, CancellationToken ct = default) =>
@@ -817,8 +817,8 @@ public sealed class ApiClient(HttpClient http)
     public static string DuplicateCleanupUrl(string format, string? libraryId) =>
         $"api/stripwolf/v1/admin/duplicates/cleanup?format={format}" + (string.IsNullOrEmpty(libraryId) ? "" : "&library_id=" + Esc(libraryId));
 
-    public Task<IgnoredSummaryDto> IgnoredSummaryAsync(CancellationToken ct = default) =>
-        GetAsync("api/stripwolf/v1/admin/ignored/summary", AdminJsonContext.Default.IgnoredSummaryDto, ct);
+    public Task<IgnoredSummaryDto> IgnoredSummaryAsync(string? libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/ignored/summary?library_id={Esc(libraryId ?? "")}", AdminJsonContext.Default.IgnoredSummaryDto, ct);
 
     /// <summary>A one-time code that connects the StripWolf app to this account (QR code and short code)</summary>
     public Task<StripWolf.Server.Contracts.StripWolf.PairingDto> CreatePairingAsync(StripWolf.Server.Contracts.StripWolf.PairingRequestDto request, CancellationToken ct = default) =>
@@ -947,12 +947,13 @@ public sealed class ApiClient(HttpClient http)
         SendAsync(HttpMethod.Put, "api/stripwolf/v1/admin/settings", body, AdminJsonContext.Default.ServerSettingsUpdateDto, AdminJsonContext.Default.ServerSettingsDto, ct);
 
     /// <summary>The conversion worker at a glance (admins)</summary>
-    public Task<ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
-        GetAsync("api/stripwolf/v1/admin/conversions", AdminJsonContext.Default.ConversionOverviewDto, ct);
+    public Task<ConversionOverviewDto> ConversionsAsync(string? libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/conversions?library_id={Esc(libraryId ?? "")}", AdminJsonContext.Default.ConversionOverviewDto, ct);
 
     /// <summary>Finished conversions, newest first (admins); <paramref name="before"/>: the previous page's nextBefore</summary>
-    public Task<ConversionHistoryPageDto> ConversionHistoryAsync(long? before = null, CancellationToken ct = default) =>
-        GetAsync(before is { } b ? $"api/stripwolf/v1/admin/conversions/history?before={b.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "api/stripwolf/v1/admin/conversions/history",
+    public Task<ConversionHistoryPageDto> ConversionHistoryAsync(string? libraryId, long? before = null, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/conversions/history?library_id={Esc(libraryId ?? "")}"
+            + (before is { } b ? "&before=" + b.ToString(System.Globalization.CultureInfo.InvariantCulture) : ""),
             AdminJsonContext.Default.ConversionHistoryPageDto, ct);
 
     /// <summary>The scan settings a library's scans use now, each from the library or the server (<c>GET libraries/{id}/scan-settings</c>)</summary>
@@ -1033,6 +1034,10 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>Totals per visible library: series, books, pages, size, the caller's reading (<c>GET libraries/stats</c>)</summary>
     public Task<List<LibraryStatsDto>> LibraryStatsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/libraries/stats", AdminJsonContext.Default.ListLibraryStatsDto, ct);
+
+    /// <summary>What waits for an admin on each page about the libraries, in all and per library (the numbers on the Libraries page's tabs)</summary>
+    public Task<LibrariesAttentionDto> LibrariesAttentionAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/libraries/attention", AdminJsonContext.Default.LibrariesAttentionDto, ct);
 
     /// <summary>Progress of library scans and analyses, and the task and conversion queues (admins); with <paramref name="libraries"/> each library's conversion and ignored-file counts</summary>
     public Task<TasksProgressDto> TasksProgressAsync(bool libraries = false, CancellationToken ct = default) =>
@@ -1155,9 +1160,9 @@ public sealed class ApiClient(HttpClient http)
 
     public Task CheckImportsNowAsync() => SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/imports/check-now");
 
-    /// <summary>Deletes every file of the import folders in <paramref name="state"/> (DUPLICATE or DISCARDED)</summary>
-    public Task<ImportOriginalsDeletedDto> DeleteAllImportsAsync(string state) =>
-        PostJsonTextAsync($"api/stripwolf/v1/admin/imports/delete?state={Esc(state)}", "{}", AdminJsonContext.Default.ImportOriginalsDeletedDto);
+    /// <summary>Deletes every file of the import folders ("": of every library) in <paramref name="state"/> (DUPLICATE or DISCARDED)</summary>
+    public Task<ImportOriginalsDeletedDto> DeleteAllImportsAsync(string libraryId, string state) =>
+        PostJsonTextAsync($"api/stripwolf/v1/admin/imports/delete?libraryId={Esc(libraryId)}&state={Esc(state)}", "{}", AdminJsonContext.Default.ImportOriginalsDeletedDto);
 
     public Task<ImportOriginalsDeletedDto> DeleteImportOriginalsAsync(string? libraryId) =>
         PostJsonTextAsync($"api/stripwolf/v1/admin/imports/originals/delete?libraryId={Esc(libraryId ?? "")}", "{}", AdminJsonContext.Default.ImportOriginalsDeletedDto);

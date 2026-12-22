@@ -2,7 +2,7 @@
 
 A book file that lies directly in a library's folder (or in its one-shots folder) is a one-shot: Komga's rule, kept by the
 scanner. Collections often have such files that belong to a series, like `Tamara - 07 - De Eerste Keer!.cbr` next to the folder
-`Tamara`. The admin page **Loose books** (`/admin/loose-books`, API in `stripwolf-api.md`, "Loose books") finds the series they
+`Tamara`. **Loose books** on the Series tab of the admin page Libraries (`/admin/libraries?tab=loose-books`, API in `stripwolf-api.md`, "Loose books") finds the series they
 probably belong to and joins them on the admin's word.
 
 ## Suggestions

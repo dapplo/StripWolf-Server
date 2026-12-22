@@ -31,6 +31,12 @@ public interface IDuplicateRepository
     Task<Dictionary<string, int>> CountByLibraryAsync(LibraryAccess access, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The groups without a kept copy, as <see cref="ListAsync"/> with <c>decided</c> false: in all, and per library (a group with books
+    /// in two libraries counts for both, so the libraries can add up to more than all)
+    /// </summary>
+    Task<LibraryTally> CountUndecidedAsync(LibraryAccess access, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The books the caller sees that an upload would duplicate (<c>POST /api/stripwolf/v1/uploads/check</c>): the same file hash
     /// (<see cref="DuplicateReasons.File"/>), the same ISBN-13 (<see cref="DuplicateReasons.Isbn"/>) or the same other barcode number
     /// (<see cref="DuplicateReasons.Gtin"/>, a <c>Gtin.DuplicateKey</c>). Books in the trash and originals hidden by a replacement

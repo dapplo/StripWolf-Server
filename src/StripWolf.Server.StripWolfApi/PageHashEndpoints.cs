@@ -6,6 +6,9 @@ namespace StripWolf.Server.StripWolfApi;
 /// </summary>
 public static class PageHashEndpoints
 {
+    /// <summary><c>library_id</c>: the images on a page of that library; null when not given</summary>
+    private static string? LibraryId(HttpContext context) => context.Request.Query["library_id"].ToString() is { Length: > 0 } id ? id : null;
+
     public static void Map(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup(Api.AdminPrefix + "/page-hashes").RequireAuthorization(Policies.Admin);
@@ -18,7 +21,7 @@ public static class PageHashEndpoints
                 PageHashService.ParseAction(action);
             }
             context.Response.Headers.CacheControl = "no-store";
-            var page = await pageHashes.ListKnownAsync(actions.Count > 0 ? actions : null, Http.Paging(context), context.RequestAborted);
+            var page = await pageHashes.ListKnownAsync(actions.Count > 0 ? actions : null, Http.Paging(context), LibraryId(context), context.RequestAborted);
             return TypedResults.Ok(page.ToDto(known => new PageHashKnownDto(known.Hash, known.Size, known.Action, known.DeleteCount, known.MatchCount,
                 known.Created, known.LastModified, known.BookId, known.PageNumber, known.MediaType, known.Width, known.Height)));
         });
@@ -26,7 +29,7 @@ public static class PageHashEndpoints
         group.MapGet("/unknown", async (HttpContext context, IPageHashRepository pageHashes, PageHashService service) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            var page = await pageHashes.ListUnknownAsync(service.MinBooks, Http.Paging(context), context.RequestAborted);
+            var page = await pageHashes.ListUnknownAsync(service.MinBooks, Http.Paging(context), LibraryId(context), context.RequestAborted);
             return TypedResults.Ok(page.ToDto(unknown => new PageHashUnknownDto(unknown.Hash, unknown.Size, unknown.MatchCount, unknown.BookCount,
                 unknown.SeriesCount, unknown.BookId, unknown.PageNumber, unknown.MediaType, unknown.Width, unknown.Height)));
         });

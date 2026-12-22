@@ -1,0 +1,22 @@
+@page "/admin/ignored"
+@page "/admin/duplicates"
+@page "/admin/repeated-pages"
+@page "/admin/loose-books"
+@page "/admin/missing-books"
+@page "/admin/conversions"
+@page "/admin/import"
+@page "/admin/sync"
+@page "/admin/remote-servers"
+@inject NavigationManager Nav
+@* The addresses these pages had before they became tabs of the Libraries page: bookmarks and links keep working *@
+
+@code {
+    [SupplyParameterFromQuery(Name = "library")] public string? Library { get; set; }
+
+    protected override void OnInitialized()
+    {
+        var address = new Uri(Nav.Uri);
+        var view = LibraryTabs.Parse(address.AbsolutePath.TrimEnd('/').Split('/')[^1]);
+        Nav.NavigateTo(LibraryTabs.Link(view, Library ?? "") + address.Fragment, replace: true);
+    }
+}

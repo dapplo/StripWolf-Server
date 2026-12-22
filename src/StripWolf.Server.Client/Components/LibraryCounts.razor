@@ -6,7 +6,7 @@
 @if (Counts.Convertible > 0 || Counts.ConversionsWaiting + Counts.ConversionsRunning + Counts.ConversionsFailed > 0 || Counts.ConversionsStartAfter is not null)
 {
     <div class="fact" data-testid="library-conversions">
-        <dt><a href="admin/conversions">@Text.LibraryConversions</a></dt>
+        <dt><a href="@LibraryTabs.Link(LibraryTabs.Conversions, Counts.LibraryId)">@Text.LibraryConversions</a></dt>
         <dd>
             <ul class="chips">
                 @if (Counts.Convertible > 0)
@@ -16,7 +16,7 @@
                 @if (Counts.ConversionsStartAfter is { } after) { <li class="chip" title="@Text.ConversionsStartAfterHint" data-testid="library-conversions-start-after">@Text.ConversionsStartAfter(after)</li> }
                 @if (Counts.ConversionsRunning > 0) { <li class="chip" data-testid="library-converting">@Text.ConversionRunning</li> }
                 @if (Counts.ConversionsWaiting > 0) { <li class="chip" data-testid="library-conversions-waiting">@Text.ConversionsWaiting(Counts.ConversionsWaiting)</li> }
-                @if (Counts.ConversionsFailed > 0) { <li class="chip error-text" data-testid="library-conversions-failed"><a href="admin/conversions">@Text.ConversionsFailed(Counts.ConversionsFailed)</a></li> }
+                @if (Counts.ConversionsFailed > 0) { <li class="chip error-text" data-testid="library-conversions-failed"><a href="@LibraryTabs.Link(LibraryTabs.Conversions, Counts.LibraryId)">@Text.ConversionsFailed(Counts.ConversionsFailed)</a></li> }
                 @if (Counts.NotPreConverted > 0) { <li class="chip warn" data-testid="library-not-pre-converted">@Text.LibraryNotPreConverted(Counts.NotPreConverted)</li> }
             </ul>
         </dd>

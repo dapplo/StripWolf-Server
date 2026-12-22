@@ -5,7 +5,7 @@
 <PageTitle>@(_remote?.Name ?? Text.Sync) · @Text.AppName</PageTitle>
 
 <AdminOnly>
-    <p><a href="admin/sync"><Icon Name="back" /> @Text.SyncBack</a></p>
+    <p><a href="@LibraryTabs.Link(LibraryTabs.Sync)"><Icon Name="back" /> @Text.SyncBack</a></p>
     @if (_remote is null)
     {
         <div class="spinner"></div>
@@ -265,7 +265,7 @@
     {
         if (_remote is { } remote && await TryAsync(() => Api.StartSyncAsync(remote.Id, dryRun), dryRun ? Text.SyncCheckStarted(remote.Name) : Text.SyncStarted(remote.Name)))
         {
-            Nav.NavigateTo("admin/sync");
+            Nav.NavigateTo(LibraryTabs.Link(LibraryTabs.Sync));
         }
     }
 }

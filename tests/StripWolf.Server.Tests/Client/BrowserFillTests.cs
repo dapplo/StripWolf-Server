@@ -35,8 +35,8 @@ public partial class BrowserFillTests
 
     [Theory]
     [InlineData("Pages/Admin/Settings.razor", "SaveAsync")]
-    [InlineData("Pages/Admin/Sync.razor", "SaveSettingsAsync")]
-    [InlineData("Pages/Admin/Import.razor", "SaveFolderAsync")]
+    [InlineData("Components/LibraryViews/SyncView.razor", "SaveSettingsAsync")]
+    [InlineData("Components/LibraryViews/ImportView.razor", "SaveFolderAsync")]
     [InlineData("Components/LibraryEditor.razor", "SaveAsync")]
     [InlineData("Components/RemoteServerEditor.razor", "SaveAsync")]
     [InlineData("Components/SyncRemoteEditor.razor", "SaveAsync")]

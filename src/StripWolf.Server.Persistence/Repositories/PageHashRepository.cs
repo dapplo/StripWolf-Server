@@ -165,12 +165,21 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
         }, cancellationToken);
     }
 
-    public Task<ResultPage<PageHashKnown>> ListKnownAsync(IReadOnlyCollection<string>? actions, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<ResultPage<PageHashKnown>> ListKnownAsync(IReadOnlyCollection<string>? actions, PageRequest page, string? libraryId = null, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
             var p = new SqlParams();
-            var where = actions is { Count: > 0 } ? $"WHERE ph.action IN (SELECT value FROM json_each({p.Add(Db.JsonArray(actions))}))" : "";
+            var filters = new List<string>();
+            if (actions is { Count: > 0 })
+            {
+                filters.Add($"ph.action IN (SELECT value FROM json_each({p.Add(Db.JsonArray(actions))}))");
+            }
+            if (!string.IsNullOrEmpty(libraryId))
+            {
+                filters.Add($"EXISTS (SELECT 1 FROM {PageHashSql.CountedPages} WHERE mp.file_hash = ph.hash AND {PageHashSql.Counted} AND b.library_id = {p.Add(libraryId)})");
+            }
+            var where = filters.Count > 0 ? "WHERE " + string.Join(" AND ", filters) : "";
             var select = $"""
                 SELECT ph.hash, ph.size, ph.action, ph.delete_count, ph.created_date, ph.last_modified_date,
                     (SELECT COUNT(*) FROM {PageHashSql.CountedPages} WHERE mp.file_hash = ph.hash AND {PageHashSql.Counted}) AS match_count
@@ -210,22 +219,25 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
         }, cancellationToken);
     }
 
-    public Task<ResultPage<PageHashUnknown>> ListUnknownAsync(int minBooks, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<ResultPage<PageHashUnknown>> ListUnknownAsync(int minBooks, PageRequest page, string? libraryId = null, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
+            var p = new SqlParams();
+            var min = p.Add(Math.Max(2, minBooks));
+            var inLibrary = string.IsNullOrEmpty(libraryId) ? "" : $" AND SUM(b.library_id = {p.Add(libraryId)}) > 0";
             // one row per hash; the bare columns come from the row of MIN(b.url) (SQLite's rule for a single min()), the first book by path
             var groups = $"""
                 SELECT mp.file_hash AS hash, mp.file_size AS size, COUNT(*) AS match_count, COUNT(DISTINCT mp.book_key) AS book_count,
                     COUNT(DISTINCT b.series_id) AS series_count, MIN(b.url) AS url, b.id, mp.number, mp.media_type, mp.width, mp.height
                 FROM {PageHashSql.CountedPages}
-                WHERE mp.file_hash <> '' AND {PageHashSql.Counted} AND NOT EXISTS (SELECT 1 FROM page_hash ph WHERE ph.hash = mp.file_hash)
-                GROUP BY mp.file_hash HAVING COUNT(DISTINCT {PageHashSql.FileKey}) >= $min
+                WHERE {UndecidedPages}
+                GROUP BY mp.file_hash HAVING COUNT(DISTINCT {PageHashSql.FileKey}) >= {min}{inLibrary}
                 """;
             long total;
             using (var count = session.NewCommand($"SELECT COUNT(*) FROM ({groups})"))
             {
-                count.P("$min", Math.Max(2, minBooks));
+                p.ApplyTo(count);
                 total = count.ScalarLong();
             }
             var orderBy = OrderBy(page.Sort, property => property switch
@@ -238,7 +250,7 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
             }, "x.match_count DESC", "x.hash");
             var list = new List<PageHashUnknown>();
             using var command = session.NewCommand($"SELECT * FROM ({groups}) x ORDER BY {orderBy}{Limit(page)}");
-            command.P("$min", Math.Max(2, minBooks));
+            p.ApplyTo(command);
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
@@ -246,6 +258,28 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
                     reader.GetInt32(7), reader.PageMediaType(8), reader.IntOrNull(9), reader.IntOrNull(10)));
             }
             return Page(list, page, total);
+        }, cancellationToken);
+    }
+
+    /// <summary>The pages (<see cref="PageHashSql.CountedPages"/>) whose image has a hash and no decision</summary>
+    private const string UndecidedPages =
+        $"mp.file_hash <> '' AND {PageHashSql.Counted} AND NOT EXISTS (SELECT 1 FROM page_hash ph WHERE ph.hash = mp.file_hash)";
+
+    public Task<LibraryTally> CountUnknownAsync(int minBooks, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            using var command = session.NewCommand($"""
+                WITH u AS MATERIALIZED (SELECT mp.file_hash AS hash FROM {PageHashSql.CountedPages} WHERE {UndecidedPages}
+                    GROUP BY mp.file_hash HAVING COUNT(DISTINCT {PageHashSql.FileKey}) >= {p.Add(Math.Max(2, minBooks))})
+                SELECT NULL, COUNT(*) FROM u
+                UNION ALL
+                SELECT x.library_id, COUNT(*) FROM (SELECT DISTINCT b.library_id, mp.file_hash FROM u CROSS JOIN {PageHashSql.CountedPages}
+                    WHERE mp.file_hash = u.hash AND {PageHashSql.Counted}) x GROUP BY x.library_id
+                """);
+            p.ApplyTo(command);
+            return Db.Tally(command);
         }, cancellationToken);
     }
 

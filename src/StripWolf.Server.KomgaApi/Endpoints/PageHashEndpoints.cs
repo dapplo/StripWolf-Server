@@ -19,14 +19,14 @@ public static class PageHashEndpoints
             {
                 PageHashService.ParseAction(action);
             }
-            var page = await pageHashes.ListKnownAsync(actions.Count > 0 ? actions : null, Http.Paging(context), context.RequestAborted);
+            var page = await pageHashes.ListKnownAsync(actions.Count > 0 ? actions : null, Http.Paging(context), cancellationToken: context.RequestAborted);
             return TypedResults.Ok(page.ToDto(known => new PageHashKnownDto(known.Hash, known.Size, known.Action, known.DeleteCount, known.MatchCount,
                 known.Created, known.LastModified)));
         });
 
         group.MapGet("/unknown", async (HttpContext context, IPageHashRepository pageHashes, PageHashService service) =>
         {
-            var page = await pageHashes.ListUnknownAsync(service.MinBooks, Http.Paging(context), context.RequestAborted);
+            var page = await pageHashes.ListUnknownAsync(service.MinBooks, Http.Paging(context), cancellationToken: context.RequestAborted);
             return TypedResults.Ok(page.ToDto(unknown => new PageHashUnknownDto(unknown.Hash, unknown.Size, unknown.MatchCount)));
         });
 

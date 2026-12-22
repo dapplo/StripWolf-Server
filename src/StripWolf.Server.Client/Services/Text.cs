@@ -1520,7 +1520,7 @@ public static class Text
     public static string LastScan => L("LastScan");
     public static string ScanningNow => L("ScanningNow");
 
-    // library cards (Manage libraries)
+    // library cards (Libraries)
     public static string LibraryLocation => L("LibraryLocation");
     public static string LibraryFiles => L("LibraryFiles");
     public static string WritableHintShort => L("WritableHintShort");
@@ -1787,7 +1787,6 @@ public static class Text
         "Maintenance" => L("TaskType_Maintenance"),
         _ => L("TaskType_Other"),
     };
-    public static string IgnoredAttention(int n) => n == 1 ? L("IgnoredAttention_1") : F("IgnoredAttention_2", n);
     public static string IgnoredIntro => L("IgnoredIntro");
     public static string Library => L("Library");
     public static string SearchByName => L("SearchByName");
@@ -2150,7 +2149,7 @@ public static class Text
         _ => L("RemoteImportState_FAILED"),
     };
 
-    // syncing from other servers (Pages/Admin/Sync*.razor)
+    // syncing from other servers (SyncView.razor, Pages/Admin/Sync*.razor)
     public static string Sync => L("Sync");
     public static string SyncTitle => L("SyncTitle");
     public static string SyncIntro => L("SyncIntro");
@@ -2530,6 +2529,37 @@ public static class Text
     public static string SettingsNoMatch(string search) => F("SettingsNoMatch", search);
     public static string SettingsUnsaved => L("SettingsUnsaved");
     public static string SettingsUnsavedCount(int n) => n == 1 ? L("SettingsUnsavedCount_1") : F("SettingsUnsavedCount_2", N(n));
+
+    /// <summary>A tab of the Libraries page (<c>LibraryTabs.All</c>)</summary>
+    public static string LibraryTab(string tab) => tab switch
+    {
+        "cleanup" => L("LibraryTab_cleanup"),
+        "series" => L("Series"),
+        "conversions" => L("Conversions"),
+        "transfer" => L("LibraryTab_transfer"),
+        _ => L("LibraryTab_overview"),
+    };
+
+    /// <summary>A view of the Libraries page (<c>LibraryTabs</c>)</summary>
+    public static string LibraryView(string view) => view switch
+    {
+        LibraryTabs.Ignored => IgnoredFiles,
+        LibraryTabs.Duplicates => Duplicates,
+        LibraryTabs.RepeatedPages => RepeatedPages,
+        LibraryTabs.LooseBooks => LooseBooks,
+        LibraryTabs.MissingBooks => MissingBooks,
+        LibraryTabs.Conversions => Conversions,
+        LibraryTabs.Import => ImportTitle,
+        LibraryTabs.Sync => SyncTitle,
+        LibraryTabs.RemoteServers => RemoteServersTitle,
+        _ => LibraryTab("overview"),
+    };
+
+    /// <summary>What the number on a tab of the Libraries page counts</summary>
+    public static string WaitingForYou(int n) => n == 1 ? L("WaitingForYou_1") : F("WaitingForYou_2", n);
+
+    /// <summary>A number the way the user writes it (thousands separated)</summary>
+    public static string Count(long n) => N(n);
 
     public static string SettingsTab(string tab) => tab switch
     {
@@ -3078,7 +3108,6 @@ public static class Text
     // ---------- missing books (admins) ----------
     public static string MissingBooks => L("MissingBooks");
     public static string MissingBooksIntro => L("MissingBooksIntro");
-    public static string MissingAllLibraries => L("MissingAllLibraries");
     public static string MissingFilterOpen => L("MissingFilterOpen");
     public static string MissingFilterFound => L("MissingFilterFound");
     public static string MissingFilterNotFound => L("MissingFilterNotFound");

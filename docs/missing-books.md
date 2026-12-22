@@ -1,6 +1,6 @@
 # Missing books
 
-The admin page **Missing books** (`/admin/missing-books`, API in `stripwolf-api.md`, "Missing books") shows which numbers a series
+**Missing books** on the Series tab of the admin page Libraries (`/admin/libraries?tab=missing-books`, API in `stripwolf-api.md`, "Missing books") shows which numbers a series
 lacks, looks for them on the known remote servers (`remote-sync.md`, `imports.md` "From a remote server") and downloads the ones an
 admin picks.
 
