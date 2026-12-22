@@ -140,7 +140,10 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
 - **Which pages.** Only the pages a barcode is printed on (`BarcodePages`: the covers and pages 2 and 3), so that other numbers
   of a comic are never taken for a UPC. The pages the ISBN search reads anyway (the back cover, pages 2 and 3 when they are text
   pages) cost nothing more. The **front cover** is read as a whole at the end, but only when the book got no ISBN and the barcode
-  search found no barcode at all in it (one OCR page, about 1 s on the 4-core VM). A code with its add-on ends the search.
+  search found no barcode at all in it (one OCR page, about 1 s on the 4-core VM), and only when something on it may be the bars of
+  a barcode (`BarcodeBox.MayShow`, under 1 ms). On 441 front covers of Robin's server with a code (17 of them only the OCR can
+  read) that is always so; of 154 covers without one it skips 86 (`docs/benchmarks.md`, "Barcodes"). A code with its add-on ends
+  the search.
 - **Sideways.** UPC boxes on covers are often printed sideways. The reader reads every box that is at least 1.5 times as high as
   wide (RapidOCR's rule) turned both ways and upright, and keeps the most likely reading (`PageTextReader.SidewaysRatio`): a few
   short extra lines per page, no orientation model.

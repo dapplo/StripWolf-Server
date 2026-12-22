@@ -32,13 +32,32 @@ public class OcrServerTests
         return stream.ToArray();
     }
 
+    /// <summary>
+    /// A dark blue front cover with a low strip of bars: no barcode can be read or located on it, but there may be one
+    /// (<see cref="BarcodeBox.MayShow"/>), so the OCR reads the cover
+    /// </summary>
+    private static byte[] FrontCover()
+    {
+        using var image = Image.Load<Rgb24>(CoreTestFiles.Jpeg(800, 1120, new Rgba32(40, 90, 160)));
+        for (var y = 960; y < 992; y++)
+        {
+            for (var x = 64; x < 256; x++)
+            {
+                image[x, y] = x % 8 < 4 ? new Rgb24(20, 20, 20) : new Rgb24(230, 230, 230);
+            }
+        }
+        using var stream = new MemoryStream();
+        image.SaveAsJpeg(stream);
+        return stream.ToArray();
+    }
+
     /// <summary>A comic: cover, panels, the given inner pages, more panels, back cover</summary>
     private static void WriteComic(string path, params byte[][] inner)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var entries = new List<(string, byte[])>
         {
-            ("01.jpg", CoreTestFiles.Jpeg(800, 1120, new Rgba32(40, 90, 160))),
+            ("01.jpg", FrontCover()),
             ("02.jpg", PanelPage()),
         };
         for (var i = 0; i < inner.Length; i++)
@@ -553,6 +572,29 @@ public class OcrServerTests
         // and every barcode search too
         var barcodes = await server.Services.GetRequiredService<IBarcodeRepository>().CountAsync(libraryId, ComicBarcodes.Version, Ct);
         Assert.Equal((books, 0), (barcodes.Done, barcodes.Pending));
+    }
+
+    [Fact]
+    public async Task A_front_cover_without_anything_like_a_barcode_is_not_read()
+    {
+        var recognition = new UpcOnFrontCover("DIRECT EDITION", "00111>", "7 59606 04202 9");
+        using var server = new TestServer { ExtraServices = services => services.AddSingleton<ITextRecognition>(recognition) };
+        Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Spider"));
+        CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Spider", "Spider 1.cbz"),
+        [
+            ("01.jpg", CoreTestFiles.Jpeg(800, 1120, new Rgba32(40, 90, 160))),
+            ("02.jpg", PanelPage()),
+            ("99.jpg", CoreTestFiles.Jpeg(800, 1120, new Rgba32(160, 90, 40))),
+        ]);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = true, importOcrIsbn = true }, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+
+        var bookId = (await BooksAsync(admin))["Spider 1"]["id"]!.GetValue<string>();
+        var state = await server.Services.GetRequiredService<IOcrRepository>().GetAsync(bookId, Ct);
+        Assert.Equal((OcrResults.NoTextPage, null), (state!.Result, state.Code));
+        Assert.Equal(0, recognition.FrontCovers);
     }
 
     [Fact]

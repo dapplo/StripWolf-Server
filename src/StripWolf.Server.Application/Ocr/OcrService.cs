@@ -375,7 +375,7 @@ public sealed class OcrService(
             .Select(planned => pageList[planned.Page - 1])
             .Concat(pageList.Count > 1 && !(kept.TryGetValue(1, out var cover) && cover.Lines is not null) ? [pageList[0]] : [])
             .Concat(unread is null ? [] : [unread]).DistinctBy(page => page.Number)]);
-        async Task<IReadOnlyList<string>?> LinesAsync(BookPageInfo page, bool textOnly)
+        async Task<IReadOnlyList<string>?> LinesAsync(BookPageInfo page, bool textOnly, TextLook? look = null)
         {
             if (kept.TryGetValue(page.Number, out var known))
             {
@@ -388,7 +388,7 @@ public sealed class OcrService(
                     return null;
                 }
             }
-            var read = await ReadTextAsync(reader, book, page, buffer, cancellationToken, textOnly, codePages.Contains(page.Number) ? TextLook.AddOns : TextLook.Page, ahead);
+            var read = await ReadTextAsync(reader, book, page, buffer, cancellationToken, textOnly, look ?? (codePages.Contains(page.Number) ? TextLook.AddOns : TextLook.Page), ahead);
             var lines = read?.ConvertAll(line => line.Text);
             learned.Add(new OcrPageText(page.Number, lines is null ? TextPage.Version : ImprintPages.ReadVersion, lines));
             return lines;
@@ -464,12 +464,13 @@ public sealed class OcrService(
                 }
             }
             // the front cover, last and as a whole: where US comics print their UPC, when the barcode search found no barcode at all
-            // (it reads the front cover too, and a barcode it read is better than its digits read as text)
+            // (it reads the front cover too, and a barcode it read is better than its digits read as text); a cover with nothing that
+            // looks like a barcode has no such digits and is not read
             if (result is null && code?.AddOn is null && pageList.Count > 1 && await barcodes.GetFoundAsync(bookId, cancellationToken) is null)
             {
                 try
                 {
-                    if (await LinesAsync(pageList[0], textOnly: false) is { } lines)
+                    if (await LinesAsync(pageList[0], textOnly: false, TextLook.FrontCover) is { } lines)
                     {
                         readPages.Add(1);
                         TakeCode(lines, 1);
@@ -519,7 +520,7 @@ public sealed class OcrService(
     }
 
     /// <summary>The lines of a page of text only, read by OCR; null when the page is not one (<paramref name="textOnly"/> false: any page)</summary>
-    /// <remarks>A close-up gives null when it shows no number</remarks>
+    /// <remarks>A close-up gives null when it shows no number, a front cover when it shows no barcode</remarks>
     private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, ReadableBook book, BookPageInfo page, Func<int, byte[]> buffer,
         CancellationToken cancellationToken, bool textOnly = true, TextLook look = TextLook.Page, PagesAhead? ahead = null)
     {
@@ -673,7 +674,8 @@ public sealed class OcrService(
     private static List<TextLine>? Read(ITextReader reader, LuminanceImage page, TextLook look, CancellationToken cancellationToken) => look switch
     {
         TextLook.CloseUp => BarcodeCloseUp.Read(reader, page, cancellationToken),
-        TextLook.AddOns => IssueCodeZoom.Read(reader, page, cancellationToken),
+        TextLook.FrontCover when !BarcodeBox.MayShow(page) => null,
+        TextLook.AddOns or TextLook.FrontCover => IssueCodeZoom.Read(reader, page, cancellationToken),
         _ => reader.Read(page, out _, cancellationToken),
     };
 
@@ -685,6 +687,9 @@ public sealed class OcrService(
 
         /// <summary>The page as a whole, and an add-on without its code from closer (<see cref="IssueCodeZoom"/>): a page a barcode may be printed on</summary>
         AddOns,
+
+        /// <summary>Like <see cref="AddOns"/>, but not at all when nothing on the page looks like a barcode (<see cref="BarcodeBox.MayShow"/>)</summary>
+        FrontCover,
 
         /// <summary>Only the barcode on it, from close up (<see cref="BarcodeCloseUp"/>)</summary>
         CloseUp,
