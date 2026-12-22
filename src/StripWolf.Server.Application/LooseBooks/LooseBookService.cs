@@ -28,19 +28,19 @@ public sealed class LooseBookService(
             return null;
         }
         var rules = NamingRules.For(library.NamingLanguages);
-        var series = await CandidatesAsync(library.Id, cancellationToken);
+        var series = new ImportSeriesIndex(await CandidatesAsync(library.Id, cancellationToken), rules);
         var numbers = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal);
         var list = new List<LooseBookSuggestion>();
         foreach (var book in await looseBooks.ListLooseAsync(library.Id, cancellationToken))
         {
             var clues = Clues(book, rules);
-            var plan = ImportPlanner.Plan(clues, series, id => numbers.TryGetValue(id, out var set) ? set : new HashSet<string>(), book.Name, rules);
+            var plan = ImportPlanner.Plan(clues, series, id => numbers.TryGetValue(id, out var set) ? set : new HashSet<string>(), book.Name);
             if (plan.Target?.SeriesId is { } seriesId && !numbers.ContainsKey(seriesId))
             {
                 // only the series a plan points at needs its numbers: planned again with them
                 numbers[seriesId] = (await imports.NumbersAsync(seriesId, cancellationToken)).Select(ImportPlanner.NormalizeNumber).OfType<string>()
                     .ToHashSet(StringComparer.Ordinal);
-                plan = ImportPlanner.Plan(clues, series, id => numbers.TryGetValue(id, out var set) ? set : new HashSet<string>(), book.Name, rules);
+                plan = ImportPlanner.Plan(clues, series, id => numbers.TryGetValue(id, out var set) ? set : new HashSet<string>(), book.Name);
             }
             var twin = await looseBooks.FindTwinAsync(library.Id, book.BookId, book.FileHash, book.Isbn, cancellationToken);
             list.Add(new LooseBookSuggestion(book, plan, clues, twin));

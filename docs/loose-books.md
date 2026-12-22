@@ -17,6 +17,9 @@ that series yet) and no book of a series is the same book: the same file hash or
 `SAME_ISBN`; the Duplicates page groups them too). A loose book whose number is taken is shown with `NUMBER_TAKEN`, not offered as
 sure: it is often a second copy. Its ISBN, once the barcode or OCR search found it, turns that into `SAME_ISBN`.
 
+The list is worked out on every look, so its cost must stay close to the number of loose books: the names of the library's series
+are folded once (`ImportSeriesIndex`) and looked up per book, and the same file or ISBN is found through its index.
+
 Online catalogues are not asked here; the barcode, OCR and catalogue searches of the library run as usual and their results show up
 in the next look at the page.
 

@@ -11,7 +11,7 @@ public class ImportPlannerTests
     private static readonly ImportSeriesCandidate Asterix = new("s2", "Asterix", "Asterix", "Franco-Belgian/Asterix");
 
     private static ImportPlan Plan(IReadOnlyList<ImportClue> clues, string original = "file", params string[] taken) =>
-        ImportPlanner.Plan(clues, [Thorgal, Asterix], id => id == Thorgal.Id ? taken.ToHashSet() : new HashSet<string>(), original, Rules);
+        ImportPlanner.Plan(clues, new ImportSeriesIndex([Thorgal, Asterix], Rules), id => id == Thorgal.Id ? taken.ToHashSet() : new HashSet<string>(), original);
 
     [Fact]
     public void A_file_name_that_names_one_existing_series_is_sure()

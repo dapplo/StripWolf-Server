@@ -86,25 +86,36 @@ public sealed class LooseBookRepository(Database database) : ILooseBookRepositor
             return counts;
         }, cancellationToken);
 
+    /// <summary>
+    /// The books of a series with one file hash (<c>$v</c>). Asked once per loose book, so it must start from the few books with that
+    /// hash: the index only holds books that have one, which SQLite can use only when the query says so too (a parameter does not),
+    /// and the <c>+</c> keeps it from walking all books of the library instead.
+    /// </summary>
+    private static readonly string TwinByHash = Twin("book b", "b.file_hash = $v AND b.file_hash <> ''");
+
+    /// <summary>The books of a series with one ISBN (<c>$v</c>), found through the ISBN index (see <see cref="TwinByHash"/>)</summary>
+    private static readonly string TwinByIsbn = Twin("book_metadata m CROSS JOIN book b ON b.id = m.book_id", "m.isbn = $v AND m.isbn <> ''");
+
+    private static string Twin(string books, string same) => $"""
+        SELECT b.id, b.name, s.id, sm.title
+        FROM {books}
+        CROSS JOIN series s ON s.id = b.series_id
+        JOIN series_metadata sm ON sm.series_id = s.id
+        WHERE {same} AND +b.library_id = $l AND b.id <> $b AND b.deleted_date IS NULL AND s.oneshot = 0 AND s.deleted_date IS NULL
+        ORDER BY b.id
+        LIMIT 1
+        """;
+
     public Task<LooseBookTwin?> FindTwinAsync(string libraryId, string bookId, string hash, string isbn, CancellationToken cancellationToken = default) =>
         database.ReadAsync(session =>
         {
-            foreach (var (column, value, reason) in new[] { ("b.file_hash", hash, ImportReasons.SameFile), ("m.isbn", isbn, ImportReasons.SameIsbn) })
+            foreach (var (sql, value, reason) in new[] { (TwinByHash, hash, ImportReasons.SameFile), (TwinByIsbn, isbn, ImportReasons.SameIsbn) })
             {
                 if (value.Length == 0)
                 {
                     continue;
                 }
-                var command = session.Command($"""
-                    SELECT b.id, b.name, s.id, sm.title
-                    FROM book b
-                    JOIN book_metadata m ON m.book_id = b.id
-                    JOIN series s ON s.id = b.series_id
-                    JOIN series_metadata sm ON sm.series_id = s.id
-                    WHERE b.library_id = $l AND {column} = $v AND b.id <> $b AND b.deleted_date IS NULL AND s.oneshot = 0 AND s.deleted_date IS NULL
-                    ORDER BY b.id
-                    LIMIT 1
-                    """);
+                var command = session.Command(sql);
                 command.P("$l", libraryId).P("$v", value).P("$b", bookId);
                 using var reader = command.ExecuteReader();
                 if (reader.Read())
