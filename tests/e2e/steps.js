@@ -1019,6 +1019,31 @@ step('book-search', async (state) => {
   await page.getByTestId('book-search-count').getByText(`${all} books`).waitFor();
   assert.ok(all > 1);
 
+  // the everyday form: no technical filters; books added today (the browser's day), and none before
+  assert.equal(await page.getByTestId('bs-format').count(), 0);
+  assert.equal(await page.getByTestId('preset-no-isbn').count(), 0);
+  await shot(page, 'book-search-basic');
+  await page.getByTestId('preset-added-7').click();
+  await page.waitForURL('**/books/search?added=7');
+  await page.getByTestId('book-search-count').getByText(`${all} books`).waitFor();
+  const today = await page.evaluate(() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); });
+  await page.getByTestId('bs-added').selectOption('');
+  await page.waitForURL('**/books/search');
+  await page.getByTestId('bs-addedFrom').fill(today);
+  await page.getByTestId('bs-addedTo').fill(today);
+  await page.getByTestId('book-search-submit').click();
+  await page.waitForURL(`**/books/search?addedFrom=${today}&addedTo=${today}`);
+  await page.getByTestId('book-search-count').getByText(`${all} books`).waitFor();
+  await page.goto('/books/search?addedTo=2020-01-01');
+  await page.getByTestId('book-search-count').getByText('0 books').waitFor();
+
+  // "Expert filters" is remembered in this browser
+  await page.goto('/books/search');
+  await page.getByTestId('book-search-expert').check();
+  await page.getByTestId('bs-format').waitFor();
+  await page.reload();
+  await page.getByTestId('bs-format').waitFor();
+
   // the preset "Without ISBN" goes into the address; the server's count of books without an ISBN is shown
   await page.getByTestId('preset-no-isbn').click();
   await page.waitForURL('**/books/search?isbn=no');
@@ -1050,6 +1075,14 @@ step('book-search', async (state) => {
   assert.equal(await page.getByTestId('bs-format').count(), 0);
   await page.getByTestId('book-search-filters-toggle').click();
   assert.equal(await page.getByTestId('bs-format').inputValue(), 'CBR');
+  // turning the expert filters off takes them out of the search; a link with one shows them anyway
+  await page.getByTestId('book-search-expert').uncheck();
+  await page.waitForURL('**/books/search');
+  await page.getByTestId('book-search-count').getByText(`${all} books`).waitFor();
+  assert.equal(await page.getByTestId('bs-format').count(), 0);
+  await page.goto('/books/search?format=CBR');
+  await page.getByTestId('book-search-table').waitFor();
+  assert.ok(await page.getByTestId('book-search-expert').isChecked());
   // a file-name search, case and accents ignored
   await page.goto('/books/search?file=CBZ');
   await page.getByTestId('book-search-count').getByText(`${await count({ fileName: { operator: 'endsWith', value: '.cbz' } })} books`).waitFor();

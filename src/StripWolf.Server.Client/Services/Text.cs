@@ -1888,6 +1888,15 @@ public static class Text
     public static string FilterTextGroup => L("FilterTextGroup");
     public static string FilterMetadataGroup => L("FilterMetadataGroup");
     public static string FilterFileGroup => L("FilterFileGroup");
+    public static string FilterLibraryGroup => L("FilterLibraryGroup");
+    public static string ExpertFilters => L("ExpertFilters");
+    public static string ExpertFiltersHint => L("ExpertFiltersHint");
+    public static string FilterAddedGroup => L("FilterAddedGroup");
+    public static string AddedField => L("AddedField");
+    public static string AddedFromField => L("AddedFromField");
+    public static string AddedToField => L("AddedToField");
+    public static string InTheLastDays(string days) => F("InTheLastDays", days);
+    public static string PresetAddedLastDays(string days) => F("PresetAddedLastDays", days);
     public static string FilterPagesGroup => L("FilterPagesGroup");
     public static string FullTextField => L("FullTextField");
     public static string TitleContains => L("TitleContains");

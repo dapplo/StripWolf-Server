@@ -53,6 +53,7 @@ public static class SearchRequestParser
         PageType,
         NullableStringOp,
         WholeNumber,
+        Timestamp,
     }
 
     /// <param name="Extension">A StripWolf condition, refused by the Komga API (as Komga refuses any unknown condition)</param>
@@ -100,6 +101,7 @@ public static class SearchRequestParser
         new(SearchField.Upc, Family.NullableStringOp, false, true, Extension: true),
         new(SearchField.IsbnLookup, Family.EnumEquality, false, true, [.. BookSearchValues.IsbnLookupResults], Extension: true),
         new(SearchField.Panels, Family.EnumEquality, false, true, [.. BookSearchValues.PanelStates], Extension: true),
+        new(SearchField.CreatedDate, Family.Timestamp, false, true, Extension: true),
         new(SearchField.PageCount, Family.WholeNumber, false, true, Extension: true),
         new(SearchField.PageWidth, Family.WholeNumber, false, true, Extension: true),
         new(SearchField.PageHeight, Family.WholeNumber, false, true, Extension: true),
@@ -300,9 +302,17 @@ public static class SearchRequestParser
                 RequireOperator(op, path, SearchOperator.IsTrue, SearchOperator.IsFalse);
                 return new BooleanCondition(field, op == SearchOperator.IsTrue);
 
-            case Family.Date:
-                RequireOperator(op, path, SearchOperator.Before, SearchOperator.After, SearchOperator.IsInTheLast, SearchOperator.IsNotInTheLast,
-                    SearchOperator.IsNull, SearchOperator.IsNotNull);
+            case Family.Date or Family.Timestamp:
+                if (spec.Family == Family.Timestamp)
+                {
+                    // always set, so there is no isNull
+                    RequireOperator(op, path, SearchOperator.Before, SearchOperator.After, SearchOperator.IsInTheLast, SearchOperator.IsNotInTheLast);
+                }
+                else
+                {
+                    RequireOperator(op, path, SearchOperator.Before, SearchOperator.After, SearchOperator.IsInTheLast, SearchOperator.IsNotInTheLast,
+                        SearchOperator.IsNull, SearchOperator.IsNotNull);
+                }
                 return op switch
                 {
                     SearchOperator.Before or SearchOperator.After => new DateCondition(field, op, GetDateTime(element, path), null),

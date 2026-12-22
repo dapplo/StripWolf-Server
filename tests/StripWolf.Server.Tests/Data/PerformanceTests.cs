@@ -78,6 +78,13 @@ public sealed class PerformanceTests(ITestOutputHelper output)
             new StringCondition(SearchField.AuthorName, SearchOperator.Contains, "thor 29"), null), user.Id, all, PageRequest.Of(0, 50, SortOrder.Asc("name")), Ct));
         Assert.NotEmpty(byAuthor.Content);
 
+        var addedRange = await Timed("book search: added in a range, newest first", () => db.Books.SearchAsync(new SearchRequest(new AllOfCondition([
+            new BooleanCondition(SearchField.Deleted, false),
+            new DateCondition(SearchField.CreatedDate, SearchOperator.After, new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero), null),
+            new DateCondition(SearchField.CreatedDate, SearchOperator.Before, new DateTimeOffset(2100, 1, 1, 0, 0, 0, TimeSpan.Zero), null),
+        ]), null), user.Id, all, PageRequest.Of(3, 50, SortOrder.Desc("createdDate")), Ct));
+        Assert.Equal(50, addedRange.Content.Count);
+
         var books = await Timed("books page sorted by release", () => db.Books.SearchAsync(new SearchRequest(new AuthorCondition(SearchOperator.Is, "Author 7", null), null),
             user.Id, all, PageRequest.Of(2, 50, SortOrder.Desc("metadata.releaseDate")), Ct));
         Assert.Equal(50, books.Content.Count);

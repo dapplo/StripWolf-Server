@@ -15,6 +15,7 @@ public sealed class Prefs(Interop interop)
     private const string DefaultsKey = "sw.reader.defaults";
     private const string SeriesPrefix = "sw.reader.series.";
     private const string FileLocationsPrefix = "sw.fileLocations.";
+    private const string ExpertFiltersPrefix = "sw.findBooks.expert.";
     private const string HomeLayoutPrefix = "sw.home.";
     private const string BookCover3DPrefix = "sw.bookCover3d.";
     private const string FollowRightToLeftPrefix = "sw.reader.followRtl.";
@@ -42,6 +43,13 @@ public sealed class Prefs(Interop interop)
 
     /// <summary>Saves the user's choice for <see cref="ShowFileLocationsAsync"/> in this browser</summary>
     public Task SetShowFileLocationsAsync(UserDto user, bool show) => interop.SetItemAsync(FileLocationsPrefix + user.Id, show ? "1" : "0");
+
+    /// <summary>Whether "Find books" shows its technical filters. Saved per user in this browser; off until the user turns it on.</summary>
+    public async Task<bool> ShowExpertFiltersAsync(UserDto? user) =>
+        user is not null && await interop.GetItemAsync(ExpertFiltersPrefix + user.Id) == "1";
+
+    /// <summary>Saves the user's choice for <see cref="ShowExpertFiltersAsync"/> in this browser</summary>
+    public Task SetShowExpertFiltersAsync(UserDto user, bool show) => interop.SetItemAsync(ExpertFiltersPrefix + user.Id, show ? "1" : "0");
 
     /// <summary>The rows of this user's home page and their order. Saved per user in this browser; every row until the user chooses.</summary>
     public async Task<HomeLayout> HomeLayoutAsync(UserDto? user) =>

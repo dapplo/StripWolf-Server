@@ -6,3 +6,8 @@
 export function offsetMinutes(utcMilliseconds) {
     return -new Date(utcMilliseconds).getTimezoneOffset();
 }
+
+// The moment (UTC milliseconds) a calendar day starts in the browser's time zone; the month counts from 1
+export function startOfDay(year, month, day) {
+    return new Date(year, month - 1, day).getTime();
+}

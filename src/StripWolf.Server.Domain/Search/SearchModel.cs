@@ -63,6 +63,7 @@ public enum SearchField
     Uploaded,
     DoublePage,
     Panels,
+    CreatedDate,
 
     // StripWolf extension (series and books): on a shelf; the API resolves the id into a ShelfCondition before the search runs
     ShelfId,
@@ -125,7 +126,11 @@ public sealed record BooleanCondition(SearchField Field, bool Value) : SearchCon
 /// <summary>numberSort (float) and ageRating (int; also isNull/isNotNull); StripWolf book extensions pageCount, pageWidth, pageHeight, fileSize (whole numbers)</summary>
 public sealed record NumericCondition(SearchField Field, SearchOperator Operator, double? Value) : SearchCondition;
 
-/// <summary>releaseDate: before/after (<see cref="DateTime"/>), isInTheLast/isNotInTheLast (<see cref="Duration"/>), isNull/isNotNull</summary>
+/// <summary>
+/// releaseDate: before/after (<see cref="DateTime"/>), isInTheLast/isNotInTheLast (<see cref="Duration"/>), isNull/isNotNull, compared by
+/// day. StripWolf book extension createdDate (when the book was added): the same without isNull/isNotNull, compared to the moment;
+/// after includes the moment itself, so after and before split the books without a gap.
+/// </summary>
 public sealed record DateCondition(SearchField Field, SearchOperator Operator, DateTimeOffset? DateTime, TimeSpan? Duration) : SearchCondition;
 
 /// <summary>author: is/isNot with an optional name and an optional role (both compared case-insensitively)</summary>
@@ -198,6 +203,7 @@ public static class SearchFields
         SearchField.Uploaded => "uploaded",
         SearchField.DoublePage => "doublePage",
         SearchField.Panels => "panels",
+        SearchField.CreatedDate => "createdDate",
         SearchField.ShelfId => "shelfId",
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };

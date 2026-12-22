@@ -1130,6 +1130,15 @@
   <data name="UploadedField" xml:space="preserve"><value>Hochgeladen</value></data>
   <data name="DoublePageField" xml:space="preserve"><value>Hat Doppelseiten</value></data>
   <data name="InTrashField" xml:space="preserve"><value>Im Papierkorb</value></data>
+  <data name="FilterLibraryGroup" xml:space="preserve"><value>Bibliothek und Lesen</value></data>
+  <data name="ExpertFilters" xml:space="preserve"><value>Expertenfilter</value></data>
+  <data name="ExpertFiltersHint" xml:space="preserve"><value>Auch nach Datei, Format, ISBN, Strichcode, Seitengröße und mehr filtern. Beim Ausschalten werden diese Filter aus der Suche entfernt.</value></data>
+  <data name="FilterAddedGroup" xml:space="preserve"><value>Hinzugefügt am</value></data>
+  <data name="AddedField" xml:space="preserve"><value>Hinzugefügt</value></data>
+  <data name="AddedFromField" xml:space="preserve"><value>Hinzugefügt ab</value></data>
+  <data name="AddedToField" xml:space="preserve"><value>Hinzugefügt bis</value></data>
+  <data name="InTheLastDays" xml:space="preserve"><value>In den letzten {0} Tagen</value></data>
+  <data name="PresetAddedLastDays" xml:space="preserve"><value>In den letzten {0} Tagen hinzugefügt</value></data>
   <data name="PageCountField" xml:space="preserve"><value>Anzahl Seiten</value></data>
   <data name="PageHeightField" xml:space="preserve"><value>Höhe der größten Seite (px)</value></data>
   <data name="PageWidthField" xml:space="preserve"><value>Breite der größten Seite (px)</value></data>
