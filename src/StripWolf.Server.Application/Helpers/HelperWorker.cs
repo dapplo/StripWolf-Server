@@ -30,6 +30,21 @@ public sealed record HelperProgress(int Books, int Codes, int LeftToServer, Help
 /// <param name="Code">The code read in it, null when there is none</param>
 public sealed record HelperSearched(string File, string? Code);
 
+/// <summary>A book being searched now</summary>
+/// <param name="File">Its file name</param>
+/// <param name="LibraryId">Its library</param>
+/// <param name="Step">What is done with it</param>
+/// <param name="Time">How long it has been searched</param>
+public sealed record HelperSearching(string File, string LibraryId, HelperStep Step, TimeSpan Time);
+
+/// <summary>What a helper does at this moment</summary>
+/// <param name="Searches">The searches running side by side, each always in the same place; null: one without a book</param>
+/// <param name="Waiting">What the server has waiting, null when it did not say</param>
+public sealed record HelperNow(IReadOnlyList<HelperSearching?> Searches, IReadOnlyList<HelperWaiting>? Waiting)
+{
+    public static HelperNow Nothing { get; } = new([], null);
+}
+
 /// <summary>What a helper is doing, for the lines it writes to its window</summary>
 public enum HelperPhase
 {
@@ -70,6 +85,18 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
     // guarded by _done
     private readonly Lock _done = new();
     private readonly LinkedList<HelperSearched> _last = [];
+
+    /// <summary>One of the searches running side by side</summary>
+    private sealed class Place
+    {
+        /// <summary>The book in it, replaced as a whole</summary>
+        public Searching? Book;
+    }
+
+    private sealed record Searching(string File, string LibraryId, HelperStep Step, long Started);
+
+    private Place[] _searching = [];
+    private HelperWaiting[]? _toDo;
     private HelperReading _reading;
     private TimeSpan _time;
 
@@ -84,6 +111,10 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
             }
         }
     }
+
+    /// <summary>What it does at this moment</summary>
+    public HelperNow Now => new([.. _searching.Select(place => Volatile.Read(ref place.Book) is { } book
+        ? new HelperSearching(book.File, book.LibraryId, book.Step, clock.GetElapsedTime(book.Started)) : null)], Volatile.Read(ref _toDo));
 
     /// <summary>Raised when the phase changes, with a text for people for the ones that need one</summary>
     public event Action<HelperPhase, string?>? PhaseChanged;
@@ -101,9 +132,10 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
         // a second run (paired again) starts without the books of the first
         Volatile.Write(ref _waiting, 0);
         _detectionSide = options.Ocr.DetectionSide;
+        _searching = [.. Enumerable.Range(0, count).Select(_ => new Place())];
         var books = Channel.CreateUnbounded<HelperBook>();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var searchers = Enumerable.Range(0, count).Select(_ => Task.Run(() => SearchAsync(connection, folders, books.Reader, stop.Token), CancellationToken.None)).ToArray();
+        var searchers = _searching.Select(place => Task.Run(() => SearchAsync(connection, folders, place, books.Reader, stop.Token), CancellationToken.None)).ToArray();
         try
         {
             await TalkAsync(connection, books.Writer, count, canReadText, cancellationToken);
@@ -196,6 +228,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
                 continue;
             }
             GiveUp(answer.Taken);
+            Volatile.Write(ref _toDo, answer.Waiting ?? _toDo);
             foreach (var library in answer.Libraries)
             {
                 _libraries[library.Id] = new HelperLibraryFacts(library);
@@ -249,7 +282,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
     }
 
     /// <summary>One of the searches running side by side, with models and a page buffer of its own</summary>
-    private async Task SearchAsync(HelperConnection connection, HelperFolderMap folders, ChannelReader<HelperBook> books, CancellationToken cancellationToken)
+    private async Task SearchAsync(HelperConnection connection, HelperFolderMap folders, Place place, ChannelReader<HelperBook> books, CancellationToken cancellationToken)
     {
         ITextReader? reader = null;
         var side = 0;
@@ -286,7 +319,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
                 Interlocked.Decrement(ref _waiting);
                 if (_holding.TryGetValue(book.Id, out var held))
                 {
-                    await SearchAsync(connection, folders, book, held, ReaderAsync, Buffer, cancellationToken);
+                    await SearchAsync(connection, folders, place, book, held, ReaderAsync, Buffer, cancellationToken);
                 }
                 _wake.Release();
             }
@@ -301,19 +334,20 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
         }
     }
 
-    private async Task SearchAsync(HelperConnection connection, HelperFolderMap folders, HelperBook book, CancellationTokenSource held, Func<Task<ITextReader>> reader,
-        Func<int, byte[]> buffer, CancellationToken cancellationToken)
+    private async Task SearchAsync(HelperConnection connection, HelperFolderMap folders, Place place, HelperBook book, CancellationTokenSource held,
+        Func<Task<ITextReader>> reader, Func<int, byte[]> buffer, CancellationToken cancellationToken)
     {
+        var searching = new Searching(HelperFolderMap.FileName(book.File.Path), book.LibraryId, HelperStep.Reading, clock.GetTimestamp());
+        Volatile.Write(ref place.Book, searching);
         using var both = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, held.Token);
         try
         {
-            var started = clock.GetTimestamp();
             var (result, reading) = await search.SearchAsync(connection, folders, book, _libraries.GetValueOrDefault(book.LibraryId) ?? HelperLibraryFacts.None,
-                reader, buffer, both.Token);
+                reader, buffer, step => Volatile.Write(ref place.Book, searching with { Step = step }), both.Token);
             lock (_done)
             {
                 _reading += reading;
-                _time += clock.GetElapsedTime(started);
+                _time += clock.GetElapsedTime(searching.Started);
             }
             if (result is null)
             {
@@ -336,7 +370,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
                 }
                 lock (_done)
                 {
-                    _last.AddFirst(new HelperSearched(HelperFolderMap.FileName(book.File.Path), code));
+                    _last.AddFirst(new HelperSearched(searching.File, code));
                     if (_last.Count > HelperProgress.Shown)
                     {
                         _last.RemoveLast();
@@ -356,6 +390,10 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
             _results.Enqueue(new HelperResult(book.Id, Unreadable: true));
             _holding.TryRemove(book.Id, out _);
             Interlocked.Increment(ref _left);
+        }
+        finally
+        {
+            Volatile.Write(ref place.Book, null);
         }
     }
 

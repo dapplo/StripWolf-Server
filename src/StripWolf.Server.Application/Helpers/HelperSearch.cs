@@ -16,16 +16,30 @@ public sealed class HelperLibraryFacts(HelperLibrary library)
     public static HelperLibraryFacts None { get; } = new(new HelperLibrary("", [], [], 1, 0));
 }
 
+/// <summary>What a helper does with a book</summary>
+public enum HelperStep
+{
+    /// <summary>Waits for a page: reads it and unpacks or draws it</summary>
+    Reading,
+
+    /// <summary>Looks for a barcode</summary>
+    Barcode,
+
+    /// <summary>Reads the text</summary>
+    Text,
+}
+
 /// <summary>Searches one book on a helper: for its barcode, and its text when that found no code, with every page read once</summary>
 public sealed class HelperSearch(IHelperServer server, BarcodeSearch barcodes, TextSearch text, SearchPageFiles files, ArchiveCache archives, TimeProvider clock,
     ILogger<HelperSearch> logger)
 {
     /// <summary>
     /// The result for the server and what was read; no result when the server could not be reached for a page (the book
-    /// goes back). <paramref name="reader"/> is called when text is read.
+    /// goes back). <paramref name="reader"/> is called when text is read, <paramref name="at"/> with
+    /// every step.
     /// </summary>
     public async Task<(HelperResult? Result, HelperReading Reading)> SearchAsync(HelperConnection connection, HelperFolderMap folders, HelperBook book, HelperLibraryFacts facts,
-        Func<Task<ITextReader>> reader, Func<int, byte[]> buffer, CancellationToken cancellationToken)
+        Func<Task<ITextReader>> reader, Func<int, byte[]> buffer, Action<HelperStep> at, CancellationToken cancellationToken)
     {
         var info = new BookFileInfo(book.Id, "", book.LibraryId, "", book.File.Path, book.File.Size, book.File.Modified, "", "READY", book.MediaType, book.Pages.Length,
             false, Solid: book.Solid);
@@ -58,7 +72,9 @@ public sealed class HelperSearch(IHelperServer server, BarcodeSearch barcodes, T
         }
         try
         {
-            await using var pages = new HelperPages(server, connection, book.Id, local, canAskServer: !sequential || book.Converted is not null, clock, logger);
+            var step = HelperStep.Barcode;
+            await using var pages = new HelperPages(server, connection, book.Id, local, canAskServer: !sequential || book.Converted is not null, clock, logger,
+                reading => at(reading ? HelperStep.Reading : step));
             BarcodeScan? barcode = null;
             if (book.Barcode)
             {
@@ -68,6 +84,7 @@ public sealed class HelperSearch(IHelperServer server, BarcodeSearch barcodes, T
             OcrScan? read = null;
             if (book.Text && barcode?.Code is null && !pages.ServerLost && !pages.Unreadable)
             {
+                at(step = HelperStep.Text);
                 read = await text.SearchAsync(await reader(), input, pages, buffer, cancellationToken);
                 if (read.Code is { Length: > 13 } code)
                 {

@@ -145,7 +145,7 @@ public sealed class ImportRepository(Database database) : IImportRepository
         {
             // states are fixed names (checked by the caller), passed as parameters all the same
             var stateParameters = states.Select((_, index) => "$s" + index.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
-            var command = session.NewCommand($"""
+            using var command = session.NewCommand($"""
                 SELECT {ItemColumns} FROM import_item
                 WHERE ($library IS NULL OR library_id = $library){(states.Count == 0 ? "" : $" AND state IN ({string.Join(", ", stateParameters)})")}
                 ORDER BY last_modified_date DESC, id DESC LIMIT $limit

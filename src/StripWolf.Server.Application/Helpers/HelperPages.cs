@@ -14,9 +14,10 @@ public readonly record struct HelperReading(long Bytes, long FromServer, TimeSpa
 
 /// <summary>
 /// The pages of a book on a helper: from the file on this computer, else from the server. A page is fetched once and kept until the
-/// book is done, because the text search looks at the covers again that the barcode search read.
+/// book is done, because the text search looks at the covers again that the barcode search read. <c>reading</c> is told when a search
+/// begins and ends to wait for a page.
 /// </summary>
-internal sealed class HelperPages(IHelperServer server, HelperConnection connection, string bookId, ISearchPages? local, bool canAskServer, TimeProvider clock, ILogger logger) : ISearchPages
+internal sealed class HelperPages(IHelperServer server, HelperConnection connection, string bookId, ISearchPages? local, bool canAskServer, TimeProvider clock, ILogger logger, Action<bool> reading) : ISearchPages
 {
     /// <summary>The most encoded bytes kept of one book (as <see cref="PagesAhead.MaxBytes"/>)</summary>
     private const long MaxBytes = PagesAhead.MaxBytes;
@@ -36,6 +37,7 @@ internal sealed class HelperPages(IHelperServer server, HelperConnection connect
     public async Task<SearchPage> ReadAsync(BookPageInfo page, int pdfLongEdge, CancellationToken cancellationToken)
     {
         var started = clock.GetTimestamp();
+        reading(true);
         try
         {
             return await GetAsync(page, pdfLongEdge, cancellationToken);
@@ -43,6 +45,7 @@ internal sealed class HelperPages(IHelperServer server, HelperConnection connect
         finally
         {
             Reading += new HelperReading(0, 0, clock.GetElapsedTime(started));
+            reading(false);
         }
     }
 

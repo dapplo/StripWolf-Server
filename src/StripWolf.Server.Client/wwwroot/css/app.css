@@ -618,7 +618,7 @@ table.table { width: 100%; border-collapse: collapse; }
 @media (max-width: 600px) { .modal-backdrop { padding: 0; place-items: end stretch; } .modal { max-height: 92vh; border-radius: var(--radius) var(--radius) 0 0; } }
 
 /* ---------- sign-in pages ---------- */
-.auth { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px 16px; }
 .auth-card { width: min(400px, 100%); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 14px; padding: 28px 24px; box-shadow: var(--shadow); }
 .auth-card .brand { justify-content: center; font-size: 1.3rem; margin-bottom: 18px; }
 .auth-card .brand svg { width: 44px; height: 44px; }
@@ -635,6 +635,36 @@ table.table { width: 100%; border-collapse: collapse; }
 .helper-last li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 4px 0; border-top: 1px solid var(--border); }
 .helper-last li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .helper-last li > :last-child { flex: none; }
+.auth-card.live { width: min(760px, 100%); }
+.helper-now { --reading: #338ced; --barcode: #e76624; --text-step: #00a888; }
+:root[data-theme="light"] .helper-now { --reading: #257de0; --barcode: #f47230; --text-step: #00b894; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .helper-now { --reading: #257de0; --barcode: #f47230; --text-step: #00b894; } }
+.helper-now ul, .helper-now ol { list-style: none; margin: 0 0 20px; padding: 0; }
+.helper-now [data-step] { --step: var(--border); }
+.helper-now [data-step="READING"] { --step: var(--reading); }
+.helper-now [data-step="BARCODE"] { --step: var(--barcode); }
+.helper-now [data-step="TEXT"] { --step: var(--text-step); }
+.helper-todo li { display: flex; flex-wrap: wrap; gap: 0 12px; justify-content: space-between; }
+.helper-steps { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .88rem; }
+.helper-now .helper-steps { margin-bottom: 8px; }
+.helper-steps i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--step, var(--text-muted)); }
+.helper-searches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 4px 16px; font-size: .88rem; }
+.helper-searches li { display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 0 10px; align-content: center; min-height: 46px; }
+.helper-searches i { grid-row: 1 / 3; border-radius: 2px; background: var(--step); transition: background-color .3s; }
+.helper-searches .file, .helper-searches .library { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.helper-searches .library { grid-column: 2; }
+.helper-searches [data-step="IDLE"] .file { color: var(--text-muted); }
+.helper-graph { position: relative; margin-bottom: 20px; }
+.helper-graph .top { position: absolute; top: 0; left: 0; line-height: 1; padding: 3px 4px 0 0; }
+.helper-now .helper-graph ol { display: flex; height: 110px; margin: 0; border-top: 1px dashed var(--border); border-bottom: 1px solid var(--border); }
+.helper-graph li { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+.helper-graph svg { width: calc(100% - 2px); min-height: 2px; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--reading); transition: height .3s; }
+.helper-graph li:hover svg { opacity: .75; }
+.helper-graph .tip { position: absolute; bottom: calc(100% + 4px); right: 50%; transform: translateX(50%); padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-raised); box-shadow: var(--shadow); font-size: .8rem; white-space: nowrap; pointer-events: none; opacity: 0; z-index: 1; }
+.helper-graph li:nth-last-child(-n+7) .tip { right: 0; transform: none; }
+.helper-graph li:hover .tip { opacity: 1; }
+.helper-graph .axis { display: flex; justify-content: space-between; }
+@media (prefers-reduced-motion: reduce) { .helper-now i, .helper-graph svg { transition: none; } }
 .helper-controls { margin-bottom: 24px; }
 .helper-controls .btn { flex: none; }
 .helper-folders { border-top: 1px solid var(--border); padding-top: 16px; }

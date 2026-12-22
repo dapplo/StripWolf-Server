@@ -22,9 +22,18 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
     /// <summary>Samples the speed is measured over: five minutes</summary>
     private const int Samples = 15;
 
+    /// <summary>Every so many samples the graph gets a new column: a minute</summary>
+    private const int SamplesPerMinute = 3;
+
+    /// <summary>The columns of the graph: half an hour</summary>
+    private const int Minutes = 30;
+
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Lock _state = new();
     private readonly Queue<(long Time, HelperProgress Progress)> _samples = new();
+
+    /// <summary>What was done when each of the last minutes began</summary>
+    private readonly Queue<(DateTime Start, HelperProgress Progress)> _minutes = new();
 
     // guarded by _state: written by the changes and by the running work, read by the page
     private HelperSettings? _settings;
@@ -47,13 +56,17 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
             lock (_state)
             {
                 var progress = Total();
+                var now = _worker?.Now ?? HelperNow.Nothing;
                 var step = _settings is null ? Pair : _settings.Folders.Length == 0 ? Folders : Run;
                 var otherVersion = step == Run && !_paused && _phase == HelperPhase.OtherVersion;
                 return new HelperStatusDto(step, (_settings ?? _former)?.Server, Environment.MachineName, ServerVersion.Current,
                     step != Run ? null : _paused ? "PAUSED" : PhaseName(_phase), otherVersion ? _phaseText : null, _problem,
                     IdentificationWorkers.Known(options.IdentificationSpeed), progress.Holding, progress.Books, progress.Codes, progress.LeftToServer,
                     progress.Reading.Bytes, progress.Reading.FromServer, BooksPerMinute(progress), ReadingShare(progress),
-                    [.. progress.Last.Select(book => new HelperSearchedDto(book.File, book.Code))]);
+                    [.. progress.Last.Select(book => new HelperSearchedDto(book.File, book.Code))],
+                    [.. now.Searches.Select(search => search is null ? new HelperSearchDto("IDLE", null, null, 0)
+                        : new HelperSearchDto(StepName(search.Step), search.File, now.Waiting?.FirstOrDefault(library => library.Id == search.LibraryId)?.Name, Math.Round(search.Time.TotalSeconds, 1)))],
+                    now.Waiting is null ? null : [.. now.Waiting.Select(library => new HelperLibraryDto(library.Name, library.Barcodes, library.Texts))], PerMinute(progress));
             }
         }
     }
@@ -67,9 +80,11 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
                 _settings = HelperSettings.Load(choice.Folder);
                 HelperHost.SetSpeed(options, _settings?.Speed);
                 _samples.Enqueue((clock.GetTimestamp(), HelperProgress.None));
+                _minutes.Enqueue((clock.GetUtcNow().UtcDateTime, HelperProgress.None));
             }
             return Task.CompletedTask;
         }, stoppingToken);
+        var samples = 0;
         using var timer = new PeriodicTimer(Sample, clock);
         try
         {
@@ -83,6 +98,14 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
                     while (_samples.Count > Samples)
                     {
                         _samples.Dequeue();
+                    }
+                    if (++samples % SamplesPerMinute == 0)
+                    {
+                        _minutes.Enqueue((clock.GetUtcNow().UtcDateTime, progress));
+                        while (_minutes.Count > Minutes)
+                        {
+                            _minutes.Dequeue();
+                        }
                     }
                 }
                 if (progress.Holding > 0)
@@ -396,6 +419,11 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
         ? (now.Books - first.Progress.Books) / time.TotalMinutes
         : null;
 
+    /// <summary>The books of each of the last minutes, the last one still counting</summary>
+    private HelperMinuteDto[] PerMinute(HelperProgress now) =>
+        [.. _minutes.Zip(_minutes.Skip(1).Select(minute => minute.Progress).Append(now),
+            (minute, end) => new HelperMinuteDto(minute.Start, end.Books - minute.Progress.Books, end.Codes - minute.Progress.Codes))];
+
     /// <summary>The part of the search time that went into waiting for pages, over the same minutes as the speed</summary>
     private double? ReadingShare(HelperProgress now) => _samples.TryPeek(out var first) && now.Time - first.Progress.Time is var time && time > TimeSpan.Zero
         ? Math.Clamp((now.Reading.Time - first.Progress.Reading.Time) / time, 0, 1)
@@ -405,6 +433,13 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
     private static Task<HelperFolderDto[]> CheckAsync(IEnumerable<(string? Library, string Server, string? Local)> folders, CancellationToken cancellationToken) =>
         Task.WhenAll(folders.Select(folder => Task.Run(() => new HelperFolderDto(folder.Library, folder.Server, folder.Local ?? "",
             folder.Local is { Length: > 0 } local && Path.IsPathFullyQualified(local) && Directory.Exists(local)), CancellationToken.None))).WaitAsync(cancellationToken);
+
+    private static string StepName(HelperStep step) => step switch
+    {
+        HelperStep.Barcode => "BARCODE",
+        HelperStep.Text => "TEXT",
+        _ => "READING",
+    };
 
     private static string PhaseName(HelperPhase phase) => phase switch
     {

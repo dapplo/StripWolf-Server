@@ -305,7 +305,7 @@ public sealed class SyncRepository(Database database) : ISyncRepository
         // Deletions are listed only for libraries the user can see (rows without a library are listed)
         var sp = new SqlParams();
         var libraryFilter = access.LibraryIds is { } ids ? $"library_id IN (SELECT value FROM json_each({sp.Add(Db.JsonArray(ids))}))" : "1";
-        var command = session.NewCommand($"""
+        using var command = session.NewCommand($"""
             SELECT kind, entity_id, MAX(seq) AS last, deleted FROM change_log
             WHERE seq > {sp.Add(cursor)} AND seq <= {sp.Add(max)} AND (user_id IS NULL OR user_id = {sp.Add(userId)}) AND kind <> '{ChangeKind.Access}'
               AND (deleted = 0 OR library_id IS NULL OR {libraryFilter})

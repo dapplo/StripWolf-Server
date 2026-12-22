@@ -214,6 +214,11 @@ public partial class HelperTests
             Assert.Contains(last, book => book.File.StartsWith("Bars 1.", StringComparison.Ordinal) && book.Code == BarcodeIsbn);
             Assert.Single(last, book => book.Code is null);
 
+            // the searches side by side (none has a book now), and the books per minute
+            Assert.NotEmpty(working["searches"]!.AsArray());
+            Assert.All(working["searches"]!.AsArray(), search => Assert.Equal("IDLE", search!["step"]!.GetValue<string>()));
+            Assert.Equal((3, 2), (working["minutes"]!.AsArray().Sum(minute => minute!["books"]!.GetValue<int>()), working["minutes"]!.AsArray().Sum(minute => minute!["codes"]!.GetValue<int>())));
+
             // what was done stays shown when the work starts over
             var fast = (await SendAsync(browser, HttpMethod.Put, "/speed", new { speed = "FAST" }))["helper"]!;
             Assert.Equal(("FAST", 3, 2), (fast["speed"]!.GetValue<string>(), fast["books"]!.GetValue<int>(), fast["codes"]!.GetValue<int>()));
