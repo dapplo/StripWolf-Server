@@ -9,7 +9,11 @@ namespace StripWolf.Server.Application.Helpers;
 /// <param name="Program">Its program version, null until it reported to this run of the server</param>
 /// <param name="Holding">The books it works on or has waiting</param>
 /// <param name="BooksPerMinute">Books it finished per minute over the last minutes, null when it finished none</param>
-public sealed record HelperStatus(Helper Helper, string State, string? Program, int Holding, double? BooksPerMinute);
+public sealed record HelperStatus(Helper Helper, string State, string? Program, int Holding, double? BooksPerMinute)
+{
+    /// <summary>The libraries of the books it has, the one with the most books first; empty when it has none</summary>
+    public IReadOnlyList<string> LibraryIds { get; init; } = [];
+}
 
 /// <summary>The states of a helper</summary>
 public static class HelperStates
@@ -276,7 +280,12 @@ public sealed class HelperDesk(
                     Books = helper.Books + Volatile.Read(ref active.Books),
                     Codes = helper.Codes + Volatile.Read(ref active.Codes),
                 },
-                state, active.Program, state == HelperStates.Away ? 0 : holding, state == HelperStates.Working ? Rate(active) : null));
+                state, active.Program, state == HelperStates.Away ? 0 : holding, state == HelperStates.Working ? Rate(active) : null)
+            {
+                LibraryIds = state == HelperStates.Working
+                    ? [.. active.Loans.Values.CountBy(loan => loan.Library.Id).OrderByDescending(entry => entry.Value).ThenBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => entry.Key)]
+                    : [],
+            });
         }
         return list;
     }

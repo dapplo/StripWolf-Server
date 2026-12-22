@@ -2052,13 +2052,13 @@ Other computers that search for barcodes and ISBNs ([helpers.md](helpers.md)).
 ```json
 [{
   "id": "0NM2C5GQ7BY3K", "name": "TOWER", "createdDate": "2026-12-22T09:00:00Z", "lastSeenDate": "2026-12-22T10:41:12Z",
-  "state": "WORKING", "version": "0.300.0", "holding": 24, "books": 1840, "codes": 1312, "booksPerMinute": 61.5
+  "state": "WORKING", "version": "0.300.0", "holding": 24, "books": 1840, "codes": 1312, "booksPerMinute": 61.5, "libraryIds": ["0NM2C5GQ7BY3M"]
 }]
 ```
 
 `state`: `WORKING` (it has `holding` books), `WAITING` (connected, no books), `OTHER_VERSION` (its program finds codes in another way:
 it gets none) or `AWAY`. `version` is null until it connected to this run of the server, `booksPerMinute` (over the last ten minutes)
-unless it is working. `books` and `codes` count what it searched and where it found an ISBN or issue UPC.
+unless it is working. `libraryIds` are the libraries of the books it has now, the one with the most first (empty unless it is working). `books` and `codes` count what it searched and where it found an ISBN or issue UPC.
 
 #### POST admin/helpers/code
 

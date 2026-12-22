@@ -50,7 +50,21 @@
                         <tr class="group"><th colspan="4" scope="rowgroup"><a href="admin/helpers">@Text.Helpers</a></th></tr>
                         @foreach (var computer in _helpers)
                         {
-                            <tr><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong>@computer.Name</strong><div class="task-hint muted small">@Text.BackgroundWorkHelperHint</div></td><td></td><td class="muted" data-testid="helper-progress">@BackgroundWorkView.Helper(computer)</td></tr>
+                            <tr><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong>@computer.Name</strong><div class="task-hint muted small">@Text.BackgroundWorkHelperHint</div></td><td>
+                                @foreach (var library in computer.LibraryIds.Where(names.ContainsKey))
+                                {
+                                    <div><a href="@BackgroundWorkView.CardLink(library)" data-testid="helper-library">@names[library]</a></div>
+                                }
+                            </td><td class="muted" data-testid="helper-progress">
+                                <div>@BackgroundWorkView.Helper(computer)</div>
+                                @foreach (var library in computer.LibraryIds.Where(names.ContainsKey))
+                                {
+                                    @foreach (var left in BackgroundWorkView.HelperLeft(_stats.GetValueOrDefault(library)))
+                                    {
+                                        <div class="small" data-testid="helper-left">@(computer.LibraryIds.Count > 1 ? $"{names[library]}, {left}" : left)</div>
+                                    }
+                                }
+                            </td></tr>
                         }
                     </tbody>
                 }
@@ -450,7 +464,13 @@ else
             using var timer = new PeriodicTimer(CountsInterval);
             while (await timer.WaitForNextTickAsync(_closed.Token))
             {
-                if ((_counts.Values.Any(ScanProgressView.Converting) || Live.RunningScans.Any() || _tasksDue || StoppingForPause) && DateTime.UtcNow - _lastLoad >= CountsInterval)
+                // a running task or a helper goes on without an event for every book: what it has left is counted now and then
+                if ((_helpers.Count > 0 || _tasks.Any(task => task.Running && !task.Paused)) && DateTime.UtcNow - _lastLoad >= StatsInterval)
+                {
+                    _tasksDue = false;
+                    await InvokeAsync(ReloadAsync);
+                }
+                else if ((_counts.Values.Any(ScanProgressView.Converting) || Live.RunningScans.Any() || _tasksDue || StoppingForPause) && DateTime.UtcNow - _lastLoad >= CountsInterval)
                 {
                     _tasksDue = false;
                     await InvokeAsync(ReloadAsync);

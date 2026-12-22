@@ -43,6 +43,10 @@
                                 @if (computer.State == "WORKING")
                                 {
                                     <div class="small" data-testid="helper-holding">@Text.HelperHolding(computer.Holding)@if (computer.BooksPerMinute is { } speed) { <text> · @Text.HelperSpeed(speed)</text> }</div>
+                                    @if (LibraryNames(computer) is { Length: > 0 } names)
+                                    {
+                                        <div class="muted small" data-testid="helper-libraries">@names</div>
+                                    }
                                 }
                                 else if (computer.State == "OTHER_VERSION")
                                 {
@@ -119,6 +123,10 @@
 
     /// <summary>The version without the commit it was built from</summary>
     private static string Short(string? version) => version?.Split('+')[0] ?? "";
+
+    /// <summary>The names of the libraries whose books the helper has</summary>
+    private string LibraryNames(HelperDto computer) =>
+        string.Join(", ", computer.LibraryIds.Select(id => Session.Libraries.FirstOrDefault(library => library.Id == id)?.Name).OfType<string>());
 
     private static string Tone(string state) => state switch
     {
