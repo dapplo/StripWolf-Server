@@ -67,6 +67,14 @@ public interface IImageProcessor
     Task<ImageDetails> EncodeAsJpegAsync(PdfPageImage page, int quality, Stream destination, CancellationToken cancellationToken = default, WorkPriority priority = WorkPriority.Interactive);
 
     /// <summary>
+    /// The picture of a print PDF, a sequential JPEG of the four printing inks (CMYK or YCCK) with their colour profile, in
+    /// sRGB: reduced by halves (1/2, 1/4, 1/8) while decoding, as long as it stays at least <paramref name="minWidth"/> ×
+    /// <paramref name="minHeight"/>. A sample of 0 means no ink, or 255 does when <paramref name="inverted"/>. Null for anything else (another kind of JPEG or profile, damaged data, too many pixels). Runs on the
+    /// calling thread without a worker slot. The caller disposes the picture.
+    /// </summary>
+    PdfPageImage? DrawPrintPicture(ReadOnlySpan<byte> jpeg, ReadOnlySpan<byte> profile, bool inverted, int minWidth, int minHeight);
+
+    /// <summary>
     /// True when <paramref name="data"/> is a JPEG that every viewer decodes the same way outside its container: a YCbCr, RGB or
     /// grayscale JPEG within the pixel limit. CMYK/YCCK JPEGs can depend on the PDF's <c>/Decode</c> array (inverted Adobe CMYK),
     /// so they are rendered instead of being passed through.

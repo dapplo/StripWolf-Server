@@ -36,6 +36,13 @@ public sealed unsafe class NativeBuffer : MemoryManager<byte>
         }
     }
 
+    /// <summary>Reads the first <paramref name="length"/> bytes in place (valid until this buffer is disposed)</summary>
+    public Stream OpenRead(int length)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)length, (uint)_length, nameof(length));
+        return new UnmanagedMemoryStream(Pointer, length);
+    }
+
     /// <inheritdoc />
     public override Span<byte> GetSpan()
     {

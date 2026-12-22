@@ -828,6 +828,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         // what PDFium loads for this page and keeps: the data of all its images. Not the pixels of the largest one: a page put together
         // from many images, or one stored without loss (a tenth to half of its raw size), is many times that
         long loaded = 0;
+        var changed = false;
         try
         {
             var raised = limits == PdfLimits.Raised;
@@ -859,12 +860,15 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             }
             var timeout = raised ? (_options.RaisedRenderTimeout > _options.BulkRenderTimeout ? _options.RaisedRenderTimeout : _options.BulkRenderTimeout)
                 : priority == PdfPriority.Bulk ? _options.BulkRenderTimeout : _options.RenderTimeout;
-            return Render(page, longEdge, timeout, cancellationToken);
+            var deadline = Deadline(timeout);
+            var place = Place(page, longEdge);
+            ShrinkPrintPictures(document, page, pageIndex, place, loaded, ref changed, cancellationToken);
+            return Render(page, place, timeout, deadline, cancellationToken);
         }
         finally
         {
             Native.ClosePage(page);
-            Charge(document, loaded);
+            Charge(document, changed ? long.MaxValue / 2 : loaded);
         }
     }
 
@@ -968,18 +972,24 @@ public sealed class PdfService : IPdfRenderer, IDisposable
     }
 
     /// <summary>Whether the JPEG's frame is baseline or extended sequential Huffman (SOF0, SOF1); false for anything else</summary>
-    internal static bool IsSequentialJpeg(ReadOnlySpan<byte> jpeg)
+    internal static bool IsSequentialJpeg(ReadOnlySpan<byte> jpeg) => SequentialFrame(jpeg) >= 0;
+
+    /// <summary>Whether the JPEG is sequential and has four components (CMYK or YCCK)</summary>
+    private static bool HasFourInks(ReadOnlySpan<byte> jpeg) => SequentialFrame(jpeg) is >= 0 and var frame && frame + 9 < jpeg.Length && jpeg[frame + 9] == 4;
+
+    /// <summary>Where the frame header (SOF0 or SOF1) starts; -1 for anything but a sequential Huffman JPEG</summary>
+    private static int SequentialFrame(ReadOnlySpan<byte> jpeg)
     {
         if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8)
         {
-            return false;
+            return -1;
         }
         var position = 2;
         while (position + 1 < jpeg.Length)
         {
             if (jpeg[position] != 0xFF)
             {
-                return false;
+                return -1;
             }
             var marker = jpeg[position + 1];
             if (marker == 0xFF)
@@ -991,26 +1001,26 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             switch (marker)
             {
                 case 0xC0 or 0xC1:
-                    return true;
+                    return position;
                 case 0xDA or 0xD9 or (>= 0xC2 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC):
                     // scan or end before a frame, or another frame type (progressive, lossless, arithmetic)
-                    return false;
+                    return -1;
                 case 0x01 or (>= 0xD0 and <= 0xD7):
                     position += 2;
                     continue;
             }
             if (position + 3 >= jpeg.Length)
             {
-                return false;
+                return -1;
             }
             var segment = (jpeg[position + 2] << 8) | jpeg[position + 3];
             if (segment < 2)
             {
-                return false;
+                return -1;
             }
             position += 2 + segment;
         }
-        return false;
+        return -1;
     }
 
     /// <summary>The picture of a page that is one picture with margins (see <see cref="PictureCrop"/>), in page points</summary>
@@ -1071,7 +1081,122 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         return new Crop(l, b, r, t, pixels);
     }
 
-    private unsafe PdfPageImage Render(IntPtr page, int longEdge, TimeSpan timeout, CancellationToken cancellationToken)
+    /// <summary>Smaller pictures are drawn by PDFium in no time</summary>
+    private const long MinPrintPicturePixels = 1_000_000;
+
+    /// <summary>
+    /// Replaces the pictures of a print PDF (JPEGs of the four printing inks with a colour profile) by the same pictures in sRGB at about
+    /// the size they are drawn (<see cref="IImageProcessor.DrawPrintPicture"/>). PDFium converts every pixel of the full picture through the
+    /// profile and shrinks it then, which takes about ten times as long; it still draws the page, with the text and drawings over the
+    /// pictures. A picture that is not clearly such a one stays as it is.
+    /// </summary>
+    /// <param name="replaced">Set when a picture was replaced: PDFium keeps the new one for the document's next requests, so the document must be closed</param>
+    private unsafe void ShrinkPrintPictures(IntPtr document, IntPtr page, int pageIndex, Placement place, long imageBytes, ref bool replaced,
+        CancellationToken cancellationToken)
+    {
+        (NativeBuffer Memory, int Length)? copy = null;
+        try
+        {
+            var scale = Math.Max(place.FullWidth / Math.Max(1.0, Native.GetPageWidthF(page)), place.FullHeight / Math.Max(1.0, Native.GetPageHeightF(page)));
+            var count = Native.CountPageObjects(page);
+            for (var i = 0; i < count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var image = Native.GetPageObject(page, i);
+                if (image == IntPtr.Zero || Native.GetObjectType(image) != Native.ObjectImage)
+                {
+                    continue;
+                }
+                uint width = 0, height = 0;
+                nuint profileLength = 0;
+                if (Native.GetImagePixelSize(image, &width, &height) == 0 || (long)width * height is < MinPrintPicturePixels || (long)width * height > _options.MaxImagePixels
+                    || Native.GetImageFilterCount(image) != 1 || ImageFilter(image) != "DCTDecode"
+                    || Native.GetImageIccProfile(image, page, null, 0, &profileLength) == 0 || profileLength is 0 or > MaxProfileBytes)
+                {
+                    continue;
+                }
+                var length = (long)Native.GetImageDataRaw(image, null, default).Value;
+                if (length <= 0 || length > _options.MaxPassthroughBytes)
+                {
+                    continue;
+                }
+                using var jpeg = new NativeBuffer((int)length);
+                using var profile = new NativeBuffer((int)profileLength);
+                if ((long)Native.GetImageDataRaw(image, jpeg.Pointer, new CULong((nuint)length)).Value != length || !HasFourInks(jpeg.GetSpan())
+                    || Native.GetImageIccProfile(image, page, profile.Pointer, profileLength, &profileLength) == 0)
+                {
+                    continue;
+                }
+                copy ??= PdfImageDictionary.WritePage(document, pageIndex, imageBytes);
+                if (copy is not { } written)
+                {
+                    break;
+                }
+                var samples = PdfImageDictionary.Samples(written.Memory.GetSpan()[..written.Length], jpeg.GetSpan());
+                if (samples == InkSamples.Unknown)
+                {
+                    continue;
+                }
+                var (drawnWidth, drawnHeight) = LargestDrawn(page, width, height, scale);
+                using var picture = _images.DrawPrintPicture(jpeg.GetSpan(), profile.GetSpan(), samples == InkSamples.Inverted,
+                    (int)Math.Min(drawnWidth, width), (int)Math.Min(drawnHeight, height));
+                replaced |= picture is not null && Replace(image, picture);
+            }
+        }
+        finally
+        {
+            ((IDisposable?)copy?.Memory)?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// The largest size in pixels (the lengths of the sides, also when it is turned) at which the page draws a picture of
+    /// <paramref name="width"/> × <paramref name="height"/>: one drawn several times is one picture to PDFium, replaced everywhere at once
+    /// </summary>
+    private static unsafe (double Width, double Height) LargestDrawn(IntPtr page, uint width, uint height, double scale)
+    {
+        double drawnWidth = 0, drawnHeight = 0;
+        var count = Native.CountPageObjects(page);
+        for (var i = 0; i < count; i++)
+        {
+            var image = Native.GetPageObject(page, i);
+            uint otherWidth = 0, otherHeight = 0;
+            Native.Matrix matrix;
+            if (image != IntPtr.Zero && Native.GetObjectType(image) == Native.ObjectImage && Native.GetImagePixelSize(image, &otherWidth, &otherHeight) != 0
+                && otherWidth == width && otherHeight == height && Native.GetObjectMatrix(image, &matrix) != 0)
+            {
+                drawnWidth = Math.Max(drawnWidth, Math.Sqrt((matrix.A * (double)matrix.A) + (matrix.B * (double)matrix.B)) * scale);
+                drawnHeight = Math.Max(drawnHeight, Math.Sqrt((matrix.C * (double)matrix.C) + (matrix.D * (double)matrix.D)) * scale);
+            }
+        }
+        return (drawnWidth, drawnHeight);
+    }
+
+    /// <summary>The largest colour profile read (printers' profiles take 0.5 to 3 MB)</summary>
+    private const int MaxProfileBytes = 16 * 1024 * 1024;
+
+    private static unsafe bool Replace(IntPtr image, PdfPageImage picture)
+    {
+        using var pixels = picture.Pixels.Pin();
+        var bitmap = Native.CreateBitmap(picture.Width, picture.Height, Native.BitmapBgr, pixels.Pointer, picture.Width * picture.BytesPerPixel);
+        if (bitmap == IntPtr.Zero)
+        {
+            return false;
+        }
+        try
+        {
+            return Native.SetImageBitmap(null, 0, image, bitmap) != 0;
+        }
+        finally
+        {
+            Native.DestroyBitmap(bitmap);
+        }
+    }
+
+    /// <summary>Where a page lands in its bitmap: shifted so that only its picture is inside when it is cut to it (see <see cref="PictureCrop"/>)</summary>
+    private readonly record struct Placement(int Width, int Height, int StartX, int StartY, int FullWidth, int FullHeight);
+
+    private Placement Place(IntPtr page, int longEdge)
     {
         var pageWidth = Native.GetPageWidthF(page);
         var pageHeight = Native.GetPageHeightF(page);
@@ -1080,33 +1205,45 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         // a picture is never rendered larger than the scan it holds
         var targetEdge = crop is { PixelLongEdge: > 0 } withPixels ? (int)Math.Min(longEdge, withPixels.PixelLongEdge) : longEdge;
         var (width, height) = size.Scaled(Math.Clamp(targetEdge, 16, 16_384), _options.MaxImagePixels);
-        // where the page lands in the bitmap: shifted so that only the picture is inside it
-        int startX = 0, startY = 0, fullWidth = width, fullHeight = height;
-        if (crop is { } box)
+        if (crop is not { } box)
         {
-            var scale = width / (double)Math.Max(1f, box.Right - box.Left);
-            fullWidth = (int)Math.Round(pageWidth * scale);
-            fullHeight = (int)Math.Round(pageHeight * scale);
-            startX = -(int)Math.Round(box.Left * scale);
-            startY = -(int)Math.Round((pageHeight - box.Top) * scale);
+            return new Placement(width, height, 0, 0, width, height);
         }
-        var bytesPerPixel = RenderFormat == PdfPixelFormat.Bgr24 ? 3 : 4;
+        var scale = width / (double)Math.Max(1f, box.Right - box.Left);
+        return new Placement(width, height, -(int)Math.Round(box.Left * scale), -(int)Math.Round((pageHeight - box.Top) * scale),
+            (int)Math.Round(pageWidth * scale), (int)Math.Round(pageHeight * scale));
+    }
+
+    private static int RenderBytesPerPixel => RenderFormat == PdfPixelFormat.Bgr24 ? 3 : 4;
+
+    private static long Deadline(TimeSpan timeout) => Stopwatch.GetTimestamp() + (long)(timeout.TotalSeconds * Stopwatch.Frequency);
+
+    private PdfPageImage Render(IntPtr page, Placement place, TimeSpan timeout, long deadline, CancellationToken cancellationToken)
+    {
+        var pixels = Draw(page, place, 0, place.Height, timeout, deadline, cancellationToken);
+        return new PdfPageImage(pixels, pixels.Length, isJpeg: false, place.Width, place.Height, RenderFormat);
+    }
+
+    /// <summary>Draws the rows from <paramref name="top"/> on of the placed page</summary>
+    private unsafe NativeBuffer Draw(IntPtr page, Placement place, int top, int rows, TimeSpan timeout, long deadline, CancellationToken cancellationToken)
+    {
+        var stride = place.Width * RenderBytesPerPixel;
         // Native memory that PDFium renders into directly and the encoder reads in place; freed when the caller disposes the image
-        var pixels = new NativeBuffer(checked(width * height * bytesPerPixel));
-        var deadline = Stopwatch.GetTimestamp() + (long)(timeout.TotalSeconds * Stopwatch.Frequency);
+        var pixels = new NativeBuffer(checked(stride * rows));
         var slice = Stopwatch.Frequency / 20;
         try
         {
-            var bitmap = Native.CreateBitmap(width, height, RenderFormat == PdfPixelFormat.Bgr24 ? Native.BitmapBgr : Native.BitmapBgrx, pixels.Pointer, width * bytesPerPixel);
+            var bitmap = Native.CreateBitmap(place.Width, rows, RenderFormat == PdfPixelFormat.Bgr24 ? Native.BitmapBgr : Native.BitmapBgrx, pixels.Pointer, stride);
             if (bitmap == IntPtr.Zero)
             {
                 throw new PdfRenderLimitException("The page bitmap could not be created");
             }
             try
             {
-                Native.FillRect(bitmap, 0, 0, width, height, new CULong(0xFFFFFFFF));
+                Native.FillRect(bitmap, 0, 0, place.Width, rows, new CULong(0xFFFFFFFF));
                 Volatile.Write(ref _sliceEnd, Stopwatch.GetTimestamp() + slice);
-                var status = Native.RenderStart(bitmap, page, startX, startY, fullWidth, fullHeight, 0, Native.RenderAnnotations | Native.RenderLimitedImageCache, _renderPause);
+                var status = Native.RenderStart(bitmap, page, place.StartX, place.StartY - top, place.FullWidth, place.FullHeight, 0,
+                    Native.RenderAnnotations | Native.RenderLimitedImageCache, _renderPause);
                 try
                 {
                     while (status == Native.RenderToBeContinued)
@@ -1139,7 +1276,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             ((IDisposable)pixels).Dispose();
             throw;
         }
-        return new PdfPageImage(pixels, pixels.Length, isJpeg: false, width, height, RenderFormat);
+        return pixels;
     }
 
     // ---------------------------------------------------------------- work items

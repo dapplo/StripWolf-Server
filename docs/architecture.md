@@ -997,6 +997,20 @@ the same version (`StripWolf.Server.Files.csproj` restores only the package of t
 `StripWolf.Server --self-check` renders a built-in PDF page; the Dockerfile runs it in the final image. PDFium runs in the server
 process: a crash in it (malformed input that its own checks miss) would end the process; the container restarts it.
 
+**Print PDFs** hold each page's art as a JPEG of the four printing inks (CMYK or YCCK, 8 to 13 megapixels) with the printer's colour
+profile, and the lettering as drawings over it. PDFium converts every pixel through the profile and shrinks the picture then (1.3 to
+2.7 s a page). So `PdfService` first replaces such pictures: `Imaging/PrintPictures.cs` decodes them scaled down (1/2, 1/4, 1/8, never
+smaller than drawn) and converts only the pixels that are left, PDFium draws the page with them (0.2 to 0.3 s). ImageSharp cannot do that
+with the JPEG as it is: it reads four inks by the rules of a JPEG file of its own (255: no ink; in a PDF 0 is, unless `/Decode` says
+otherwise) and mixes the black of YCCK into the colours before it applies the profile. So `Imaging/JpegInks.cs` copies the entropy-coded
+data into two JPEGs, the colour inks and the black one, without loss, and `Imaging/InkColours.cs` lets ImageSharp convert a grid of
+17 points per ink through the profile once, adds the black point compensation PDFium applies and interpolates between them (at most 4
+levels from Little CMS with a FOGRA39 profile). What
+the samples mean and whether the image has a mask stands only in its PDF dictionary, which PDFium's API does not show: it writes a copy of
+the page, in which `Pdf/PdfImageDictionary.cs` reads it. Anything not understood (a mask, another `/Decode`, no profile, a progressive or
+subsampled JPEG, other filters) is left to PDFium. PDFium keeps a replaced picture as long as the document is open, so the document is
+closed after the page.
+
 **Image pipeline** (`Imaging/ImageService.cs`, at most `ImageWorkers` at a time, ImageSharp with a capped pool that the idle
 trimmer releases): no page, upload or rendered bitmap is held in one large managed array. Request and conversion buffers are
 `Application/IO/PooledBufferStream.cs` (64 KiB pooled blocks, seekable, bounded by the caller's limit), so a 3 MB page never lands on the
