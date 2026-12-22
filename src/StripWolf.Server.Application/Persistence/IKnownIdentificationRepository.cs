@@ -5,8 +5,9 @@ public interface IKnownIdentificationRepository
 {
     /// <summary>
     /// What this server's own searches found, one entry per book file (by hash) after <paramref name="afterHash"/> (null: from the
-    /// start), in hash order, at most <paramref name="limit"/>: the barcode search and the OCR of a book at the file state it has
-    /// now, without failed ones. Books without a file hash are left out.
+    /// start), in hash order, from at most <paramref name="limit"/> books: the barcode search and the OCR of a book at the file state
+    /// it has now, without failed ones. Copies of a file are one entry, so fewer than asked for does not mean the end; an empty list
+    /// does. Books without a file hash are left out.
     /// </summary>
     Task<List<KnownIdentification>> ListOwnAsync(string? afterHash, int limit, CancellationToken cancellationToken = default);
 

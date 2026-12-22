@@ -33,7 +33,10 @@ public sealed class KnownIdentificationService(
     /// Writes the identification file of this server to <paramref name="destination"/>: every book file's results (by hash) and the
     /// catalogue answers; the number of book files written
     /// </summary>
-    public async Task<int> ExportAsync(Stream destination, CancellationToken cancellationToken)
+    public Task<int> ExportAsync(Stream destination, CancellationToken cancellationToken) => ExportAsync(destination, Batch, cancellationToken);
+
+    /// <remarks><paramref name="batch"/>: the books read from the database at a time</remarks>
+    internal async Task<int> ExportAsync(Stream destination, int batch, CancellationToken cancellationToken)
     {
         var files = 0;
         await using (var gzip = await IdentificationFile.StartAsync(destination, clock.GetUtcNow().UtcDateTime, cancellationToken))
@@ -41,13 +44,14 @@ public sealed class KnownIdentificationService(
             string? after = null;
             while (true)
             {
-                var chunk = await known.ListOwnAsync(after, Batch, cancellationToken);
+                var chunk = await known.ListOwnAsync(after, batch, cancellationToken);
                 foreach (var file in chunk)
                 {
                     await IdentificationFile.WriteAsync(gzip, file, cancellationToken);
                 }
                 files += chunk.Count;
-                if (chunk.Count < Batch)
+                // copies of a file are one entry, so a batch before the last one can hold fewer than asked for
+                if (chunk.Count == 0)
                 {
                     break;
                 }
