@@ -32,8 +32,9 @@ else
     </div>
     @if (_data.Series.Any(series => series.Found.Count > 0))
     {
+        var picked = _data.Series.Sum(series => Picked(series).Count);
         <div class="missing-bar">
-            <button type="button" class="btn primary" disabled="@(_busy || Picked().Count == 0)" data-testid="missing-retrieve" @onclick="RetrieveAsync"><Icon Name="download" /> @Text.MissingRetrieve(Picked().Count)</button>
+            <button type="button" class="btn primary" disabled="@(_busy || picked == 0)" data-testid="missing-retrieve" @onclick="() => RetrieveAsync(_data.Series)"><Icon Name="download" /> @Text.MissingRetrieve(picked)</button>
             <button type="button" class="btn small" disabled="@_busy" data-testid="missing-select-all" @onclick="SelectAll">@Text.MissingSelectAll</button>
             <button type="button" class="btn small" disabled="@_busy" data-testid="missing-select-none" @onclick="_ticked.Clear">@Text.MissingSelectNone</button>
         </div>
@@ -88,6 +89,12 @@ else
             }
             @if (series.Found.Count > 0)
             {
+                var picked = Picked(series);
+                <div class="missing-series-bar" role="group" aria-label="@series.Title">
+                    <button type="button" class="btn small primary" disabled="@(_busy || picked.Count == 0)" data-testid="missing-series-retrieve" @onclick="() => RetrieveAsync([series])"><Icon Name="download" /> @Text.MissingRetrieveSeries(picked.Count)</button>
+                    <button type="button" class="btn small" disabled="@(_busy || !_targets.Contains(series.LibraryId))" data-testid="missing-series-all" @onclick="() => Tick(series, MissingPicks.All(series))">@Text.MissingSelectSeries</button>
+                    <button type="button" class="btn small" disabled="@(_busy || picked.Count == 0)" data-testid="missing-series-none" @onclick="() => Untick(series)">@Text.MissingSelectNone</button>
+                </div>
                 <ul class="missing-found">
                     @foreach (var book in series.Found)
                     {
@@ -102,7 +109,7 @@ else
                                 </span>
                             </label>
                             @if (book.Number > series.Last) { <span class="chip small-chip accent" data-testid="missing-newer">@Text.MissingNewer</span> }
-                            else if (!IsBest(series, book)) { <span class="chip small-chip">@Text.MissingOtherCopy</span> }
+                            else if (!MissingPicks.IsBest(series, book)) { <span class="chip small-chip">@Text.MissingOtherCopy</span> }
                             @if (book.ImportState is { } state)
                             {
                                 <span class="small missing-state"><span class="chip small-chip @(state == RemoteImportStates.Failed ? "warn" : state == RemoteImportStates.Downloaded ? "tag-ok" : "accent")" data-testid="missing-state">@Text.RemoteImportStateName(state)</span>
@@ -174,11 +181,8 @@ else
 
     private static string Key(MissingSeriesDto series, MissingFoundDto book) => series.SeriesId + "\n" + book.RemoteId + "\n" + book.BookId;
 
-    /// <summary>The first copy of its number: the one that is ticked by itself</summary>
-    private static bool IsBest(MissingSeriesDto series, MissingFoundDto book) => series.Found.First(other => other.Number == book.Number) == book;
-
     private bool CanRetrieve(MissingSeriesDto series, MissingFoundDto book) =>
-        _targets.Contains(series.LibraryId) && book.ImportState is null or RemoteImportStates.Failed;
+        _targets.Contains(series.LibraryId) && MissingPicks.CanRetrieve(book);
 
     private string RemoteName(string id) => _data?.Remotes.FirstOrDefault(remote => remote.Id == id)?.Name ?? "";
 
@@ -186,8 +190,9 @@ else
     private IEnumerable<string> WithoutImportFolder() =>
         (_data?.Series ?? []).Where(series => series.Found.Count > 0 && !_targets.Contains(series.LibraryId)).Select(series => series.LibraryId).Distinct();
 
-    private List<(MissingSeriesDto Series, MissingFoundDto Book)> Picked() => (_data?.Series ?? [])
-        .SelectMany(series => series.Found.Where(book => _ticked.Contains(Key(series, book)) && CanRetrieve(series, book)).Select(book => (series, book))).ToList();
+    /// <summary>The ticked books of a series</summary>
+    private List<MissingFoundDto> Picked(MissingSeriesDto series) =>
+        series.Found.Where(book => _ticked.Contains(Key(series, book)) && CanRetrieve(series, book)).ToList();
 
     private void Toggle(string key)
     {
@@ -201,16 +206,23 @@ else
     {
         foreach (var series in _data?.Series ?? [])
         {
-            Tick(series, series.Found);
+            Tick(series, MissingPicks.Missing(series));
         }
     }
 
-    /// <summary>Ticks the best copy of every missing number; newer books are left to the person</summary>
     private void Tick(MissingSeriesDto series, IEnumerable<MissingFoundDto> books)
     {
-        foreach (var book in books.Where(book => book.Number <= series.Last && IsBest(series, book) && CanRetrieve(series, book)))
+        foreach (var book in books.Where(book => CanRetrieve(series, book)))
         {
             _ticked.Add(Key(series, book));
+        }
+    }
+
+    private void Untick(MissingSeriesDto series)
+    {
+        foreach (var book in series.Found)
+        {
+            _ticked.Remove(Key(series, book));
         }
     }
 
@@ -238,7 +250,8 @@ else
         foreach (var series in data.Series)
         {
             // only books not seen before: what the person unticked stays unticked
-            Tick(series, series.Found.Where(book => _known.Add(Key(series, book))).ToList());
+            var fresh = series.Found.Where(book => _known.Add(Key(series, book))).ToList();
+            Tick(series, MissingPicks.Missing(series).Where(fresh.Contains));
         }
     }
 
@@ -247,15 +260,16 @@ else
     private Task ChooseAsync(MissingSeriesDto series, bool complete, List<int> ignored) =>
         RunAsync(() => Api.ChooseMissingAsync(series.SeriesId, new MissingChoiceDto(complete, ignored)));
 
-    private Task RetrieveAsync() => RunAsync(async () =>
+    /// <summary>Downloads the ticked books of these series: all of them, or the one whose button was pressed</summary>
+    private Task RetrieveAsync(IEnumerable<MissingSeriesDto> from) => RunAsync(async () =>
     {
         var queued = 0;
         try
         {
-            foreach (var group in Picked().GroupBy(pick => pick.Series.SeriesId).ToList())
+            foreach (var (series, books) in from.Select(series => (series, Picked(series))).Where(entry => entry.Item2.Count > 0).ToList())
             {
-                queued += (await Api.RetrieveMissingAsync(group.Key, new MissingRetrieveDto(group.Select(pick => new MissingPickDto(pick.Book.RemoteId, pick.Book.BookId)).ToList()))).Count;
-                foreach (var (series, book) in group)
+                queued += (await Api.RetrieveMissingAsync(series.SeriesId, new MissingRetrieveDto(books.Select(book => new MissingPickDto(book.RemoteId, book.BookId)).ToList()))).Count;
+                foreach (var book in books)
                 {
                     _ticked.Remove(Key(series, book));
                 }

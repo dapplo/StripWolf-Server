@@ -3288,6 +3288,7 @@ public static class Text
     public static string MissingNewer => L("MissingNewer");
     public static string MissingOtherCopy => L("MissingOtherCopy");
     public static string MissingSelectAll => L("MissingSelectAll");
+    public static string MissingSelectSeries => L("MissingSelectSeries");
     public static string MissingSelectNone => L("MissingSelectNone");
     public static string MissingOnImportPage => L("MissingOnImportPage");
     public static string MissingSummary(int series, int numbers) => F("MissingSummary_2", N(series), N(numbers));
@@ -3299,6 +3300,7 @@ public static class Text
     public static string MissingChecked(string date) => F("MissingChecked_1", date);
     public static string MissingCheckedNone(string date) => F("MissingCheckedNone_1", date);
     public static string MissingRetrieve(int n) => n == 0 ? L("MissingRetrieve_0") : F("MissingRetrieve_1", N(n));
+    public static string MissingRetrieveSeries(int n) => n == 0 ? L("MissingRetrieveSeries_0") : F("MissingRetrieveSeries_1", N(n));
     public static string MissingRetrieved(int n) => n == 1 ? L("MissingRetrieved_1") : F("MissingRetrieved_2", N(n));
     public static string MissingNoImportFolder(string library) => F("MissingNoImportFolder_1", library);
 

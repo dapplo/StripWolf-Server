@@ -2611,6 +2611,9 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="MissingRetrieve_1" xml:space="preserve"><value>Ontbrekende ophalen ({0})</value></data>
   <data name="MissingSelectAll" xml:space="preserve"><value>Alle ontbrekende selecteren</value></data>
   <data name="MissingSelectNone" xml:space="preserve"><value>Niets selecteren</value></data>
+  <data name="MissingRetrieveSeries_0" xml:space="preserve"><value>Deze serie ophalen</value></data>
+  <data name="MissingRetrieveSeries_1" xml:space="preserve"><value>Deze serie ophalen ({0})</value></data>
+  <data name="MissingSelectSeries" xml:space="preserve"><value>Alles selecteren</value></data>
   <data name="MissingRetrieved_1" xml:space="preserve"><value>1 boek wordt gedownload</value></data>
   <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} boeken worden gedownload</value></data>
   <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} heeft nog geen importmap. Stel er een in om boeken op te halen:</value></data>
