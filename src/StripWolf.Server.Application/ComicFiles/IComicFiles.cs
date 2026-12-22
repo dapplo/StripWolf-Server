@@ -95,6 +95,12 @@ public interface IComicFiles
     /// <exception cref="ArchiveException">The file is no readable ZIP, is encrypted, exceeds a limit, or its ACBF document cannot be read.</exception>
     PanelFileResult WritePanels(string path, IReadOnlyList<PanelFilePage> pages, Stream output, CancellationToken cancellationToken = default);
 
+    /// <summary>Notes in a CBZ this server just made (its ZIP comment) the name of the file it was made from</summary>
+    void MarkOriginal(string cbz, string originalName);
+
+    /// <summary>The name <see cref="MarkOriginal"/> noted in a CBZ, null when there is none</summary>
+    string? ReadOriginalMark(string cbz);
+
     /// <summary>A ComicInfo.xml document</summary>
     byte[] WriteComicInfo(ComicInfo info);
 

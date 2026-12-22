@@ -2371,7 +2371,7 @@ step('library-convert', async (state) => {
   await shot(page, 'library-write-folder');
   // the comic PDF and EPUB get a CBZ in the write folder; the books keep their ids and stay in Documents
   const stored = (name) => path.join(docsWriteRoot, '.stripwolf-converted', 'Paper Planes', name);
-  await waitFor(async () => fs.existsSync(stored('Paper Planes 01.pdf.cbz')) && fs.existsSync(stored('Paper Planes 02.epub.cbz')),
+  await waitFor(async () => fs.existsSync(stored('Paper Planes 01.cbz')) && fs.existsSync(stored('Paper Planes 02.cbz')),
     'the library conversion', 120000);
   const pdf = before.find((b) => b.name === 'Paper Planes 01');
   await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${pdf.id}/file-state`)).json?.converted === true, 'the stored CBZ recorded', 30000);
@@ -2385,10 +2385,10 @@ step('library-convert', async (state) => {
   await page.getByText("stored it in the library's write folder").waitFor();
   await shot(page, 'book-converted-in-write-folder');
   // a rescan converts nothing twice
-  const mtime = fs.statSync(stored('Paper Planes 01.pdf.cbz')).mtimeMs;
+  const mtime = fs.statSync(stored('Paper Planes 01.cbz')).mtimeMs;
   await api(page, 'POST', `/api/stripwolf/v1/admin/libraries/${state.docsLibrary}/scan`);
   await page.waitForTimeout(3000);
-  assert.equal(fs.statSync(stored('Paper Planes 01.pdf.cbz')).mtimeMs, mtime);
+  assert.equal(fs.statSync(stored('Paper Planes 01.cbz')).mtimeMs, mtime);
   const again = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
     .filter((b) => b.name.startsWith('Paper Planes'));
   assert.deepEqual(again.map((b) => b.id).sort(), before.map((b) => b.id).sort());

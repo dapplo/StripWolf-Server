@@ -26,9 +26,12 @@ public interface IConversionRepository
     /// <summary>
     /// Records that the CBZ <paramref name="file"/> (in the library's write folder) was made from <paramref name="bookId"/> in the
     /// state <paramref name="stamp"/>; from now on the book's pages and its <c>?format=cbz</c> download come from it. False when the
-    /// book is gone.
+    /// book is gone. A file belongs to one book: another book that still names it (its original is gone) forgets it.
     /// </summary>
     Task<bool> RecordAsync(string bookId, string file, string stamp, long size, CancellationToken cancellationToken = default);
+
+    /// <summary>The CBZs recorded for the books of a library whose file is there (not deleted), current or outdated</summary>
+    Task<List<StoredBookFile>> ListStoredAsync(string libraryId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The books after <paramref name="after"/> (by id) with a recorded CBZ whose size is not known yet (stored before the size was

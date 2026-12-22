@@ -264,6 +264,25 @@ public static class LibraryFiles
         }
     }
 
+    /// <summary>
+    /// Gives a file of the write folder another name in the same folder, with one atomic rename. Never replaces a file
+    /// (<see cref="LibraryWriteException.Conflict"/>), refuses a link.
+    /// </summary>
+    public static void Rename(Library library, string path, string fileName)
+    {
+        CheckCanonical(path, WritableRoot(library), mustBeDirectChild: false);
+        if (new FileInfo(path).LinkTarget is not null)
+        {
+            throw new LibraryWriteException("The file is a link");
+        }
+        var target = ResolveFile(library, Path.GetDirectoryName(path) ?? throw new LibraryWriteException("Invalid target"), fileName);
+        if (Exists(target))
+        {
+            throw new LibraryWriteException("The file already exists", conflict: true);
+        }
+        File.Move(path, target, overwrite: false);
+    }
+
     /// <summary>Removes a folder of the write folder (or of a writable root) when it is empty (never the folder itself); false when it stays</summary>
     public static bool DeleteFolderIfEmpty(Library library, string folder)
     {

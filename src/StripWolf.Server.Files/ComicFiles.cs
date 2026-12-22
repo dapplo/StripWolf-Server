@@ -50,6 +50,10 @@ public sealed class ComicFiles : IComicFiles
     public PanelFileResult WritePanels(string path, IReadOnlyList<PanelFilePage> pages, Stream output, CancellationToken cancellationToken = default) =>
         CbzPanelWriter.Write(path, pages, output, cancellationToken: cancellationToken);
 
+    public void MarkOriginal(string cbz, string originalName) => CbzOriginalMark.Write(cbz, originalName);
+
+    public string? ReadOriginalMark(string cbz) => CbzOriginalMark.Read(cbz);
+
     public byte[] WriteComicInfo(ComicInfo info) => ComicInfoWriter.Write(info);
 
     public ICbzComicInfoPatch? PrepareComicInfoPatch(string path) => CbzComicInfoPatch.Prepare(path);

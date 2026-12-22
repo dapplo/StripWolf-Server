@@ -325,7 +325,7 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         var writePath = Path.Combine(other.Root, "extra");
         (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Shapes", root = other.LibraryPath, convertToCbz = true, writePath }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(other);
-        var cbz = Path.Combine(writePath, ".stripwolf-converted", "Shapes", "Shapes.pdf.cbz");
+        var cbz = Path.Combine(writePath, ".stripwolf-converted", "Shapes", "Shapes.cbz");
         Assert.True(File.Exists(cbz));
         var made = DateTime.UtcNow.AddHours(-1);
         File.SetLastWriteTimeUtc(cbz, made);

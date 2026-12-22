@@ -243,12 +243,21 @@ gone), the book it replaced comes back; deleting a hidden book in the middle of 
 it. A rescan does not undo the supersede.
 
 The library option `convertToCbz` does **not** make new books: the CBZ made from a PDF, comic EPUB or solid archive is stored
-through `LibraryFiles` in the write folder's `.stripwolf-converted` folder, at the original's relative path, named after the
-original's whole file name (`Saga/Saga 1.pdf` → `.stripwolf-converted/Saga/Saga 1.pdf.cbz`), and recorded on the original's
+through `LibraryFiles` in the write folder's `.stripwolf-converted` folder, at the original's relative path, with `.cbz` for the
+original's extension (`Saga/Saga 1.pdf` → `.stripwolf-converted/Saga/Saga 1.cbz`), and recorded on the original's
 book (`book.converted_file`, with the file state it was made from in `converted_source_stamp`). The book keeps its id, series,
 metadata, read progress, collections and read lists; its pages and downloads come from the CBZ, and its `BookDto` presents it as the
 CBZ (with the original described in `original`, `converted_file_size` keeps the CBZ's size for that), so the default download and the
 media type always agree; `?rendition=original` still sends the original. See "PDF and EPUB".
+
+When another book's CBZ already has that name (`Saga 1.epub` beside `Saga 1.pdf`), the CBZ is named after the original's whole file
+name (`Saga 1.epub.cbz`), and numbered when that is taken too (a file of the same name in the root and in the write folder). So the
+name alone does not say which file a CBZ came from: the original's file name is noted in the CBZ's ZIP comment
+(`StripWolf-Original: Saga 1.pdf`, `CbzOriginalMark`). The database decides first; the note is read for a CBZ no book has on record,
+to delete it when its original is gone and to give it back to its book after the database was lost. CBZs of older versions are all
+named after the whole file name and have no note: their name is read as the original's. The conversion pass after a scan (and once
+after the update) gives them the plain name when it is free, without converting: note the original, rename, record, so a server
+that is killed in between finishes it the next time. One that cannot be renamed stays in use as it is.
 
 ## Identity and access
 
