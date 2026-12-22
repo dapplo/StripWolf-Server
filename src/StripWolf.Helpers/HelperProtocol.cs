@@ -73,7 +73,13 @@ public sealed record HelperPairRequest(string? Code, string? Name);
 public sealed record HelperPairAnswer(string Id, string Key, string ServerName, string ServerVersion);
 
 /// <summary>A folder of a library as the server sees it</summary>
-public sealed record HelperFolder(string Library, string Path);
+public sealed record HelperFolder(string Library, string Path)
+{
+    /// <summary>
+    /// A few files in it, so a helper notices that another folder was chosen for it; empty when it has none, null from an older server
+    /// </summary>
+    public HelperFile[]? Samples { get; init; }
+}
 
 /// <summary>Answer of <c>GET helper/folders</c>: the folders whose place on the helper's computer it needs to know</summary>
 public sealed record HelperFolders(HelperFolder[] Folders);

@@ -80,5 +80,9 @@ public sealed record HelperMinute(DateTime Start, int Books, int Codes, long Byt
 /// <param name="Library">The library, null for a folder that is no library's</param>
 /// <param name="Server">The folder on the server</param>
 /// <param name="Local">The same folder here; empty: its pages are read through the server</param>
-/// <param name="Found">The folder is there</param>
-public sealed record HelperPlace(string? Library, string Server, string? Local, bool Found);
+/// <param name="Found">The folder is there and may be the server's</param>
+public sealed record HelperPlace(string? Library, string Server, string? Local, bool Found)
+{
+    /// <summary>The folder is there, but it has none of the server's comics: another one was chosen (<see cref="Found"/> is false)</summary>
+    public bool IsOther { get; init; }
+}

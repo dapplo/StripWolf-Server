@@ -2705,6 +2705,7 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="HelperFolderPlaceholder" xml:space="preserve"><value>\\nas\comics</value></data>
   <data name="HelperFolderOnServer" xml:space="preserve"><value>{0} op de server</value></data>
   <data name="HelperFolderMissing" xml:space="preserve"><value>Deze map bestaat niet op deze computer</value></data>
+  <data name="HelperFolderOther" xml:space="preserve"><value>In deze map staat geen van de strips van de server: kies de map met dezelfde bestanden</value></data>
   <data name="HelperNoFolders" xml:space="preserve"><value>De server heeft nog geen bibliotheken.</value></data>
   <data name="HelperStart" xml:space="preserve"><value>Beginnen met helpen</value></data>
   <data name="HelperLeave" xml:space="preserve"><value>Deze server niet meer helpen</value></data>

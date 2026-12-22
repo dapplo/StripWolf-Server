@@ -17,6 +17,9 @@ public interface IHelperRepository
 
     /// <summary>Removes a helper: its key stops working at once. False when there is none with this id.</summary>
     Task<bool> DeleteAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>A few book files of a library in one of its folders, from both ends of the folder; their path as the scanner found it</summary>
+    Task<List<HelperFile>> SampleFilesAsync(string libraryId, string folder, CancellationToken cancellationToken = default);
 }
 
 /// <summary>A computer that helps with the searches</summary>

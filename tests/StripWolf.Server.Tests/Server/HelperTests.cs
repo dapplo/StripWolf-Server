@@ -195,6 +195,8 @@ public partial class HelperTests
         using var helper = setup.Client(answer["key"]!.GetValue<string>());
         var folders = await TestServer.JsonAsync(await helper.GetAsync(HelperProtocol.Path + "/folders", Ct));
         Assert.Equal(("Comics", setup.Server.LibraryPath), (folders["folders"]![0]!["library"]!.GetValue<string>(), folders["folders"]![0]!["path"]!.GetValue<string>()));
+        // with files to know the folder by
+        Assert.Equal(["Bars 1.cbz", "Imprint 1.cbz", "Plain 1.cbz"], folders["folders"]![0]!["samples"]!.AsArray().Select(file => Path.GetFileName(file!["path"]!.GetValue<string>())).Order(StringComparer.Ordinal));
 
         foreach (var url in new[] { "/api/stripwolf/v1/books", Admin, "/api/v1/libraries", $"/api/stripwolf/v1/books/{setup.Books["Bars 1"]}/file" })
         {

@@ -33,7 +33,7 @@
                        aria-invalid="@(folder.Missing ? "true" : null)" @bind="folder.Local" />
                 @if (folder.Missing)
                 {
-                    <span id="helper-folder-hint-@index" class="hint warn" role="alert" data-testid="helper-folder-missing">@Text.HelperFolderMissing</span>
+                    <span id="helper-folder-hint-@index" class="hint warn" role="alert" data-testid="helper-folder-missing">@(folder.Other ? Text.HelperFolderOther : Text.HelperFolderMissing)</span>
                 }
                 else
                 {
@@ -58,6 +58,7 @@
         public string Server { get; } = folder.Server;
         public string? Local { get; set; } = folder.Local;
         public bool Missing { get; } = folder is { Found: false, Local.Length: > 0 };
+        public bool Other { get; } = folder.Other;
     }
 
     private List<Folder>? _folders;

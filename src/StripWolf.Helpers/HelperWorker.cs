@@ -55,6 +55,9 @@ public enum HelperPhase
 
     /// <summary>The server takes no results from this helper: their versions differ (<see cref="HelperWorker.Fit"/> says which is older)</summary>
     OtherVersion,
+
+    /// <summary>The program does not help from the network it is in now (<see cref="IHelperProgram.MayHelpAsync"/>)</summary>
+    NotAllowedHere,
 }
 
 /// <summary>

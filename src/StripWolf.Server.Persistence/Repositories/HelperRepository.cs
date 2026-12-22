@@ -1,3 +1,4 @@
+using StripWolf.Helpers;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
@@ -54,6 +55,24 @@ public sealed class HelperRepository(Database database) : IHelperRepository
             var command = session.Command("DELETE FROM helper WHERE id = $id");
             command.P("$id", id);
             return command.ExecuteNonQuery() > 0;
+        }, cancellationToken);
+
+    public Task<List<HelperFile>> SampleFilesAsync(string libraryId, string folder, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            // the paths that start with the folder are a range of ux_book_library_url
+            var separator = folder.Contains('/') ? '/' : '\\';
+            var start = folder.TrimEnd(separator) + separator;
+            const string Range = "SELECT url, file_size, file_last_modified FROM book WHERE library_id = $l AND url > $from AND url < $to AND deleted_date IS NULL AND ignored_reason IS NULL";
+            var command = session.Command($"SELECT * FROM ({Range} ORDER BY url LIMIT 4) UNION SELECT * FROM ({Range} ORDER BY url DESC LIMIT 4)");
+            command.P("$l", libraryId).P("$from", start).P("$to", start[..^1] + (char)(separator + 1));
+            var files = new List<HelperFile>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                files.Add(new HelperFile(reader.GetString(0), reader.Long(1), reader.Time(2)));
+            }
+            return files;
         }, cancellationToken);
 
     private static Helper Read(Microsoft.Data.Sqlite.SqliteDataReader reader) =>

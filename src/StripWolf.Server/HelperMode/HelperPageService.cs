@@ -62,7 +62,7 @@ internal sealed class HelperPageService(HelperRunner runner, HelperChoice choice
         choice.BeServer();
     }
 
-    private static HelperFolderDto[] ToDtos(HelperPlace[] places) => [.. places.Select(place => new HelperFolderDto(place.Library, place.Server, place.Local, place.Found))];
+    private static HelperFolderDto[] ToDtos(HelperPlace[] places) => [.. places.Select(place => new HelperFolderDto(place.Library, place.Server, place.Local, place.Found, place.IsOther))];
 
     private static Task AnswerAsync(Func<Task> work) => AnswerAsync(async () =>
     {

@@ -14,7 +14,8 @@ back what it found. It runs the same program as the server, whenever its owner l
    - the **address** of the server (`http://nas:25600`),
    - a **code**: an admin makes one on the server's page **Helpers** (good for 15 minutes and one computer),
    - per library, **the same folder on this computer**, such as `\\nas\comics` for the server's `/comics`. An empty field means that
-     it is not there: the pages are then read through the server.
+     it is not there: the pages are then read through the server. The server names a few files of each folder, so a folder that has
+     none of them (or has them with another size or time, which the searches would not read either) is refused at once.
 
 That is all: no administrator account and no libraries on this computer. The program remembers the choice, so from then on it starts as
 a helper by itself. Closing its window (or Ctrl+C) stops it: books it has not finished go back to the server.

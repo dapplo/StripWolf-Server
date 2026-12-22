@@ -2705,6 +2705,7 @@ The link works once, until {1}.</value></data>
   <data name="HelperFolderPlaceholder" xml:space="preserve"><value>\\nas\comics</value></data>
   <data name="HelperFolderOnServer" xml:space="preserve"><value>{0} on the server</value></data>
   <data name="HelperFolderMissing" xml:space="preserve"><value>This folder is not there on this computer</value></data>
+  <data name="HelperFolderOther" xml:space="preserve"><value>None of the server's comics are in this folder: choose the folder that holds the same files</value></data>
   <data name="HelperNoFolders" xml:space="preserve"><value>The server has no libraries yet.</value></data>
   <data name="HelperStart" xml:space="preserve"><value>Start helping</value></data>
   <data name="HelperLeave" xml:space="preserve"><value>Stop helping this server</value></data>

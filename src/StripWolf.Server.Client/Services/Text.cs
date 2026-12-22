@@ -2486,6 +2486,7 @@ public static class Text
     public static string HelperFoldersIntro => L("HelperFoldersIntro");
     public static string HelperFolderPlaceholder => L("HelperFolderPlaceholder");
     public static string HelperFolderMissing => L("HelperFolderMissing");
+    public static string HelperFolderOther => L("HelperFolderOther");
     public static string HelperNoFolders => L("HelperNoFolders");
     public static string HelperStart => L("HelperStart");
     public static string HelperLeave => L("HelperLeave");

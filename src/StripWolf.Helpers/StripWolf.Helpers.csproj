@@ -14,7 +14,7 @@
     <!-- KeepAwake: LibraryImport -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md) -->
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <PackageId>Dapplo.StripWolf.Helpers</PackageId>
     <Description>Makes a program a helper of a StripWolf Server: it takes books off the server's hands, searches their pages for barcodes and printed ISBNs and sends back what it found. Holds the conversation with the server, its version check, the state for a live view, and the searches the server itself uses. AOT and trimming safe, no other library.</Description>
     <PackageTags>stripwolf;comics;helper;barcode;ocr;isbn</PackageTags>

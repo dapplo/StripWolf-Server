@@ -10,6 +10,9 @@ public sealed class HelperRunner(IHelperServer server, IHelperProgram program, I
     /// <summary>After a run that ended with an error</summary>
     private static readonly TimeSpan RunAgain = TimeSpan.FromMinutes(1);
 
+    /// <summary>How often <see cref="IHelperProgram.MayHelpAsync"/> is asked while it works: a laptop is carried to another network</summary>
+    private static readonly TimeSpan AskProgram = TimeSpan.FromSeconds(30);
+
     private static readonly TimeSpan Sample = TimeSpan.FromSeconds(20);
 
     /// <summary>Samples the speed is measured over: five minutes</summary>
@@ -177,23 +180,33 @@ public sealed class HelperRunner(IHelperServer server, IHelperProgram program, I
         var known = await server.FoldersAsync(new HelperConnection(settings.Server, settings.Key), cancellationToken);
         // a folder that is no library's, such as the one above them all, was given on the command line
         var libraries = known.Folders.DistinctBy(folder => folder.Path).ToArray();
-        return await CheckAsync(settings.Folders.Where(pair => libraries.All(library => library.Path != pair.Server)).Select(pair => ((string?)null, pair.Server, (string?)pair.Local))
+        return await CheckAsync(known, settings.Folders.Where(pair => libraries.All(library => library.Path != pair.Server)).Select(pair => ((string?)null, pair.Server, (string?)pair.Local))
             .Concat(libraries.Select(library => ((string?)library.Library, library.Path, settings.Folders.FirstOrDefault(pair => pair.Server == library.Path)?.Local
                 ?? HelperPlaces.Inside(library.Path, settings.Folders) ?? HelperPlaces.Beside(library.Path, settings.Folders)))), cancellationToken);
     }
 
-    /// <summary>Takes the folders over when each that is given is there; the answer says which are not</summary>
+    /// <summary>Takes the folders over when each that is given is there and has comics of the server; the answer says which are not</summary>
     /// <exception cref="InvalidOperationException">Not paired.</exception>
     /// <exception cref="ArgumentException">A folder of the server is missing.</exception>
     public async Task<HelperPlace[]> SetFoldersAsync(IReadOnlyList<HelperPlace> folders, CancellationToken cancellationToken)
     {
-        Paired();
+        var settings = Paired();
         if (folders.Count == 0 || folders.Any(folder => string.IsNullOrWhiteSpace(folder.Server)))
         {
             throw new ArgumentException("Folders of the server are missing", nameof(folders));
         }
+        HelperFolders known;
+        try
+        {
+            known = await server.FoldersAsync(new HelperConnection(settings.Server, settings.Key), cancellationToken);
+        }
+        catch (HelperServerException)
+        {
+            // off at the moment: that a folder is there has to do
+            known = new HelperFolders([]);
+        }
         // a path copied in the Windows Explorer comes in quotes
-        var checkedFolders = await CheckAsync(folders.DistinctBy(folder => folder.Server).Select(folder => (folder.Library, folder.Server, folder.Local?.Trim().Trim('"'))), cancellationToken);
+        var checkedFolders = await CheckAsync(known, folders.DistinctBy(folder => folder.Server).Select(folder => (folder.Library, folder.Server, folder.Local?.Trim().Trim('"'))), cancellationToken);
         if (checkedFolders.All(folder => folder.Found || folder.Local is not { Length: > 0 }))
         {
             await ChangeAsync(() =>
@@ -320,6 +333,9 @@ public sealed class HelperRunner(IHelperServer server, IHelperProgram program, I
         while (!cancellationToken.IsCancellationRequested)
         {
             HelperSettings settings;
+            using var run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var watch = Task.FromResult(false);
+            var stopped = false;
             var worker = new HelperWorker(server, program, clock);
             worker.PhaseChanged += Enter;
             lock (_state)
@@ -329,7 +345,13 @@ public sealed class HelperRunner(IHelperServer server, IHelperProgram program, I
             }
             try
             {
-                await worker.RunAsync(new HelperConnection(settings.Server, settings.Key), new HelperFolderMap(settings.Folders), cancellationToken);
+                while (!await program.MayHelpAsync(settings, cancellationToken))
+                {
+                    Enter(HelperPhase.NotAllowedHere, null);
+                    await Task.Delay(AskProgram, clock, cancellationToken);
+                }
+                watch = StopWhenNotAllowedAsync(settings, run);
+                await worker.RunAsync(new HelperConnection(settings.Server, settings.Key), new HelperFolderMap(settings.Folders), run.Token);
             }
             catch (HelperServerException exception) when (exception.Problem == HelperServerProblem.NotAllowed)
             {
@@ -340,6 +362,10 @@ public sealed class HelperRunner(IHelperServer server, IHelperProgram program, I
                     (_settings, _former, _problem) = (null, settings, HelperProblem.Removed);
                 }
                 return;
+            }
+            catch (OperationCanceledException) when (run.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                // not from this network
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
@@ -357,17 +383,42 @@ public sealed class HelperRunner(IHelperServer server, IHelperProgram program, I
             finally
             {
                 worker.PhaseChanged -= Enter;
+                await run.CancelAsync();
+                stopped = await watch;
                 lock (_state)
                 {
                     _done = Total() with { Holding = 0 };
                     _worker = null;
                 }
             }
-            if (!cancellationToken.IsCancellationRequested)
+            if (!stopped && !cancellationToken.IsCancellationRequested)
             {
                 await Task.Delay(RunAgain, clock, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
+    }
+
+    /// <summary>Ends <paramref name="run"/> as soon as the program may not help any more; false when the run ended by itself</summary>
+    private async Task<bool> StopWhenNotAllowedAsync(HelperSettings settings, CancellationTokenSource run)
+    {
+        try
+        {
+            do
+            {
+                await Task.Delay(AskProgram, clock, run.Token);
+            }
+            while (await program.MayHelpAsync(settings, run.Token));
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (Exception exception)
+        {
+            program.LogWarning("Whether to help from this network could not be found out", exception);
+        }
+        await run.CancelAsync();
+        return true;
     }
 
     private void Enter(HelperPhase phase, string? text)
@@ -431,7 +482,14 @@ public sealed class HelperRunner(IHelperServer server, IHelperProgram program, I
         : null;
 
     /// <summary>Looks at every folder at the same time, not on the caller's thread: a network share that is off takes its time to say so</summary>
-    private static Task<HelperPlace[]> CheckAsync(IEnumerable<(string? Library, string Server, string? Local)> folders, CancellationToken cancellationToken) =>
-        Task.WhenAll(folders.Select(folder => Task.Run(() => new HelperPlace(folder.Library, folder.Server, folder.Local ?? "",
-            folder.Local is { Length: > 0 } local && Path.IsPathFullyQualified(local) && Directory.Exists(local)), CancellationToken.None))).WaitAsync(cancellationToken);
+    private static Task<HelperPlace[]> CheckAsync(HelperFolders known, IEnumerable<(string? Library, string Server, string? Local)> folders, CancellationToken cancellationToken) =>
+        Task.WhenAll(folders.Select(folder => Task.Run(() =>
+        {
+            var local = folder.Local ?? "";
+            var exists = local.Length > 0 && Path.IsPathFullyQualified(local) && Directory.Exists(local);
+            var samples = known.Folders.FirstOrDefault(library => library.Path == folder.Server)?.Samples ?? [];
+            // a file counts only with the same size and time, as for the searches: a folder without any would never be read
+            var isOther = exists && samples.Length > 0 && new HelperFolderMap([new HelperFolderPair(folder.Server, local)]) is var map && !samples.Any(sample => map.Find(sample) is not null);
+            return new HelperPlace(folder.Library, folder.Server, local, exists && !isOther) { IsOther = isOther };
+        }, CancellationToken.None))).WaitAsync(cancellationToken);
 }
