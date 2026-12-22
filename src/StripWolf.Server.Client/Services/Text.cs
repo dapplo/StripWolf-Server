@@ -1823,6 +1823,8 @@ public static class Text
         _ => null,
     };
 
+    public static string BackgroundWorkHelperHint => L("BackgroundWorkHelperHint");
+
     /// <summary>The books a waiting task still has to go through</summary>
     public static string BooksLeft(int n) => n == 1 ? L("BooksLeft_1") : F("BooksLeft_2", N(n));
     public static string IgnoredIntro => L("IgnoredIntro");

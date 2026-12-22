@@ -2718,4 +2718,5 @@ The link works once, until {1}.</value></data>
   <data name="Maintenance_PLAIN_NAMES" xml:space="preserve"><value>Giving converted files their plain name: {0} of {1} left</value></data>
   <data name="BooksLeft_1" xml:space="preserve"><value>1 book left</value></data>
   <data name="BooksLeft_2" xml:space="preserve"><value>{0} books left</value></data>
+  <data name="BackgroundWorkHelperHint" xml:space="preserve"><value>Searches books for barcodes and ISBNs on another computer. This server hands out the books and stores the results, which keeps its processor busy too.</value></data>
 </root>

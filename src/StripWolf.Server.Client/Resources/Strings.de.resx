@@ -2718,4 +2718,5 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="Maintenance_PLAIN_NAMES" xml:space="preserve"><value>Umgewandelten Dateien ihren einfachen Namen geben: noch {0} von {1}</value></data>
   <data name="BooksLeft_1" xml:space="preserve"><value>noch 1 Buch</value></data>
   <data name="BooksLeft_2" xml:space="preserve"><value>noch {0} Bücher</value></data>
+  <data name="BackgroundWorkHelperHint" xml:space="preserve"><value>Sucht auf einem anderen Computer nach Strichcodes und ISBNs. Dieser Server verteilt die Bücher und speichert die Ergebnisse, das beschäftigt auch seinen Prozessor.</value></data>
 </root>

@@ -76,6 +76,10 @@ public static class BackgroundWorkView
         _ => null,
     };
 
+    /// <summary>What a helper does now: "48 books at hand, 43 books a minute" (the speed once it is known)</summary>
+    public static string Helper(HelperDto helper) =>
+        Text.HelperHolding(helper.Holding) + (helper.BooksPerMinute is { } speed ? ", " + Text.HelperSpeed(speed) : "");
+
     private static bool IsScan(string kind) => kind is ScanKinds.Scan or ScanKinds.DeepScan or ScanKinds.Analyze or ScanKinds.Changes;
 
     private static string WithEta(string count, double? etaSeconds) => etaSeconds is { } eta ? count + ", " + Text.TimeLeft(eta) : count;

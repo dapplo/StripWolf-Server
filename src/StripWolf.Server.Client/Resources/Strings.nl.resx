@@ -2718,4 +2718,5 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="Maintenance_PLAIN_NAMES" xml:space="preserve"><value>Omgezette bestanden hun gewone naam geven: nog {0} van {1}</value></data>
   <data name="BooksLeft_1" xml:space="preserve"><value>nog 1 boek</value></data>
   <data name="BooksLeft_2" xml:space="preserve"><value>nog {0} boeken</value></data>
+  <data name="BackgroundWorkHelperHint" xml:space="preserve"><value>Zoekt op een andere computer naar streepjescodes en ISBN's. Deze server deelt de boeken uit en bewaart de resultaten, dat houdt ook zijn processor bezig.</value></data>
 </root>

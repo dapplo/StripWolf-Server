@@ -15,7 +15,7 @@
     <BackgroundPauseBar PausedSince="_pausedSince" Changed="LoadAsync" />
 }
 <HeatNotice Heat="_heat" />
-@if (_tasks.Count > 0 || _libraries.Any(l => _counts.TryGetValue(l.Id, out var c) && BackgroundWorkView.Conversions(c) is not null))
+@if (_tasks.Count > 0 || _helpers.Count > 0 || _libraries.Any(l => _counts.TryGetValue(l.Id, out var c) && BackgroundWorkView.Conversions(c) is not null))
 {
     var names = _libraries.ToDictionary(l => l.Id, l => l.Name, StringComparer.Ordinal);
     var runningTasks = _tasks.Where(t => t.Running && !t.Paused).ToList();
@@ -41,6 +41,16 @@
                             var (type, library) = BackgroundWorkView.Line(task, names);
                             var progress = BackgroundWorkView.Progress(task, task.LibraryId is { } taskLibrary ? Live.Scans.GetValueOrDefault(taskLibrary) : null) ?? Left(task);
                             <tr><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong>@type</strong>@TaskHint(task)</td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-progress">@progress</td></tr>
+                        }
+                    </tbody>
+                }
+                @if (_helpers.Count > 0)
+                {
+                    <tbody data-testid="helpers-working">
+                        <tr class="group"><th colspan="4" scope="rowgroup"><a href="admin/helpers">@Text.Helpers</a></th></tr>
+                        @foreach (var computer in _helpers)
+                        {
+                            <tr><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong>@computer.Name</strong><div class="task-hint muted small">@Text.BackgroundWorkHelperHint</div></td><td></td><td class="muted" data-testid="helper-progress">@BackgroundWorkView.Helper(computer)</td></tr>
                         }
                     </tbody>
                 }
@@ -315,6 +325,9 @@ else
     /// <summary>The server's background tasks, running first (the "Background work" panel)</summary>
     private IReadOnlyList<BackgroundTaskDto> _tasks = [];
 
+    /// <summary>The helpers that search books now: their results are stored by this server, which no task of the list shows</summary>
+    private IReadOnlyList<HelperDto> _helpers = [];
+
     /// <summary>The live task count changed since the last load: the timer loads the list again (at most every <see cref="CountsInterval"/>)</summary>
     private bool _tasksDue;
     private Dictionary<string, LibraryStatsDto> _stats = new(StringComparer.Ordinal);
@@ -361,6 +374,7 @@ else
             _lastStats = _lastLoad;
             stats = LoadStatsAsync();
         }
+        var helpers = LoadHelpersAsync();
         _loading = true;
         TasksProgressDto? loaded;
         try
@@ -388,9 +402,26 @@ else
             _counts = (loaded.Libraries ?? []).ToDictionary(counts => counts.LibraryId, StringComparer.Ordinal);
             _tasks = loaded.Tasks ?? [];
         }
+        if (await helpers is { } loadedHelpers && !IsDisposed)
+        {
+            _helpers = [.. loadedHelpers.Where(helper => helper.State == "WORKING")];
+        }
         if (stats is not null && await stats is { } loadedStats && !IsDisposed)
         {
             _stats = loadedStats.ToDictionary(s => s.LibraryId, StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>The helpers; null when they could not be loaded (the list then keeps the ones it has)</summary>
+    private async Task<HelperDto[]?> LoadHelpersAsync()
+    {
+        try
+        {
+            return await Api.HelpersAsync(_closed.Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            return null;
         }
     }
 

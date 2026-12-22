@@ -113,6 +113,14 @@ public class ScanProgressViewTests
         Assert.Null(BackgroundWorkView.Left(new BackgroundTaskDto("ReadBarcodes", "lib", false), null));
     }
 
+    [Fact]
+    public void A_working_helper_shows_its_books_and_speed()
+    {
+        var helper = new HelperDto("h", "GEN13", DateTime.UnixEpoch, null, "WORKING", null, 48, 667, 40, 42.9);
+        Assert.Equal($"{Text.HelperHolding(48)}, {Text.HelperSpeed(42.9)}", BackgroundWorkView.Helper(helper));
+        Assert.Equal(Text.HelperHolding(48), BackgroundWorkView.Helper(helper with { BooksPerMinute = null }));
+    }
+
     private static LibraryStatsDto Stats { get; } = new("lib", 1, 10, 100, 1000, 0, 0, 10, 0, 0, 0, null, null);
 
     [Fact]
