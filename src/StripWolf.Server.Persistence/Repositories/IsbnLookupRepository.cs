@@ -2,6 +2,8 @@ using StripWolf.Server.Application.Persistence;
 using System.Globalization;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
+using StripWolf.Formats.Catalogues;
+using StripWolf.Formats.Naming;
 
 namespace StripWolf.Server.Persistence.Repositories;
 
@@ -307,7 +309,7 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
         if (newRelease is not null) filled.Add(IsbnLookupFields.ReleaseDate);
         string? newNumber = null;
         float? newNumberSort = null;
-        if (!numberLock && !numberSortLock && !numberImported && input.Number is { } number && SameSeries(input.Series, seriesTitle)
+        if (!numberLock && !numberSortLock && !numberImported && input.Number is { } number && BookRecordMerge.SameSeries(input.Series, seriesTitle)
             && float.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var sort) && float.IsFinite(sort))
         {
             newNumber = number;
@@ -383,26 +385,6 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
         }
         return filled;
     }
-
-    /// <summary>
-    /// The catalogue's series is the book's series: their folded titles are equal, or the catalogue's ends with the book's as whole
-    /// words (catalogue "Die Legende der Drachenritter", folder "Drachenritter"; not "Die große Asterix-Comic-Kollektion", a
-    /// collection that numbers its volumes on its own, and not "Thorgal" for "Die Welten von Thorgal", a spin-off); false without a
-    /// series in the catalogue
-    /// </summary>
-    internal static bool SameSeries(string? catalogue, string series)
-    {
-        if (string.IsNullOrWhiteSpace(catalogue))
-        {
-            return false;
-        }
-        var a = TextKey.Fold(catalogue).Trim();
-        var b = TextKey.Fold(series).Trim();
-        return a == b || EndsWithWords(a, b);
-    }
-
-    private static bool EndsWithWords(string text, string end) =>
-        end.Length >= 3 && text.Length > end.Length && text.EndsWith(end, StringComparison.Ordinal) && !char.IsLetterOrDigit(text[^(end.Length + 1)]);
 
     /// <summary>Appends the links whose URL the book does not have yet; true when one was added</summary>
     private static bool AddLinks(DbSession session, string bookId, IReadOnlyList<WebLink> links)

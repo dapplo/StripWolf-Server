@@ -1,4 +1,5 @@
-using StripWolf.Server.Domain;
+using StripWolf.Formats.Naming;
+
 namespace StripWolf.Server.Persistence;
 
 /// <summary>

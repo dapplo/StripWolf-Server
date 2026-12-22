@@ -1,4 +1,5 @@
 using StripWolf.Server.Persistence.Repositories;
+using StripWolf.Formats.Catalogues;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -17,7 +18,7 @@ public class IsbnLookupDataTests
     [InlineData("XO", "XO", true)]
     [InlineData("XO", "XOR", false)]
     public void Catalogue_series_must_match_the_book_series(string? catalogue, string series, bool same) =>
-        Assert.Equal(same, IsbnLookupRepository.SameSeries(catalogue, series));
+        Assert.Equal(same, BookRecordMerge.SameSeries(catalogue, series));
 
     [Theory]
     [InlineData("title:KB,authors:KB,links:KB", "", "title:KB,authors:KB,links:KB")]

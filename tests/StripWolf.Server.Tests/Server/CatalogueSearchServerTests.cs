@@ -53,7 +53,7 @@ public class CatalogueSearchServerTests
         var fake = new FakeKb();
         using var server = new TestServer();
         server.Settings["StripWolf:IsbnLookup:RequestIntervalMilliseconds"] = "0";
-        server.ExtraServices = services => services.AddSingleton(new StripWolf.Server.Catalogues.CatalogueTransport(fake));
+        server.ExtraServices = services => services.AddSingleton(new StripWolf.Catalogues.CatalogueTransport(fake));
         var path = Path.Combine(server.LibraryPath, "Suske en Wiske", "Suske en Wiske 145 - De stalen bloempot.cbz");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         CoreTestFiles.WriteZip(path, [("01.jpg", CoreTestFiles.Jpeg(200, 300)), ("02.jpg", CoreTestFiles.Jpeg(200, 300))]);

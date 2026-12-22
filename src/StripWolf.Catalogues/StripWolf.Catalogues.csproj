@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The online book catalogues shared by the server and the StripWolf app, published as the NuGet package
+    Dapplo.StripWolf.Catalogues (docs/packages.md): the HTTP client and the answer parsers (docs/isbn-lookup.md). The types a caller
+    uses (IBookCatalogues, BookRecord, BookRecordMerge) are in Formats. AOT and trimming safe, no keys inside: each user enters
+    their own.
+  -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <IsPackable>true</IsPackable>
+    <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md) -->
+    <Version>1.0.0</Version>
+    <PackageId>Dapplo.StripWolf.Catalogues</PackageId>
+    <Description>Book details for comics from online catalogues, by ISBN or by the UPC of a US issue, as StripWolf looks them up: Deutsche Nationalbibliothek, Bibliothèque nationale de France, KB (Netherlands), Library of Congress, Open Library, Google Books and Metron. Paced and rate limited per catalogue. AOT and trimming safe, no other library, works on Android and iOS.</Description>
+    <PackageTags>stripwolf;comics;isbn;upc;catalogue;metadata;metron</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Formats\StripWolf.Formats.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

@@ -26,6 +26,10 @@ public class ArchitectureTests
     // the Imaging adapter; the core sees barcodes through the formats' LuminanceImage and BarcodeResult
     private const string Barcodes = "StripWolf.Barcodes";
 
+    // The online catalogues shared with the StripWolf app (NuGet package Dapplo.StripWolf.Catalogues): only the formats, used only by
+    // the Catalogues adapter; the core sees them through the formats' IBookCatalogues
+    private const string Catalogues = "StripWolf.Catalogues";
+
     // Everything this repository builds, apart from the host (the composition root) and the dev-only Aspire projects
     private static readonly string[] Ours =
     [
@@ -49,6 +53,20 @@ public class ArchitectureTests
     [Fact]
     public void Barcodes_depend_only_on_the_formats() =>
         Assert.Equal([Formats], NonBcl(Barcodes));
+
+    // nothing but .NET itself: a logging or HTTP library would come along into the app
+    [Fact]
+    public void Catalogues_depend_only_on_the_formats() =>
+        Assert.Equal([Formats], Load(Catalogues).GetReferencedAssemblies().Select(a => a.Name!).Where(n => !n.StartsWith("System.") && n != "netstandard"));
+
+    [Theory]
+    [InlineData(Domain)]
+    [InlineData(Application)]
+    [InlineData(Web)]
+    [InlineData("StripWolf.Server.StripWolfApi")]
+    [InlineData("StripWolf.Server.Client")]
+    public void Only_the_catalogues_adapter_uses_the_catalogue_client(string assembly) =>
+        Assert.DoesNotContain(Catalogues, Load(assembly).GetReferencedAssemblies().Select(a => a.Name));
 
     [Theory]
     [InlineData(Domain)]

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace StripWolf.Server.Catalogues;
+namespace StripWolf.Catalogues;
 
 /// <summary>
 /// Reads the answer of the Open Library Books API (<c>/api/books?bibkeys=ISBN:…&amp;jscmd=data&amp;format=json</c>) into a
@@ -51,14 +51,13 @@ public static class OpenLibraryParser
         if (book.TryGetProperty("publishers", out var publishers) && publishers.ValueKind == JsonValueKind.Array)
         {
             publisher = publishers.EnumerateArray().Select(p => BookRecords.Clean(p.ValueKind == JsonValueKind.String ? p.GetString() : Str(p, "name")))
-                .FirstOrDefault(p => p is not null);
+                .FirstOrDefault(p => p is not null && !p.Equals("n/a", StringComparison.OrdinalIgnoreCase));
         }
         var summary = BookRecords.PlainText(StrOrValue(book, "notes"));
         if (summary is null && book.TryGetProperty("excerpts", out var excerpts) && excerpts.ValueKind == JsonValueKind.Array)
         {
             summary = excerpts.EnumerateArray().Select(e => BookRecords.PlainText(Str(e, "text"))).FirstOrDefault(s => s is not null);
         }
-        var url = Str(book, "url");
         return new BookRecord
         {
             Source = LookupSources.OpenLibrary,
@@ -67,7 +66,19 @@ public static class OpenLibraryParser
             ReleaseDate = BookRecords.ParseDate(Str(book, "publish_date")),
             Summary = summary,
             Authors = authors,
-            Url = url is not null && url.StartsWith("https://openlibrary.org/", StringComparison.Ordinal) ? url : null,
+            Url = Link(Str(book, "url")),
+        };
+    }
+
+    /// <summary>The book's page as a https link: the API answers "http://openlibrary.org/…"; null for any other host</summary>
+    private static string? Link(string? url)
+    {
+        const string site = "https://openlibrary.org/", plain = "http://openlibrary.org/";
+        return url switch
+        {
+            not null when url.StartsWith(site, StringComparison.Ordinal) => url,
+            not null when url.StartsWith(plain, StringComparison.Ordinal) => string.Concat(site, url.AsSpan(plain.Length)),
+            _ => null
         };
     }
 

@@ -1,7 +1,7 @@
 using System.Xml;
 using System.Xml.Linq;
 
-namespace StripWolf.Server.Catalogues;
+namespace StripWolf.Catalogues;
 
 /// <summary>
 /// Reads the answer of the Bibliothèque nationale de France's SRU interface (<c>recordSchema=unimarcxchange</c>: UNIMARC in

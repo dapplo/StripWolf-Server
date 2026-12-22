@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
-using StripWolf.Server.Domain.Lookup;
-using StripWolf.Server.Catalogues;
+using StripWolf.Formats.Catalogues;
+using StripWolf.Catalogues;
 
 namespace StripWolf.Server.Tests.Core;
 
@@ -164,6 +164,17 @@ public class BookLookupParserTests
             OpenLibraryParser.Parse(Utf8(OpenLibraryAnswer().Replace("ISBN:" + Isbn, "ISBN:" + KbSparqlParser.Isbn10(Isbn))), Isbn)!.Title);
         Assert.ThrowsAny<JsonException>(() => OpenLibraryParser.Parse(Utf8("{"), Isbn));
     }
+
+    [Theory]
+    [InlineData("http://openlibrary.org/books/OL45715060M/Kaarib_Tome_3", "https://openlibrary.org/books/OL45715060M/Kaarib_Tome_3")]
+    [InlineData("https://openlibrary.org.example.com/books/OL1M", null)]
+    [InlineData("javascript:alert(1)", null)]
+    public void Open_library_links_are_https_and_only_to_open_library(string url, string? expected) =>
+        Assert.Equal(expected, OpenLibraryParser.Parse(Utf8(OpenLibraryAnswer().Replace("https://openlibrary.org/books/OL1M/die-legende", url)), Isbn)!.Url);
+
+    [Fact]
+    public void Open_library_publisher_not_known_is_none() =>
+        Assert.Null(OpenLibraryParser.Parse(Utf8(OpenLibraryAnswer().Replace("Splitter Verlag", "n/a")), Isbn)!.Publisher);
 
     public static string GoogleBooksAnswer(string isbn = Isbn) => $$$"""
         {"kind": "books#volumes", "totalItems": 2, "items": [

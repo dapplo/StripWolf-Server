@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace StripWolf.Server.Catalogues;
+namespace StripWolf.Catalogues;
 
 /// <summary>
 /// Reads the answers of the Metron API (docs/isbn-lookup.md, "UPC lookup"): the issue list (<c>/api/issue/?upc=…</c>,

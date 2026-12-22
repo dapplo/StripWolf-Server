@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Domain.Lookup;
+namespace StripWolf.Formats.Catalogues;
 
 /// <summary>
 /// Which catalogues are asked about an ISBN, by its registration group (the prefix that names the country or language area,

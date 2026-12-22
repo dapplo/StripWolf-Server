@@ -2,8 +2,9 @@
 
 Library option `lookupIsbnMetadata` (browser: "Fill in book details by ISBN or UPC (online)", **off** by default). Books with an ISBN
 (from ComicInfo.xml `GTIN`, EPUB metadata, the back-cover barcode or an edit) get their **empty** details filled from online
-catalogues; comics without an ISBN whose barcode is the UPC of a single issue get them from Metron (see "UPC lookup"). Code: `Domain/Lookup/` (book records, merge rules), `StripWolf.Server.Catalogues` (HTTP clients and parsers, behind the port
-`IBookCatalogues`), `Application/IsbnLookup/` (`IsbnLookupService`, the background task), `Persistence/Repositories/IsbnLookupRepository.cs`.
+catalogues; comics without an ISBN whose barcode is the UPC of a single issue get them from Metron (see "UPC lookup"). Code: `StripWolf.Formats/Catalogues/` (book records, merge rules,
+the port `IBookCatalogues`) and `StripWolf.Catalogues` (HTTP client and parsers), both shared with the StripWolf app
+([packages.md](packages.md)); `StripWolf.Server.Catalogues` (the client with the server's settings), `Domain/Lookup/` (several ISBNs, lining up issues), `Application/IsbnLookup/` (`IsbnLookupService`, the background task), `Persistence/Repositories/IsbnLookupRepository.cs`.
 
 It is off by default because it sends the library's ISBNs to third parties. Nothing else leaves the server: no file names, titles,
 user names or addresses; the User-Agent names the server (`StripWolf-Server/<version> (+https://github.com/dapplo/StripWolf-Server)`)
@@ -16,7 +17,7 @@ is plain HTTP) cannot send the server to an address of the local network; such a
 
 A national library knows its own country's books best, so which catalogues are asked, and in which order, depends on the ISBN's
 registration group (the digits after 978/979 that name a country or language area). They are asked one after the other until
-every value a book can get is known. Built in (`IsbnSourceGroups`, Domain):
+every value a book can get is known. Built in (`IsbnSourceGroups`):
 
 | ISBN prefix | Area | Catalogues |
 |---|---|---|
@@ -74,7 +75,7 @@ authors from the first record that has any).
 US comics (and many others sold in North America) carry no ISBN but a UPC: 12 digits for the publisher and the series, and a
 5-digit add-on beside it for the issue (three digits for the issue number, one for the cover, one for the printing). The barcode
 search reads both (`docs/architecture.md`, "Barcodes"; a ComicInfo.xml `GTIN` with the add-on counts too) and keeps them in
-`book_gtin` as `0759606095582+00111` (`IssueCodes`, Domain). Only North American codes (an EAN-13 starting with 0 or 1, as a
+`book_gtin` as `0759606095582+00111` (`IssueCodes`). Only North American codes (an EAN-13 starting with 0 or 1, as a
 UPC-A is written as an EAN-13) count as a UPC: a European periodical's ISSN (977) or a national product code (87 the Netherlands,
 54 Belgium, ...) with a 5-digit add-on still groups duplicates, but no comic database knows it, so it is not looked up and not
 counted on the library card (`booksUpcCount`). The book page shows admins the code the barcode search read, what its first digits

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace StripWolf.Server.Catalogues;
+namespace StripWolf.Catalogues;
 
 /// <summary>
 /// Asks and reads the linked data of the KB, the national library of the Netherlands (<c>https://data.bibliotheken.nl/sparql</c>,

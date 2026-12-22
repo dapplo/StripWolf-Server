@@ -1,12 +1,11 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Xml;
-using Microsoft.Extensions.Logging;
-using StripWolf.Server.Application;
-using StripWolf.Server.Application.Configuration;
 
-namespace StripWolf.Server.Catalogues;
+namespace StripWolf.Catalogues;
 
 /// <summary>The HTTP connection to the catalogues (replaceable in tests)</summary>
 public sealed class CatalogueTransport(HttpMessageHandler handler) : IDisposable
@@ -34,12 +33,18 @@ public sealed class CatalogueTransport(HttpMessageHandler handler) : IDisposable
 /// Asks one catalogue about one ISBN (docs/isbn-lookup.md): Deutsche Nationalbibliothek (SRU, MARC21-xml), Bibliothèque nationale
 /// de France (SRU, UNIMARC), Library of Congress (SRU, MARCXML), Open Library (Books API) or Google Books (volumes API); or Metron about
 /// the UPC of a single issue (<see cref="IssueCodes"/>, with the configured account, docs/isbn-lookup.md "UPC lookup"). Which ones,
-/// and in which order, depends on the ISBN's registration group (<see cref="IsbnSourceGroups"/>). One request at a time per catalogue, at least <see cref="IsbnLookupSettings.RequestIntervalMilliseconds"/>
+/// and in which order, depends on the ISBN's registration group (<see cref="IsbnSourceGroups"/>). One request at a time per catalogue, at least <see cref="ICatalogueSettings.RequestIntervalMilliseconds"/>
 /// apart; a catalogue that answered 429 or 503 is not asked again before its Retry-After (at least a minute). Answers are bounded
-/// (<see cref="MaxAnswerBytes"/>) and parsed without DTDs or reflection. The User-Agent names the server and, when configured, a
-/// contact address (Open Library asks for one); nothing else about the server or its users is sent, only the ISBN.
+/// (<see cref="MaxAnswerBytes"/>) and parsed without DTDs or reflection. The User-Agent names the program and, when configured, a
+/// contact address (Open Library asks for one); nothing else about the program or its users is sent, only the ISBN.
 /// </summary>
-public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptions options, TimeProvider clock, ILogger<CatalogueClient> logger) : IBookCatalogues
+/// <param name="transport">The HTTP connection; its owner disposes it</param>
+/// <param name="settings">Read anew for every request, so a key or account entered later is used at once</param>
+/// <param name="product">The program the User-Agent names</param>
+/// <param name="clock">Paces the requests and times the blocks</param>
+/// <param name="log">Gets what goes wrong with a catalogue, as a level and a message without keys or passwords; null: nothing is logged</param>
+public sealed class CatalogueClient(CatalogueTransport transport, ICatalogueSettings settings, CatalogueProduct product, TimeProvider clock,
+    Action<TraceLevel, string>? log = null) : IBookCatalogues
 {
     /// <summary>Larger answers are refused (a catalogue record is a few KiB)</summary>
     public const int MaxAnswerBytes = 2 * 1024 * 1024;
@@ -47,7 +52,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
     private static readonly TimeSpan MinBackoff = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromHours(6);
 
-    private readonly IsbnLookupSettings _settings = options.IsbnLookup;
+    private readonly ICatalogueSettings _settings = settings;
     private readonly Dictionary<string, SourceState> _sources = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
 
@@ -133,8 +138,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         }
         if (warn)
         {
-            logger.LogWarning("ISBN lookup: {Source} gave {Count} answers in a row that could not be read ({Reason}); its interface may have changed, see docs/isbn-lookup.md",
-                source, UnreadableWarningThreshold, answer.Problem);
+            Log(TraceLevel.Warning, $"ISBN lookup: {source} gave {UnreadableWarningThreshold} answers in a row that could not be read ({answer.Problem}); its interface may have changed, see docs/isbn-lookup.md");
         }
     }
 
@@ -192,11 +196,11 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
     public bool LooksUpUpcs => HasMetronAccount(_settings);
 
     /// <summary>Whether a Metron account (user name and password) is configured</summary>
-    public static bool HasMetronAccount(IsbnLookupSettings settings) =>
+    public static bool HasMetronAccount(ICatalogueSettings settings) =>
         HasMetronToken(settings) || (!string.IsNullOrWhiteSpace(settings.MetronUsername) && !string.IsNullOrEmpty(settings.MetronPassword));
 
     /// <summary>Whether Metron is signed in to with an API token (preferred over user name and password)</summary>
-    public static bool HasMetronToken(IsbnLookupSettings settings) => !string.IsNullOrWhiteSpace(settings.MetronApiToken);
+    public static bool HasMetronToken(ICatalogueSettings settings) => !string.IsNullOrWhiteSpace(settings.MetronApiToken);
 
     /// <summary>Metron allows 20 requests a minute per account (docs/isbn-lookup.md, "UPC lookup")</summary>
     public static readonly TimeSpan MetronInterval = TimeSpan.FromMilliseconds(3100);
@@ -209,7 +213,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         {
             if (IsbnSourceGroups.NormalizePrefix(prefix) is null)
             {
-                logger.LogWarning("Ignoring StripWolf:IsbnLookup:SourcesByGroup:{Prefix}: not an ISBN prefix (like 9783 or 978-3)", prefix);
+                Log(TraceLevel.Warning, $"Ignoring the catalogue list SourcesByGroup:{prefix}: not an ISBN prefix (like 9783 or 978-3)");
                 continue;
             }
             overrides[prefix] = Known(sources, "SourcesByGroup:" + prefix);
@@ -228,7 +232,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             }
             if (LookupSources.Parse(value) is not { } source)
             {
-                logger.LogWarning("Unknown ISBN lookup source {Source} in StripWolf:IsbnLookup:{Key} (known: {Known})", value, key, string.Join(", ", LookupSources.All));
+                Log(TraceLevel.Warning, $"Unknown ISBN lookup source {value} in the catalogue list {key} (known: {string.Join(", ", LookupSources.All)})");
             }
             else if (!list.Contains(source))
             {
@@ -279,8 +283,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             if (answer.Outcome == CatalogueOutcome.RateLimited)
             {
                 Block(state, source, answer.RetryAfter, answer.Problem);
-                logger.LogWarning("ISBN lookup: {Source} asked to slow down ({Problem}); not asked again before {Until:u}", source,
-                    answer.Problem ?? "rate limit", state.BlockedUntil);
+                Log(TraceLevel.Warning, $"ISBN lookup: {source} asked to slow down ({answer.Problem ?? "rate limit"}); not asked again before {state.BlockedUntil:u}");
                 answer = answer with { RetryAfter = state.BlockedUntil };
             }
             return answer;
@@ -435,8 +438,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             if (answer.Outcome == CatalogueOutcome.RateLimited)
             {
                 Block(state, source, answer.RetryAfter, answer.Problem);
-                logger.LogWarning("Catalogue search: {Source} asked to slow down ({Problem}); not asked again before {Until:u}", source,
-                    answer.Problem ?? "rate limit", state.BlockedUntil);
+                Log(TraceLevel.Warning, $"Catalogue search: {source} asked to slow down ({answer.Problem ?? "rate limit"}); not asked again before {state.BlockedUntil:u}");
                 return new CatalogueListAnswer<T>(CatalogueOutcome.RateLimited, [], state.BlockedUntil, answer.Problem);
             }
             if (answer.Outcome == CatalogueOutcome.Failed)
@@ -490,7 +492,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         for (var page = 1; page <= maxPages; page++)
         {
             var more = false;
-            var answer = await ListOneAsync(LookupSources.Metron, LookupSources.Metron, page == 1 ? url : url + "&page=" + page.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            var answer = await ListOneAsync(LookupSources.Metron, LookupSources.Metron, page == 1 ? url : url + "&page=" + page.ToString(CultureInfo.InvariantCulture),
                 "application/json", body =>
                 {
                     var read = parse(body);
@@ -560,7 +562,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
-            logger.LogDebug("A catalogue cover could not be read: {Reason}", exception.Message);
+            Log(TraceLevel.Verbose, $"A catalogue cover could not be read: {exception.Message}");
             return null;
         }
         finally
@@ -664,7 +666,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             }
             if (id is { } issue)
             {
-                return await RequestAsync(state, LookupSources.Metron, code, api + issue.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/", cancellationToken,
+                return await RequestAsync(state, LookupSources.Metron, code, api + issue.ToString(CultureInfo.InvariantCulture) + "/", cancellationToken,
                     MetronParser.ParseIssue);
             }
         }
@@ -699,7 +701,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             using var response = await SendFollowingRedirectsAsync(request, timeout.Token);
             if (response is null)
             {
-                logger.LogInformation("ISBN lookup: {Source} redirected the request for {Isbn} to another host; not followed", source, isbn);
+                Log(TraceLevel.Info, $"ISBN lookup: {source} redirected the request for {isbn} to another host; not followed");
                 return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "redirected to another host");
             }
             if (source == LookupSources.Metron && response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -730,14 +732,14 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             }
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogInformation("ISBN lookup: {Source} answered {Status} for {Isbn}", source, (int)response.StatusCode, isbn);
+                Log(TraceLevel.Info, $"ISBN lookup: {source} answered {(int)response.StatusCode} for {isbn}");
                 return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: $"HTTP {(int)response.StatusCode}");
             }
             if (response.Content.Headers.ContentLength > MaxAnswerBytes)
             {
                 return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "answer too large", Unreadable: true);
             }
-            await using var body = new PooledBufferStream();
+            await using var body = new MemoryStream();
             await using (var stream = await response.Content.ReadAsStreamAsync(timeout.Token))
             {
                 var buffer = new byte[16 * 1024];
@@ -746,7 +748,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
                 {
                     if (body.Length + read > MaxAnswerBytes)
                     {
-                        logger.LogInformation("ISBN lookup: the answer of {Source} for {Isbn} is too large", source, isbn);
+                        Log(TraceLevel.Info, $"ISBN lookup: the answer of {source} for {isbn} is too large");
                         return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "answer too large", Unreadable: true);
                     }
                     body.Write(buffer, 0, read);
@@ -766,17 +768,17 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogInformation("ISBN lookup: {Source} did not answer in time for {Isbn}", source, isbn);
+            Log(TraceLevel.Info, $"ISBN lookup: {source} did not answer in time for {isbn}");
             return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "no answer in time");
         }
         catch (Exception exception) when (exception is XmlException or JsonException)
         {
-            logger.LogInformation("ISBN lookup: the answer of {Source} about {Isbn} could not be read: {Reason}", source, isbn, exception.Message);
+            Log(TraceLevel.Info, $"ISBN lookup: the answer of {source} about {isbn} could not be read: {exception.Message}");
             return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "unreadable answer: " + Truncate(exception.Message), Unreadable: true);
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
-            logger.LogInformation("ISBN lookup: {Source} could not be asked about {Isbn}: {Reason}", source, isbn, exception.Message);
+            Log(TraceLevel.Info, $"ISBN lookup: {source} could not be asked about {isbn}: {exception.Message}");
             return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: Truncate(exception.Message));
         }
     }
@@ -874,9 +876,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
 
     private string UserAgent()
     {
-        var version = ServerVersion.Current;
-        var plus = version.IndexOf('+');
-        var agent = $"StripWolf-Server/{(plus > 0 ? version[..plus] : version)} (+https://github.com/dapplo/StripWolf-Server";
+        var agent = $"{product.Name}/{product.Version} (+{product.Url}";
         var contact = _settings.ContactEmail?.Trim();
         if (!string.IsNullOrEmpty(contact) && contact.Length <= 200 && contact.Contains('@') && contact.All(c => c > ' ' && c < 127 && c is not '(' and not ')'))
         {
@@ -884,4 +884,10 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         }
         return agent + ")";
     }
+
+    private void Log(TraceLevel level, FormattableString message) => log?.Invoke(level, message.ToString(CultureInfo.InvariantCulture));
 }
+
+/// <summary>The program that asks the catalogues, for the User-Agent: <c>Name/Version (+Url)</c></summary>
+/// <param name="Version">Without build metadata ("1.2.3")</param>
+public sealed record CatalogueProduct(string Name, string Version, string Url);

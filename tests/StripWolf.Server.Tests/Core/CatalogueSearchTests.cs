@@ -1,5 +1,5 @@
-using StripWolf.Server.Catalogues;
-using StripWolf.Server.Domain.Lookup;
+using StripWolf.Catalogues;
+using StripWolf.Formats.Catalogues;
 using Book = StripWolf.Server.Domain.Book;
 using BookMetadata = StripWolf.Server.Domain.BookMetadata;
 

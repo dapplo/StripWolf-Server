@@ -1,4 +1,6 @@
-namespace StripWolf.Server.Domain.Lookup;
+using StripWolf.Formats.Naming;
+
+namespace StripWolf.Formats.Catalogues;
 
 /// <summary>Combines the records of several catalogues: per value the first catalogue (in the configured order) that has one wins</summary>
 public static class BookRecordMerge
@@ -26,6 +28,30 @@ public static class BookRecordMerge
             Authors = useful.FirstOrDefault(r => r.Authors.Count > 0)?.Authors ?? [],
         };
     }
+
+    /// <summary>Every value a book can get is known: no need to ask the next catalogue</summary>
+    public static bool IsComplete(IReadOnlyList<BookRecord> records) =>
+        Merge(records) is { Title: not null, Publisher: not null, ReleaseDate: not null, Summary: not null, Language: not null } merged && merged.Authors.Count > 0;
+
+    /// <summary>
+    /// The catalogue's series is the book's series: their folded titles are equal, or the catalogue's ends with the book's as whole
+    /// words (catalogue "Die Legende der Drachenritter", folder "Drachenritter"; not "Die große Asterix-Comic-Kollektion", a
+    /// collection that numbers its volumes on its own, and not "Thorgal" for "Die Welten von Thorgal", a spin-off); false without a
+    /// series in the catalogue
+    /// </summary>
+    public static bool SameSeries(string? catalogue, string series)
+    {
+        if (string.IsNullOrWhiteSpace(catalogue))
+        {
+            return false;
+        }
+        var a = TextKey.Fold(catalogue).Trim();
+        var b = TextKey.Fold(series).Trim();
+        return a == b || EndsWithWords(a, b);
+    }
+
+    private static bool EndsWithWords(string text, string end) =>
+        end.Length >= 3 && text.Length > end.Length && text.EndsWith(end, StringComparison.Ordinal) && !char.IsLetterOrDigit(text[^(end.Length + 1)]);
 
     /// <summary>
     /// Which catalogue gave each merged value (the same choice as <see cref="Merge"/>), by the field names of the lookup
