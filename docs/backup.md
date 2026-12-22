@@ -111,6 +111,8 @@ else and ending with `Prepared the start in <n> s`.
 - **While running**: any SQLite "database disk image is malformed" or "not a database" error marks the database damaged: a banner for
   admins on every page, the Backups page says when and what, and scheduled backups and the retention stop.
 - **Once a day** the scheduler runs the quick check again, not while the background work is paused (also "Check the database" on the Backups page).
+  Both use a new database connection: SQLite's full-text search remembers the layout of the search index per connection, and a check on
+  a connection that searched before the last write reports `fts5: checksum mismatch` although nothing is damaged.
 
 ## Recovering
 
