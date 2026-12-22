@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Driven adapter for image work (ImageSharp): page conversion, thumbnails and mosaics, JPEG encoding of rendered PDF pages, and EAN-13 barcodes (the Dapplo.StripWolf.Barcodes package, ZXing.Net) -->
+  <!-- Driven adapter for image work (ImageSharp): page conversion, thumbnails and mosaics, JPEG encoding of rendered PDF pages, and EAN-13 barcodes (the Dapplo.StripWolf.Barcodes package) -->
 
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>

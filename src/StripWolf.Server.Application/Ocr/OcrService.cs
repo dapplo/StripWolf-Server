@@ -349,6 +349,14 @@ public sealed class OcrService(
                 codePage = number;
             }
         }
+        OcrScan? Found(IReadOnlyList<string> lines, bool backCover, int number) =>
+            IsbnText.Ranked(lines, backCover) is [var isbn, ..] ranked
+                ? new OcrScan(OcrResults.Found, isbn.Isbn, number, isbn.Line, textPages, watch.Elapsed.TotalSeconds)
+                {
+                    // the others too (a digital album prints its print edition's): the lookup tries each, the duplicates match them
+                    Isbns = ranked.ConvertAll(found => found.Isbn),
+                }
+                : null;
         // what earlier searches of this file kept: a page read before gives its lines again, a page turned down is not tested again
         // (docs/ocr.md, "What is kept"); so a search by a new version reads only what no search read before
         var kept = store
@@ -358,10 +366,15 @@ public sealed class OcrService(
         // a solid archive is read once for the pages at its front and once for the ones at its back, not once per page: the
         // pages of the plan no earlier search kept, and the front cover
         var plan = order.Plan(shapes);
+        // a barcode the barcode search saw but could not read: its digits are read first, from close up (docs/ocr.md, "Close-up of a barcode")
+        var unread = await barcodes.GetUnreadPageAsync(bookId, info.FileSize, info.FileLastModified, cancellationToken) is { } seen && seen <= pageList.Count
+            ? pageList[seen - 1]
+            : null;
         await using var ahead = pages.Ahead(book, [.. plan
             .Where(planned => !kept.TryGetValue(planned.Page, out var known) || (known.Lines is null && planned.BackCover))
             .Select(planned => pageList[planned.Page - 1])
-            .Concat(pageList.Count > 1 && !(kept.TryGetValue(1, out var cover) && cover.Lines is not null) ? [pageList[0]] : [])]);
+            .Concat(pageList.Count > 1 && !(kept.TryGetValue(1, out var cover) && cover.Lines is not null) ? [pageList[0]] : [])
+            .Concat(unread is null ? [] : [unread]).DistinctBy(page => page.Number)]);
         async Task<IReadOnlyList<string>?> LinesAsync(BookPageInfo page, bool textOnly)
         {
             if (kept.TryGetValue(page.Number, out var known))
@@ -375,7 +388,7 @@ public sealed class OcrService(
                     return null;
                 }
             }
-            var read = await ReadTextAsync(reader, book, page, buffer, cancellationToken, textOnly, zoom: codePages.Contains(page.Number), ahead);
+            var read = await ReadTextAsync(reader, book, page, buffer, cancellationToken, textOnly, codePages.Contains(page.Number) ? TextLook.AddOns : TextLook.Page, ahead);
             var lines = read?.ConvertAll(line => line.Text);
             learned.Add(new OcrPageText(page.Number, lines is null ? TextPage.Version : ImprintPages.ReadVersion, lines));
             return lines;
@@ -385,7 +398,32 @@ public sealed class OcrService(
         using var place = archives.ReserveForBackgroundWork();
         try
         {
-            foreach (var (number, backCover) in plan)
+            if (unread is not null)
+            {
+                try
+                {
+                    if (await ReadTextAsync(reader, book, unread, buffer, cancellationToken, textOnly: false, TextLook.CloseUp, ahead) is { } read)
+                    {
+                        var lines = read.ConvertAll(line => line.Text);
+                        readPages.Add(unread.Number);
+                        if (Found(lines, backCover: true, unread.Number) is { } found)
+                        {
+                            result = found;
+                        }
+                        else
+                        {
+                            TakeCode(lines, unread.Number);
+                        }
+                    }
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    logger.LogDebug("The barcode on page {Page} of book {BookId} could not be read as text: {Reason}", unread.Number, bookId, exception.Message);
+                    failedPages.Add(unread.Number);
+                }
+            }
+            // an ISBN, or an issue of a periodical, which has no ISBN to look for: nothing more to read
+            foreach (var (number, backCover) in result is null && code?.AddOn is null ? plan : [])
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!backCover && textPages >= maxTextPages)
@@ -406,13 +444,9 @@ public sealed class OcrService(
                     {
                         textPages++;
                     }
-                    if (IsbnText.Ranked(lines, backCover) is [var isbn, ..] ranked)
+                    if (Found(lines, backCover, page.Number) is { } found)
                     {
-                        // the others too (a digital album prints its print edition's): the lookup tries each, the duplicates match them
-                        result = new OcrScan(OcrResults.Found, isbn.Isbn, page.Number, isbn.Line, textPages, watch.Elapsed.TotalSeconds)
-                        {
-                            Isbns = ranked.ConvertAll(found => found.Isbn),
-                        };
+                        result = found;
                         break;
                     }
                     TakeCode(lines, page.Number);
@@ -466,7 +500,7 @@ public sealed class OcrService(
             Seconds = result.Seconds + before,
             Code = code?.Stored,
             CodePage = code is null ? null : codePage,
-            ReadPages = readPages,
+            ReadPages = [.. readPages.Distinct()],
             FailedPages = failedPages,
             PageTexts = learned,
         };
@@ -485,9 +519,9 @@ public sealed class OcrService(
     }
 
     /// <summary>The lines of a page of text only, read by OCR; null when the page is not one (<paramref name="textOnly"/> false: any page)</summary>
-    /// <remarks><paramref name="zoom"/>: a page a barcode may be printed on, where an add-on without its code is looked at closer (<see cref="IssueCodeZoom"/>)</remarks>
+    /// <remarks>A close-up gives null when it shows no number</remarks>
     private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, ReadableBook book, BookPageInfo page, Func<int, byte[]> buffer,
-        CancellationToken cancellationToken, bool textOnly = true, bool zoom = false, PagesAhead? ahead = null)
+        CancellationToken cancellationToken, bool textOnly = true, TextLook look = TextLook.Page, PagesAhead? ahead = null)
     {
         if (PdfPages.IsPdf(book.Info))
         {
@@ -495,7 +529,7 @@ public sealed class OcrService(
             {
                 if (converted is not null)
                 {
-                    return await ReadTextAsync(reader, converted, cancellationToken, textOnly, buffer, zoom);
+                    return await ReadTextAsync(reader, converted, cancellationToken, textOnly, buffer, look);
                 }
             }
             using var image = await pdf.GetPageImageAsync(book.Path, page.Number - 1, PdfRenderLongEdge, PdfPriority.Bulk, cancellationToken);
@@ -504,17 +538,17 @@ public sealed class OcrService(
                 await using var jpeg = new PooledBufferStream();
                 jpeg.Write(image.Jpeg.Span);
                 jpeg.Position = 0;
-                return await ReadTextAsync(reader, jpeg, cancellationToken, textOnly, buffer, zoom);
+                return await ReadTextAsync(reader, jpeg, cancellationToken, textOnly, buffer, look);
             }
             var textPage = await background.Run(() =>
             {
                 var grey = ImprintPages.FromPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel, buffer(image.Width * image.Height));
                 return !textOnly || TextPage.IsText(ImprintPages.Reduce(grey, TextPage.MinLongEdge)) ? ImprintPages.Reduce(grey, OcrLongEdge) : (LuminanceImage?)null;
             }, cancellationToken);
-            return textPage is { } text ? await RecognizeAsync(reader, text, zoom, cancellationToken) : null;
+            return textPage is { } text ? await RecognizeAsync(reader, text, look, cancellationToken) : null;
         }
         await using var bytes = await pages.ReadPageAsync(book, page, cancellationToken, ahead);
-        return await ReadTextAsync(reader, bytes, cancellationToken, textOnly, buffer, zoom);
+        return await ReadTextAsync(reader, bytes, cancellationToken, textOnly, buffer, look);
     }
 
     /// <summary>
@@ -522,7 +556,7 @@ public sealed class OcrService(
     /// <paramref name="textOnly"/> false: any page, decoded once)
     /// </summary>
     private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, Stream page, CancellationToken cancellationToken, bool textOnly = true,
-        Func<int, byte[]>? buffer = null, bool zoom = false)
+        Func<int, byte[]>? buffer = null, TextLook look = TextLook.Page)
     {
         buffer ??= static length => new byte[length];
         if (textOnly)
@@ -548,14 +582,14 @@ public sealed class OcrService(
                 image.Pixels.AsSpan(0, length).CopyTo(pixels);
                 return new LuminanceImage(pixels, image.Width, image.Height);
             }, cancellationToken, WorkPriority.Background);
-        return await RecognizeAsync(reader, grey, zoom, cancellationToken);
+        return await RecognizeAsync(reader, grey, look, cancellationToken);
     }
 
     /// <summary>The lines of a decoded page, read on a background thread, as many pages at a time as <see cref="_recognition"/> lets in</summary>
-    private async Task<List<TextLine>> RecognizeAsync(ITextReader reader, LuminanceImage page, bool zoom, CancellationToken cancellationToken)
+    private async Task<List<TextLine>?> RecognizeAsync(ITextReader reader, LuminanceImage page, TextLook look, CancellationToken cancellationToken)
     {
         using var turn = await _recognition.EnterAsync(WorkPriority.Background, cancellationToken);
-        return await background.Run(() => Read(reader, page, zoom, cancellationToken), cancellationToken);
+        return await background.Run(() => Read(reader, page, look, cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -635,9 +669,26 @@ public sealed class OcrService(
         }
     }
 
-    /// <summary>The lines of a page; <paramref name="zoom"/>: with a closer look at an add-on without its code (<see cref="IssueCodeZoom"/>)</summary>
-    private static List<TextLine> Read(ITextReader reader, LuminanceImage page, bool zoom, CancellationToken cancellationToken) =>
-        zoom ? IssueCodeZoom.Read(reader, page, cancellationToken) : reader.Read(page, out _, cancellationToken);
+    /// <summary>The lines of a page</summary>
+    private static List<TextLine>? Read(ITextReader reader, LuminanceImage page, TextLook look, CancellationToken cancellationToken) => look switch
+    {
+        TextLook.CloseUp => BarcodeCloseUp.Read(reader, page, cancellationToken),
+        TextLook.AddOns => IssueCodeZoom.Read(reader, page, cancellationToken),
+        _ => reader.Read(page, out _, cancellationToken),
+    };
+
+    /// <summary>How a page is read</summary>
+    private enum TextLook
+    {
+        /// <summary>The page as a whole</summary>
+        Page,
+
+        /// <summary>The page as a whole, and an add-on without its code from closer (<see cref="IssueCodeZoom"/>): a page a barcode may be printed on</summary>
+        AddOns,
+
+        /// <summary>Only the barcode on it, from close up (<see cref="BarcodeCloseUp"/>)</summary>
+        CloseUp,
+    }
 
     /// <summary>This search as a task, for <see cref="Scanning.TaskQueue.HasWaitingAhead"/> (its order is the same for every library)</summary>
     private static readonly ReadIsbnTextTask Self = new(string.Empty);

@@ -1,4 +1,3 @@
-using StripWolf.Formats.Identifiers;
 using StripWolf.Formats.Images;
 using StripWolf.Formats.Metadata;
 using StripWolf.Server.Application.Persistence;
@@ -12,7 +11,8 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// still need it, and the result of each scan with the file state and the reader version it was made with. A book needs a scan
 /// when it is READY with pages, part of the catalogue (not ignored, not hidden by a replacement), has no ISBN (or one picked from a
 /// catalogue search, which the printing's own barcode replaces; none locked) and no GTIN in its ComicInfo.xml, and either was never
-/// scanned, its file changed since, or nothing was found by an older reader.
+/// scanned, its file changed since, nothing was found by an older reader, or an older
+/// reader found a UPC without its add-on.
 /// </summary>
 public sealed class BarcodeRepository(Database database) : IBarcodeRepository
 {
@@ -21,24 +21,20 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
         {InCatalogue}
         AND (bm.isbn = '' OR bm.isbn_source = '{IsbnSources.Matched}') AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
         AND (bc.book_id IS NULL OR bc.file_size <> b.file_size OR bc.file_last_modified <> b.file_last_modified
-             OR (bc.result <> '{BarcodeResults.Found}' AND NOT {Current(version)}))
+             OR (bc.result <> '{BarcodeResults.Found}' AND NOT {Current(version)}) OR {AddOnMissed})
         """;
 
     /// <summary>
-    /// The stored search (alias bc, of the book b with its media md) is as good as one by reader <paramref name="version"/>: made by
-    /// it, or by an earlier one, when <see cref="BarcodePages.AddedPagesVersion"/> is the current one, that would have read the book the
-    /// same way: its last page is taken for the back cover as before (<see cref="MayHaveAddedPages"/>) and, for the reader before
-    /// <see cref="BarcodePages.LargePagesVersion"/>, none of its barcode pages (<see cref="BarcodePages"/>: the covers and pages 2 and
-    /// 3) is read at a larger size since (<see cref="BarcodePages.IsReadLarger"/>). So a new version reads again only the books it can
-    /// change, not the whole library. Shared with <see cref="OcrRepository"/> (the OCR waits for the current barcode search).
+    /// The stored search (alias bc) is as good as one by reader <paramref name="version"/>. Shared with <see cref="OcrRepository"/>
+    /// (the OCR waits for the current barcode search).
     /// </summary>
-    internal static string Current(string version) => $"""
-        (bc.reader_version >= {version}
-         OR (bc.reader_version >= {BarcodePages.LargePagesVersion - 1} AND {version} = {BarcodePages.AddedPagesVersion} AND NOT {MayHaveAddedPages}
-             AND (bc.reader_version >= {BarcodePages.LargePagesVersion} OR NOT EXISTS (
-                 SELECT 1 FROM media_page lp
-                 WHERE lp.book_key = b.book_key AND lp.number IN (1, 2, 3, md.page_count) AND ({ReadLarger("MAX(COALESCE(lp.width, 0), COALESCE(lp.height, 0))")})))))
-        """;
+    internal static string Current(string version) => $"(bc.reader_version >= {version})";
+
+    /// <summary>
+    /// The barcode found (alias bc) is a UPC without the add-on that names the issue, read by a reader that often missed it (before
+    /// version 6): the page is read once more for it
+    /// </summary>
+    private const string AddOnMissed = $"(bc.result = '{BarcodeResults.Found}' AND bc.reader_version < 6 AND length(bc.code) = 13 AND bc.code LIKE '0%')";
 
     /// <summary>
     /// The last page of a book (aliases b, md) may not be its back cover (<see cref="BookCovers.BackCoverCandidates"/>): it is marked
@@ -52,10 +48,6 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
                    OR ABS(ep.width * fp.height - fp.width * ep.height) * 100 > fp.width * ep.height * {BookCovers.ShapeTolerancePercent}
                    OR {PageHashSql.Skipped("ep")} = 1))
         """;
-
-    /// <summary><see cref="BarcodePages.IsReadLarger"/> for a long edge in SQL</summary>
-    internal static string ReadLarger(string longEdge) =>
-        string.Join(" OR ", BarcodePages.LargerRanges.Select(range => $"{longEdge} BETWEEN {range.From} AND {range.To}"));
 
     /// <summary>
     /// A book a search may count (aliases b, md): READY with pages and part of the catalogue (not ignored, not hidden by a
@@ -75,7 +67,7 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
         {InCatalogue}
         AND bm.isbn_source <> '{IsbnSources.ComicInfo}' AND COALESCE(ci.gtin, '') = ''
         AND bc.book_id IS NOT NULL AND bc.file_size = b.file_size AND bc.file_last_modified = b.file_last_modified
-        AND (bc.result = '{BarcodeResults.Found}' OR {Current(version)})
+        AND ((bc.result = '{BarcodeResults.Found}' AND NOT {AddOnMissed}) OR {Current(version)})
         """;
 
     private const string PendingFrom = """
@@ -152,16 +144,13 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
     }
 
     /// <inheritdoc />
-    public Task<int?> NoneByVersionAsync(string bookId, long fileSize, DateTime fileLastModified, CancellationToken cancellationToken = default)
+    public Task<int?> GetUnreadPageAsync(string bookId, long fileSize, DateTime fileLastModified, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
-            var command = session.Command($"""
-                SELECT reader_version FROM book_barcode
-                WHERE book_id = $b AND result = '{BarcodeResults.None}' AND file_size = $size AND file_last_modified = $mod
-                """);
+            var command = session.Command("SELECT unread_page FROM book_barcode WHERE book_id = $b AND file_size = $size AND file_last_modified = $mod");
             command.P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
-            return command.ExecuteScalar() is long version ? (int?)version : null;
+            return command.ExecuteScalar() is long page ? (int?)page : null;
         }, cancellationToken);
     }
 
@@ -169,25 +158,37 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
     /// Stores the result of a scan of the file state <paramref name="fileSize"/>/<paramref name="fileLastModified"/> (nothing is stored
     /// when the file changed meanwhile: the book is scanned again). With an <paramref name="isbn"/> the book's ISBN is set with the
     /// source <c>BARCODE</c>, but only while it has none and it is not locked (an ISBN from the file or a user always wins). True when
-    /// the ISBN was set.
+    /// the ISBN was set. A barcode read before stays when a later search of the same file finds none.
     /// </summary>
     public Task<bool> SaveAsync(string bookId, long fileSize, DateTime fileLastModified, int readerVersion, string result, string? code, int page, string? isbn,
-        CancellationToken cancellationToken = default) =>
-        database.WriteAsync(session => Save(session, bookId, fileSize, fileLastModified, readerVersion, result, code, page, isbn), cancellationToken);
+        int? unreadPage = null, CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session => Save(session, bookId, fileSize, fileLastModified, readerVersion, result, code, page, isbn, unreadPage), cancellationToken);
 
     /// <summary><see cref="SaveAsync"/> in a write session (also used by <see cref="KnownIdentificationRepository"/>)</summary>
     internal static bool Save(DbSession session, string bookId, long fileSize, DateTime fileLastModified, int readerVersion, string result, string? code, int page,
-        string? isbn)
+        string? isbn, int? unreadPage = null)
     {
+        if (result != BarcodeResults.Found)
+        {
+            var keep = session.Command($"""
+                UPDATE book_barcode SET reader_version = MAX(reader_version, $v)
+                WHERE book_id = $b AND result = '{BarcodeResults.Found}' AND file_size = $size AND file_last_modified = $mod
+                """);
+            keep.P("$v", readerVersion).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
+            if (keep.ExecuteNonQuery() > 0)
+            {
+                return false;
+            }
+        }
         var now = session.Now();
         var save = session.Command("""
-            INSERT INTO book_barcode (book_id, file_size, file_last_modified, reader_version, result, code, page, scanned_date)
-            SELECT id, file_size, file_last_modified, $v, $r, $c, $p, $now FROM book WHERE id = $b AND file_size = $size AND file_last_modified = $mod
+            INSERT INTO book_barcode (book_id, file_size, file_last_modified, reader_version, result, code, page, scanned_date, unread_page)
+            SELECT id, file_size, file_last_modified, $v, $r, $c, $p, $now, $u FROM book WHERE id = $b AND file_size = $size AND file_last_modified = $mod
             ON CONFLICT (book_id) DO UPDATE SET file_size = excluded.file_size, file_last_modified = excluded.file_last_modified,
                 reader_version = excluded.reader_version, result = excluded.result, code = excluded.code, page = excluded.page,
-                scanned_date = excluded.scanned_date
+                scanned_date = excluded.scanned_date, unread_page = excluded.unread_page
             """);
-        save.P("$v", readerVersion).P("$r", result).P("$c", code).P("$p", page).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
+        save.P("$v", readerVersion).P("$r", result).P("$c", code).P("$p", page).P("$u", unreadPage).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
         if (save.ExecuteNonQuery() == 0)
         {
             return false;

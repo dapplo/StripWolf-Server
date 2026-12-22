@@ -2,7 +2,7 @@
 
 The comic barcode reader of [StripWolf Server](https://github.com/dapplo/StripWolf-Server), shared with the
 [StripWolf](https://github.com/dapplo/StripWolf) app so both find the same ISBNs and UPCs. Native AOT and trimming safe, works on
-Android and iOS (ZXing.Net is plain .NET).
+Android and iOS (plain .NET, no other library).
 
 ```csharp
 using StripWolf.Barcodes;
@@ -22,8 +22,8 @@ foreach (var number in BarcodePages.Candidates(pageShapes))         // back cove
 ```
 
 - EAN-13 only (UPC-A is read as EAN-13 with a leading 0); the check digit must be right.
-- The lower half first, then the upper half, then the page turned by 90°; upside-down codes read too; small barcodes on
-  low-resolution scans in a second round (rows stretched, local threshold).
+- Rows over the whole page, then columns (codes printed sideways), each read in both directions; several must agree. Small, grey,
+  thin and thick bars of real scans are read down to about 1.5 pixels per module.
 - `ComicBarcodes.Version` changes whenever detection improves: store it with a "nothing found" result and read such pages again
   with a newer version.
 - No image decoding: hand in greyscale (`LuminanceImage`) or BGR/BGRA pixels. `Isbn`, `Gtin`, `IssueCodes` and `IsbnText` (ISBNs in

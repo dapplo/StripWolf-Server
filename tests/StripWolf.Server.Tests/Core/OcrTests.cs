@@ -290,6 +290,51 @@ public class OcrTests
     }
 
     [Fact]
+    public void The_number_at_a_barcode_is_read_from_close_up()
+    {
+        var models = Path.Combine(AppContext.BaseDirectory, "ocr");
+        using var reader = new PageTextReader(Path.Combine(models, "PP-OCRv6_det_small_int8.onnx"), Path.Combine(models, "PP-OCRv6_rec_tiny.onnx"), 1);
+
+        // Echo 03's broken barcode (sideways, no add-on), at its place on the cover and elsewhere, and a small ISBN barcode at 1.7 px per module
+        foreach (var (left, top) in new[] { (8, 1524), (305, 907) })
+        {
+            var upc = BarcodeCloseUp.Read(reader, OnPage("broken-upc.png", 1280, 2006, left, top), Ct);
+            Assert.Equal("0893171002030", IssueCodeText.Find([.. upc!.Select(line => line.Text)])?.Stored);
+        }
+        var isbn = BarcodeCloseUp.Read(reader, OnPage("small-barcode.png", 1517, 1600, 124, 1436), Ct);
+        Assert.Equal("9789069693453", IsbnText.Find(isbn!.Select(line => line.Text), backCover: true)?.Isbn);
+        // no barcode, no close-up
+        Assert.Null(BarcodeCloseUp.Read(reader, Panels(800, 1120), Ct));
+    }
+
+    [Fact]
+    public void A_number_read_at_one_size_only_does_not_count()
+    {
+        var page = OnPage("small-barcode.png", 1517, 1600, 124, 1436);
+        Assert.NotNull(BarcodeCloseUp.Read(new Readings("9789069693453", "9789069693453"), page, Ct));
+        Assert.Null(BarcodeCloseUp.Read(new Readings("9789069693453", "9783161484100", "no number"), page, Ct));
+        // the groups under the bars are one number, the lost 9 in front is put back
+        TextLine Group(int left, string text) => new(new TextBox(left, 100, left + 90, 130, 1), text, 1);
+        Assert.Equal(["9789069 693453"], BarcodeCloseUp.Rows([Group(200, "693453"), Group(100, "789069")]).Select(line => line.Text));
+    }
+
+    /// <summary>A reader that gives one line per page read, the last one again and again</summary>
+    private sealed class Readings(params string[] lines) : ITextReader
+    {
+        private int _next;
+
+        public List<TextLine> Read(LuminanceImage page, out PageTextTimes times, CancellationToken cancellationToken = default)
+        {
+            times = default;
+            return [new TextLine(new TextBox(10, 10, 200, 40, 1), lines[Math.Min(_next++, lines.Length - 1)], 1)];
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    [Fact]
     public void Sideways_lines_are_read_turned()
     {
         // the sideways box at its own size: "DIRECT EDITION" runs bottom to top, the add-on with its quiet zone mark too

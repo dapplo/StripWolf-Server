@@ -1,6 +1,6 @@
 namespace StripWolf.Server.Imaging;
 
-/// <summary>The <see cref="IBarcodeReader"/> port over <see cref="ComicBarcodes"/> (ZXing)</summary>
+/// <summary>The <see cref="IBarcodeReader"/> port over <see cref="ComicBarcodes"/></summary>
 public sealed class BarcodeReader : IBarcodeReader
 {
     public int Version => ComicBarcodes.Version;

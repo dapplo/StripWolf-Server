@@ -167,6 +167,28 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
 - **Counted**: the scan panel shows the UPCs found by the barcode search and by the OCR next to the ISBNs (`barcodesUpcs`,
   `ocrUpcs` in `ScanProgressDto`), "What the OCR costs" a column of UPCs per result (`upcs`).
 
+## Close-up of a barcode
+
+Some barcodes cannot be read as bars: too blurred, cut off, or broken in the scan (Robin's Echo 03, 2026-12-22: two of the 59 bars and
+gaps are missing), while the digits under them are fine, only too small or printed sideways for the text detection of a whole page. The
+barcode search notes the first page that shows such a barcode (`book_barcode.unread_page`, found by `BarcodeBox`), and the OCR
+starts with it (search version 8, `BarcodeCloseUp`):
+
+- The part around the bars is cut out, turned upright and enlarged to about 5 pixels per module, so the digits are about 40 pixels
+  high. Upside down (or the other way sideways) is tried when it gives nothing.
+- The bars are taken out first: every dark line longer than a digit is high. The long guard bars between the digit groups are
+  read as a 1 otherwise. The groups on one line are joined to one number.
+- A number (an ISBN, a UPC or another EAN-13, with a valid check digit) counts when it is read at two sizes of four; a digit lost
+  at one size is mostly read at another.
+
+When it gives an ISBN, or a UPC with its add-on, no other page is read; otherwise the search goes on as usual. On 77 back covers
+with a readable barcode (used as the truth, bars not read) the close-up gives the barcode's ISBN on 66, reading the whole page
+on 51, in 0.4 s instead of 0.5 s; on three more it reads the Dutch ISBN printed above another edition's barcode, which is
+right. Of 97 covers version 6 of the barcode reader could not read, 19 show a barcode-like area; the close-up reads 13 of them, one
+of them wrong (a label at 1.8 pixels per module, two digits misread with a fitting check digit).
+
+A new search version reads again only the books with an `unread_page` (`OcrRepository.Current`).
+
 ## When it runs
 
 - **Which books**: like the barcode search (READY, in the catalogue, no ISBN, none locked, no ComicInfo `GTIN`), no code from the

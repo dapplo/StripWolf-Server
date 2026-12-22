@@ -150,6 +150,43 @@ public class OcrServerTests
     }
 
     [Fact]
+    public async Task A_barcode_that_cannot_be_read_is_read_as_text_from_close_up()
+    {
+        using var server = new TestServer();
+        // Robin's Echo 03 (2026-12-22): the bars of the front cover's UPC are broken in the scan, its digits are not
+        var cover = OcrTests.OnPage("broken-upc.png", 1280, 2006, 8, 1524);
+        using var image = Image.LoadPixelData<L8>(cover.Pixels, cover.Width, cover.Height);
+        using var page = new MemoryStream();
+        image.SaveAsJpeg(page, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 92 });
+        var folder = Path.Combine(server.LibraryPath, "Echo");
+        Directory.CreateDirectory(folder);
+        CoreTestFiles.WriteZip(Path.Combine(folder, "Echo 03.cbz"), [("01.jpg", page.ToArray()), ("02.jpg", PanelPage()), ("03.jpg", PanelPage()), ("04.jpg", PanelPage())]);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = true, importOcrIsbn = true }, Ct);
+        var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+
+        var bookId = (await BooksAsync(admin))["Echo 03"]["id"]!.GetValue<string>();
+        var file = await FileStateAsync(server, bookId);
+        var barcodes = server.Services.GetRequiredService<IBarcodeRepository>();
+        Assert.Null(await barcodes.GetFoundAsync(bookId, Ct));
+        Assert.Equal(1, await barcodes.GetUnreadPageAsync(bookId, file.Size, file.Modified, Ct));
+        var ocr = server.Services.GetRequiredService<IOcrRepository>();
+        var state = await ocr.GetAsync(bookId, Ct);
+        Assert.Equal(("0893171002030", 1), (state!.Code, state.CodePage));
+
+        // a barcode once read stays when a later search of the same file finds none
+        var version = ComicBarcodes.Version;
+        await barcodes.SaveAsync(bookId, file.Size, file.Modified, version - 1, BarcodeResults.Found, "0893171002030", 1, null, cancellationToken: Ct);
+        // a UPC without the add-on that names the issue, by the reader that often missed it: read once more
+        Assert.Equal([bookId], await barcodes.ListPendingAsync(libraryId, version, Ct));
+        await barcodes.SaveAsync(bookId, file.Size, file.Modified, version, BarcodeResults.None, null, 4, null, cancellationToken: Ct);
+        Assert.Equal(("0893171002030", 1), await barcodes.GetFoundAsync(bookId, Ct));
+        Assert.Empty(await barcodes.ListPendingAsync(libraryId, version, Ct));
+    }
+
+    [Fact]
     public async Task Books_are_read_only_after_their_barcode_search()
     {
         using var server = new TestServer();
@@ -174,29 +211,16 @@ public class OcrServerTests
         Assert.Empty(await PendingAsync(ocr, libraryId));
         // nor one searched without success by an older barcode reader: the barcode retry comes first
         await database.WriteAsync(session => session.Command(
-            "UPDATE book_barcode SET file_size = file_size - 1, result = 'NONE', reader_version = reader_version - 3").ExecuteNonQuery(), Ct);
+            "UPDATE book_barcode SET file_size = file_size - 1, result = 'NONE', reader_version = reader_version - 1").ExecuteNonQuery(), Ct);
         Assert.Empty(await PendingAsync(ocr, libraryId));
-        // the reader before the larger page size read this book's small pages as the current one does: nothing to wait for
+        var barcodes = server.Services.GetRequiredService<IBarcodeRepository>();
+        Assert.Equal([bookId], await barcodes.ListPendingAsync(libraryId, ComicBarcodes.Version, Ct));
         await database.WriteAsync(session => session.Command("UPDATE book_barcode SET reader_version = reader_version + 1").ExecuteNonQuery(), Ct);
-        Assert.Equal(BarcodePages.AddedPagesVersion, ComicBarcodes.Version);
-        Assert.Equal(BarcodePages.LargePagesVersion + 1, ComicBarcodes.Version);
-        Assert.Equal([bookId], await PendingAsync(ocr, libraryId));
-        // but a cover of 2560 x 3600 is searched at full size now: such a book waits for its barcode retry
-        await database.WriteAsync(session => session.Command("UPDATE media_page SET width = 2560, height = 3600 WHERE number = 1").ExecuteNonQuery(), Ct);
-        Assert.Empty(await PendingAsync(ocr, libraryId));
-        Assert.Equal([bookId], await server.Services.GetRequiredService<IBarcodeRepository>().ListPendingAsync(libraryId, ComicBarcodes.Version, Ct));
-        await database.WriteAsync(session => session.Command("UPDATE media_page SET width = 800, height = 1120 WHERE number = 1").ExecuteNonQuery(), Ct);
-        Assert.Empty(await server.Services.GetRequiredService<IBarcodeRepository>().ListPendingAsync(libraryId, ComicBarcodes.Version, Ct));
-        // the reader before looked for the back cover on the last page only: a book that ends with a page of another shape is searched again
-        await database.WriteAsync(session => session.Command("UPDATE book_barcode SET reader_version = reader_version + 1").ExecuteNonQuery(), Ct);
+        Assert.Empty(await barcodes.ListPendingAsync(libraryId, ComicBarcodes.Version, Ct));
         Assert.Equal([bookId], await PendingAsync(ocr, libraryId));
         await database.WriteAsync(session => session.Command(
             "UPDATE media_page SET width = 1920, height = 1080 WHERE number = (SELECT MAX(number) FROM media_page)").ExecuteNonQuery(), Ct);
-        Assert.Empty(await PendingAsync(ocr, libraryId));
-        Assert.Equal([bookId], await server.Services.GetRequiredService<IBarcodeRepository>().ListPendingAsync(libraryId, ComicBarcodes.Version, Ct));
-        await database.WriteAsync(session => session.Command("UPDATE book_barcode SET reader_version = reader_version + 1").ExecuteNonQuery(), Ct);
-        Assert.Equal([bookId], await PendingAsync(ocr, libraryId));
-        // the OCR likewise: its search by the version before stays good only for a book that ends with its back cover
+        // an OCR search by an earlier version stays good only for a book that ends with its back cover
         await database.WriteAsync(session => session.Command($"""
             INSERT INTO book_ocr (book_id, file_size, file_last_modified, reader_version, result, pages, seconds, scanned_date)
             SELECT id, file_size, file_last_modified, {ImprintPages.AddedPagesVersion - 1}, 'NONE', 1, 1, '2026-12-18T00:00:00Z' FROM book WHERE id = '{bookId}'
@@ -204,6 +228,10 @@ public class OcrServerTests
         Assert.Equal([bookId], await PendingAsync(ocr, libraryId));
         await database.WriteAsync(session => session.Command("UPDATE media_page SET width = 800, height = 1120").ExecuteNonQuery(), Ct);
         Assert.Empty(await PendingAsync(ocr, libraryId));
+        // and only when the barcode search saw no barcode it could not read
+        await database.WriteAsync(session => session.Command("UPDATE book_barcode SET unread_page = 1").ExecuteNonQuery(), Ct);
+        Assert.Equal([bookId], await PendingAsync(ocr, libraryId));
+        await database.WriteAsync(session => session.Command("UPDATE book_barcode SET unread_page = NULL").ExecuteNonQuery(), Ct);
         Assert.Equal((1, 0), Counts(await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct)));
         await database.WriteAsync(session => session.Command("DELETE FROM book_ocr").ExecuteNonQuery(), Ct);
         Assert.Equal([bookId], await PendingAsync(ocr, libraryId));
@@ -306,7 +334,7 @@ public class OcrServerTests
 
         // an older search of a book without an ISBN is not current: it is read again by the newer one
         await server.Services.GetRequiredService<Database>().WriteAsync(session =>
-            session.Command($"UPDATE book_ocr SET reader_version = reader_version - 2 WHERE book_id = '{none}'").ExecuteNonQuery(), Ct);
+            session.Command($"UPDATE book_ocr SET reader_version = reader_version - 3 WHERE book_id = '{none}'").ExecuteNonQuery(), Ct);
         Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/books/{none}/ocr", Ct)))["current"]!.GetValue<bool>());
 
         // a library that does not search with OCR: nothing to read again
@@ -580,7 +608,7 @@ public class OcrServerTests
         // a book an older version searched without an ISBN is searched again, from what was kept: no page is read a second time
         var database = server.Services.GetRequiredService<Database>();
         await database.WriteAsync(session => session.Command(
-            $"UPDATE book_ocr SET reader_version = {ImprintPages.Version - 2}, result = 'NONE', pages = 2, seconds = 5, code = NULL, code_page = NULL WHERE book_id = '{bookId}'")
+            $"UPDATE book_ocr SET reader_version = {ImprintPages.AddedPagesVersion - 2}, result = 'NONE', pages = 2, seconds = 5, code = NULL, code_page = NULL WHERE book_id = '{bookId}'")
             .ExecuteNonQuery(), Ct);
         await database.WriteAsync(session => session.Command("DELETE FROM book_gtin WHERE source = 'OCR'").ExecuteNonQuery(), Ct);
         var before = recognition.FrontCovers;

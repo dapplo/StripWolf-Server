@@ -53,8 +53,8 @@ public sealed class BookSearchTests
         ]), Ct);
         await db.Scan.SaveComicInfoAsync(ids[1], new ComicInfoInput { BlackAndWhite = "Yes", Manga = "No" }, Ct);
         var barcodes = new BarcodeRepository(db.Database);
-        Assert.True(await barcodes.SaveAsync(ids[1], 1000 + "Asterix 02".Length, FileTime, 1, "FOUND", "9783770400010", 2, "9783770400010", Ct));
-        await barcodes.SaveAsync(ids[2], 1000 + "Ölfass 03".Length, FileTime, 1, "NONE", null, 10, null, Ct);
+        Assert.True(await barcodes.SaveAsync(ids[1], 1000 + "Asterix 02".Length, FileTime, 1, "FOUND", "9783770400010", 2, "9783770400010", cancellationToken: Ct));
+        await barcodes.SaveAsync(ids[2], 1000 + "Ölfass 03".Length, FileTime, 1, "NONE", null, 10, null, cancellationToken: Ct);
         return (db, ids);
     }
 

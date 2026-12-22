@@ -208,7 +208,7 @@ public class BarcodeServerTests
         var libraryId = await LibraryAsync(admin, "US", server.LibraryPath, barcodes: false);
         await DocumentTests.SettleAsync(server);
         // "Searched before": its back cover was searched without success by the reader that read only back covers; the new reader
-        // reads only its front pages (the stored result says its back cover has none, so its ISBN C is not found: that proves it)
+        // reads all its pages again
         var database = server.Services.GetRequiredService<Database>();
         await database.WriteAsync(session =>
         {
@@ -226,7 +226,7 @@ public class BarcodeServerTests
         Assert.Equal(("", null, false), Isbn(books["Front"]));
         Assert.Equal((IsbnA, "BARCODE", false), Isbn(books["Indicia"]));
         Assert.Equal((IsbnB, "BARCODE", false), Isbn(books["Both"]));
-        Assert.Equal(("", null, false), Isbn(books["Searched before"]));
+        Assert.Equal((IsbnC, "BARCODE", false), Isbn(books["Searched before"]));
         var rows = await database.ReadAsync(session =>
         {
             var command = session.Command("SELECT b.name, bc.result, bc.code, bc.page, bc.reader_version FROM book_barcode bc JOIN book b ON b.id = bc.book_id ORDER BY b.name");
@@ -240,7 +240,7 @@ public class BarcodeServerTests
         }, Ct);
         var version = ComicBarcodes.Version;
         Assert.Equal([("Both", "FOUND", IsbnB, 3, version), ("Front", "FOUND", upc, 1, version), ("Indicia", "FOUND", IsbnA, 3, version),
-            ("Searched before", "NONE", null, 3, version)], rows);
+            ("Searched before", "FOUND", IsbnC, 3, version)], rows);
         Assert.Equal(0, server.Services.GetRequiredService<ArchiveCache>().Count);
     }
 

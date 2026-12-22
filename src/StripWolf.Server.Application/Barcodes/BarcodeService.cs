@@ -186,16 +186,13 @@ public sealed class BarcodeService(
             return (false, false);
         }
         var candidates = BarcodePages.Candidates(pageList.ConvertAll(entry => entry.Shape));
-        if (store && candidates[0] == pageList.Count && BarcodePages.BackCoverDone(await barcodes.NoneByVersionAsync(bookId, info.FileSize, info.FileLastModified, cancellationToken), barcodeReader.Version,
-                Math.Max(pageList[^1].Width ?? 0, pageList[^1].Height ?? 0)))
-        {
-            candidates = candidates.Skip(1).ToList();
-        }
         var book = new ReadableBook(info, path);
         var cached = archives.Contains(path);
         // a place of its own in the archive cache while the book is searched (several are at the same time)
         using var place = archives.ReserveForBackgroundWork();
         BarcodeResult? barcode = null;
+        // the first page that shows a barcode the reader could not read: the OCR reads its digits (docs/ocr.md, "Close-up of a barcode")
+        int? unreadPage = null;
         var page = pageList[^1];
         var failed = 0;
         // a solid archive is read once for all its candidate pages, not once per page
@@ -207,7 +204,11 @@ public sealed class BarcodeService(
                 var candidate = pageList[number - 1];
                 try
                 {
-                    barcode = await ReadAsync(book, candidate, ahead, cancellationToken);
+                    (barcode, var seen) = await ReadAsync(book, candidate, ahead, cancellationToken);
+                    if (seen)
+                    {
+                        unreadPage ??= candidate.Number;
+                    }
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
@@ -240,12 +241,19 @@ public sealed class BarcodeService(
             return (barcode?.Isbn is not null, barcode is { Isbn: null } && IssueCodes.IsUpc(Gtin.DuplicateKey(barcode.Stored)));
         }
         var isbn = await barcodes.SaveAsync(bookId, info.FileSize, info.FileLastModified, barcodeReader.Version, result, barcode?.Stored, page.Number, barcode?.Isbn,
-            cancellationToken);
+            barcode is null ? unreadPage : null, cancellationToken);
         return (isbn, !isbn && barcode is not null && IssueCodes.IsUpc(Gtin.DuplicateKey(barcode.Stored)));
     }
 
-    /// <summary>The barcode of a page: a PDF page from its converted CBZ or rendered (not cached), any other page from the archive</summary>
-    private async Task<BarcodeResult?> ReadAsync(ReadableBook book, BookPageInfo page, PagesAhead? ahead, CancellationToken cancellationToken)
+    /// <summary>The barcode of a decoded page, or whether it shows one that could not be read</summary>
+    private (BarcodeResult? Barcode, bool Seen) Search(LuminanceImage page) =>
+        barcodeReader.Find(page) is { } barcode ? (barcode, false) : (null, BarcodeBox.Find(page) is not null);
+
+    /// <summary>
+    /// The barcode of a page, or whether it shows one that could not be read: a PDF page from its converted CBZ or rendered (not
+    /// cached), any other page from the archive
+    /// </summary>
+    private async Task<(BarcodeResult? Barcode, bool Seen)> ReadAsync(ReadableBook book, BookPageInfo page, PagesAhead? ahead, CancellationToken cancellationToken)
     {
         if (PdfPages.IsPdf(book.Info))
         {
@@ -253,7 +261,7 @@ public sealed class BarcodeService(
             {
                 if (converted is not null)
                 {
-                    return await images.ReadLuminanceAsync(converted, barcodeReader.MinLongEdge, barcodeReader.Find, cancellationToken, WorkPriority.Background);
+                    return await images.ReadLuminanceAsync(converted, barcodeReader.MinLongEdge, Search, cancellationToken, WorkPriority.Background);
                 }
             }
             using var image = await pdf.GetPageImageAsync(book.Path, page.Number - 1, PdfRenderLongEdge, PdfPriority.Bulk, cancellationToken);
@@ -263,14 +271,14 @@ public sealed class BarcodeService(
                 await using var jpeg = new PooledBufferStream();
                 jpeg.Write(image.Jpeg.Span);
                 jpeg.Position = 0;
-                return await images.ReadLuminanceAsync(jpeg, barcodeReader.MinLongEdge, barcodeReader.Find, cancellationToken, WorkPriority.Background);
+                return await images.ReadLuminanceAsync(jpeg, barcodeReader.MinLongEdge, Search, cancellationToken, WorkPriority.Background);
             }
-            return await background.Run(() => barcodeReader.FindInPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel), cancellationToken);
+            return (await background.Run(() => barcodeReader.FindInPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel), cancellationToken), false);
         }
         // an archive opened for this is closed by the caller once the book's pages are searched
         await using (var bytes = await pages.ReadPageAsync(book, page, cancellationToken, ahead))
         {
-            return await images.ReadLuminanceAsync(bytes, barcodeReader.MinLongEdge, barcodeReader.Find, cancellationToken, WorkPriority.Background);
+            return await images.ReadLuminanceAsync(bytes, barcodeReader.MinLongEdge, Search, cancellationToken, WorkPriority.Background);
         }
     }
 
