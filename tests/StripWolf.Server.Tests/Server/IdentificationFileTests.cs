@@ -116,6 +116,28 @@ public class IdentificationFileTests
     }
 
     [Fact]
+    public async Task Copies_of_a_file_do_not_end_the_download_early()
+    {
+        using var server = new TestServer();
+        for (var number = 1; number <= 3; number++)
+        {
+            var path = Path.Combine(server.LibraryPath, "Saga", $"Saga {number}.cbz");
+            WriteComic(path, null, 10 * number);
+            File.Copy(path, Path.Combine(server.LibraryPath, "Saga", $"Saga {number} (copy).cbz"));
+        }
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        await LibraryAsync(admin, server.LibraryPath, barcodes: true);
+        await DocumentTests.SettleAsync(server);
+
+        // read two books at a time: every batch is a file and its copy, so one entry
+        using var file = new MemoryStream();
+        var files = await server.Services.GetRequiredService<KnownIdentificationService>().ExportAsync(file, 2, Ct);
+
+        Assert.Equal(3, files);
+        Assert.Equal(3, Lines(file.ToArray()).Count(line => line["file"] is not null));
+    }
+
+    [Fact]
     public async Task Books_with_a_known_file_take_the_results_over_without_reading_it()
     {
         using var server = new TestServer();

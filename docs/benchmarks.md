@@ -341,6 +341,19 @@ The decoder takes 10 ms instead of 32 since it finds the edges of a row 16 pixel
 542 pages; looking for an area of bars (`BarcodeBox`) went from 9.1 to 0.9 ms. A search allocates about 47 KB per page, the cut-outs of
 a close-up 18 KB instead of 2.2 MB (they share one pooled buffer): no new array on the large object heap per page.
 
+**Front covers the OCR need not read (2026-12-22).** Reading the front cover as text was 17 % of the processor time of barcode search and
+OCR together on 15 books without an ISBN (23 % on the English ones). `BarcodeBox.MayShow` skips the covers with nothing like a
+barcode. Measured on front covers of Robin's server, decoded as for the OCR (long edge at least 1600 px):
+
+| Front covers | Something like bars, `MayShow` | An area to read from close up, `Find` |
+|---|---|---|
+| 424 with a barcode the decoder reads | 424 | 245 |
+| 17 with a code only the OCR reads | 17 | 10 |
+| 154 without a code | 68 | 15 |
+
+`Find` was measured on the pages as the barcode search decodes them. It would have lost 7 of the 17 codes: it asks for an area that
+is well filled, to say where the barcode is, and bars of 1 px on scans of 800 px width are too ragged for that.
+
 **Large pages (reader version 4, 2026-12-20).** The generated pages do not show what real ones did: on 270 real covers from
 Robin's server, 1800 px found none of the 7 barcodes on pages of 3600 to 3999 px (digital albums of 2560 × 3600, bars of about
 3 px at full size, 1.5 px halved); 2400 px and full size found all 7, in the same total time (22.9 s against 23.4 s for the 270

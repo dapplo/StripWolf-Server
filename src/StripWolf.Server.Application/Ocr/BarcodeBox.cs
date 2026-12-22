@@ -30,6 +30,13 @@ public readonly record struct BarcodeBox(int Left, int Top, int Right, int Botto
     /// <summary>The share of the box its squares fill, in percent</summary>
     private const int MinFilled = 65;
 
+    /// <summary>
+    /// What <see cref="MayShow"/> asks of an area instead: low bars, and a box with holes or something beside the bars grown onto them
+    /// (measured on 441 front covers with a code: docs/benchmarks.md, "Barcodes")
+    /// </summary>
+    private const int MinHeightToShow = 2;
+    private const int MinFilledToShow = 30;
+
     /// <summary>Along the code, across the bars</summary>
     public int Length => Sideways ? Bottom - Top : Right - Left;
 
@@ -37,7 +44,15 @@ public readonly record struct BarcodeBox(int Left, int Top, int Right, int Botto
     /// The largest area of the page that looks like the bars of a barcode: a filled rectangle of squares with many edges in one
     /// direction and hardly any in the other. It says nothing about what the barcode holds; null when there is none.
     /// </summary>
-    public static BarcodeBox? Find(LuminanceImage page)
+    public static BarcodeBox? Find(LuminanceImage page) => Find(page, MinHeight, MinFilled);
+
+    /// <summary>
+    /// Whether anything on the page may be the bars of a barcode: also areas too ragged to say where the barcode is, as on small or
+    /// blurred scans. False means that there is none; true that it is worth a look (many covers with fine lines give true as well).
+    /// </summary>
+    public static bool MayShow(LuminanceImage page) => Find(page, MinHeightToShow, MinFilledToShow) is not null;
+
+    private static BarcodeBox? Find(LuminanceImage page, int minHeight, int minFilled)
     {
         int columns = (page.Width - 1) / Cell, rows = (page.Height - 1) / Cell;
         if (columns < MinLength || rows < MinLength)
@@ -77,7 +92,7 @@ public readonly record struct BarcodeBox(int Left, int Top, int Right, int Botto
             }
             var sideways = direction == 2;
             var (length, height) = sideways ? (bottom - top, right - left) : (right - left, bottom - top);
-            if (length >= MinLength && height >= MinHeight && height <= 2 * length && count * 100 >= length * height * MinFilled
+            if (length >= MinLength && height >= minHeight && height <= 2 * length && count * 100 >= length * height * minFilled
                 && (best is not { } other || length * Cell > other.Length))
             {
                 best = new BarcodeBox(left * Cell, top * Cell, right * Cell, bottom * Cell, sideways);
