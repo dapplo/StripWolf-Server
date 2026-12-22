@@ -1567,6 +1567,7 @@ public static class Text
         "FILE_DETAILS" => F("Maintenance_FILE_DETAILS", N(Left(done, total)), N(total)),
         "WIDE_COVERS" => F("Maintenance_WIDE_COVERS", N(Left(done, total)), N(total)),
         "CHECK_AGAIN" => F("Maintenance_CHECK_AGAIN", N(Left(done, total)), N(total)),
+        "PLAIN_NAMES" => F("Maintenance_PLAIN_NAMES", N(Left(done, total)), N(total)),
         _ => F("Maintenance_Other", N(Left(done, total)), N(total)),
     };
     public static string MaintenanceHint => L("MaintenanceHint");
@@ -1787,6 +1788,45 @@ public static class Text
         "Maintenance" => L("TaskType_Maintenance"),
         _ => L("TaskType_Other"),
     };
+
+    /// <summary>What a background task (<see cref="TaskType"/>) does, in a sentence; null for a type without one</summary>
+    public static string? TaskHint(string type) => type switch
+    {
+        "ScanLibrary" => L("TaskHint_ScanLibrary"),
+        "ScanChanges" => L("TaskHint_ScanChanges"),
+        "ScanTest" => L("TaskHint_ScanTest"),
+        "IdentificationTest" => L("TaskHint_IdentificationTest"),
+        "AnalyzeLibrary" => L("TaskHint_AnalyzeLibrary"),
+        "AnalyzePending" => L("TaskHint_AnalyzePending"),
+        "RefreshMetadata" => L("TaskHint_RefreshMetadata"),
+        "AnalyzeSeries" => L("TaskHint_AnalyzeSeries"),
+        "RefreshSeriesMetadata" => L("TaskHint_RefreshSeriesMetadata"),
+        "EmptyTrash" => L("TaskHint_EmptyTrash"),
+        "FindUnfinishedWork" => L("TaskHint_FindUnfinishedWork"),
+        "HashLibrary" => L("TaskHint_HashLibrary"),
+        "ConvertLibrary" => L("TaskHint_ConvertLibrary"),
+        "ApplyIdentificationFile" => L("TaskHint_ApplyIdentificationFile"),
+        "ReadBarcodes" => L("TaskHint_ReadBarcodes"),
+        "HashPages" => L("TaskHint_HashPages"),
+        "ReadPanels" => L("TaskHint_ReadPanels"),
+        "ReadIsbnText" => L("TaskHint_ReadIsbnText"),
+        "ReadBookIsbnText" => L("TaskHint_ReadBookIsbnText"),
+        "LookupIsbn" => L("TaskHint_LookupIsbn"),
+        "MatchIsbnByTitle" => L("TaskHint_MatchIsbnByTitle"),
+        "FillMatchedIssues" => L("TaskHint_FillMatchedIssues"),
+        "FindMissingBooks" => L("TaskHint_FindMissingBooks"),
+        "WriteDetails" => L("TaskHint_WriteDetails"),
+        "AutomaticCovers" => L("TaskHint_AutomaticCovers"),
+        "CropWideCovers" => L("TaskHint_CropWideCovers"),
+        "CheckFilesAgain" => L("TaskHint_CheckFilesAgain"),
+        "Maintenance" => L("TaskHint_Maintenance"),
+        _ => null,
+    };
+
+    public static string BackgroundWorkHelperHint => L("BackgroundWorkHelperHint");
+
+    /// <summary>The books a waiting task still has to go through</summary>
+    public static string BooksLeft(int n) => n == 1 ? L("BooksLeft_1") : F("BooksLeft_2", N(n));
     public static string IgnoredIntro => L("IgnoredIntro");
     public static string Library => L("Library");
     public static string SearchByName => L("SearchByName");

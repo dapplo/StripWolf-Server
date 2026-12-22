@@ -260,7 +260,7 @@ name alone does not say which file a CBZ came from: the original's file name is 
 to delete it when its original is gone and to give it back to its book after the database was lost. CBZs of older versions are all
 named after the whole file name and have no note: their name is read as the original's. The conversion pass after a scan (and once
 after the update) gives them the plain name when it is free, without converting: note the original, rename, record, so a server
-that is killed in between finishes it the next time. One that cannot be renamed stays in use as it is.
+that is killed in between finishes it the next time. Meanwhile the library's progress shows the catch-up task `PLAIN_NAMES`. One that cannot be renamed stays in use as it is.
 
 ## Identity and access
 
