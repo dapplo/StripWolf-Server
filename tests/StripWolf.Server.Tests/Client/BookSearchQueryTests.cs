@@ -62,6 +62,35 @@ public class BookSearchQueryTests
     }
 
     [Fact]
+    public void Added_days_are_whole_days_of_the_local_time_zone()
+    {
+        var query = BookSearchQuery.Parse("added=30&addedFrom=2026-03-01&addedTo=2026-03-29");
+        Assert.Equal("added=30&addedFrom=2026-03-01&addedTo=2026-03-29", query.ToQueryString());
+        var all = Assert.IsType<AllOfCondition>(Parse(query).Condition);
+        static DateTimeOffset Local(int year, int month, int day) => new DateTimeOffset(new DateTime(year, month, day, 0, 0, 0, DateTimeKind.Local)).ToUniversalTime();
+        Assert.Equal(
+        [
+            new BooleanCondition(SearchField.Deleted, false),
+            new DateCondition(SearchField.CreatedDate, SearchOperator.IsInTheLast, null, TimeSpan.FromDays(30)),
+            new DateCondition(SearchField.CreatedDate, SearchOperator.After, Local(2026, 3, 1), null),
+            // the last day counts too
+            new DateCondition(SearchField.CreatedDate, SearchOperator.Before, Local(2026, 3, 30), null),
+        ], all.Conditions);
+
+        // half-typed years, other formats and unknown periods are dropped
+        Assert.Equal(0, BookSearchQuery.Parse("added=8&addedFrom=0002-01-01&addedTo=29.03.2026").Count);
+    }
+
+    [Fact]
+    public void Everyday_filters_are_not_expert_filters()
+    {
+        Assert.Equal(["q", "library", "added", "addedFrom", "addedTo", "title", "author", "publisher", "manga", "read"],
+            BookSearchQuery.Filters.Where(f => !f.Expert).Select(f => f.Key));
+        Assert.False(BookSearchQuery.Parse("q=wolf&added=7&read=UNREAD").HasExpert);
+        Assert.True(BookSearchQuery.Parse("q=wolf&format=CBR").HasExpert);
+    }
+
+    [Fact]
     public void Every_filter_with_values_matches_the_server()
     {
         foreach (var filter in BookSearchQuery.Filters.Where(f => f.Values is not null && f.Kind == BookSearchQuery.Kind.Is))

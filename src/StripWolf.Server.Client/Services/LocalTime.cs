@@ -55,6 +55,22 @@ public static partial class LocalTime
     /// <inheritdoc cref="ToLocal(DateTime)"/>
     public static DateTime ToLocal(DateTimeOffset value) => ToLocal(value.UtcDateTime);
 
+    /// <summary>The moment (UTC) a calendar day starts in the time zone of the browser</summary>
+    public static DateTime StartOfDayUtc(DateOnly day)
+    {
+        if (!OperatingSystem.IsBrowser())
+        {
+            return day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
+        }
+        return _loaded
+            ? DateTimeOffset.FromUnixTimeMilliseconds((long)StartOfDay(day.Year, day.Month, day.Day)).UtcDateTime
+            : day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+    }
+
+    [JSImport("startOfDay", Module)]
+    [SupportedOSPlatform("browser")]
+    private static partial double StartOfDay(int year, int month, int day);
+
     [JSImport("offsetMinutes", Module)]
     [SupportedOSPlatform("browser")]
     private static partial int OffsetMinutes(double utcMilliseconds);

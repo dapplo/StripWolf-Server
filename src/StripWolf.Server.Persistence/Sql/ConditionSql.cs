@@ -380,6 +380,10 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
 
     private string Date(DateCondition condition)
     {
+        if (condition.Field == SearchField.CreatedDate && !IsSeries)
+        {
+            return Created(condition);
+        }
         if (condition.Field != SearchField.ReleaseDate)
         {
             throw Unsupported(condition.Field);
@@ -397,6 +401,23 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
             _ => throw new NotSupportedException(),
         };
     }
+
+    // when the book was added; stored as fixed-width UTC timestamps, so text order is time order (ix_book_created)
+    private string Created(DateCondition condition)
+    {
+        return condition.Operator switch
+        {
+            SearchOperator.Before => $"b.created_date < {p.Add(Sql.Db.Ts(condition.DateTime!.Value.UtcDateTime))}",
+            SearchOperator.After => $"b.created_date >= {p.Add(Sql.Db.Ts(condition.DateTime!.Value.UtcDateTime))}",
+            SearchOperator.IsInTheLast => $"b.created_date >= {p.Add(Sql.Db.Ts(Ago(condition.Duration!.Value)))}",
+            SearchOperator.IsNotInTheLast => $"b.created_date < {p.Add(Sql.Db.Ts(Ago(condition.Duration!.Value)))}",
+            _ => throw new NotSupportedException(),
+        };
+    }
+
+    // a duration that leaves the calendar ends at its edge
+    private DateTime Ago(TimeSpan duration) =>
+        new((long)Math.Clamp((decimal)nowUtc.Ticks - duration.Ticks, DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks), DateTimeKind.Utc);
 
     private string Author(AuthorCondition condition)
     {

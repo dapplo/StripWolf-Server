@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using StripWolf.Server.Client.Services;
 
 namespace StripWolf.Server.Client.Logic;
 
@@ -26,10 +27,17 @@ public sealed class BookSearchQuery
         Min,
         /// <summary>A whole-number condition with <c>lessThan</c> (at most)</summary>
         Max,
+        /// <summary>A date condition with <c>isInTheLast</c>: a number of days up to now</summary>
+        LastDays,
+        /// <summary>A date condition: from the start of this day (yyyy-MM-dd) in the browser's time zone</summary>
+        FromDay,
+        /// <summary>A date condition: up to the end of this day (yyyy-MM-dd) in the browser's time zone</summary>
+        ToDay,
     }
 
     /// <summary>A filter: its query parameter, how it is translated, the condition field, the allowed values (null: free text) and the unit</summary>
-    public sealed record Filter(string Key, Kind Kind, string Field, IReadOnlyList<string>? Values = null, long Unit = 1);
+    /// <param name="Expert">Technical: the page shows it only with "Expert filters" on</param>
+    public sealed record Filter(string Key, Kind Kind, string Field, IReadOnlyList<string>? Values = null, long Unit = 1, bool Expert = false);
 
     private static readonly string[] YesNo = ["yes", "no"];
 
@@ -39,36 +47,39 @@ public sealed class BookSearchQuery
     [
         new("q", Kind.FullText, ""),
         new("library", Kind.Is, "libraryId"),
+        new("added", Kind.LastDays, "createdDate", ["7", "30", "90", "365"]),
+        new("addedFrom", Kind.FromDay, "createdDate"),
+        new("addedTo", Kind.ToDay, "createdDate"),
         new("title", Kind.Contains, "title"),
-        new("file", Kind.Contains, "fileName"),
-        new("path", Kind.Contains, "filePath"),
+        new("file", Kind.Contains, "fileName", Expert: true),
+        new("path", Kind.Contains, "filePath", Expert: true),
         new("author", Kind.Contains, "authorName"),
         new("publisher", Kind.Is, "publisher"),
-        new("isbn", Kind.YesNo, "isbn", YesNo),
-        new("isbnSource", Kind.Is, "isbnSource", ["COMICINFO", "BARCODE", "OCR", "USER", "MATCHED"]),
-        new("barcode", Kind.Is, "barcode", ["FOUND", "NONE", "FAILED", "NOT_SCANNED"]),
-        new("upc", Kind.YesNo, "upc", YesNo),
-        new("isbnLookup", Kind.Is, "isbnLookup", ["FILLED", "NOTHING_FILLED", "NONE", "FAILED", "NOT_LOOKED_UP"]),
-        new("panels", Kind.Is, "panels", ["ACBF", "REVIEWED", "COMPLETE", "DETECTED", "NONE"]),
-        new("comicInfo", Kind.YesNo, "comicInfo", YesNo),
+        new("isbn", Kind.YesNo, "isbn", YesNo, Expert: true),
+        new("isbnSource", Kind.Is, "isbnSource", ["COMICINFO", "BARCODE", "OCR", "USER", "MATCHED"], Expert: true),
+        new("barcode", Kind.Is, "barcode", ["FOUND", "NONE", "FAILED", "NOT_SCANNED"], Expert: true),
+        new("upc", Kind.YesNo, "upc", YesNo, Expert: true),
+        new("isbnLookup", Kind.Is, "isbnLookup", ["FILLED", "NOTHING_FILLED", "NONE", "FAILED", "NOT_LOOKED_UP"], Expert: true),
+        new("panels", Kind.Is, "panels", ["ACBF", "REVIEWED", "COMPLETE", "DETECTED", "NONE"], Expert: true),
+        new("comicInfo", Kind.YesNo, "comicInfo", YesNo, Expert: true),
         new("manga", Kind.YesNo, "manga", YesNo),
-        new("bw", Kind.YesNo, "blackAndWhite", YesNo),
-        new("format", Kind.Is, "fileFormat", ["CBZ", "CBR", "CB7", "CBT", "PDF", "EPUB", "ACBF"]),
-        new("status", Kind.Is, "mediaStatus", ["READY", "ERROR", "UNSUPPORTED", "UNKNOWN", "OUTDATED"]),
+        new("bw", Kind.YesNo, "blackAndWhite", YesNo, Expert: true),
+        new("format", Kind.Is, "fileFormat", ["CBZ", "CBR", "CB7", "CBT", "PDF", "EPUB", "ACBF"], Expert: true),
+        new("status", Kind.Is, "mediaStatus", ["READY", "ERROR", "UNSUPPORTED", "UNKNOWN", "OUTDATED"], Expert: true),
         new("read", Kind.Is, "readStatus", ["UNREAD", "IN_PROGRESS", "READ"]),
-        new("solid", Kind.YesNo, "solid", YesNo),
-        new("converted", Kind.YesNo, "converted", YesNo),
-        new("uploaded", Kind.YesNo, "uploaded", YesNo),
-        new("double", Kind.YesNo, "doublePage", YesNo),
-        new("deleted", Kind.YesNo, "deleted", YesNo),
-        new("pagesMin", Kind.Min, "pageCount"),
-        new("pagesMax", Kind.Max, "pageCount"),
-        new("heightMin", Kind.Min, "pageHeight"),
-        new("heightMax", Kind.Max, "pageHeight"),
-        new("widthMin", Kind.Min, "pageWidth"),
-        new("widthMax", Kind.Max, "pageWidth"),
-        new("sizeMin", Kind.Min, "fileSize", Unit: MiB),
-        new("sizeMax", Kind.Max, "fileSize", Unit: MiB),
+        new("solid", Kind.YesNo, "solid", YesNo, Expert: true),
+        new("converted", Kind.YesNo, "converted", YesNo, Expert: true),
+        new("uploaded", Kind.YesNo, "uploaded", YesNo, Expert: true),
+        new("double", Kind.YesNo, "doublePage", YesNo, Expert: true),
+        new("deleted", Kind.YesNo, "deleted", YesNo, Expert: true),
+        new("pagesMin", Kind.Min, "pageCount", Expert: true),
+        new("pagesMax", Kind.Max, "pageCount", Expert: true),
+        new("heightMin", Kind.Min, "pageHeight", Expert: true),
+        new("heightMax", Kind.Max, "pageHeight", Expert: true),
+        new("widthMin", Kind.Min, "pageWidth", Expert: true),
+        new("widthMax", Kind.Max, "pageWidth", Expert: true),
+        new("sizeMin", Kind.Min, "fileSize", Unit: MiB, Expert: true),
+        new("sizeMax", Kind.Max, "fileSize", Unit: MiB, Expert: true),
     ];
 
     /// <summary>Sort keys shown in the UI and their Komga sort properties (a second property breaks ties)</summary>
@@ -110,6 +121,9 @@ public sealed class BookSearchQuery
 
     /// <summary>The number of filters set (the full-text search and the library count too)</summary>
     public int Count => _values.Count;
+
+    /// <summary>Whether a technical filter (<see cref="Filter.Expert"/>) is set</summary>
+    public bool HasExpert => Filters.Any(f => f.Expert && _values.ContainsKey(f.Key));
 
     /// <summary>The Komga sort of <c>POST /api/stripwolf/v1/books/list</c>: the chosen property, then the book order in its series</summary>
     public string KomgaSort
@@ -242,6 +256,16 @@ public sealed class BookSearchQuery
                     case Kind.YesNo:
                         Leaf(w, filter.Field, value == "yes" ? "isTrue" : "isFalse");
                         break;
+                    case Kind.LastDays:
+                        DateLeaf(w, filter.Field, "isInTheLast", "duration", $"P{value}D");
+                        break;
+                    case Kind.FromDay:
+                        DateLeaf(w, filter.Field, "after", "dateTime", StartOfDay(ParseDay(value)!.Value));
+                        break;
+                    case Kind.ToDay:
+                        // the whole day counts: before the start of the next one
+                        DateLeaf(w, filter.Field, "before", "dateTime", StartOfDay(ParseDay(value)!.Value.AddDays(1)));
+                        break;
                     case Kind.Min or Kind.Max:
                         var number = (long)Math.Min(MaxNumber, Math.Floor(double.Parse(value, CultureInfo.InvariantCulture) * filter.Unit));
                         w.WriteStartObject();
@@ -277,6 +301,22 @@ public sealed class BookSearchQuery
         w.WriteEndObject();
     }
 
+    private static void DateLeaf(Utf8JsonWriter w, string field, string op, string property, string value)
+    {
+        w.WriteStartObject();
+        w.WriteStartObject(field);
+        w.WriteString("operator", op);
+        w.WriteString(property, value);
+        w.WriteEndObject();
+        w.WriteEndObject();
+    }
+
+    private static string StartOfDay(DateOnly day) => LocalTime.StartOfDayUtc(day).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    // a date input also reports half-typed years (0002-01-01): not a day to search for
+    private static DateOnly? ParseDay(string value) =>
+        DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day.Year is >= 1900 and <= 9000 ? day : null;
+
     private static string? Normalize(Filter filter, string? value)
     {
         value = value?.Trim();
@@ -286,6 +326,8 @@ public sealed class BookSearchQuery
         }
         switch (filter.Kind)
         {
+            case Kind.FromDay or Kind.ToDay:
+                return ParseDay(value) is null ? null : value;
             case Kind.Min or Kind.Max:
                 // whole numbers; file sizes in MiB may have decimals (0.5)
                 var styles = filter.Unit == 1 ? NumberStyles.None : NumberStyles.AllowDecimalPoint;

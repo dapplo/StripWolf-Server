@@ -2,6 +2,7 @@ using System.Text;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence.Repositories;
+using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -220,6 +221,40 @@ public sealed class BookSearchTests
     }
 
     [Fact]
+    public async Task Added_condition_goes_by_the_date_a_book_was_added()
+    {
+        var (db, ids) = await SeedAsync();
+        await using (db)
+        {
+            // the clock stands at 2024-05-17 12:00 UTC
+            await db.Database.WriteAsync(session =>
+            {
+                foreach (var (id, added) in new[]
+                {
+                    (ids[0], "2024-05-16T22:00:00.000Z"),
+                    (ids[1], "2024-05-16T21:59:59.999Z"),
+                    (ids[2], "2024-05-10T12:00:00.000Z"),
+                    (ids[3], "2023-01-01T00:00:00.000Z"),
+                })
+                {
+                    // a later change does not make a book newly added
+                    session.Command("UPDATE book SET created_date = $d, last_modified_date = '2024-05-17T11:00:00.000Z' WHERE id = $b")
+                        .P("$d", added).P("$b", id).ExecuteNonQuery();
+                }
+            }, Ct);
+            // after includes the moment itself and before does not: a day (here in Berlin) has no gap and no overlap
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"createdDate":{"operator":"after","dateTime":"2024-05-17T00:00:00+02:00"}}"""));
+            Assert.Equal(["Asterix 02", "Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"createdDate":{"operator":"before","dateTime":"2024-05-16T22:00:00Z"}}"""));
+            Assert.Equal(["Asterix 02"], await NamesAsync(db,
+                """{"allOf":[{"createdDate":{"operator":"after","dateTime":"2024-05-15T22:00:00Z"}},{"createdDate":{"operator":"before","dateTime":"2024-05-16T22:00:00Z"}}]}"""));
+            Assert.Equal(["Asterix 02", "Tintin 01 Kuifje", "Ölfass 03"], await NamesAsync(db, """{"createdDate":{"operator":"isInTheLast","duration":"P7D"}}"""));
+            Assert.Equal(["Zorro 04"], await NamesAsync(db, """{"createdDate":{"operator":"isNotInTheLast","duration":"P7D"}}"""));
+            // longer than the calendar: everything
+            Assert.Equal(4, (await NamesAsync(db, """{"createdDate":{"operator":"isInTheLast","duration":"P3000000D"}}""")).Count);
+        }
+    }
+
+    [Fact]
     public async Task Publisher_and_language_of_the_series_filter_books()
     {
         var (db, ids) = await SeedAsync();
@@ -253,6 +288,8 @@ public sealed class BookSearchTests
     [InlineData("""{"condition":{"pageCount":{"operator":"greaterThan","value":1.5}}}""")]
     [InlineData("""{"condition":{"pageCount":{"operator":"greaterThan","value":-1}}}""")]
     [InlineData("""{"condition":{"pageCount":{"operator":"isNull"}}}""")]
+    [InlineData("""{"condition":{"createdDate":{"operator":"isNull"}}}""")]
+    [InlineData("""{"condition":{"createdDate":{"operator":"after","dateTime":"yesterday"}}}""")]
     [InlineData("""{"condition":{"fileName":{"operator":"isNull"}}}""")]
     [InlineData("""{"condition":{"comicInfo":{"operator":"is","value":"true"}}}""")]
     public void Invalid_conditions_are_refused(string json)
@@ -265,6 +302,7 @@ public sealed class BookSearchTests
     [InlineData("fileName")]
     [InlineData("comicInfo")]
     [InlineData("pageCount")]
+    [InlineData("createdDate")]
     public void New_conditions_are_books_only(string field)
     {
         var json = "{\"condition\":{\"" + field + "\":{\"operator\":\"isTrue\"}}}";

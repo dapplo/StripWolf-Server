@@ -11,7 +11,13 @@ API (`POST /api/v1/books/list`) accepts only Komga's conditions and answers 400 
 
 - Every filter is one URL query parameter, so a search can be bookmarked or shared; back and forward work. A link with a search
   shows its results first (the form is folded), an empty search shows the form. All filters must match (`allOf`).
-- Quick searches: "Without ISBN" (`isbn=no`), "No ISBN, barcode not found" (`isbn=no&barcode=NONE`), "Filled in from catalogues"
+- The form starts with the everyday filters: words, title, author, publisher, library, read status, manga and the date added. **Expert
+  filters** (a checkbox, saved per user in the browser, off at first) adds the technical ones (file, format, ISBN, barcode, page
+  size, ...) and their quick searches. Turning it off removes the expert filters from the search, so nothing hidden limits the
+  results; a link with an expert filter shows them whatever is saved.
+- Date added: a period ("In the last 7 / 30 / 90 / 365 days") or a range of days, each day whole and in the browser's time zone. It is
+  the date the server first saw the book; later changes (a conversion, a catalogue lookup) do not move it.
+- Quick searches: "Added in the last 7 days" (`added=7`) and "... 30 days" (`added=30`); with the expert filters: "Without ISBN" (`isbn=no`), "No ISBN, barcode not found" (`isbn=no&barcode=NONE`), "Filled in from catalogues"
   (`isbnLookup=FILLED`), "With panels" (`panels=REVIEWED`), "Without ComicInfo.xml"
   (`comicInfo=no`), "Low resolution" (`heightMax=1199`), "Unreadable files" (`status=ERROR`).
 - Text fields (words, title, file name, path, author) are applied with "Search" or Enter; choices apply at once.
@@ -25,6 +31,8 @@ API (`POST /api/v1/books/list`) accepts only Komga's conditions and answers 400 
 |---|---|---|
 | `q` | `fullTextSearch` | words |
 | `library` | `libraryId` `is` | a library id |
+| `added` | `createdDate` `isInTheLast` | `7`, `30`, `90`, `365` (days) |
+| `addedFrom`, `addedTo` | `createdDate` `after` the start of the day / `before` the start of the next day | `yyyy-MM-dd`, a day in the browser's time zone |
 | `title`, `file`, `path`, `author` | `title`, `fileName`, `filePath`, `authorName` `contains` | text |
 | `publisher` | `publisher` `is` | from `GET /api/stripwolf/v1/publishers` |
 | `isbn` | `isbn` `isNotNull` / `isNull` | `yes`, `no` |
@@ -55,6 +63,7 @@ Books only (400 for series, as Komga answers 400 for any of them). `greaterThan`
 | `blackAndWhite` | `isTrue`, `isFalse` | ComicInfo `BlackAndWhite` is `Yes` |
 | `pageCount` | `is`, `isNot`, `greaterThan`, `lessThan` | the number of pages |
 | `pageWidth`, `pageHeight` | `is`, `isNot`, `greaterThan`, `lessThan` | the width / height in pixels of the book's **largest** page (pages of unknown size do not count; a book without any never matches) |
+| `createdDate` | `after`, `before` (`"dateTime"`: ISO 8601), `isInTheLast`, `isNotInTheLast` (`"duration"`: `P7D`, `PT12H`) | when the book was added (`created`), to the moment; `after` includes the moment itself, `before` does not, so consecutive ranges have no gap |
 | `fileSize` | `is`, `isNot`, `greaterThan`, `lessThan` | the file size in bytes |
 | `fileFormat` | `is`, `isNot` | `CBZ`, `CBR`, `CB7`, `CBT`, `PDF`, `EPUB`, `ACBF`, by the detected media type |
 | `solid` | `isTrue`, `isFalse` | a solid RAR or 7z archive |

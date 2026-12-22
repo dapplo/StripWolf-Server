@@ -1,5 +1,6 @@
 @page "/books/search"
 @inherits AppComponent
+@inject Prefs Prefs
 @using Microsoft.AspNetCore.Components.Routing
 @using StripWolf.Server.Contracts.StripWolf
 
@@ -15,13 +16,21 @@
 <p class="muted page-intro">@Text.FindBooksIntro</p>
 
 <div class="chips preset-chips" role="group" aria-label="@Text.Presets">
-    <button type="button" class="chip @(IsPreset(NoIsbn) ? "accent" : "")" data-testid="preset-no-isbn" @onclick="() => Go(_query.Cleared().With(NoIsbn))">@Text.PresetNoIsbn</button>
-    <button type="button" class="chip @(IsPreset(BarcodeNone) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(BarcodeNone))">@Text.PresetBarcodeNone</button>
-    <button type="button" class="chip @(IsPreset(IsbnLookupFilled) ? "accent" : "")" title="@Text.PresetIsbnLookupFilledHint" data-testid="preset-isbn-lookup-filled" @onclick="() => Go(_query.Cleared().With(IsbnLookupFilled))">@Text.PresetIsbnLookupFilled</button>
-    <button type="button" class="chip @(IsPreset(WithPanels) ? "accent" : "")" title="@Text.PresetPanelsHint" data-testid="preset-panels" @onclick="() => Go(_query.Cleared().With(WithPanels))">@Text.PresetPanels</button>
-    <button type="button" class="chip @(IsPreset(NoComicInfo) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(NoComicInfo))">@Text.PresetNoComicInfo</button>
-    <button type="button" class="chip @(IsPreset(LowResolution) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(LowResolution))">@Text.PresetLowResolution</button>
-    <button type="button" class="chip @(IsPreset(Errors) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(Errors))">@Text.PresetErrors</button>
+    @foreach (var preset in new[] { AddedLastWeek, AddedLastMonth })
+    {
+        var days = preset[0].Item2!;
+        <button type="button" class="chip @(IsPreset(preset) ? "accent" : "")" data-testid="@($"preset-added-{days}")" @onclick="() => Go(_query.Cleared().With(preset))">@Text.PresetAddedLastDays(days)</button>
+    }
+    @if (_expert)
+    {
+        <button type="button" class="chip @(IsPreset(NoIsbn) ? "accent" : "")" data-testid="preset-no-isbn" @onclick="() => Go(_query.Cleared().With(NoIsbn))">@Text.PresetNoIsbn</button>
+        <button type="button" class="chip @(IsPreset(BarcodeNone) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(BarcodeNone))">@Text.PresetBarcodeNone</button>
+        <button type="button" class="chip @(IsPreset(IsbnLookupFilled) ? "accent" : "")" title="@Text.PresetIsbnLookupFilledHint" data-testid="preset-isbn-lookup-filled" @onclick="() => Go(_query.Cleared().With(IsbnLookupFilled))">@Text.PresetIsbnLookupFilled</button>
+        <button type="button" class="chip @(IsPreset(WithPanels) ? "accent" : "")" title="@Text.PresetPanelsHint" data-testid="preset-panels" @onclick="() => Go(_query.Cleared().With(WithPanels))">@Text.PresetPanels</button>
+        <button type="button" class="chip @(IsPreset(NoComicInfo) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(NoComicInfo))">@Text.PresetNoComicInfo</button>
+        <button type="button" class="chip @(IsPreset(LowResolution) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(LowResolution))">@Text.PresetLowResolution</button>
+        <button type="button" class="chip @(IsPreset(Errors) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(Errors))">@Text.PresetErrors</button>
+    }
 </div>
 
 <div class="browse-bar">
@@ -32,6 +41,7 @@
     {
         <button type="button" class="btn ghost" @onclick="() => Go(_query.Cleared())">@Text.ClearFilters</button>
     }
+    <label class="check" title="@Text.ExpertFiltersHint"><input type="checkbox" checked="@_expert" @onchange="ToggleExpertAsync" data-testid="book-search-expert" /> @Text.ExpertFilters</label>
 </div>
 @if (_panelOpen)
 {
@@ -41,8 +51,6 @@
             <legend>@Text.FilterTextGroup</legend>
             @TextField("q", Text.FullTextField, "search")
             @TextField("title", Text.TitleContains)
-            @TextField("file", Text.FileNameContains)
-            @TextField("path", Text.PathContains)
             @TextField("author", Text.AuthorContains)
             <div class="field"><label for="bs-publisher">@Text.Publisher</label>
                 <select id="bs-publisher" value="@Draft("publisher")" @onchange='e => SelectChanged("publisher", e)'>
@@ -51,40 +59,54 @@
                 </select></div>
         </fieldset>
         <fieldset>
-            <legend>@Text.FilterMetadataGroup</legend>
-            @YesNoField("isbn", Text.HasIsbn)
-            @ChoiceField("isbnSource", Text.IsbnSourceField)
-            @ChoiceField("barcode", Text.BarcodeField)
-            @YesNoField("upc", Text.HasUpc)
-            @ChoiceField("isbnLookup", Text.IsbnLookupFilter)
-            @ChoiceField("panels", Text.PanelsFilter)
-            @YesNoField("comicInfo", Text.HasComicInfo)
-            @YesNoField("manga", Text.Manga)
-            @YesNoField("bw", Text.BlackAndWhite)
-            @ChoiceField("read", Text.ReadStatus)
-        </fieldset>
-        <fieldset>
-            <legend>@Text.FilterFileGroup</legend>
+            <legend>@Text.FilterLibraryGroup</legend>
             <div class="field"><label for="bs-library">@Text.Library</label>
                 <select id="bs-library" value="@Draft("library")" @onchange='e => SelectChanged("library", e)'>
                     <option value="">@Text.AllLibraries</option>
                     @foreach (var library in Session.Libraries) { <option value="@library.Id">@library.Name</option> }
                 </select></div>
-            @ChoiceField("format", Text.FileFormatField)
-            @ChoiceField("status", Text.MediaStatusField)
-            @RangeField("size", Text.FileSizeField, "0.1")
-            @YesNoField("solid", Text.SolidField)
-            @YesNoField("converted", Text.ConvertedField)
-            @YesNoField("uploaded", Text.UploadedField)
-            @YesNoField("deleted", Text.InTrashField)
+            @ChoiceField("read", Text.ReadStatus)
+            @YesNoField("manga", Text.Manga)
         </fieldset>
         <fieldset>
-            <legend>@Text.FilterPagesGroup</legend>
-            @RangeField("pages", Text.PageCountField, "1")
-            @RangeField("height", Text.PageHeightField, "1")
-            @RangeField("width", Text.PageWidthField, "1")
-            @YesNoField("double", Text.DoublePageField)
+            <legend>@Text.FilterAddedGroup</legend>
+            @ChoiceField("added", Text.AddedField)
+            @TextField("addedFrom", Text.AddedFromField, "date")
+            @TextField("addedTo", Text.AddedToField, "date")
         </fieldset>
+        @if (_expert)
+        {
+            <fieldset>
+                <legend>@Text.FilterMetadataGroup</legend>
+                @YesNoField("isbn", Text.HasIsbn)
+                @ChoiceField("isbnSource", Text.IsbnSourceField)
+                @ChoiceField("barcode", Text.BarcodeField)
+                @YesNoField("upc", Text.HasUpc)
+                @ChoiceField("isbnLookup", Text.IsbnLookupFilter)
+                @ChoiceField("panels", Text.PanelsFilter)
+                @YesNoField("comicInfo", Text.HasComicInfo)
+                @YesNoField("bw", Text.BlackAndWhite)
+            </fieldset>
+            <fieldset>
+                <legend>@Text.FilterFileGroup</legend>
+                @TextField("file", Text.FileNameContains)
+                @TextField("path", Text.PathContains)
+                @ChoiceField("format", Text.FileFormatField)
+                @ChoiceField("status", Text.MediaStatusField)
+                @RangeField("size", Text.FileSizeField, "0.1")
+                @YesNoField("solid", Text.SolidField)
+                @YesNoField("converted", Text.ConvertedField)
+                @YesNoField("uploaded", Text.UploadedField)
+                @YesNoField("deleted", Text.InTrashField)
+            </fieldset>
+            <fieldset>
+                <legend>@Text.FilterPagesGroup</legend>
+                @RangeField("pages", Text.PageCountField, "1")
+                @RangeField("height", Text.PageHeightField, "1")
+                @RangeField("width", Text.PageWidthField, "1")
+                @YesNoField("double", Text.DoublePageField)
+            </fieldset>
+        }
         <div class="btn-row book-search-actions">
             <button type="submit" class="btn primary" data-testid="book-search-submit"><Icon Name="search" /> @Text.SearchAction</button>
         </div>
@@ -171,6 +193,8 @@ else
 @code {
     private const int PageSize = 50;
 
+    private static readonly (string, string?)[] AddedLastWeek = [("added", "7")];
+    private static readonly (string, string?)[] AddedLastMonth = [("added", "30")];
     private static readonly (string, string?)[] NoIsbn = [("isbn", "no")];
     private static readonly (string, string?)[] BarcodeNone = [("isbn", "no"), ("barcode", "NONE")];
     private static readonly (string, string?)[] IsbnLookupFilled = [("isbnLookup", "FILLED")];
@@ -185,6 +209,8 @@ else
     private string? _loadedKey;
     private string? _searchKey;
     private bool _panelOpen = true;
+    /// <summary>The technical filters and quick searches are shown</summary>
+    private bool _expert;
     private IReadOnlyList<string> _publishers = [];
 
     private Selection _selection = default!;
@@ -194,6 +220,7 @@ else
         // the selection keeps what was ticked on other result pages of the same search
         _selection = NewSelection(() => _page?.Content.Select(book => book.Id).ToList() ?? []);
         Nav.LocationChanged += LocationChanged;
+        _expert = await Prefs.ShowExpertFiltersAsync(Session.User);
         await LoadFromUrlAsync();
         // a link with a search shows its results first; an empty search shows the form
         _panelOpen = _query.Count == 0;
@@ -238,6 +265,8 @@ else
             _selection.Exit();
         }
         _loadedKey = key;
+        // a link with an expert filter shows what it filters by; the user's own choice stays as saved
+        _expert |= _query.HasExpert;
         _draft.Clear();
         foreach (var filter in BookSearchQuery.Filters)
         {
@@ -309,6 +338,27 @@ else
         Submit();
     }
 
+    private async Task ToggleExpertAsync(ChangeEventArgs e)
+    {
+        _expert = e.Value is true;
+        if (!_expert)
+        {
+            // a filter nobody sees must not keep limiting the results
+            foreach (var filter in BookSearchQuery.Filters.Where(f => f.Expert))
+            {
+                _draft.Remove(filter.Key);
+            }
+            if (_query.HasExpert)
+            {
+                Submit();
+            }
+        }
+        if (Session.User is { } user)
+        {
+            await Prefs.SetShowExpertFiltersAsync(user, _expert);
+        }
+    }
+
     private string Draft(string key) => _draft.GetValueOrDefault(key, "");
 
     private bool IsPreset((string Key, string? Value)[] preset) =>
@@ -324,7 +374,7 @@ else
     private RenderFragment TextField(string key, string label, string type = "text") => __builder =>
     {
         <div class="field"><label for="@($"bs-{key}")">@label</label>
-            <input id="@($"bs-{key}")" type="@type" maxlength="200" value="@Draft(key)" @onchange="e => _draft[key] = e.Value?.ToString() ?? string.Empty" /></div>
+            <input id="@($"bs-{key}")" data-testid="@($"bs-{key}")" type="@type" maxlength="200" value="@Draft(key)" @onchange="e => _draft[key] = e.Value?.ToString() ?? string.Empty" /></div>
     };
 
     private RenderFragment YesNoField(string key, string label) => __builder =>
@@ -343,7 +393,7 @@ else
         <div class="field"><label for="@($"bs-{key}")">@label</label>
             <select id="@($"bs-{key}")" value="@Draft(key)" data-testid="@($"bs-{key}")" @onchange="e => SelectChanged(key, e)">
                 <option value="">@Text.Any</option>
-                @foreach (var value in filter.Values!) { <option value="@value">@(key switch { "format" => value, "isbnLookup" => Text.IsbnLookupValueName(value), "panels" => Text.PanelsValueName(value), _ => Text.FilterValueName(value) })</option> }
+                @foreach (var value in filter.Values!) { <option value="@value">@(key switch { "format" => value, "added" => Text.InTheLastDays(value), "isbnLookup" => Text.IsbnLookupValueName(value), "panels" => Text.PanelsValueName(value), _ => Text.FilterValueName(value) })</option> }
             </select></div>
     };
 

@@ -1111,6 +1111,15 @@
   <data name="UploadedField" xml:space="preserve"><value>Geüpload</value></data>
   <data name="DoublePageField" xml:space="preserve"><value>Heeft dubbele pagina's</value></data>
   <data name="InTrashField" xml:space="preserve"><value>In de prullenbak</value></data>
+  <data name="FilterLibraryGroup" xml:space="preserve"><value>Bibliotheek en lezen</value></data>
+  <data name="ExpertFilters" xml:space="preserve"><value>Expertfilters</value></data>
+  <data name="ExpertFiltersHint" xml:space="preserve"><value>Ook filteren op bestand, formaat, ISBN, streepjescode, paginagrootte en meer. Bij uitschakelen verdwijnen deze filters uit de zoekopdracht.</value></data>
+  <data name="FilterAddedGroup" xml:space="preserve"><value>Toegevoegd op</value></data>
+  <data name="AddedField" xml:space="preserve"><value>Toegevoegd</value></data>
+  <data name="AddedFromField" xml:space="preserve"><value>Toegevoegd vanaf</value></data>
+  <data name="AddedToField" xml:space="preserve"><value>Toegevoegd tot en met</value></data>
+  <data name="InTheLastDays" xml:space="preserve"><value>In de laatste {0} dagen</value></data>
+  <data name="PresetAddedLastDays" xml:space="preserve"><value>Toegevoegd in de laatste {0} dagen</value></data>
   <data name="PageCountField" xml:space="preserve"><value>Aantal pagina's</value></data>
   <data name="PageHeightField" xml:space="preserve"><value>Hoogte van de grootste pagina (px)</value></data>
   <data name="PageWidthField" xml:space="preserve"><value>Breedte van de grootste pagina (px)</value></data>

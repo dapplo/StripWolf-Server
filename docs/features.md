@@ -359,7 +359,8 @@ books lists them with **"Has a UPC (US comic)"**, and the library card counts th
 
 - **Duplicates**: two files with the same ISBN are the same edition, even when the scans differ (see below).
 - **Search**: type or paste the number from a shop or a list to find out whether the book is already in the collection.
-- **Find books** (`docs/book-search.md`) lists the books without an ISBN, or those whose barcode search found nothing.
+- **Find books** (`docs/book-search.md`) lists the books without an ISBN, or those whose barcode search found
+  nothing (tick "Expert filters").
 - **Metadata from outside**: tools that fill in metadata from online catalogues (Komga's metadata plugins, ComicTagger, Calibre,
   Open Library, Google Books, national library catalogues) look a book up most reliably by its ISBN; the server itself can do
   that too (see "Book details from online catalogues" below).
