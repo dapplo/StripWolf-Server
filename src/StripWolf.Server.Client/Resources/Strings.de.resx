@@ -2099,7 +2099,7 @@
   <data name="TaskType_EmptyTrash" xml:space="preserve"><value>Papierkorb leeren</value></data>
   <data name="TaskType_FindUnfinishedWork" xml:space="preserve"><value>Suche nach unerledigter Arbeit</value></data>
   <data name="TaskType_HashLibrary" xml:space="preserve"><value>Datei-Hashes berechnen</value></data>
-  <data name="TaskType_ConvertLibrary" xml:space="preserve"><value>Umwandlungen in CBZ einreihen</value></data>
+  <data name="TaskType_ConvertLibrary" xml:space="preserve"><value>Umwandlungen in CBZ vorbereiten</value></data>
   <data name="TaskType_ApplyIdentificationFile" xml:space="preserve"><value>Erkennungsdatei übernehmen</value></data>
   <data name="TaskType_ReadBarcodes" xml:space="preserve"><value>Strichcodes lesen</value></data>
   <data name="TaskType_HashPages" xml:space="preserve"><value>Wiederholte Seiten suchen</value></data>
@@ -2687,4 +2687,35 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="HelperProblem_REMOVED" xml:space="preserve"><value>Dieser Computer wurde auf dem Server entfernt. Verbinde ihn mit einem neuen Code wieder.</value></data>
   <data name="SettingLabel_HelpersReplaceServer" xml:space="preserve"><value>Barcode- und OCR-Suche den Helfern überlassen</value></data>
   <data name="SettingHint_HelpersReplaceServer" xml:space="preserve"><value>Solange ein Helfer (ein anderer Computer, siehe „Helfer“) Bücher zu durchsuchen hat, sucht dieser Server nicht selbst und bleibt kühl. Aus: Beide suchen, das geht schneller. Ohne verbundenen Helfer sucht der Server immer selbst.</value></data>
+  <data name="TaskHint_ScanLibrary" xml:space="preserve"><value>Sucht neue, geänderte und gelöschte Dateien im Ordner der Bibliothek.</value></data>
+  <data name="TaskHint_ScanChanges" xml:space="preserve"><value>Schaut nur in die Ordner, die sich geändert haben.</value></data>
+  <data name="TaskHint_ScanTest" xml:space="preserve"><value>Misst, wie schnell Bücher mit verschiedenen Einstellungen gelesen werden. Ändert nichts an der Bibliothek.</value></data>
+  <data name="TaskHint_IdentificationTest" xml:space="preserve"><value>Misst das Lesen von Strichcodes und die Texterkennung mit verschiedenen Einstellungen.</value></data>
+  <data name="TaskHint_AnalyzeLibrary" xml:space="preserve"><value>Öffnet jedes Buch erneut und liest Seiten, Cover und Details.</value></data>
+  <data name="TaskHint_AnalyzePending" xml:space="preserve"><value>Öffnet die Bücher, die gefunden, aber noch nicht gelesen wurden.</value></data>
+  <data name="TaskHint_RefreshMetadata" xml:space="preserve"><value>Liest die Details in den Dateien erneut, ohne die Seiten anzusehen.</value></data>
+  <data name="TaskHint_AnalyzeSeries" xml:space="preserve"><value>Öffnet die Bücher einer Serie oder ein einzelnes Buch erneut.</value></data>
+  <data name="TaskHint_RefreshSeriesMetadata" xml:space="preserve"><value>Liest die Details in den Dateien einer Serie oder eines Buchs erneut.</value></data>
+  <data name="TaskHint_EmptyTrash" xml:space="preserve"><value>Entfernt Bücher, deren Dateien weg sind, aus der Datenbank.</value></data>
+  <data name="TaskHint_FindUnfinishedWork" xml:space="preserve"><value>Prüft, was beim Stopp des Servers noch offen war, und reiht es ein.</value></data>
+  <data name="TaskHint_HashLibrary" xml:space="preserve"><value>Liest jede neue Datei ganz für eine Prüfsumme, um Duplikate zu finden und verschobene Dateien zu erkennen.</value></data>
+  <data name="TaskHint_ConvertLibrary" xml:space="preserve"><value>Sucht die Bücher, denen noch ein CBZ fehlt, und räumt bei den umgewandelten Dateien auf. Die Umwandlungen selbst stehen in einer eigenen Liste.</value></data>
+  <data name="TaskHint_ApplyIdentificationFile" xml:space="preserve"><value>Übernimmt früher gefundene Strichcode- und OCR-Ergebnisse, damit sie nicht erneut gesucht werden müssen.</value></data>
+  <data name="TaskHint_ReadBarcodes" xml:space="preserve"><value>Sucht den Strichcode auf den Umschlagseiten, um ISBN oder UPC zu finden.</value></data>
+  <data name="TaskHint_HashPages" xml:space="preserve"><value>Vergleicht Seiten zwischen Büchern, um Scanner-Hinweise und Werbung zu finden, die in vielen vorkommen.</value></data>
+  <data name="TaskHint_ReadPanels" xml:space="preserve"><value>Liest die Panel-Positionen, die in Comics im ACBF-Format gespeichert sind.</value></data>
+  <data name="TaskHint_ReadIsbnText" xml:space="preserve"><value>Liest den gedruckten Text in Büchern ohne brauchbaren Strichcode, um ISBN oder UPC zu finden.</value></data>
+  <data name="TaskHint_ReadBookIsbnText" xml:space="preserve"><value>Liest den gedruckten Text des gewünschten Comics, um ISBN oder UPC zu finden.</value></data>
+  <data name="TaskHint_LookupIsbn" xml:space="preserve"><value>Fragt Online-Kataloge nach den Details von Büchern mit ISBN oder UPC.</value></data>
+  <data name="TaskHint_MatchIsbnByTitle" xml:space="preserve"><value>Sucht Bücher ohne ISBN über den Titel in Online-Katalogen.</value></data>
+  <data name="TaskHint_FillMatchedIssues" xml:space="preserve"><value>Holt die Details der Hefte, die einer Katalogserie zugeordnet wurden.</value></data>
+  <data name="TaskHint_FindMissingBooks" xml:space="preserve"><value>Fragt die anderen Server nach den Nummern, die in den Serien fehlen.</value></data>
+  <data name="TaskHint_WriteDetails" xml:space="preserve"><value>Schreibt geänderte Details in die CBZ-Dateien, damit auch andere Apps sie sehen.</value></data>
+  <data name="TaskHint_AutomaticCovers" xml:space="preserve"><value>Lässt den Server die Cover der ausgewählten Bücher wieder selbst wählen.</value></data>
+  <data name="TaskHint_CropWideCovers" xml:space="preserve"><value>Schneidet Cover, die zusammen mit der Rückseite gescannt wurden, auf die Vorderseite zu.</value></data>
+  <data name="TaskHint_CheckFilesAgain" xml:space="preserve"><value>Liest Dateien erneut, die vorher nicht gelesen werden konnten.</value></data>
+  <data name="TaskHint_Maintenance" xml:space="preserve"><value>Räumt die Datenbank auf und verkleinert ihre Datei.</value></data>
+  <data name="Maintenance_PLAIN_NAMES" xml:space="preserve"><value>Umgewandelten Dateien ihren einfachen Namen geben: noch {0} von {1}</value></data>
+  <data name="BooksLeft_1" xml:space="preserve"><value>noch 1 Buch</value></data>
+  <data name="BooksLeft_2" xml:space="preserve"><value>noch {0} Bücher</value></data>
 </root>

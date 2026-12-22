@@ -1036,7 +1036,19 @@ ul.task-list { list-style: none; padding-left: 0; }
 h2[id^="lib-"] { scroll-margin-top: calc(var(--appbar-h) + 12px); }
 .background-work-table th, .background-work-table td { padding: 6px 8px; }
 .background-work-table tr.group th { padding-top: 14px; font-size: .85rem; text-transform: none; letter-spacing: 0; color: var(--text); }
+.background-work-table .task-hint { max-width: 60ch; font-weight: 400; }
 .background-work-table td.state { width: 2.2em; text-align: right; }
+/* on a phone a task takes the whole width, its library and progress go below it */
+@media (max-width: 600px) {
+  .background-work-table, .background-work-table tbody { display: block; }
+  .background-work-table thead { display: none; }
+  .background-work-table tr { display: block; }
+  .background-work-table tr:not(.group) { display: grid; grid-template-columns: 2.2em auto 1fr; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .background-work-table tr.group th { display: block; }
+  .background-work-table tr:not(.group) td { border: 0; padding: 2px 8px 2px 0; }
+  .background-work-table td:nth-child(2) { grid-column: 2 / -1; }
+  .background-work-table td:nth-child(3) { grid-column: 2; }
+}
 .task-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--accent); vertical-align: middle; animation: busy-pulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .task-dot { animation: none; } }
 .scan-progress-line { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .9rem; font-variant-numeric: tabular-nums; }

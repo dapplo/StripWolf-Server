@@ -99,7 +99,21 @@ public class ScanProgressViewTests
             .ToList();
         Assert.Contains("CropWideCovers", types);
         Assert.All(types, type => Assert.NotEqual(Text.TaskType("SomethingNew"), Text.TaskType(type)));
+        Assert.All(types, type => Assert.False(string.IsNullOrEmpty(Text.TaskHint(type)), $"{type} has no TaskHint_ text"));
     }
+
+    [Fact]
+    public void A_waiting_search_shows_the_books_it_has_left()
+    {
+        var stats = Stats with { BooksBarcodePendingCount = 36927, BooksOcrPendingCount = 1 };
+        Assert.Equal("36,927 books left", BackgroundWorkView.Left(new BackgroundTaskDto("ReadBarcodes", "lib", false), stats));
+        Assert.Equal("1 book left", BackgroundWorkView.Left(new BackgroundTaskDto("ReadIsbnText", "lib", false), stats));
+        Assert.Null(BackgroundWorkView.Left(new BackgroundTaskDto("HashPages", "lib", false), stats));
+        Assert.Null(BackgroundWorkView.Left(new BackgroundTaskDto("ReadBarcodes", "lib", false), Stats));
+        Assert.Null(BackgroundWorkView.Left(new BackgroundTaskDto("ReadBarcodes", "lib", false), null));
+    }
+
+    private static LibraryStatsDto Stats { get; } = new("lib", 1, 10, 100, 1000, 0, 0, 10, 0, 0, 0, null, null);
 
     [Fact]
     public void A_running_catch_up_task_shows_the_books_and_the_time_left()
@@ -115,6 +129,8 @@ public class ScanProgressViewTests
         Assert.Null(BackgroundWorkView.Progress(task, scan));
         Assert.Null(BackgroundWorkView.Progress(task, null));
         Assert.Null(BackgroundWorkView.Progress(task with { Running = false }, hashing));
+        Assert.Equal("Giving converted files their plain name: 1,741 of 2,241 left",
+            BackgroundWorkView.Progress(new BackgroundTaskDto("ConvertLibrary", "lib", true), scan with { Maintenance = MaintenanceTasks.PlainNames, MaintenanceDone = 500, MaintenanceTotal = 2241 }));
         Assert.Null(BackgroundWorkView.Progress(new BackgroundTaskDto("ReadPanels", "lib", true), hashing));
         Assert.Equal("5 of 10 books left",
             BackgroundWorkView.Progress(new BackgroundTaskDto("WriteDetails", "lib", true), scan with { Maintenance = MaintenanceTasks.FileDetails, MaintenanceDone = 5, MaintenanceTotal = 10 }));

@@ -241,6 +241,7 @@ internal static class M0001Initial
         CREATE INDEX ix_book_ignored ON book (library_id, ignored_reason) WHERE ignored_reason IS NOT NULL;
         CREATE INDEX ix_book_supersedes ON book (supersedes_book_id) WHERE supersedes_book_id IS NOT NULL;
         CREATE INDEX ix_book_uploaded_by ON book (uploaded_by) WHERE uploaded_by IS NOT NULL;
+        CREATE INDEX ix_book_converted_file ON book (converted_file) WHERE converted_file IS NOT NULL;
         CREATE UNIQUE INDEX ux_book_library_url ON book (library_id, url);
         CREATE INDEX ix_book_series ON book (series_id, number);
         CREATE INDEX ix_book_created ON book (created_date);
@@ -801,6 +802,8 @@ internal static class M0001Initial
             // filled by ConversionService on start for the CBZs stored before
             session.Exec("ALTER TABLE book ADD COLUMN converted_file_size INTEGER NULL;");
         }
+        // a CBZ's book is looked up by its path each time one is recorded
+        session.Exec("CREATE INDEX IF NOT EXISTS ix_book_converted_file ON book (converted_file) WHERE converted_file IS NOT NULL;");
         if (!HasColumn(session, "media_page", "crc32"))
         {
             session.Exec("ALTER TABLE media_page ADD COLUMN crc32 INTEGER NULL;");

@@ -120,9 +120,10 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
             {
                 return false;
             }
+            // through ix_book_converted_file: the + keeps SQLite from reading every book of the library instead
             var others = session.Command("""
                 UPDATE book SET converted_file = NULL, converted_source_stamp = NULL, converted_file_size = NULL
-                WHERE converted_file = $f AND id <> $b AND library_id = (SELECT library_id FROM book WHERE id = $b)
+                WHERE converted_file = $f AND id <> $b AND +library_id = (SELECT library_id FROM book WHERE id = $b)
                 """);
             others.P("$f", file).P("$b", bookId);
             others.ExecuteNonQuery();

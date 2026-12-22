@@ -39,8 +39,8 @@
                         @foreach (var task in runningTasks)
                         {
                             var (type, library) = BackgroundWorkView.Line(task, names);
-                            var progress = BackgroundWorkView.Progress(task, task.LibraryId is { } taskLibrary ? Live.Scans.GetValueOrDefault(taskLibrary) : null);
-                            <tr><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong>@type</strong></td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-progress">@progress</td></tr>
+                            var progress = BackgroundWorkView.Progress(task, task.LibraryId is { } taskLibrary ? Live.Scans.GetValueOrDefault(taskLibrary) : null) ?? Left(task);
+                            <tr><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong>@type</strong>@TaskHint(task)</td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-progress">@progress</td></tr>
                         }
                     </tbody>
                 }
@@ -51,7 +51,7 @@
                         @foreach (var task in pausedTasks)
                         {
                             var (type, library) = BackgroundWorkView.Line(task, names);
-                            <tr><td class="state"><Icon Name="pause" /></td><td><strong>@type</strong></td><td>@LibraryLink(task, library)</td><td></td></tr>
+                            <tr><td class="state"><Icon Name="pause" /></td><td><strong>@type</strong>@TaskHint(task)</td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-left">@Left(task)</td></tr>
                         }
                     </tbody>
                 }
@@ -62,7 +62,7 @@
                         @foreach (var (task, index) in waitingTasks.Take(BackgroundWorkView.WaitingShown).Select((task, index) => (task, index)))
                         {
                             var (type, library) = BackgroundWorkView.Line(task, names);
-                            <tr><td class="state muted">@(index + 1)</td><td>@type</td><td>@LibraryLink(task, library)</td><td></td></tr>
+                            <tr><td class="state muted">@(index + 1)</td><td>@type@TaskHint(task)</td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-left">@Left(task)</td></tr>
                         }
                         @if (waitingTasks.Count > BackgroundWorkView.WaitingShown)
                         {
@@ -276,6 +276,23 @@ else
         builder.AddContent(4, name);
         builder.CloseElement();
     };
+
+    /// <summary>What a background task does, in small below its name</summary>
+    private static RenderFragment TaskHint(BackgroundTaskDto task) => builder =>
+    {
+        if (Text.TaskHint(task.Type) is { } hint)
+        {
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "class", "task-hint muted small");
+            builder.AddAttribute(2, "data-testid", "task-hint");
+            builder.AddContent(3, hint);
+            builder.CloseElement();
+        }
+    };
+
+    /// <summary>The books a task still has to go through, where the library's totals tell</summary>
+    private string? Left(BackgroundTaskDto task) =>
+        BackgroundWorkView.Left(task, task.LibraryId is { } library ? _stats.GetValueOrDefault(library) : null);
 
     private bool _editorOpen;
     /// <summary>The libraries with all their settings (the admin API); the navigation's list is reloaded with them</summary>

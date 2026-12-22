@@ -60,6 +60,9 @@ public static class MaintenanceTasks
 
     /// <summary>Reading the files again that an admin asked for with "Check all again" on the ignored files (normal priority, not the lowest)</summary>
     public const string CheckAgain = "CHECK_AGAIN";
+
+    /// <summary>Giving the CBZs that older versions stored as <c>Book.pdf.cbz</c> their plain name (<c>Book.cbz</c>), once after the update</summary>
+    public const string PlainNames = "PLAIN_NAMES";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressInfo.Phase"/>), in this order</summary>
