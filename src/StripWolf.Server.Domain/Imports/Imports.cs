@@ -23,6 +23,9 @@ public sealed record ImportFolder
     /// <summary>One of <see cref="ImportModes"/></summary>
     public string Mode { get; init; } = ImportModes.WhenSure;
 
+    /// <summary>The endings of the files that are no comics and are cleaned up (<see cref="ImportCleanUp"/>); empty: none</summary>
+    public IReadOnlyList<string> CleanUp { get; init; } = ImportCleanUp.Default;
+
     public DateTime CreatedDate { get; init; }
 
     public DateTime LastModifiedDate { get; init; }
@@ -55,10 +58,16 @@ public static class ImportStates
     /// <summary>Set aside by an admin: moved to the import folder's <c>.rejected</c> folder</summary>
     public const string Discarded = "DISCARDED";
 
+    /// <summary>
+    /// No comic, but a file of a type the folder cleans up (<see cref="ImportFolder.CleanUp"/>): moved to the import folder's
+    /// <c>.imported</c> folder, where it is deleted after as many days as an original
+    /// </summary>
+    public const string Removed = "REMOVED";
+
     /// <summary>States whose file is still in the import folder itself</summary>
     public static readonly IReadOnlyList<string> Open = [Waiting, NeedsDecision, Ready, Duplicate, Failed];
 
-    public static readonly IReadOnlyList<string> All = [Waiting, NeedsDecision, Ready, Duplicate, Failed, Placed, Discarded];
+    public static readonly IReadOnlyList<string> All = [Waiting, NeedsDecision, Ready, Duplicate, Failed, Placed, Discarded, Removed];
 }
 
 /// <summary>Why a file waits for an admin, or why it failed (<see cref="ImportItem.Reason"/>)</summary>
@@ -248,7 +257,7 @@ public static class ImportOperationKinds
 /// <summary>One recorded file operation of an import item (the journal)</summary>
 public sealed record ImportOperation(long Id, long ItemId, string Kind, string Source, string? Destination, string? Hash, DateTime Date, DateTime? UndoneDate);
 
-/// <summary>Counts of an import folder's files by state, and the originals kept</summary>
+/// <summary>Counts of an import folder's files by state, and the files kept in <c>.imported</c> (originals and cleaned-up files)</summary>
 public sealed record ImportCounts(IReadOnlyDictionary<string, int> States, int Originals, long OriginalBytes);
 
 /// <summary>An import folder with its library's name, its counts, and a problem that stops it (null when it works)</summary>

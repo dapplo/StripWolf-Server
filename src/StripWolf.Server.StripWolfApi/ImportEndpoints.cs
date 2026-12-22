@@ -25,7 +25,7 @@ public static class ImportEndpoints
         group.MapPut("/folders/{libraryId}", async (string libraryId, HttpContext context, ImportService imports, StripWolfOptions options) =>
         {
             var body = await Http.ReadJsonAsync<ImportFolderRequestDto>(context);
-            await imports.SaveFolderAsync(libraryId, body.Path, body.Mode, context.RequestAborted);
+            await imports.SaveFolderAsync(libraryId, body.Path, body.Mode, body.CleanUp, context.RequestAborted);
             var saved = (await imports.FoldersAsync(context.RequestAborted)).First(folder => folder.Folder.LibraryId == libraryId);
             return TypedResults.Ok(ToDto(saved, options));
         });
@@ -121,7 +121,10 @@ public static class ImportEndpoints
         overview.Counts.Originals,
         overview.Counts.OriginalBytes,
         Math.Max(0, options.ImportKeepOriginalsDays),
-        overview.Problem);
+        overview.Problem)
+    {
+        CleanUp = overview.Folder.CleanUp,
+    };
 
     private static ImportItemDto ToDto(ImportItem item) => new(
         item.Id,

@@ -62,6 +62,17 @@ public sealed class DatabaseTests
             Assert.True((await libraries.GetAsync(libraryId, LibraryAccess.All, Ct))!.ImportOcrIsbn);
             Assert.Empty(await new StripWolf.Server.Persistence.Repositories.OcrRepository(fifth).ListPendingAsync(libraryId, 1, 1, Ct));
 
+            // ... and an import folder set before it had a list of files to clean up gets the default list
+            var imports = new StripWolf.Server.Persistence.Repositories.ImportRepository(fifth);
+            await imports.SaveFolderAsync(libraryId, "/import", "ASK", [".nfo"], Ct);
+            Assert.Equal([".nfo"], (await imports.GetFolderAsync(libraryId, Ct))!.CleanUp);
+            await fifth.WriteAsync(session =>
+            {
+                session.Exec("ALTER TABLE import_folder DROP COLUMN clean_up;");
+                StripWolf.Server.Persistence.Migrations.M0001Initial.PatchPreRelease(session);
+            }, Ct);
+            Assert.Equal(StripWolf.Server.Domain.ImportCleanUp.Default, (await imports.GetFolderAsync(libraryId, Ct))!.CleanUp);
+
             // ... and one from before the barcode-number duplicates: book_gtin is made, duplicate_choice allows the GTIN reason
             await fifth.WriteAsync(session => session.Exec("""
                 DROP TABLE book_gtin;

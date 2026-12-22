@@ -12,7 +12,7 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// </summary>
 public sealed class ImportRepository(Database database) : IImportRepository
 {
-    private const string FolderColumns = "library_id, path, mode, created_date, last_modified_date";
+    private const string FolderColumns = "library_id, path, mode, created_date, last_modified_date, clean_up";
 
     private const string ItemColumns = """
         id, library_id, path, file_size, file_last_modified, file_hash, format, pages, state, reason, detail, clues, target,
@@ -27,6 +27,7 @@ public sealed class ImportRepository(Database database) : IImportRepository
         Mode = r.GetString(2),
         CreatedDate = r.Time(3),
         LastModifiedDate = r.Time(4),
+        CleanUp = r.StrOrNull(5) is { } cleanUp ? cleanUp.Split(' ', StringSplitOptions.RemoveEmptyEntries) : ImportCleanUp.Default,
     };
 
     private static ImportItem ReadItem(SqliteDataReader r) => new()
@@ -82,15 +83,16 @@ public sealed class ImportRepository(Database database) : IImportRepository
         return reader.Read() ? ReadFolder(reader) : null;
     }
 
-    public Task<ImportFolder> SaveFolderAsync(string libraryId, string path, string mode, CancellationToken cancellationToken = default) =>
+    public Task<ImportFolder> SaveFolderAsync(string libraryId, string path, string mode, IReadOnlyList<string> cleanUp, CancellationToken cancellationToken = default) =>
         database.WriteAsync(session =>
         {
             var now = session.Now();
             var command = session.Command("""
-                INSERT INTO import_folder (library_id, path, mode, created_date, last_modified_date) VALUES ($id, $path, $mode, $now, $now)
-                ON CONFLICT (library_id) DO UPDATE SET path = excluded.path, mode = excluded.mode, last_modified_date = excluded.last_modified_date
+                INSERT INTO import_folder (library_id, path, mode, clean_up, created_date, last_modified_date) VALUES ($id, $path, $mode, $cleanUp, $now, $now)
+                ON CONFLICT (library_id) DO UPDATE SET path = excluded.path, mode = excluded.mode, clean_up = excluded.clean_up,
+                    last_modified_date = excluded.last_modified_date
                 """);
-            command.P("$id", libraryId).P("$path", path).P("$mode", mode).P("$now", now);
+            command.P("$id", libraryId).P("$path", path).P("$mode", mode).P("$cleanUp", string.Join(' ', cleanUp)).P("$now", now);
             command.ExecuteNonQuery();
             return GetFolder(session, libraryId)!;
         }, cancellationToken);
@@ -121,7 +123,7 @@ public sealed class ImportRepository(Database database) : IImportRepository
                 }
             }
             var originals = new Dictionary<string, (int Count, long Bytes)>(StringComparer.Ordinal);
-            var kept = session.Command("SELECT library_id, count(*), coalesce(sum(original_size), 0) FROM import_item WHERE state = 'PLACED' AND original_path IS NOT NULL GROUP BY library_id");
+            var kept = session.Command("SELECT library_id, count(*), coalesce(sum(original_size), 0) FROM import_item WHERE state IN ('PLACED', 'REMOVED') AND original_path IS NOT NULL GROUP BY library_id");
             using (var reader = kept.ExecuteReader())
             {
                 while (reader.Read())
@@ -248,7 +250,7 @@ public sealed class ImportRepository(Database database) : IImportRepository
         {
             var command = session.Command($"""
                 SELECT {ItemColumns} FROM import_item
-                WHERE state = 'PLACED' AND original_path IS NOT NULL AND ($library IS NULL OR library_id = $library) AND ($before IS NULL OR coalesce(placed_date, last_modified_date) < $before)
+                WHERE state IN ('PLACED', 'REMOVED') AND original_path IS NOT NULL AND ($library IS NULL OR library_id = $library) AND ($before IS NULL OR coalesce(placed_date, last_modified_date) < $before)
                 ORDER BY id
                 """);
             command.P("$library", libraryId).P("$before", before);

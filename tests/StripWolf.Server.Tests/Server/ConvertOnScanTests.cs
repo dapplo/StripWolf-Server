@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Tests.Shared;
 
 namespace StripWolf.Server.Tests.Server;
@@ -200,8 +201,8 @@ public class ConvertOnScanTests
 
         // the CBZs are in the write folder's hidden folder, laid out like the library; the root is never touched
         var converted = Path.Combine(writePath, ".stripwolf-converted", "Saga");
-        Assert.Equal(["Saga 1.pdf.cbz", "Saga 2.epub.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
-        Assert.True(File.Exists(Path.Combine(converted, "Saga 1.pdf.cbz")));
+        Assert.Equal(["Saga 1.cbz", "Saga 2.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+        Assert.True(File.Exists(Path.Combine(converted, "Saga 1.cbz")));
         Assert.Empty(Directory.GetFiles(server.LibraryPath, "*.cbz", SearchOption.AllDirectories));
         Assert.Empty(Pinned(server)); // stored in the library, not in the cache
 
@@ -217,7 +218,7 @@ public class ConvertOnScanTests
         using (var cbz = await admin.GetAsync($"/api/stripwolf/v1/books/{books["Saga 1"]}/file?format=cbz", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, cbz.StatusCode);
-            Assert.Equal(new FileInfo(Path.Combine(converted, "Saga 1.pdf.cbz")).Length, (await cbz.Content.ReadAsByteArrayAsync(Ct)).Length);
+            Assert.Equal(new FileInfo(Path.Combine(converted, "Saga 1.cbz")).Length, (await cbz.Content.ReadAsByteArrayAsync(Ct)).Length);
         }
         using (var page = await admin.GetAsync($"/api/stripwolf/v1/books/{books["Saga 1"]}/pages/1", Ct))
         {
@@ -250,7 +251,7 @@ public class ConvertOnScanTests
         var writePath = Path.Combine(server.Root, "extra");
         var first = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
-        var cbz = Path.Combine(writePath, ".stripwolf-converted", "Saga", "Saga 1.pdf.cbz");
+        var cbz = Path.Combine(writePath, ".stripwolf-converted", "Saga", "Saga 1.cbz");
         var time = File.GetLastWriteTimeUtc(cbz);
 
         // the library is added again (a new database would do the same): the CBZs already there are used, nothing is converted twice
@@ -262,6 +263,209 @@ public class ConvertOnScanTests
         Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions/history", Ct)))["content"]!.AsArray());
         var books = await BookIdsAsync(admin, second);
         Assert.True((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Saga 1"]}/file-state", Ct)))["converted"]!.GetValue<bool>());
+    }
+
+    private static byte[] Pdf(int pages) =>
+        TestPdf.Images([.. Enumerable.Range(0, pages).Select(_ => (CoreTestFiles.Jpeg(300, 450), 300, 450))]);
+
+    private static int PagesIn(string cbz)
+    {
+        using var zip = System.IO.Compression.ZipFile.OpenRead(cbz);
+        return zip.Entries.Count(entry => entry.Name.EndsWith(".jpg", StringComparison.Ordinal));
+    }
+
+    private static List<string?> Names(string folder) => [.. Directory.GetFiles(folder, "*.cbz").Select(Path.GetFileName).Order(StringComparer.Ordinal)];
+
+    private static async Task ScanAsync(TestServer server, HttpClient admin, string libraryId)
+    {
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+    }
+
+    /// <summary>The page count of the CBZ each book is served from, by the original's file name</summary>
+    private static async Task<Dictionary<string, int>> ServedPagesAsync(TestServer server, HttpClient admin, string libraryId)
+    {
+        var books = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books?library_id={libraryId}&unpaged=true", Ct)))["content"]!.AsArray();
+        var served = new Dictionary<string, int>();
+        foreach (var book in books.Where(book => !book!["deleted"]!.GetValue<bool>()))
+        {
+            using var response = await admin.GetAsync($"/api/stripwolf/v1/books/{book!["id"]!.GetValue<string>()}/file?rendition=cbz", Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var copy = Path.Combine(server.Root, Guid.NewGuid().ToString("N"));
+            await File.WriteAllBytesAsync(copy, await response.Content.ReadAsByteArrayAsync(Ct), Ct);
+            served.Add(Path.GetFileName(book["url"]!.GetValue<string>()), PagesIn(copy));
+        }
+        return served;
+    }
+
+    [Fact]
+    public async Task Books_that_differ_only_in_the_extension_each_keep_their_own_cbz()
+    {
+        using var server = Server();
+        var saga = Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Saga")).FullName;
+        File.WriteAllBytes(Path.Combine(saga, "Saga 1.pdf"), Pdf(5));
+        File.WriteAllBytes(Path.Combine(saga, "Saga 1.epub"), DocumentServer.ComicEpub());
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var writePath = Path.Combine(server.Root, "extra");
+        var id = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+
+        // the first one converted has the plain name, the other one its whole file name
+        var stored = Path.Combine(writePath, ".stripwolf-converted", "Saga");
+        var pdfIsPlain = PagesIn(Path.Combine(stored, "Saga 1.cbz")) == 5;
+        var (plain, other) = pdfIsPlain ? ("Saga 1.pdf", "Saga 1.epub") : ("Saga 1.epub", "Saga 1.pdf");
+        Assert.Equal(new[] { "Saga 1.cbz", other + ".cbz" }.Order(StringComparer.Ordinal), Names(stored));
+        var served = await ServedPagesAsync(server, admin, id);
+        Assert.Equal(5, served["Saga 1.pdf"]);
+        Assert.NotEqual(5, served["Saga 1.epub"]);
+
+        // a database that forgot them gives each book its own CBZ back, without converting
+        var times = Directory.GetFiles(stored).ToDictionary(file => file, File.GetLastWriteTimeUtc);
+        (await admin.DeleteAsync($"/api/stripwolf/v1/admin/libraries/{id}", Ct)).EnsureSuccessStatusCode();
+        id = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal(times, Directory.GetFiles(stored).ToDictionary(file => file, File.GetLastWriteTimeUtc));
+        Assert.Equal(served, await ServedPagesAsync(server, admin, id));
+
+        // the original with the plain name goes: its CBZ goes with it, and the other book's takes over the name that is free now
+        File.Delete(Path.Combine(saga, plain));
+        await ScanAsync(server, admin, id);
+        Assert.Equal(["Saga 1.cbz"], Names(stored));
+        Assert.Equal(served[other], (await ServedPagesAsync(server, admin, id))[other]);
+    }
+
+    [Fact]
+    public async Task A_book_that_takes_the_place_of_another_format_does_not_get_its_cbz()
+    {
+        using var server = Server();
+        var saga = Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Saga")).FullName;
+        File.WriteAllBytes(Path.Combine(saga, "Saga 1.pdf"), Pdf(5));
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var writePath = Path.Combine(server.Root, "extra");
+        var id = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        var stored = Path.Combine(writePath, ".stripwolf-converted", "Saga");
+        Assert.Equal(5, PagesIn(Path.Combine(stored, "Saga 1.cbz")));
+
+        // older than the CBZ of the PDF, which must not be taken for its own
+        var pdf = File.ReadAllBytes(Path.Combine(saga, "Saga 1.pdf"));
+        var pdfTime = File.GetLastWriteTimeUtc(Path.Combine(saga, "Saga 1.pdf"));
+        File.Delete(Path.Combine(saga, "Saga 1.pdf"));
+        File.WriteAllBytes(Path.Combine(saga, "Saga 1.epub"), DocumentServer.ComicEpub());
+        File.SetLastWriteTimeUtc(Path.Combine(saga, "Saga 1.epub"), DateTime.UtcNow.AddDays(-1));
+        await ScanAsync(server, admin, id);
+        Assert.Equal(["Saga 1.cbz"], Names(stored));
+        Assert.NotEqual(5, (await ServedPagesAsync(server, admin, id))["Saga 1.epub"]);
+
+        // the PDF comes back exactly as it was: it gets a CBZ of its own again, not the EPUB's
+        File.WriteAllBytes(Path.Combine(saga, "Saga 1.pdf"), pdf);
+        File.SetLastWriteTimeUtc(Path.Combine(saga, "Saga 1.pdf"), pdfTime);
+        await ScanAsync(server, admin, id);
+        Assert.Equal(["Saga 1.cbz", "Saga 1.pdf.cbz"], Names(stored));
+        Assert.Equal(5, (await ServedPagesAsync(server, admin, id))["Saga 1.pdf"]);
+    }
+
+    /// <summary>Makes a stored CBZ what an older version left: named after the whole file name, without a note of the original</summary>
+    private static void MakeOld(string stored, string now, string old)
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(stored, now));
+        File.Delete(Path.Combine(stored, now));
+        File.WriteAllBytes(Path.Combine(stored, old), bytes);
+        using (var zip = System.IO.Compression.ZipFile.Open(Path.Combine(stored, old), System.IO.Compression.ZipArchiveMode.Update))
+        {
+            zip.Comment = "";
+        }
+        Assert.Null(StripWolf.Server.Files.Archives.CbzOriginalMark.Read(Path.Combine(stored, old)));
+    }
+
+    /// <summary>Records a stored CBZ under another path, as an older version did</summary>
+    private static async Task RecordOldAsync(TestServer server, string bookId, string file)
+    {
+        var conversions = server.Services.GetRequiredService<StripWolf.Server.Application.Persistence.IConversionRepository>();
+        var stamp = (await conversions.GetStoredAsync(bookId, Ct))!.Stamp!;
+        await conversions.RecordAsync(bookId, file, stamp, 1, Ct);
+    }
+
+    [Fact]
+    public async Task Cbzs_with_the_long_name_of_older_versions_are_renamed_without_converting_again()
+    {
+        using var server = Server();
+        var saga = Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Saga")).FullName;
+        File.WriteAllBytes(Path.Combine(saga, "Saga 1.pdf"), Pdf(5));
+        File.WriteAllBytes(Path.Combine(saga, "Saga 2.epub"), DocumentServer.ComicEpub());
+        File.WriteAllBytes(Path.Combine(saga, "Saga 3.pdf"), Pdf(2));
+        File.WriteAllBytes(Path.Combine(saga, "Saga 3.epub"), DocumentServer.ComicEpub());
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var writePath = Path.Combine(server.Root, "extra");
+        var id = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        async Task<Dictionary<string, string>> IdsAsync() =>
+            (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books?library_id={id}&unpaged=true", Ct)))["content"]!.AsArray()
+                .ToDictionary(book => Path.GetFileName(book!["url"]!.GetValue<string>()), book => book!["id"]!.GetValue<string>());
+        var books = await IdsAsync();
+        var served = await ServedPagesAsync(server, admin, id);
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{books["Saga 1.pdf"]}/read-progress", new { page = 2 }, Ct)).EnsureSuccessStatusCode();
+        var stored = Path.Combine(writePath, ".stripwolf-converted", "Saga");
+        var conversions = server.Services.GetRequiredService<StripWolf.Server.Application.Persistence.IConversionRepository>();
+        foreach (var (name, book) in books)
+        {
+            var file = (await conversions.GetStoredAsync(book, Ct))!.File;
+            if (Path.GetFileName(file) != name + ".cbz")
+            {
+                MakeOld(stored, Path.GetFileName(file), name + ".cbz");
+            }
+            await RecordOldAsync(server, book, Path.Combine(stored, name + ".cbz"));
+        }
+        // one was renamed when the server was killed: the database still has the long name
+        StripWolf.Server.Files.Archives.CbzOriginalMark.Write(Path.Combine(stored, "Saga 2.epub.cbz"), "Saga 2.epub");
+        File.Move(Path.Combine(stored, "Saga 2.epub.cbz"), Path.Combine(stored, "Saga 2.cbz"));
+        Assert.Equal(["Saga 1.pdf.cbz", "Saga 2.cbz", "Saga 3.epub.cbz", "Saga 3.pdf.cbz"], Names(stored));
+
+        await ScanAsync(server, admin, id);
+
+        // one of the pair has the plain name, the other keeps the long one
+        var names = Names(stored);
+        Assert.Equal(4, names.Count);
+        Assert.Contains("Saga 1.cbz", names);
+        Assert.Contains("Saga 2.cbz", names);
+        Assert.Contains("Saga 3.cbz", names);
+        Assert.Single(names, name => name is "Saga 3.pdf.cbz" or "Saga 3.epub.cbz");
+        Assert.Equal("Saga 1.pdf", StripWolf.Server.Files.Archives.CbzOriginalMark.Read(Path.Combine(stored, "Saga 1.cbz")));
+        // the same books, each with its own pages and the size of its file, nothing converted again (the four of the first scan)
+        Assert.Equal(books, await IdsAsync());
+        Assert.Equal(served, await ServedPagesAsync(server, admin, id));
+        Assert.Equal(4, (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions/history", Ct)))["content"]!.AsArray().Count);
+        var saga1 = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Saga 1.pdf"]}", Ct));
+        Assert.Equal(2, saga1["readProgress"]!["page"]!.GetValue<int>());
+        Assert.Equal(new FileInfo(Path.Combine(stored, "Saga 1.cbz")).Length, saga1["sizeBytes"]!.GetValue<long>());
+
+        // the next scan has nothing left to rename
+        var times = Directory.GetFiles(stored).ToDictionary(file => file, File.GetLastWriteTimeUtc);
+        await ScanAsync(server, admin, id);
+        Assert.Equal(times, Directory.GetFiles(stored).ToDictionary(file => file, File.GetLastWriteTimeUtc));
+    }
+
+    [Fact]
+    public async Task A_database_that_forgot_its_conversions_takes_cbzs_with_the_long_name_too()
+    {
+        using var server = Server();
+        WriteSaga(server);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var writePath = Path.Combine(server.Root, "extra");
+        var id = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        (await admin.DeleteAsync($"/api/stripwolf/v1/admin/libraries/{id}", Ct)).EnsureSuccessStatusCode();
+        var stored = Path.Combine(writePath, ".stripwolf-converted", "Saga");
+        MakeOld(stored, "Saga 1.cbz", "Saga 1.pdf.cbz");
+        MakeOld(stored, "Saga 2.cbz", "Saga 2.epub.cbz");
+
+        id = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        await ScanAsync(server, admin, id);
+
+        Assert.Equal(["Saga 1.cbz", "Saga 2.cbz"], Names(stored));
+        Assert.Equal(["Saga 1", "Saga 2"], (await BookIdsAsync(admin, id)).Keys.Order());
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions/history", Ct)))["content"]!.AsArray());
     }
 
     [Fact]
@@ -421,7 +625,7 @@ public class ConvertOnScanTests
         Assert.Empty((await OverviewAsync(admin))["targetProblems"]!.AsArray());
         (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
-        Assert.Equal(["Saga 1.pdf.cbz", "Saga 2.epub.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+        Assert.Equal(["Saga 1.cbz", "Saga 2.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
     }
 
     /// <summary>A disk whose free space the test sets</summary>

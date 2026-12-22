@@ -1436,7 +1436,9 @@ priority, and stores each CBZ **for the same book**:
 
 - The place is the library's write folder, the StripWolf field `writePath` (an absolute folder outside the root and outside every
   other library; the server must be able to write there), or, without one, the root itself when the library is `writable`. The
-  CBZ goes to `<place>/.stripwolf-converted/<folder of the original>/<original file name>.cbz`; the dot folder is never scanned
+  CBZ goes to `<place>/.stripwolf-converted/<folder of the original>/<original file name without its extension>.cbz`, or
+  `<original file name>.cbz` when another book's CBZ has that name (`Saga 1.epub` beside `Saga 1.pdf`); CBZs older versions stored
+  under the longer name are renamed after a scan (`docs/architecture.md`). The dot folder is never scanned
   as books. Creating or updating a library with `convertToCbz` and no such place is **400**, as is a `writePath` inside a library
   or that cannot be written. A `PATCH` checks this only when it sends `convertToCbz`, `writable`, `writePath` or `root`.
 - No book is created and nothing is superseded: the book keeps its id, series, metadata, read progress, collections and read
@@ -1678,7 +1680,7 @@ Query: `size` (1 to 200, default 50), `before` (the `nextBefore` of the previous
     "id": 412, "endedAt": "2026-12-12T16:40:03.120Z",
     "bookId": "0SG4X9P7Q1AB2", "bookName": "Saga 1", "libraryId": "0SG4X9P7Q1AB0", "libraryName": "Comics",
     "source": "SOLID_RAR", "reason": "SCAN", "destination": "LIBRARY",
-    "targetFile": ".stripwolf-converted/Saga/Saga 1.cbr.cbz",
+    "targetFile": ".stripwolf-converted/Saga/Saga 1.cbz",
     "pages": 48, "bytes": 52428800, "seconds": 12.4, "error": null
   }],
   "nextBefore": 412
@@ -2647,13 +2649,15 @@ needs the `ADMIN` role (**403** otherwise). `GET capabilities` lists the feature
 ### GET admin/imports/folders
 
 `[ImportFolderDto]`: `{"libraryId", "libraryName", "path", "mode", "counts": {"WAITING": 1, …}, "originals", "originalBytes",
-"keepOriginalsDays", "problem"}`. `originals` and `originalBytes` are the kept originals of placed files (in the folder's
-`.imported`); `problem` says why the folder cannot be used right now (missing folder, no write folder, …), `null` when fine.
+"keepOriginalsDays", "problem", "cleanUp": [".nfo", …]}`. `originals` and `originalBytes` are the kept originals of placed files and
+the cleaned-up files (in the folder's `.imported`); `cleanUp` lists the endings of the files that are no comics and are cleaned up
+(`docs/imports.md`, "Files that are no comics"), empty for none; `problem` says why the folder cannot be used right now (missing folder, no write folder, …), `null` when fine.
 
 ### PUT / DELETE admin/imports/folders/{libraryId}
 
 `PUT` with `{"path": "/import/comics", "mode": "WHEN_SURE"}` sets the library's import folder (`mode` `WHEN_SURE`, the default:
-place automatically when sure; `ASK`: every file waits for the admin). The path must be an existing, writable folder outside every
+place automatically when sure; `ASK`: every file waits for the admin). `"cleanUp": ["nfo", ".jpg"]` sets the endings to clean up
+(at most 50; `[]` for none; left out: unchanged, the default list for a new folder; **400** for a book's ending such as `.cbz`). The path must be an existing, writable folder outside every
 library root, the data folder and other import folders (**400** otherwise); **404** for an unknown library. `DELETE` removes the
 import folder setting (**204**); the files in it and the import history stay untouched.
 
@@ -2661,7 +2665,7 @@ import folder setting (**204**); the files in it and the import history stay unt
 
 `GET admin/imports?libraryId=&state=NEEDS_DECISION,READY&size=` (`state` comma separated, size default 200, at most 1000) answers
 `[ImportItemDto]`, most recently changed first. An item carries the file (`path` relative to the import folder, `fileSize`, `fileLastModified`,
-`fileHash`, `format`, `pages`, `converted`: converted to CBZ before placing, `docs/imports.md`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
+`fileHash`, `format`, `pages`, `converted`: converted to CBZ before placing, `docs/imports.md`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`, `REMOVED`: no comic, cleaned up),
 `reason` (`NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE`, `NO_NUMBER`, `NUMBER_TAKEN`, `NAME_TAKEN`, `SAME_FILE`, `SAME_ISBN`,
 `SAME_NUMBER`, `NO_FOLDER`, `NO_WRITE_FOLDER`, `ASK_MODE`, `BETTER_QUALITY`, `HELD`, `NOT_A_BOOK`, `UNREADABLE`, `PLACE_FAILED`), `detail`, the `clues` found
 (`{"source", "series", "number", "title", "isbn", "detail"}` with source `COMICINFO`, `EPUB`, `FILE_NAME`, `FOLDER`, `BARCODE`,
@@ -2727,7 +2731,7 @@ aside (`held`), so it is not placed again by itself. **409** when the item is no
 
 ### POST admin/imports/originals/delete
 
-`?libraryId=` (optional, all import folders without it) deletes the kept originals of placed files now instead of after
+`?libraryId=` (optional, all import folders without it) deletes the kept originals of placed files and the cleaned-up files (`REMOVED`) now instead of after
 `StripWolf:ImportKeepOriginalsDays` (10 days). Answers `{"deleted": 3}`. Undo still works afterwards, from the placed file.
 
 ## Find in catalogue

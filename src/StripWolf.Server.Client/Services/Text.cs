@@ -2809,6 +2809,11 @@ public static class Text
     public static string ImportTabWaiting => L("ImportTabWaiting");
     public static string ImportTabPlaced => L("ImportTabPlaced");
     public static string ImportTabDiscarded => L("ImportTabDiscarded");
+    public static string ImportTabRemoved => L("ImportTabRemoved");
+    public static string ImportCleanUp => L("ImportCleanUp");
+    public static string ImportCleanUpHint => L("ImportCleanUpHint");
+    public static string ImportCleansUp(IReadOnlyList<string> endings) =>
+        endings.Count == 0 ? L("ImportCleansUp_0") : F("ImportCleansUp_1", string.Join(' ', endings));
     public static string ImportNothing => L("ImportNothing");
     public static string ImportStateName(string state) => state switch
     {
@@ -2819,6 +2824,7 @@ public static class Text
         ImportStates.Failed => L("ImportStateName_Failed"),
         ImportStates.Placed => L("ImportStateName_Placed"),
         ImportStates.Discarded => L("ImportStateName_Discarded"),
+        ImportStates.Removed => L("ImportStateName_Removed"),
         _ => state,
     };
     public static string ImportReasonText(string? reason) => reason switch

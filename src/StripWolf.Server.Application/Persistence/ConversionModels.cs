@@ -13,6 +13,10 @@ public sealed record ConversionCandidate(string BookId, string SeriesId, string 
 public sealed record ConvertibleBook(string BookId, long FileSize, DateTime FileLastModified, string MediaType, string? ContentKind, bool Solid, bool LibraryCbz);
 
 
+/// <summary>A book of a library with a stored CBZ (see <see cref="IConversionRepository.ListStoredAsync"/>)</summary>
+/// <param name="Url">The book's own file, the original</param>
+public sealed record StoredBookFile(string BookId, string Url, string File, string? Stamp);
+
 /// <summary>The CBZ a library conversion stored for a book (<c>book.converted_file</c>) and the file state it was made from</summary>
 /// <param name="BookId">The book, where a list of them needs it</param>
 public sealed record StoredConversion(string File, string? Stamp, string BookId = "");

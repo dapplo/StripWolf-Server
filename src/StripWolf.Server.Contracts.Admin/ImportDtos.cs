@@ -20,6 +20,16 @@ public static class ImportStates
     public const string Failed = "FAILED";
     public const string Placed = "PLACED";
     public const string Discarded = "DISCARDED";
+
+    /// <summary>No comic: cleaned up (<see cref="ImportFolderDto.CleanUp"/>), kept in <c>.imported</c> as long as an original</summary>
+    public const string Removed = "REMOVED";
+}
+
+/// <summary>The files an import folder cleans up when nothing else is set (<see cref="ImportFolderDto.CleanUp"/>)</summary>
+public static class ImportCleanUpDefaults
+{
+    public static readonly IReadOnlyList<string> Endings =
+        [".nfo", ".nzb", ".sfv", ".par2", ".srr", ".diz", ".url", ".txt", ".jpg", ".jpeg", ".png", ".gif", ".webp"];
 }
 
 /// <summary>The import folder of a library (<c>GET imports/folders</c>)</summary>
@@ -28,9 +38,9 @@ public static class ImportStates
 /// <param name="Path">The folder on the server</param>
 /// <param name="Mode">One of <see cref="ImportModes"/></param>
 /// <param name="Counts">Files by state (<see cref="ImportStates"/>); a state without files is left out</param>
-/// <param name="Originals">Originals of placed files kept in the folder's <c>.imported</c> folder</param>
+/// <param name="Originals">Originals of placed files and cleaned-up files kept in the folder's <c>.imported</c> folder</param>
 /// <param name="OriginalBytes">Their size in bytes</param>
-/// <param name="KeepOriginalsDays">Days originals are kept before they are deleted</param>
+/// <param name="KeepOriginalsDays">Days they are kept before they are deleted</param>
 /// <param name="Problem">What stops the folder (in English), null when it works</param>
 public sealed record ImportFolderDto(
     string LibraryId,
@@ -41,12 +51,23 @@ public sealed record ImportFolderDto(
     int Originals,
     long OriginalBytes,
     int KeepOriginalsDays,
-    string? Problem);
+    string? Problem)
+{
+    /// <summary>The endings (<c>.nfo</c>) of the files that are no comics and are moved out of the way; empty: none</summary>
+    public IReadOnlyList<string> CleanUp { get; init; } = [];
+}
 
 /// <summary>Body of <c>PUT imports/folders/{libraryId}</c></summary>
 /// <param name="Path">An absolute folder path outside every library root and write folder; created when its parent exists</param>
 /// <param name="Mode">One of <see cref="ImportModes"/>; null: <see cref="ImportModes.WhenSure"/></param>
-public sealed record ImportFolderRequestDto(string Path, string? Mode);
+public sealed record ImportFolderRequestDto(string Path, string? Mode)
+{
+    /// <summary>
+    /// The endings of the files to clean up (<c>.nfo</c>, <c>nfo</c> or <c>*.nfo</c>); empty: none; null: unchanged, for a new folder
+    /// <see cref="ImportCleanUpDefaults"/>
+    /// </summary>
+    public IReadOnlyList<string>? CleanUp { get; init; }
+}
 
 /// <summary>What one source says about an imported file</summary>
 /// <param name="Source"><c>COMICINFO</c>, <c>EPUB</c>, <c>FILE_NAME</c>, <c>FOLDER</c>, <c>BARCODE</c> or <c>CATALOGUE</c></param>

@@ -16,8 +16,10 @@ public sealed record ImportDecision(string? SeriesId, string? NewSeries, string?
 /// away (mode <see cref="ImportModes.WhenSure"/>): copied into the library's write folder, into the series' folder or a new one,
 /// under the series' naming, checked against its hash and registered; the original moves to the import folder's <c>.imported</c>
 /// folder, where it stays <see cref="StripWolfOptions.ImportKeepOriginalsDays"/> days. Every other file waits for an admin.
-/// Every file operation is recorded, so a placement can be undone. The server never deletes a file of the import folder except
-/// the kept originals; it never writes into a library's root (unless the library is writable and has no write folder).
+/// Files that are no comics (<see cref="ImportFolder.CleanUp"/>: .nfo, .nzb, loose images ...) move to <c>.imported</c> too, and are
+/// deleted after the same days.
+/// Every file operation is recorded, so a placement can be undone. By itself the server never deletes a file of the import folder
+/// except those kept in <c>.imported</c>; it never writes into a library's root (unless the library is writable and has no write folder).
 /// A file the library would convert (a PDF, comic EPUB, solid RAR/7z or ACBF, <see cref="ConversionService.ConvertsBeforePlacing"/>)
 /// is converted to CBZ first, into <c>DataPath/imports</c>: its barcode and imprint pages are read there, and that CBZ is placed. A
 /// placed CBZ gets the series, number, title and ISBN the import found in its ComicInfo.xml where that has none
@@ -79,6 +81,9 @@ public sealed class ImportService(
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private DateTimeOffset _lastPurge = DateTimeOffset.MinValue;
 
+    /// <summary>Files that could not be moved aside: tried again an hour later, not on every walk</summary>
+    private readonly HashSet<string> _notCleanedUp = new(StringComparer.Ordinal);
+
     // ----- folders -----
 
     /// <summary>Every import folder with its library's name, its counts and what stops it</summary>
@@ -102,7 +107,7 @@ public sealed class ImportService(
     }
 
     /// <summary>Sets the import folder of a library (validated like a write folder; it may not overlap another import folder)</summary>
-    public async Task<ImportFolder> SaveFolderAsync(string libraryId, string? path, string? mode, CancellationToken cancellationToken)
+    public async Task<ImportFolder> SaveFolderAsync(string libraryId, string? path, string? mode, IReadOnlyList<string>? cleanUp, CancellationToken cancellationToken)
     {
         _ = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken) ?? throw ServiceException.NotFound();
         mode = string.IsNullOrEmpty(mode) ? ImportModes.WhenSure : mode;
@@ -111,6 +116,15 @@ public sealed class ImportService(
             throw ServiceException.BadRequest("mode must be one of " + string.Join(", ", ImportModes.All));
         }
         var current = await repository.GetFolderAsync(libraryId, cancellationToken);
+        IReadOnlyList<string> endings;
+        try
+        {
+            endings = cleanUp is null ? current?.CleanUp ?? ImportCleanUp.Default : ImportCleanUp.Normalize(cleanUp);
+        }
+        catch (ArgumentException exception)
+        {
+            throw ServiceException.BadRequest(exception.Message);
+        }
         var canonical = current is not null && path == current.Path ? current.Path : await roots.ValidateImportPathAsync(path, cancellationToken);
         foreach (var other in await repository.ListFoldersAsync(cancellationToken))
         {
@@ -123,7 +137,7 @@ public sealed class ImportService(
         {
             throw ServiceException.BadRequest("The import folder must not overlap the data folder");
         }
-        var saved = await repository.SaveFolderAsync(libraryId, canonical, mode, cancellationToken);
+        var saved = await repository.SaveFolderAsync(libraryId, canonical, mode, endings, cancellationToken);
         logger.LogInformation("Import folder of library {Library} set to {Path} ({Mode})", libraryId, canonical, mode);
         Wake();
         return saved;
@@ -650,7 +664,7 @@ public sealed class ImportService(
         }
     }
 
-    /// <summary>Deletes the kept originals of placed files now (of one library, or of all); returns how many</summary>
+    /// <summary>Deletes the files kept in <c>.imported</c> now, originals of placed files and cleaned-up files (of one library, or of all); returns how many</summary>
     public async Task<int> DeleteOriginalsAsync(string? libraryId, CancellationToken cancellationToken)
     {
         await _lock.WaitAsync(cancellationToken);
@@ -683,7 +697,15 @@ public sealed class ImportService(
                     await repository.AddOperationAsync(item.Id, ImportOperationKinds.Delete, original, null, item.FileHash, cancellationToken);
                     DeleteEmptyFolders(Path.Join(folder.Path, ImportedFolderName), Path.GetDirectoryName(original));
                 }
-                await repository.UpdateItemAsync(item with { OriginalPath = null }, cancellationToken);
+                if (item.State == ImportStates.Removed)
+                {
+                    // nothing is left of it, and nothing to undo
+                    await repository.DeleteItemsAsync([item.Id], cancellationToken);
+                }
+                else
+                {
+                    await repository.UpdateItemAsync(item with { OriginalPath = null }, cancellationToken);
+                }
                 deleted++;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -693,7 +715,7 @@ public sealed class ImportService(
         }
         if (deleted > 0)
         {
-            logger.LogInformation("Deleted {Count} originals of placed imports", deleted);
+            logger.LogInformation("Deleted {Count} originals and cleaned-up files of the import folders", deleted);
         }
         return deleted;
     }
@@ -779,6 +801,10 @@ public sealed class ImportService(
             {
                 continue;
             }
+            if (!pause.IsPaused)
+            {
+                await CleanUpAsync(folder, library, cancellationToken);
+            }
             await ProcessFolderAsync(folder, library, cancellationToken);
             if (pause.IsPaused)
             {
@@ -789,6 +815,7 @@ public sealed class ImportService(
         if (now - _lastPurge >= TimeSpan.FromHours(1))
         {
             _lastPurge = now;
+            _notCleanedUp.Clear();
             await _lock.WaitAsync(cancellationToken);
             try
             {
@@ -800,6 +827,68 @@ public sealed class ImportService(
             {
                 _lock.Release();
             }
+        }
+    }
+
+    /// <summary>
+    /// Moves the files that are no comics (<see cref="ImportFolder.CleanUp"/>) into <c>.imported</c>, where they are deleted after as many
+    /// days as an original. Only what has settled: see <see cref="FindCleanUp"/>.
+    /// </summary>
+    private async Task CleanUpAsync(ImportFolder folder, Library library, CancellationToken cancellationToken)
+    {
+        var settle = TimeSpan.FromSeconds(Math.Max(0, options.ImportSettleSeconds));
+        var files = FindCleanUp(folder.Path, folder.CleanUp, clock.GetUtcNow().UtcDateTime - settle)
+            .Where(file => !_notCleanedUp.Contains(file.FullName)).ToList();
+        if (files.Count == 0)
+        {
+            return;
+        }
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            var moved = 0;
+            foreach (var file in files)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!file.Exists || !Inside(folder, file.FullName))
+                {
+                    continue;
+                }
+                // recorded first: a stop in between leaves an entry the next walk forgets, never a kept file nobody deletes
+                var item = await repository.AddItemAsync(new ImportItem
+                {
+                    LibraryId = folder.LibraryId,
+                    Path = RelativePath(folder.Path, file),
+                    FileSize = file.Length,
+                    FileLastModified = Truncate(file.LastWriteTimeUtc),
+                    State = ImportStates.Waiting,
+                }, cancellationToken);
+                string kept;
+                try
+                {
+                    kept = MoveAside(folder, item.Path, ImportedFolderName);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    logger.LogWarning("Import folder of library {Library}: {Path} could not be cleaned up: {Reason}", library.Name, item.Path, exception.Message);
+                    _notCleanedUp.Add(file.FullName);
+                    await repository.DeleteItemsAsync([item.Id], cancellationToken);
+                    continue;
+                }
+                // moved: the entry has to follow, also when the server stops now
+                await repository.UpdateItemAsync(item with { State = ImportStates.Removed, OriginalPath = kept, PlacedDate = clock.GetUtcNow().UtcDateTime },
+                    CancellationToken.None);
+                await repository.AddOperationAsync(item.Id, ImportOperationKinds.Move, file.FullName, kept, null, CancellationToken.None);
+                moved++;
+            }
+            if (moved > 0)
+            {
+                logger.LogInformation("Import folder of library {Library}: {Count} files that are no comics moved to {Folder}", library.Name, moved, ImportedFolderName);
+            }
+        }
+        finally
+        {
+            _lock.Release();
         }
     }
 
@@ -1299,13 +1388,62 @@ public sealed class ImportService(
     internal static Dictionary<string, FileInfo> Walk(string root)
     {
         var found = new Dictionary<string, FileInfo>(StringComparer.Ordinal);
+        foreach (var file in Entries(root).OfType<FileInfo>().Where(file => BookFormats.IsBookFile(file.Name) && !IsPartial(file.Name)).Take(MaxFilesPerWalk))
+        {
+            found[RelativePath(root, file)] = file;
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// The files of an import folder with one of these endings, at most <see cref="MaxFilesPerWalk"/>. A download is judged as a whole
+    /// (everything in one folder at the top of the import folder, or the files that lie loose in it): as long as anything in it changed
+    /// after <paramref name="settledBefore"/>, or a file in it is still being downloaded, none of its files are returned. A folder's own
+    /// time counts too: it says when a file was put there, which an unpacked file's time does not.
+    /// </summary>
+    internal static List<FileInfo> FindCleanUp(string root, IReadOnlyCollection<string> endings, DateTime settledBefore)
+    {
+        if (endings.Count == 0)
+        {
+            return [];
+        }
+        var busy = new HashSet<string>(StringComparer.Ordinal);
+        var found = new List<(string Download, FileInfo File)>();
+        if (Directory.GetLastWriteTimeUtc(root) > settledBefore)
+        {
+            busy.Add("");
+        }
+        foreach (var entry in Entries(root))
+        {
+            var relative = RelativePath(root, entry);
+            var slash = relative.IndexOf('/', StringComparison.Ordinal);
+            var download = slash >= 0 ? relative[..slash] : entry is DirectoryInfo ? relative : "";
+            if (entry.LastWriteTimeUtc > settledBefore || (entry is FileInfo && IsPartial(entry.Name)))
+            {
+                busy.Add(download);
+            }
+            if (entry is FileInfo file && endings.Contains(file.Extension, StringComparer.OrdinalIgnoreCase) && !BookFormats.IsBookFile(file.Name))
+            {
+                found.Add((download, file));
+            }
+        }
+        return found.Where(entry => !busy.Contains(entry.Download)).Select(entry => entry.File).Take(MaxFilesPerWalk).ToList();
+    }
+
+    private static bool IsPartial(string name) => PartialEndings.Any(ending => name.EndsWith(ending, StringComparison.OrdinalIgnoreCase));
+
+    private static string RelativePath(string root, FileSystemInfo entry) => Path.GetRelativePath(root, entry.FullName).Replace('\\', '/');
+
+    /// <summary>The files and folders below an import folder: no dot files or folders, no NAS system folders, no links</summary>
+    private static IEnumerable<FileSystemInfo> Entries(string root)
+    {
         var pending = new Stack<DirectoryInfo>();
         pending.Push(new DirectoryInfo(root));
         var enumeration = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = false, AttributesToSkip = FileAttributes.ReparsePoint };
-        while (pending.Count > 0 && found.Count < MaxFilesPerWalk)
+        while (pending.Count > 0)
         {
             var directory = pending.Pop();
-            IEnumerable<FileSystemInfo> entries;
+            List<FileSystemInfo> entries;
             try
             {
                 entries = directory.EnumerateFileSystemInfos("*", enumeration).ToList();
@@ -1324,18 +1462,9 @@ public sealed class ImportService(
                 {
                     pending.Push(sub);
                 }
-                else if (entry is FileInfo file && BookFormats.IsBookFile(file.Name)
-                    && !PartialEndings.Any(ending => file.Name.EndsWith(ending, StringComparison.OrdinalIgnoreCase)))
-                {
-                    found[Path.GetRelativePath(root, file.FullName).Replace('\\', '/')] = file;
-                    if (found.Count >= MaxFilesPerWalk)
-                    {
-                        break;
-                    }
-                }
+                yield return entry;
             }
         }
-        return found;
     }
 
     /// <summary>The full path of a file of an import folder; refused when it would leave the folder</summary>

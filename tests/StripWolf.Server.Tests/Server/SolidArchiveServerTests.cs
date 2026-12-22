@@ -311,7 +311,7 @@ public class SolidArchiveServerTests
         Assert.Equal([youngLeftover], Directory.GetFiles(writePath, "*" + ConversionService.WritingSuffix, SearchOption.AllDirectories));
         Assert.Empty(Directory.GetFiles(server.Services.GetRequiredService<ServerPaths>().ConversionTempPath));
         var stored = Path.Combine(writePath, ".stripwolf-converted", "Solid");
-        Assert.Equal(["Solid 7z.cb7.cbz", "Solid RAR.cbr.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+        Assert.Equal(["Solid 7z.cbz", "Solid RAR.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
         Assert.Empty(CachedCbzs(server)); // stored in the write folder, not in the cache
         // the books stay as they were (never changed, nothing hidden), with their progress and edited metadata
         var books = await BooksAsync(admin, source);
@@ -333,7 +333,7 @@ public class SolidArchiveServerTests
         Assert.DoesNotContain(groups, g => g!["reason"]!.GetValue<string>() == "ISBN");
 
         // a changed source is converted again into the same file, for the same book
-        var cbzFile = Path.Combine(stored, "Solid RAR.cbr.cbz");
+        var cbzFile = Path.Combine(stored, "Solid RAR.cbz");
         var before = File.GetLastWriteTimeUtc(cbzFile);
         var sourceFile = Path.Combine(server.LibraryPath, "Solid", "Solid RAR.cbr");
         File.SetLastWriteTimeUtc(sourceFile, File.GetLastWriteTimeUtc(sourceFile).AddMinutes(1));

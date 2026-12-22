@@ -100,7 +100,7 @@ public class AcbfServerTests
         var books = await BooksAsync(admin, libraryId);
         Assert.Equal(["Wolf 7"], books.Keys);
         var bookId = books["Wolf 7"]["id"]!.GetValue<string>();
-        var stored = Path.Combine(writePath, ".stripwolf-converted", "Wolf", "Wolf 7.acbf.cbz");
+        var stored = Path.Combine(writePath, ".stripwolf-converted", "Wolf", "Wolf 7.cbz");
         Assert.True(File.Exists(stored));
         Assert.Empty(Directory.Exists(ConvertedFolder(server)) ? Directory.GetFiles(ConvertedFolder(server), "*.cbz") : []);
         using (var zip = ZipFile.OpenRead(stored))

@@ -112,6 +112,10 @@ public static class CbzPanelWriter
             try
             {
                 using var target = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
+                if (source.Comment.Length > 0)
+                {
+                    target.Comment = source.Comment;
+                }
                 var replacedName = false;
                 foreach (var entry in source.Entries)
                 {

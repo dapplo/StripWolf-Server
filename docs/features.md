@@ -634,7 +634,8 @@ readers: comic PDFs, comic EPUBs and solid RAR/7z archives, right after each sca
 goes:
 
 - if the library option "Convert PDFs and comic EPUBs to CBZ" is on and the library has a write folder (or a writable root):
-  stored there, in `.stripwolf-converted/`, **for the same book**. The book stays where it is, in its library and series, with
+  stored there, in `.stripwolf-converted/`, **for the same book** (`Saga 1.pdf` becomes `Saga 1.cbz`, or `Saga 1.pdf.cbz` when a
+  `Saga 1.epub` beside it has that name already). The book stays where it is, in its library and series, with
   its read progress, details, collections and read lists; from then on its pages and its CBZ download come from the stored
   CBZ. The original file is never changed;
 - otherwise into the server's conversion cache in `/data/cache/converted` (bounded by `ConvertedCacheMaxBytes`, 5 GiB; up to
@@ -752,7 +753,8 @@ it into the library's write folder: into the existing series' folder or a new on
 waits on the Import page with the reason and the clues: accept the proposal, choose a series (or name a new one), number and
 title, check again, or set the file aside. Duplicates (same file or same ISBN) are never placed by themselves. "Ask first" mode
 makes every file wait. Every file operation is journaled, so a placement can be undone; originals are kept for 10 days (or
-deleted at once with "Delete originals now"). Your existing books and folders are never touched. Details:
+deleted at once with "Delete kept files now"). Files that are no comics (`.nfo`, `.nzb`, loose images such as `cover.jpg`; the list is an
+option of the folder) are cleaned up the same way: moved aside, then deleted after 10 days. Your existing books and folders are never touched. Details:
 [imports.md](imports.md).
 
 ## Loose books

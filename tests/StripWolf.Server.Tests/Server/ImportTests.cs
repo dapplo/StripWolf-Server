@@ -104,6 +104,120 @@ public sealed class ImportTests
         }
     }
 
+    private static string Kept(Setup setup, string relative) => Path.Combine(setup.ImportPath, ImportService.ImportedFolderName, relative);
+
+    [Fact]
+    public async Task Files_that_are_no_comics_move_aside_and_are_deleted_with_the_originals()
+    {
+        await using var setup = await StartAsync();
+        Put(setup, "alpha.003.cbz", Comic(3));
+        Put(setup, "release.NFO", [1]);
+        Put(setup, "Unpacked/001.jpg", [1, 2]);
+        Put(setup, "Unpacked/002.jpg", [1, 2, 3]);
+        Put(setup, "Mixed/cover.jpg", [1]);
+        Put(setup, "Mixed/notes.docx", [1]);
+
+        var items = await RoundAsync(setup);
+
+        Assert.Equal("PLACED", Item(items, "alpha.003.cbz")["state"]!.GetValue<string>());
+        foreach (var cleaned in new[] { "release.NFO", "Unpacked/001.jpg", "Unpacked/002.jpg", "Mixed/cover.jpg" })
+        {
+            Assert.Equal("REMOVED", Item(items, cleaned)["state"]!.GetValue<string>());
+            Assert.True(File.Exists(Kept(setup, cleaned)), cleaned);
+            Assert.False(File.Exists(Path.Combine(setup.ImportPath, cleaned)), cleaned);
+        }
+        Assert.False(Directory.Exists(Path.Combine(setup.ImportPath, "Unpacked")));
+        // not on the list: never touched
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, "Mixed", "notes.docx")));
+        // no cover.jpg next to the placed book
+        Assert.Empty(Directory.EnumerateFiles(setup.WritePath, "*.jpg", SearchOption.AllDirectories));
+        var folder = ((JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/imports/folders", Ct)))[0]!;
+        Assert.Equal(5, folder["originals"]!.GetValue<int>());
+
+        var deleted = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/originals/delete", null, Ct));
+
+        Assert.Equal(5, deleted["deleted"]!.GetValue<int>());
+        Assert.False(Directory.Exists(Kept(setup, "Unpacked")));
+        Assert.Empty(await RoundAsync(setup, "REMOVED"));
+        Assert.Single(await RoundAsync(setup, "PLACED"));
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, "Mixed", "notes.docx")));
+    }
+
+    [Fact]
+    public async Task The_list_of_files_to_clean_up_is_an_option_of_the_folder()
+    {
+        await using var setup = await StartAsync();
+        var url = $"{Base}/admin/imports/folders/{setup.LibraryId}";
+        async Task<string[]> SaveAsync(object body) =>
+            [.. ((JsonArray)(await TestServer.JsonAsync(await setup.Admin.PutAsJsonAsync(url, body, Ct)))["cleanUp"]!).Select(ending => ending!.GetValue<string>())];
+
+        Assert.Equal(StripWolf.Server.Contracts.Admin.ImportCleanUpDefaults.Endings, await SaveAsync(new { path = setup.ImportPath }));
+        Assert.Equal([".nfo", ".txt"], await SaveAsync(new { path = setup.ImportPath, cleanUp = new[] { "*.NFO", "txt", ".nfo" } }));
+        // left out: unchanged
+        Assert.Equal([".nfo", ".txt"], await SaveAsync(new { path = setup.ImportPath, mode = "ASK" }));
+        foreach (var refused in new[] { "cbz", ".pdf", "", "../x" })
+        {
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await setup.Admin.PutAsJsonAsync(url, new { path = setup.ImportPath, cleanUp = new[] { refused } }, Ct)).StatusCode);
+        }
+        Put(setup, "cover.jpg", [1]);
+        Put(setup, "release.nfo", [1]);
+        Assert.Equal("release.nfo", Assert.Single(await RoundAsync(setup))!["path"]!.GetValue<string>());
+
+        Assert.Empty(await SaveAsync(new { path = setup.ImportPath, cleanUp = Array.Empty<string>() }));
+        Put(setup, "other.nfo", [1]);
+        await RoundAsync(setup);
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, "cover.jpg")));
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, "other.nfo")));
+    }
+
+    [Fact]
+    public void A_download_is_cleaned_up_only_when_all_of_it_has_settled()
+    {
+        var root = Directory.CreateTempSubdirectory("cleanup").FullName;
+        try
+        {
+            var old = DateTime.UtcNow.AddHours(-1);
+            void Write(string relative, DateTime time)
+            {
+                var path = Path.Combine(root, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, [1]);
+                File.SetLastWriteTimeUtc(path, time);
+            }
+            Write("loose.nfo", old);
+            Write("Done/sub/cover.jpg", old);
+            Write("Done/book.cbz", old);
+            Write("Copying/cover.jpg", old);
+            Write("Copying/sub/book.cbz", DateTime.UtcNow);
+            Write("Downloading/cover.jpg", old);
+            Write("Downloading/book.cbz.part", old);
+            Write("Unpacking/001.jpg", old);
+            Write(".imported/kept.nfo", old);
+            Write("@eaDir/thumb.jpg", old);
+            foreach (var folder in Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories).Append(root))
+            {
+                Directory.SetLastWriteTimeUtc(folder, old);
+            }
+            // files with their old times are still arriving: only the folder's time says so
+            Directory.SetLastWriteTimeUtc(Path.Combine(root, "Unpacking"), DateTime.UtcNow);
+
+            string[] Find(DateTime settledBefore) =>
+                [.. ImportService.FindCleanUp(root, StripWolf.Server.Domain.ImportCleanUp.Default, settledBefore).Select(file => Path.GetRelativePath(root, file.FullName).Replace('\\', '/')).Order(StringComparer.Ordinal)];
+
+            Assert.Equal(["Done/sub/cover.jpg", "loose.nfo"], Find(DateTime.UtcNow.AddMinutes(-1)));
+            Assert.Equal(["Copying/cover.jpg", "Done/sub/cover.jpg", "Unpacking/001.jpg", "loose.nfo"], Find(DateTime.UtcNow.AddMinutes(1)));
+            Assert.Empty(ImportService.FindCleanUp(root, [], DateTime.UtcNow.AddMinutes(1)));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void The_default_list_is_the_same_in_the_domain_and_the_browser() =>
+        Assert.Equal(StripWolf.Server.Domain.ImportCleanUp.Default, StripWolf.Server.Contracts.Admin.ImportCleanUpDefaults.Endings);
+
     [Fact]
     public async Task A_book_of_an_existing_series_is_placed_and_can_be_undone()
     {

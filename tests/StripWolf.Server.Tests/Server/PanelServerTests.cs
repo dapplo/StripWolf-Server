@@ -351,7 +351,7 @@ public class PanelServerTests
             Assert.True(body["created"]!.GetValue<bool>());
             Assert.Equal(1, body["pages"]!.GetValue<int>());
         }
-        var document = Document(Path.Combine(folder, "Saga 1.pdf.cbz"));
+        var document = Document(Path.Combine(folder, "Saga 1.cbz"));
         Assert.Equal("0001.jpg", document.Pages[0].ImageHref);
         Assert.True(Assert.Single(document.Pages[0].Frames).Points[0].X > 0);
         Assert.Equal(pdfBytes, File.ReadAllBytes(pdfPath));
@@ -359,7 +359,7 @@ public class PanelServerTests
 
         // no stored CBZ yet: saving converts first, and the conversion writes the panels
         var epub = books["Saga 2"];
-        File.Delete(Path.Combine(folder, "Saga 2.epub.cbz"));
+        File.Delete(Path.Combine(folder, "Saga 2.cbz"));
         Assert.Equal("CONVERT", await FileStateAsync(admin, epub));
         (await PutAsync(admin, epub, 1, new { reviewed = true, panels = panel })).EnsureSuccessStatusCode();
         using (var started = await admin.PostAsync($"/api/stripwolf/v1/books/{epub}/panels/file", null, Ct))
@@ -368,7 +368,7 @@ public class PanelServerTests
             Assert.Equal("CONVERTING", (await TestServer.JsonAsync(started))["state"]!.GetValue<string>());
         }
         await DocumentTests.SettleAsync(server);
-        Assert.Single(Document(Path.Combine(folder, "Saga 2.epub.cbz")).Pages[0].Frames);
+        Assert.Single(Document(Path.Combine(folder, "Saga 2.cbz")).Pages[0].Frames);
         Assert.Equal("CONVERTED", await FileStateAsync(admin, epub));
     }
 

@@ -111,6 +111,9 @@ public sealed class ConversionService(
     private ConversionPause? _paused;
 
     private readonly object _lock = new();
+
+    /// <summary>Held while the name of a stored CBZ is chosen or changed; taken before <see cref="_lock"/>, never inside it</summary>
+    private readonly object _names = new();
     private readonly Dictionary<string, Job> _jobs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (DateTime Time, string Reason)> _failures = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ConversionFailure> _failureLog = new(StringComparer.Ordinal);
@@ -177,6 +180,9 @@ public sealed class ConversionService(
         public long Bytes;
         public string Destination = ConversionDestinations.None;
         public string? TargetFile;
+
+        /// <summary>The full path a library conversion chose for its CBZ, which nothing else may take; set under <see cref="_names"/></summary>
+        public volatile string? StoredFile;
 
         /// <summary>Notes the book being converted (for the progress and the history)</summary>
         public void Describe(BookFileInfo info)
@@ -524,7 +530,8 @@ public sealed class ConversionService(
             }
             if (problem is null)
             {
-                if (HasStaleStored(library))
+                var stored = await conversions.ListStoredAsync(library.Id, cancellationToken);
+                if (HasStaleStored(library, Files(stored)) || LongNames(stored).Any())
                 {
                     return true;
                 }
@@ -587,7 +594,9 @@ public sealed class ConversionService(
 
     private async Task QueueLibraryConversionsAsync(Library library, CancellationToken cancellationToken)
     {
-        PruneStored(library);
+        var stored = await conversions.ListStoredAsync(library.Id, cancellationToken);
+        PruneStored(library, Files(stored));
+        await ShortenNamesAsync(library, stored, cancellationToken);
         var candidates = await conversions.ListCandidatesAsync(library.Id, library.ConvertTextBooks, library.ConvertSolidArchives, cancellationToken);
         var queued = 0;
         lock (_lock)
@@ -616,16 +625,17 @@ public sealed class ConversionService(
 
     /// <summary>
     /// Deletes the CBZs in the library's <see cref="LibraryRoots.ConvertedFolderName"/> folder whose original is gone (no file
-    /// <c>name</c> for <c>name.cbz</c> at the same place under the root or in the write folder). Decided by the files alone, so a CBZ
-    /// that the database does not know yet (a reset database) stays and is used by the next conversion pass. Half-written CBZs
-    /// (<see cref="WritingSuffix"/>) older than <see cref="WritingLeftoverAge"/> go too. Never throws.
+    /// <see cref="OriginalName"/> at the same place under the root or in the write folder). A CBZ that the database does not know yet
+    /// (a reset database) is decided by the files alone: it stays while its original is there and is used by the next conversion pass.
+    /// Half-written CBZs (<see cref="WritingSuffix"/>) older than <see cref="WritingLeftoverAge"/> go too. Never throws.
     /// </summary>
-    private void PruneStored(Library library)
+    /// <param name="recorded">The CBZs of the library's books (<see cref="IConversionRepository.ListStoredAsync"/>)</param>
+    private void PruneStored(Library library, HashSet<string> recorded)
     {
         try
         {
             var removed = 0;
-            foreach (var (file, gone) in StaleStored(library))
+            foreach (var (file, gone) in StaleStored(library, recorded))
             {
                 if (gone)
                 {
@@ -652,8 +662,9 @@ public sealed class ConversionService(
     /// What <see cref="PruneStored"/> deletes: the stored CBZs whose original is gone (<c>Gone</c>), then the half-written CBZs of a
     /// server that was killed (a conversion deletes its own; one being written now is younger than <see cref="WritingLeftoverAge"/>).
     /// Nothing when nothing is stored, or a folder is missing (an unmounted share: every original would look gone).
+    /// A CBZ recorded for a book is not opened, so a pass over a library that is up to date only lists the folder.
     /// </summary>
-    private static IEnumerable<(FileInfo File, bool Gone)> StaleStored(Library library)
+    private IEnumerable<(FileInfo File, bool Gone)> StaleStored(Library library, HashSet<string> recorded)
     {
         var folders = LibraryFolders.Of(library);
         if (LibraryRoots.WriteFolder(library) is not { } write || !Directory.Exists(folders.Root) || (folders.Write is not null && !folders.WriteAvailable))
@@ -668,7 +679,11 @@ public sealed class ConversionService(
         var walk = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
         foreach (var file in new DirectoryInfo(top).EnumerateFiles("*.cbz", walk))
         {
-            var original = Path.GetRelativePath(top, file.FullName)[..^".cbz".Length];
+            if (recorded.Contains(file.FullName))
+            {
+                continue;
+            }
+            var original = Path.Join(Path.GetDirectoryName(Path.GetRelativePath(top, file.FullName)), OriginalName(file.FullName));
             if (!File.Exists(Path.Join(folders.Root, original)) && !(folders.Write is { } other && File.Exists(Path.Join(other, original))))
             {
                 yield return (file, true);
@@ -684,12 +699,125 @@ public sealed class ConversionService(
         }
     }
 
-    /// <summary>Whether <see cref="PruneStored"/> would delete anything; false when the folder cannot be read (the run would only warn)</summary>
-    private static bool HasStaleStored(Library library)
+    /// <summary>
+    /// The file name of the original a stored CBZ was made from: noted in the CBZ, or, for one made before that was done, the CBZ's
+    /// own name without <c>.cbz</c> (they were named after the original's whole file name: <c>Saga 1.pdf.cbz</c>)
+    /// </summary>
+    private string OriginalName(string cbz) =>
+        comicFiles.ReadOriginalMark(cbz) is { } name && name == Path.GetFileName(name) ? name : Path.GetFileNameWithoutExtension(cbz);
+
+    /// <summary>
+    /// The names a stored CBZ can have, the first free one is taken: the original's name with <c>.cbz</c> for its extension; after its
+    /// whole file name when a book that differs only in the extension has that (<c>Saga 1.epub</c> beside <c>Saga 1.pdf</c>); numbered
+    /// when the root and the write folder both have a file of this name
+    /// </summary>
+    internal static IEnumerable<string> StoredNames(string originalName)
+    {
+        var plain = Path.GetFileNameWithoutExtension(originalName);
+        if (plain.Length > 0)
+        {
+            yield return plain + ".cbz";
+        }
+        yield return originalName + ".cbz";
+        for (var number = 2; number < 100; number++)
+        {
+            yield return $"{originalName} ({number}).cbz";
+        }
+    }
+
+    private static HashSet<string> Files(List<StoredBookFile> stored) => stored.Select(book => book.File).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The stored CBZs that are named after the original's whole file name (all of older versions) while the plain name
+    /// (<see cref="StoredNames"/>) is free, and that plain path. Also one that was renamed already but not recorded (the server was
+    /// killed in between).
+    /// </summary>
+    private IEnumerable<(StoredBookFile Book, string Original, string Plain)> LongNames(List<StoredBookFile> stored)
+    {
+        var taken = Files(stored);
+        foreach (var book in stored)
+        {
+            var original = Path.GetFileName(book.Url);
+            if (Path.GetFileName(book.File) != original + ".cbz" || Path.GetDirectoryName(book.File) is not { } folder)
+            {
+                continue;
+            }
+            var plain = Path.Join(folder, StoredNames(original).First());
+            if (taken.Contains(plain) || !(File.Exists(book.File) ? !File.Exists(plain) : File.Exists(plain) && IsMarked(plain, original)))
+            {
+                continue;
+            }
+            taken.Add(plain);
+            yield return (book, original, plain);
+        }
+    }
+
+    private bool IsMarked(string cbz, string original)
     {
         try
         {
-            return StaleStored(library).Any();
+            return comicFiles.ReadOriginalMark(cbz) == original;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Gives the CBZs of <see cref="LongNames"/> the plain name, without converting anything: the original's name is noted in the CBZ
+    /// first, then it is renamed, then recorded, so a server that is killed in between finishes it the next time. A file that cannot
+    /// be renamed stays in use as it is. A book that is being converted is left alone.
+    /// </summary>
+    private async Task ShortenNamesAsync(Library library, List<StoredBookFile> stored, CancellationToken cancellationToken)
+    {
+        int renamed = 0, failed = 0;
+        string? reason = null;
+        foreach (var (book, original, plain) in LongNames(stored))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                lock (_names)
+                {
+                    lock (_lock)
+                    {
+                        if (book.Stamp is null || _jobs.Values.Any(job => job.StoredFile == plain || (job.Running && job.BookId == book.BookId)))
+                        {
+                            continue;
+                        }
+                    }
+                    if (File.Exists(book.File))
+                    {
+                        comicFiles.MarkOriginal(book.File, original);
+                        LibraryFiles.Rename(library, book.File, Path.GetFileName(plain));
+                    }
+                }
+                await conversions.RecordAsync(book.BookId, plain, book.Stamp, new FileInfo(plain).Length, CancellationToken.None);
+                renamed++;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                failed++;
+                reason ??= exception.Message;
+            }
+        }
+        if (renamed > 0)
+        {
+            logger.LogInformation("Library {Library}: {Count} stored CBZs renamed, without the original's extension", library.Name, renamed);
+        }
+        if (failed > 0)
+        {
+            logger.LogWarning("Library {Library}: {Count} stored CBZs could not be renamed and keep their name: {Reason}", library.Name, failed, reason);
+        }
+    }
+
+    /// <summary>Whether <see cref="PruneStored"/> would delete anything; false when the folder cannot be read (the run would only warn)</summary>
+    private bool HasStaleStored(Library library, HashSet<string> recorded)
+    {
+        try
+        {
+            return StaleStored(library, recorded).Any();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -1402,23 +1530,44 @@ public sealed class ConversionService(
         }
 
         // Where the CBZ goes: the library's write folder, in .stripwolf-converted laid out like the library (the original's folder
-        // relative to the root, or to the write folder for a book uploaded there), named after the original's whole file name
+        // relative to the root, or to the write folder for a book uploaded there), see StoredNames for its name
         var folders = LibraryFolders.Of(source);
         var bookFolder = Path.GetDirectoryName(book.Path) ?? throw new IOException("Invalid book path");
         var relative = Path.GetRelativePath(folders.InWrite(bookFolder) ? folders.Write! : folders.Root, bookFolder).Replace('\\', '/');
         var folder = LibraryFiles.EnsureConvertedFolder(source, relative == "." ? "" : relative);
-        var destination = LibraryFiles.ResolveFile(source, folder, Path.GetFileName(book.Path) + ".cbz");
+        var originalName = Path.GetFileName(book.Path);
         var writeRoot = LibraryFiles.WritableRoot(source);
-        job.TargetFile = Path.GetRelativePath(writeRoot, destination).Replace('\\', '/');
-
-        if (previous is null && File.Exists(destination) && File.GetLastWriteTimeUtc(destination) >= book.Info.FileLastModified)
+        string TargetFile(string file) => Path.GetRelativePath(writeRoot, file).Replace('\\', '/');
+        // the CBZs of the other books, whether or not their files are there right now
+        var taken = Files(await conversions.ListStoredAsync(source.Id, cancellationToken));
+        if (previous is not null)
         {
+            taken.Remove(previous.File);
+        }
+        var places = StoredNames(originalName).Select(name => Path.Join(folder, name)).Where(file => !taken.Contains(file));
+
+        if (previous is null && places.TakeWhile((file, index) => index < 2 || File.Exists(file)).FirstOrDefault(file =>
+            File.Exists(file) && File.GetLastWriteTimeUtc(file) >= book.Info.FileLastModified && OriginalName(file) == originalName) is { } found)
+        {
+            found = LibraryFiles.ResolveFile(source, folder, Path.GetFileName(found));
+            job.TargetFile = TargetFile(found);
             // made before the database knew it (a reset database, or a crash right after the rename): a CBZ only ever gets its final
             // name once it is complete, so it is taken as it is
-            await conversions.RecordAsync(book.Info.Id, destination, stamp, new FileInfo(destination).Length, CancellationToken.None);
+            await conversions.RecordAsync(book.Info.Id, found, stamp, new FileInfo(found).Length, CancellationToken.None);
             logger.LogInformation("Book {BookId}: the CBZ already in the write folder is used ({File})", book.Info.Id, job.TargetFile);
             return false;
         }
+
+        // the first name that no other book's CBZ has: a file there is this book's when it was recorded for it or says so itself
+        string destination;
+        lock (_names)
+        {
+            var free = places.FirstOrDefault(file => file == previous?.File || !File.Exists(file) || OriginalName(file) == originalName)
+                ?? throw new IOException("Every name for the CBZ is taken");
+            destination = LibraryFiles.ResolveFile(source, folder, Path.GetFileName(free));
+            job.StoredFile = destination;
+        }
+        job.TargetFile = TargetFile(destination);
 
         // written next to where it will be stored, under a hidden name: the write folder is often on another volume than DataPath,
         // and a temp file there would be copied to this one once it is finished (every CBZ written twice)
@@ -1435,6 +1584,7 @@ public sealed class ConversionService(
                 await WriteCbzAsync(book, temp, job, cancellationToken);
             }
             await AddPanelsAsync(book.Info, temp, cancellationToken);
+            comicFiles.MarkOriginal(temp, originalName);
             LibraryFiles.MoveInto(source, temp, destination, overwrite: true);
         }
         finally

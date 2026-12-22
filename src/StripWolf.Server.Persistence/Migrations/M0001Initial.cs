@@ -763,6 +763,11 @@ internal static class M0001Initial
             session.Exec("ALTER TABLE import_item ADD COLUMN quality TEXT NULL;");
             session.Exec("ALTER TABLE import_item ADD COLUMN replaces_book_id TEXT NULL;");
         }
+        if (!HasColumn(session, "import_folder", "clean_up"))
+        {
+            // the files an import folder cleans up (docs/imports.md, "Files that are no comics"); null: the default list
+            session.Exec("ALTER TABLE import_folder ADD COLUMN clean_up TEXT NULL;");
+        }
         if (!HasColumn(session, "upload", "placement"))
         {
             // where an upload goes: AUTO, SERIES or ONESHOT (UploadPlacements); null for the sessions started before
@@ -1256,13 +1261,15 @@ internal static class M0001Initial
     /// <see cref="ConversionHistorySql"/>, so it must stay idempotent)
     /// </summary>
     internal const string ImportSql = """
-        -- the import folder (inbox) of a library; mode WHEN_SURE or ASK
+        -- the import folder (inbox) of a library; mode WHEN_SURE or ASK; clean_up: the endings of the files that are no comics and are
+        -- moved out of the way ('.nfo .nzb'), '' for none, NULL for the default list (a folder set before the list existed)
         CREATE TABLE IF NOT EXISTS import_folder (
             library_id TEXT PRIMARY KEY NOT NULL REFERENCES library (id) ON DELETE CASCADE,
             path TEXT NOT NULL,
             mode TEXT NOT NULL DEFAULT 'WHEN_SURE',
             created_date TEXT NOT NULL,
-            last_modified_date TEXT NOT NULL
+            last_modified_date TEXT NOT NULL,
+            clean_up TEXT NULL
         );
         -- a file found in an import folder: path relative to it; clues, target and quality as JSON (ImportClue[], ImportTarget,
         -- ImportQualityComparison); replaces_book_id: the library's book a better copy replaces (supersedes);
