@@ -18,7 +18,6 @@ StripWolf.Server.Application.Infrastructure.NativeHeap.LimitArenas();
 
 // A restore (docs/backup.md) restarts the server inside the process: the loop builds and starts it again on the restored database.
 // A self-update (docs/install.md, "Updating") leaves the loop: the new version is swapped in once the server has stopped.
-StripWolf.Server.Recovery.RecoveryHost.Args = args;
 var restart = false;
 StripWolf.Server.Application.Updates.StagedUpdate? update = null;
 var relaunch = true;
@@ -55,10 +54,10 @@ do
     await using var app = builder.Build();
     // a page that says the server is starting while the database is checked, backed up or migrated (docs/backup.md, "Starting page")
     await using var startingPage = app.Services.GetRequiredService<StripWolf.Server.Application.Configuration.StripWolfOptions>().StartingPage
-        ? await StripWolf.Server.Recovery.StartingHost.StartAsync(app.Services.GetRequiredService<StripWolf.Server.Recovery.StartupProgress>(), app.Logger)
+        ? await StripWolf.Server.Recovery.StartingHost.StartAsync(args, app.Services.GetRequiredService<StripWolf.Server.Recovery.StartupProgress>(), app.Logger)
         : null;
     // false: stopped while the recovery page waited for an admin (docs/backup.md)
-    if (!await app.InitializeStripWolfAsync(startingPage))
+    if (!await app.InitializeStripWolfAsync(args, startingPage))
     {
         return 0;
     }

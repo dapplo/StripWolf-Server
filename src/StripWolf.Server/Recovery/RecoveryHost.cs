@@ -23,18 +23,16 @@ public static class RecoveryHost
     /// <summary>The file in the data folder that holds the recovery code while the recovery page runs</summary>
     public const string CodeFileName = "recovery-code.txt";
 
-    /// <summary>The command line of the process (the recovery server listens where the real one would)</summary>
-    public static string[] Args { get; set; } = [];
-
     private const string CodeAlphabet = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
     private const int MaxFailures = 30;
     private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(10);
 
     /// <summary>Serves the recovery page until a backup is restored or the admin starts empty (true) or the process is stopped (false)</summary>
-    public static async Task<bool> RunAsync(DatabaseStartup startup, DatabaseState state, string? problem, StripWolfOptions options, ServerPaths paths,
+    /// <param name="args">The command line of the process: it listens where the real server would</param>
+    public static async Task<bool> RunAsync(string[] args, DatabaseStartup startup, DatabaseState state, string? problem, StripWolfOptions options, ServerPaths paths,
         ILogger logger)
     {
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [.. Args, "--hostBuilder:reloadConfigOnChange=false"] });
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [.. args, "--hostBuilder:reloadConfigOnChange=false"] });
         if (ListenAddress.IsUnset(builder.Configuration))
         {
             builder.WebHost.UseUrls(ListenAddress.Default);
