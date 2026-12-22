@@ -59,7 +59,7 @@
             }
             else
             {
-                <form class="import-folder-form" @onsubmit="SaveFolderAsync" @onsubmit:preventDefault data-testid="import-folder-form">
+                <form class="import-folder-form" autocomplete="off" @onsubmit="SaveFolderAsync" @onsubmit:preventDefault data-testid="import-folder-form">
                     <div class="field">
                         <label for="import-library">@Text.Library</label>
                         <select id="import-library" @bind="_editLibraryId" disabled="@_editExisting">

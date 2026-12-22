@@ -24,7 +24,7 @@
         }
         <div class="settings-search">
             <Icon Name="search" />
-            <input type="search" placeholder="@Text.SettingsSearch" aria-label="@Text.SettingsSearch" @bind="_search" @bind:event="oninput"
+            <input type="search" autocomplete="off" placeholder="@Text.SettingsSearch" aria-label="@Text.SettingsSearch" @bind="_search" @bind:event="oninput"
                    data-testid="settings-search" />
         </div>
         @if (!Searching)
@@ -77,7 +77,7 @@
                 }
             </section>
         }
-        <form @onsubmit="SaveAsync" @onsubmit:preventDefault data-testid="settings-form">
+        <form autocomplete="off" @onsubmit="SaveAsync" @onsubmit:preventDefault data-testid="settings-form">
             @foreach (var group in VisibleGroups())
             {
                 <section class="panel" data-testid="@($"settings-{group.Key}")">
@@ -108,7 +108,7 @@
                                         break;
                                     case "secret":
                                         <div class="field-row">
-                                            <input id="@id" type="password" autocomplete="off" maxlength="@setting.Max" @bind="_edits[setting.Key]"
+                                            <SecretInput id="@id" maxlength="@setting.Max" @bind-Value="_edits[setting.Key]"
                                                    placeholder="@(setting.ValueSet ? "••••••••" : "")" />
                                             @if (setting.ValueSet)
                                             {

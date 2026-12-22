@@ -104,7 +104,7 @@
     {
         <section class="panel" data-testid="sync-settings">
             <h2>@Text.SyncSettings</h2>
-            <form @onsubmit="SaveSettingsAsync" @onsubmit:preventDefault>
+            <form autocomplete="off" @onsubmit="SaveSettingsAsync" @onsubmit:preventDefault>
                 <div class="field">
                     <label for="sync-down">@Text.SyncDownloadLimit</label>
                     <input id="sync-down" type="number" min="0" step="1" @bind="_downloadKb" aria-describedby="sync-down-hint" />
