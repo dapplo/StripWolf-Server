@@ -61,16 +61,15 @@
     </nav>
 }
 
-@if (_startPage > 0 && !_loading)
+@if ((_startPage > 0 || _hidden > 0) && !_loading)
 {
     <div class="btn-row section"><button type="button" class="btn" @onclick="LoadEarlier" disabled="@_busy">@Text.LoadEarlier</button></div>
 }
 
 <div class="grid @(_selection.Active ? "selecting" : "")">
-    @for (var i = 0; i < _items.Count; i++)
+    @foreach (var series in _items.Skip(_hidden))
     {
-        var series = _items[i];
-        <div id="@($"item-{_startPage * PageSize + i}")" data-anchor="@series.Id" @key="series.Id"><SeriesCard Series="series" Selection="_selection" /></div>
+        <div data-anchor="@series.Id" @key="series.Id"><SeriesCard Series="series" Selection="_selection" /></div>
     }
     @if (_loading || _busy)
     {
@@ -110,12 +109,13 @@
     private string? _referentialFor;
     private readonly List<SeriesDto> _items = [];
     private int _startPage;
+    /// <summary>How many of the loaded series, from the first one on, come before the letter the list starts at and are not shown (<see cref="LoadEarlier"/> shows them)</summary>
+    private int _hidden;
     private int? _nextPage;
     private long? _total;
     private bool _loading = true;
     private bool _busy;
     private bool _showFilters;
-    private int? _scrollToIndex;
     /// <summary>The user came back to this list (back button or link): put the window back where it was once the series are drawn</summary>
     private bool _restoreScroll;
     private string _body = "";
@@ -133,7 +133,7 @@
 
     protected override void OnInitialized()
     {
-        _selection = NewSelection(() => _items.Select(series => series.Id).ToList());
+        _selection = NewSelection(() => _items.Skip(_hidden).Select(series => series.Id).ToList());
         // series added, changed or removed in what this page lists: load the pages on screen again, keeping the scroll position
         OnLiveChange(change => !_loading && change.TouchesContent(LibraryId) ? RefreshLoadedAsync() : Task.CompletedTask);
     }
@@ -156,7 +156,9 @@
             {
                 return;
             }
-            ShowPages(items, last);
+            // series added or removed before the letter move its place: the list keeps starting at the same series
+            var first = _hidden > 0 && _hidden < _items.Count ? _items[_hidden].Id : null;
+            ShowPages(items, last, first is not null && items.FindIndex(series => series.Id == first) is >= 0 and var index ? index : _hidden);
         }
         finally
         {
@@ -191,7 +193,7 @@
         }
 
         _startPage = 0;
-        _scrollToIndex = null;
+        _hidden = 0;
         if (_query.IsTitleAscending)
         {
             try
@@ -202,7 +204,7 @@
                 {
                     var offset = Alphabet.OffsetOf(groups.Select(g => (g.Group, g.Count)).ToList(), letter[0]);
                     _startPage = offset / PageSize;
-                    _scrollToIndex = offset;
+                    _hidden = offset % PageSize;
                 }
             }
             catch (Exception e) when (e is ApiException or HttpRequestException)
@@ -229,8 +231,7 @@
                     return;
                 }
                 _startPage = left.Start;
-                _scrollToIndex = null;
-                ShowPages(items, last);
+                ShowPages(items, last, left.Hidden);
                 _restoreScroll = true;
             });
         }
@@ -270,9 +271,13 @@
         return (items, last);
     }
 
-    /// <summary>Shows <paramref name="items"/> (pages from <see cref="_startPage"/> on, up to <paramref name="last"/>) in place of what was loaded</summary>
-    private void ShowPages(List<SeriesDto> items, KomgaPage<SeriesDto> last)
+    /// <summary>
+    /// Shows <paramref name="items"/> (pages from <see cref="_startPage"/> on, up to <paramref name="last"/>) in place of what was loaded,
+    /// without the first <paramref name="hidden"/>
+    /// </summary>
+    private void ShowPages(List<SeriesDto> items, KomgaPage<SeriesDto> last, int hidden)
     {
+        _hidden = hidden < items.Count ? hidden : 0;
         _items.Clear();
         _items.AddRange(items);
         _total = last.TotalElements;
@@ -281,15 +286,10 @@
     }
 
     /// <summary>Notes which pages this list shows now, for a return to it (<see cref="NavHistory.Loaded"/>)</summary>
-    private void RememberPages() => History.Loaded.Remember(ListKey, _startPage, LoadedPages.PagesFor(_items.Count, PageSize));
+    private void RememberPages() => History.Loaded.Remember(ListKey, _startPage, LoadedPages.PagesFor(_items.Count, PageSize), _hidden);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_scrollToIndex is { } index && !_loading)
-        {
-            _scrollToIndex = null;
-            await Interop.ScrollIntoViewAsync($"#item-{index}");
-        }
         if (_restoreScroll && !_loading)
         {
             _restoreScroll = false;
@@ -322,6 +322,11 @@
             if (append)
             {
                 _items.AddRange(result.Content);
+                if (_hidden >= _items.Count)
+                {
+                    // the list became shorter since the letters were counted
+                    _hidden = 0;
+                }
                 _nextPage = result.Last || result.Content.Count == 0 ? null : page + 1;
             }
             else
@@ -354,6 +359,12 @@
 
     private async Task LoadEarlier()
     {
+        if (_hidden > 0)
+        {
+            _hidden = 0;
+            RememberPages();
+            return;
+        }
         if (_busy || _startPage == 0)
         {
             return;

@@ -15,7 +15,7 @@ public sealed record BrowseQuery
     public IReadOnlyList<string> AgeRatings { get; init; } = [];
     /// <summary>Series labels (Komga's sharing labels)</summary>
     public IReadOnlyList<string> Labels { get; init; } = [];
-    /// <summary>Alphabet jump: start the list at the first series with this letter ('#' for others)</summary>
+    /// <summary>The list starts at the first series with this letter ('#' for others)</summary>
     public string? Letter { get; init; }
 
     /// <summary>Sort keys shown in the UI and their Komga sort property</summary>

@@ -204,9 +204,25 @@ public class AlphabetTests
         Assert.Equal(0, Alphabet.OffsetOf(groups, '#'));
         Assert.Equal(2, Alphabet.OffsetOf(groups, 'A'));
         Assert.Equal(18, Alphabet.OffsetOf(groups, 'M'));
-        Assert.Equal('#', Alphabet.LetterOf("é"));
+        Assert.Equal('E', Alphabet.LetterOf("é"));
         Assert.Equal('Q', Alphabet.LetterOf("q"));
+        Assert.Equal('#', Alphabet.LetterOf("1"));
+        Assert.Equal('#', Alphabet.LetterOf(""));
     }
+
+    /// <summary>The server lists "é" after "z", but the series list sorts it with "e"</summary>
+    [Fact]
+    public void OffsetsFollowTheOrderOfTheListNotOfTheGroups()
+    {
+        var groups = new List<(string, int)> { ("d", 3), ("e", 2), ("f", 4), ("z", 1), ("é", 5) };
+        Assert.Equal(3, Alphabet.OffsetOf(groups, 'E'));
+        Assert.Equal(10, Alphabet.OffsetOf(groups, 'F'));
+        Assert.Equal(14, Alphabet.OffsetOf(groups, 'Z'));
+    }
+
+    [Fact]
+    public void OtherSignsStartAfterZWhenNoneComesBeforeA() =>
+        Assert.Equal(3, Alphabet.OffsetOf([("a", 2), ("z", 1), ("進", 4)], '#'));
 }
 
 public class PasswordStrengthTests
