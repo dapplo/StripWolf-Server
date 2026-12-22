@@ -25,12 +25,12 @@ archives and two text books among the books: "2 ignored", "4 of 4 converted to C
 "4 of 4 books converted" and "2 kept out of the catalogue", and its link to the ignored files list filtered to that library), barcode ISBNs and duplicates (a library whose
 book has an ISBN barcode on its last page, an identical copy of it, a different file with that ISBN as ComicInfo GTIN and a book
 without: "ISBN from the barcode on the back cover" on by default, the ISBN with its source on the book page and found by a search
-with hyphens, the library card's "1 from ComicInfo, 2 from barcode, 1 without", "3 back covers read", "2 ISBNs found" and
+with hyphens, the library card's "1 from ComicInfo, 2 from barcode, 1 without", "3 books read", "2 ISBNs found" and
 "2 groups of duplicates", the "Duplicates" page with its identical-files and same-ISBN groups, reason chips and links; the card
 and the page are also shot at device scale 2), cover and page caching (after
 library, home and library again, and after leaving a reader page and coming back, no cover or page that was shown before reaches the
 server again, counted with the DevTools protocol), "Check again" on the ignored files list (a damaged CBZ in the library
-`/tmp/e2e-lib/repair`, repaired in place with the same size and modification time: a scan leaves it unreadable; "Check again" while the background work is paused shows "Queued" with the pause as the reason and keeps the button disabled, after resuming "Checked again …: still failing"; after the repair "Check again"
+`/tmp/e2e-lib/repair`, repaired in place with the same size and modification time: a scan leaves it unreadable; "Check again" runs at once, also while the background work is paused, and shows "Checked again …: still failing"; after the repair "Check again"
 reads it, the row goes and a note says it can be read now), "Check all again" (a PDF that needs a look and two text PDFs in the
 library `/tmp/e2e-lib/recheck`: "Check again" on each row, the button's count with one reason chosen, the confirmation, "3 files
 queued", every row "Queued" while paused and "Checked again …: no change" afterwards), lettered PDFs and why a file needs a look (the library `/tmp/e2e-lib/lettered`: a digital comic lettered as text over its art is a comic, its extras with running text over pictures are listed with their `samples`, "Looked at 6 pages: 4 comic, 2 text, 0 unclear", "Pages looked at" with lettering and running text and a page link opening the reader there, the list on a phone), panel by panel (a CBZ with an ACBF document in the library
@@ -65,7 +65,9 @@ node tests/e2e/e2e.js http://127.0.0.1:5280 /tmp/e2e-lib/comics /tmp/e2e-lib/kid
 ```
 
 `E2E_STEPS=claim,create-library-and-scan,reader-single node tests/e2e/e2e.js ...` runs a subset (later steps rely on
-state from earlier ones, so keep the prefix they need). The exit code is 0 only when every step passed and no problem
-was recorded; a failing step leaves `/tmp/e2e-fail-<step>.png`.
+state from earlier ones, so keep the prefix they need). A failing step leaves `/tmp/e2e-fail-<step>.png` and the run goes on
+with the next one, so one run shows everything that is broken (a step that needs the failed one's state then fails too);
+`E2E_FAIL_FAST=1` stops at the first failure. The last line counts the steps and names the failed ones. The exit code is 0
+only when every step passed and no problem was recorded.
 
 The run claims the server and creates `/tmp/e2e-lib/uploads`, `/tmp/e2e-lib/docs-write` and `/tmp/e2e-lib/repair`, so start each run with an empty data directory and without those folders.

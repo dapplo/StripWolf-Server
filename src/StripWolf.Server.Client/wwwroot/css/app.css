@@ -491,6 +491,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .book-3d .cover-art { transition: none; } }
 .detail h1 { margin-bottom: 4px; overflow-wrap: anywhere; }
 .detail .subtitle { color: var(--text-muted); margin-bottom: 12px; }
+.detail .btn-row + .panel { margin-top: 16px; }
 @media (max-width: 640px) {
     /* phone: small cover floated next to the title, everything else full width below */
     .detail { display: block; }
