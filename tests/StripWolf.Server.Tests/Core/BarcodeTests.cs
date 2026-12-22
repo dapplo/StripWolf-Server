@@ -134,6 +134,19 @@ public class BarcodeTests
     }
 
     [Fact]
+    public void A_page_of_any_width_is_read_to_its_last_pixel()
+    {
+        // rows are read 16 pixels at a time: the barcode at the right edge, on pages of 16 widths in a row
+        using var label = Image.Load<L8>(CoreTestFiles.Fixture("small-barcode.png"));
+        for (var width = 1000; width < 1016; width++)
+        {
+            using var page = new Image<L8>(width, 400, new L8(230));
+            page.Mutate(context => context.DrawImage(label, new Point(width - label.Width, 100), 1f));
+            Assert.Equal("9789069693453", ComicBarcodes.Find(Luminance(page))?.Isbn);
+        }
+    }
+
+    [Fact]
     public void A_barcode_with_broken_bars_is_seen_but_not_read()
     {
         // Fixtures/broken-upc.png: the UPC of Echo 03's front cover, sideways: two of its 59 bars and gaps are missing in the scan
@@ -206,7 +219,7 @@ public class BarcodeTests
         Assert.Null(ComicBarcodes.Find(new LuminanceImage(page, width, height)));
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        Assert.True(allocated < page.Length / 4, $"{allocated} bytes allocated for a page of {page.Length}");
+        Assert.True(allocated < 128 * 1024, $"{allocated} bytes allocated for a page of {page.Length}");
     }
 
     [Fact]

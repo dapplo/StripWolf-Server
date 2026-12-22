@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace StripWolf.Server.Application.Ocr;
 
 /// <summary>
@@ -43,12 +45,26 @@ public static class BarcodeCloseUp
         {
             return null;
         }
+        // one buffer for every size: a cut-out is about a megabyte
+        var pixels = ArrayPool<byte>.Shared.Rent(ITextRecognition.MaxDetectionSide * ITextRecognition.MaxDetectionSide);
+        try
+        {
+            return Read(reader, page, box, pixels, cancellationToken);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(pixels);
+        }
+    }
+
+    private static List<TextLine>? Read(ITextReader reader, LuminanceImage page, BarcodeBox box, byte[] pixels, CancellationToken cancellationToken)
+    {
         foreach (var turns in box.Sideways ? (int[])[1, 3] : [0, 2])
         {
             var numbers = new HashSet<string>(StringComparer.Ordinal);
             for (var size = 0; size < ModulePixels.Length && (size < SizesWithoutNumber || numbers.Count > 0); size++)
             {
-                var lines = Rows(reader.Read(Cut(page, box, turns, ModulePixels[size]), out _, cancellationToken));
+                var lines = Rows(reader.Read(Cut(page, box, turns, ModulePixels[size], pixels), out _, cancellationToken));
                 if (Number(lines) is { } number && !numbers.Add(number))
                 {
                     return lines;
@@ -70,8 +86,8 @@ public static class BarcodeCloseUp
         return IsbnText.Find(texts, backCover: true)?.Isbn ?? IssueCodeText.Find(texts)?.Code;
     }
 
-    /// <summary>The page around the bars, turned counterclockwise by <paramref name="turns"/> times 90 degrees and enlarged (bilinear), without the bars: a new image</summary>
-    internal static LuminanceImage Cut(LuminanceImage page, BarcodeBox box, int turns, double modulePixels)
+    /// <summary>The page around the bars, turned counterclockwise by <paramref name="turns"/> times 90 degrees and enlarged (bilinear), without the bars, in <paramref name="pixels"/></summary>
+    private static LuminanceImage Cut(LuminanceImage page, BarcodeBox box, int turns, double modulePixels, byte[] pixels)
     {
         var module = (double)box.Length / Modules;
         var around = (int)(Around * module);
@@ -82,7 +98,6 @@ public static class BarcodeCloseUp
         scale = Math.Min(scale, (double)ITextRecognition.MaxDetectionSide / Math.Max(sourceWidth, sourceHeight));
         var sideways = turns % 2 == 1;
         int width = (int)((sideways ? sourceHeight : sourceWidth) * scale), height = (int)((sideways ? sourceWidth : sourceHeight) * scale);
-        var pixels = new byte[width * height];
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)

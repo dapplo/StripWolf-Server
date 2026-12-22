@@ -754,7 +754,7 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   2026-12-20).
 - **Memory**: one grey buffer per `ImageService`, reused from book to book (not the shared array pool, which would keep one per
   background thread) and dropped with ImageSharp's pool when the service is idle or the idle trimmer runs; the page is never
-  copied again, also not for the pass that reads it turned by 90 degrees (a view over its columns). About 0.4 MB of small
+  copied again, also not for the pass that reads it turned by 90 degrees (a view over its columns). About 50 KB of small
   allocations per page; the search adds about 12 MiB while it runs and nothing once trimmed (`docs/benchmarks.md`, "Barcodes").
 - **Decoder** (reader version 6, `EanRow`): our own, managed code without a library. `ComicBarcodes` reads about 400 rows spread over
   the page, then as many columns (a barcode printed sideways), each in both directions. In a row the edges between bars and gaps

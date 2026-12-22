@@ -1,3 +1,6 @@
+using System.Numerics;
+using System.Runtime.Intrinsics;
+
 namespace StripWolf.Server.Application.Ocr;
 
 /// <summary>
@@ -5,7 +8,7 @@ namespace StripWolf.Server.Application.Ocr;
 /// </summary>
 public readonly record struct BarcodeBox(int Left, int Top, int Right, int Bottom, bool Sideways)
 {
-    /// <summary>The page is looked at in squares of this many pixels</summary>
+    /// <summary>The page is looked at in squares of this many pixels: a row of one is a vector</summary>
     private const int Cell = 16;
 
     /// <summary>Every second row of a square is enough</summary>
@@ -98,15 +101,18 @@ public readonly record struct BarcodeBox(int Left, int Top, int Right, int Botto
         for (var y = top; y < top + Cell; y += RowStep)
         {
             var at = y * page.Width + left;
-            var row = page.Pixels.AsSpan(at, Cell + 1);
-            var next = page.Pixels.AsSpan(at + page.Width, Cell);
-            for (var x = 0; x < Cell; x++)
-            {
-                across += Math.Abs(row[x] - row[x + 1]) > EdgeContrast ? 1 : 0;
-                down += Math.Abs(row[x] - next[x]) > EdgeContrast ? 1 : 0;
-            }
+            var row = Vector128.Create(page.Pixels.AsSpan(at, Cell));
+            across += Edges(row, Vector128.Create(page.Pixels.AsSpan(at + 1, Cell)));
+            down += Edges(row, Vector128.Create(page.Pixels.AsSpan(at + page.Width, Cell)));
         }
         const int enough = Cell * Cell / RowStep / EdgesPerSquare;
         return across >= enough && across >= AcrossToAlong * down ? (byte)1 : down >= enough && down >= AcrossToAlong * across ? (byte)2 : (byte)0;
+    }
+
+    /// <summary>How many of the pixels differ from their neighbours as much as at the edge of a bar</summary>
+    private static int Edges(Vector128<byte> pixels, Vector128<byte> neighbours)
+    {
+        var difference = Vector128.Max(pixels, neighbours) - Vector128.Min(pixels, neighbours);
+        return BitOperations.PopCount(Vector128.GreaterThan(difference, Vector128.Create((byte)EdgeContrast)).ExtractMostSignificantBits());
     }
 }

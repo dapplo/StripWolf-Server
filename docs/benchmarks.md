@@ -328,7 +328,7 @@ barcode at all), 77 back covers read before, 236 covers of books without an ISBN
 | Reader | 159 missed: the OCR's ISBN | 77 read before | 236 without ISBN: codes | 70 inner pages: codes | ms per missed page |
 |---|---|---|---|---|---|
 | ZXing.Net, reader version 5 | 9 | 72 | 58 | 0 | 55 |
-| **own decoder, version 6** | **58** | **75** | **68** | **0** | **32** |
+| **own decoder, version 6** | **58** | **75** | **68** | **0** | **10** |
 | zxing-cpp (native) | 25 | 66 | | 0 | 12 |
 | ZBar (native) | 47 | 71 | | 0 | 104 |
 
@@ -336,6 +336,10 @@ Four of the 159 have another code than the OCR's ISBN (a distributor's code or a
 add-on of 7 UPCs and press codes where version 5 did not, and gives none of the 4 add-ons that version 5 made up from print beside
 the code. One code version 5 read is lost (its left bar is cut off by the scan; the OCR's close-up reads it). On the 200 generated pages above it finds 153
 of 153 at every size, no wrong code.
+
+The decoder takes 10 ms instead of 32 since it finds the edges of a row 16 pixels at a time (`Vector128`), with the same codes on all
+542 pages; looking for an area of bars (`BarcodeBox`) went from 9.1 to 0.9 ms. A search allocates about 47 KB per page, the cut-outs of
+a close-up 18 KB instead of 2.2 MB (they share one pooled buffer): no new array on the large object heap per page.
 
 **Large pages (reader version 4, 2026-12-20).** The generated pages do not show what real ones did: on 270 real covers from
 Robin's server, 1800 px found none of the 7 barcodes on pages of 3600 to 3999 px (digital albums of 2560 × 3600, bars of about
