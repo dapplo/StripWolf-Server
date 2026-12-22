@@ -5,13 +5,22 @@ name: Downloads and image
 # archives (Dockerfile, APP_SOURCE=prebuilt), so each Linux platform is compiled once. Every build uploads the archives as
 # workflow artifacts; a tag v* also attaches them to the GitHub release, and every push to main publishes them as a pre-release
 # (version from build/version.sh, e.g. 0.1.0-ci.137; only the newest ones are kept). Images are pushed to GHCR for main and tags.
-# Pull requests build only linux-x64 and its image unless they change the build or packaging (build/ci-scope.sh, docs/ci.md).
+# Pull requests do not run this, except those that change the packaging itself, which try linux-x64 and its image (docs/ci.md).
 
 on:
   push:
     branches: [main]
     tags: ["v*"]
+  # Only what "Build and test" cannot check: the packaging and the package versions Native AOT compiles
   pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "build/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "global.json"
+      - "Directory.Build.props"
+      - "Directory.Packages.props"
   workflow_dispatch:
 
 permissions:
@@ -28,73 +37,43 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
-  # How much to build (build/ci-scope.sh, docs/ci.md): every platform for main, tags, runs by hand and pull requests that
-  # change the build or packaging; linux-x64 (and its amd64 image) only for other pull requests; nothing for documentation-only
-  # pull requests
-  scope:
-    runs-on: ubuntu-latest
-    outputs:
-      scope: ${{ steps.scope.outputs.scope }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: scope
-        run: build/ci-scope.sh >> "$GITHUB_OUTPUT"
-
-  # Native AOT compiles only for the operating system and architecture it runs on, so each platform builds on its own runner
+  # Native AOT compiles only for the operating system and architecture it runs on, so each platform builds on its own runner.
+  # Linux is a job of its own because the image needs only these two: it neither waits for Windows and macOS nor fails with them
   package:
-    needs: scope
-    # The same check names as before "always" was added to the matrix
     name: package (${{ matrix.rid }}, ${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Linux builds on the oldest Ubuntu runner: the binary needs the glibc it was linked against or newer (2.35 here)
-          - rid: linux-x64
-            runner: ubuntu-22.04
-            # Also built for pull requests that change only code
-            always: true
-          - rid: linux-arm64
-            runner: ubuntu-22.04-arm
-          - rid: win-x64
-            runner: windows-latest
-          - rid: osx-arm64
-            runner: macos-latest
-          # The last Intel macOS runner image
-          - rid: osx-x64
-            runner: macos-15-intel
-    # A platform left out of this run still starts (on a Linux runner, seconds) and succeeds with every step skipped, so its
-    # check keeps reporting under the same name
-    runs-on: ${{ (needs.scope.outputs.scope == 'full' || (needs.scope.outputs.scope == 'default' && matrix.always == true)) && matrix.runner || 'ubuntu-latest' }}
-    env:
-      BUILD: ${{ needs.scope.outputs.scope == 'full' || (needs.scope.outputs.scope == 'default' && matrix.always == true) }}
+        # The oldest Ubuntu runner: the binary needs the glibc it was linked against or newer (2.35 here). A pull request builds
+        # the first list, everything else the second
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && '[
+            {"rid": "linux-x64", "runner": "ubuntu-22.04"}
+          ]' || '[
+            {"rid": "linux-x64", "runner": "ubuntu-22.04"},
+            {"rid": "linux-arm64", "runner": "ubuntu-22.04-arm"}
+          ]') }}
+    runs-on: ${{ matrix.runner }}
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &package-steps
       # The whole history and the tags: build/version.sh counts commits and looks for the newest release tag
-      - if: env.BUILD == 'true'
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - if: env.BUILD == 'true'
-        uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       # Native AOT links with clang on Linux (Windows uses the preinstalled Visual Studio C++ tools, macOS Xcode)
-      - if: env.BUILD == 'true' && runner.os == 'Linux'
+      - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
       # A release shows its version ("1.2.0"), main a pre-release version ("0.2.0-ci.137"), other builds their branch
-      - if: env.BUILD == 'true'
-        id: version
+      - id: version
         run: echo "value=$(build/version.sh)" >> "$GITHUB_OUTPUT"
-      - if: env.BUILD == 'true'
-        id: date
+      - id: date
         run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-      - if: env.BUILD == 'true'
-        id: pack
+      - id: pack
         name: Publish and pack
         env:
           REVISION: ${{ github.sha }}
@@ -103,11 +82,9 @@ jobs:
           archive="$(build/package.sh "${{ matrix.rid }}" "${{ steps.version.outputs.value }}" artifacts)"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
       # Starts the packed server as a user would (default address and data folder) and checks PDFium, the client and the API
-      - if: env.BUILD == 'true'
-        name: Smoke test
+      - name: Smoke test
         run: build/smoke-test.sh "${{ steps.pack.outputs.archive }}"
-      - if: env.BUILD == 'true'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: stripwolf-server-${{ matrix.rid }}
           path: |
@@ -118,72 +95,81 @@ jobs:
           # The archives are compressed already
           compression-level: 0
 
-  # The Docker image of each architecture, from the Linux archive of the package job (no second compilation). Runs on a runner of
-  # its own architecture: the image proves with --self-check that PDFium and every library it needs load. Pushed by digest only;
-  # the "manifest" job gives the two architectures their shared tags.
-  image:
-    needs: [scope, package]
-    name: image (${{ matrix.platform }}, ${{ matrix.runner }}, ${{ matrix.arch }})
+  # The same steps for Windows and macOS; never for pull requests (docs/ci.md)
+  package-desktop:
+    if: github.event_name != 'pull_request'
+    name: package (${{ matrix.rid }}, ${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: linux/amd64
-            runner: ubuntu-latest
-            arch: amd64
-            rid: linux-x64
-            always: true
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            arch: arm64
-            rid: linux-arm64
-    # Like the package job: an architecture left out of this run starts on a Linux runner and skips every step
-    runs-on: ${{ (needs.scope.outputs.scope == 'full' || (needs.scope.outputs.scope == 'default' && matrix.always == true)) && matrix.runner || 'ubuntu-latest' }}
+          - rid: win-x64
+            runner: windows-latest
+          - rid: osx-arm64
+            runner: macos-latest
+          # The last Intel macOS runner image
+          - rid: osx-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps: *package-steps
+
+  # The Docker image of each architecture, from the Linux archive of the package job (no second compilation). Runs on a runner of
+  # its own architecture: the image proves with --self-check that PDFium and every library it needs load. Pushed by digest only;
+  # the "manifest" job gives the two architectures their shared tags.
+  image:
+    needs: package
+    name: image (${{ matrix.platform }}, ${{ matrix.runner }}, ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && '[
+            {"platform": "linux/amd64", "runner": "ubuntu-latest", "arch": "amd64", "rid": "linux-x64"}
+          ]' || '[
+            {"platform": "linux/amd64", "runner": "ubuntu-latest", "arch": "amd64", "rid": "linux-x64"},
+            {"platform": "linux/arm64", "runner": "ubuntu-24.04-arm", "arch": "arm64", "rid": "linux-arm64"}
+          ]') }}
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
     env:
-      BUILD: ${{ needs.scope.outputs.scope == 'full' || (needs.scope.outputs.scope == 'default' && matrix.always == true) }}
       PUSH: ${{ github.event_name == 'push' }}
     steps:
       # The whole history and the tags: build/version.sh counts commits and looks for the newest release tag
-      - if: env.BUILD == 'true'
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - if: env.BUILD == 'true'
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: stripwolf-server-${{ matrix.rid }}
           path: dist
       # The unpacked archive becomes prebuilt/ in the build context (the Dockerfile's "prebuilt" stage)
-      - if: env.BUILD == 'true'
-        run: |
+      - run: |
           tar -xzf dist/*.tar.gz -C dist
           mv dist/stripwolf-server-*-${{ matrix.rid }}/ prebuilt
           test -x prebuilt/StripWolf.Server
       # BuildKit from Google's Docker Hub mirror: Docker Hub refused anonymous pulls from the runners (2026-12-16,
       # "authentication required - incorrect username or password"), which failed every build before it started
-      - if: env.BUILD == 'true'
-        uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v3
         with:
           driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
-      - if: env.BUILD == 'true' && env.PUSH == 'true'
+      - if: env.PUSH == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - if: env.BUILD == 'true'
-        id: image
+      - id: image
         run: echo "name=${IMAGE,,}" >> "$GITHUB_OUTPUT"
-      - if: env.BUILD == 'true'
-        id: meta
+      - id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.image.outputs.name }}
-      - if: env.BUILD == 'true'
-        id: build
+      - id: build
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -192,12 +178,12 @@ jobs:
           outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=${{ env.PUSH }}
           build-args: |
             APP_SOURCE=prebuilt
-      - if: env.BUILD == 'true' && env.PUSH == 'true'
+      - if: env.PUSH == 'true'
         run: |
           mkdir -p /tmp/digests
           digest="${{ steps.build.outputs.digest }}"
           touch "/tmp/digests/${digest#sha256:}"
-      - if: env.BUILD == 'true' && env.PUSH == 'true'
+      - if: env.PUSH == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: digest-${{ matrix.arch }}
@@ -256,8 +242,9 @@ jobs:
             $(printf '${{ steps.image.outputs.name }}@sha256:%s ' *)
 
   release:
+    # A release is complete or not made: every platform must have succeeded
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: package
+    needs: [package, package-desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -280,12 +267,13 @@ jobs:
             gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes "${prerelease[@]}"
           fi
 
-  # Every push to main: a pre-release with the five downloads. GitHub creates its tag (v0.2.0-ci.137) on the pushed commit; a tag
+  # Every push to main: a pre-release with the downloads. GitHub creates its tag (v0.2.0-ci.137) on the pushed commit; a tag
   # made with the workflow token starts no workflow, so this does not build twice. Never marked "latest": that stays the newest
-  # stable release.
+  # stable release. A macOS build that failed or never got a runner does not hold it back: the pre-release then says which
+  # download is missing, and re-running the failed job adds it. Linux and Windows must have succeeded.
   prerelease:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: package
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.package.result == 'success' }}
+    needs: [package, package-desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -314,16 +302,32 @@ jobs:
           TAG: v${{ steps.version.outputs.value }}
           VERSION: ${{ steps.version.outputs.value }}
         run: |
+          if ! compgen -G "dist/*-win-x64.zip" > /dev/null; then
+            echo "::error::The Windows build failed: no pre-release"
+            exit 1
+          fi
+          missing=""
+          for rid in osx-arm64 osx-x64; do
+            compgen -G "dist/*-$rid.tar.gz" > /dev/null || missing+=" $rid"
+          done
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/stripwolf-server"
           {
             echo "Automatic build of \`main\` at ${GITHUB_SHA::7}: not a stable release, for trying out what was merged."
             echo
             echo "Docker image: \`$image:$VERSION\` (or \`$image:main\` for the newest build of main)."
             echo
+            if [ -n "$missing" ]; then
+              echo "Missing downloads, their build failed:$missing"
+              echo
+            fi
           } > notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
-            # A re-run of the same commit
+            # A re-run of the same commit, usually of a failed macOS job
             gh release upload "$TAG" dist/* --clobber
+            if [ -z "$missing" ]; then
+              gh release view "$TAG" --json body --jq .body | sed '/^Missing downloads, /d' > body.md
+              gh release edit "$TAG" --notes-file body.md
+            fi
           else
             gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "$VERSION" --notes-file notes.md --generate-notes
