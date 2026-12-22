@@ -78,12 +78,12 @@ public sealed class PerformanceTests(ITestOutputHelper output)
             new StringCondition(SearchField.AuthorName, SearchOperator.Contains, "thor 29"), null), user.Id, all, PageRequest.Of(0, 50, SortOrder.Asc("name")), Ct));
         Assert.NotEmpty(byAuthor.Content);
 
-        var added = await Timed("book search: added in a range, newest first", () => db.Books.SearchAsync(new SearchRequest(new AllOfCondition([
+        var addedRange = await Timed("book search: added in a range, newest first", () => db.Books.SearchAsync(new SearchRequest(new AllOfCondition([
             new BooleanCondition(SearchField.Deleted, false),
             new DateCondition(SearchField.CreatedDate, SearchOperator.After, new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero), null),
             new DateCondition(SearchField.CreatedDate, SearchOperator.Before, new DateTimeOffset(2100, 1, 1, 0, 0, 0, TimeSpan.Zero), null),
         ]), null), user.Id, all, PageRequest.Of(3, 50, SortOrder.Desc("createdDate")), Ct));
-        Assert.Equal(50, added.Content.Count);
+        Assert.Equal(50, addedRange.Content.Count);
 
         var books = await Timed("books page sorted by release", () => db.Books.SearchAsync(new SearchRequest(new AuthorCondition(SearchOperator.Is, "Author 7", null), null),
             user.Id, all, PageRequest.Of(2, 50, SortOrder.Desc("metadata.releaseDate")), Ct));
@@ -150,6 +150,19 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         // 1,800 series qualify (read one, none in progress); the restriction hides age ratings 12 to 17 (a third)
         Assert.Equal(1200, deck.TotalElements);
         Assert.All(deck.Content, b => Assert.Equal(2, b.Number));
+
+        // the recent lists: everything, and a user's newest 1,000 of 50,000 since they marked them as seen
+        var added = await Timed("new books", () => db.Books.NewAsync(null, user.Id, all, PageRequest.Of(0, 20), Ct));
+        Assert.Equal(SeriesCount * BooksPerSeries, added.TotalElements);
+        await db.Database.WriteAsync(session => session.Exec("""
+            UPDATE book SET created_date = '2099-01-01T00:00:00.000Z' WHERE id IN (SELECT id FROM book ORDER BY id LIMIT 1000);
+            UPDATE series SET created_date = '2099-01-01T00:00:00.000Z' WHERE id IN (SELECT id FROM series ORDER BY id LIMIT 100);
+            """), Ct);
+        var since = new DateTime(2098, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var unseen = await Timed("new books since", () => db.Books.NewAsync(null, user.Id, all, PageRequest.Of(0, 20), Ct, since));
+        Assert.Equal(1000, unseen.TotalElements);
+        Assert.Equal(100, (await Timed("new series since", () => db.Series.NewAsync(null, user.Id, all, PageRequest.Of(0, 20), Ct, since))).TotalElements);
+        await Timed("updated series since", () => db.Series.UpdatedAsync(null, user.Id, all, PageRequest.Of(0, 20), Ct, since));
 
         var reading = await Timed("in progress", () => db.Books.InProgressAsync(user.Id, all, PageRequest.Of(0, 20), Ct));
         Assert.Equal(200, reading.TotalElements);

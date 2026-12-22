@@ -283,13 +283,14 @@ export function scrollShelf(el, direction) {
     if (el) el.scrollBy({ left: direction * el.clientWidth * 0.85, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
 
-/** Calls dotnet.LoadMore() whenever the sentinel element comes near the viewport (infinite scroll) */
-export function observeSentinel(el, dotnet) {
+/** Calls dotnet.LoadMore() whenever the sentinel element comes near the viewport (infinite scroll), or, sideways, near the right end
+    of what its parent (a row that scrolls sideways) shows */
+export function observeSentinel(el, dotnet, sideways) {
     const observer = new IntersectionObserver(entries => {
         if (entries.some(e => e.isIntersecting)) {
             dotnet.invokeMethodAsync('LoadMore').catch(() => { });
         }
-    }, { rootMargin: '1200px 0px' });
+    }, sideways ? { root: el.parentElement, rootMargin: '0px 1200px' } : { rootMargin: '1200px 0px' });
     observer.observe(el);
     return {
         dispose() { observer.disconnect(); },

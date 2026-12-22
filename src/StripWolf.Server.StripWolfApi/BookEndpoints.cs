@@ -43,6 +43,15 @@ public static class BookEndpoints
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
+        // StripWolf only: what was added, newest first (latest also brings up every changed book)
+        group.MapGet("/new", async (HttpContext context, IBookRepository books, RecentLists recent) =>
+        {
+            var user = context.CurrentUser();
+            var page = await books.NewAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted,
+                await recent.SinceAsync(user.Id, context.RequestAborted));
+            return TypedResults.Ok(Http.Restrict(page, user));
+        });
+
         group.MapGet("/ondeck", async (HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();

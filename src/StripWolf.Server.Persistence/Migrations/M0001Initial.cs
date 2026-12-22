@@ -1738,4 +1738,16 @@ internal static class M0001Initial
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_missing_remote_book_remote ON missing_remote_book (remote_id);
         """;
+
+    /// <summary>
+    /// The recent lists a user has seen (docs/stripwolf-api.md, "Recent lists"); added in place before the first release and run on
+    /// every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string RecentSeenSql = """
+        -- up to when a user marked the recently added and updated lists as seen: theirs only show what is newer. No row: everything
+        CREATE TABLE IF NOT EXISTS recent_seen (
+            user_id TEXT PRIMARY KEY NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            seen_date TEXT NOT NULL
+        ) WITHOUT ROWID;
+        """;
 }

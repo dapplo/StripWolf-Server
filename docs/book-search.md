@@ -91,5 +91,6 @@ and no schema change was needed. File and author names are compared through the 
 `TextKey.Fold`), registered on every connection. Paging and the count are those of every book list.
 
 Measured by `PerformanceTests` (50 000 books with 500 000 pages, in memory): no ISBN + file name contains + largest page + no
-ComicInfo, sorted by size, page 4: about 240 ms; author contains: about 130 ms. Simple conditions on a library stay in single
+ComicInfo, sorted by size, page 4: about 240 ms; author contains: about 130 ms; every book added in a range, newest first, page 4:
+about 80 ms. Simple conditions on a library stay in single
 milliseconds.

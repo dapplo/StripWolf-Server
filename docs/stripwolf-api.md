@@ -53,7 +53,7 @@ in the Komga API; `authors` here is Komga's v2 list. All paths below are relativ
 | Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST admin/users`, `PATCH`/`DELETE admin/users/{id}`, `PATCH admin/users/{id}/password` (admins: any user's; a user changes their own with `users/me/password`); StripWolf: `POST admin/users` without a password, `GET admin/users/setup-links`, `POST`/`DELETE admin/users/{id}/setup-link`, `POST account-setup/check` and `POST account-setup` (anonymous): setup links, with which a user chooses their own password (`docs/api-auth.md`, "Setup links") |
 | Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash`, `POST admin/filesystem` (the folder picker) |
 | Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `/metadata/refresh`, `POST admin/series/{id}/file-details` |
-| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details` |
+| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, StripWolf's `GET books/new` ("Recent lists" below), `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
 | Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
 | Thumbnails | for `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`: `GET .../thumbnail`, `GET`/`POST .../thumbnails`, `GET`/`DELETE .../thumbnails/{thumbnailId}`, `PUT .../thumbnails/{thumbnailId}/selected`; `GET readlists/{id}/thumbnail` and `collections/{id}/thumbnail` answer 404 when no poster is selected and no member has a cover (Komga sends an all-black mosaic) |
@@ -121,7 +121,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers", "recentLists"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -1766,6 +1766,54 @@ The daily database cleanup (`docs/architecture.md`, "Daily maintenance"), shown 
 "Clean up now": queues the cleanup on the quick lane, so it runs at once, also while the background work is paused, and gives back
 every free page (the daily run only from a quarter of the file and 8 MiB on). Answers 202 with the status above (`queued` true).
 Asking again while one waits does not queue a second one.
+
+## Recent lists
+
+The recently added books, recently added series and recently updated series, as the browser's home page shows them (feature
+`recentLists`). Each user marks them as seen, then they only hold what is newer; `totalElements` of a page is the number of new
+books or series, and the pages go from newest to oldest.
+
+- `GET books/new` (StripWolf only): the books by the date they were added, newest first, as `BookDto` pages; filters `library_id`,
+  `deleted`, `oneshot`. `GET books/latest` sorts by the last change instead, so a metadata lookup or a conversion brings old books up.
+- `GET series/new`, `GET series/updated`: as Komga's. Once marked as seen (or cleared), `updated` leaves out the series that `new`
+  holds, so a new series is not in both.
+
+An admin can also clear the three lists for everyone, for example after the first scan; the later of the two moments counts. Only
+the moments are saved, no book or series changes. `books/latest`, `series/latest` and the whole Komga
+API (`/api/v1/...`) are not affected.
+
+### GET recent
+
+`Cache-Control: no-store`. The caller's state:
+
+```json
+{ "since": "2026-12-22T06:30:00.123+00:00", "seen": "2026-12-22T06:30:00.123+00:00", "now": "2026-12-23T18:05:12.482+00:00" }
+```
+
+- `since`: the lists only hold what is newer; null: everything. `seen`: up to when the caller marked them as seen, null when never.
+- `now`: the server's time. Ask for it before loading the lists and send it as `until`: what is added in between stays new.
+
+### PUT recent/seen
+
+`{ "until": "2026-12-23T18:05:12.482+00:00" }`: the caller has seen what came up to then (a time in the future counts as now). An
+earlier time than before is allowed (an undo). Answers the state above. Saved per user on the server, so it holds on every device.
+
+### DELETE recent/seen
+
+As if the caller had never marked the lists as seen (the undo of a first mark); answers the state above.
+
+### GET admin/server/recent-lists
+
+Admins only, `Cache-Control: no-store`. `{ "cleared": "2026-12-22T06:30:00Z" }`: when the lists were cleared, null while they hold
+everything.
+
+### POST admin/server/recent-lists/clear
+
+Clears the lists now and answers the state above. Again later: moves the moment forward.
+
+### POST admin/server/recent-lists/restore
+
+The lists hold everything again; answers the state above (`cleared` null).
 
 ## Updates
 
