@@ -2670,6 +2670,13 @@ The link works once, until {1}.</value></data>
   <data name="HelperVersionDiffers" xml:space="preserve"><value>This program ({0}) finds codes in another way than the server ({1}), so the server takes no results from it. Bring both to the same version.</value></data>
   <data name="HelperPace" xml:space="preserve"><value>Speed</value></data>
   <data name="HelperPagesRead" xml:space="preserve"><value>Pages read</value></data>
+  <data name="HelperFromFolders" xml:space="preserve"><value>All from your folders</value></data>
+  <data name="HelperThroughServer" xml:space="preserve"><value>{0} of it through the server</value></data>
+  <data name="HelperTime" xml:space="preserve"><value>Where the time goes</value></data>
+  <data name="HelperReadingShare" xml:space="preserve"><value>{0} waiting for pages</value></data>
+  <data name="HelperSearchingShare" xml:space="preserve"><value>{0} looking for codes</value></data>
+  <data name="HelperLast" xml:space="preserve"><value>Searched last</value></data>
+  <data name="HelperNoCode" xml:space="preserve"><value>No code</value></data>
   <data name="HelperLeft" xml:space="preserve"><value>{0} left to the server</value></data>
   <data name="HelperFolders" xml:space="preserve"><value>Folders</value></data>
   <data name="HelperFoldersIntro" xml:space="preserve"><value>Where are the comics of the server on this computer? With the shared folder of the server the work is fastest. Leave a field empty to read the comics through the server.</value></data>

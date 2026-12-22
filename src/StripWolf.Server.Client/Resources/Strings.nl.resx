@@ -2670,6 +2670,13 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="HelperVersionDiffers" xml:space="preserve"><value>Dit programma ({0}) vindt codes op een andere manier dan de server ({1}), daarom neemt de server geen resultaten aan. Breng beide op dezelfde versie.</value></data>
   <data name="HelperPace" xml:space="preserve"><value>Snelheid</value></data>
   <data name="HelperPagesRead" xml:space="preserve"><value>Gelezen pagina’s</value></data>
+  <data name="HelperFromFolders" xml:space="preserve"><value>Alles uit je mappen</value></data>
+  <data name="HelperThroughServer" xml:space="preserve"><value>{0} daarvan via de server</value></data>
+  <data name="HelperTime" xml:space="preserve"><value>Waar de tijd naartoe gaat</value></data>
+  <data name="HelperReadingShare" xml:space="preserve"><value>{0} wachten op pagina's</value></data>
+  <data name="HelperSearchingShare" xml:space="preserve"><value>{0} zoeken naar codes</value></data>
+  <data name="HelperLast" xml:space="preserve"><value>Laatst doorzocht</value></data>
+  <data name="HelperNoCode" xml:space="preserve"><value>Geen code</value></data>
   <data name="HelperLeft" xml:space="preserve"><value>{0} aan de server overgelaten</value></data>
   <data name="HelperFolders" xml:space="preserve"><value>Mappen</value></data>
   <data name="HelperFoldersIntro" xml:space="preserve"><value>Waar staan de strips van de server op deze computer? Met de gedeelde map van de server gaat het het snelst. Laat een veld leeg om de strips via de server te lezen.</value></data>

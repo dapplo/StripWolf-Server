@@ -17,13 +17,14 @@ public sealed class HelperLibraryFacts(HelperLibrary library)
 }
 
 /// <summary>Searches one book on a helper: for its barcode, and its text when that found no code, with every page read once</summary>
-public sealed class HelperSearch(IHelperServer server, BarcodeSearch barcodes, TextSearch text, SearchPageFiles files, ArchiveCache archives, ILogger<HelperSearch> logger)
+public sealed class HelperSearch(IHelperServer server, BarcodeSearch barcodes, TextSearch text, SearchPageFiles files, ArchiveCache archives, TimeProvider clock,
+    ILogger<HelperSearch> logger)
 {
     /// <summary>
-    /// The result for the server and the bytes of the pages read; no result when the server could not be reached for a page (the book
+    /// The result for the server and what was read; no result when the server could not be reached for a page (the book
     /// goes back). <paramref name="reader"/> is called when text is read.
     /// </summary>
-    public async Task<(HelperResult? Result, long Bytes)> SearchAsync(HelperConnection connection, HelperFolderMap folders, HelperBook book, HelperLibraryFacts facts,
+    public async Task<(HelperResult? Result, HelperReading Reading)> SearchAsync(HelperConnection connection, HelperFolderMap folders, HelperBook book, HelperLibraryFacts facts,
         Func<Task<ITextReader>> reader, Func<int, byte[]> buffer, CancellationToken cancellationToken)
     {
         var info = new BookFileInfo(book.Id, "", book.LibraryId, "", book.File.Path, book.File.Size, book.File.Modified, "", "READY", book.MediaType, book.Pages.Length,
@@ -36,7 +37,7 @@ public sealed class HelperSearch(IHelperServer server, BarcodeSearch barcodes, T
         if (sequential && !here && book.Converted is null)
         {
             // every single page would cost the server as much as the whole search
-            return (new HelperResult(book.Id, Unreadable: true), 0);
+            return (new HelperResult(book.Id, Unreadable: true), HelperReading.None);
         }
         var input = new TextSearchBook(book.Id, book.Pages, facts.Order, facts.MaxTextPages)
         {
@@ -57,7 +58,7 @@ public sealed class HelperSearch(IHelperServer server, BarcodeSearch barcodes, T
         }
         try
         {
-            await using var pages = new HelperPages(server, connection, book.Id, local, canAskServer: !sequential || book.Converted is not null, logger);
+            await using var pages = new HelperPages(server, connection, book.Id, local, canAskServer: !sequential || book.Converted is not null, clock, logger);
             BarcodeScan? barcode = null;
             if (book.Barcode)
             {
@@ -75,13 +76,13 @@ public sealed class HelperSearch(IHelperServer server, BarcodeSearch barcodes, T
             }
             if (pages.ServerLost)
             {
-                return (null, pages.Bytes);
+                return (null, pages.Reading);
             }
             return (pages.Unreadable
                     ? new HelperResult(book.Id, Unreadable: true)
                     : new HelperResult(book.Id, barcode is null ? null : new BarcodeValue(barcodes.Version, barcode.Result, barcode.Code, barcode.Page), barcode?.UnreadPage,
                         read is null ? null : OcrValue.Of(ImprintPages.Version, read)),
-                pages.Bytes);
+                pages.Reading);
         }
         finally
         {

@@ -2670,6 +2670,13 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="HelperVersionDiffers" xml:space="preserve"><value>Dieses Programm ({0}) findet Codes anders als der Server ({1}), deshalb nimmt der Server keine Ergebnisse an. Bringe beide auf dieselbe Version.</value></data>
   <data name="HelperPace" xml:space="preserve"><value>Geschwindigkeit</value></data>
   <data name="HelperPagesRead" xml:space="preserve"><value>Gelesene Seiten</value></data>
+  <data name="HelperFromFolders" xml:space="preserve"><value>Alle aus deinen Ordnern</value></data>
+  <data name="HelperThroughServer" xml:space="preserve"><value>{0} davon über den Server</value></data>
+  <data name="HelperTime" xml:space="preserve"><value>Wohin die Zeit geht</value></data>
+  <data name="HelperReadingShare" xml:space="preserve"><value>{0} Warten auf Seiten</value></data>
+  <data name="HelperSearchingShare" xml:space="preserve"><value>{0} Suche nach Codes</value></data>
+  <data name="HelperLast" xml:space="preserve"><value>Zuletzt durchsucht</value></data>
+  <data name="HelperNoCode" xml:space="preserve"><value>Kein Code</value></data>
   <data name="HelperLeft" xml:space="preserve"><value>{0} dem Server überlassen</value></data>
   <data name="HelperFolders" xml:space="preserve"><value>Ordner</value></data>
   <data name="HelperFoldersIntro" xml:space="preserve"><value>Wo liegen die Comics des Servers auf diesem Computer? Mit dem freigegebenen Ordner des Servers geht es am schnellsten. Lass ein Feld leer, um die Comics über den Server zu lesen.</value></data>

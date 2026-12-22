@@ -37,6 +37,9 @@ public sealed class HelperFolderMap
         }
     }
 
+    /// <summary>The name of a file of the server, whatever system the server runs on</summary>
+    public static string FileName(string serverPath) => serverPath[(serverPath.LastIndexOfAny(['/', '\\']) + 1)..];
+
     /// <summary>Where the server's file would be here, null when it is in no known folder</summary>
     public string? LocalPath(string serverPath)
     {

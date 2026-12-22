@@ -2414,6 +2414,13 @@ public static class Text
     public static string HelperNotRunning => L("HelperNotRunning");
     public static string HelperPace => L("HelperPace");
     public static string HelperPagesRead => L("HelperPagesRead");
+    public static string HelperFromFolders => L("HelperFromFolders");
+    public static string HelperTime => L("HelperTime");
+    public static string HelperLast => L("HelperLast");
+    public static string HelperNoCode => L("HelperNoCode");
+    public static string HelperThroughServer(string bytes) => F("HelperThroughServer", bytes);
+    public static string HelperReadingShare(double share) => F("HelperReadingShare", Percent(Math.Round(100 * share)));
+    public static string HelperSearchingShare(double share) => F("HelperSearchingShare", Percent(100 - Math.Round(100 * share)));
     public static string HelperFolders => L("HelperFolders");
     public static string HelperFoldersIntro => L("HelperFoldersIntro");
     public static string HelperFolderPlaceholder => L("HelperFolderPlaceholder");
