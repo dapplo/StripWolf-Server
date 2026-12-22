@@ -1,6 +1,6 @@
 @inherits AppComponent
-@* Which rows the home page shows, in which order; every change applies at once. The user's "seen" mark is taken back here, and
-   admins clear the recent lists for everyone. *@
+@* Which rows the home page shows, in which order; every change applies at once. Admins also
+   clear the recent lists for everyone. *@
 
 <Modal Title="@Text.CustomizeHome" OnClose="OnClose">
     <ChildContent>
@@ -20,14 +20,6 @@
                 </li>
             }
         </ul>
-        @if (Seen is { } seen)
-        {
-            <section class="section" aria-labelledby="recent-seen-head" data-testid="recent-seen">
-                <h3 id="recent-seen-head">@Text.RecentSeen</h3>
-                <p class="small muted">@Text.RecentSeenUntil(seen.UtcDateTime)</p>
-                <button type="button" class="btn" @onclick="OnForgetSeen" data-testid="recent-forget"><Icon Name="undo" /> @Text.RecentListsRestore</button>
-            </section>
-        }
         @if (Session.IsAdmin)
         {
             <section class="section" aria-labelledby="recent-lists-head" data-testid="recent-lists">
@@ -62,12 +54,6 @@
 
     /// <summary>The user changed the layout</summary>
     [Parameter] public EventCallback<HomeLayout> OnChange { get; set; }
-
-    /// <summary>Up to when the user marked the recent rows as seen, null when never</summary>
-    [Parameter] public DateTimeOffset? Seen { get; set; }
-
-    /// <summary>The user wants to see everything in the recent rows again</summary>
-    [Parameter] public EventCallback OnForgetSeen { get; set; }
 
     /// <summary>An admin cleared or restored the recent lists: the home page loads them again</summary>
     [Parameter] public EventCallback OnRecentListsChanged { get; set; }

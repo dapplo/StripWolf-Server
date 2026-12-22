@@ -1800,7 +1800,7 @@ earlier time than before is allowed (an undo). Answers the state above. Saved pe
 
 ### DELETE recent/seen
 
-As if the caller had never marked the lists as seen; answers the state above.
+As if the caller had never marked the lists as seen (the undo of a first mark); answers the state above.
 
 ### GET admin/server/recent-lists
 

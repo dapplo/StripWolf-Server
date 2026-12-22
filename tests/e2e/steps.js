@@ -293,22 +293,16 @@ step('home-customize', async (state) => {
   await waitFor(async () => (await headings()).includes('Recently added books'), 'the recent lists to be back');
   await dialog.getByRole('button', { name: 'Close' }).last().click();
 
-  // the user marks the new comics as seen, takes it back, marks them again and shows everything again
-  const recentGone = () => waitFor(async () => !(await headings()).some((h) => h.startsWith('Recently')), 'the seen rows to go');
-  const recentBack = () => waitFor(async () => (await headings()).some((h) => h.startsWith('Recently added books')), 'the recent rows to be back');
+  // the user marks the new comics as seen, which holds on another page too, and takes it back
   await page.getByTestId('mark-seen').click();
-  await recentGone();
+  await waitFor(async () => !(await headings()).some((h) => h.startsWith('Recently')), 'the seen rows to go');
   await shot(page, 'home-marked-seen');
+  const other = await page.context().newPage();
+  await other.goto('/');
+  await other.getByText('Nothing to show here right now').waitFor();
+  await other.close();
   await page.getByTestId('marked-seen').getByRole('button', { name: 'Undo' }).click();
-  await recentBack();
-  await page.getByTestId('mark-seen').click();
-  await recentGone();
-  await page.reload();
-  await page.getByText('Nothing to show here right now').waitFor();
-  await page.getByTestId('customize-home').click();
-  await dialog.getByTestId('recent-forget').click();
-  await recentBack();
-  await dialog.getByRole('button', { name: 'Close' }).last().click();
+  await waitFor(async () => (await headings()).some((h) => h.startsWith('Recently added books')), 'the recent rows to be back');
 });
 
 step('library-grid-filters-sort', async (state) => {

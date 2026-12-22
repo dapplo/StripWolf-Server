@@ -4,7 +4,7 @@ namespace StripWolf.Server.StripWolfApi;
 
 /// <summary>
 /// The caller's recent lists (docs/stripwolf-api.md, "Recent lists"): <c>GET recent</c> (from when on they show books and series),
-/// <c>PUT recent/seen</c> (the caller has seen them) and <c>DELETE recent/seen</c> (show everything again). The lists themselves are
+/// <c>PUT recent/seen</c> (the caller has seen them) and <c>DELETE recent/seen</c> (as if never marked, the undo of a first mark). The lists themselves are
 /// <c>books/new</c>, <c>series/new</c> and <c>series/updated</c>.
 /// </summary>
 public static class RecentEndpoints

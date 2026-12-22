@@ -512,8 +512,8 @@ adapts to phones: the navigation folds into a menu and pages stack into one colu
 **Customize** on the home page chooses which rows it shows and in which order, per user in the browser. "Up next" ("on deck" in
 Komga) holds the next unread book of each series you have started and have no book in progress of. The recently added and updated
 rows show the newest first and page back to the oldest with the arrows (or by swiping). **Mark new as seen** empties them: from then
-on they show how many comics and series are new since, on every device you sign in on ("Undo" right after, "Show everything again"
-under Customize). An admin can also clear them for everyone under Customize (useful after the first scan) and take that back. No
+on they show how many comics and series are new since, on every device you sign in on ("Undo" right after
+takes it back). An admin can also clear them for everyone under Customize (useful after the first scan) and undo that. No
 books are deleted, and the Komga API's lists stay as Komga's.
 
 The UI is in **English, German (Deutsch) or Dutch (Nederlands)**: the first of the browser's languages that StripWolf has, else

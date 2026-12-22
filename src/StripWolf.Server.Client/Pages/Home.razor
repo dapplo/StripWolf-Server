@@ -65,7 +65,7 @@ else
 
 @if (_customizing)
 {
-    <HomeLayoutDialog Layout="_layout" OnChange="ChangeLayoutAsync" Seen="_recent?.Seen" OnForgetSeen="() => SetSeenAsync(null)" OnRecentListsChanged="LoadAsync" OnClose="() => _customizing = false" />
+    <HomeLayoutDialog Layout="_layout" OnChange="ChangeLayoutAsync" OnRecentListsChanged="LoadAsync" OnClose="() => _customizing = false" />
 }
 
 @code {
