@@ -206,7 +206,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   stays flat: `app.js` sets `data-shape` from the loaded image's own size.
   With the option on, the full-size cover is the same 3D book and turns over to its back cover ("Turn over", or a click on the
   book): the last `BackCover` page, else the last page the reader shows (`CoverPreview.BackPage`: not a
-  `Deleted` page, not a skipped repeated page, and not an `Advertisement` page while "Skip advertisements" is on), only for users who may see
+  `Deleted` page, not a skipped repeated page, and not an `Advertisement` page while "Skip advertisements" is on; when that last page looks like a picture a scanner added, the page before it: "Added
+  pages" in `docs/architecture.md`), only for users who may see
   pages and not when the front page is wider than tall (a scan of back and front already shows the back).
   The back is always as large as the front and the sides: a back cover scanned in about the front's shape fills it (`fitBack` in
   `app.js` cuts at most 15 % of it), any other picture lies whole on the plain back.
