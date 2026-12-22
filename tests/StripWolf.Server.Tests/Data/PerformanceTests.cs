@@ -21,6 +21,15 @@ public sealed class PerformanceTests(ITestOutputHelper output)
     private static readonly TimeSpan Bound = TimeSpan.FromSeconds(2);
     private static CancellationToken Ct => TestDatabase.Ct;
 
+    /// <summary>What the browser's series list asks for a letter (SearchBody.TitleLetter)</summary>
+    private static SearchRequest ByLetter(string libraryId, string? letter)
+    {
+        var json = new StripWolf.Server.Client.Services.SearchBody().WithoutTrash().Is("libraryId", libraryId).TitleLetter(letter).ToJson();
+        return StripWolf.Server.Web.Search.SearchRequestParser.Parse(System.Text.Encoding.UTF8.GetBytes(json), SearchTarget.Series);
+    }
+
+    private static PageRequest SeriesPage(int page) => PageRequest.Of(page, 60, SortOrder.Asc("metadata.titleSort"));
+
     [Fact]
     public async Task Large_library_queries_are_fast()
     {
@@ -66,6 +75,14 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         Assert.NotEmpty(fts.Content);
         var bookFts = await Timed("book full text", () => db.Books.SearchAsync(new SearchRequest(null, "series 4"), user.Id, all, PageRequest.Of(0, 20), Ct));
         Assert.NotEmpty(bookFts.Content);
+
+        // the letters above a series list, each a filter: every series, none, and none of A to Z, plus the counts that enable them
+        foreach (var (letter, found) in new[] { ("S", SeriesCount), ("U", 0), ("#", 0) })
+        {
+            var series = await Timed($"series with letter {letter}", () => db.Series.SearchAsync(ByLetter(library.Id, letter), user.Id, restricted, SeriesPage(0), Ct));
+            Assert.Equal(found == 0, series.TotalElements == 0);
+        }
+        await Timed("series per letter", () => db.Series.AlphabeticalGroupsAsync(ByLetter(library.Id, null), user.Id, restricted, Ct));
 
         // the advanced book search (docs/book-search.md): conditions that scan every book, a page subquery per book, a large sort
         var noIsbn = await Timed("book search: no ISBN, file name, largest page, by size", () => db.Books.SearchAsync(new SearchRequest(new AllOfCondition([
@@ -236,6 +253,14 @@ public sealed class PerformanceTests(ITestOutputHelper output)
             // as after a first scan: no statistics for the planner
             s.Exec("DELETE FROM sqlite_stat1");
         }, Ct);
+
+        foreach (var letter in new[] { "S", "U", "#" })
+        {
+            var timer = Stopwatch.StartNew();
+            await db.Series.SearchAsync(ByLetter(library.Id, letter), user.Id, LibraryAccess.All, SeriesPage(0), Ct);
+            output.WriteLine($"letter {letter}: {timer.Elapsed.TotalMilliseconds:F1} ms");
+            Assert.True(timer.Elapsed < Bound, $"letter {letter} took {timer.Elapsed.TotalMilliseconds} ms");
+        }
 
         // the cover subquery reads the series' books by ix_book_series, never all book thumbnails
         var plan = await db.Database.ReadAsync(session =>

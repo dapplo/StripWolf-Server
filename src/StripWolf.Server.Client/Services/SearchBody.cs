@@ -33,6 +33,26 @@ public sealed class SearchBody
         return this;
     }
 
+    /// <summary>
+    /// The sort title starts with <paramref name="letter"/> ("é" counts as E: the server compares folded titles); '#': with none of
+    /// A to Z; null adds nothing
+    /// </summary>
+    public SearchBody TitleLetter(string? letter)
+    {
+        if (letter == "#")
+        {
+            for (var c = 'a'; c <= 'z'; c++)
+            {
+                _groups.Add(("titleSort", "doesNotBeginWith", [c.ToString()]));
+            }
+        }
+        else if (letter is not null)
+        {
+            _groups.Add(("titleSort", "beginsWith", [letter]));
+        }
+        return this;
+    }
+
     /// <summary>Leaves out what waits in the trash (<c>deleted isFalse</c>): series and books whose files are gone</summary>
     public SearchBody WithoutTrash()
     {

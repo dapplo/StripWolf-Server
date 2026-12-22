@@ -48,26 +48,23 @@
     </div>
 }
 
-@if (_query.IsTitleAscending && _letters.Count > 0)
+@if (_letters.Count > 0 || _query.Letter is not null)
 {
-    <nav aria-label="@Text.JumpTo">
+    <nav aria-label="@Text.FilterByLetter">
         <ul class="alphabet">
+            <li><button type="button" class="@(_query.Letter is null ? "active" : "")" aria-pressed="@(_query.Letter is null ? "true" : "false")" @onclick="() => FilterLetter(null)">@Text.AllLetters</button></li>
             @foreach (var letter in Alphabet.Letters)
             {
                 var l = letter;
-                <li><button type="button" class="@(_query.Letter == l.ToString() ? "active" : "")" disabled="@(!_letters.Contains(l))" @onclick="() => Jump(l)">@l</button></li>
+                var chosen = _query.Letter == l.ToString();
+                <li><button type="button" class="@(chosen ? "active" : "")" aria-pressed="@(chosen ? "true" : "false")" disabled="@(!chosen && !_letters.Contains(l))" @onclick="() => FilterLetter(chosen ? null : l)">@l</button></li>
             }
         </ul>
     </nav>
 }
 
-@if ((_startPage > 0 || _hidden > 0) && !_loading)
-{
-    <div class="btn-row section"><button type="button" class="btn" @onclick="LoadEarlier" disabled="@_busy">@Text.LoadEarlier</button></div>
-}
-
 <div class="grid @(_selection.Active ? "selecting" : "")">
-    @foreach (var series in _items.Skip(_hidden))
+    @foreach (var series in _items)
     {
         <div data-anchor="@series.Id" @key="series.Id"><SeriesCard Series="series" Selection="_selection" /></div>
     }
@@ -108,9 +105,6 @@
     private string? _stateKey;
     private string? _referentialFor;
     private readonly List<SeriesDto> _items = [];
-    private int _startPage;
-    /// <summary>How many of the loaded series, from the first one on, come before the letter the list starts at and are not shown (<see cref="LoadEarlier"/> shows them)</summary>
-    private int _hidden;
     private int? _nextPage;
     private long? _total;
     private bool _loading = true;
@@ -120,6 +114,8 @@
     private bool _restoreScroll;
     private string _body = "";
     private HashSet<char> _letters = [];
+    /// <summary>The search <see cref="_letters"/> were counted for</summary>
+    private string? _lettersFor;
     private IReadOnlyList<(string Value, string Label)> _genres = [];
     private IReadOnlyList<(string Value, string Label)> _tags = [];
     private IReadOnlyList<(string Value, string Label)> _labels = [];
@@ -133,7 +129,7 @@
 
     protected override void OnInitialized()
     {
-        _selection = NewSelection(() => _items.Skip(_hidden).Select(series => series.Id).ToList());
+        _selection = NewSelection(() => _items.Select(series => series.Id).ToList());
         // series added, changed or removed in what this page lists: load the pages on screen again, keeping the scroll position
         OnLiveChange(change => !_loading && change.TouchesContent(LibraryId) ? RefreshLoadedAsync() : Task.CompletedTask);
     }
@@ -151,14 +147,15 @@
         {
             var token = Token;
             var key = _stateKey;
-            var (items, last) = await FetchPagesAsync(_startPage, Math.Max(1, LoadedPages.PagesFor(_items.Count, PageSize)), token);
+            var (items, last) = await FetchPagesAsync(Math.Max(1, LoadedPages.PagesFor(_items.Count, PageSize)), token);
             if (token.IsCancellationRequested || key != _stateKey || _busy)
             {
                 return;
             }
-            // series added or removed before the letter move its place: the list keeps starting at the same series
-            var first = _hidden > 0 && _hidden < _items.Count ? _items[_hidden].Id : null;
-            ShowPages(items, last, first is not null && items.FindIndex(series => series.Id == first) is >= 0 and var index ? index : _hidden);
+            ShowPages(items, last);
+            // the series changed: their letters may have too
+            _lettersFor = null;
+            await LoadLettersAsync(token);
         }
         finally
         {
@@ -185,73 +182,79 @@
         _nextPage = null;
         _loading = true;
         _busy = false;
-        _body = BuildBody();
+        _body = BuildBody(withLetter: true);
 
         if (_showFilters && _referentialFor != LibraryId)
         {
             _ = LoadReferentialAsync();
         }
 
-        _startPage = 0;
-        _hidden = 0;
-        if (_query.IsTitleAscending)
-        {
-            try
-            {
-                var groups = await Api.SeriesAlphabeticalGroupsAsync(_body, token);
-                _letters = groups.Where(g => g.Count > 0).Select(g => Alphabet.LetterOf(g.Group)).ToHashSet();
-                if (_query.Letter is { } letter)
-                {
-                    var offset = Alphabet.OffsetOf(groups.Select(g => (g.Group, g.Count)).ToList(), letter[0]);
-                    _startPage = offset / PageSize;
-                    _hidden = offset % PageSize;
-                }
-            }
-            catch (Exception e) when (e is ApiException or HttpRequestException)
-            {
-                _letters = [];
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-        }
-        else
-        {
-            _letters = [];
-        }
-        if (opening && History.CameBack && History.Loaded.Recall(ListKey) is { } left)
+        // beside the series, which do not wait for it
+        var letters = LoadLettersAsync(token);
+        if (opening && History.CameBack && History.Loaded.Recall(ListKey) is { } pages)
         {
             // the place the user left may be many pages down: load every page that was loaded then, so it exists again
             await TryAsync(async () =>
             {
-                var (items, last) = await FetchPagesAsync(left.Start, left.Count, token);
+                var (items, last) = await FetchPagesAsync(pages, token);
                 if (token.IsCancellationRequested)
                 {
                     return;
                 }
-                _startPage = left.Start;
-                ShowPages(items, last, left.Hidden);
+                ShowPages(items, last);
                 _restoreScroll = true;
             });
         }
         else
         {
-            await LoadPageAsync(_startPage, append: true, token);
+            await LoadPageAsync(0, token);
+        }
+        if (token.IsCancellationRequested)
+        {
+            return;
         }
         _loading = false;
+        StateHasChanged();
+        await letters;
+    }
+
+    /// <summary>Which letters have series, counted without the chosen one so the others stay choosable; the same for every letter and order</summary>
+    private async Task LoadLettersAsync(CancellationToken token)
+    {
+        var body = BuildBody(withLetter: false);
+        if (body == _lettersFor)
+        {
+            return;
+        }
+        try
+        {
+            var groups = await Api.SeriesAlphabeticalGroupsAsync(body, token);
+            if (!token.IsCancellationRequested)
+            {
+                _letters = groups.Where(g => g.Count > 0).Select(g => Alphabet.LetterOf(g.Group)).ToHashSet();
+                _lettersFor = body;
+            }
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _letters = [];
+            _lettersFor = null;
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     /// <summary>What <see cref="LoadedPages"/> remembers this list by: the library and every filter and the order</summary>
     private string ListKey => "browse:" + _stateKey;
 
     /// <summary>
-    /// Loads <paramref name="count"/> pages from page <paramref name="start"/> on at once, all requests together; stops at the end of
+    /// Loads the first <paramref name="count"/> pages at once, all requests together; stops at the end of
     /// the list. Returns the series in order and the last page that has any (or the first one when the list is empty).
     /// </summary>
-    private async Task<(List<SeriesDto> Items, KomgaPage<SeriesDto> Last)> FetchPagesAsync(int start, int count, CancellationToken token)
+    private async Task<(List<SeriesDto> Items, KomgaPage<SeriesDto> Last)> FetchPagesAsync(int count, CancellationToken token)
     {
-        var pages = await Task.WhenAll(Enumerable.Range(start, count)
+        var pages = await Task.WhenAll(Enumerable.Range(0, count)
             .Select(page => Api.SeriesListAsync(_body, page, PageSize, _query.KomgaSort, token)));
         var items = new List<SeriesDto>();
         var last = pages[0];
@@ -271,13 +274,9 @@
         return (items, last);
     }
 
-    /// <summary>
-    /// Shows <paramref name="items"/> (pages from <see cref="_startPage"/> on, up to <paramref name="last"/>) in place of what was loaded,
-    /// without the first <paramref name="hidden"/>
-    /// </summary>
-    private void ShowPages(List<SeriesDto> items, KomgaPage<SeriesDto> last, int hidden)
+    /// <summary>Shows <paramref name="items"/> (the first pages, up to <paramref name="last"/>) in place of what was loaded</summary>
+    private void ShowPages(List<SeriesDto> items, KomgaPage<SeriesDto> last)
     {
-        _hidden = hidden < items.Count ? hidden : 0;
         _items.Clear();
         _items.AddRange(items);
         _total = last.TotalElements;
@@ -286,7 +285,7 @@
     }
 
     /// <summary>Notes which pages this list shows now, for a return to it (<see cref="NavHistory.Loaded"/>)</summary>
-    private void RememberPages() => History.Loaded.Remember(ListKey, _startPage, LoadedPages.PagesFor(_items.Count, PageSize), _hidden);
+    private void RememberPages() => History.Loaded.Remember(ListKey, LoadedPages.PagesFor(_items.Count, PageSize));
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -297,19 +296,23 @@
         }
     }
 
-    private string BuildBody() => new SearchBody()
-        .WithoutTrash()
-        .Is("libraryId", LibraryId)
-        .AnyOf("readStatus", _query.ReadStatus)
-        .AnyOf("genre", _query.Genres)
-        .AnyOf("tag", _query.Tags)
-        .AnyOf("publisher", _query.Publishers)
-        .AnyOf("language", _query.Languages)
-        .AnyOf("ageRating", _query.AgeRatings)
-        .AnyOf("sharingLabel", _query.Labels)
-        .ToJson();
+    /// <summary>The search for the list; without the letter for the counts per letter, so the other letters stay choosable</summary>
+    private string BuildBody(bool withLetter)
+    {
+        var body = new SearchBody()
+            .WithoutTrash()
+            .Is("libraryId", LibraryId)
+            .AnyOf("readStatus", _query.ReadStatus)
+            .AnyOf("genre", _query.Genres)
+            .AnyOf("tag", _query.Tags)
+            .AnyOf("publisher", _query.Publishers)
+            .AnyOf("language", _query.Languages)
+            .AnyOf("ageRating", _query.AgeRatings)
+            .AnyOf("sharingLabel", _query.Labels);
+        return (withLetter ? body.TitleLetter(_query.Letter) : body).ToJson();
+    }
 
-    private async Task LoadPageAsync(int page, bool append, CancellationToken token)
+    private async Task LoadPageAsync(int page, CancellationToken token)
     {
         try
         {
@@ -319,21 +322,8 @@
                 return;
             }
             _total = result.TotalElements;
-            if (append)
-            {
-                _items.AddRange(result.Content);
-                if (_hidden >= _items.Count)
-                {
-                    // the list became shorter since the letters were counted
-                    _hidden = 0;
-                }
-                _nextPage = result.Last || result.Content.Count == 0 ? null : page + 1;
-            }
-            else
-            {
-                _items.InsertRange(0, result.Content);
-                _startPage = page;
-            }
+            _items.AddRange(result.Content);
+            _nextPage = result.Last || result.Content.Count == 0 ? null : page + 1;
             RememberPages();
         }
         catch (OperationCanceledException)
@@ -353,24 +343,7 @@
             return;
         }
         _busy = true;
-        await LoadPageAsync(page, append: true, Token);
-        _busy = false;
-    }
-
-    private async Task LoadEarlier()
-    {
-        if (_hidden > 0)
-        {
-            _hidden = 0;
-            RememberPages();
-            return;
-        }
-        if (_busy || _startPage == 0)
-        {
-            return;
-        }
-        _busy = true;
-        await LoadPageAsync(_startPage - 1, append: false, Token);
+        await LoadPageAsync(page, Token);
         _busy = false;
     }
 
@@ -415,16 +388,15 @@
         Sort = e.Value as string ?? "title",
         // dates and counts are most useful newest/largest first
         Descending = (e.Value as string) is "added" or "updated" or "release" or "books",
-        Letter = null,
     });
 
-    private void FlipDirection() => Go(_query with { Descending = !_query.Descending, Letter = null });
+    private void FlipDirection() => Go(_query with { Descending = !_query.Descending });
 
     private void Toggle((string Kind, string Value) item) => Go(_query.Toggle(item.Kind, item.Value));
 
     private void ClearFilters() => Go(new BrowseQuery { Sort = _query.Sort, Descending = _query.Descending });
 
-    private void Jump(char letter) => Go(_query with { Letter = letter.ToString() });
+    private void FilterLetter(char? letter) => Go(_query with { Letter = letter?.ToString() });
 
     /// <summary>"Select all" beyond the loaded pages: the ids of every series the page's query finds</summary>
     private async Task<IReadOnlyList<string>> AllIdsAsync(CancellationToken token)

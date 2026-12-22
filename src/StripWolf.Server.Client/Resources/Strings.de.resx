@@ -109,8 +109,8 @@
   <data name="AgeRating" xml:space="preserve"><value>Altersfreigabe</value></data>
   <data name="NoResults" xml:space="preserve"><value>Keine Ergebnisse.</value></data>
   <data name="LoadMore" xml:space="preserve"><value>Mehr laden</value></data>
-  <data name="LoadEarlier" xml:space="preserve"><value>Frühere Serien anzeigen</value></data>
-  <data name="JumpTo" xml:space="preserve"><value>Zu Buchstabe springen</value></data>
+  <data name="AllLetters" xml:space="preserve"><value>Alle</value></data>
+  <data name="FilterByLetter" xml:space="preserve"><value>Nach Buchstabe filtern</value></data>
   <data name="SeriesCount_1" xml:space="preserve"><value>1 Serie</value></data>
   <data name="SeriesCount_2" xml:space="preserve"><value>{0} Serien</value></data>
   <data name="BooksCount_1" xml:space="preserve"><value>1 Buch</value></data>
