@@ -435,7 +435,7 @@ public static class SyncAddress
         Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback;
 }
 
-/// <summary>Alphabet jump bar helpers</summary>
+/// <summary>The letters above a series list</summary>
 public static class Alphabet
 {
     public const string Letters = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -446,21 +446,4 @@ public static class Alphabet
         var key = TextKey.Fold(group);
         return key.Length > 0 && key[0] is >= 'a' and <= 'z' ? char.ToUpperInvariant(key[0]) : '#';
     }
-
-    /// <summary>
-    /// Number of series before the first one with <paramref name="letter"/> when sorted by title. The server lists the groups by their
-    /// bare character ("é" after "z") but sorts the series by the folded title (<see cref="TextKey"/>), so the groups are compared folded.
-    /// </summary>
-    public static int OffsetOf(IReadOnlyList<(string Group, int Count)> groups, char letter)
-    {
-        if (letter == '#')
-        {
-            // digits and most signs come before A; only when there are none does '#' start after Z
-            return groups.Any(g => IsBefore(g.Group, 'A')) ? 0 : groups.Where(g => LetterOf(g.Group) != '#').Sum(g => g.Count);
-        }
-        return groups.Where(g => IsBefore(g.Group, letter)).Sum(g => g.Count);
-    }
-
-    private static bool IsBefore(string group, char letter) =>
-        string.CompareOrdinal(TextKey.Fold(group), char.ToLowerInvariant(letter).ToString()) < 0;
 }

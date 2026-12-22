@@ -8,6 +8,19 @@ namespace StripWolf.Server.Tests.Client;
 public class SearchBodyTests
 {
     [Fact]
+    public void ALetterIsWhatTheSortTitleBeginsWith()
+    {
+        static SearchCondition[] Parse(string? letter) =>
+            [.. Assert.IsType<AllOfCondition>(SearchRequestParser.Parse(System.Text.Encoding.UTF8.GetBytes(new SearchBody().Is("libraryId", "L1").TitleLetter(letter).ToJson()), SearchTarget.Series).Condition).Conditions];
+
+        Assert.Equal(new StringCondition(SearchField.TitleSort, SearchOperator.BeginsWith, "U"), Parse("U")[1]);
+        var others = Parse("#");
+        Assert.Equal(27, others.Length);
+        Assert.Equal(new StringCondition(SearchField.TitleSort, SearchOperator.DoesNotBeginWith, "z"), others[^1]);
+        Assert.Single(Parse(null));
+    }
+
+    [Fact]
     public void BuildsAKomgaConditionTheServerParserAccepts()
     {
         var json = new SearchBody()
@@ -89,11 +102,11 @@ public class BrowseQueryTests
     }
 
     [Fact]
-    public void ToggleAddsRemovesAndDropsTheLetter()
+    public void ToggleAddsRemovesAndKeepsTheLetter()
     {
         var query = new BrowseQuery { Letter = "B" }.Toggle("genre", "Drama");
         Assert.Equal(["Drama"], query.Genres);
-        Assert.Null(query.Letter);
+        Assert.Equal("B", query.Letter);
         Assert.Empty(query.Toggle("genre", "Drama").Genres);
     }
 }

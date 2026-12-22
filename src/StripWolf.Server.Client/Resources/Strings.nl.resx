@@ -109,8 +109,8 @@
   <data name="AgeRating" xml:space="preserve"><value>Leeftijdsclassificatie</value></data>
   <data name="NoResults" xml:space="preserve"><value>Geen resultaten.</value></data>
   <data name="LoadMore" xml:space="preserve"><value>Meer laden</value></data>
-  <data name="LoadEarlier" xml:space="preserve"><value>Eerdere series tonen</value></data>
-  <data name="JumpTo" xml:space="preserve"><value>Naar letter springen</value></data>
+  <data name="AllLetters" xml:space="preserve"><value>Alle</value></data>
+  <data name="FilterByLetter" xml:space="preserve"><value>Op letter filteren</value></data>
   <data name="SeriesCount_1" xml:space="preserve"><value>1 serie</value></data>
   <data name="SeriesCount_2" xml:space="preserve"><value>{0} series</value></data>
   <data name="BooksCount_1" xml:space="preserve"><value>1 boek</value></data>

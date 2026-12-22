@@ -153,8 +153,8 @@ public static class Text
     public static string AgeRating => L("AgeRating");
     public static string NoResults => L("NoResults");
     public static string LoadMore => L("LoadMore");
-    public static string LoadEarlier => L("LoadEarlier");
-    public static string JumpTo => L("JumpTo");
+    public static string AllLetters => L("AllLetters");
+    public static string FilterByLetter => L("FilterByLetter");
     public static string SeriesCount(long n) => n == 1 ? L("SeriesCount_1") : F("SeriesCount_2", N(n));
     public static string BooksCount(long n) => n == 1 ? L("BooksCount_1") : F("BooksCount_2", N(n));
     public static string UnreadBadge(int n) => F("UnreadBadge_1", n);

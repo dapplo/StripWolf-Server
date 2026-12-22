@@ -109,8 +109,8 @@
   <data name="AgeRating" xml:space="preserve"><value>Age rating</value></data>
   <data name="NoResults" xml:space="preserve"><value>No results.</value></data>
   <data name="LoadMore" xml:space="preserve"><value>Load more</value></data>
-  <data name="LoadEarlier" xml:space="preserve"><value>Show earlier series</value></data>
-  <data name="JumpTo" xml:space="preserve"><value>Jump to letter</value></data>
+  <data name="AllLetters" xml:space="preserve"><value>All</value></data>
+  <data name="FilterByLetter" xml:space="preserve"><value>Filter by letter</value></data>
   <data name="SeriesCount_1" xml:space="preserve"><value>1 series</value></data>
   <data name="SeriesCount_2" xml:space="preserve"><value>{0} series</value></data>
   <data name="BooksCount_1" xml:space="preserve"><value>1 book</value></data>
