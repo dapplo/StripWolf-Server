@@ -351,8 +351,8 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
 |---|---|---|
 | `Sources` | `OPENLIBRARY`, `GOOGLEBOOKS` | The catalogues, in order, for ISBNs of a group without a list (`StripWolf__IsbnLookup__Sources__0=OPENLIBRARY`); unknown names are logged and skipped |
 | `SourcesByGroup` | the table above | Lists per ISBN prefix, each replacing the built-in list of that prefix: `StripWolf__IsbnLookup__SourcesByGroup__9783__0=DNB`, `...__9783__1=GOOGLEBOOKS` (digits only in environment variables; `978-3` works in JSON). `NONE` as the only entry asks nobody for that group |
-| `GoogleBooksApiKey` | unset | Google Books API key (else the anonymous quota) |
-| `MetronApiToken` | unset | An API token of a metron.cloud account (Bearer): with it, comics without an ISBN are looked up by their UPC (see "UPC lookup") |
+| `GoogleBooksApiKey` | unset | Google Books API key (else the anonymous quota): turn on the [Books API](https://console.cloud.google.com/apis/library/books.googleapis.com) in a Google Cloud project, then create an API key under [Credentials](https://console.cloud.google.com/apis/credentials); the Settings page links both |
+| `MetronApiToken` | unset | An [API token](https://metron.cloud/accounts/tokens/) of a metron.cloud account (Bearer): with it, comics without an ISBN are looked up by their UPC (see "UPC lookup") |
 | `MetronUsername`, `MetronPassword` | unset | The older Basic sign-in to Metron, used only while `MetronApiToken` is unset |
 | `ContactEmail` | unset | Added to the User-Agent; Open Library then allows 3 requests per second |
 | `RequestIntervalMilliseconds` | 1100 | Least time between two requests to one catalogue |

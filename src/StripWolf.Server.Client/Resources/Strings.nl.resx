@@ -2607,4 +2607,9 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} boeken worden gedownload</value></data>
   <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} heeft nog geen importmap. Stel er een in om boeken op te halen:</value></data>
   <data name="MissingOnImportPage" xml:space="preserve"><value>zie de importpagina</value></data>
+  <data name="KeyPage_GoogleBooksApi" xml:space="preserve"><value>Books API bij Google inschakelen</value></data>
+  <data name="KeyPage_GoogleCredentials" xml:space="preserve"><value>API-sleutel bij Google aanmaken</value></data>
+  <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Gratis Metron-account aanmaken</value></data>
+  <data name="KeyPage_MetronTokens" xml:space="preserve"><value>API-token bij Metron aanmaken</value></data>
+  <data name="KeyPage_RemoteApiKeys" xml:space="preserve"><value>Pagina met API-sleutels van die server openen</value></data>
 </root>

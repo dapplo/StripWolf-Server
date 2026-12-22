@@ -2168,6 +2168,16 @@ public static class Text
     public static string SyncUrlHint => L("SyncUrlHint");
     public static string SyncApiKey => L("SyncApiKey");
     public static string SyncApiKeyHint => L("SyncApiKeyHint");
+
+    /// <summary>The text of a link to a page where a key is made</summary>
+    public static string KeyPage(KeyPage page) => page switch
+    {
+        Logic.KeyPage.GoogleBooksApi => L("KeyPage_GoogleBooksApi"),
+        Logic.KeyPage.GoogleCredentials => L("KeyPage_GoogleCredentials"),
+        Logic.KeyPage.MetronSignUp => L("KeyPage_MetronSignUp"),
+        Logic.KeyPage.MetronTokens => L("KeyPage_MetronTokens"),
+        _ => L("KeyPage_RemoteApiKeys"),
+    };
     public static string SyncApiKeyKeep(string hint) => hint.Length > 0 ? F("SyncApiKeyKeep_1", hint) : L("SyncApiKeyKeep_2");
     public static string SyncTargetLibrary => L("SyncTargetLibrary");
     public static string SyncTargetLibraryHint => L("SyncTargetLibraryHint");

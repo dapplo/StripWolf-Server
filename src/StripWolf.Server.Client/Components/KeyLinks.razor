@@ -1,0 +1,14 @@
+@* Links to the pages where a key or token is made, below the box it goes in; nothing when no page is known *@
+@if (Links.Count > 0)
+{
+    <span class="hint key-links" data-testid="key-links">
+        @foreach (var link in Links)
+        {
+            <a href="@link.Url" target="_blank" rel="noopener noreferrer">@Text.KeyPage(link.Page) <Icon Name="external" /></a>
+        }
+    </span>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<KeyPageLink> Links { get; set; } = [];
+}

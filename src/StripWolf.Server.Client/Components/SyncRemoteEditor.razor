@@ -19,6 +19,7 @@
                 <label for="sync-key">@Text.SyncApiKey</label>
                 <SecretInput id="sync-key" @bind-Value="_key" required="@(Remote is null)" data-testid="sync-key" />
                 <span class="hint">@(Remote is null ? Text.SyncApiKeyHint : Text.SyncApiKeyKeep(Remote.KeyHint))</span>
+                <KeyLinks Links="KeyPages.ForRemote(_kind, _url)" />
             </div>
             <div>
                 <button type="button" class="btn small" disabled="@_testing" data-testid="sync-test" @onclick="TestAsync"><Icon Name="refresh" /> @Text.SyncTest</button>
