@@ -10,9 +10,9 @@ public static class IdentificationTestPlan
     public static IReadOnlyList<(string Speed, int Workers)> Levels(int processors)
     {
         var levels = new List<(string Speed, int Workers)>();
-        foreach (var speed in IdentificationSpeeds.All)
+        foreach (var speed in SearchSpeeds.All)
         {
-            var workers = IdentificationWorkers.For(speed, processors);
+            var workers = SearchSpeeds.Books(speed, processors);
             if (levels.TrueForAll(level => level.Workers != workers))
             {
                 levels.Add((speed, workers));
@@ -51,7 +51,7 @@ public static class IdentificationTestPlan
         var ahead = runs.LastOrDefault(run => run.ReadAhead && run.Workers == chosen.Workers && run.BooksPerMinute is > 0);
         var readAhead = ahead is not null && ahead.BooksPerMinute!.Value >= chosen.BooksPerMinute!.Value * (1 + IdentificationTest.MinGainPercent / 100.0);
         var recommended = readAhead ? ahead! : chosen;
-        var currentWorkers = IdentificationWorkers.For(currentSpeed, processors);
+        var currentWorkers = SearchSpeeds.Books(currentSpeed, processors);
         var current = runs.LastOrDefault(run => run.Workers == currentWorkers && run.ReadAhead == currentReadAhead && run.BooksPerMinute is > 0)
             ?? runs.LastOrDefault(run => run.Workers == currentWorkers && !run.ReadAhead && run.BooksPerMinute is > 0);
         var gain = current is null ? 0 : Math.Max(0, Math.Round((recommended.BooksPerMinute!.Value / current.BooksPerMinute!.Value - 1) * 100));

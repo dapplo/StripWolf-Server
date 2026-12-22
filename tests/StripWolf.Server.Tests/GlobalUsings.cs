@@ -8,6 +8,7 @@ global using StripWolf.Server.Application.Infrastructure;
 global using StripWolf.Server.Application.IsbnLookup;
 global using StripWolf.Server.Application.Ocr;
 global using StripWolf.Formats.Ocr;
+global using StripWolf.Helpers;
 global using StripWolf.Server.Application.Persistence;
 global using StripWolf.Server.Application.Reading;
 global using StripWolf.Server.Application.Scanning;

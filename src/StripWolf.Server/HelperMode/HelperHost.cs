@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using StripWolf.Helpers;
 using StripWolf.Server.Application.Helpers;
-using StripWolf.Server.Application.Identification;
+using StripWolf.Server.Application.IO;
 using StripWolf.Server.Remotes;
 
 namespace StripWolf.Server.HelperMode;
@@ -71,12 +72,14 @@ internal static class HelperHost
         var options = configuration.GetSection(StripWolfOptions.Section).Get<StripWolfOptions>() ?? new StripWolfOptions();
         options.DataPath = Path.GetFullPath(options.DataPath, AppContext.BaseDirectory);
         options.DataPath = arguments.Data is { } data ? Path.GetFullPath(data) : new HelperChoice(options).Folder;
-        SetSpeed(options, arguments.Speed ?? HelperSettings.Load(options.DataPath)?.Speed);
 
         await using var provider = Services(options, arguments.Verbose ? LogLevel.Debug : LogLevel.Warning).BuildServiceProvider();
 
+        var store = provider.GetRequiredService<IHelperStore>();
+        provider.GetRequiredService<IHelperProgram>().Speed = SearchSpeeds.Known(arguments.Speed ?? store.Load()?.Speed);
+
         Console.WriteLine($"StripWolf Server {ServerVersion.Current}, as a helper");
-        var setup = new HelperSetup(provider.GetRequiredService<IHelperServer>(), options.DataPath, arguments, Console.IsInputRedirected ? null : Console.In, Console.Out);
+        var setup = new HelperSetup(provider.GetRequiredService<IHelperServer>(), store, arguments, Console.IsInputRedirected ? null : Console.In, Console.Out);
         while (true)
         {
             HelperSettings? settings;
@@ -107,7 +110,7 @@ internal static class HelperHost
                 {
                     return Failed;
                 }
-                HelperSettings.Delete(options.DataPath);
+                store.Delete();
                 if (!setup.CanAsk)
                 {
                     return NotAllowed;
@@ -125,21 +128,16 @@ internal static class HelperHost
         return services;
     }
 
-    /// <summary>The speed of a helper, whatever the settings of a server say (its hours are not this computer's)</summary>
-    internal static void SetSpeed(StripWolfOptions options, string? speed)
-    {
-        options.IdentificationSpeed = speed ?? IdentificationSpeeds.Balanced;
-        options.IdentificationSlot = "";
-    }
-
     internal static void AddHelper(this IServiceCollection services, StripWolfOptions options)
     {
         services.AddSingleton(options);
         services.AddSingleton(TimeProvider.System);
         services.AddBookSearches(options);
         services.AddSingleton<RemoteTransport>();
-        services.AddSingleton<IHelperServer, HelperServerClient>();
-        services.AddSingleton<HelperSearch>();
+        services.AddSingleton<IHelperServer>(provider => new HelperServerClient(provider.GetRequiredService<RemoteTransport>().Http,
+            "StripWolf-Server/" + ServerVersion.Current, static () => new PooledBufferStream()));
+        services.AddSingleton<IHelperProgram, ServerHelperProgram>();
+        services.AddSingleton<IHelperStore>(new HelperSettingsFile(options.DataPath));
         // one per run: the page starts it anew after a pause
         services.AddTransient<HelperWorker>();
     }
@@ -153,7 +151,7 @@ internal static class HelperHost
             HelperPhase.Waiting => "Nothing to do at the moment, waiting for books",
             HelperPhase.ServerPaused => "The background work of the server is paused, waiting until it goes on",
             HelperPhase.Unreachable => $"{text}. Trying again",
-            HelperPhase.OtherVersion => $"The server runs version {text}, this program is {ServerVersion.Current}: they find codes in different ways, so the server takes no results. Bring both to the same version",
+            HelperPhase.OtherVersion => $"The server runs version {text}, this program is {ServerVersion.Current}: they find codes in different ways, so the server takes no results. Update {(worker.Fit == HelperFit.ServerOlder ? "the server" : "this program")}, it is the older one",
             _ => phase.ToString(),
         });
         worker.PhaseChanged += Show;
@@ -204,22 +202,4 @@ internal static class HelperHost
         $"{progress.Books} books searched, {progress.Codes} with a code{(progress.LeftToServer > 0 ? $", {progress.LeftToServer} left to the server" : "")}, {progress.Reading.Bytes / 1_000_000.0:0} MB of pages read{(progress.Reading.FromServer > 0 ? $" ({progress.Reading.FromServer / 1_000_000.0:0} MB of it through the server)" : "")}{(progress.Time > TimeSpan.Zero ? $", {100 * (progress.Reading.Time / progress.Time):0} % of the time waiting for pages" : "")}");
 
     private static void Say(string text) => Console.WriteLine($"{DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)} {text}");
-}
-
-/// <summary>Tells Windows that the computer is in use, so it does not go to sleep in the middle of the work (the screen may turn off)</summary>
-internal static partial class KeepAwake
-{
-    private const uint SystemRequired = 1;
-
-    public static void Now()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            // without ES_CONTINUOUS: starts the idle time over, once, whatever thread it is called on
-            _ = SetThreadExecutionState(SystemRequired);
-        }
-    }
-
-    [LibraryImport("kernel32.dll")]
-    private static partial uint SetThreadExecutionState(uint flags);
 }

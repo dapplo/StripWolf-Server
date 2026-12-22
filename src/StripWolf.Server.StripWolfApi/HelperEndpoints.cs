@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Http.Features;
+using StripWolf.Helpers;
 using StripWolf.Server.Application.Helpers;
 
 namespace StripWolf.Server.StripWolfApi;
@@ -8,8 +9,9 @@ namespace StripWolf.Server.StripWolfApi;
 /// <summary>
 /// The helpers (docs/helpers.md, docs/stripwolf-api.md, "Helpers"): for admins the list (<c>GET admin/helpers</c>), a code for a new
 /// one (<c>POST admin/helpers/code</c>) and removing one (<c>DELETE admin/helpers/{id}</c>); for the helpers themselves, which are
-/// copies of this program, <c>helper/...</c>: pairing with the code (anonymous, limited like the app's pairing), the folders of the
-/// libraries, the work, and the pages of the books they have. The helpers' JSON is <see cref="HelperJsonContext"/>, no contract for apps.
+/// copies of this program or the StripWolf desktop app, <c>helper/...</c>: pairing with the code (anonymous, limited like the app's pairing), the folders of the
+/// libraries, the work, and the pages of the books they have. The helpers' JSON is <see cref="HelperJsonContext"/>
+/// of the shared package StripWolf.Helpers.
 /// </summary>
 public static class HelperEndpoints
 {
@@ -22,7 +24,7 @@ public static class HelperEndpoints
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok((await desk.ListAsync(context.RequestAborted)).Select(status => new HelperDto(status.Helper.Id, status.Helper.Name,
                 status.Helper.Created, status.Helper.LastSeen, status.State, status.Program, status.Holding, status.Helper.Books, status.Helper.Codes,
-                status.BooksPerMinute) { LibraryIds = status.LibraryIds }).ToArray());
+                status.BooksPerMinute) { LibraryIds = status.LibraryIds, Outdated = Outdated(status.Fit) }).ToArray());
         });
 
         // like an API key, only someone who signed in may give another computer access, not a key
@@ -72,6 +74,13 @@ public static class HelperEndpoints
             return Results.Stream(await desk.OpenPageAsync(HelperAuthenticationHandler.Current(context).Id, id, number, context.RequestAborted), "application/octet-stream");
         });
     }
+
+    private static string? Outdated(HelperFit fit) => fit switch
+    {
+        HelperFit.HelperOlder => "HELPER",
+        HelperFit.ServerOlder => "SERVER",
+        _ => null,
+    };
 
     private static async Task<IResult> PairAsync(HttpContext context, HelperPairing pairing, LoginThrottle throttle, ShortCodeGuard shortCodes, StripWolfOptions options)
     {

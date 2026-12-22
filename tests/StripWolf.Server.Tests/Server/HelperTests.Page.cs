@@ -259,7 +259,7 @@ public partial class HelperTests
             Assert.Equal(HttpStatusCode.NoContent, left.StatusCode);
             Assert.Empty(await setup.HelpersAsync());
             Assert.False(choice.IsHelper);
-            Assert.Null(HelperSettings.Load(choice.Folder));
+            Assert.Null(new HelperSettingsFile(choice.Folder).Load());
             Assert.Equal(1, ((NoRestart)app.Services.GetRequiredService<ServerRestart>()).Requests);
         }
         await app.StopAsync(Ct);

@@ -2431,7 +2431,8 @@ public static class Text
         "OTHER_VERSION" => L("HelperState_OTHER_VERSION"),
         _ => L("HelperState_AWAY"),
     };
-    public static string HelperOtherVersionHint(string? helper, string server) => F("HelperOtherVersionHint", helper ?? "?", server);
+    public static string HelperOtherVersionHint(string? helper, string server, string? outdated) =>
+        F("HelperOtherVersionHint", helper ?? "?", server, outdated == "SERVER" ? L("HelperUpdateServer") : L("HelperUpdateHelper"));
     public static string HelperHolding(int n) => n == 1 ? F("HelperHolding_1", n) : F("HelperHolding_2", n);
     public static string HelperSpeed(double perMinute) => F("HelperSpeed", perMinute.ToString(perMinute < 10 ? "0.#" : "0", CultureInfo.CurrentCulture));
     public static string HelperBooks(long n) => n == 1 ? F("HelperBooks_1", N(n)) : F("HelperBooks_2", N(n));
@@ -2492,7 +2493,8 @@ public static class Text
     public static string HelperOf(string server) => F("HelperOf", server);
     public static string HelperLeft(long n) => F("HelperLeft", N(n));
     public static string HelperFolderOnServer(string path) => F("HelperFolderOnServer", path);
-    public static string HelperVersionDiffers(string helper, string server) => F("HelperVersionDiffers", helper, server);
+    public static string HelperVersionDiffers(string helper, string server, string? outdated) =>
+        F("HelperVersionDiffers", helper, server, outdated == "SERVER" ? L("HelperModeUpdateServer") : L("HelperModeUpdateHelper"));
     public static string HelperPhase(string? phase) => phase switch
     {
         "WORKING" => L("HelperState_WORKING"),

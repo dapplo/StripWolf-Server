@@ -14,6 +14,9 @@ public sealed record HelperStatus(Helper Helper, string State, string? Program, 
 {
     /// <summary>The libraries of the books it has, the one with the most books first; empty when it has none</summary>
     public IReadOnlyList<string> LibraryIds { get; init; } = [];
+
+    /// <summary>In the state <see cref="HelperStates.OtherVersion"/>: which of the two needs an update</summary>
+    public HelperFit Fit { get; init; } = HelperFit.Same;
 }
 
 /// <summary>The states of a helper</summary>
@@ -136,7 +139,7 @@ public sealed class HelperDesk(
 
         public string? Program { get; set; }
 
-        public bool OtherVersion { get; set; }
+        public HelperFit Fit { get; set; }
 
         /// <summary>Not written to the database yet</summary>
         public int Books, Codes;
@@ -186,8 +189,9 @@ public sealed class HelperDesk(
             active.SeenAt = clock.GetUtcNow().UtcDateTime;
             active.Program = request.Program is { Length: > 0 } program ? program[..Math.Min(program.Length, 60)] : "?";
             var versions = HelperVersions.Of(barcodeSearch.Version);
-            active.OtherVersion = request.Versions != versions;
-            if (active.OtherVersion)
+            // a program that names no versions is none this server knows: it is the one to update
+            active.Fit = request.Versions?.Fits(versions) ?? HelperFit.HelperOlder;
+            if (active.Fit != HelperFit.Same)
             {
                 ReturnAll(active);
                 return Answer(HelperRefusals.Version, [], [], [], HelperWorker.VersionWait);
@@ -231,8 +235,8 @@ public sealed class HelperDesk(
         _files.Use(bookId, loan.Book.Path);
         try
         {
-            await using var pages = pageFiles.Open(loan.Book, []);
-            var page = await pages.ReadAsync(loan.Pages[number - 1], TextSearch.PdfRenderLongEdge, cancellationToken);
+            await using var pages = pageFiles.Open(loan.Book, loan.Pages, []);
+            var page = await pages.ReadAsync(number, TextSearch.PdfRenderLongEdge, cancellationToken);
             if (page.Encoded is { } encoded)
             {
                 return encoded;
@@ -242,7 +246,7 @@ public sealed class HelperDesk(
                 var jpeg = new PooledBufferStream();
                 try
                 {
-                    await images.EncodeAsJpegAsync(page.Rendered!, PageQuality, jpeg, cancellationToken);
+                    await images.EncodeAsJpegAsync((PdfPageImage)page.Drawn!, PageQuality, jpeg, cancellationToken);
                     jpeg.Position = 0;
                     return jpeg;
                 }
@@ -287,7 +291,7 @@ public sealed class HelperDesk(
             }
             var quiet = clock.GetElapsedTime(Volatile.Read(ref active.Seen));
             var holding = active.Loans.Count;
-            var state = active.OtherVersion ? quiet < ConnectedOtherVersion ? HelperStates.OtherVersion : HelperStates.Away
+            var state = active.Fit != HelperFit.Same ? quiet < ConnectedOtherVersion ? HelperStates.OtherVersion : HelperStates.Away
                 : quiet >= Connected ? HelperStates.Away
                 : holding > 0 ? HelperStates.Working
                 : HelperStates.Waiting;
@@ -303,6 +307,7 @@ public sealed class HelperDesk(
                 LibraryIds = state == HelperStates.Working
                     ? [.. active.Loans.Values.CountBy(loan => loan.Library.Id).OrderByDescending(entry => entry.Value).ThenBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => entry.Key)]
                     : [],
+                Fit = state == HelperStates.OtherVersion ? active.Fit : HelperFit.Same,
             });
         }
         return list;
@@ -641,8 +646,11 @@ public sealed class HelperDesk(
         }
         active.Loans[bookId] = new Loan(new ReadableBook(info, path), library, pages, kind, canReadText && library.ImportOcrIsbn, kept is not null);
         return new HelperBook(bookId, library.Id, kind == SearchKind.Barcode, text, new HelperFile(path, info.FileSize, info.FileLastModified), converted,
-            info.MediaType, info.Solid, [.. pages], kept, unread, hasBarcode);
+            info.MediaType, info.Solid, [.. pages.Select(ToWire)], kept, unread, hasBarcode);
     }
+
+    private static HelperBookPage ToWire(BookPageInfo page) => new(page.Number, page.FileName, page.MediaType, page.Width, page.Height, page.FileSize, page.PageType,
+        page.DoublePage, page.Bookmark, page.Skip, page.Crc32);
 
     /// <summary>What the helper needs to know of the libraries of its books and does not have (or has for too long)</summary>
     private async Task<List<HelperLibrary>> FactsAsync(Active active, string[] has, CancellationToken cancellationToken)

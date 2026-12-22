@@ -2638,7 +2638,9 @@ The link works once, until {1}.</value></data>
   <data name="HelperState_WAITING" xml:space="preserve"><value>Waiting for books</value></data>
   <data name="HelperState_OTHER_VERSION" xml:space="preserve"><value>Other version</value></data>
   <data name="HelperState_AWAY" xml:space="preserve"><value>Not connected</value></data>
-  <data name="HelperOtherVersionHint" xml:space="preserve"><value>Its program ({0}) finds codes in another way than this server ({1}), so the server takes no results from it. Bring both to the same version.</value></data>
+  <data name="HelperOtherVersionHint" xml:space="preserve"><value>Its program ({0}) finds codes in another way than this server ({1}), so the server takes no results from it. {2}</value></data>
+  <data name="HelperUpdateHelper" xml:space="preserve"><value>Update the program on that computer.</value></data>
+  <data name="HelperUpdateServer" xml:space="preserve"><value>Update this server.</value></data>
   <data name="HelperHolding_1" xml:space="preserve"><value>{0} book at hand</value></data>
   <data name="HelperHolding_2" xml:space="preserve"><value>{0} books at hand</value></data>
   <data name="HelperSpeed" xml:space="preserve"><value>{0} books a minute</value></data>
@@ -2669,7 +2671,9 @@ The link works once, until {1}.</value></data>
   <data name="HelperPhase_PAUSED" xml:space="preserve"><value>Paused</value></data>
   <data name="HelperPhase_SERVER_PAUSED" xml:space="preserve"><value>Paused on the server</value></data>
   <data name="HelperServerPausedHint" xml:space="preserve"><value>The server's background work is paused. Resume it on the server and the search goes on here by itself.</value></data>
-  <data name="HelperVersionDiffers" xml:space="preserve"><value>This program ({0}) finds codes in another way than the server ({1}), so the server takes no results from it. Bring both to the same version.</value></data>
+  <data name="HelperVersionDiffers" xml:space="preserve"><value>This program ({0}) finds codes in another way than the server ({1}), so the server takes no results from it. {2}</value></data>
+  <data name="HelperModeUpdateHelper" xml:space="preserve"><value>Update this program.</value></data>
+  <data name="HelperModeUpdateServer" xml:space="preserve"><value>Update the server.</value></data>
   <data name="HelperPace" xml:space="preserve"><value>Speed</value></data>
   <data name="HelperPagesRead" xml:space="preserve"><value>Pages read</value></data>
   <data name="HelperFromFolders" xml:space="preserve"><value>All from your folders</value></data>

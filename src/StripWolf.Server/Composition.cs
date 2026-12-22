@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
+using StripWolf.Helpers;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Helpers;
 using StripWolf.Server.Application.Identification;
@@ -86,6 +87,7 @@ public static class Composition
         services.AddSingleton<PdfPages>();
         services.AddSingleton<PageFiles>();
         services.AddSingleton<SearchPageFiles>();
+        services.AddSingleton<ISearchTools, SearchTools>();
         services.AddSingleton<BarcodeSearch>();
         services.AddSingleton<TextSearch>();
         return services;

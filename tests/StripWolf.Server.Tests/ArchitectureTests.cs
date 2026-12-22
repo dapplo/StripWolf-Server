@@ -34,6 +34,10 @@ public class ArchitectureTests
     // part of ONNX Runtime, used only by the Ocr adapter and the host's self-check; the core sees it as ITextReader (Formats)
     private const string Ocr = "StripWolf.Ocr";
 
+    // The helper's half of docs/helpers.md and the searches of a book, shared with the StripWolf desktop app (NuGet package
+    // Dapplo.StripWolf.Helpers): only the formats. The core uses its searches and its messages; what it needs of a program are ports
+    private const string Helpers = "StripWolf.Helpers";
+
     // Everything this repository builds, apart from the host (the composition root) and the dev-only Aspire projects
     private static readonly string[] Ours =
     [
@@ -62,6 +66,10 @@ public class ArchitectureTests
     [Fact]
     public void Catalogues_depend_only_on_the_formats() =>
         Assert.Equal([Formats], Load(Catalogues).GetReferencedAssemblies().Select(a => a.Name!).Where(n => !n.StartsWith("System.") && n != "netstandard"));
+
+    [Fact]
+    public void Helpers_depend_only_on_the_formats() =>
+        Assert.Equal([Formats], Load(Helpers).GetReferencedAssemblies().Select(a => a.Name!).Where(n => !n.StartsWith("System.") && n != "netstandard"));
 
     [Fact]
     public void Ocr_depends_only_on_the_formats_beside_onnx_runtime() =>
@@ -130,8 +138,8 @@ public class ArchitectureTests
         Assert.DoesNotContain(package, Load("StripWolf.Server.Client").GetReferencedAssemblies().Select(a => a.Name));
 
     [Fact]
-    public void Application_depends_only_on_the_domain_and_the_bcl() =>
-        Assert.Equal([Domain], NonBcl(Application).Where(name => name != "System.IO.Hashing" && name != Formats));
+    public void Application_depends_only_on_the_domain_the_shared_searches_and_the_bcl() =>
+        Assert.Equal([Domain], NonBcl(Application).Where(name => name != "System.IO.Hashing" && name != Formats && name != Helpers));
 
     [Fact]
     public void Contracts_depend_on_nothing() =>

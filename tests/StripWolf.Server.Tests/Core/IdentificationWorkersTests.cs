@@ -23,7 +23,7 @@ public class IdentificationWorkersTests
     [InlineData(null, 4, 2)]
     [InlineData("BALANCED", 0, 1)]
     public void The_speed_and_the_processors_give_the_books_at_the_same_time(string? speed, int processors, int books) =>
-        Assert.Equal(books, IdentificationWorkers.For(speed, processors));
+        Assert.Equal(books, SearchSpeeds.Books(speed, processors));
 
     [Theory]
     // unknown, or no more than the server needs anyway: one book
@@ -33,7 +33,7 @@ public class IdentificationWorkersTests
     [InlineData(4096, 6)]
     [InlineData(1024 * 1024, 16)]
     public void The_ocr_reads_one_book_per_512_megabytes_after_the_first_gigabyte(long megabytes, int books) =>
-        Assert.Equal(books, IdentificationWorkers.ByMemory(megabytes * 1024 * 1024));
+        Assert.Equal(books, SearchSpeeds.TextBooksByMemory(megabytes * 1024 * 1024));
 
     [Fact]
     public void The_setting_is_read_every_time()
@@ -41,12 +41,12 @@ public class IdentificationWorkersTests
         var options = new StripWolfOptions();
         var workers = new IdentificationWorkers(options, TimeProvider.System);
         // quiet by default (a Synology overheated at balanced)
-        Assert.Equal(IdentificationSpeeds.Quiet, options.IdentificationSpeed);
+        Assert.Equal(SearchSpeeds.Quiet, options.IdentificationSpeed);
         Assert.Equal((1, 1), (workers.Books, workers.OcrBooks));
-        options.IdentificationSpeed = IdentificationSpeeds.Balanced;
-        Assert.Equal(IdentificationWorkers.For("BALANCED", Environment.ProcessorCount), workers.Books);
-        options.IdentificationSpeed = IdentificationSpeeds.Fast;
-        Assert.Equal(IdentificationWorkers.For("FAST", Environment.ProcessorCount), workers.Books);
+        options.IdentificationSpeed = SearchSpeeds.Balanced;
+        Assert.Equal(SearchSpeeds.Books("BALANCED", Environment.ProcessorCount), workers.Books);
+        options.IdentificationSpeed = SearchSpeeds.Fast;
+        Assert.Equal(SearchSpeeds.Books("FAST", Environment.ProcessorCount), workers.Books);
         Assert.InRange(workers.OcrBooks, 1, workers.Books);
     }
 
@@ -64,33 +64,33 @@ public class IdentificationWorkersTests
     public void A_time_slot_gives_its_hours_another_speed_by_the_servers_local_clock()
     {
         var clock = new DayClock { Time = new TimeOnly(22, 59) };
-        var options = new StripWolfOptions { IdentificationSpeed = IdentificationSpeeds.Quiet, IdentificationSlot = "23:00-07:00" };
+        var options = new StripWolfOptions { IdentificationSpeed = SearchSpeeds.Quiet, IdentificationSlot = "23:00-07:00" };
         var workers = new IdentificationWorkers(options, clock);
 
         // the slot's speed is fast unless set otherwise; the start belongs to the slot, the end does not
-        Assert.Equal((IdentificationSpeeds.Quiet, 1), (workers.Speed, workers.Books));
+        Assert.Equal((SearchSpeeds.Quiet, 1), (workers.Speed, workers.Books));
         clock.Time = new TimeOnly(23, 0);
-        Assert.Equal((IdentificationSpeeds.Fast, IdentificationWorkers.For("FAST", Environment.ProcessorCount)), (workers.Speed, workers.Books));
+        Assert.Equal((SearchSpeeds.Fast, SearchSpeeds.Books("FAST", Environment.ProcessorCount)), (workers.Speed, workers.Books));
         clock.Time = new TimeOnly(6, 59);
-        Assert.Equal(IdentificationSpeeds.Fast, workers.Speed);
+        Assert.Equal(SearchSpeeds.Fast, workers.Speed);
         clock.Time = new TimeOnly(7, 0);
-        Assert.Equal(IdentificationSpeeds.Quiet, workers.Speed);
+        Assert.Equal(SearchSpeeds.Quiet, workers.Speed);
 
         // the other way round: quiet by day
-        options.IdentificationSpeed = IdentificationSpeeds.Fast;
+        options.IdentificationSpeed = SearchSpeeds.Fast;
         options.IdentificationSlot = "08:00-22:30";
         options.IdentificationSlotSpeed = "quiet";
         clock.Time = new TimeOnly(12, 0);
-        Assert.Equal(IdentificationSpeeds.Quiet, workers.Speed);
+        Assert.Equal(SearchSpeeds.Quiet, workers.Speed);
         clock.Time = new TimeOnly(22, 30);
-        Assert.Equal(IdentificationSpeeds.Fast, workers.Speed);
+        Assert.Equal(SearchSpeeds.Fast, workers.Speed);
 
         // no slot, or one that cannot be read: the setting
         options.IdentificationSlot = null;
         clock.Time = new TimeOnly(12, 0);
-        Assert.Equal(IdentificationSpeeds.Fast, workers.Speed);
+        Assert.Equal(SearchSpeeds.Fast, workers.Speed);
         options.IdentificationSlot = "at night";
-        Assert.Equal(IdentificationSpeeds.Fast, workers.Speed);
+        Assert.Equal(SearchSpeeds.Fast, workers.Speed);
     }
 
     [Theory]

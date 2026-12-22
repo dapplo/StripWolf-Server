@@ -50,7 +50,7 @@
                                 }
                                 else if (computer.State == "OTHER_VERSION")
                                 {
-                                    <div class="small">@Text.HelperOtherVersionHint(Short(computer.Version), _version)</div>
+                                    <div class="small">@Text.HelperOtherVersionHint(Short(computer.Version), _version, computer.Outdated)</div>
                                 }
                                 else if (computer.State == "AWAY")
                                 {

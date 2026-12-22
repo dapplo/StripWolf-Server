@@ -56,13 +56,13 @@ public sealed class StripWolfOptions
     public int ScanWorkers { get; set; }
 
     /// <summary>
-    /// How much of the machine the barcode search and the OCR may use (<see cref="Identification.IdentificationSpeeds"/>):
+    /// How much of the machine the barcode search and the OCR may use (<see cref="SearchSpeeds"/>):
     /// <c>QUIET</c> (the default) one book at a time, <c>BALANCED</c> as many books as half the processors, <c>FAST</c> all processors
     /// but one. The OCR reads fewer at the same time on a machine with little memory, and readers come first at every speed
     /// (<see cref="Identification.IdentificationWorkers"/>). Quiet by default since a Synology shut itself down at 95 °C after hours of
     /// balanced searching (2026-12-21): a small NAS cools a whole collection's first pass badly; the time slot gives the night more.
     /// </summary>
-    public string IdentificationSpeed { get; set; } = Identification.IdentificationSpeeds.Quiet;
+    public string IdentificationSpeed { get; set; } = SearchSpeeds.Quiet;
 
     /// <summary>
     /// The temperature guard (<see cref="Infrastructure.TemperatureGuard"/>): background work slows down from
@@ -99,8 +99,8 @@ public sealed class StripWolfOptions
     /// </summary>
     public string? IdentificationSlot { get; set; }
 
-    /// <summary>The identification speed inside <see cref="IdentificationSlot"/> (<see cref="Identification.IdentificationSpeeds"/>)</summary>
-    public string IdentificationSlotSpeed { get; set; } = Identification.IdentificationSpeeds.Fast;
+    /// <summary>The identification speed inside <see cref="IdentificationSlot"/> (<see cref="SearchSpeeds"/>)</summary>
+    public string IdentificationSlotSpeed { get; set; } = SearchSpeeds.Fast;
 
     /// <summary>
     /// While the barcode search or the OCR searches a book, the operating system already reads the next one into its file cache

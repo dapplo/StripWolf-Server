@@ -1,10 +1,13 @@
 using System.Text.Json.Serialization;
 
-namespace StripWolf.Server.Application.Helpers;
+namespace StripWolf.Helpers;
 
 /// <summary>
-/// What a server and its helpers say to each other (docs/helpers.md): JSON between two copies of this program, one running as a server
-/// and one with <c>helper</c>. No other program speaks it, so it may change with <see cref="Version"/>.
+/// What a server and its helpers say to each other (docs/helpers.md) as JSON. A helper is the server program in its helper mode or the
+/// StripWolf desktop app, of any release: what decides whether the two fit together are the <see cref="HelperVersions"/>, which every
+/// request and answer of <c>helper/work</c> carries. A field may be added (readers skip what they do not know); any other change
+/// raises <see cref="Version"/>, except in the versions themselves and in <see cref="HelperWorkAnswer.Refused"/>: a program of any
+/// age must understand why it gets no work.
 /// </summary>
 public static class HelperProtocol
 {
@@ -32,14 +35,35 @@ public static class HelperProtocol
 /// its own.
 /// </summary>
 /// <param name="Protocol"><see cref="HelperProtocol.Version"/></param>
-/// <param name="Barcode"><see cref="IBarcodeReader.Version"/></param>
+/// <param name="Barcode"><see cref="ISearchTools.BarcodeVersion"/></param>
 /// <param name="Text"><see cref="ImprintPages.Version"/></param>
 /// <param name="TextRead"><see cref="ImprintPages.ReadVersion"/></param>
 /// <param name="TextPage"><see cref="StripWolf.Formats.Ocr.TextPage.Version"/></param>
 public sealed record HelperVersions(int Protocol, int Barcode, int Text, int TextRead, int TextPage)
 {
     /// <summary>The versions of this program</summary>
-    public static HelperVersions Of(int barcode) => new(HelperProtocol.Version, barcode, StripWolf.Formats.Ocr.ImprintPages.Version, StripWolf.Formats.Ocr.ImprintPages.ReadVersion, StripWolf.Formats.Ocr.TextPage.Version);
+    public static HelperVersions Of(int barcode) => new(HelperProtocol.Version, barcode, ImprintPages.Version, ImprintPages.ReadVersion, StripWolf.Formats.Ocr.TextPage.Version);
+
+    /// <summary>
+    /// Whether a helper with these versions fits a server with <paramref name="server"/>, else which of the two is the older one. When
+    /// each is older in something, the helper counts as the older one: updated, it is not older any more.
+    /// </summary>
+    public HelperFit Fits(HelperVersions server) => this == server ? HelperFit.Same
+        : Protocol < server.Protocol || Barcode < server.Barcode || Text < server.Text || TextRead < server.TextRead || TextPage < server.TextPage ? HelperFit.HelperOlder
+        : HelperFit.ServerOlder;
+}
+
+/// <summary>How the versions of a helper and its server compare (<see cref="HelperVersions.Fits"/>)</summary>
+public enum HelperFit
+{
+    /// <summary>They find the same: the helper gets work</summary>
+    Same,
+
+    /// <summary>The helper needs an update</summary>
+    HelperOlder,
+
+    /// <summary>The server needs an update</summary>
+    ServerOlder,
 }
 
 /// <summary>Body of <c>POST helper/pair</c>: the code the admin page shows, and a name for this computer</summary>
@@ -99,8 +123,8 @@ public static class HelperRefusals
 /// <param name="Id">The library</param>
 /// <param name="Finds">Where its ISBNs were found so far (<see cref="ImprintPageOrder.From"/>)</param>
 /// <param name="KnownUpcs">Its series codes (<see cref="StripWolf.Formats.Ocr.KnownUpcs"/>)</param>
-/// <param name="MaxTextPages">The server's <see cref="OcrSettings.MaxTextPages"/></param>
-/// <param name="DetectionSide">The server's <see cref="OcrSettings.DetectionSide"/></param>
+/// <param name="MaxTextPages">How many text pages the server reads of a book at most</param>
+/// <param name="DetectionSide">The long edge, in pixels, at which the server's text detection looks at a page</param>
 public sealed record HelperLibrary(string Id, HelperFind[] Finds, string[] KnownUpcs, int MaxTextPages, int DetectionSide);
 
 /// <summary>ISBNs found on page <paramref name="Page"/> of books with <paramref name="PageCount"/> pages</summary>
@@ -123,12 +147,39 @@ public sealed record HelperFile(string Path, long Size, DateTime Modified);
 /// <param name="UnreadBarcodePage">From an earlier barcode search: <see cref="TextSearchBook.UnreadBarcodePage"/></param>
 /// <param name="HasBarcode">From an earlier barcode search: <see cref="TextSearchBook.HasBarcode"/></param>
 public sealed record HelperBook(string Id, string LibraryId, bool Barcode, bool Text, HelperFile File, HelperFile? Converted, string MediaType, bool Solid,
-    BookPageInfo[] Pages, KeptPageValue[]? Kept, int? UnreadBarcodePage, bool HasBarcode);
+    HelperBookPage[] Pages, KeptPageValue[]? Kept, int? UnreadBarcodePage, bool HasBarcode)
+{
+    /// <summary>
+    /// The pages can only be had by reading the file from its start (a solid RAR or 7z archive, an ACBF document): one page costs as
+    /// much as all before it
+    /// </summary>
+    public bool IsSequential => (Solid && (MediaType.StartsWith("application/x-rar-compressed", StringComparison.OrdinalIgnoreCase)
+        || MediaType.StartsWith("application/x-7z-compressed", StringComparison.OrdinalIgnoreCase))) || MediaType == "application/x-acbf+xml";
+}
+
+/// <summary>A page of a <see cref="HelperBook"/></summary>
+/// <param name="Number">Its 1-based number</param>
+/// <param name="FileName">Its archive entry when the server keeps it, else "": then <paramref name="Crc32"/> and <paramref name="FileSize"/> say which entry it is</param>
+/// <param name="MediaType">The image's media type</param>
+/// <param name="Width">In pixels, null when the server does not know</param>
+/// <param name="Height">In pixels, null when the server does not know</param>
+/// <param name="FileSize">The bytes of the image</param>
+/// <param name="PageType">ComicInfo's page types, space separated</param>
+/// <param name="DoublePage">ComicInfo says that it is a double page</param>
+/// <param name="Bookmark">ComicInfo's bookmark</param>
+/// <param name="Skip">A repeated page (an advertisement, a scanner's page)</param>
+/// <param name="Crc32">The checksum of the entry in the archive</param>
+public sealed record HelperBookPage(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize,
+    string? PageType = null, bool DoublePage = false, string? Bookmark = null, bool Skip = false, uint? Crc32 = null)
+{
+    /// <summary>What the searches choose their pages by</summary>
+    public BookPageShape Shape => new(Width, Height, PageType, Skip);
+}
 
 /// <summary>A finished book</summary>
 /// <param name="BookId">The book</param>
 /// <param name="Barcode">The result of the barcode search, null when it was not asked for</param>
-/// <param name="UnreadBarcodePage"><see cref="Barcodes.BarcodeScan.UnreadPage"/></param>
+/// <param name="UnreadBarcodePage"><see cref="BarcodeScan.UnreadPage"/></param>
 /// <param name="Text">The result of the text search, null when there was none</param>
 /// <param name="Unreadable">The helper cannot get at the book's pages: the server has to search it itself</param>
 public sealed record HelperResult(string BookId, BarcodeValue? Barcode = null, int? UnreadBarcodePage = null, OcrValue? Text = null, bool Unreadable = false);

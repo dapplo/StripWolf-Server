@@ -2638,7 +2638,9 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="HelperState_WAITING" xml:space="preserve"><value>Wacht op boeken</value></data>
   <data name="HelperState_OTHER_VERSION" xml:space="preserve"><value>Andere versie</value></data>
   <data name="HelperState_AWAY" xml:space="preserve"><value>Niet verbonden</value></data>
-  <data name="HelperOtherVersionHint" xml:space="preserve"><value>Zijn programma ({0}) vindt codes op een andere manier dan deze server ({1}), daarom neemt de server geen resultaten van hem aan. Breng beide op dezelfde versie.</value></data>
+  <data name="HelperOtherVersionHint" xml:space="preserve"><value>Zijn programma ({0}) vindt codes op een andere manier dan deze server ({1}), daarom neemt de server geen resultaten van hem aan. {2}</value></data>
+  <data name="HelperUpdateHelper" xml:space="preserve"><value>Werk het programma op die computer bij.</value></data>
+  <data name="HelperUpdateServer" xml:space="preserve"><value>Werk deze server bij.</value></data>
   <data name="HelperHolding_1" xml:space="preserve"><value>{0} boek in behandeling</value></data>
   <data name="HelperHolding_2" xml:space="preserve"><value>{0} boeken in behandeling</value></data>
   <data name="HelperSpeed" xml:space="preserve"><value>{0} boeken per minuut</value></data>
@@ -2669,7 +2671,9 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="HelperPhase_PAUSED" xml:space="preserve"><value>Gepauzeerd</value></data>
   <data name="HelperPhase_SERVER_PAUSED" xml:space="preserve"><value>Gepauzeerd op de server</value></data>
   <data name="HelperServerPausedHint" xml:space="preserve"><value>Het achtergrondwerk van de server is gepauzeerd. Hervat het op de server, dan gaat het zoeken hier vanzelf verder.</value></data>
-  <data name="HelperVersionDiffers" xml:space="preserve"><value>Dit programma ({0}) vindt codes op een andere manier dan de server ({1}), daarom neemt de server geen resultaten aan. Breng beide op dezelfde versie.</value></data>
+  <data name="HelperVersionDiffers" xml:space="preserve"><value>Dit programma ({0}) vindt codes op een andere manier dan de server ({1}), daarom neemt de server geen resultaten aan. {2}</value></data>
+  <data name="HelperModeUpdateHelper" xml:space="preserve"><value>Werk dit programma bij.</value></data>
+  <data name="HelperModeUpdateServer" xml:space="preserve"><value>Werk de server bij.</value></data>
   <data name="HelperPace" xml:space="preserve"><value>Snelheid</value></data>
   <data name="HelperPagesRead" xml:space="preserve"><value>Gelezen pagina’s</value></data>
   <data name="HelperFromFolders" xml:space="preserve"><value>Alles uit je mappen</value></data>

@@ -1,5 +1,4 @@
-using StripWolf.Server.Application.Helpers;
-using StripWolf.Server.Application.Identification;
+using StripWolf.Helpers;
 
 namespace StripWolf.Server.HelperMode;
 
@@ -81,10 +80,10 @@ internal sealed class HelperArguments
                     parsed.Data = value;
                     break;
                 case "--speed":
-                    parsed.Speed = IdentificationSpeeds.All.FirstOrDefault(speed => string.Equals(speed, value, StringComparison.OrdinalIgnoreCase));
+                    parsed.Speed = SearchSpeeds.All.FirstOrDefault(speed => string.Equals(speed, value, StringComparison.OrdinalIgnoreCase));
                     if (parsed.Speed is null)
                     {
-                        error = $"--speed must be one of {string.Join(", ", IdentificationSpeeds.All)}";
+                        error = $"--speed must be one of {string.Join(", ", SearchSpeeds.All)}";
                         return false;
                     }
                     break;

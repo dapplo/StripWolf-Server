@@ -6,7 +6,7 @@ back) with the publisher, the credits, the copyright and "ISBN 978-…". Many sc
 readable barcode, but they do have that page. Code: `StripWolf.Formats/Ocr/` (which pages, the
 text page test, the order and the end of a book's search: `ImprintSearch`) and `StripWolf.Ocr` (the models on ONNX Runtime:
 `PageTextReader`), both shared with the StripWolf app ([packages.md](packages.md)); `Application/Ocr/` (`OcrService`, the background
-task, `TextSearch` and the port `ITextRecognition`), `StripWolf.Server.Ocr` (the adapter: `OcrEngine`),
+task, over the shared `TextSearch` of `StripWolf.Helpers`, and the port `ITextRecognition`), `StripWolf.Server.Ocr` (the adapter: `OcrEngine`),
 `Persistence/Repositories/OcrRepository.cs`.
 
 It is off by default because it costs processor time: about a second per page of text on a desktop processor with one thread,

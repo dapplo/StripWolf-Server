@@ -1,4 +1,5 @@
 using StripWolf.Formats.Ocr;
+using StripWolf.Helpers;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The helper's half of docs/helpers.md, shared by the server program's helper mode and the StripWolf desktop app and published as
+    the NuGet package Dapplo.StripWolf.Helpers (docs/packages.md): the conversation with the server, the books at hand, and the barcode
+    and text searches of a book, which the server's own searches use too. Decoding pages, reading archives, the barcode reader and
+    the text recognition are the program's to bring (IHelperProgram).
+  -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <IsPackable>true</IsPackable>
+    <!-- KeepAwake: LibraryImport -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md) -->
+    <Version>1.0.0</Version>
+    <PackageId>Dapplo.StripWolf.Helpers</PackageId>
+    <Description>Makes a program a helper of a StripWolf Server: it takes books off the server's hands, searches their pages for barcodes and printed ISBNs and sends back what it found. Holds the conversation with the server, its version check, the state for a live view, and the searches the server itself uses. AOT and trimming safe, no other library.</Description>
+    <PackageTags>stripwolf;comics;helper;barcode;ocr;isbn</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Formats\StripWolf.Formats.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

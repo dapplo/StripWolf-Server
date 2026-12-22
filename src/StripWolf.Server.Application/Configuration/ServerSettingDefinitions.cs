@@ -264,20 +264,20 @@ public static class ServerSettingDefinitions
         Integer("ScanReadKilobytes", Scanning, ServerSettingApply.Live, 64, 16 * 1024, o => o.ScanReadKilobytes, (o, v) => o.ScanReadKilobytes = v),
         new("IdentificationSpeed", Scanning, ServerSettingKind.Choice, ServerSettingApply.Live, 0, 0,
             // what the server uses: a value of the container that is none of the choices counts as balanced
-            o => IdentificationWorkers.Known(o.IdentificationSpeed),
+            o => SearchSpeeds.Known(o.IdentificationSpeed),
             (o, v) => o.IdentificationSpeed = v)
         {
-            Choices = IdentificationSpeeds.All,
+            Choices = SearchSpeeds.All,
         },
         new("IdentificationSlot", Scanning, ServerSettingKind.TimeRange, ServerSettingApply.Live, 0, 0,
             // a slot of the container that cannot be read is no slot
             o => DailyTimeRange.TryParse(o.IdentificationSlot, out var slot) ? slot.ToString() : "",
             (o, v) => o.IdentificationSlot = v.Length == 0 ? null : v),
         new("IdentificationSlotSpeed", Scanning, ServerSettingKind.Choice, ServerSettingApply.Live, 0, 0,
-            o => IdentificationWorkers.Known(o.IdentificationSlotSpeed),
+            o => SearchSpeeds.Known(o.IdentificationSlotSpeed),
             (o, v) => o.IdentificationSlotSpeed = v)
         {
-            Choices = IdentificationSpeeds.All,
+            Choices = SearchSpeeds.All,
         },
         Flag("IdentificationReadAhead", Scanning, o => o.IdentificationReadAhead, (o, v) => o.IdentificationReadAhead = v),
         Flag("HelpersReplaceServer", Scanning, o => o.HelpersReplaceServer, (o, v) => o.HelpersReplaceServer = v),

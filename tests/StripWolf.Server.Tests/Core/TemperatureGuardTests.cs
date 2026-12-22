@@ -208,9 +208,9 @@ public sealed class TemperatureGuardTests : IDisposable
         var pause = new BackgroundPause(new MemorySettings(), TimeProvider.System, NullLogger<BackgroundPause>.Instance);
         await pause.LoadAsync(Ct);
         var guard = new TemperatureGuard(sensors, pause, options, TimeProvider.System, NullLogger<TemperatureGuard>.Instance);
-        var workers = new IdentificationWorkers(new StripWolfOptions { IdentificationSpeed = IdentificationSpeeds.Fast }, TimeProvider.System, pause);
+        var workers = new IdentificationWorkers(new StripWolfOptions { IdentificationSpeed = SearchSpeeds.Fast }, TimeProvider.System, pause);
         var throttle = new BackgroundThrottle(new ServerActivity(options, TimeProvider.System), TimeProvider.System, 4, pause);
-        var fast = IdentificationWorkers.For(IdentificationSpeeds.Fast, Environment.ProcessorCount);
+        var fast = SearchSpeeds.Books(SearchSpeeds.Fast, Environment.ProcessorCount);
 
         Assert.Equal(HeatLevels.Normal, guard.Check().Level);
         Assert.Equal(fast, workers.Books);

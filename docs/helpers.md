@@ -107,9 +107,12 @@ the server as much as the whole search.
 
 ## Versions
 
-A result is only worth something when both find codes in the same way. The server and the helper therefore compare the versions of
-the barcode reader, of the text rules and of their conversation. When one differs, the helper gets no books, both sides say so, and
-the helper asks again every ten minutes. Most updates change none of them, so the two programs need not be the same release. A helper
+The server stores a helper's results as its own, so both must find codes in the same way. They compare five numbers: the version of
+the barcode reader, three of the text rules (which pages and codes count, how lines are read, what a page of text is) and the one of
+their conversation. All five must be the same. The versions of the programs do not matter: most updates change none of the five.
+
+When one differs, the helper gets no books and asks again every ten minutes. Both sides say so and **which of the two is the older
+one and needs the update** (`HelperVersions.Fits`; when each is older in something, the helper). A helper
 does not update itself: when it says that the versions differ, unpack the server's version over it (its settings are in `data`).
 
 ## Security
@@ -132,15 +135,17 @@ does not update itself: when it says that the versions differ, unpack the server
 
 The choice is an empty file, `start-as-helper` in `data/helper` (`HelperChoice`). `Program` looks for it at every start, and starts the
 helper with its page (`HelperPageHost`) instead of the server; choosing and taking back restart it inside the process. A helper opens
-no database (`src/StripWolf.Server/HelperMode`). Both sides share the searches themselves (`BarcodeSearch`, `TextSearch`, over
-`ISearchPages`), so they cannot drift apart.
+no database (`src/StripWolf.Server/HelperMode`). The helper itself, and the searches both sides use (`BarcodeSearch`, `TextSearch`,
+over `ISearchPages`), are in `src/StripWolf.Helpers`, the package `Dapplo.StripWolf.Helpers` that the StripWolf desktop app can use
+too ([packages.md](packages.md)), so they cannot drift apart. A program brings along what the package does not have
+(`IHelperProgram`; here `ServerHelperProgram`): decoding images, opening comics, the barcode reader and the text recognition.
 
 | Server | Helper |
 |---|---|
 | `SharedSearches`: the waiting books per library and search, taken by the server's own search and by helpers | `HelperWorker`: the conversation, the books at hand, as many searches side by side as `--speed` gives |
 | `HelperDesk`: lends books, takes results and books back | `HelperSearch`, `HelperPages`: one book, each page read once |
 | `HelperPresence`: whether the server's own search rests | `HelperFolderMap`: the server's path to a file here |
-| `HelperPairing`: the code | `HelperRunner`: the state behind the page; `HelperSetup`: the questions in a terminal; `HelperSettings`: what it remembers |
+| `HelperPairing`: the code | `HelperRunner`: the state behind the page (`HelperPageService`); `HelperSetup`: the questions in a terminal; `HelperSettings`: what it remembers (`HelperSettingsFile`) |
 
 The endpoints are those of [stripwolf-api.md](stripwolf-api.md#helpers). A helper repeats one request, `POST helper/work`: "here are
 results, these books I still have, I want so many more". A book that the helper no longer names is free again, so a lost answer costs

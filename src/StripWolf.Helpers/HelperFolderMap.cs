@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Application.Helpers;
+namespace StripWolf.Helpers;
 
 /// <summary>A folder of the server and where the same folder is on the helper's computer</summary>
 public sealed record HelperFolderPair(string Server, string Local);

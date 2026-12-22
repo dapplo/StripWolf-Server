@@ -1,8 +1,7 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
-using StripWolf.Server.Application.Barcodes;
 
-namespace StripWolf.Server.Application.Helpers;
+namespace StripWolf.Helpers;
 
 /// <summary>What a helper did so far</summary>
 /// <param name="Books">Books searched</param>
@@ -53,16 +52,17 @@ public enum HelperPhase
     Waiting,
     ServerPaused,
     Unreachable,
+
+    /// <summary>The server takes no results from this helper: their versions differ (<see cref="HelperWorker.Fit"/> says which is older)</summary>
     OtherVersion,
 }
 
 /// <summary>
 /// The work of a helper (docs/helpers.md): keeps a few books waiting, searches several at the same time
-/// (<see cref="IdentificationWorkers"/>, as the server does) and reports the results. A lost connection stops nothing: the books at
+/// (<see cref="IHelperProgram.SearchesAtOnce"/>, as the server does) and reports the results. A lost connection stops nothing: the books at
 /// hand are finished and their results kept until the server answers again.
 /// </summary>
-public sealed class HelperWorker(IHelperServer server, HelperSearch search, BarcodeSearch barcodes, ITextRecognition engine, IdentificationWorkers workers,
-    BackgroundThreads background, StripWolfOptions options, TimeProvider clock, ILogger<HelperWorker> logger)
+public sealed class HelperWorker(IHelperServer server, IHelperProgram program, TimeProvider clock)
 {
     /// <summary>How long a helper with another version waits before it asks again (one of the two may have been updated)</summary>
     public static readonly TimeSpan VersionWait = TimeSpan.FromMinutes(10);
@@ -77,11 +77,13 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
     /// <summary>The models are unloaded when no book came for this long</summary>
     private static readonly TimeSpan UnloadAfter = TimeSpan.FromMinutes(1);
 
+    private readonly HelperSearch _search = new(server, program, clock);
+    private readonly HelperVersions _versions = HelperVersions.Of(program.BarcodeVersion);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _holding = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, HelperLibraryFacts> _libraries = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<HelperResult> _results = new();
     private readonly SemaphoreSlim _wake = new(0);
-    private int _waiting, _books, _codes, _left, _detectionSide;
+    private int _waiting, _books, _codes, _left, _fit, _detectionSide = ITextReader.MaxDetectionSide;
 
     // guarded by _done
     private readonly Lock _done = new();
@@ -117,6 +119,9 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
     public HelperNow Now => new([.. _searching.Select(place => Volatile.Read(ref place.Book) is { } book
         ? new HelperSearching(book.File, book.LibraryId, book.Step, clock.GetElapsedTime(book.Started)) : null)], Volatile.Read(ref _toDo));
 
+    /// <summary>Whether the versions of this program and the server fit, as of the last answer</summary>
+    public HelperFit Fit => (HelperFit)Volatile.Read(ref _fit);
+
     /// <summary>Raised when the phase changes, with a text for people for the ones that need one</summary>
     public event Action<HelperPhase, string?>? PhaseChanged;
 
@@ -127,12 +132,11 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
     /// <exception cref="HelperServerException">The server does not know this helper any more, or never had helpers.</exception>
     public async Task RunAsync(HelperConnection connection, HelperFolderMap folders, CancellationToken cancellationToken)
     {
-        var canReadText = engine.IsAvailable;
-        var count = canReadText ? workers.OcrBooks : workers.Books;
-        logger.LogDebug("Searching {Count} books at the same time, text recognition: {Text}", count, canReadText);
+        var canReadText = program.CanReadText;
+        var count = Math.Clamp(program.SearchesAtOnce, 1, SearchSpeeds.MaxBooks);
+        program.LogDetail($"Searching {count} books at the same time, text recognition: {canReadText}");
         // a second run (paired again) starts without the books of the first
         Volatile.Write(ref _waiting, 0);
-        _detectionSide = options.Ocr.DetectionSide;
         _searching = [.. Enumerable.Range(0, count).Select(_ => new Place())];
         var books = Channel.CreateUnbounded<HelperBook>();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -221,6 +225,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
             {
                 _results.TryDequeue(out _);
             }
+            Volatile.Write(ref _fit, (int)(answer.Refused is null ? HelperFit.Same : _versions.Fits(answer.Versions)));
             if (answer.Refused is not null)
             {
                 GiveUp(_holding.Keys);
@@ -252,7 +257,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
     {
         // the books held first: one that is finished in between is then in both, never in neither (the server would take it back)
         string[] holding = [.. _holding.Keys];
-        return new(HelperVersions.Of(barcodes.Version), ServerVersion.Current, canReadText, wanted, holding, [.. _libraries.Keys], [.. _results]);
+        return new(_versions, program.Version, canReadText, wanted, holding, [.. _libraries.Keys], [.. _results]);
     }
 
     /// <summary>The last request: the results not sent yet, and no book held any more</summary>
@@ -266,7 +271,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
         catch (Exception exception) when (exception is HelperServerException or OperationCanceledException)
         {
             // the server takes the books back by itself after a while
-            logger.LogDebug("The server was not told that the helper stops: {Reason}", exception.Message);
+            program.LogDetail($"The server was not told that the helper stops: {exception.Message}");
         }
     }
 
@@ -300,8 +305,8 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
             if (reader is null)
             {
                 // read as the server would
-                options.Ocr.DetectionSide = side = wanted;
-                reader = await background.Run(engine.Load, cancellationToken);
+                side = wanted;
+                reader = await program.LoadTextReaderAsync(side, cancellationToken);
             }
             return reader;
         }
@@ -314,7 +319,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
                 {
                     reader.Dispose();
                     (reader, pixels) = (null, null);
-                    NativeHeap.Trim();
+                    program.ReleaseMemory();
                 }
                 var book = await next;
                 Interlocked.Decrement(ref _waiting);
@@ -343,7 +348,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
         using var both = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, held.Token);
         try
         {
-            var (result, reading) = await search.SearchAsync(connection, folders, book, _libraries.GetValueOrDefault(book.LibraryId) ?? HelperLibraryFacts.None,
+            var (result, reading) = await _search.SearchAsync(connection, folders, book, _libraries.GetValueOrDefault(book.LibraryId) ?? HelperLibraryFacts.None,
                 reader, buffer, step => Volatile.Write(ref place.Book, searching with { Step = step }), both.Token);
             lock (_done)
             {
@@ -387,7 +392,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // models that do not load, no memory left: the server searches the book itself
-            logger.LogWarning("A book could not be searched here, the server does it: {Reason}", exception.Message);
+            program.LogWarning($"A book could not be searched here, the server does it: {exception.Message}");
             _results.Enqueue(new HelperResult(book.Id, Unreadable: true));
             _holding.TryRemove(book.Id, out _);
             Interlocked.Increment(ref _left);
