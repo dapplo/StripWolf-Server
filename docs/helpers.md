@@ -20,8 +20,8 @@ That is all: no administrator account and no libraries on this computer. The pro
 a helper by itself. Closing its window (or Ctrl+C) stops it: books it has not finished go back to the server.
 
 The page on the helper's computer shows what it does: books searched, codes found, books a minute, and the last books with the code
-found in each. **Pages read** says whether the pages came from the folders or through the server; with the right folders nothing comes
-through the server. **Where the time goes** says what the searches waited for in the last five minutes: mostly pages means that the
+found in each. **Pages read** says whether the pages came from the folders or through the server; with the right folders
+that is only a book of which the server keeps a converted copy this computer cannot reach. **Where the time goes** says what the searches waited for in the last five minutes: mostly pages means that the
 network or the disks set the pace (unpacking counts as reading), mostly looking for codes means that this computer does. There the
 folders and the speed (one book at a time, half the processors, or all but one) are changed too. **Pause** hands the books back until **Resume** or the
 next start. **Stop helping this server** ends it for good: the server forgets the computer, and the program asks again what it should
