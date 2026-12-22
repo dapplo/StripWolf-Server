@@ -637,7 +637,7 @@ else
             {
                 url = PageImages.Url(book.Id, page.Number, page.MediaType, version: PageImages.Version(book));
             }
-            if (_bookCover3D && CoverPreview.BackPage(pages) is { } backPage)
+            if (_bookCover3D && CoverPreview.BackPage(pages, await Prefs.SkipAdsAsync(Session.User)) is { } backPage)
             {
                 back = PageImages.Url(book.Id, backPage.Number, backPage.MediaType, version: PageImages.Version(book));
                 backSmall = PageImages.ThumbnailUrl(book.Id, backPage.Number, PageImages.Version(book));

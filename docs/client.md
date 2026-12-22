@@ -201,7 +201,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   sideways turns it and it stays; no `:hover`, which stuck on touch screens); CSS `.book-3d` with `--turn`. A wide cover (a scan of back and front, a landscape album)
   stays flat: `app.js` sets `data-shape` from the loaded image's own size.
   With the option on, the full-size cover is the same 3D book and turns over to its back cover ("Turn over", or a click on the
-  book): the last `BackCover` page, else the last page a reader shows (`CoverPreview.BackPage`), only for users who may see
+  book): the last `BackCover` page, else the last page the reader shows (`CoverPreview.BackPage`: not a
+  `Deleted` page, not a skipped repeated page, and not an `Advertisement` page while "Skip advertisements" is on), only for users who may see
   pages and not when the front page is wider than tall (a scan of back and front already shows the back).
   A wrap-around scan (back cover, spine and front cover on one page) is a book of its own parts (`Logic/WrapAroundCover.cs`):
   when the cover is made from a part of its page (`GET books/{id}/cover` answers a `crop`, the server's automatic one or a
@@ -248,7 +249,8 @@ closing a section keeps them. The e2e steps open a section with `openLibrarySect
 
 - The reader uses each page's `type`, `doublePage` and `bookmark` (`GET /api/stripwolf/v1/books/{id}/pages`, see `docs/comicinfo.md`):
   pages typed `Deleted` are always skipped (they stay in the page numbering, the slider and the URL), pages typed
-  `Advertisement` with the setting "Skip advertisements" (off by default, saved per series); a book whose pages would all be
+  `Advertisement` with the setting "Skip advertisements" (Account, "Reading", and the reader's settings; on by default, saved per user in this browser, for all
+  series); a book whose pages would all be
   skipped shows them all. In double-page mode a declared double page stands alone, otherwise a landscape page does. Bookmarks
   are a list in the toolbar (key B) and marks on the page slider (placed by `reader.js` through CSSOM). The thumbnail strip
   labels every page that is not a plain story page. Reaching the last shown page completes the book.

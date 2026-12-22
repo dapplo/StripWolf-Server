@@ -345,13 +345,6 @@ public class ComicInfoReaderTests
     [InlineData("FrontCover", "FrontCover")]
     [InlineData("Letters Editorial", "Letters")]
     public void Thumbnails_are_labelled_with_the_first_non_story_type(string? types, string? label) => Assert.Equal(label, ReaderPages.LabelType(types));
-
-    [Fact]
-    public void Skip_ads_is_off_by_default_and_kept_by_normalization()
-    {
-        Assert.False(new ReaderSettings().SkipAds);
-        Assert.True((new ReaderSettings { SkipAds = true }).Normalized().SkipAds);
-    }
 }
 
 public class ReaderPanelsTests
