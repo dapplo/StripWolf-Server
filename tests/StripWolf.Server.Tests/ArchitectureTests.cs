@@ -30,6 +30,10 @@ public class ArchitectureTests
     // the Catalogues adapter; the core sees them through the formats' IBookCatalogues
     private const string Catalogues = "StripWolf.Catalogues";
 
+    // The text recognition shared with the StripWolf desktop app (NuGet package Dapplo.StripWolf.Ocr): the formats and the managed
+    // part of ONNX Runtime, used only by the Ocr adapter and the host's self-check; the core sees it as ITextReader (Formats)
+    private const string Ocr = "StripWolf.Ocr";
+
     // Everything this repository builds, apart from the host (the composition root) and the dev-only Aspire projects
     private static readonly string[] Ours =
     [
@@ -58,6 +62,33 @@ public class ArchitectureTests
     [Fact]
     public void Catalogues_depend_only_on_the_formats() =>
         Assert.Equal([Formats], Load(Catalogues).GetReferencedAssemblies().Select(a => a.Name!).Where(n => !n.StartsWith("System.") && n != "netstandard"));
+
+    [Fact]
+    public void Ocr_depends_only_on_the_formats_beside_onnx_runtime() =>
+        Assert.Equal([Formats], NonBcl(Ocr));
+
+    // the app downloads ONNX Runtime's native library only when its user switches the text recognition on: the package must not bring it
+    [Fact]
+    public void The_ocr_package_does_not_bring_the_native_library()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "StripWolf.Server.slnx")))
+        {
+            folder = folder.Parent;
+        }
+        var project = File.ReadAllText(Path.Combine(folder!.FullName, "src", "StripWolf.Ocr", "StripWolf.Ocr.csproj"));
+        Assert.Contains("\"Microsoft.ML.OnnxRuntime.Managed\"", project);
+        Assert.DoesNotContain("\"Microsoft.ML.OnnxRuntime\"", project);
+    }
+
+    [Theory]
+    [InlineData(Domain)]
+    [InlineData(Application)]
+    [InlineData(Web)]
+    [InlineData("StripWolf.Server.Imaging")]
+    [InlineData("StripWolf.Server.Client")]
+    public void Only_the_ocr_adapter_uses_the_text_recognition(string assembly) =>
+        Assert.DoesNotContain(Ocr, Load(assembly).GetReferencedAssemblies().Select(a => a.Name));
 
     [Theory]
     [InlineData(Domain)]

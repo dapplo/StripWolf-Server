@@ -401,7 +401,7 @@ public sealed class OcrSettings
     /// The long edge, in pixels, a page is scaled to for finding its lines (default 1280). Memory during a read grows with its
     /// square; small print may need more, a small NAS may want less (at least 320)
     /// </summary>
-    public int DetectionSide { get; set; } = ITextRecognition.MaxDetectionSide;
+    public int DetectionSide { get; set; } = ITextReader.MaxDetectionSide;
 }
 
 /// <summary><c>StripWolf:IsbnLookup</c></summary>

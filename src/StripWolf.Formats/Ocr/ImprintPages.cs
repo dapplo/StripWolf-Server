@@ -1,5 +1,6 @@
+using StripWolf.Formats.Images;
 
-namespace StripWolf.Server.Application.Ocr;
+namespace StripWolf.Formats.Ocr;
 
 /// <summary>
 /// Which pages of a book may be its imprint page (publisher, credits, copyright and the ISBN; docs/ocr.md, "Which pages"), and

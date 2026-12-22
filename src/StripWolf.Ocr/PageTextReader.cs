@@ -12,8 +12,10 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
+using StripWolf.Formats.Images;
+using StripWolf.Formats.Ocr;
 
-namespace StripWolf.Server.Ocr;
+namespace StripWolf.Ocr;
 
 /// <summary>
 /// Reads the text of a greyscale page with the PP-OCR models of RapidOCR on ONNX Runtime (docs/ocr.md): the detection model finds
@@ -36,7 +38,7 @@ public sealed class PageTextReader : ITextReader
     /// The default longer side of the page as the detection model sees it (multiples of 32); smaller pages stay as they are. The
     /// working memory of the detection grows with its square (docs/ocr.md, "Memory")
     /// </summary>
-    public const int MaxDetectionSide = ITextRecognition.MaxDetectionSide;
+    public const int MaxDetectionSide = ITextReader.MaxDetectionSide;
 
     /// <summary>Lines whose characters are less likely than this on average are dropped</summary>
     internal const float TextScore = 0.5f;

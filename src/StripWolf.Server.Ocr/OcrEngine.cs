@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Logging;
 using StripWolf.Server.Application.Configuration;
 
-
-
 namespace StripWolf.Server.Ocr;
 
 /// <summary>
@@ -12,12 +10,6 @@ namespace StripWolf.Server.Ocr;
 /// </summary>
 public sealed class OcrEngine(StripWolfOptions options, ILogger<OcrEngine> logger) : ITextRecognition
 {
-    /// <summary>The detection model (PP-OCRv6 small, quantized to 8 bit; RapidOCR's model as Greenshot publishes it)</summary>
-    public const string DetectionFile = "PP-OCRv6_det_small_int8.onnx";
-
-    /// <summary>The recognition model (PP-OCRv6 tiny, RapidOCR 3.10; latin, digits and many other scripts)</summary>
-    public const string RecognitionFile = "PP-OCRv6_rec_tiny.onnx";
-
     private readonly object _lock = new();
     private string? _unavailable;
     private bool _checked;
@@ -52,27 +44,18 @@ public sealed class OcrEngine(StripWolfOptions options, ILogger<OcrEngine> logge
     /// <summary>Loads the models for one run (dispose it to unload them)</summary>
     /// <exception cref="InvalidDataException">A model could not be loaded.</exception>
     public ITextReader Load() =>
-        new PageTextReader(Path.Combine(ModelPath, DetectionFile), Path.Combine(ModelPath, RecognitionFile), Math.Clamp(options.Ocr.Threads, 1, Environment.ProcessorCount),
+        new PageTextReader(Path.Combine(ModelPath, OcrModels.DetectionFile), Path.Combine(ModelPath, OcrModels.RecognitionFile), Math.Clamp(options.Ocr.Threads, 1, Environment.ProcessorCount),
             options.Ocr.DetectionSide);
 
     private string? Check()
     {
-        foreach (var file in new[] { DetectionFile, RecognitionFile })
+        foreach (var file in new[] { OcrModels.DetectionFile, OcrModels.RecognitionFile })
         {
             if (!File.Exists(Path.Combine(ModelPath, file)))
             {
                 return $"the model {file} is missing in {ModelPath}";
             }
         }
-        try
-        {
-            // loads the native library (onnxruntime) and its dependencies
-            using var probe = new Microsoft.ML.OnnxRuntime.SessionOptions();
-            return null;
-        }
-        catch (Exception exception) when (exception is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or TypeInitializationException)
-        {
-            return "ONNX Runtime is not available for this platform: " + exception.Message;
-        }
+        return OnnxRuntimeLibrary.Problem() is { } problem ? "ONNX Runtime is not available for this platform: " + problem : null;
     }
 }

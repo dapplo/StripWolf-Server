@@ -13,6 +13,9 @@ dependencies, Native AOT and trimming safe. Every parser treats its input as unt
 - `StripWolf.Formats.Catalogues`: what an online catalogue knows about a book (`BookRecord`), merging the answers of several
   (`BookRecordMerge`), which catalogues know an ISBN (`IsbnSourceGroups`), scoring title searches (`CandidateScorer`), and the
   interface of the client in Dapplo.StripWolf.Catalogues (`IBookCatalogues`).
+- `StripWolf.Formats.Ocr`: which pages of a comic may hold the imprint with its ISBN and how a book is searched by OCR
+  (`ImprintSearch`, `ImprintPages`, `TextPage`), for any text recognizer (`ITextReader`; the one StripWolf uses is in
+  Dapplo.StripWolf.Ocr).
 - `StripWolf.Formats.Containers`: `ComicContainerDetector` tells ZIP, RAR (4 or 5), 7-Zip, TAR, PDF, EPUB and standalone ACBF
   apart by their first bytes, not the extension, so a `.cbr` that is really a ZIP is opened as a ZIP.
 - `StripWolf.Formats.Archives`: the types of a comic archive reader (`IComicArchive`, `ComicArchiveEntry`, `ArchiveLimits`, the

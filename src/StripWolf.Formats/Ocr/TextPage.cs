@@ -1,7 +1,7 @@
 using System.Buffers;
+using StripWolf.Formats.Images;
 
-
-namespace StripWolf.Server.Application.Ocr;
+namespace StripWolf.Formats.Ocr;
 
 /// <summary>
 /// What <see cref="TextPage.Measure"/> saw on a page: the share of plain paper, of ink, of tiles that are mostly picture, and the

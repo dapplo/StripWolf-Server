@@ -15,12 +15,13 @@ Dependencies point inwards only; `tests/StripWolf.Server.Tests/ArchitectureTests
 | `StripWolf.Archives` | The archive readers, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Archives` ([packages.md](packages.md)): ZIP (System.IO.Compression), RAR, 7-Zip and TAR (SharpCompress), with the workarounds for damaged and old files (one broken entry costs that entry, cut-off RARs keep their complete entries, RAR 2.x main-header comments). Used only by the Files adapter | Formats (plus SharpCompress) |
 | `StripWolf.Catalogues` | The HTTP client and parsers of the online book catalogues, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Catalogues` ([packages.md](packages.md)): book details by ISBN or issue UPC, `docs/isbn-lookup.md`. Used only by the Catalogues adapter; the core sees it as `IBookCatalogues` (Formats) | Formats |
 | `StripWolf.Barcodes` | The barcode reader, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Barcodes` ([packages.md](packages.md)): `ComicBarcodes` finds the EAN-13 (with its add-on) on a page. Used only by the Imaging adapter | Formats |
+| `StripWolf.Ocr` | The text recognition, shared with the StripWolf desktop app as the NuGet package `Dapplo.StripWolf.Ocr` ([packages.md](packages.md)): `PageTextReader` runs the PP-OCR models on ONNX Runtime (its managed part only; the native library comes from the application), `docs/ocr.md`. Used by the Ocr adapter and the self-check | Formats (plus Microsoft.ML.OnnxRuntime.Managed) |
 | `StripWolf.Server.Domain` | Read models, enums, constants and rules of the catalogue: books, series, libraries, users, lists, search conditions, file-name rules (`Naming/`), local artwork rules (`Artwork/`) | Formats (otherwise BCL only) |
 | `StripWolf.Server.Application` | Use cases and policies: scanning and the task worker (`Scanning/`), conversion, barcodes, ISBN lookup, OCR orchestration, reading and the page and converted caches (`Reading/`), writing details and panels into book files (`FileDetails/`), security (API keys, sessions, pairing, passwords), uploads, configuration (`StripWolfOptions`), `ServiceException` (with `ServiceError`, the HTTP status codes the adapters answer with), `ServerVersion`. Also declares the ports (below). No ASP.NET Core, no SQLite, no third-party library | Domain (plus `System.IO.Hashing`) |
 | `StripWolf.Server.Persistence` | Driven adapter: SQLite through `Microsoft.Data.Sqlite`, migrations, hand-written SQL, the repositories, search conditions to SQL, ids | Application, Domain |
 | `StripWolf.Server.Files` | Driven adapter: comic files. Archives (`Archives/BookArchive.cs` opens ZIP, RAR, 7z and TAR through `StripWolf.Archives`, a standalone ACBF itself), the CBZ repacker, the ACBF archive and rewrite around the Formats parsers, EPUB, PDF (`Pdf/`, PDFium), format detection (with ImageSharp's detectors behind the Formats signatures, `Images/PageSniffer.cs`), hashing, the library walker | Application, Domain (and the Archives package project) |
 | `StripWolf.Server.Imaging` | Driven adapter: image decoding, conversion and thumbnails (ImageSharp), the back-cover barcode reader | Application, Domain |
-| `StripWolf.Server.Ocr` | Driven adapter: the ONNX Runtime text recognition (RapidOCR models), `docs/ocr.md` | Application, Domain |
+| `StripWolf.Server.Ocr` | Driven adapter: the shared text recognition (`StripWolf.Ocr`) with the server's settings and ONNX Runtime's native library, `docs/ocr.md` | Application, Domain, Ocr (the package) |
 | `StripWolf.Server.Catalogues` | Driven adapter: the shared catalogue client (`StripWolf.Catalogues`) with the server's settings, User-Agent and log, `docs/isbn-lookup.md` | Application, Catalogues (the package) |
 | `StripWolf.Server.Remotes` | Driven adapter: the HTTP client of remote Komga and StripWolf Servers for the remote sync (`RemoteServerClient`, no redirects, bounded answers), `docs/remote-sync.md`, and a helper's of its server (`HelperServerClient`) | Application, Domain |
 | `StripWolf.Server.Releases` | Driven adapter: the server's own releases from GitHub's REST API and their downloads (`GitHubReleaseFeed`, https only, bounded answers), for the update check and the self-update (docs/install.md, "Updating") | Application, Domain |
@@ -49,7 +50,7 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 | `IPdfRenderer` | PDF page count, page sizes, rendering | Files (`Pdf/PdfService.cs`, PDFium) |
 | `IImageProcessor` | decode, convert, thumbnails, mosaics, luminance | Imaging (`ImageService`, ImageSharp) |
 | `IBarcodeReader` | EAN-13 (with its add-on) on a cover or an indicia page | Imaging (`BarcodeReader`, `ComicBarcodes.cs`) |
-| `ITextRecognition`, `ITextReader` | text lines of a page image | Ocr (`OcrEngine`, `PageTextReader`, ONNX Runtime) |
+| `ITextRecognition`, `ITextReader` | text lines of a page image | Ocr (`OcrEngine`; `PageTextReader` of the shared `StripWolf.Ocr`) |
 | `IBookCatalogues` | book records by ISBN from online catalogues | Catalogues (`ServerCatalogues`, `CatalogueClient` of the package) |
 | `IRemoteServers` | libraries, series, books and files of a remote Komga or StripWolf Server | Remotes (`RemoteServerClient`) |
 | `IHelperServer` | the server a helper works for (docs/helpers.md) | Remotes (`HelperServerClient`) |
@@ -787,7 +788,7 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
 ### ISBNs from imprint pages (OCR)
 
 Library option `importOcrIsbn` (off by default: processor time and memory). Books still without an ISBN after the barcode search
-get the one printed on their imprint page, read by text recognition (`Application/Ocr/OcrService.cs`, the engine in `StripWolf.Server.Ocr`): a `ReadIsbnTextTask` of
+get the one printed on their imprint page, read by text recognition (`Application/Ocr/OcrService.cs`, which pages in the shared `ImprintSearch`, the engine in `StripWolf.Ocr`): a `ReadIsbnTextTask` of
 the lowest tier, run only once no barcode search waits (of any library), several books at the same time like the barcode search (`IdentificationWorkers.OcrBooks`, each worker with models of its own) with the same rules for giving way, conversions and readers.
 A cheap text page test (`TextPage`, a small greyscale copy) picks the front and back pages that hold only text; only those are read
 by ONNX Runtime with RapidOCR's PP-OCRv6 models (detection, then recognition per line; models loaded for one run), and
