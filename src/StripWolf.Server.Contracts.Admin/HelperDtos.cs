@@ -17,3 +17,40 @@ public sealed record HelperDto(string Id, string Name, DateTime CreatedDate, Dat
 /// <param name="Code">The code to type on the other computer, as <c>ABCD-EFGH</c></param>
 /// <param name="ExpiresDate">When it stops working (UTC); it also does once it was used</param>
 public sealed record HelperCodeDto(string Code, DateTime ExpiresDate);
+
+/// <summary>What this program is (<c>GET helper-mode</c>, docs/helpers.md)</summary>
+/// <param name="Active">It is a helper of another server; false: it is a server</param>
+/// <param name="CanChoose">A new server that may still become a helper</param>
+/// <param name="Helper">What the helper does, null for a server</param>
+public sealed record HelperModeDto(bool Active, bool CanChoose, HelperStatusDto? Helper);
+
+/// <summary>What a helper shows on its own page</summary>
+/// <param name="Step"><c>PAIR</c> (it has no server yet), <c>FOLDERS</c> (it does not know where the comics are) or <c>RUN</c></param>
+/// <param name="Server">The address of its server (after it was removed there: of the last one)</param>
+/// <param name="Name">The name of this computer</param>
+/// <param name="Version">The version of this program</param>
+/// <param name="Phase">In the step <c>RUN</c>: <c>CONNECTING</c>, <c>WORKING</c>, <c>WAITING</c>, <c>UNREACHABLE</c>, <c>OTHER_VERSION</c> or <c>PAUSED</c></param>
+/// <param name="ServerVersion">With <c>OTHER_VERSION</c>: the version of the server</param>
+/// <param name="Problem">What went wrong: <c>ADDRESS</c>, <c>CODE</c>, <c>UNREACHABLE</c>, <c>TOO_OLD</c> or <c>REMOVED</c>; null when nothing did</param>
+/// <param name="Speed"><c>QUIET</c>, <c>BALANCED</c> or <c>FAST</c></param>
+/// <param name="Holding">Books it works on or has waiting</param>
+/// <param name="Books">Books searched since the program started</param>
+/// <param name="Codes">Of those, books with a code</param>
+/// <param name="LeftToServer">Books it could not read</param>
+/// <param name="Bytes">Bytes of the pages read</param>
+/// <param name="BooksPerMinute">Over the last minutes, null when it searched none</param>
+public sealed record HelperStatusDto(string Step, string? Server, string Name, string Version, string? Phase, string? ServerVersion, string? Problem, string Speed,
+    int Holding, int Books, int Codes, int LeftToServer, long Bytes, double? BooksPerMinute);
+
+/// <summary>Body of <c>POST helper-mode/pair</c></summary>
+public sealed record HelperModePairDto(string? Server, string? Code, string? Name);
+
+/// <summary>Body of <c>PUT helper-mode/speed</c></summary>
+public sealed record HelperModeSpeedDto(string? Speed);
+
+/// <summary>A folder of the server and where it is on the helper's computer</summary>
+/// <param name="Library">The library</param>
+/// <param name="Server">The folder on the server</param>
+/// <param name="Local">The same folder here; empty: its pages are read through the server</param>
+/// <param name="Found">The folder is there</param>
+public sealed record HelperFolderDto(string? Library, string Server, string? Local, bool Found);

@@ -290,6 +290,7 @@ public static class Composition
         services.AddSingleton<ServerStatus>();
         // Backups of the database (docs/backup.md); the restart a restore needs is done by Program's loop
         services.AddSingleton<ServerRestart>();
+        services.AddSingleton<StripWolf.Server.Application.Helpers.HelperChoice>();
         services.AddSingleton<BackupService>();
         services.AddHostedService<BackupScheduler>();
         // The update check and the self-update of the standalone downloads (docs/install.md, "Updating"); the Scheduler starts the checks

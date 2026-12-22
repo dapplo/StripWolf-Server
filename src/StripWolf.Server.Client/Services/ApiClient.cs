@@ -1349,4 +1349,55 @@ public sealed class ApiClient(HttpClient http)
     private static string SortQuery(string? sort) => string.IsNullOrEmpty(sort)
         ? ""
         : string.Concat(sort.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(s => "&sort=" + Uri.EscapeDataString(s).Replace("%2C", ",")));
+
+    // ---------- this program as a helper of another server (docs/helpers.md) ----------
+
+    private const string HelperMode = "api/stripwolf/v1/helper-mode";
+
+    /// <summary>Whether this is a helper or a server, and whether a new server may still become a helper</summary>
+    public Task<HelperModeDto> HelperModeAsync(CancellationToken ct = default) => GetAsync(HelperMode, AdminJsonContext.Default.HelperModeDto, ct);
+
+    /// <summary>A new server becomes a helper: it starts again as one</summary>
+    public Task BeHelperAsync(CancellationToken ct = default) => SendAsync(HttpMethod.Post, HelperMode, ct);
+
+    /// <summary>Waits until the program started again as a helper (or as a server); false when it did not within a minute</summary>
+    public async Task<bool> WaitForHelperModeAsync(bool active, CancellationToken ct = default)
+    {
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), ct);
+            try
+            {
+                if ((await HelperModeAsync(ct)).Active == active)
+                {
+                    return true;
+                }
+            }
+            catch (Exception e) when (e is ApiException or HttpRequestException)
+            {
+                // it is starting
+            }
+        }
+        return false;
+    }
+
+    public Task<HelperModeDto> HelperPairAsync(string server, string code, string name, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, HelperMode + "/pair", new HelperModePairDto(server, code, name), AdminJsonContext.Default.HelperModePairDto, AdminJsonContext.Default.HelperModeDto, ct);
+
+    /// <summary>The server's folders and where they are on this computer</summary>
+    public Task<HelperFolderDto[]> HelperFoldersAsync(CancellationToken ct = default) => GetAsync(HelperMode + "/folders", AdminJsonContext.Default.HelperFolderDtoArray, ct);
+
+    /// <summary>Stored only when every folder given is there; the answer says which are not</summary>
+    public Task<HelperFolderDto[]> SetHelperFoldersAsync(HelperFolderDto[] folders, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, HelperMode + "/folders", folders, AdminJsonContext.Default.HelperFolderDtoArray, AdminJsonContext.Default.HelperFolderDtoArray, ct);
+
+    public Task<HelperModeDto> HelperSpeedAsync(string speed, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, HelperMode + "/speed", new HelperModeSpeedDto(speed), AdminJsonContext.Default.HelperModeSpeedDto, AdminJsonContext.Default.HelperModeDto, ct);
+
+    public Task<HelperModeDto> HelperPauseAsync(CancellationToken ct = default) => SendAsync(HttpMethod.Post, HelperMode + "/pause", AdminJsonContext.Default.HelperModeDto, ct);
+
+    public Task<HelperModeDto> HelperResumeAsync(CancellationToken ct = default) => SendAsync(HttpMethod.Post, HelperMode + "/resume", AdminJsonContext.Default.HelperModeDto, ct);
+
+    /// <summary>Stops helping for good: the program starts again as a server</summary>
+    public Task HelperLeaveAsync(CancellationToken ct = default) => SendAsync(HttpMethod.Delete, HelperMode, ct);
 }

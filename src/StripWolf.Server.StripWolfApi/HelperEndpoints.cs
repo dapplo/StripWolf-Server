@@ -40,6 +40,13 @@ public static class HelperEndpoints
 
         var helper = app.MapGroup(HelperProtocol.Path).RequireAuthorization(Policies.Helper);
 
+        // it stops for good
+        helper.MapDelete("", async (HttpContext context, HelperDesk desk) =>
+        {
+            await desk.RemoveAsync(HelperAuthenticationHandler.Current(context).Id, context.RequestAborted);
+            return Results.NoContent();
+        });
+
         helper.MapGet("/folders", async (HttpContext context, HelperDesk desk) =>
         {
             context.Response.Headers.CacheControl = "no-store";

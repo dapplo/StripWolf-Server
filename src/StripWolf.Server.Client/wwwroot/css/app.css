@@ -624,6 +624,16 @@ table.table { width: 100%; border-collapse: collapse; }
 .auth-card .brand svg { width: 44px; height: 44px; }
 .auth-card h1 { font-size: 1.3rem; text-align: center; }
 .auth-card .btn.primary { width: 100%; margin-top: 6px; min-height: 42px; }
+.auth-card.wide { width: min(620px, 100%); }
+.auth-card .btn.choice { display: grid; justify-content: start; gap: 4px; width: 100%; margin-top: 12px; padding: 14px 16px; text-align: left; white-space: normal; }
+.helper-now p { text-align: center; }
+.helper-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
+.helper-figures dt { font-size: .8rem; color: var(--text-muted); }
+.helper-figures dd { margin: 0; }
+.helper-controls { margin-bottom: 24px; }
+.helper-controls .btn { flex: none; }
+.helper-folders { border-top: 1px solid var(--border); padding-top: 16px; }
+.helper-folders h2 { font-size: 1.05rem; margin: 0 0 4px; }
 .auth-alt { text-align: center; margin: 16px 0 0; font-size: .92rem; }
 .short-code-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.3rem; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
 .code-from-qr { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--ok); font-weight: 600; }

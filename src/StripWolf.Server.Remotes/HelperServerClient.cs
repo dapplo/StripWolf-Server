@@ -46,6 +46,13 @@ public sealed class HelperServerClient(RemoteTransport transport) : IHelperServe
                 return await PooledBufferStream.CopyFromAsync(body, MaxPageBytes, static () => new InvalidDataException("The page is too large"), token);
             }, cancellationToken);
 
+    public Task LeaveAsync(HelperConnection connection, CancellationToken cancellationToken) =>
+        SendAsync(connection.Address, connection.Key, HttpMethod.Delete, "", null, (response, _) =>
+        {
+            Check(response);
+            return Task.FromResult(true);
+        }, cancellationToken);
+
     private Task<T> JsonAsync<T>(string address, string? key, HttpMethod method, string path, HttpContent? content, JsonTypeInfo<T> type, CancellationToken cancellationToken) =>
         SendAsync(address, key, method, path, content, async (response, token) =>
         {

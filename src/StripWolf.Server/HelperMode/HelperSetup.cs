@@ -1,5 +1,4 @@
 using StripWolf.Server.Application.Helpers;
-using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.HelperMode;
 
@@ -19,7 +18,7 @@ internal sealed class HelperSetup(IHelperServer server, string folder, HelperArg
     {
         // what the options ask for is done once: later rounds (the server removed this helper) ask
         var settings = _paired || !(arguments.Setup || arguments.Code is not null) ? HelperSettings.Load(folder) : null;
-        if (settings is not null && arguments.Server is { } wanted && Normalize(wanted) != settings.Server)
+        if (settings is not null && arguments.Server is { } wanted && HelperPlaces.Normalize(wanted) != settings.Server)
         {
             settings = null;
         }
@@ -57,7 +56,7 @@ internal sealed class HelperSetup(IHelperServer server, string folder, HelperArg
             {
                 return null;
             }
-            if (Normalize(given) is not { } address)
+            if (HelperPlaces.Normalize(given) is not { } address)
             {
                 await output.WriteLineAsync($"\"{given}\" is no address of a server.");
                 given = null;
@@ -108,11 +107,11 @@ internal sealed class HelperSetup(IHelperServer server, string folder, HelperArg
         folders.AddRange(settings.Folders.Where(stored => folders.All(pair => pair.Server != stored.Server)));
         foreach (var library in known.Folders.DistinctBy(library => library.Path))
         {
-            if (folders.Any(pair => pair.Server == library.Path) || new HelperFolderMap(folders).LocalPath(library.Path) is { } inside && Directory.Exists(inside))
+            if (HelperPlaces.IsKnown(library.Path, folders))
             {
                 continue;
             }
-            var local = Beside(library.Path, folders);
+            var local = HelperPlaces.Beside(library.Path, folders);
             if (local is null && input is not null)
             {
                 await output.WriteLineAsync($"The comics of \"{library.Library}\" are in {library.Path} on the server.");
@@ -146,27 +145,6 @@ internal sealed class HelperSetup(IHelperServer server, string folder, HelperArg
         return null;
     }
 
-    /// <summary>A folder beside a known one: with /comics/English at \\nas\comics\English, /comics/Deutsch is \\nas\comics\Deutsch when that exists</summary>
-    private static string? Beside(string serverPath, IEnumerable<HelperFolderPair> folders)
-    {
-        var name = serverPath[(serverPath.LastIndexOfAny(['/', '\\']) + 1)..];
-        foreach (var pair in folders.Where(pair => pair.Local.Length > 0))
-        {
-            var cut = pair.Server.LastIndexOfAny(['/', '\\']);
-            if (cut < 0 || serverPath.Length != cut + 1 + name.Length || !serverPath.StartsWith(pair.Server[..(cut + 1)], StringComparison.Ordinal)
-                || !string.Equals(Path.GetFileName(Path.TrimEndingDirectorySeparator(pair.Local)), pair.Server[(cut + 1)..], StringComparison.OrdinalIgnoreCase)
-                || Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(pair.Local)) is not { } parent)
-            {
-                continue;
-            }
-            if (Path.Combine(parent, name) is var local && Directory.Exists(local))
-            {
-                return local;
-            }
-        }
-        return null;
-    }
-
     /// <summary>The answer, null when there is none (the input ended)</summary>
     private async Task<string?> AskAsync(string question, CancellationToken cancellationToken)
     {
@@ -179,8 +157,4 @@ internal sealed class HelperSetup(IHelperServer server, string folder, HelperArg
         // a console read cannot be cancelled: the wait for it can
         return (await Task.Run(input.ReadLine, CancellationToken.None).WaitAsync(cancellationToken))?.Trim();
     }
-
-    /// <summary>The address as the server is asked at; without http:// it is added. Null when it is none.</summary>
-    private static string? Normalize(string address) =>
-        PairingAddress.TryNormalize(address.Contains("://", StringComparison.Ordinal) ? address : "http://" + address, out var normalized, out _) ? normalized : null;
 }

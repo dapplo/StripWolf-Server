@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using StripWolf.Server.Application.Helpers;
+using StripWolf.Server.Application.Identification;
 
 namespace StripWolf.Server.HelperMode;
 
@@ -8,7 +9,8 @@ namespace StripWolf.Server.HelperMode;
 /// <param name="Server">The server's address</param>
 /// <param name="Key">The helper's key</param>
 /// <param name="Folders">The server's folders and where they are here; an empty place: not on this computer</param>
-internal sealed record HelperSettings(string Server, string Key, HelperFolderPair[] Folders)
+/// <param name="Speed">One of <see cref="IdentificationSpeeds"/>, null: the default</param>
+internal sealed record HelperSettings(string Server, string Key, HelperFolderPair[] Folders, string? Speed = null)
 {
     public const string FileName = "helper.json";
 

@@ -2399,6 +2399,56 @@ public static class Text
     public static string HelperPairedOn(System.DateTime date) => F("HelperPairedOn", DateAndTime(date));
     public static string HelperLastSeen(System.DateTime date) => F("HelperLastSeen", DateAndTime(date));
     public static string HelperRemoveConfirm(string name) => F("HelperRemoveConfirm", name);
+    public static string SetupChoice => L("SetupChoice");
+    public static string SetupNewServer => L("SetupNewServer");
+    public static string SetupNewServerHint => L("SetupNewServerHint");
+    public static string HelpAnotherServer => L("HelpAnotherServer");
+    public static string HelpAnotherServerHint => L("HelpAnotherServerHint");
+    public static string HelperPairIntro => L("HelperPairIntro");
+    public static string HelperServer => L("HelperServer");
+    public static string HelperCode => L("HelperCode");
+    public static string HelperCodeHint => L("HelperCodeHint");
+    public static string HelperOwnName => L("HelperOwnName");
+    public static string HelperConnect => L("HelperConnect");
+    public static string HelperBeServer => L("HelperBeServer");
+    public static string HelperNotRunning => L("HelperNotRunning");
+    public static string HelperPace => L("HelperPace");
+    public static string HelperPagesRead => L("HelperPagesRead");
+    public static string HelperFolders => L("HelperFolders");
+    public static string HelperFoldersIntro => L("HelperFoldersIntro");
+    public static string HelperFolderPlaceholder => L("HelperFolderPlaceholder");
+    public static string HelperFolderMissing => L("HelperFolderMissing");
+    public static string HelperNoFolders => L("HelperNoFolders");
+    public static string HelperStart => L("HelperStart");
+    public static string HelperLeave => L("HelperLeave");
+    public static string HelperLeaveConfirm => L("HelperLeaveConfirm");
+    public static string HelperOf(string server) => F("HelperOf", server);
+    public static string HelperLeft(long n) => F("HelperLeft", N(n));
+    public static string HelperFolderOnServer(string path) => F("HelperFolderOnServer", path);
+    public static string HelperVersionDiffers(string helper, string server) => F("HelperVersionDiffers", helper, server);
+    public static string HelperPhase(string? phase) => phase switch
+    {
+        "WORKING" => L("HelperState_WORKING"),
+        "WAITING" => L("HelperState_WAITING"),
+        "OTHER_VERSION" => L("HelperState_OTHER_VERSION"),
+        "UNREACHABLE" => L("HelperPhase_UNREACHABLE"),
+        "PAUSED" => L("HelperPhase_PAUSED"),
+        _ => L("HelperPhase_CONNECTING"),
+    };
+    public static string HelperProblem(string problem) => problem switch
+    {
+        "ADDRESS" => L("HelperProblem_ADDRESS"),
+        "CODE" => L("HelperProblem_CODE"),
+        "TOO_OLD" => L("HelperProblem_TOO_OLD"),
+        "REMOVED" => L("HelperProblem_REMOVED"),
+        _ => L("HelperProblem_UNREACHABLE"),
+    };
+    public static string HelperSpeedChoice(string speed) => speed switch
+    {
+        "QUIET" => L("SettingChoice_IdentificationSpeed_QUIET"),
+        "FAST" => L("SettingChoice_IdentificationSpeed_FAST"),
+        _ => L("SettingChoice_IdentificationSpeed_BALANCED"),
+    };
 
     public static string AccessAttempts => L("AccessAttempts");
     public static string AccessIntro => L("AccessIntro");

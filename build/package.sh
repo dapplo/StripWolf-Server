@@ -31,7 +31,6 @@ dotnet publish "$root/src/StripWolf.Server/StripWolf.Server.csproj" -c Release -
 rm -f "$stage/StripWolf.Server.Client.runtimeconfig.json"
 cp "$root/LICENSE" "$root/THIRD-PARTY-NOTICES.md" "$stage/"
 cp "$root/build/package/README.md" "$stage/README.md"
-case "$rid" in win-*) cp "$root/build/package/StripWolf Helper.cmd" "$stage/" ;; esac
 
 # Everything the server needs at runtime: the binary, SQLite and PDFium next to it, the browser client
 test -x "$stage/$exe" || test -f "$stage/$exe"

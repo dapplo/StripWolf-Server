@@ -393,8 +393,8 @@ library option **"ISBN from the imprint page (text recognition)"** (off by defau
   on a small NAS) and about 200 MB of memory while it runs, in the background once the barcodes of all libraries are read, with the lowest priority.
 - Every book is read **once** (again only when its file changes), and an interrupted run continues where it stopped.
 
-**A faster computer can help**: started as a *helper*, the program on a PC takes books off a slow NAS, for this search and the
-barcodes. An admin adds it on the page Helpers with a code; see [helpers.md](helpers.md).
+**A faster computer can help**: the same program on a PC, with **Help another server** chosen on its first page, takes books off a
+slow NAS, for this search and the barcodes. An admin adds it on the page Helpers with a code; see [helpers.md](helpers.md).
 
 The library card shows "Reading imprint pages (OCR): 28 of 40 books left" while it runs, and the ISBN row counts the books "from imprint
 (OCR)". How it works, the models and its limits: [ocr.md](ocr.md).

@@ -23,6 +23,10 @@ public interface IHelperServer
     /// <summary>A page of a book the helper has (positioned at the start; the caller disposes it), null when the server cannot read it</summary>
     /// <exception cref="HelperServerException">The server cannot be reached or does not know the helper.</exception>
     Task<PooledBufferStream?> ReadPageAsync(HelperConnection connection, string bookId, int page, CancellationToken cancellationToken);
+
+    /// <summary>The helper stops for good: the server forgets it</summary>
+    /// <exception cref="HelperServerException">The server cannot be reached or does not know the helper.</exception>
+    Task LeaveAsync(HelperConnection connection, CancellationToken cancellationToken);
 }
 
 /// <summary>What went wrong with the server</summary>

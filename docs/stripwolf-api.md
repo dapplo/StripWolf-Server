@@ -26,7 +26,7 @@ follow-up change to call `/api/stripwolf/v1` for them (for example whenever `GET
 Common rules:
 
 - **Authentication** as for every API call (`docs/api-auth.md`): `X-API-Key`, Basic, or the browser cookie. Anonymous requests get
-  401, except `claim`, `pairing/redeem`, `helper/pair`, `pairing/sign-in`, `account-setup/check` and `account-setup` (setup links, `docs/api-auth.md`) and `password-reset` (a lost admin password, `docs/api-auth.md`).
+  401, except `claim`, `pairing/redeem`, `helper/pair`, `helper-mode`, `pairing/sign-in`, `account-setup/check` and `account-setup` (setup links, `docs/api-auth.md`) and `password-reset` (a lost admin password, `docs/api-auth.md`).
 - **Access**: a user restricted to some libraries (or by age rating / sharing labels) never receives anything outside their access
   from these endpoints, not even ids. An item they cannot see behaves exactly like an item that does not exist.
 - **JSON** uses the Komga conventions: camelCase, nulls written, timestamps `yyyy-MM-ddTHH:mm:ssZ` (UTC), Spring's `Page` shape,
@@ -2071,9 +2071,27 @@ the one before. **403** for an API key: only a signed-in admin gives another com
 
 #### The helpers' own endpoints
 
-`POST helper/pair`, `GET helper/folders`, `POST helper/work` and `GET helper/books/{id}/pages/{number}` are the conversation between
+`POST helper/pair`, `DELETE helper` (it stops for good), `GET helper/folders`, `POST helper/work` and `GET helper/books/{id}/pages/{number}` are the conversation between
 two copies of this program. They are **no contract for other clients** and change without notice (`HelperProtocol`). `helper/pair` is
 anonymous and limited like `pairing/redeem`; the others take `Authorization: Bearer <helper key>` only (**401** otherwise).
+
+#### GET helper-mode
+
+Anonymous, `Cache-Control: no-store`: what this program is.
+
+```json
+{ "active": false, "canChoose": true, "helper": null }
+```
+
+`canChoose`: a new server (no user yet, not in Docker) asked by a browser on its own computer; it may still become a helper of
+another one ([helpers.md](helpers.md)). `active` is true, and `helper` says what it does, only when a helper answers: that is a
+program without this API but with `helper-mode/pair`, `/folders`, `/speed`, `/pause`, `/resume` and `DELETE helper-mode` for its own
+page, on its own computer only. They are no contract for other clients.
+
+#### POST helper-mode
+
+Makes a new server a helper: **202**, and it starts again as one. Needs `X-Requested-With: XMLHttpRequest`; **403** when `canChoose` is
+false.
 
 ### GET admin/settings
 

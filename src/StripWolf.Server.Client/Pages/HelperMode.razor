@@ -1,0 +1,200 @@
+@page "/helper"
+@layout BareLayout
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Admin
+
+@* The page of the program as a helper of another server (docs/helpers.md): only there, a server leaves it at once *@
+
+<PageTitle>@Text.HelpAnotherServer · @Text.AppName</PageTitle>
+
+<div class="auth">
+    @if (_status is not { } status)
+    {
+        <div class="spinner" role="status"><span class="visually-hidden">@Text.Loading</span></div>
+    }
+    else if (status.Step == "PAIR")
+    {
+        <form class="auth-card" @onsubmit="PairAsync" @onsubmit:preventDefault novalidate>
+            <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="icon.svg#logo" /></svg> @Text.AppName</div>
+            <h1>@Text.HelpAnotherServer</h1>
+            <p class="muted">@Text.HelperPairIntro</p>
+            @if (status.Problem is { } problem)
+            {
+                <p class="form-error" role="alert" data-testid="helper-problem">@Text.HelperProblem(problem)</p>
+            }
+            <div class="field">
+                <label for="helper-address">@Text.HelperServer</label>
+                <input id="helper-address" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="http://nas:25600" @bind="_address" />
+            </div>
+            <div class="field">
+                <label for="helper-code">@Text.HelperCode</label>
+                <input id="helper-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="helper-code-hint" @bind="_code" />
+                <span id="helper-code-hint" class="hint">@Text.HelperCodeHint</span>
+            </div>
+            <div class="field">
+                <label for="helper-name">@Text.HelperOwnName</label>
+                <input id="helper-name" type="text" autocomplete="off" maxlength="100" @bind="_name" />
+            </div>
+            <button type="submit" class="btn primary" disabled="@_busy" data-testid="helper-pair">@Text.HelperConnect</button>
+            <p class="auth-alt"><button type="button" class="link-btn" disabled="@_busy" data-testid="helper-back" @onclick="LeaveAsync">@Text.HelperBeServer</button></p>
+        </form>
+    }
+    else
+    {
+        <div class="auth-card wide">
+            <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="icon.svg#logo" /></svg> @Text.AppName</div>
+            <h1>@Text.HelperOf(Host(status.Server))</h1>
+            @if (status.Problem is { } problem)
+            {
+                <p class="form-error" role="alert" data-testid="helper-problem">@Text.HelperProblem(problem)</p>
+            }
+            @if (_lost)
+            {
+                <p class="form-error" role="alert">@Text.HelperNotRunning</p>
+            }
+
+            @if (status.Step == "RUN")
+            {
+                <section class="helper-now" aria-live="polite">
+                    <p><span class="chip @Tone(status.Phase)" data-testid="helper-phase" data-phase="@status.Phase">@Text.HelperPhase(status.Phase)</span></p>
+                    @if (status.Phase == "OTHER_VERSION")
+                    {
+                        <p class="small">@Text.HelperVersionDiffers(Short(status.Version), Short(status.ServerVersion))</p>
+                    }
+                    <dl class="helper-figures">
+                        <div><dt>@Text.HelperWork</dt><dd data-testid="helper-books">@Text.HelperBooks(status.Books)</dd><dd class="muted small">@Text.HelperCodes(status.Codes)</dd></div>
+                        <div><dt>@Text.HelperPace</dt><dd data-testid="helper-pace">@(status.BooksPerMinute is { } pace ? Text.HelperSpeed(pace) : "–")</dd><dd class="muted small">@Text.HelperHolding(status.Holding)</dd></div>
+                        <div><dt>@Text.HelperPagesRead</dt><dd>@Text.Bytes(status.Bytes)</dd>@if (status.LeftToServer > 0) { <dd class="muted small">@Text.HelperLeft(status.LeftToServer)</dd> }</div>
+                    </dl>
+                </section>
+                <div class="field-row helper-controls">
+                    <button type="button" class="btn" disabled="@_busy" data-testid="helper-pause" @onclick="() => ChangeAsync(status.Phase == PausedPhase ? Api.HelperResumeAsync(Token) : Api.HelperPauseAsync(Token))">@(status.Phase == PausedPhase ? Text.Resume : Text.Pause)</button>
+                    <select aria-label="@Text.HelperPace" disabled="@_busy" value="@status.Speed" data-testid="helper-speed" @onchange="e => ChangeAsync(Api.HelperSpeedAsync((string)e.Value!, Token))">
+                        @foreach (var speed in Speeds)
+                        {
+                            <option value="@speed">@Text.HelperSpeedChoice(speed)</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <HelperFolderForm First="@(status.Step == "FOLDERS")" OnSaved="SavedAsync" />
+            <p class="auth-alt"><button type="button" class="link-btn" disabled="@_busy" data-testid="helper-leave" @onclick="() => _leaving = true">@Text.HelperLeave</button></p>
+        </div>
+    }
+</div>
+
+@if (_leaving)
+{
+    <ConfirmDialog Title="@Text.HelperLeave" Message="@Text.HelperLeaveConfirm" ConfirmLabel="@Text.HelperLeave" OnCancel="() => _leaving = false" OnConfirm="LeaveAsync" />
+}
+
+@code {
+    private const string PausedPhase = "PAUSED";
+    private static readonly string[] Speeds = ["QUIET", "BALANCED", "FAST"];
+
+    private HelperStatusDto? _status;
+    private string _address = "";
+    private string _code = "";
+    private string _name = "";
+    private bool _busy;
+    private bool _lost;
+    private bool _leaving;
+
+    private static string Host(string? server) => Uri.TryCreate(server, UriKind.Absolute, out var address) ? address.Host : server ?? "";
+
+    /// <summary>The version without the commit it was built from</summary>
+    private static string Short(string? version) => version?.Split('+')[0] ?? "";
+
+    private static string Tone(string? phase) => phase switch
+    {
+        "WORKING" => "tag-ok",
+        "UNREACHABLE" or "OTHER_VERSION" => "tag-warn",
+        _ => "",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+        _address = _status?.Server ?? "";
+        _name = _status?.Name ?? "";
+        _ = WatchAsync(Token);
+    }
+
+    private async Task WatchAsync(CancellationToken token)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                if (!_busy)
+                {
+                    await RefreshAsync();
+                    StateHasChanged();
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // the page closed
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            var mode = await Api.HelperModeAsync(Token);
+            _lost = false;
+            if (_busy)
+            {
+                // something was pressed meanwhile: its answer is newer
+                return;
+            }
+            if (!mode.Active)
+            {
+                Nav.NavigateTo("", replace: true);
+                return;
+            }
+            _status = mode.Helper;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _lost = true;
+        }
+    }
+
+    private async Task PairAsync()
+    {
+        await ChangeAsync(Api.HelperPairAsync(_address, _code, _name, Token));
+        if (_status?.Step != "PAIR")
+        {
+            _code = "";
+        }
+    }
+
+    private async Task ChangeAsync(Task<HelperModeDto> change)
+    {
+        _busy = true;
+        await TryAsync(async () => _status = (await change).Helper);
+        _busy = false;
+    }
+
+    private Task SavedAsync()
+    {
+        Toaster.Info(Text.Saved);
+        return RefreshAsync();
+    }
+
+    private async Task LeaveAsync()
+    {
+        _leaving = false;
+        _busy = true;
+        if (await TryAsync(() => Api.HelperLeaveAsync(Token)) && await Api.WaitForHelperModeAsync(false, Token))
+        {
+            Nav.NavigateTo("", replace: true);
+        }
+        _busy = false;
+    }
+}

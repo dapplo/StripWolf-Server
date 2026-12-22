@@ -69,10 +69,9 @@ internal static class HelperHost
             .AddEnvironmentVariables()
             .Build();
         var options = configuration.GetSection(StripWolfOptions.Section).Get<StripWolfOptions>() ?? new StripWolfOptions();
-        options.DataPath = Path.GetFullPath(arguments.Data ?? Path.Combine(options.DataPath, "helper"), AppContext.BaseDirectory);
-        options.IdentificationSpeed = arguments.Speed ?? IdentificationSpeeds.Balanced;
-        // the hours of a server's setting are not this computer's
-        options.IdentificationSlot = "";
+        options.DataPath = Path.GetFullPath(options.DataPath, AppContext.BaseDirectory);
+        options.DataPath = arguments.Data is { } data ? Path.GetFullPath(data) : new HelperChoice(options).Folder;
+        SetSpeed(options, arguments.Speed ?? HelperSettings.Load(options.DataPath)?.Speed);
 
         await using var provider = Services(options, arguments.Verbose ? LogLevel.Debug : LogLevel.Warning).BuildServiceProvider();
 
@@ -122,14 +121,27 @@ internal static class HelperHost
     {
         var services = new ServiceCollection();
         services.AddLogging(logging => logging.SetMinimumLevel(level).AddSimpleConsole(console => console.SingleLine = true));
+        services.AddHelper(options);
+        return services;
+    }
+
+    /// <summary>The speed of a helper, whatever the settings of a server say (its hours are not this computer's)</summary>
+    internal static void SetSpeed(StripWolfOptions options, string? speed)
+    {
+        options.IdentificationSpeed = speed ?? IdentificationSpeeds.Balanced;
+        options.IdentificationSlot = "";
+    }
+
+    internal static void AddHelper(this IServiceCollection services, StripWolfOptions options)
+    {
         services.AddSingleton(options);
         services.AddSingleton(TimeProvider.System);
         services.AddBookSearches(options);
         services.AddSingleton<RemoteTransport>();
         services.AddSingleton<IHelperServer, HelperServerClient>();
         services.AddSingleton<HelperSearch>();
-        services.AddSingleton<HelperWorker>();
-        return services;
+        // one per run: the page starts it anew after a pause
+        services.AddTransient<HelperWorker>();
     }
 
     private static async Task WorkAsync(HelperWorker worker, HelperSettings settings, CancellationToken cancellationToken)

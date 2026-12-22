@@ -721,8 +721,8 @@ true, loaded with `launchctl load`; or simply start it in Terminal when needed.
 
 ## A second computer that helps
 
-The same download on a faster computer can search the comics for barcodes and ISBNs for a server on a NAS: start it with
-`StripWolf Helper.cmd` (Windows) or `./StripWolf.Server helper`. See [helpers.md](helpers.md).
+The same download on a faster computer can search the comics for barcodes and ISBNs for a server on a NAS: start it,
+open <http://localhost:25600> there and choose **Help another server**. See [helpers.md](helpers.md).
 
 ## Updating
 

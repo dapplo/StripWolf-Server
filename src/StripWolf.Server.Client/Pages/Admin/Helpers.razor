@@ -72,7 +72,7 @@
         <h2 id="helper-add">@Text.HelperAdd</h2>
         <ol>
             <li>@Text.HelperStepDownload(_version) <a href="https://github.com/dapplo/StripWolf-Server/releases" target="_blank" rel="noopener noreferrer">@Text.HelperDownloads</a></li>
-            <li>@Text.HelperStepStart <code>StripWolf.Server helper</code></li>
+            <li>@Text.HelperStepStart <code>http://localhost:25600</code></li>
             <li>@Text.HelperStepAnswer</li>
         </ol>
         <button type="button" class="btn primary" disabled="@_busy" data-testid="helper-code-new" @onclick="NewCodeAsync"><Icon Name="key" /> @(_code is null ? Text.HelperMakeCode : Text.NewCode)</button>

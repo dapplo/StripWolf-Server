@@ -31,6 +31,18 @@ do
         Args = [.. args, "--hostBuilder:reloadConfigOnChange=false"],
         ContentRootPath = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot")) ? AppContext.BaseDirectory : null,
     });
+    // HTTPS with a certificate of your own (Kestrel:Endpoints:Https:Url and :Certificate:Path, docs/install.md): the slim builder
+    // leaves Kestrel's HTTPS configuration out
+    builder.WebHost.UseKestrelHttpsConfiguration();
+    builder.AddServiceDefaults();
+
+    // "Help another server" was chosen on the first page (docs/helpers.md): a helper until that is taken back
+    if (StripWolf.Server.HelperMode.HelperPageHost.Choice(builder) is { IsHelper: true } choice)
+    {
+        restart = await StripWolf.Server.HelperMode.HelperPageHost.RunAsync(builder, choice);
+        continue;
+    }
+
     // Without an address of its own (--urls, ASPNETCORE_URLS, ASPNETCORE_HTTP_PORTS, Kestrel:Endpoints) the server listens like the
     // Docker image and Komga: port 25600 on every network interface, so other devices (the StripWolf app) can reach it.
     // Every endpoint but the public ones (docs/architecture.md) needs a signed-in user. Kestrel's own default would be localhost:5000.
@@ -38,10 +50,6 @@ do
     {
         builder.WebHost.UseUrls(StripWolf.Server.Configuration.ListenAddress.Default);
     }
-    // HTTPS with a certificate of your own (Kestrel:Endpoints:Https:Url and :Certificate:Path, docs/install.md): the slim builder
-    // leaves Kestrel's HTTPS configuration out
-    builder.WebHost.UseKestrelHttpsConfiguration();
-    builder.AddServiceDefaults();
     builder.AddStripWolf();
 
     await using var app = builder.Build();

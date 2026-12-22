@@ -2625,8 +2625,8 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="HelperAdd" xml:space="preserve"><value>Helfer hinzufügen</value></data>
   <data name="HelperStepDownload" xml:space="preserve"><value>Lade auf dem anderen Computer StripWolf Server in derselben Version wie dieser Server ({0}) herunter und entpacke ihn.</value></data>
   <data name="HelperDownloads" xml:space="preserve"><value>Downloads</value></data>
-  <data name="HelperStepStart" xml:space="preserve"><value>Starte ihn als Helfer: unter Windows mit „StripWolf Helper.cmd“, sonst mit</value></data>
-  <data name="HelperStepAnswer" xml:space="preserve"><value>Er fragt nach der Adresse dieses Servers, nach dem Code unten und nach den Ordnern deiner Bibliotheken auf dem Computer.</value></data>
+  <data name="HelperStepStart" xml:space="preserve"><value>Starte ihn dort und öffne im Browser dieses Computers die Adresse:</value></data>
+  <data name="HelperStepAnswer" xml:space="preserve"><value>Wähle „Einem anderen Server helfen“ und gib die Adresse dieses Servers, den Code unten und die Ordner deiner Bibliotheken auf dem Computer ein.</value></data>
   <data name="HelperServerAddress" xml:space="preserve"><value>Adresse dieses Servers:</value></data>
   <data name="HelperMakeCode" xml:space="preserve"><value>Code erstellen</value></data>
   <data name="HelperPaired" xml:space="preserve"><value>{0} ist verbunden</value></data>
@@ -2650,6 +2650,41 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="HelperNeverSeen" xml:space="preserve"><value>Nie verbunden</value></data>
   <data name="HelperRemoveConfirm" xml:space="preserve"><value>{0} entfernen? Er hilft dann nicht mehr, und die Bücher, die er gerade hat, gehen an den Server zurück. Was er gefunden hat, bleibt.</value></data>
   <data name="HelperRestSetting" xml:space="preserve"><value>Während ein Helfer sucht, kann dieser Server seine eigene Suche ruhen lassen:</value></data>
+  <data name="SetupChoice" xml:space="preserve"><value>Was soll StripWolf auf diesem Computer tun?</value></data>
+  <data name="SetupNewServer" xml:space="preserve"><value>Einen neuen Server einrichten</value></data>
+  <data name="SetupNewServerHint" xml:space="preserve"><value>Mit eigenen Comics und Benutzern</value></data>
+  <data name="HelpAnotherServer" xml:space="preserve"><value>Einem anderen Server helfen</value></data>
+  <data name="HelpAnotherServerHint" xml:space="preserve"><value>Dieser Computer durchsucht die Comics eines vorhandenen StripWolf-Servers nach Barcodes und ISBNs</value></data>
+  <data name="HelperPairIntro" xml:space="preserve"><value>Verbinde diesen Computer mit deinem StripWolf-Server.</value></data>
+  <data name="HelperServer" xml:space="preserve"><value>Adresse des Servers</value></data>
+  <data name="HelperCode" xml:space="preserve"><value>Code</value></data>
+  <data name="HelperCodeHint" xml:space="preserve"><value>Der Server erstellt ihn auf seiner Seite „Helfer“</value></data>
+  <data name="HelperOwnName" xml:space="preserve"><value>Name dieses Computers</value></data>
+  <data name="HelperConnect" xml:space="preserve"><value>Verbinden</value></data>
+  <data name="HelperBeServer" xml:space="preserve"><value>Stattdessen einen neuen Server einrichten</value></data>
+  <data name="HelperOf" xml:space="preserve"><value>Hilft {0}</value></data>
+  <data name="HelperNotRunning" xml:space="preserve"><value>StripWolf Server läuft auf diesem Computer nicht.</value></data>
+  <data name="HelperPhase_CONNECTING" xml:space="preserve"><value>Verbindet</value></data>
+  <data name="HelperPhase_UNREACHABLE" xml:space="preserve"><value>Der Server antwortet nicht, neuer Versuch folgt</value></data>
+  <data name="HelperPhase_PAUSED" xml:space="preserve"><value>Pausiert</value></data>
+  <data name="HelperVersionDiffers" xml:space="preserve"><value>Dieses Programm ({0}) findet Codes anders als der Server ({1}), deshalb nimmt der Server keine Ergebnisse an. Bringe beide auf dieselbe Version.</value></data>
+  <data name="HelperPace" xml:space="preserve"><value>Geschwindigkeit</value></data>
+  <data name="HelperPagesRead" xml:space="preserve"><value>Gelesene Seiten</value></data>
+  <data name="HelperLeft" xml:space="preserve"><value>{0} dem Server überlassen</value></data>
+  <data name="HelperFolders" xml:space="preserve"><value>Ordner</value></data>
+  <data name="HelperFoldersIntro" xml:space="preserve"><value>Wo liegen die Comics des Servers auf diesem Computer? Mit dem freigegebenen Ordner des Servers geht es am schnellsten. Lass ein Feld leer, um die Comics über den Server zu lesen.</value></data>
+  <data name="HelperFolderPlaceholder" xml:space="preserve"><value>\\nas\comics</value></data>
+  <data name="HelperFolderOnServer" xml:space="preserve"><value>{0} auf dem Server</value></data>
+  <data name="HelperFolderMissing" xml:space="preserve"><value>Diesen Ordner gibt es auf diesem Computer nicht</value></data>
+  <data name="HelperNoFolders" xml:space="preserve"><value>Der Server hat noch keine Bibliotheken.</value></data>
+  <data name="HelperStart" xml:space="preserve"><value>Mit dem Helfen beginnen</value></data>
+  <data name="HelperLeave" xml:space="preserve"><value>Diesem Server nicht mehr helfen</value></data>
+  <data name="HelperLeaveConfirm" xml:space="preserve"><value>Der Server vergisst diesen Computer, und die Bücher, die er gerade hat, gehen zurück. Was er gefunden hat, bleibt. StripWolf fragt danach wieder, was es auf diesem Computer tun soll.</value></data>
+  <data name="HelperProblem_ADDRESS" xml:space="preserve"><value>Das ist keine Adresse eines Servers.</value></data>
+  <data name="HelperProblem_CODE" xml:space="preserve"><value>Der Code ist falsch oder abgelaufen. Erstelle auf dem Server einen neuen.</value></data>
+  <data name="HelperProblem_UNREACHABLE" xml:space="preserve"><value>Unter dieser Adresse antwortet kein StripWolf-Server.</value></data>
+  <data name="HelperProblem_TOO_OLD" xml:space="preserve"><value>Der Server ist zu alt für Helfer. Aktualisiere ihn zuerst.</value></data>
+  <data name="HelperProblem_REMOVED" xml:space="preserve"><value>Dieser Computer wurde auf dem Server entfernt. Verbinde ihn mit einem neuen Code wieder.</value></data>
   <data name="SettingLabel_HelpersReplaceServer" xml:space="preserve"><value>Barcode- und OCR-Suche den Helfern überlassen</value></data>
   <data name="SettingHint_HelpersReplaceServer" xml:space="preserve"><value>Solange ein Helfer (ein anderer Computer, siehe „Helfer“) Bücher zu durchsuchen hat, sucht dieser Server nicht selbst und bleibt kühl. Aus: Beide suchen, das geht schneller. Ohne verbundenen Helfer sucht der Server immer selbst.</value></data>
 </root>

@@ -19,7 +19,7 @@ namespace StripWolf.Server.Tests.Server;
 /// The helpers (docs/helpers.md): a server that hands out its barcode and text searches, and the helper program itself working for
 /// it. The server is too hot for its own searches in most tests, so every result is a helper's.
 /// </summary>
-public class HelperTests
+public partial class HelperTests
 {
     private const string Admin = "/api/stripwolf/v1/admin/helpers";
     private const string Work = HelperProtocol.Path + "/work";

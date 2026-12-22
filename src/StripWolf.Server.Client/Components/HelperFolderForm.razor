@@ -1,0 +1,96 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Admin
+
+@* Where the folders of the server are on this computer, on the page of a helper (docs/helpers.md) *@
+
+<form class="helper-folders" @onsubmit="SaveFoldersAsync" @onsubmit:preventDefault novalidate>
+    <h2>@Text.HelperFolders</h2>
+    <p class="muted small">@Text.HelperFoldersIntro</p>
+    @if (_folders is null)
+    {
+        @if (_foldersFailed)
+        {
+            <p class="form-error" role="alert">@Text.HelperProblem("UNREACHABLE")</p>
+            <button type="button" class="btn" @onclick="LoadFoldersAsync">@Text.Retry</button>
+        }
+        else
+        {
+            <div class="spinner" role="status"><span class="visually-hidden">@Text.Loading</span></div>
+        }
+    }
+    else if (_folders.Count == 0)
+    {
+        <p data-testid="helper-no-folders">@Text.HelperNoFolders</p>
+        <button type="button" class="btn" @onclick="LoadFoldersAsync">@Text.Retry</button>
+    }
+    else
+    {
+        @foreach (var (folder, index) in _folders.Select((folder, index) => (folder, index)))
+        {
+            <div class="field" @key="folder.Server" data-testid="helper-folder">
+                <label for="helper-folder-@index">@(folder.Library ?? folder.Server)</label>
+                <input id="helper-folder-@index" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="@Text.HelperFolderPlaceholder" aria-describedby="helper-folder-hint-@index"
+                       aria-invalid="@(folder.Missing ? "true" : null)" @bind="folder.Local" />
+                @if (folder.Missing)
+                {
+                    <span id="helper-folder-hint-@index" class="hint warn" role="alert" data-testid="helper-folder-missing">@Text.HelperFolderMissing</span>
+                }
+                else
+                {
+                    <span id="helper-folder-hint-@index" class="hint">@Text.HelperFolderOnServer(folder.Server)</span>
+                }
+            </div>
+        }
+        <button type="submit" class="btn @(First ? "primary" : "")" disabled="@_busy" data-testid="helper-folders-save">@(First ? Text.HelperStart : Text.Save)</button>
+    }
+</form>
+
+@code {
+    /// <summary>The helper has no folders yet: it starts when they are saved</summary>
+    [Parameter] public bool First { get; set; }
+
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    /// <summary>A folder of the server while it is edited</summary>
+    private sealed class Folder(HelperFolderDto folder)
+    {
+        public string? Library { get; } = folder.Library;
+        public string Server { get; } = folder.Server;
+        public string? Local { get; set; } = folder.Local;
+        public bool Missing { get; } = folder is { Found: false, Local.Length: > 0 };
+    }
+
+    private List<Folder>? _folders;
+    private bool _foldersFailed;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadFoldersAsync();
+
+    private async Task LoadFoldersAsync()
+    {
+        (_folders, _foldersFailed) = (null, false);
+        try
+        {
+            _folders = [.. (await Api.HelperFoldersAsync(Token)).Select(folder => new Folder(folder))];
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _foldersFailed = true;
+        }
+    }
+
+    private async Task SaveFoldersAsync()
+    {
+        _busy = true;
+        await TryAsync(async () =>
+        {
+            var given = _folders!.Select(folder => new HelperFolderDto(folder.Library, folder.Server, folder.Local, false)).ToArray();
+            _folders = [.. (await Api.SetHelperFoldersAsync(given, Token)).Select(folder => new Folder(folder))];
+            if (!_folders.Exists(folder => folder.Missing))
+            {
+                await OnSaved.InvokeAsync();
+            }
+        });
+        _busy = false;
+    }
+}
