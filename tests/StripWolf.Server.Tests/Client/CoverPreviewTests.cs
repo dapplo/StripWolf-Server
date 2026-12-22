@@ -61,6 +61,18 @@ public class CoverPreviewTests
     }
 
     [Fact]
+    public void A_picture_a_scanner_added_is_not_the_back_cover()
+    {
+        // Robin's Cyann 1: page 138 is the back cover, page 139 an airship
+        PageDto[] pages = [Page(1) with { Width = 2560, Height = 3573 }, Page(2) with { Width = 2560, Height = 3636 },
+            Page(3) with { Width = 2560, Height = 3585 }, Page(4) with { Width = 1920, Height = 1080 }];
+        Assert.Equal(3, CoverPreview.BackPage(pages, skipAds: true)!.Number);
+        Assert.Equal(3, CoverPreview.BackPage(pages, skipAds: false)!.Number);
+        pages[3] = pages[3] with { Type = "BackCover" };
+        Assert.Equal(4, CoverPreview.BackPage(pages, skipAds: true)!.Number);
+    }
+
+    [Fact]
     public void There_is_no_back_cover_without_another_page_or_when_the_front_shows_back_and_front()
     {
         Assert.Null(CoverPreview.BackPage([], skipAds: true));
