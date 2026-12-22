@@ -205,7 +205,8 @@ public partial class HelperTests
             Assert.True(right["found"]!.GetValue<bool>());
 
             await UntilAsync(async () => (await StatusAsync(browser))["books"]!.GetValue<int>() == 3);
-            Assert.Equal((BarcodeIsbn, "BARCODE"), (await setup.IsbnsAsync())["Bars 1"]);
+            // the helper counts a book when it is searched, the server knows the code once the result is sent
+            await UntilAsync(async () => (await setup.IsbnsAsync())["Bars 1"] == (BarcodeIsbn, "BARCODE"));
             await UntilAsync(async () => Phase(await StatusAsync(browser)) == "WAITING");
 
             // where the pages came from, what the time went into, and the books with what was found

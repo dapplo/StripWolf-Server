@@ -101,8 +101,14 @@ public class AnalysisRecoveryTests
             // the test server does not scan on startup (StripWolf:ScanOnStartup false, the library's own option is off)
             server = await server.RestartAsync();
             using var restarted = server.WithApiKey(key);
-            await server.WaitForIdleAsync();
-            Assert.All(await StatusesAsync(restarted), status => Assert.Equal("READY", status));
+            // the start looks for unfinished work in the background: the queue may be idle before that
+            List<string> statuses;
+            for (var tries = 0; (statuses = await StatusesAsync(restarted)).Contains("UNKNOWN") && tries < 300; tries++)
+            {
+                await Task.Delay(100, Ct);
+            }
+            Assert.Equal(6, statuses.Count);
+            Assert.All(statuses, status => Assert.Equal("READY", status));
         }
         finally
         {
