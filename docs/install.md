@@ -501,8 +501,9 @@ checksum file for each:
 
 Every merge to `main` is published as a **pre-release** with the same files, versioned as the next release plus the number of
 commits (`0.2.0-ci.137`; [`build/version.sh`](../build/version.sh)); the newest 10 are kept. Stable releases come from tags
-(`v1.2.0`; a suffix such as `v1.2.0-beta.1` makes a hand-made pre-release). Builds of pull requests are only on the "Standalone
-downloads" workflow run page (Actions tab, "Artifacts"; signed in to GitHub). All of it is built by
+(`v1.2.0`; a suffix such as `v1.2.0-beta.1` makes a hand-made pre-release). Pull requests
+make no downloads; a branch built by hand with the "Downloads and image" workflow has them on its run page (Actions tab,
+"Artifacts"; signed in to GitHub). All of it is built by
 [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 
 Each archive unpacks into one folder (the Linux x64 one: about 31 MB packed, 63 MB unpacked):

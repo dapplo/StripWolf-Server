@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Not for documentation only, except the API document that ApiDocumentationTests compares with the endpoints
+    paths: ["**", "!docs/**", "!**/*.md", "docs/stripwolf-api.md"]
 
 # A newer push to a pull request cancels its older run; main always finishes
 concurrency:
