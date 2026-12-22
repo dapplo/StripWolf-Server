@@ -989,6 +989,7 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .pairing-code .qr { width: min(240px, 100%); height: auto; border-radius: 8px; border: 1px solid var(--border); background: #fff; }
 .pairing-side p { margin: 4px 0; }
 .short-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.6rem; font-weight: 700; letter-spacing: .12em; margin: 4px 0 8px; }
+.helper-list { margin-bottom: 16px; }
 .pairing-connected { display: flex; flex-basis: 100%; gap: 8px; align-items: center; color: var(--ok); font-weight: 600; margin: 0; }
 .pairing-connected svg { flex: none; width: 20px; height: 20px; }
 .pairing-connected-block { flex-basis: 100%; }

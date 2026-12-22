@@ -50,7 +50,7 @@ public sealed class WriteTargets(ILibraryRepository libraries, ConversionService
         {
             return new WriteTarget(WriteTargetState.Missing, null, null);
         }
-        if (PageReader.FormatOf(info) == BookFormat.Cbz)
+        if (PageFiles.FormatOf(info) == BookFormat.Cbz)
         {
             return new WriteTarget(LibraryFiles.CanDelete(library, path) ? WriteTargetState.Writable : WriteTargetState.ReadOnly, library, path);
         }

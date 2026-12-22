@@ -6,6 +6,13 @@ if (args is ["--self-check"])
     return await SelfCheck.RunAsync();
 }
 
+// "helper": this computer helps another StripWolf Server (docs/helpers.md) instead of being one
+if (args is ["helper", ..])
+{
+    StripWolf.Server.Application.Infrastructure.NativeHeap.LimitArenas();
+    return await StripWolf.Server.HelperMode.HelperHost.RunAsync(args[1..]);
+}
+
 // Fewer glibc malloc arenas: less free but resident native heap (see NativeHeap)
 StripWolf.Server.Application.Infrastructure.NativeHeap.LimitArenas();
 

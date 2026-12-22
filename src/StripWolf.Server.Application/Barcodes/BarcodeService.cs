@@ -21,28 +21,23 @@ namespace StripWolf.Server.Application.Barcodes;
 /// </para>
 /// </summary>
 public sealed class BarcodeService(
-    IBarcodeReader barcodeReader,
+    BarcodeSearch search,
     ILibraryRepository libraries,
     IBookRepository books,
     IBarcodeRepository barcodes,
-    PageReader pages,
+    SearchPageFiles pageFiles,
     ArchiveCache archives,
-    PdfPages pdfPages,
-    IPdfRenderer pdf,
-    IImageProcessor images,
     TaskQueue queue,
     ScanProgressTracker progressTracker,
     BookSearchRunner runner,
     IdentificationWorkers workers,
     BookReadAhead readAhead,
     KnownIdentificationService known,
-    BackgroundThreads background,
+    SharedSearches searches,
+    Helpers.HelperPresence helpers,
     TimeProvider clock,
     ILogger<BarcodeService> logger)
 {
-    /// <summary>Long edge of a PDF page rendered for the search (a PDF without a converted CBZ)</summary>
-    private const int PdfRenderLongEdge = 1600;
-
     /// <summary>
     /// Whether a run would find books to search (<see cref="Scanning.UnfinishedWork"/>). Like a run that finds none, it shows the
     /// library's whole stored search on its last task when there is nothing to search (deleted books leave the counts).
@@ -53,13 +48,13 @@ public sealed class BarcodeService(
         {
             return false;
         }
-        if ((await barcodes.ListPendingAsync(library.Id, barcodeReader.Version, cancellationToken)).Count > 0)
+        if ((await barcodes.ListPendingAsync(library.Id, search.Version, cancellationToken)).Count > 0)
         {
             return true;
         }
         if (progressTracker.Find(library.Id) is { } current)
         {
-            current.BarcodesStarted(await barcodes.CountAsync(library.Id, barcodeReader.Version, cancellationToken));
+            current.BarcodesStarted(await barcodes.CountAsync(library.Id, search.Version, cancellationToken));
         }
         return false;
     }
@@ -77,23 +72,30 @@ public sealed class BarcodeService(
         }
         // books whose file has results from an identification file take them over first: those need no reading (and no waiting)
         await known.ApplyAsync(library, cancellationToken);
+        if (helpers.ServerRests)
+        {
+            helpers.Rest(new ReadBarcodesTask(libraryId));
+            return;
+        }
         if (!await runner.WaitForConversionsAsync(Self, cancellationToken))
         {
             Yield(libraryId);
             return;
         }
-        var pending = await barcodes.ListPendingAsync(libraryId, barcodeReader.Version, cancellationToken);
+        // helpers take books from it too (docs/helpers.md)
+        var pending = searches.Of(SearchKind.Barcode, libraryId);
+        await pending.FillAsync(async () => await PendingAsync(libraryId, cancellationToken), cancellationToken);
         // counted with the library's last task (like its conversions, also after it ended), else as a task of its own; the counts
         // are the library's whole stored search, so books searched before (moved ones too) stay counted and deleted ones leave
         var current = progressTracker.Find(libraryId);
         if (pending.Count == 0)
         {
-            current?.BarcodesStarted(await barcodes.CountAsync(libraryId, barcodeReader.Version, cancellationToken));
+            current?.BarcodesStarted(await barcodes.CountAsync(libraryId, search.Version, cancellationToken));
             return;
         }
         var own = current is null;
         var progress = current ?? progressTracker.Start(libraryId, ScanKinds.Barcodes, 1, ScanPhases.Analyzing);
-        progress.BarcodesStarted(await barcodes.CountAsync(libraryId, barcodeReader.Version, cancellationToken));
+        progress.BarcodesStarted(await barcodes.CountAsync(libraryId, search.Version, cancellationToken));
         var count = workers.Books;
         logger.LogInformation("Reading the barcodes of {Count} books of library {Library}, {Workers} at the same time", pending.Count, library.Name, count);
         var lookupBatch = new IsbnLookupBatch();
@@ -103,7 +105,7 @@ public sealed class BarcodeService(
         using var booksAhead = readAhead.Begin(library, count);
         try
         {
-            var finished = await runner.RunAsync(Self, pending, count, () => workers.Books, async (_, bookId, token) =>
+            var finished = await runner.RunAsync(Self, pending, count, () => helpers.ServerRests ? 0 : workers.Books, async (_, bookId, token) =>
             {
                 bool isbn, upc;
                 try
@@ -112,6 +114,7 @@ public sealed class BarcodeService(
                 }
                 finally
                 {
+                    pending.Done(bookId);
                     booksAhead.Done(bookId);
                 }
                 Interlocked.Increment(ref done);
@@ -169,6 +172,10 @@ public sealed class BarcodeService(
         }
     }
 
+    /// <summary>The books of a library that need the search, in its order</summary>
+    internal async Task<IBookQueue> PendingAsync(string libraryId, CancellationToken cancellationToken) =>
+        new BookList(await barcodes.ListPendingAsync(libraryId, search.Version, cancellationToken));
+
     /// <summary>
     /// Searches one book's pages (<see cref="BarcodePages"/>: back cover, front cover, the indicia pages) until one has a barcode,
     /// and stores the result: whether the book got an ISBN, and whether, without one, the barcode is an issue UPC (with its 5-digit
@@ -185,43 +192,15 @@ public sealed class BarcodeService(
             // gone or changed meanwhile: the next scan sees it
             return (false, false);
         }
-        var candidates = BarcodePages.Candidates(pageList.ConvertAll(entry => entry.Shape));
         var book = new ReadableBook(info, path);
         var cached = archives.Contains(path);
         // a place of its own in the archive cache while the book is searched (several are at the same time)
         using var place = archives.ReserveForBackgroundWork();
-        BarcodeResult? barcode = null;
-        // the first page that shows a barcode the reader could not read: the OCR reads its digits (docs/ocr.md, "Close-up of a barcode")
-        int? unreadPage = null;
-        var page = pageList[^1];
-        var failed = 0;
-        // a solid archive is read once for all its candidate pages, not once per page
-        await using var ahead = pages.Ahead(book, [.. candidates.Select(number => pageList[number - 1])]);
+        await using var source = pageFiles.Open(book, BarcodeSearch.Pages(pageList));
+        BarcodeScan scan;
         try
         {
-            foreach (var number in candidates)
-            {
-                var candidate = pageList[number - 1];
-                try
-                {
-                    (barcode, var seen) = await ReadAsync(book, candidate, ahead, cancellationToken);
-                    if (seen)
-                    {
-                        unreadPage ??= candidate.Number;
-                    }
-                }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                {
-                    logger.LogDebug("Page {Page} of book {BookId} could not be searched for a barcode: {Reason}", candidate.Number, bookId, exception.Message);
-                    failed++;
-                    continue;
-                }
-                if (barcode is not null)
-                {
-                    page = candidate;
-                    break;
-                }
-            }
+            scan = await search.SearchAsync(bookId, pageList, source, cancellationToken);
         }
         finally
         {
@@ -233,53 +212,18 @@ public sealed class BarcodeService(
                 archives.ReleaseAfterBackgroundWork(path);
             }
         }
-        var result = barcode is not null ? BarcodeResults.Found
-            : failed > 0 && failed == candidates.Count ? BarcodeResults.Failed
-            : BarcodeResults.None;
-        if (!store)
-        {
-            return (barcode?.Isbn is not null, barcode is { Isbn: null } && IssueCodes.IsUpc(Gtin.DuplicateKey(barcode.Stored)));
-        }
-        var isbn = await barcodes.SaveAsync(bookId, info.FileSize, info.FileLastModified, barcodeReader.Version, result, barcode?.Stored, page.Number, barcode?.Isbn,
-            barcode is null ? unreadPage : null, cancellationToken);
-        return (isbn, !isbn && barcode is not null && IssueCodes.IsUpc(Gtin.DuplicateKey(barcode.Stored)));
+        return store ? await StoreAsync(info, scan, cancellationToken) : (scan.Isbn is not null, scan.IsIssueUpc);
     }
 
-    /// <summary>The barcode of a decoded page, or whether it shows one that could not be read</summary>
-    private (BarcodeResult? Barcode, bool Seen) Search(LuminanceImage page) =>
-        barcodeReader.Find(page) is { } barcode ? (barcode, false) : (null, BarcodeBox.Find(page) is not null);
-
     /// <summary>
-    /// The barcode of a page, or whether it shows one that could not be read: a PDF page from its converted CBZ or rendered (not
-    /// cached), any other page from the archive
+    /// Stores what a search of the file state <paramref name="info"/> found: whether the book got an ISBN, and whether, without one,
+    /// the barcode is an issue UPC for the lookup
     /// </summary>
-    private async Task<(BarcodeResult? Barcode, bool Seen)> ReadAsync(ReadableBook book, BookPageInfo page, PagesAhead? ahead, CancellationToken cancellationToken)
+    internal async Task<(bool Isbn, bool Upc)> StoreAsync(BookFileInfo info, BarcodeScan scan, CancellationToken cancellationToken)
     {
-        if (PdfPages.IsPdf(book.Info))
-        {
-            await using (var converted = await pdfPages.ReadConvertedAsync(book, page.Number, cancellationToken))
-            {
-                if (converted is not null)
-                {
-                    return await images.ReadLuminanceAsync(converted, barcodeReader.MinLongEdge, Search, cancellationToken, WorkPriority.Background);
-                }
-            }
-            using var image = await pdf.GetPageImageAsync(book.Path, page.Number - 1, PdfRenderLongEdge, PdfPriority.Bulk, cancellationToken);
-            if (image.IsJpeg)
-            {
-                // copied into pooled blocks, not into one array on the large object heap
-                await using var jpeg = new PooledBufferStream();
-                jpeg.Write(image.Jpeg.Span);
-                jpeg.Position = 0;
-                return await images.ReadLuminanceAsync(jpeg, barcodeReader.MinLongEdge, Search, cancellationToken, WorkPriority.Background);
-            }
-            return (await background.Run(() => barcodeReader.FindInPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel), cancellationToken), false);
-        }
-        // an archive opened for this is closed by the caller once the book's pages are searched
-        await using (var bytes = await pages.ReadPageAsync(book, page, cancellationToken, ahead))
-        {
-            return await images.ReadLuminanceAsync(bytes, barcodeReader.MinLongEdge, Search, cancellationToken, WorkPriority.Background);
-        }
+        var isbn = await barcodes.SaveAsync(info.Id, info.FileSize, info.FileLastModified, search.Version, scan.Result, scan.Code, scan.Page, scan.Isbn,
+            scan.UnreadPage, cancellationToken);
+        return (isbn, !isbn && scan.Code is not null && IssueCodes.IsUpc(Gtin.DuplicateKey(scan.Code)));
     }
 
     /// <summary>This search as a task, for <see cref="Scanning.TaskQueue.HasWaitingAhead"/> (its order is the same for every library)</summary>

@@ -2614,4 +2614,36 @@ The link works once, until {1}.</value></data>
   <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Create a free Metron account</value></data>
   <data name="KeyPage_MetronTokens" xml:space="preserve"><value>Create an API token at Metron</value></data>
   <data name="KeyPage_RemoteApiKeys" xml:space="preserve"><value>Open the API keys page of that server</value></data>
+  <data name="Helpers" xml:space="preserve"><value>Helpers</value></data>
+  <data name="HelpersIntro" xml:space="preserve"><value>A faster computer in your network can search the comics for barcodes and ISBNs together with the server. It runs the same program as the server, reads the comics from the shared folder (or through the server) and sends back only what it found. It can be started and stopped at any time.</value></data>
+  <data name="HelperAdd" xml:space="preserve"><value>Add a helper</value></data>
+  <data name="HelperStepDownload" xml:space="preserve"><value>On the other computer, download StripWolf Server in the same version as this server ({0}) and unpack it.</value></data>
+  <data name="HelperDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="HelperStepStart" xml:space="preserve"><value>Start it as a helper: on Windows with “StripWolf Helper.cmd”, elsewhere with</value></data>
+  <data name="HelperStepAnswer" xml:space="preserve"><value>It asks for the address of this server, for the code below and for the folders of your libraries on that computer.</value></data>
+  <data name="HelperServerAddress" xml:space="preserve"><value>Address of this server:</value></data>
+  <data name="HelperMakeCode" xml:space="preserve"><value>Make a code</value></data>
+  <data name="HelperPaired" xml:space="preserve"><value>{0} is connected</value></data>
+  <data name="HelpersNone" xml:space="preserve"><value>No helper yet.</value></data>
+  <data name="HelperName" xml:space="preserve"><value>Computer</value></data>
+  <data name="HelperState" xml:space="preserve"><value>State</value></data>
+  <data name="HelperWork" xml:space="preserve"><value>Searched so far</value></data>
+  <data name="HelperState_WORKING" xml:space="preserve"><value>Searching</value></data>
+  <data name="HelperState_WAITING" xml:space="preserve"><value>Waiting for books</value></data>
+  <data name="HelperState_OTHER_VERSION" xml:space="preserve"><value>Other version</value></data>
+  <data name="HelperState_AWAY" xml:space="preserve"><value>Not connected</value></data>
+  <data name="HelperOtherVersionHint" xml:space="preserve"><value>Its program ({0}) finds codes in another way than this server ({1}), so the server takes no results from it. Bring both to the same version.</value></data>
+  <data name="HelperHolding_1" xml:space="preserve"><value>{0} book at hand</value></data>
+  <data name="HelperHolding_2" xml:space="preserve"><value>{0} books at hand</value></data>
+  <data name="HelperSpeed" xml:space="preserve"><value>{0} books a minute</value></data>
+  <data name="HelperBooks_1" xml:space="preserve"><value>{0} book</value></data>
+  <data name="HelperBooks_2" xml:space="preserve"><value>{0} books</value></data>
+  <data name="HelperCodes" xml:space="preserve"><value>{0} with a code</value></data>
+  <data name="HelperPairedOn" xml:space="preserve"><value>Paired {0}</value></data>
+  <data name="HelperLastSeen" xml:space="preserve"><value>Last seen {0}</value></data>
+  <data name="HelperNeverSeen" xml:space="preserve"><value>Never connected</value></data>
+  <data name="HelperRemoveConfirm" xml:space="preserve"><value>Remove {0}? It stops helping, and the books it has go back to the server. What it found stays.</value></data>
+  <data name="HelperRestSetting" xml:space="preserve"><value>While a helper searches, this server can rest its own search:</value></data>
+  <data name="SettingLabel_HelpersReplaceServer" xml:space="preserve"><value>Leave the barcode and OCR search to helpers</value></data>
+  <data name="SettingHint_HelpersReplaceServer" xml:space="preserve"><value>While a helper (another computer, see “Helpers”) has books to search, this server does not search itself and stays cool. Off: both search, which is faster. Without a connected helper the server always searches itself.</value></data>
 </root>

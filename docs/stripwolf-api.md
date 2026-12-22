@@ -26,7 +26,7 @@ follow-up change to call `/api/stripwolf/v1` for them (for example whenever `GET
 Common rules:
 
 - **Authentication** as for every API call (`docs/api-auth.md`): `X-API-Key`, Basic, or the browser cookie. Anonymous requests get
-  401, except `claim`, `pairing/redeem`, `pairing/sign-in`, `account-setup/check` and `account-setup` (setup links, `docs/api-auth.md`) and `password-reset` (a lost admin password, `docs/api-auth.md`).
+  401, except `claim`, `pairing/redeem`, `helper/pair`, `pairing/sign-in`, `account-setup/check` and `account-setup` (setup links, `docs/api-auth.md`) and `password-reset` (a lost admin password, `docs/api-auth.md`).
 - **Access**: a user restricted to some libraries (or by age rating / sharing labels) never receives anything outside their access
   from these endpoints, not even ids. An item they cannot see behaves exactly like an item that does not exist.
 - **JSON** uses the Komga conventions: camelCase, nulls written, timestamps `yyyy-MM-ddTHH:mm:ssZ` (UTC), Spring's `Page` shape,
@@ -2038,6 +2038,40 @@ Forgets the stored records (results books took over stay). 204.
 
 Server-wide settings admins change in the browser, on top of the container's configuration (`docs/architecture.md`, "Settings in the
 browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
+
+### Helpers
+
+Other computers that search for barcodes and ISBNs ([helpers.md](helpers.md)).
+
+#### GET admin/helpers
+
+`Cache-Control: no-store`; not counted as activity. Every helper, by name:
+
+```json
+[{
+  "id": "0NM2C5GQ7BY3K", "name": "TOWER", "createdDate": "2026-12-22T09:00:00Z", "lastSeenDate": "2026-12-22T10:41:12Z",
+  "state": "WORKING", "version": "0.300.0", "holding": 24, "books": 1840, "codes": 1312, "booksPerMinute": 61.5
+}]
+```
+
+`state`: `WORKING` (it has `holding` books), `WAITING` (connected, no books), `OTHER_VERSION` (its program finds codes in another way:
+it gets none) or `AWAY`. `version` is null until it connected to this run of the server, `booksPerMinute` (over the last ten minutes)
+unless it is working. `books` and `codes` count what it searched and where it found an ISBN or issue UPC.
+
+#### POST admin/helpers/code
+
+**200** `{ "code": "7KQM-3XPA", "expiresDate": "2026-12-22T10:56:00Z" }`: a code for one new helper, good for 15 minutes; it replaces
+the one before. **403** for an API key: only a signed-in admin gives another computer access.
+
+#### DELETE admin/helpers/{id}
+
+**204**: its key stops working and its books go to others. **404** for an unknown id.
+
+#### The helpers' own endpoints
+
+`POST helper/pair`, `GET helper/folders`, `POST helper/work` and `GET helper/books/{id}/pages/{number}` are the conversation between
+two copies of this program. They are **no contract for other clients** and change without notice (`HelperProtocol`). `helper/pair` is
+anonymous and limited like `pairing/redeem`; the others take `Authorization: Bearer <helper key>` only (**401** otherwise).
 
 ### GET admin/settings
 

@@ -171,7 +171,7 @@ public static class PairingEndpoints
     public static string? PublicUrl(StripWolfOptions options) =>
         PairingAddress.TryNormalize(options.PublicUrl, out var url, out _) ? url : null;
 
-    private static ServiceException TooManyRequests(TimeSpan wait) => new(ServiceError.TooManyRequests, "Too many attempts, try again later")
+    internal static ServiceException TooManyRequests(TimeSpan wait) => new(ServiceError.TooManyRequests, "Too many attempts, try again later")
     {
         Headers = new Dictionary<string, string>(StringComparer.Ordinal)
         {

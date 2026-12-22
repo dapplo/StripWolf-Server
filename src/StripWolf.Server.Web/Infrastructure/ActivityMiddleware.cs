@@ -105,7 +105,7 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
     /// <summary>
     /// The reads nobody waits for, with or without <c>X-StripWolf-Refresh</c>: the whole admin API (<c>admin/...</c>: scan and task
     /// progress, library totals, conversions, syncs, import folders and their covers, ...), which only the admin pages use, and the
-    /// states clients poll while background work runs: a book's conversion, a pairing, and other servers' syncs (<c>sync-source</c>)
+    /// states clients poll while background work runs: a book's conversion, a pairing, other servers' syncs (<c>sync-source</c>) and the helpers (<c>helper</c>)
     /// </summary>
     public static bool IsMonitoring(PathString path)
     {
@@ -123,6 +123,8 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
             // another server copying books (the sync source API) is a machine, not a reader, and its hours of downloads must not keep
             // scans slowed down
             ["sync-source", ..] => true,
+            // nor is a helper's program (docs/helpers.md), which reads pages for the background searches
+            ["helper", ..] => true,
             _ => false,
         };
     }

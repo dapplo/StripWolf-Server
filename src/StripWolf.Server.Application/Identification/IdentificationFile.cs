@@ -217,27 +217,12 @@ public static partial class IdentificationFile
     private static BookLine ToLine(KnownIdentification known) => new(
         known.FileHash,
         known.Barcode is { } barcode ? new BarcodeValue(barcode.ReaderVersion, barcode.Result, barcode.Code, barcode.Page) : null,
-        known.Ocr is { } ocr ? new OcrValue(ocr.ReaderVersion, ocr.Scan.Result, ocr.Scan.Isbn, ocr.Scan.Isbns.Count == 0 ? null : [.. ocr.Scan.Isbns], ocr.Scan.Page,
-            ocr.Scan.Line, ocr.Scan.Pages, Math.Round(ocr.Scan.Seconds, 2), ocr.Scan.Code, ocr.Scan.CodePage,
-            ocr.Scan.ReadPages.Count == 0 ? null : [.. ocr.Scan.ReadPages], ocr.Scan.FailedPages.Count == 0 ? null : [.. ocr.Scan.FailedPages],
-            ocr.Scan.PageTexts.Count == 0 ? null : [.. ocr.Scan.PageTexts.Select(page => new KeptPageValue(page.Page, page.Version, page.Lines is null ? null : [.. page.Lines]))])
-            : null);
+        known.Ocr is { } ocr ? OcrValue.Of(ocr.ReaderVersion, ocr.Scan) : null);
 
-    // the limits of the values of a line: far above what a search stores, low enough that a made-up file cannot bloat the database
-    private const int MaxVersion = 1_000_000;
-    private const int MaxPage = 100_000;
-    private const int MaxPages = 1_000;
-    private const int MaxIsbns = 50;
-    private const int MaxText = 2_000;
-    private const int MaxLinesPerPage = 5_000;
     private const int MaxRecordChars = 1_000_000;
 
     [GeneratedRegex("^[0-9a-f]{32}$")]
     private static partial Regex HashPattern();
-
-    /// <summary>A barcode code as stored: the EAN-13, and a space and the 2- or 5-digit add-on when there is one</summary>
-    [GeneratedRegex("^[0-9]{13}( [0-9]{2}| [0-9]{5})?$")]
-    private static partial Regex CodePattern();
 
     [GeneratedRegex("^[0-9A-Za-z -]{1,40}$")]
     private static partial Regex LookupCodePattern();
@@ -251,51 +236,13 @@ public static partial class IdentificationFile
         {
             return null;
         }
-        KnownBarcode? barcode = null;
-        if (line.Barcode is { } b)
-        {
-            var valid = b.Version is >= 0 and <= MaxVersion && b.Page is >= 1 and <= MaxPage
-                && (b.Result == BarcodeResults.Found ? b.Code is not null && CodePattern().IsMatch(b.Code) : b.Result == BarcodeResults.None && b.Code is null);
-            if (!valid)
-            {
-                return null;
-            }
-            barcode = new KnownBarcode(b.Version, b.Result!, b.Code, b.Page);
-        }
-        KnownOcr? ocr = null;
-        if (line.Ocr is { } o)
-        {
-            var valid = o.Version is >= 0 and <= MaxVersion
-                && o.Result is OcrResults.Found or OcrResults.None or OcrResults.NoTextPage
-                && (o.Result == OcrResults.Found) == (o.Isbn is not null)
-                && (o.Isbn is null || Isbn.IsIsbn13(o.Isbn))
-                && (o.Isbns is null || (o.Isbns.Length <= MaxIsbns && o.Isbns.All(Isbn.IsIsbn13)))
-                && o.Page is null or (>= 1 and <= MaxPage) && o.CodePage is null or (>= 1 and <= MaxPage)
-                && (o.Line is null || o.Line.Length <= MaxText)
-                && o.Pages is >= 0 and <= MaxPages && double.IsFinite(o.Seconds) && o.Seconds is >= 0 and <= 1_000_000
-                && (o.Code is null || CodePattern().IsMatch(o.Code))
-                && ValidPages(o.ReadPages) && ValidPages(o.FailedPages)
-                && (o.Kept is null || (o.Kept.Length <= MaxPages && o.Kept.All(ValidKept) && o.Kept.Select(k => k.Page).Distinct().Count() == o.Kept.Length));
-            if (!valid)
-            {
-                return null;
-            }
-            ocr = new KnownOcr(o.Version, new OcrScan(o.Result!, o.Isbn, o.Page, o.Line, o.Pages, o.Seconds, o.Code, o.CodePage)
-            {
-                Isbns = o.Isbns ?? [],
-                ReadPages = o.ReadPages ?? [],
-                FailedPages = o.FailedPages ?? [],
-                PageTexts = o.Kept?.Select(k => new OcrPageText(k.Page, k.Version, k.Lines)).ToList() ?? [],
-            });
-        }
-        return new KnownIdentification(hash, barcode, ocr);
+        var barcode = line.Barcode?.ToKnown();
+        var ocr = line.Ocr?.ToKnown();
+        // a value that is not valid makes the whole line invalid; a search that failed says nothing about the file
+        return (line.Barcode is not null && barcode is null or { Result: BarcodeResults.Failed }) || (line.Ocr is not null && ocr is null or { Scan.Result: OcrResults.Failed })
+            ? null
+            : new KnownIdentification(hash, barcode, ocr);
     }
-
-    private static bool ValidPages(int[]? pages) => pages is null || (pages.Length <= MaxPages && pages.All(page => page is >= 1 and <= MaxPage));
-
-    private static bool ValidKept(KeptPageValue page) =>
-        page.Page is >= 1 and <= MaxPage && page.Version is >= 0 and <= MaxVersion
-        && (page.Lines is null || (page.Lines.Length <= MaxLinesPerPage && page.Lines.All(text => text is not null && text.Length <= MaxText)));
 
     private static KnownLookup? FromLine(LookupValue lookup)
     {
@@ -331,14 +278,6 @@ public static partial class IdentificationFile
     internal sealed record LineKind(string? File, JsonElement? Lookup);
 
     internal sealed record BookLine(string? File, BarcodeValue? Barcode, OcrValue? Ocr);
-
-    internal sealed record BarcodeValue(int Version, string? Result, string? Code, int Page);
-
-    internal sealed record OcrValue(int Version, string? Result, string? Isbn, string[]? Isbns, int? Page, string? Line, int Pages, double Seconds, string? Code,
-        int? CodePage, int[]? ReadPages, int[]? FailedPages, KeptPageValue[]? Kept);
-
-    /// <summary>A page kept by the OCR: <see cref="Lines"/> the lines read, null for a page the text page test turned down</summary>
-    internal sealed record KeptPageValue(int Page, int Version, string[]? Lines);
 
     internal sealed record LookupLine(LookupValue? Lookup);
 

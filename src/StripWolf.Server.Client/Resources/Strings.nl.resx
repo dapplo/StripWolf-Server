@@ -2614,4 +2614,36 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Gratis Metron-account aanmaken</value></data>
   <data name="KeyPage_MetronTokens" xml:space="preserve"><value>API-token bij Metron aanmaken</value></data>
   <data name="KeyPage_RemoteApiKeys" xml:space="preserve"><value>Pagina met API-sleutels van die server openen</value></data>
+  <data name="Helpers" xml:space="preserve"><value>Helpers</value></data>
+  <data name="HelpersIntro" xml:space="preserve"><value>Een snellere computer in je netwerk kan de strips samen met de server doorzoeken op barcodes en ISBN’s. Hij gebruikt hetzelfde programma als de server, leest de strips uit de gedeelde map (of via de server) en stuurt alleen terug wat hij gevonden heeft. Hij kan op elk moment gestart en gestopt worden.</value></data>
+  <data name="HelperAdd" xml:space="preserve"><value>Helper toevoegen</value></data>
+  <data name="HelperStepDownload" xml:space="preserve"><value>Download op de andere computer StripWolf Server in dezelfde versie als deze server ({0}) en pak het uit.</value></data>
+  <data name="HelperDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="HelperStepStart" xml:space="preserve"><value>Start het als helper: op Windows met ‘StripWolf Helper.cmd’, elders met</value></data>
+  <data name="HelperStepAnswer" xml:space="preserve"><value>Het vraagt naar het adres van deze server, naar de code hieronder en naar de mappen van je bibliotheken op die computer.</value></data>
+  <data name="HelperServerAddress" xml:space="preserve"><value>Adres van deze server:</value></data>
+  <data name="HelperMakeCode" xml:space="preserve"><value>Code maken</value></data>
+  <data name="HelperPaired" xml:space="preserve"><value>{0} is verbonden</value></data>
+  <data name="HelpersNone" xml:space="preserve"><value>Nog geen helper.</value></data>
+  <data name="HelperName" xml:space="preserve"><value>Computer</value></data>
+  <data name="HelperState" xml:space="preserve"><value>Toestand</value></data>
+  <data name="HelperWork" xml:space="preserve"><value>Tot nu toe doorzocht</value></data>
+  <data name="HelperState_WORKING" xml:space="preserve"><value>Zoekt</value></data>
+  <data name="HelperState_WAITING" xml:space="preserve"><value>Wacht op boeken</value></data>
+  <data name="HelperState_OTHER_VERSION" xml:space="preserve"><value>Andere versie</value></data>
+  <data name="HelperState_AWAY" xml:space="preserve"><value>Niet verbonden</value></data>
+  <data name="HelperOtherVersionHint" xml:space="preserve"><value>Zijn programma ({0}) vindt codes op een andere manier dan deze server ({1}), daarom neemt de server geen resultaten van hem aan. Breng beide op dezelfde versie.</value></data>
+  <data name="HelperHolding_1" xml:space="preserve"><value>{0} boek in behandeling</value></data>
+  <data name="HelperHolding_2" xml:space="preserve"><value>{0} boeken in behandeling</value></data>
+  <data name="HelperSpeed" xml:space="preserve"><value>{0} boeken per minuut</value></data>
+  <data name="HelperBooks_1" xml:space="preserve"><value>{0} boek</value></data>
+  <data name="HelperBooks_2" xml:space="preserve"><value>{0} boeken</value></data>
+  <data name="HelperCodes" xml:space="preserve"><value>{0} met een code</value></data>
+  <data name="HelperPairedOn" xml:space="preserve"><value>Gekoppeld {0}</value></data>
+  <data name="HelperLastSeen" xml:space="preserve"><value>Laatst gezien {0}</value></data>
+  <data name="HelperNeverSeen" xml:space="preserve"><value>Nooit verbonden</value></data>
+  <data name="HelperRemoveConfirm" xml:space="preserve"><value>{0} verwijderen? Hij helpt dan niet meer, en de boeken die hij heeft gaan terug naar de server. Wat hij gevonden heeft blijft.</value></data>
+  <data name="HelperRestSetting" xml:space="preserve"><value>Terwijl een helper zoekt, kan deze server zijn eigen zoekwerk laten rusten:</value></data>
+  <data name="SettingLabel_HelpersReplaceServer" xml:space="preserve"><value>Zoeken naar barcodes en OCR aan helpers overlaten</value></data>
+  <data name="SettingHint_HelpersReplaceServer" xml:space="preserve"><value>Zolang een helper (een andere computer, zie ‘Helpers’) boeken te doorzoeken heeft, zoekt deze server niet zelf en blijft hij koel. Uit: beide zoeken, dat gaat sneller. Zonder verbonden helper zoekt de server altijd zelf.</value></data>
 </root>

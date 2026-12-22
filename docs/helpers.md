@@ -1,0 +1,109 @@
+# Helpers: another computer searches for barcodes and ISBNs
+
+A NAS is slow at two things: finding the barcode on a cover and reading an imprint page as text ([ocr.md](ocr.md)). A **helper** is
+another computer in the same network, a desktop PC for example, that takes books off the server's hands: it searches them and sends
+back what it found. It runs the same program as the server, started with `helper`, whenever its owner likes. When it stops, the
+server goes on alone.
+
+## Setting one up
+
+1. Download StripWolf Server for that computer from the [releases](https://github.com/dapplo/StripWolf-Server/releases), in the
+   version the server runs, and unpack it.
+2. On Windows double-click **`StripWolf Helper.cmd`**; elsewhere run `./StripWolf.Server helper` in a terminal.
+3. It asks for
+   - the **address** of the server (`http://nas:25600`),
+   - a **code**: an admin makes one on the page **Helpers** in the browser (good for 15 minutes and one computer),
+   - per library, **the same folder on this computer**, such as `\\nas\comics` for the server's `/comics`. Enter without an answer
+     means that it is not there: the pages are then read through the server.
+
+It remembers all that, so the next start needs no answers. Closing the window (or Ctrl+C) stops it: books it has not finished go
+back to the server at once.
+
+The page **Helpers** shows every helper: whether it is searching, how many books a minute it does, what it found, and **Remove**,
+which locks it out at once.
+
+### Options
+
+| Option | |
+|---|---|
+| `--server <address>`, `--code <code>` | Pair without being asked, for a computer without a screen |
+| `--name <name>` | How the server lists it (default: the computer's name) |
+| `--map <server>=<here>` | A folder of the server and where it is here, `/comics=\\nas\comics`; once per folder. One above several libraries' covers them all. Nothing after the `=`: not on this computer |
+| `--speed QUIET\|BALANCED\|FAST` | One book at a time, half the processors (default), or all but one; fewer with little memory |
+| `--data <folder>` | Where it keeps its settings (default: `data/helper` next to the program) |
+| `--setup` | Ask for everything again, for example after a folder moved |
+| `--verbose` | Write more |
+
+### Starting it by itself
+
+On Windows put a shortcut to `StripWolf Helper.cmd` in the folder that `shell:startup` opens (Win+R). While it has books to search,
+Windows does not go to sleep; with nothing to do it may. On Linux a systemd user service with
+`ExecStart=/opt/stripwolf/StripWolf.Server helper` does it.
+
+## Who does what
+
+- The helper and the server take from **one list** of waiting books, so no book is searched twice. The helper gets a few at a time
+  and always has some waiting.
+- **One book, one go**: the helper searches a book for its barcode and, when that finds nothing, reads its text right away. Every
+  page is read once for both, so the file travels over the network once and only the pages that are looked at.
+- The server stays the only one that knows the catalogue. It checks and stores a helper's result exactly like its own: what was
+  edited or locked wins, the lookup in the catalogues follows.
+- A helper that says nothing for three minutes is gone; its books go to whoever is next. A server that restarts simply hands the
+  unfinished ones out again. A helper that loses its server finishes what it has and keeps trying.
+- "Read again" on a book's page is done by the server, at once.
+
+By default server and helper search **side by side**. With the setting **"Leave the barcode and OCR search to helpers"**
+(`StripWolf:HelpersReplaceServer`, Settings > Scanning) the server's own search rests while a helper has books, so a NAS stays cool.
+It goes on by itself when the last helper stops.
+
+Helpers get no books while an admin paused the background work, while a scan, an analysis or a conversion runs, and one book at a
+time while someone reads, because the disks are shared. A server that paused itself because it is **too hot** still hands out books:
+its processor has next to nothing to do with it.
+
+### Several helpers
+
+Any number may be paired. One fast computer usually is enough: every helper reads from the same disks through the same network, so a
+second one soon waits for data instead of computing.
+
+### Files
+
+A helper reads a file from its own folder only when size and modification time are those the server knows (two seconds apart at
+most, as some shares store coarser times); anything else it reads through the server, page by page. It only reads: a share without
+write access is enough. Solid RAR and 7z archives can only be read from the start; when the server has made a CBZ of one, the helper
+takes that, else it reads the file from the folder. Without the folder such a book is left to the server, since every page would cost
+the server as much as the whole search.
+
+## Versions
+
+A result is only worth something when both find codes in the same way. The server and the helper therefore compare the versions of
+the barcode reader, of the text rules and of their conversation. When one differs, the helper gets no books, both sides say so, and
+the helper asks again every ten minutes. Most updates change none of them, so the two programs need not be the same release.
+
+## Security
+
+- The code works once, for 15 minutes, and wrong ones are limited like failed sign-ins. Only an admin who is signed in can make one,
+  not someone with an API key.
+- The helper gets a **key of its own**, which the server stores only as a hash. It opens the helper endpoints and nothing else: no
+  catalogue, no covers, no files. A helper reads only the pages of the books it has at the moment.
+- The key is in `helper.json` in the helper's data folder, readable by its user only. **Remove** on the page Helpers makes it
+  worthless.
+- The server names the files, so the helper accepts only names inside the folders it was given.
+- Like everything between a browser and the server, this is plain HTTP unless the server has HTTPS
+  ([install.md](install.md#https)): keep it in the home network or a VPN.
+- The helper listens on no port.
+
+## How it works
+
+`StripWolf.Server helper` starts no web server and opens no database (`src/StripWolf.Server/HelperMode`). Both sides share the
+searches themselves (`BarcodeSearch`, `TextSearch`, over `ISearchPages`), so they cannot drift apart.
+
+| Server | Helper |
+|---|---|
+| `SharedSearches`: the waiting books per library and search, taken by the server's own search and by helpers | `HelperWorker`: the conversation, the books at hand, as many searches side by side as `--speed` gives |
+| `HelperDesk`: lends books, takes results and books back | `HelperSearch`, `HelperPages`: one book, each page read once |
+| `HelperPresence`: whether the server's own search rests | `HelperFolderMap`: the server's path to a file here |
+| `HelperPairing`: the code | `HelperSetup`, `HelperSettings`: questions and answers |
+
+The endpoints are those of [stripwolf-api.md](stripwolf-api.md#helpers). A helper repeats one request, `POST helper/work`: "here are
+results, these books I still have, I want so many more". A book that the helper no longer names is free again, so a lost answer costs
+nothing.

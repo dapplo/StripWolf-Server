@@ -23,6 +23,9 @@ public static class OcrResults
 /// </summary>
 public sealed record OcrScan(string Result, string? Isbn, int? Page, string? Line, int Pages, double Seconds, string? Code = null, int? CodePage = null)
 {
+    /// <summary><see cref="Code"/> is an issue UPC with its add-on, which the lookup can ask Metron about</summary>
+    public bool IsIssueUpc => Code is not null && IssueCodes.IsUpc(Gtin.DuplicateKey(Code));
+
     /// <summary>
     /// Every different ISBN on the page <see cref="Isbn"/> was read from, <see cref="Isbn"/> first, the others in the order of
     /// <c>IsbnText.Ranked</c> (docs/isbn-lookup.md, "Several ISBNs"); empty without an ISBN

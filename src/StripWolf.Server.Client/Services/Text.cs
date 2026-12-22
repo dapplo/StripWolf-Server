@@ -2367,6 +2367,39 @@ public static class Text
     public static string SettingsRunning(string running, string saved) => F("SettingsRunning", OrNone(running), OrNone(saved));
     private static string OrNone(string value) => value.Length == 0 ? L("SettingsNone") : value;
     // access attempts (administration)
+    // helpers (administration, docs/helpers.md)
+    public static string Helpers => L("Helpers");
+    public static string HelpersIntro => L("HelpersIntro");
+    public static string HelperAdd => L("HelperAdd");
+    public static string HelperDownloads => L("HelperDownloads");
+    public static string HelperStepStart => L("HelperStepStart");
+    public static string HelperStepAnswer => L("HelperStepAnswer");
+    public static string HelperMakeCode => L("HelperMakeCode");
+    public static string HelperServerAddress => L("HelperServerAddress");
+    public static string HelpersNone => L("HelpersNone");
+    public static string HelperName => L("HelperName");
+    public static string HelperState => L("HelperState");
+    public static string HelperWork => L("HelperWork");
+    public static string HelperNeverSeen => L("HelperNeverSeen");
+    public static string HelperRestSetting => L("HelperRestSetting");
+    public static string HelperStepDownload(string version) => F("HelperStepDownload", version);
+    public static string HelperPaired(string name) => F("HelperPaired", name);
+    public static string HelperStateName(string state) => state switch
+    {
+        "WORKING" => L("HelperState_WORKING"),
+        "WAITING" => L("HelperState_WAITING"),
+        "OTHER_VERSION" => L("HelperState_OTHER_VERSION"),
+        _ => L("HelperState_AWAY"),
+    };
+    public static string HelperOtherVersionHint(string? helper, string server) => F("HelperOtherVersionHint", helper ?? "?", server);
+    public static string HelperHolding(int n) => n == 1 ? F("HelperHolding_1", n) : F("HelperHolding_2", n);
+    public static string HelperSpeed(double perMinute) => F("HelperSpeed", perMinute.ToString(perMinute < 10 ? "0.#" : "0", CultureInfo.CurrentCulture));
+    public static string HelperBooks(long n) => n == 1 ? F("HelperBooks_1", N(n)) : F("HelperBooks_2", N(n));
+    public static string HelperCodes(long n) => F("HelperCodes", N(n));
+    public static string HelperPairedOn(System.DateTime date) => F("HelperPairedOn", DateAndTime(date));
+    public static string HelperLastSeen(System.DateTime date) => F("HelperLastSeen", DateAndTime(date));
+    public static string HelperRemoveConfirm(string name) => F("HelperRemoveConfirm", name);
+
     public static string AccessAttempts => L("AccessAttempts");
     public static string AccessIntro => L("AccessIntro");
     public static string AccessOff => L("AccessOff");
@@ -2631,6 +2664,7 @@ public static class Text
         "IdentificationSlot" => L("SettingLabel_IdentificationSlot"),
         "IdentificationSlotSpeed" => L("SettingLabel_IdentificationSlotSpeed"),
         "IdentificationReadAhead" => L("SettingLabel_IdentificationReadAhead"),
+        "HelpersReplaceServer" => L("SettingLabel_HelpersReplaceServer"),
         "ImageWorkers" => L("SettingLabel_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingLabel_AnalysisTimeoutMinutes"),
         "InteractiveQuietMilliseconds" => L("SettingLabel_InteractiveQuietMilliseconds"),
@@ -2704,6 +2738,7 @@ public static class Text
         "IdentificationSlot" => L("SettingHint_IdentificationSlot"),
         "IdentificationSlotSpeed" => L("SettingHint_IdentificationSlotSpeed"),
         "IdentificationReadAhead" => L("SettingHint_IdentificationReadAhead"),
+        "HelpersReplaceServer" => L("SettingHint_HelpersReplaceServer"),
         "ImageWorkers" => L("SettingHint_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingHint_AnalysisTimeoutMinutes"),
         "InteractiveQuietMilliseconds" => L("SettingHint_InteractiveQuietMilliseconds"),

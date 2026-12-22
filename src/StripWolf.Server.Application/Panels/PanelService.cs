@@ -255,7 +255,7 @@ public sealed class PanelService(
     {
         var found = new Dictionary<int, IReadOnlyList<Panel>>();
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is { MediaStatus: "READY" } info
-            && PageReader.FormatOf(info) is { } format && (BookFormats.IsComicArchive(format) || format == BookFormat.Acbf)
+            && PageFiles.FormatOf(info) is { } format && (BookFormats.IsComicArchive(format) || format == BookFormat.Acbf)
             && LibraryRoots.ResolveBookPath(info.Url, library) is { } path && File.Exists(path)
             && await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) is { Count: > 0 } pageList)
         {

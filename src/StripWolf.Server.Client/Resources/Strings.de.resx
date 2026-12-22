@@ -2614,4 +2614,36 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Kostenloses Metron-Konto anlegen</value></data>
   <data name="KeyPage_MetronTokens" xml:space="preserve"><value>API-Token bei Metron erstellen</value></data>
   <data name="KeyPage_RemoteApiKeys" xml:space="preserve"><value>Seite mit den API-Schlüsseln dieses Servers öffnen</value></data>
+  <data name="Helpers" xml:space="preserve"><value>Helfer</value></data>
+  <data name="HelpersIntro" xml:space="preserve"><value>Ein schnellerer Computer in deinem Netzwerk kann die Comics zusammen mit dem Server nach Barcodes und ISBNs durchsuchen. Er nutzt dasselbe Programm wie der Server, liest die Comics aus dem freigegebenen Ordner (oder über den Server) und schickt nur zurück, was er gefunden hat. Er kann jederzeit gestartet und gestoppt werden.</value></data>
+  <data name="HelperAdd" xml:space="preserve"><value>Helfer hinzufügen</value></data>
+  <data name="HelperStepDownload" xml:space="preserve"><value>Lade auf dem anderen Computer StripWolf Server in derselben Version wie dieser Server ({0}) herunter und entpacke ihn.</value></data>
+  <data name="HelperDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="HelperStepStart" xml:space="preserve"><value>Starte ihn als Helfer: unter Windows mit „StripWolf Helper.cmd“, sonst mit</value></data>
+  <data name="HelperStepAnswer" xml:space="preserve"><value>Er fragt nach der Adresse dieses Servers, nach dem Code unten und nach den Ordnern deiner Bibliotheken auf dem Computer.</value></data>
+  <data name="HelperServerAddress" xml:space="preserve"><value>Adresse dieses Servers:</value></data>
+  <data name="HelperMakeCode" xml:space="preserve"><value>Code erstellen</value></data>
+  <data name="HelperPaired" xml:space="preserve"><value>{0} ist verbunden</value></data>
+  <data name="HelpersNone" xml:space="preserve"><value>Noch kein Helfer.</value></data>
+  <data name="HelperName" xml:space="preserve"><value>Computer</value></data>
+  <data name="HelperState" xml:space="preserve"><value>Zustand</value></data>
+  <data name="HelperWork" xml:space="preserve"><value>Bisher durchsucht</value></data>
+  <data name="HelperState_WORKING" xml:space="preserve"><value>Sucht</value></data>
+  <data name="HelperState_WAITING" xml:space="preserve"><value>Wartet auf Bücher</value></data>
+  <data name="HelperState_OTHER_VERSION" xml:space="preserve"><value>Andere Version</value></data>
+  <data name="HelperState_AWAY" xml:space="preserve"><value>Nicht verbunden</value></data>
+  <data name="HelperOtherVersionHint" xml:space="preserve"><value>Sein Programm ({0}) findet Codes anders als dieser Server ({1}), deshalb nimmt der Server keine Ergebnisse von ihm an. Bringe beide auf dieselbe Version.</value></data>
+  <data name="HelperHolding_1" xml:space="preserve"><value>{0} Buch in Arbeit</value></data>
+  <data name="HelperHolding_2" xml:space="preserve"><value>{0} Bücher in Arbeit</value></data>
+  <data name="HelperSpeed" xml:space="preserve"><value>{0} Bücher pro Minute</value></data>
+  <data name="HelperBooks_1" xml:space="preserve"><value>{0} Buch</value></data>
+  <data name="HelperBooks_2" xml:space="preserve"><value>{0} Bücher</value></data>
+  <data name="HelperCodes" xml:space="preserve"><value>{0} mit einem Code</value></data>
+  <data name="HelperPairedOn" xml:space="preserve"><value>Gekoppelt {0}</value></data>
+  <data name="HelperLastSeen" xml:space="preserve"><value>Zuletzt gesehen {0}</value></data>
+  <data name="HelperNeverSeen" xml:space="preserve"><value>Nie verbunden</value></data>
+  <data name="HelperRemoveConfirm" xml:space="preserve"><value>{0} entfernen? Er hilft dann nicht mehr, und die Bücher, die er gerade hat, gehen an den Server zurück. Was er gefunden hat, bleibt.</value></data>
+  <data name="HelperRestSetting" xml:space="preserve"><value>Während ein Helfer sucht, kann dieser Server seine eigene Suche ruhen lassen:</value></data>
+  <data name="SettingLabel_HelpersReplaceServer" xml:space="preserve"><value>Barcode- und OCR-Suche den Helfern überlassen</value></data>
+  <data name="SettingHint_HelpersReplaceServer" xml:space="preserve"><value>Solange ein Helfer (ein anderer Computer, siehe „Helfer“) Bücher zu durchsuchen hat, sucht dieser Server nicht selbst und bleibt kühl. Aus: Beide suchen, das geht schneller. Ohne verbundenen Helfer sucht der Server immer selbst.</value></data>
 </root>

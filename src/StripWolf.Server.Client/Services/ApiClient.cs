@@ -134,6 +134,15 @@ public sealed class ApiClient(HttpClient http)
         await EnsureSuccessAsync(response, ct);
     }
 
+    /// <summary>A request without a body that is answered with one</summary>
+    public async Task<TResult> SendAsync<TResult>(HttpMethod method, string url, JsonTypeInfo<TResult> resultType, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(method, url);
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(resultType, ct))!;
+    }
+
     /// <summary>POST of an already serialized JSON body (search requests, see <see cref="SearchBody"/>)</summary>
     public async Task<T> PostJsonTextAsync<T>(string url, string json, JsonTypeInfo<T> type, CancellationToken ct = default)
     {
@@ -897,6 +906,17 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>Forgets one address of the access log, or with null all of them (admins)</summary>
     public Task ClearAccessAttemptsAsync(string? address, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Delete, address is null ? "api/stripwolf/v1/admin/access-attempts" : $"api/stripwolf/v1/admin/access-attempts?address={Uri.EscapeDataString(address)}", ct);
+
+    /// <summary>The computers that help with the barcode and text searches (admins)</summary>
+    public Task<HelperDto[]> HelpersAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/admin/helpers", AdminJsonContext.Default.HelperDtoArray, ct);
+
+    /// <summary>A code for pairing a new helper; it replaces the one before (admins)</summary>
+    public Task<HelperCodeDto> NewHelperCodeAsync(CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/helpers/code", AdminJsonContext.Default.HelperCodeDto, ct);
+
+    /// <summary>Removes a helper: its key stops working (admins)</summary>
+    public Task RemoveHelperAsync(string id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/helpers/{Uri.EscapeDataString(id)}", ct);
 
     /// <summary>The backups of the database and their state (admins)</summary>
     public Task<BackupOverviewDto> BackupsAsync(CancellationToken ct = default) =>

@@ -48,9 +48,20 @@ public sealed class AccessLogMiddleware(RequestDelegate next, AccessLog log)
         }
         finally
         {
-            var failed = context.FailedSignIn(out var account);
-            var agent = context.Request.Headers.UserAgent.ToString();
-            log.Record(new AccessRequest(address, context.Request.Method, path.Value ?? "/", status, agent.Length > 0 ? agent : null, failed, account));
+            Note(context, address, path, status);
         }
+    }
+
+    private void Note(HttpContext context, System.Net.IPAddress? address, PathString path, int status)
+    {
+        if (context.User.Identity?.IsAuthenticated == true)
+        {
+            // signed in by the endpoint's own policy (a helper's key, docs/helpers.md)
+            log.NoteSignedIn(address);
+            return;
+        }
+        var failed = context.FailedSignIn(out var account);
+        var agent = context.Request.Headers.UserAgent.ToString();
+        log.Record(new AccessRequest(address, context.Request.Method, path.Value ?? "/", status, agent.Length > 0 ? agent : null, failed, account));
     }
 }

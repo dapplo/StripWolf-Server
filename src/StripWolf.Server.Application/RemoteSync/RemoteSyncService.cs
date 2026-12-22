@@ -21,6 +21,7 @@ public sealed class RemoteSyncService(
     ILibraryRepository libraries,
     UploadService uploads,
     TaskQueue tasks,
+    Helpers.HelperPresence helpers,
     BackgroundPause pause,
     SyncBandwidth bandwidth,
     RemoteDownloader downloader,
@@ -699,7 +700,7 @@ public sealed class RemoteSyncService(
     {
         while (true)
         {
-            var reason = pause.IsPaused ? SyncWaitReasons.Paused : tasks.HasFileWork ? SyncWaitReasons.LocalWork : null;
+            var reason = pause.IsPaused ? SyncWaitReasons.Paused : tasks.HasFileWork || helpers.Working ? SyncWaitReasons.LocalWork : null;
             if (live.Run.WaitingFor != reason)
             {
                 if (reason is not null)

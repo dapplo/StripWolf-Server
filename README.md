@@ -53,6 +53,7 @@ More, with screenshots: [docs/features.md](docs/features.md).
 - [NuGet packages](docs/packages.md): the code shared with the StripWolf app, its versioning and how to release it.
 - [Backups and recovery](docs/backup.md): the automatic database backups, restoring one, and the recovery page.
 - [Identification file](docs/identification-file.md): barcode and OCR results per book file, taken to a new server.
+- [Helpers](docs/helpers.md): a faster computer that searches the comics for barcodes and ISBNs for the server.
 - [Book search](docs/book-search.md): the "Find books" page and its conditions.
 - [Names from file names](docs/file-names.md): how titles, series and numbers are read from file and folder names.
 - [Import folders](docs/imports.md): an inbox per library for new comics, its decisions, journal and undo.

@@ -1,0 +1,337 @@
+using System.Collections.Concurrent;
+using System.Threading.Channels;
+using StripWolf.Server.Application.Barcodes;
+
+namespace StripWolf.Server.Application.Helpers;
+
+/// <summary>What a helper did so far</summary>
+/// <param name="Books">Books searched</param>
+/// <param name="Codes">Of those, books an ISBN or another code was read in</param>
+/// <param name="LeftToServer">Books given back because they can only be read on the server</param>
+/// <param name="Bytes">Encoded bytes of the pages read</param>
+/// <param name="Holding">Books it works on or has waiting</param>
+public sealed record HelperProgress(int Books, int Codes, int LeftToServer, long Bytes, int Holding);
+
+/// <summary>What a helper is doing, for the lines it writes to its window</summary>
+public enum HelperPhase
+{
+    Connecting,
+    Working,
+    Waiting,
+    Unreachable,
+    OtherVersion,
+}
+
+/// <summary>
+/// The work of a helper (docs/helpers.md): keeps a few books waiting, searches several at the same time
+/// (<see cref="IdentificationWorkers"/>, as the server does) and reports the results. A lost connection stops nothing: the books at
+/// hand are finished and their results kept until the server answers again.
+/// </summary>
+public sealed class HelperWorker(IHelperServer server, HelperSearch search, BarcodeSearch barcodes, ITextRecognition engine, IdentificationWorkers workers,
+    BackgroundThreads background, StripWolfOptions options, TimeProvider clock, ILogger<HelperWorker> logger)
+{
+    /// <summary>How long a helper with another version waits before it asks again (one of the two may have been updated)</summary>
+    public static readonly TimeSpan VersionWait = TimeSpan.FromMinutes(10);
+
+    /// <summary>The first and the longest wait after a request that failed</summary>
+    private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan LastRetry = TimeSpan.FromMinutes(1);
+
+    /// <summary>Results are sent at the latest after this time, so the server shows and uses them soon</summary>
+    private static readonly TimeSpan SendResults = TimeSpan.FromSeconds(10);
+
+    /// <summary>The models are unloaded when no book came for this long</summary>
+    private static readonly TimeSpan UnloadAfter = TimeSpan.FromMinutes(1);
+
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _holding = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, HelperLibraryFacts> _libraries = new(StringComparer.Ordinal);
+    private readonly ConcurrentQueue<HelperResult> _results = new();
+    private readonly SemaphoreSlim _wake = new(0);
+    private int _waiting, _books, _codes, _left, _detectionSide;
+    private long _bytes;
+
+    /// <summary>What was done so far</summary>
+    public HelperProgress Progress => new(Volatile.Read(ref _books), Volatile.Read(ref _codes), Volatile.Read(ref _left), Interlocked.Read(ref _bytes), _holding.Count);
+
+    /// <summary>Raised when the phase changes, with a text for people for the ones that need one</summary>
+    public event Action<HelperPhase, string?>? PhaseChanged;
+
+    /// <summary>
+    /// Works until <paramref name="cancellationToken"/> is cancelled: then the books at hand go back to the server and the results
+    /// not sent yet are.
+    /// </summary>
+    /// <exception cref="HelperServerException">The server does not know this helper any more, or never had helpers.</exception>
+    public async Task RunAsync(HelperConnection connection, HelperFolderMap folders, CancellationToken cancellationToken)
+    {
+        var canReadText = engine.IsAvailable;
+        var count = canReadText ? workers.OcrBooks : workers.Books;
+        logger.LogDebug("Searching {Count} books at the same time, text recognition: {Text}", count, canReadText);
+        // a second run (paired again) starts without the books of the first
+        Volatile.Write(ref _waiting, 0);
+        _detectionSide = options.Ocr.DetectionSide;
+        var books = Channel.CreateUnbounded<HelperBook>();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var searchers = Enumerable.Range(0, count).Select(_ => Task.Run(() => SearchAsync(connection, folders, books.Reader, stop.Token), CancellationToken.None)).ToArray();
+        try
+        {
+            await TalkAsync(connection, books.Writer, count, canReadText, cancellationToken);
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await Task.WhenAll(searchers);
+            foreach (var held in _holding.Values)
+            {
+                held.Dispose();
+            }
+            _holding.Clear();
+        }
+        await SayGoodbyeAsync(connection, canReadText);
+    }
+
+    /// <summary>The conversation: one request after the other, whenever there is something to say</summary>
+    private async Task TalkAsync(HelperConnection connection, ChannelWriter<HelperBook> books, int searchers, bool canReadText, CancellationToken cancellationToken)
+    {
+        // enough waiting books to go on while a request is under way, few enough to be done soon by others when this computer stops
+        var ahead = Math.Clamp(searchers * 2, 4, HelperProtocol.MaxBooks);
+        var retry = FirstRetry;
+        long talked = clock.GetTimestamp(), nextAsk = talked;
+        var first = true;
+        PhaseChanged?.Invoke(HelperPhase.Connecting, null);
+        var phase = HelperPhase.Connecting;
+        void Enter(HelperPhase next, string? text = null)
+        {
+            if (next != phase)
+            {
+                phase = next;
+                PhaseChanged?.Invoke(next, text);
+            }
+        }
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var hungry = Volatile.Read(ref _waiting) <= ahead / 2 && clock.GetTimestamp() >= nextAsk;
+            var since = clock.GetElapsedTime(talked);
+            // the last books are done: nothing more comes to send along
+            var finished = _holding.IsEmpty && !_results.IsEmpty;
+            if (!first && !hungry && !finished && since < HelperProtocol.Report && (_results.IsEmpty || since < SendResults))
+            {
+                // a finished book wakes it, so does the time
+                var wait = _results.IsEmpty ? HelperProtocol.Report - since : SendResults - since;
+                if (nextAsk > clock.GetTimestamp())
+                {
+                    var ask = clock.GetElapsedTime(clock.GetTimestamp(), nextAsk);
+                    wait = ask < wait ? ask : wait;
+                }
+                try
+                {
+                    await WaitAsync(wait, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                continue;
+            }
+            first = false;
+            var request = Request(canReadText, hungry ? ahead - Volatile.Read(ref _waiting) : 0);
+            HelperWorkAnswer answer;
+            try
+            {
+                answer = await server.WorkAsync(connection, request, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (HelperServerException exception) when (exception.Problem == HelperServerProblem.Unreachable)
+            {
+                Enter(HelperPhase.Unreachable, exception.Message);
+                await PauseAsync(retry, cancellationToken);
+                retry = retry * 2 < LastRetry ? retry * 2 : LastRetry;
+                continue;
+            }
+            retry = FirstRetry;
+            talked = clock.GetTimestamp();
+            for (var sent = 0; sent < request.Results!.Length; sent++)
+            {
+                _results.TryDequeue(out _);
+            }
+            if (answer.Refused is not null)
+            {
+                GiveUp(_holding.Keys);
+                Enter(HelperPhase.OtherVersion, answer.Program);
+                await PauseAsync(VersionWait, cancellationToken);
+                continue;
+            }
+            GiveUp(answer.Taken);
+            foreach (var library in answer.Libraries)
+            {
+                _libraries[library.Id] = new HelperLibraryFacts(library);
+                Volatile.Write(ref _detectionSide, library.DetectionSide);
+            }
+            foreach (var book in answer.Books)
+            {
+                if (_holding.TryAdd(book.Id, new CancellationTokenSource()))
+                {
+                    Interlocked.Increment(ref _waiting);
+                    await books.WriteAsync(book, cancellationToken);
+                }
+            }
+            nextAsk = clock.GetTimestamp() + (long)(Math.Clamp(answer.WaitSeconds, 0, 3600) * (double)clock.TimestampFrequency);
+            Enter(_holding.IsEmpty ? HelperPhase.Waiting : HelperPhase.Working);
+        }
+    }
+
+    private HelperWorkRequest Request(bool canReadText, int wanted)
+    {
+        // the books held first: one that is finished in between is then in both, never in neither (the server would take it back)
+        string[] holding = [.. _holding.Keys];
+        return new(HelperVersions.Of(barcodes.Version), ServerVersion.Current, canReadText, wanted, holding, [.. _libraries.Keys], [.. _results]);
+    }
+
+    /// <summary>The last request: the results not sent yet, and no book held any more</summary>
+    private async Task SayGoodbyeAsync(HelperConnection connection, bool canReadText)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(3), clock);
+        try
+        {
+            await server.WorkAsync(connection, Request(canReadText, 0), limit.Token);
+        }
+        catch (Exception exception) when (exception is HelperServerException or OperationCanceledException)
+        {
+            // the server takes the books back by itself after a while
+            logger.LogDebug("The server was not told that the helper stops: {Reason}", exception.Message);
+        }
+    }
+
+    /// <summary>Books that are the helper's no more: their searches stop</summary>
+    private void GiveUp(IEnumerable<string> bookIds)
+    {
+        foreach (var bookId in bookIds)
+        {
+            if (_holding.TryRemove(bookId, out var held))
+            {
+                held.Cancel();
+            }
+        }
+    }
+
+    /// <summary>One of the searches running side by side, with models and a page buffer of its own</summary>
+    private async Task SearchAsync(HelperConnection connection, HelperFolderMap folders, ChannelReader<HelperBook> books, CancellationToken cancellationToken)
+    {
+        ITextReader? reader = null;
+        var side = 0;
+        byte[]? pixels = null;
+        byte[] Buffer(int length) => pixels is not null && pixels.Length >= length ? pixels : pixels = new byte[length];
+        async Task<ITextReader> ReaderAsync()
+        {
+            var wanted = Volatile.Read(ref _detectionSide);
+            if (reader is not null && side != wanted)
+            {
+                reader.Dispose();
+                reader = null;
+            }
+            if (reader is null)
+            {
+                // read as the server would
+                options.Ocr.DetectionSide = side = wanted;
+                reader = await background.Run(engine.Load, cancellationToken);
+            }
+            return reader;
+        }
+        try
+        {
+            while (true)
+            {
+                var next = books.ReadAsync(cancellationToken).AsTask();
+                if (reader is not null && await Task.WhenAny(next, Task.Delay(UnloadAfter, clock, cancellationToken)) != next)
+                {
+                    reader.Dispose();
+                    (reader, pixels) = (null, null);
+                    NativeHeap.Trim();
+                }
+                var book = await next;
+                Interlocked.Decrement(ref _waiting);
+                if (_holding.TryGetValue(book.Id, out var held))
+                {
+                    await SearchAsync(connection, folders, book, held, ReaderAsync, Buffer, cancellationToken);
+                }
+                _wake.Release();
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // the helper stops
+        }
+        finally
+        {
+            reader?.Dispose();
+        }
+    }
+
+    private async Task SearchAsync(HelperConnection connection, HelperFolderMap folders, HelperBook book, CancellationTokenSource held, Func<Task<ITextReader>> reader,
+        Func<int, byte[]> buffer, CancellationToken cancellationToken)
+    {
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, held.Token);
+        try
+        {
+            var (result, bytes) = await search.SearchAsync(connection, folders, book, _libraries.GetValueOrDefault(book.LibraryId) ?? HelperLibraryFacts.None,
+                reader, buffer, both.Token);
+            Interlocked.Add(ref _bytes, bytes);
+            if (result is null)
+            {
+                // not held any more and without a result: the next request gives it back
+                _holding.TryRemove(book.Id, out _);
+                return;
+            }
+            _results.Enqueue(result);
+            if (result.Unreadable)
+            {
+                Interlocked.Increment(ref _left);
+            }
+            else
+            {
+                Interlocked.Increment(ref _books);
+                if (result.Barcode?.Code is not null || result.Text is { } read && (read.Isbn ?? read.Code) is not null)
+                {
+                    Interlocked.Increment(ref _codes);
+                }
+            }
+            _holding.TryRemove(book.Id, out _);
+        }
+        catch (OperationCanceledException) when (both.IsCancellationRequested)
+        {
+            // the server gave the book to someone else, or the helper stops
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // models that do not load, no memory left: the server searches the book itself
+            logger.LogWarning("A book could not be searched here, the server does it: {Reason}", exception.Message);
+            _results.Enqueue(new HelperResult(book.Id, Unreadable: true));
+            _holding.TryRemove(book.Id, out _);
+            Interlocked.Increment(ref _left);
+        }
+    }
+
+    /// <summary>Waits until a book is finished, at most <paramref name="time"/></summary>
+    private async Task WaitAsync(TimeSpan time, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var finished = _wake.WaitAsync(limit.Token);
+        await Task.WhenAny(finished, Task.Delay(time > TimeSpan.Zero ? time : TimeSpan.Zero, clock, limit.Token));
+        await limit.CancelAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    private async Task PauseAsync(TimeSpan time, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(time, clock, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // the loop sees it
+        }
+    }
+}

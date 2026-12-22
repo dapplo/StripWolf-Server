@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Helpers;
 using StripWolf.Server.Application.Identification;
 using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
@@ -39,6 +40,55 @@ public static class Composition
         return () => Math.Max(imageWorkers, workers.Books);
     }
 
+    /// <summary>
+    /// Reading the pages of a book's file and searching them for its codes: what a server and a helper (docs/helpers.md) both do. Needs
+    /// the options and the clock; a server also has a <see cref="BackgroundPause"/>.
+    /// </summary>
+    internal static IServiceCollection AddBookSearches(this IServiceCollection services, StripWolfOptions options)
+    {
+        services.AddSingleton<ServerPaths>();
+        // room for the most scan workers a library may set (threads start only when work waits and end after a minute without)
+        // (they rest between pieces of work while the temperature guard slows the background work down)
+        services.AddSingleton(provider => new BackgroundThreads(ScanSettings.MaxWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1,
+            provider.GetService<BackgroundPause>()));
+        // how many books the barcode search and the OCR search at the same time (StripWolf:IdentificationSpeed, read live)
+        services.AddSingleton<IdentificationWorkers>();
+        services.AddSingleton<IImageProcessor>(provider => new ImageService(new ImageServiceOptions
+        {
+            MaxImagePixels = Math.Max(1, options.MaxImagePixels),
+            MaxConcurrency = Math.Clamp(options.ImageWorkers, 1, 16),
+            // every book searched for a barcode at the same time decodes a page: the searches get as many slots as they have workers
+            BackgroundConcurrency = BackgroundImageSlots(options, provider.GetRequiredService<IdentificationWorkers>()),
+            BackgroundScheduler = provider.GetRequiredService<BackgroundThreads>(),
+        }));
+        // PDFium runs on one thread of its own (it is not thread-safe); every PDF request is queued there with a priority
+        services.AddSingleton<IPdfRenderer>(provider => new PdfService(new PdfOptions
+        {
+            MaxPages = Math.Clamp(options.PdfMaxPages, 1, 100_000),
+            RenderLongEdge = Math.Clamp(options.PdfRenderLongEdge, 200, 8000),
+            MaxImagePixels = Math.Max(1, options.MaxImagePixels),
+            // scans decoded in parts (baseline JPEG, JPEG 2000, CCITT, JBIG2) cost far less memory per pixel
+            MaxScanImagePixels = Math.Max(1, options.MaxImagePixels) * 8,
+            RenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfRenderTimeoutSeconds, 1, 600)),
+            BulkRenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfConversionRenderTimeoutSeconds, 1, 3600)),
+            // "Try anyway" of an admin for one book: four times the images decoded in full, twice the scans, four times the time
+            RaisedImagePixels = Math.Max(1, options.MaxImagePixels) * 4,
+            RaisedScanImagePixels = Math.Max(1, options.MaxImagePixels) * 16,
+            RaisedRenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfConversionRenderTimeoutSeconds, 1, 3600) * 4),
+        }, provider.GetRequiredService<IImageProcessor>()));
+        services.AddSingleton<IComicFiles, ComicFiles>();
+        services.AddSingleton<IBarcodeReader, BarcodeReader>();
+        services.AddSingleton<ITextRecognition, OcrEngine>();
+        services.AddSingleton<ArchiveCache>();
+        services.AddSingleton<CacheFolders>();
+        services.AddSingleton<PdfPages>();
+        services.AddSingleton<PageFiles>();
+        services.AddSingleton<SearchPageFiles>();
+        services.AddSingleton<BarcodeSearch>();
+        services.AddSingleton<TextSearch>();
+        return services;
+    }
+
     public static WebApplicationBuilder AddStripWolf(this WebApplicationBuilder builder)
     {
         var options = builder.Configuration.GetSection(StripWolfOptions.Section).Get<StripWolfOptions>() ?? new StripWolfOptions();
@@ -53,7 +103,6 @@ public static class Composition
         }
         services.AddSingleton(options);
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<ServerPaths>();
 
         // Storage: opened once at startup (InitializeStripWolfAsync), disposed by the container on shutdown
         services.AddSingleton(provider =>
@@ -105,6 +154,7 @@ public static class Composition
         services.AddSingleton<ICatalogueMatchRepository, CatalogueMatchRepository>();
         services.AddSingleton<IMissingBooksRepository, MissingBooksRepository>();
         services.AddSingleton<IFileWriteRepository, FileWriteRepository>();
+        services.AddSingleton<IHelperRepository, HelperRepository>();
 
         // Core
         // What the server is doing (requests, background work) and the low-priority threads background work computes on
@@ -112,44 +162,13 @@ public static class Composition
         services.AddSingleton<BackgroundPause>();
         // the admins' values from the browser on top of the container's (loaded first in InitializeStripWolfAsync)
         services.AddSingleton<ServerSettings>();
-        // room for the most scan workers a library may set (threads start only when work waits and end after a minute without)
-        // (they rest between pieces of work while the temperature guard slows the background work down)
-        services.AddSingleton(provider => new BackgroundThreads(ScanSettings.MaxWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1,
-            provider.GetRequiredService<BackgroundPause>()));
         // the processor temperature (/sys, and a Synology's scemd.xml when mounted) and the guard that slows down or pauses on it
         services.AddSingleton<ITemperatureSensors>(_ => new SysfsTemperatureSensors(options));
         services.AddSingleton<TemperatureGuard>();
-        // how many books the barcode search and the OCR search at the same time (StripWolf:IdentificationSpeed, read live)
-        services.AddSingleton<IdentificationWorkers>();
         services.AddSingleton<BookSearchRunner>();
         services.AddSingleton<BookReadAhead>();
-        services.AddSingleton<IImageProcessor>(provider => new ImageService(new ImageServiceOptions
-        {
-            MaxImagePixels = Math.Max(1, options.MaxImagePixels),
-            MaxConcurrency = Math.Clamp(options.ImageWorkers, 1, 16),
-            // every book searched for a barcode at the same time decodes a page: the searches get as many slots as they have workers
-            BackgroundConcurrency = BackgroundImageSlots(options, provider.GetRequiredService<IdentificationWorkers>()),
-            BackgroundScheduler = provider.GetRequiredService<BackgroundThreads>(),
-        }));
-        // PDFium runs on one thread of its own (it is not thread-safe); every PDF request is queued there with a priority
-        services.AddSingleton<IPdfRenderer>(provider => new PdfService(new PdfOptions
-        {
-            MaxPages = Math.Clamp(options.PdfMaxPages, 1, 100_000),
-            RenderLongEdge = Math.Clamp(options.PdfRenderLongEdge, 200, 8000),
-            MaxImagePixels = Math.Max(1, options.MaxImagePixels),
-            // scans decoded in parts (baseline JPEG, JPEG 2000, CCITT, JBIG2) cost far less memory per pixel
-            MaxScanImagePixels = Math.Max(1, options.MaxImagePixels) * 8,
-            RenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfRenderTimeoutSeconds, 1, 600)),
-            BulkRenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfConversionRenderTimeoutSeconds, 1, 3600)),
-            // "Try anyway" of an admin for one book: four times the images decoded in full, twice the scans, four times the time
-            RaisedImagePixels = Math.Max(1, options.MaxImagePixels) * 4,
-            RaisedScanImagePixels = Math.Max(1, options.MaxImagePixels) * 16,
-            RaisedRenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfConversionRenderTimeoutSeconds, 1, 3600) * 4),
-        }, provider.GetRequiredService<IImageProcessor>()));
+        services.AddBookSearches(options);
         // The adapters behind the other ports of the use cases
-        services.AddSingleton<IComicFiles, ComicFiles>();
-        services.AddSingleton<IBarcodeReader, BarcodeReader>();
-        services.AddSingleton<ITextRecognition, OcrEngine>();
         services.AddSingleton<CatalogueTransport>();
         services.AddSingleton<IBookCatalogues, CatalogueClient>();
         services.AddSingleton<RemoteTransport>();
@@ -177,7 +196,8 @@ public static class Composition
         services.AddSingleton<SessionTokens>();
         services.AddSingleton<UserAdministration>();
         services.AddAuthentication(StripWolfAuthenticationHandler.SchemeName)
-            .AddScheme<AuthenticationSchemeOptions, StripWolfAuthenticationHandler>(StripWolfAuthenticationHandler.SchemeName, null);
+            .AddScheme<AuthenticationSchemeOptions, StripWolfAuthenticationHandler>(StripWolfAuthenticationHandler.SchemeName, null)
+            .AddScheme<AuthenticationSchemeOptions, HelperAuthenticationHandler>(HelperAuthenticationHandler.SchemeName, null);
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder(StripWolfAuthenticationHandler.SchemeName).RequireAuthenticatedUser().Build())
             .AddPolicy(Policies.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.Admin))
@@ -185,7 +205,8 @@ public static class Composition
             .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.PageStreaming))
             .AddPolicy(Policies.Upload, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.Upload, Domain.UserRoles.Admin))
             .AddPolicy(Policies.ServerSync, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.ServerSync, Domain.UserRoles.Admin))
-            .AddPolicy(Policies.PanelEdit, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.PanelEdit, Domain.UserRoles.Admin));
+            .AddPolicy(Policies.PanelEdit, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.PanelEdit, Domain.UserRoles.Admin))
+            .AddPolicy(Policies.Helper, policy => policy.AddAuthenticationSchemes(HelperAuthenticationHandler.SchemeName).RequireAuthenticatedUser());
 
         // Libraries, scanning, reading
         services.AddSingleton<LibraryRoots>();
@@ -201,9 +222,6 @@ public static class Composition
         services.AddSingleton<LibraryScanner>();
         // file watchers of the libraries with watchForChanges (started and checked by the Scheduler)
         services.AddSingleton<LibraryWatcher>();
-        services.AddSingleton<ArchiveCache>();
-        services.AddSingleton<CacheFolders>();
-        services.AddSingleton<PdfPages>();
         services.AddSingleton<ConversionService>();
         services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
         services.AddSingleton<PageReader>();
@@ -220,6 +238,12 @@ public static class Composition
         services.AddSingleton<StripWolf.Server.Application.Panels.PanelService>();
         services.AddSingleton<StripWolf.Server.Application.Covers.CoverService>();
         services.AddSingleton<OcrService>();
+        // other computers that share these searches (docs/helpers.md)
+        services.AddSingleton<SharedSearches>();
+        services.AddSingleton<HelperPresence>();
+        services.AddSingleton<HelperPairing>();
+        services.AddSingleton<HelperDesk>();
+        services.AddHostedService<HelperDeskService>();
         services.AddSingleton<IsbnLookupService>();
         // tasks planned for a later moment (a lookup when the first catalogue block ends)
         services.AddSingleton<PlannedTasks>();

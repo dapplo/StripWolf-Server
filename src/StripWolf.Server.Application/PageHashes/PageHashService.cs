@@ -23,7 +23,7 @@ public sealed class PageHashService(
     ILibraryRepository libraries,
     IBookRepository books,
     IPageHashRepository pageHashes,
-    PageReader pages,
+    PageFiles pages,
     ArchiveCache archives,
     TaskQueue queue,
     ScanProgressTracker progressTracker,
@@ -141,7 +141,7 @@ public sealed class PageHashService(
     {
         var crcs = new Dictionary<string, uint>(StringComparer.Ordinal);
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is { MediaStatus: "READY" } info
-            && PageReader.FormatOf(info) is { } format && (BookFormats.IsComicArchive(format) || format == BookFormat.Epub)
+            && PageFiles.FormatOf(info) is { } format && (BookFormats.IsComicArchive(format) || format == BookFormat.Epub)
             && LibraryRoots.ResolveBookPath(info.Url, library) is { } path && File.Exists(path))
         {
             var cached = archives.Contains(path);
