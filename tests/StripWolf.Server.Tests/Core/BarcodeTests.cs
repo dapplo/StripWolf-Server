@@ -49,13 +49,14 @@ public class BarcodeTests
     public async Task Finds_the_barcode_of_a_digital_album_of_2560_by_3600()
     {
         // Fixtures/large-page-barcode.jpg: the back cover of a real digital album (2560 x 3600, everything but its barcode label
-        // blanked): about 3 px per module. Reader versions up to 3 halved such a page to 1800 and lost the barcode.
+        // blanked): about 3 px per module, searched at full size. Halved to 1800 (as reader versions up to 3 did) it takes the
+        // decoder of version 6 to read it.
         using var images = new ImageService();
         var page = await File.ReadAllBytesAsync(CoreTestFiles.Fixture("large-page-barcode.jpg"), Token);
         var size = await images.ReadLuminanceAsync(new MemoryStream(page), ComicBarcodes.MinLongEdge, image => (image.Width, image.Height), Token);
         Assert.Equal((2560, 3600), size);
         Assert.Equal("9783868695021", (await images.ReadLuminanceAsync(new MemoryStream(page), ComicBarcodes.MinLongEdge, ComicBarcodes.Find, Token))?.Isbn);
-        Assert.Null(await images.ReadLuminanceAsync(new MemoryStream(page), BarcodePages.MinLongEdgeBefore, ComicBarcodes.Find, Token));
+        Assert.Equal("9783868695021", (await images.ReadLuminanceAsync(new MemoryStream(page), BarcodePages.MinLongEdgeBefore, ComicBarcodes.Find, Token))?.Isbn);
     }
 
     [Fact]
@@ -120,6 +121,29 @@ public class BarcodeTests
         var found = ComicBarcodes.Find(Luminance(page));
         Assert.Equal(code, found?.Code);
         Assert.Equal(addOn, found?.AddOn);
+    }
+
+    [Fact]
+    public void Reads_bars_the_scan_made_thinner()
+    {
+        // Fixtures/thin-bars-upc.png: the UPC of Echo 11's back cover, sideways at the page's edge: the bars are about 1.8 px wide, the
+        // gaps between them 2.9 (reader versions up to 5 missed it)
+        using var label = Image.Load<L8>(CoreTestFiles.Fixture("thin-bars-upc.png"));
+        Assert.Equal("0893171002122", ComicBarcodes.Find(Luminance(label))?.Stored);
+        Assert.Equal("0893171002122", ComicBarcodes.Find(OcrTests.OnPage("thin-bars-upc.png", 1280, 1935, 1168, 1626))?.Stored);
+    }
+
+    [Fact]
+    public void A_barcode_with_broken_bars_is_seen_but_not_read()
+    {
+        // Fixtures/broken-upc.png: the UPC of Echo 03's front cover, sideways: two of its 59 bars and gaps are missing in the scan
+        var page = OcrTests.OnPage("broken-upc.png", 1280, 2006, 8, 1524);
+        Assert.Null(ComicBarcodes.Find(page));
+        var box = BarcodeBox.Find(page);
+        Assert.True(box is { Sideways: true, Length: > 220 and < 330, Left: < 60, Top: > 1500 }, box.ToString());
+        // pictures, panels and text are none
+        Assert.Null(BarcodeBox.Find(OcrTests.Panels(800, 1120)));
+        Assert.Null(BarcodeBox.Find(OcrTests.Load(OcrTests.ImprintFixture(), 1600)));
     }
 
     [Fact]
@@ -219,9 +243,9 @@ public class BarcodeTests
             var changed = ImageService.HalvingDivisor(longEdge, BarcodePages.MinLongEdgeBefore) != ImageService.HalvingDivisor(longEdge, BarcodePages.MinLongEdge);
             Assert.True(changed == BarcodePages.IsReadLarger(longEdge), $"long edge {longEdge}");
         }
-        Assert.True(BarcodePages.BackCoverDone(BarcodePages.BackCoverOnlyVersion, ComicBarcodes.Version, 1600));
-        Assert.False(BarcodePages.BackCoverDone(BarcodePages.BackCoverOnlyVersion, ComicBarcodes.Version, 3600));
-        Assert.False(BarcodePages.BackCoverDone(ComicBarcodes.Version - 1, ComicBarcodes.Version, 1600));
+        Assert.True(BarcodePages.BackCoverDone(BarcodePages.BackCoverOnlyVersion, BarcodePages.AddedPagesVersion, 1600));
+        Assert.False(BarcodePages.BackCoverDone(BarcodePages.BackCoverOnlyVersion, BarcodePages.AddedPagesVersion, 3600));
+        Assert.False(BarcodePages.BackCoverDone(BarcodePages.LargePagesVersion, BarcodePages.AddedPagesVersion, 1600));
     }
 
     [Theory]

@@ -265,8 +265,11 @@ public static class StripWolfEndpoints
                 && global::StripWolf.Formats.Identifiers.Gtin.DuplicateKey(barcode.Code) is not null;
             var current = await ocr.GetAsync(id, context.RequestAborted, file.FileSize, file.FileLastModified) is not null
                 && (state.ReaderVersion >= ImprintPages.Version || state.Result == OcrResults.Found || named
-                    // the version before reads the same pages of a book that ends with its back cover (IOcrRepository's list agrees)
-                    || (state.ReaderVersion == ImprintPages.AddedPagesVersion - 1 && await EndsWithBackCoverAsync(books, id, user, context.RequestAborted)));
+                    // the versions before read the same pages of a book without a barcode the barcode search could not read, and that
+                    // ends with its back cover (IOcrRepository's list agrees)
+                    || (state.ReaderVersion >= ImprintPages.AddedPagesVersion - 1
+                        && await barcodes.GetUnreadPageAsync(id, file.FileSize, file.FileLastModified, context.RequestAborted) is null
+                        && (state.ReaderVersion == ImprintPages.AddedPagesVersion || await EndsWithBackCoverAsync(books, id, user, context.RequestAborted))));
             return TypedResults.Ok(new BookOcrDto(state.Result, state.ScannedDate, state.ReaderVersion, current, state.Pages, Math.Round(state.Seconds, 2),
                 [.. state.ReadPages], [.. state.FailedPages], state.Isbn, state.Page, state.Line, canReadAgain, reading));
         }).RequireAuthorization(Policies.Admin);

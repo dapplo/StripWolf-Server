@@ -332,7 +332,8 @@ by default as in Komga) the server looks for that barcode and uses it as the boo
 - The **back cover** (the last page, or the one before a picture the scanner added at the end) is read first; when it has no barcode, the **front cover** and **pages 2 and 3**, where
   US comics print their UPC (in a corner box of the cover, often sideways, or next to the indicia). For a PDF the pages are
   rendered, for an EPUB its page images are used; greyscale and, for very large scans, at half size. The issue add-on of a UPC
-  (the small 5-digit code right of it) is read too, so issues of one US series can be told apart. Only a code with a valid ISBN check digit that is read the same way on several lines of the
+  (the small 5-digit code right of it) is read too, so issues of one US series can be told apart. A barcode that is seen but cannot be read is left to the OCR, when it is on, which
+  reads the number printed under it. Only a code with a valid ISBN check digit that is read the same way on several lines of the
   image is taken; other product codes (a magazine's EAN) are noted but not used as an ISBN.
 - It is the **last thing the server does**: after the scan, the analysis and all conversions to CBZ. Any
   other task jumps ahead of it, and it pauses while someone reads. How many books it searches at the same time is the server

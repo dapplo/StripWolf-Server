@@ -321,6 +321,22 @@ bar is what loses codes below 1800 (a bar edge between two pixels turns into gre
 detection, a third of the time at p95. Without the three-row consensus (ZXing.Net decoding a row on its own) one page in about
 a hundred gave a wrong code with a valid check digit; with it none did.
 
+**An own decoder (reader version 6, 2026-12-22).** Pages of Robin's server (4-core VM, two pages at a time, decoding of the
+image not included): 159 back covers whose barcode versions 1 to 5 had missed while the OCR read the ISBN (about half show a
+barcode at all), 77 back covers read before, 236 covers of books without an ISBN, 70 inner pages.
+
+| Reader | 159 missed: the OCR's ISBN | 77 read before | 236 without ISBN: codes | 70 inner pages: codes | ms per missed page |
+|---|---|---|---|---|---|
+| ZXing.Net, reader version 5 | 9 | 72 | 58 | 0 | 55 |
+| **own decoder, version 6** | **58** | **75** | **68** | **0** | **32** |
+| zxing-cpp (native) | 25 | 66 | | 0 | 12 |
+| ZBar (native) | 47 | 71 | | 0 | 104 |
+
+Four of the 159 have another code than the OCR's ISBN (a distributor's code or another edition's barcode). Version 6 also reads the
+add-on of 7 UPCs and press codes where version 5 did not, and gives none of the 4 add-ons that version 5 made up from print beside
+the code. One code version 5 read is lost (its left bar is cut off by the scan; the OCR's close-up reads it). On the 200 generated pages above it finds 153
+of 153 at every size, no wrong code.
+
 **Large pages (reader version 4, 2026-12-20).** The generated pages do not show what real ones did: on 270 real covers from
 Robin's server, 1800 px found none of the 7 barcodes on pages of 3600 to 3999 px (digital albums of 2560 × 3600, bars of about
 3 px at full size, 1.5 px halved); 2400 px and full size found all 7, in the same total time (22.9 s against 23.4 s for the 270

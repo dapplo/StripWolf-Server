@@ -288,7 +288,8 @@ internal static class M0001Initial
 
         -- the barcode scan of a book's last page (library option importBarcodeIsbn, docs/architecture.md, "Barcodes"): the file state it
         -- scanned (size, modification time) and the reader version; scanned again only when the file changed, or when nothing was found
-        -- and the reader is newer. result: FOUND (code holds the EAN-13: an ISBN or another GTIN), NONE, FAILED (the page could not be read)
+        -- and the reader is newer. result: FOUND (code holds the EAN-13: an ISBN or another GTIN), NONE, FAILED (the page could not be read).
+        -- unread_page: the page that shows a barcode the reader could not read; the OCR reads its digits (docs/ocr.md)
         CREATE TABLE book_barcode (
             book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
             file_size INTEGER NOT NULL,
@@ -297,7 +298,8 @@ internal static class M0001Initial
             result TEXT NOT NULL,
             code TEXT NULL,
             page INTEGER NOT NULL,
-            scanned_date TEXT NOT NULL
+            scanned_date TEXT NOT NULL,
+            unread_page INTEGER NULL
         ) WITHOUT ROWID;
 
         -- answers of online catalogues per ISBN (docs/isbn-lookup.md), shared by every book with that ISBN. result: FOUND (record holds
@@ -775,6 +777,11 @@ internal static class M0001Initial
         {
             // which pages the OCR read and which it could not read, shown on the book page (docs/ocr.md, "A book's search")
             session.Exec("ALTER TABLE book_ocr ADD COLUMN read_pages TEXT NULL; ALTER TABLE book_ocr ADD COLUMN failed_pages TEXT NULL;");
+        }
+        if (!HasColumn(session, "book_barcode", "unread_page"))
+        {
+            // the page with a barcode that could not be read, for the OCR's close-up (docs/ocr.md)
+            session.Exec("ALTER TABLE book_barcode ADD COLUMN unread_page INTEGER NULL;");
         }
         if (!HasColumn(session, "library", "write_path"))
         {

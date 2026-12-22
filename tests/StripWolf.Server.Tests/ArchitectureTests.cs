@@ -22,7 +22,7 @@ public class ArchitectureTests
     // only by the Files adapter; the core sees archives through the formats' StripWolf.Formats.Archives types
     private const string Archives = "StripWolf.Archives";
 
-    // The barcode reader shared with the StripWolf app (NuGet package Dapplo.StripWolf.Barcodes): the formats plus ZXing.Net, used only by
+    // The barcode reader shared with the StripWolf app (NuGet package Dapplo.StripWolf.Barcodes): only the formats, used only by
     // the Imaging adapter; the core sees barcodes through the formats' LuminanceImage and BarcodeResult
     private const string Barcodes = "StripWolf.Barcodes";
 
@@ -47,8 +47,8 @@ public class ArchitectureTests
         Assert.Equal(["SharpCompress", Formats], NonBcl(Archives));
 
     [Fact]
-    public void Barcodes_depend_only_on_the_formats_and_zxing() =>
-        Assert.Equal([Formats, "zxing"], NonBcl(Barcodes));
+    public void Barcodes_depend_only_on_the_formats() =>
+        Assert.Equal([Formats], NonBcl(Barcodes));
 
     [Theory]
     [InlineData(Domain)]
@@ -127,7 +127,7 @@ public class ArchitectureTests
     public void Core_uses_no_web_or_database_framework(string assembly) =>
         Assert.DoesNotContain(Load(assembly).GetReferencedAssemblies(), reference =>
             reference.Name!.StartsWith("Microsoft.AspNetCore") || reference.Name.StartsWith("Microsoft.Data.Sqlite")
-            || reference.Name.StartsWith("SixLabors") || reference.Name.StartsWith("SharpCompress") || reference.Name.StartsWith("zxing"));
+            || reference.Name.StartsWith("SixLabors") || reference.Name.StartsWith("SharpCompress"));
 
     private static Assembly Load(string name) => Assembly.Load(new AssemblyName(name));
 

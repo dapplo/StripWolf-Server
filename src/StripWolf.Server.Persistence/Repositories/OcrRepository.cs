@@ -32,12 +32,15 @@ public sealed class OcrRepository(Database database) : IOcrRepository
 
     /// <summary>
     /// The stored search (alias bo, of the book b with its media md) is as good as one by reader <paramref name="version"/>: made by it,
-    /// or by the one before <see cref="ImprintPages.AddedPagesVersion"/> when that is the current one and the book's last page is
-    /// taken for its back cover as before (<see cref="BarcodeRepository.MayHaveAddedPages"/>)
+    /// or, when <see cref="ImprintPages.CloseUpVersion"/> is the current one, by an earlier one that read the book the same way: the
+    /// barcode search saw no barcode it could not read, and for the version before <see cref="ImprintPages.AddedPagesVersion"/> the
+    /// book's last page is taken for its back cover as before (<see cref="BarcodeRepository.MayHaveAddedPages"/>)
     /// </summary>
     internal static string Current(string version) => $"""
         (bo.reader_version >= {version}
-         OR (bo.reader_version = {ImprintPages.AddedPagesVersion - 1} AND {version} = {ImprintPages.AddedPagesVersion} AND NOT {BarcodeRepository.MayHaveAddedPages}))
+         OR ({version} = {ImprintPages.CloseUpVersion} AND bc.unread_page IS NULL
+             AND (bo.reader_version = {ImprintPages.AddedPagesVersion}
+                  OR (bo.reader_version = {ImprintPages.AddedPagesVersion - 1} AND NOT {BarcodeRepository.MayHaveAddedPages}))))
         """;
 
     /// <summary>

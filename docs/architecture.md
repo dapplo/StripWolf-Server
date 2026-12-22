@@ -13,12 +13,12 @@ Dependencies point inwards only; `tests/StripWolf.Server.Tests/ArchitectureTests
 |---|---|---|
 | `StripWolf.Formats` | The comic file formats, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Formats` ([packages.md](packages.md)): ComicInfo.xml (model, bounded parser, writer, page types), ACBF (parser with panel frames, model and ComicInfo mapping, page matching, rewriter, writer), the EPUB picture-book check and metadata (`Epub/`), natural page order (`Sorting/`), image types and sizes from file headers without ImageSharp (`Images/`), the archive types (`Archives/`: `IComicArchive`, `ComicArchiveEntry`, `ArchiveLimits`, the `ArchiveException`s, the bounded entry stream). A dependency-free kernel every server layer may use | nothing (BCL only) |
 | `StripWolf.Archives` | The archive readers, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Archives` ([packages.md](packages.md)): ZIP (System.IO.Compression), RAR, 7-Zip and TAR (SharpCompress), with the workarounds for damaged and old files (one broken entry costs that entry, cut-off RARs keep their complete entries, RAR 2.x main-header comments). Used only by the Files adapter | Formats (plus SharpCompress) |
-| `StripWolf.Barcodes` | The barcode reader, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Barcodes` ([packages.md](packages.md)): `ComicBarcodes` finds the EAN-13 (with its add-on) on a page through ZXing.Net. Used only by the Imaging adapter | Formats (plus ZXing.Net) |
+| `StripWolf.Barcodes` | The barcode reader, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Barcodes` ([packages.md](packages.md)): `ComicBarcodes` finds the EAN-13 (with its add-on) on a page. Used only by the Imaging adapter | Formats |
 | `StripWolf.Server.Domain` | Read models, enums, constants and rules of the catalogue: books, series, libraries, users, lists, search conditions, file-name rules (`Naming/`), local artwork rules (`Artwork/`) | Formats (otherwise BCL only) |
 | `StripWolf.Server.Application` | Use cases and policies: scanning and the task worker (`Scanning/`), conversion, barcodes, ISBN lookup, OCR orchestration, reading and the page and converted caches (`Reading/`), writing details and panels into book files (`FileDetails/`), security (API keys, sessions, pairing, passwords), uploads, configuration (`StripWolfOptions`), `ServiceException` (with `ServiceError`, the HTTP status codes the adapters answer with), `ServerVersion`. Also declares the ports (below). No ASP.NET Core, no SQLite, no third-party library | Domain (plus `System.IO.Hashing`) |
 | `StripWolf.Server.Persistence` | Driven adapter: SQLite through `Microsoft.Data.Sqlite`, migrations, hand-written SQL, the repositories, search conditions to SQL, ids | Application, Domain |
 | `StripWolf.Server.Files` | Driven adapter: comic files. Archives (`Archives/BookArchive.cs` opens ZIP, RAR, 7z and TAR through `StripWolf.Archives`, a standalone ACBF itself), the CBZ repacker, the ACBF archive and rewrite around the Formats parsers, EPUB, PDF (`Pdf/`, PDFium), format detection (with ImageSharp's detectors behind the Formats signatures, `Images/PageSniffer.cs`), hashing, the library walker | Application, Domain (and the Archives package project) |
-| `StripWolf.Server.Imaging` | Driven adapter: image decoding, conversion and thumbnails (ImageSharp), the back-cover barcode reader (ZXing.Net) | Application, Domain |
+| `StripWolf.Server.Imaging` | Driven adapter: image decoding, conversion and thumbnails (ImageSharp), the back-cover barcode reader | Application, Domain |
 | `StripWolf.Server.Ocr` | Driven adapter: the ONNX Runtime text recognition (RapidOCR models), `docs/ocr.md` | Application, Domain |
 | `StripWolf.Server.Catalogues` | Driven adapter: the HTTP clients and parsers of the online ISBN catalogues, `docs/isbn-lookup.md` | Application, Domain |
 | `StripWolf.Server.Remotes` | Driven adapter: the HTTP client of remote Komga and StripWolf Servers for the remote sync (`RemoteServerClient`, no redirects, bounded answers), `docs/remote-sync.md` | Application, Domain |
@@ -47,7 +47,7 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 | `IComicFiles` (with `IComicArchive`) | open, analyze, hash, repack and write comic files, walk library folders | Files (`ComicFiles`) |
 | `IPdfRenderer` | PDF page count, page sizes, rendering | Files (`Pdf/PdfService.cs`, PDFium) |
 | `IImageProcessor` | decode, convert, thumbnails, mosaics, luminance | Imaging (`ImageService`, ImageSharp) |
-| `IBarcodeReader` | EAN-13 (with its add-on) on a cover or an indicia page | Imaging (`BarcodeReader`, `ComicBarcodes.cs`, ZXing.Net) |
+| `IBarcodeReader` | EAN-13 (with its add-on) on a cover or an indicia page | Imaging (`BarcodeReader`, `ComicBarcodes.cs`) |
 | `ITextRecognition`, `ITextReader` | text lines of a page image | Ocr (`OcrEngine`, `PageTextReader`, ONNX Runtime) |
 | `IBookCatalogues` | book records by ISBN from online catalogues | Catalogues (`CatalogueClient`) |
 | `IRemoteServers` | libraries, series, books and files of a remote Komga or StripWolf Server | Remotes (`RemoteServerClient`) |
@@ -691,8 +691,7 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   ISBN there), then the front cover (US comics of the 1980s to 2000s print their UPC in a box in its lower left corner, often
   sideways), then pages 2 and 3 (the indicia of later US comics, with the UPC). The search stops at the first page with a barcode,
   so a book costs one page when its back cover has one and four when no page has. `book_barcode.page` is the page it was found on
-  (the last page when none). A book whose stored result is `NONE` by reader version 2 (back cover only) at its current file state
-  reads only the three front pages: version 3 reads back covers as version 2 did, and version 4 too unless the back cover is one it reads larger (`BarcodePages.BackCoverDone`).
+  (the last page when none).
 - **Added pages** (reader version 5, `BarcodePages.AddedPagesVersion`): many scans end with a page a scanner added after the back
   cover, often a landscape credit picture. `BookCovers.BackCoverCandidates` (Formats) starts from the 3D book's rule (the page
   ComicInfo calls `BackCover`, else the last page that is not deleted, skipped or an advertisement); when that page is not marked
@@ -701,12 +700,11 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   width (15 %) stays first: a back cover scanned with its spine or cropped tighter. The 3D book shows the first of these pages as
   its back. An unmarked
   added page of the same shape as the cover is not recognized. In a sample of 395 books without an ISBN on Robin's server
-  (2026-12-22) 30 of 150 German, 36 of 95 English and 7 of 150 Dutch books ended with a page of another shape. Only books whose
-  last page is marked or has another shape than page 1 are searched again for this version (`BarcodeRepository.MayHaveAddedPages`).
-- **Add-on** (reader version 3): the 2- or 5-digit add-on right of the code is read with it (ZXing's `UPC_EAN_EXTENSION`). On a US
-  comic's UPC the 5 digits are the issue (and the variant), on a book the price. Once three rows agree on the code, the rows go on
-  into the barcode (on its side of the page) until two rows read the same add-on or three rows in a row no longer read the code;
-  a 5-digit add-on wins over a 2-digit one (a row that misses the 5 digits can read the first two as a 2-digit add-on).
+  (2026-12-22) 30 of 150 German, 36 of 95 English and 7 of 150 Dutch books ended with a page of another shape.
+- **Add-on** (reader version 3): the 2- or 5-digit add-on right of the code is read with it. On a US
+  comic's UPC the 5 digits are the issue (and the variant), on a book the price. Two rows must read the same add-on;
+  it is measured apart from the code (another module width and bar thickness: it is often printed separately), up to 35 modules
+  right of it. A 5-digit add-on wins over a 2-digit one (a row that misses the 5 digits can read the first two as a 2-digit add-on).
   `book_barcode.code` is then `<13 digits> <add-on>`, which `Gtin.DuplicateKey` turns into `main+addon`: issues of one US series
   have one UPC and are told apart by the add-on (see "Duplicates").
 
@@ -717,8 +715,10 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   An EAN-13 that is not an ISBN (prefix other than 978/979, for example a magazine) is recorded in `book_barcode.code` only.
 - **State per book** (`book_barcode`: file size and time at the search, reader version, result `FOUND`/`NONE`/`FAILED`, code, page,
   date): a book is pending when it has no row, its file changed since (size or time), or the result is not `FOUND` and
-  `ComicBarcodes.Version` grew (for versions 4 and 5 only when the book has a page that version reads differently, see "Reading the
-  page" and "Added pages"). So an unchanged book is read once, an interrupted run continues with what is left, and a better
+  `ComicBarcodes.Version` grew, or a reader before version 6 found a UPC without its add-on. A barcode once read stays when a later
+  search of the same file finds none. `unread_page` is the first page that shows a barcode the reader could not read
+  (`BarcodeBox`: a filled rectangle with many edges one way and hardly any the other), for the OCR (docs/ocr.md, "Close-up of a
+  barcode"). So an unchanged book is read once, an interrupted run continues with what is left, and a better
   decoder retries only the misses. A result is saved only if the file still has the size and time the search started with.
 - **When**: a `ReadBarcodesTask` per library, queued after each analysis that analyzed books, when the option is switched on, and at
   startup. It is the queue's third tier (`ServerTask.Lowest`): dequeued only when no normal or low-priority task waits. Between books
@@ -751,22 +751,19 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   a 600 dpi scan at half. Halving further loses codes: at about 2 px per bar module, edges that fall between pixels blur into grey
   (measured, `docs/benchmarks.md`, "Barcodes"). Up to reader version 3 the limit was 1800 px, which halved a digital album of
   2560 × 3600 to 1800 and lost its small barcode (about 3 px per module at full size; 7 of 27 barcodes missed on Robin's server,
-  2026-12-20). Reader version 4 (`BarcodePages.LargePagesVersion`) raised it and searches again only the books it can change:
-  those with a cover or indicia page whose long edge the two limits reduce differently (`BarcodePages.IsReadLarger`: 3600 to 4799,
-  7200 to 9599, 14400 to 19199; `BarcodeRepository.Current`). The stored result of every other book by version 3 counts as current,
-  for the OCR too, so the change costs no pass over the library.
+  2026-12-20).
 - **Memory**: one grey buffer per `ImageService`, reused from book to book (not the shared array pool, which would keep one per
   background thread) and dropped with ImageSharp's pool when the service is idle or the idle trimmer runs; the page is never
   copied again, also not for the pass that reads it turned by 90 degrees (a view over its columns). About 0.4 MB of small
   allocations per page; the search adds about 12 MiB while it runs and nothing once trimmed (`docs/benchmarks.md`, "Barcodes").
-- **Decoder**: ZXing.Net's 1D readers (Apache-2.0, plain managed code without reflection, trim- and AOT-clean; its
-  bitmap bindings are not used) on our own `LuminanceSource` over the grey buffer. `ComicBarcodes` scans rows from the
-  middle outwards in the lower half, the upper half and the page turned by 90 degrees, and accepts a code only when three rows read the
-  same valid EAN-13: ZXing alone returned about one wrong code with a valid check digit per hundred noisy pages, the consensus none.
-  When all three passes fail, they run once more for small barcodes on low-resolution scans (reader version 2): rows stretched to
-  twice their width (linear interpolation, a row at a time) and ZXing's histogram threshold taken from the 100 stretched pixels on
-  each side instead of the whole row. At 1.6 to 1.7 px per module the thin bars come out grey, and a row across the page is mostly
-  picture, whose histogram puts the threshold above them (a real album, `Fixtures/small-barcode.png`).
+- **Decoder** (reader version 6, `EanRow`): our own, managed code without a library. `ComicBarcodes` reads about 400 rows spread over
+  the page, then as many columns (a barcode printed sideways), each in both directions. In a row the edges between bars and gaps
+  are placed between pixels, where the luminance crosses halfway between the darkest and the lightest pixel of the surroundings;
+  how much too thick or thin print and scan made the bars is measured on the guard bars, whose widths are known, and taken off every bar;
+  then each digit is the pattern with the smallest difference, when it fits clearly better than the second. A row that gives
+  nothing is read once more sharpened: at 1.5 to 2 pixels per module the thin bars are grey. A code counts when its check digit is
+  right and three rows read it (rows next to each other: five); beside another code an ISBN wins. Up to version 5 this was
+  ZXing.Net with thresholds of our own; the comparison on real covers, also with zxing-cpp and ZBar, is in `docs/benchmarks.md`, "Barcodes".
 - **Progress**: counted with the library's last tracked task (like its conversions, also after it ended), else a task of its own of
   kind `BARCODES`: `barcodesTotal`, `barcodesDone`, `barcodesFound` in `ScanProgressDto`. They count the library's whole search
   from the stored results (`IBarcodeRepository.CountAsync`), not one run: a result belongs to the book id, which a move or rename
