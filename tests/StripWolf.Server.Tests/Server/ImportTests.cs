@@ -35,7 +35,6 @@ public sealed class ImportTests
     {
         var server = new TestServer { ExtraServices = services };
         server.Settings["StripWolf:ImportSettleSeconds"] = "0";
-        // the test drives the rounds itself (ImportService.RunOnceAsync)
         TestComics.WriteLibrary(server.LibraryPath);
         using (var anonymous = server.Anonymous())
         using (var claim = new HttpRequestMessage(HttpMethod.Post, $"{Base}/claim"))
@@ -50,6 +49,8 @@ public sealed class ImportTests
         var libraryId = library["id"]!.GetValue<string>();
         (await admin.PostAsync($"{Base}/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
+        // the test drives the rounds itself (ImportService.RunOnceAsync): the server's own loop, which saving the folder wakes, would run beside it
+        await server.Services.GetRequiredService<ImportService>().StopAsync(Ct);
         var importPath = Path.Combine(server.Root, "import");
         await TestServer.JsonAsync(await admin.PutAsJsonAsync($"{Base}/admin/imports/folders/{libraryId}", new { path = importPath, mode }, Ct));
         return new Setup(server, admin, libraryId, writePath, importPath);
@@ -465,9 +466,8 @@ public sealed class ImportTests
         // the very file the library has
         Put(setup, "copy.cbz", File.ReadAllBytes(Path.Combine(setup.Server.LibraryPath, "Alpha", "Alpha 001.cbz")));
         Put(setup, "broken.cbz", Encoding.UTF8.GetBytes("not a zip at all"));
-        // the unfinished download first: until it is there, the server's own round (saving the folder starts one) may clean up notes.txt
-        Put(setup, "half.cbz.part", Comic(1));
         Put(setup, "notes.txt", Encoding.UTF8.GetBytes("ignored"));
+        Put(setup, "half.cbz.part", Comic(1));
 
         var items = await RoundAsync(setup);
 
