@@ -553,6 +553,7 @@ table.table { width: 100%; border-collapse: collapse; }
 /* the large picture is still loading while a small one shows (ImageViewer PreviewSrc): a small spinner in the corner */
 .image-viewer .spinner.viewer-loading { position: absolute; top: 16px; left: 16px; width: 22px; height: 22px; border-width: 2px; margin: 0; border-color: rgb(255 255 255 / 25%); border-top-color: #fff; }
 .image-viewer .viewer-preload { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.image-viewer > .viewer-fit { flex: none; width: min(100vw - 24px, (var(--screen-h) - 72px) * var(--aspect, .7)); height: auto; max-width: none; max-height: none; }
 .image-viewer-caption { color: rgb(255 255 255 / 80%); font-size: .85rem; }
 /* The full-size cover as a 3D book that turns over (ImageViewer with BackSrc, the book page's 3D option): built like .book-3d, with
    real elements for the back cover, so it can be seen. The book is as large as the front image; the thickness uses the space the
@@ -562,8 +563,8 @@ table.table { width: 100%; border-collapse: collapse; }
    --view-distance book widths (--book-w, the shown cover's width, app.js turningBook), the cover at rest takes at most --fit-w of the
    space's width and --fit-h of its height (ImageViewer sets all three; the values here are BookCovers' for the thickest book, until
    then). The space's height is the small viewport height (svh) a phone's browser leaves with its bars shown. */
-.image-viewer { --view-w: calc(100vw - 64px); --view-h: calc(100vh - 150px); --fit-w: .81; --fit-h: .82; --view-distance: 4; }
-@supports (height: 100svh) { .image-viewer { --view-h: calc(100svh - 150px); } }
+.image-viewer { --screen-h: 100vh; --view-w: calc(100vw - 64px); --view-h: calc(var(--screen-h) - 150px); --fit-w: .81; --fit-h: .82; --view-distance: 4; }
+@supports (height: 100svh) { .image-viewer { --screen-h: 100svh; } }
 .viewer-stage {
     --book-w: min(var(--view-w) * var(--fit-w), var(--view-h) * var(--fit-h) * .75);
     perspective: calc(var(--view-distance) * var(--book-w)); display: grid; place-items: center; min-height: 0;
@@ -579,13 +580,16 @@ table.table { width: 100%; border-collapse: collapse; }
 .viewer-book.loading { visibility: hidden; position: absolute; }
 .viewer-book > img { display: block; backface-visibility: hidden; border-radius: 1px 3px 3px 1px; }
 .viewer-book > .book-front {
-    max-width: calc(var(--view-w) * var(--fit-w)); max-height: calc(var(--view-h) * var(--fit-h)); transform: translateZ(calc(var(--d) / 2));
+    width: min(var(--view-w) * var(--fit-w), var(--view-h) * var(--fit-h) * var(--aspect, .7)); height: auto; max-width: none; max-height: none; transform: translateZ(calc(var(--d) / 2));
     box-shadow: inset 4px 0 6px -3px rgb(0 0 0 / 35%), 0 4px 24px rgb(0 0 0 / 50%);
 }
 .viewer-book > .book-back {
-    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #23262d;
+    position: absolute; inset: 0; width: 100%; height: 100%; background: var(--side-colour, #23262d); backface-visibility: hidden; border-radius: 1px 3px 3px 1px;
     transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); box-shadow: 0 4px 24px rgb(0 0 0 / 50%);
 }
+.viewer-book > .book-back > img { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: contain; border-radius: inherit; box-shadow: none; }
+.viewer-book > .book-back > img[data-fills] { object-fit: cover; }
+.viewer-book > .book-back > img.arriving { opacity: 0; }
 .viewer-book > .book-pages {
     position: absolute; top: 1.2%; bottom: 1.2%; right: 2px; width: var(--d); transform-origin: right center;
     transform: translateZ(calc(var(--d) / -2)) rotateY(90deg);
@@ -607,7 +611,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .viewer-book.show-left.turned { --flip: 180deg; --tilt: -20deg; }
 .viewer-book:has(> .book-front[data-shape="wide"]) { transform: none; pointer-events: none; }
 .viewer-book:has(> .book-front[data-shape="wide"]) > :is(.book-pages, .book-back, .book-side) { display: none; }
-.viewer-book:has(> .book-front[data-shape="wide"]) > .book-front { transform: none; }
+.viewer-book:has(> .book-front[data-shape="wide"]) > .book-front { width: min(var(--view-w), var(--view-h) * var(--aspect)); transform: none; }
 .image-viewer:has(.book-front[data-shape="wide"]) .viewer-turn { display: none; }
 @media (prefers-reduced-motion: reduce) { .viewer-book { transition: none; } }
 @media (max-width: 600px) { .modal-backdrop { padding: 0; place-items: end stretch; } .modal { max-height: 92vh; border-radius: var(--radius) var(--radius) 0 0; } }

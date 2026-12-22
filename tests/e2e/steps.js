@@ -620,6 +620,45 @@ async function readerState(page) {
   });
 }
 
+step('cover-while-loading', async (state) => {
+  // the full-size cover opens at once from the thumbnail, as large as the page will be, and turns over before the pages are there
+  const page = state.page;
+  const book = state.harborBook;
+  await page.goto(`/book/${book.id}`);
+  await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'book cover');
+  const holds = { list: Promise.withResolvers(), images: Promise.withResolvers() };
+  const pages = new RegExp(`/books/${book.id}/pages`);
+  await page.route(pages, async (route) => {
+    await (new URL(route.request().url()).pathname.endsWith('/pages') ? holds.list : holds.images).promise;
+    await route.continue();
+  });
+  await page.getByTestId('cover-zoom').click();
+  const front = page.locator('.viewer-book .book-front');
+  await waitFor(() => imagesLoaded(page, '.viewer-book .book-front'), 'the thumbnail in the full-size view');
+  const small = await front.evaluate((img) => ({ width: img.offsetWidth, height: img.offsetHeight, natural: img.naturalHeight, src: img.src }));
+  assert.ok(small.height > small.natural * 1.2, `the thumbnail is enlarged (${small.height} px from ${small.natural})`);
+  await page.getByTestId('image-viewer-loading').waitFor();
+  await page.getByTestId('viewer-turn').click();
+  await page.waitForTimeout(1000);
+  assert.equal(await page.getByTestId('viewer-back').locator('img').count(), 0, 'a plain back while the pages are not known');
+  await shot(page, 'cover-loading-plain-back');
+  holds.list.resolve();
+  await page.getByTestId('viewer-back').locator('img').first().waitFor({ state: 'attached' });
+  assert.equal(await page.getByTestId('viewer-turn').getAttribute('aria-pressed'), 'true', 'the book stays turned when its pages are known');
+  holds.images.resolve();
+  await page.getByTestId('viewer-back').locator('img:not(.arriving):not([src*="thumbnail"])').waitFor();
+  await page.getByTestId('image-viewer-loading').waitFor({ state: 'detached' });
+  await shot(page, 'cover-loaded-back');
+  await page.getByTestId('viewer-turn').click();
+  await waitFor(() => front.evaluate((img, src) => img.complete && img.src !== src, small.src), 'the page in place of the thumbnail');
+  const large = await front.evaluate((img) => ({ width: img.offsetWidth, height: img.offsetHeight }));
+  assert.ok(Math.abs(large.width - small.width) <= 3 && Math.abs(large.height - small.height) <= 3, `no jump: ${JSON.stringify({ small, large })}`);
+  await page.waitForTimeout(1000);
+  await shot(page, 'cover-loaded-front');
+  await page.keyboard.press('Escape');
+  await page.unroute(pages);
+});
+
 step('advertisement-page', async (state) => {
   // a scanner's page at the end of a comic, marked as an advertisement in the panel editor: the reader and the back of the 3D book
   // leave it out at once
@@ -631,8 +670,9 @@ step('advertisement-page', async (state) => {
     await page.goto(`/book/${book.id}`);
     await page.getByTestId('cover-zoom').click();
     await page.getByTestId('viewer-turn').click();
-    await waitFor(() => page.locator('.viewer-preload').count().then((n) => n === 0), 'both covers loaded');
-    const src = await page.getByAltText(`Back cover of ${book.metadata.title}`).getAttribute('src');
+    const back = page.getByRole('img', { name: `Back cover of ${book.metadata.title}` }).locator('img:not(.arriving)[src*="/pages/"]:not([src*="thumbnail"])');
+    await back.waitFor();
+    const src = await back.getAttribute('src');
     return Number(/\/pages\/(\d+)/.exec(src)[1]);
   };
   assert.equal(await backOf(), last, 'the last page is the back cover');

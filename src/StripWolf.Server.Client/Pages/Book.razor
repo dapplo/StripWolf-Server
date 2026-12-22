@@ -24,11 +24,11 @@ else
         <a class="btn ghost @(_previous is null ? "hidden" : "")" href="@(_previous is null ? null : BookHref(_previous))" aria-label="@Text.PreviousBook"><Icon Name="chevron-left" /> <span class="nowrap">@Text.PreviousBook</span></a>
         <a class="btn ghost @(_next is null ? "hidden" : "")" href="@(_next is null ? null : BookHref(_next))" aria-label="@Text.NextBook"><span class="nowrap">@Text.NextBook</span> <Icon Name="chevron-right" /></a>
     </nav>
-    @if (_coverPreview is not null)
+    @if (_coverOpen)
     {
-        <ImageViewer Src="@_coverPreview" PreviewSrc="@_coverPreviewSmall" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverPreview = null"
-                     BackSrc="@_coverBack" BackPreviewSrc="@_coverBackSmall" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages, _coverWrap)" Depth="@BookCover3D.DepthOf(pages, _coverWrap)"
-                     Wrap="@_coverWrap" SpineLabel="@Text.SpineOf(m.Title)">
+        <ImageViewer Src="@_coverPreview" PreviewSrc="@_coverPreviewSmall" Label="@Text.CoverOf(m.Title)" OnClose="() => _coverOpen = false"
+                     Book="@_coverIsBook" BackSrc="@_coverBack" BackPreviewSrc="@_coverBackSmall" BackLabel="@Text.BackCoverOf(m.Title)" BookClass="@BookCover3D.DepthClass(pages, _coverWrap)" Depth="@BookCover3D.DepthOf(pages, _coverWrap)"
+                     Wrap="@_coverWrap" WrapPreviewSrc="@(_coverWrap is null ? null : WrapPreviewSrc(_coverWrap))" SpineLabel="@Text.SpineOf(m.Title)">
             <Caption>@m.Title</Caption>
         </ImageViewer>
     }
@@ -445,8 +445,9 @@ else
             return;
         }
         _loadedKey = key;
-        _coverPreview = null;
+        _coverOpen = false;
         _wrap = null;
+        _wrapLoaded = false;
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
         _bookCover3D = await Prefs.ShowBookCover3DAsync(Session.User);
         _book = null;
@@ -553,6 +554,10 @@ else
         }
     }
 
+    // the full-size view of the cover: open at once with the cover thumbnail, the large pictures follow when they are known
+    private bool _coverOpen;
+    // it shows a 3D book that turns over: the 3D option, and pages the user may see to find a back cover among
+    private bool _coverIsBook;
     private string? _coverPreview;
     // small pictures the full-size view shows at once while the large ones load: the cover thumbnail, the back page's thumbnail
     private string? _coverPreviewSmall;
@@ -568,6 +573,7 @@ else
     /// poster. Null for every other book (most books: their cover is a whole page, which needs one small request to know).
     /// </summary>
     private WrapAroundCover? _wrap;
+    private bool _wrapLoaded;
 
     private async Task LoadWrapAsync(CancellationToken token)
     {
@@ -591,6 +597,7 @@ else
         if (!token.IsCancellationRequested && _book?.Id == Id)
         {
             _wrap = wrap;
+            _wrapLoaded = true;
         }
     }
 
@@ -605,7 +612,9 @@ else
 
     /// <summary>
     /// Shows the cover over the whole screen (<see cref="CoverPreview"/>): the full cover page when the cover was made from one and the
-    /// user may see pages, an uploaded poster as it is, else the cover thumbnail itself. Nothing leaves the book page.
+    /// user may see pages, an uploaded poster as it is, else the cover thumbnail itself. It opens at once
+    /// with the cover thumbnail the book page already shows; which pictures are the large ones takes requests that can last seconds (the
+    /// page list of a large archive). Nothing leaves the book page.
     /// </summary>
     private async Task ShowCoverAsync()
     {
@@ -614,21 +623,33 @@ else
             return;
         }
         var thumbnail = Live.Cover("books", book.Id, book.ThumbnailId);
-        var url = thumbnail;
-        string? back = null, backSmall = null;
+        var hasPages = Readable && !IsTextEpub && Session.CanReadPages;
+        _coverPreviewSmall = thumbnail;
+        _coverPreview = _coverBack = _coverBackSmall = null;
+        _coverWrap = null;
+        _coverIsBook = _bookCover3D && hasPages && book.Media.PagesCount > 1;
+        _coverOpen = true;
+        if (!_wrapLoaded)
+        {
+            // clicked while the book page still loads
+            await LoadWrapAsync(Token);
+        }
         if (_bookCover3D && _wrap is { } wrap)
         {
             // a wrap-around scan: the whole page holds the front, spine and back the 3D book shows
-            _coverBack = _coverBackSmall = null;
-            _coverWrap = wrap;
-            _coverPreviewSmall = WrapPreviewSrc(wrap);
-            _coverPreview = WrapSrc(wrap);
+            if (_book?.Id == book.Id)
+            {
+                _coverWrap = wrap;
+                _coverPreview = WrapSrc(wrap);
+            }
             return;
         }
+        var url = thumbnail;
+        string? back = null, backSmall = null;
         try
         {
             var thumbnails = await Api.BookThumbnailsAsync(book.Id);
-            var pages = Readable && !IsTextEpub && Session.CanReadPages ? await Api.PagesAsync(book.Id) : [];
+            var pages = hasPages ? await Api.PagesAsync(book.Id) : [];
             if (CoverPreview.Poster(thumbnails) is { } poster)
             {
                 url = CoverPreview.PosterUrl(book.Id, poster.Id);
@@ -647,13 +668,10 @@ else
         {
             // the thumbnail is still a bigger cover than the page shows
         }
-        if (_book == book && url is not null)
+        if (_book?.Id == book.Id)
         {
-            _coverWrap = null;
             _coverBack = back;
             _coverBackSmall = backSmall;
-            // the cover thumbnail the book page already shows is the same picture, small (not for a poster: it may be cropped)
-            _coverPreviewSmall = url == thumbnail ? null : thumbnail;
             _coverPreview = url;
         }
     }
