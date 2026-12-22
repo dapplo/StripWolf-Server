@@ -50,7 +50,7 @@ public class ArchivePagesTests
         {
             opened++;
             return ComicArchive.Open(path);
-        }, Book(path, named), [4, 1, 2], () => new MemoryStream(), tools);
+        }, Book(path, named), false, [4, 1, 2], () => new MemoryStream(), tools);
         using var archive = ComicArchive.Open(path);
 
         foreach (var (number, name) in new[] { (4, "page10.jpg"), (1, "page1.jpg"), (3, "page3-4.jpg"), (2, "page2.png") })
@@ -75,10 +75,28 @@ public class ArchivePagesTests
         var path = CoreTestFiles.Fixture("comic_solid.cbr");
         var book = Book(path, named: true);
         book.Pages[1] = book.Pages[1] with { FileName = "other.png" };
-        await using var pages = new ArchivePages(() => ComicArchive.Open(path), book, [1, 2], () => new MemoryStream(), new Tools());
+        await using var pages = new ArchivePages(() => ComicArchive.Open(path), book, false, [1, 2], () => new MemoryStream(), new Tools());
 
         await Assert.ThrowsAsync<InvalidDataException>(() => pages.ReadAsync(2, 1000, Ct));
         using var first = await pages.ReadAsync(1, 1000, Ct);
         Assert.True(first.Encoded!.Length > 0);
+    }
+
+    [Fact]
+    public async Task The_pages_of_a_cbz_the_server_made_are_named_by_their_number()
+    {
+        using var temp = new TempFolder();
+        var path = temp.File("converted.cbz");
+        var names = new[] { ConversionService.PageEntryName(1, "image/jpeg"), PdfPages.PdfEntryName(2), ConversionService.PageEntryName(3, "image/png") };
+        CoreTestFiles.WriteZip(path, [(names[2], [3]), (names[0], [1]), ("ComicInfo.xml", [9]), (names[1], [2])]);
+        var book = new HelperBook("book", "library", true, true, new HelperFile("/comics/a.pdf", 0, default), null, "application/pdf", false,
+            [new(1, "", "", null, null, null), new(2, "", "", null, null, null), new(3, "", "", null, null, null)], null, null, false);
+        await using var pages = new ArchivePages(() => ComicArchive.Open(path), book, true, [1], () => new MemoryStream(), new Tools());
+
+        for (var number = 1; number <= 3; number++)
+        {
+            using var page = await pages.ReadAsync(number, 1000, Ct);
+            Assert.Equal(number, page.Encoded!.ReadByte());
+        }
     }
 }

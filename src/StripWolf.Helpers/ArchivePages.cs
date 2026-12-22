@@ -1,3 +1,4 @@
+using System.Globalization;
 using StripWolf.Formats.Archives;
 
 namespace StripWolf.Helpers;
@@ -8,10 +9,11 @@ namespace StripWolf.Helpers;
 /// </summary>
 /// <param name="open">Opens the archive (<c>StripWolf.Archives.ComicArchive.Open</c>)</param>
 /// <param name="book">The book</param>
+/// <param name="converted">The archive is not the book's file but the CBZ the server made from it (<see cref="HelperBook.Converted"/>)</param>
 /// <param name="wanted">The pages the searches may ask for: a solid archive is read once for all of them</param>
 /// <param name="buffer">Makes an empty, seekable stream for a page, such as one of pooled memory</param>
 /// <param name="tools">Runs the reading and unpacking</param>
-public sealed class ArchivePages(Func<IComicArchive> open, HelperBook book, IReadOnlyCollection<int> wanted, Func<Stream> buffer, ISearchTools tools) : ISearchPages
+public sealed class ArchivePages(Func<IComicArchive> open, HelperBook book, bool converted, IReadOnlyCollection<int> wanted, Func<Stream> buffer, ISearchTools tools) : ISearchPages
 {
     /// <summary>The most bytes kept of the pages read ahead from a solid archive; the ones after that are read when they are asked for</summary>
     private const long MaxAheadBytes = 64L * 1024 * 1024;
@@ -70,6 +72,12 @@ public sealed class ArchivePages(Func<IComicArchive> open, HelperBook book, IRea
 
     private ComicArchiveEntry? Find(IComicArchive archive, int number)
     {
+        if (converted)
+        {
+            // the server names them itself: the page's number in at least four digits, and the ending of the image
+            var name = number.ToString("D4", CultureInfo.InvariantCulture) + ".";
+            return archive.Entries.FirstOrDefault(entry => entry.Name.StartsWith(name, StringComparison.Ordinal));
+        }
         var page = book.Pages[number - 1];
         return PageEntryMatch.Find(archive, page.FileName, page.Crc32, page.FileSize, number, book.Pages.Length);
     }
