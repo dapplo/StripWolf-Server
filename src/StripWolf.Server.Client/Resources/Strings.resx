@@ -2607,4 +2607,9 @@ The link works once, until {1}.</value></data>
   <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} books are being downloaded</value></data>
   <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} has no import folder yet. Give it one to retrieve books:</value></data>
   <data name="MissingOnImportPage" xml:space="preserve"><value>see the Import page</value></data>
+  <data name="KeyPage_GoogleBooksApi" xml:space="preserve"><value>Turn on the Books API at Google</value></data>
+  <data name="KeyPage_GoogleCredentials" xml:space="preserve"><value>Create an API key at Google</value></data>
+  <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Create a free Metron account</value></data>
+  <data name="KeyPage_MetronTokens" xml:space="preserve"><value>Create an API token at Metron</value></data>
+  <data name="KeyPage_RemoteApiKeys" xml:space="preserve"><value>Open the API keys page of that server</value></data>
 </root>

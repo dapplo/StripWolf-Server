@@ -1151,6 +1151,7 @@ section.gone { margin-top: 2rem; }
 .setting .setting-origin { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .setting .setting-origin code { font-size: .75rem; overflow-wrap: anywhere; }
 .setting .field-row .btn { flex: none; }
+.key-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .settings-actions { position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .settings-search { position: relative; max-width: 420px; margin: 0 0 12px; }
 .settings-search .icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }

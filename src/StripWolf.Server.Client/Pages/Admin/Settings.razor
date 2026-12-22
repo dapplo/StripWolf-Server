@@ -116,6 +116,7 @@
                                             }
                                         </div>
                                         <span class="hint">@(setting.ValueSet ? Text.SettingsSecretSet : Text.SettingsSecretUnset)</span>
+                                        <KeyLinks Links="KeyPages.ForSetting(setting.Key)" />
                                         break;
                                     case "choice":
                                         <select id="@id" @bind="_edits[setting.Key]">
