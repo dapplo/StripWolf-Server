@@ -2611,6 +2611,9 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="MissingRetrieve_1" xml:space="preserve"><value>Fehlende abrufen ({0})</value></data>
   <data name="MissingSelectAll" xml:space="preserve"><value>Alle fehlenden auswählen</value></data>
   <data name="MissingSelectNone" xml:space="preserve"><value>Keine auswählen</value></data>
+  <data name="MissingRetrieveSeries_0" xml:space="preserve"><value>Diese Serie abrufen</value></data>
+  <data name="MissingRetrieveSeries_1" xml:space="preserve"><value>Diese Serie abrufen ({0})</value></data>
+  <data name="MissingSelectSeries" xml:space="preserve"><value>Alle auswählen</value></data>
   <data name="MissingRetrieved_1" xml:space="preserve"><value>1 Buch wird heruntergeladen</value></data>
   <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} Bücher werden heruntergeladen</value></data>
   <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} hat noch keinen Importordner. Lege einen fest, um Bücher abzurufen:</value></data>

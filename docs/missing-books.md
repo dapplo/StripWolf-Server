@@ -42,9 +42,13 @@ series stay due.
 Nothing is downloaded by itself. "Retrieve missing" downloads the ticked books as imports from a remote (`imports.md`): into the
 library's import folder, in a folder named after the series here, and then the import places them like any other file, by the
 folder's own rules. The library therefore needs an import folder. The best copy of each missing number is ticked at first (CBZ before other
-formats, then the larger file); newer books and further copies are not.
+formats, then the larger file); newer books and further copies are not. "Select all missing" and "Select none" at the top do the same for
+every series.
+
+Each series also has its own buttons: "Select all" ticks one copy of every book listed for it, the newer ones too, "Select none" unticks
+them, and "Retrieve this series" downloads the ticked books of that series only; what is ticked in other series stays ticked.
 
 ## Code
 
 `GapFinder` (Domain), `MissingBooksService` (Application), `MissingBooksRepository` (Persistence; tables `missing_choice`,
-`missing_remote_check`, `missing_remote_book`), `MissingBooksEndpoints` (StripWolfApi), `Pages/Admin/MissingBooks.razor` (Client).
+`missing_remote_check`, `missing_remote_book`), `MissingBooksEndpoints` (StripWolfApi), `Components/LibraryViews/MissingBooksView.razor` and `Logic/MissingPicks.cs` (Client).

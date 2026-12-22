@@ -1397,6 +1397,7 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .missing-head p { margin: 2px 0 0; }
 .missing-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .missing-numbers { margin-top: 10px; align-items: center; }
+.missing-series-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .missing-found { list-style: none; margin: 12px 0 0; padding: 0; }
 .missing-found li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); }
 .missing-found .check { flex: 1 1 260px; display: flex; gap: 10px; align-items: center; min-width: 0; }
