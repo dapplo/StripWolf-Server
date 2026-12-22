@@ -170,6 +170,22 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
         connection.CreateFunction("sw_fold", static (string? text) => text is null ? null : TextKey.Fold(text), isDeterministic: true);
     }
 
+    private DbSession OpenReader()
+    {
+        var connection = new SqliteConnection(_connectionString);
+        try
+        {
+            connection.Open();
+            ConfigureConnection(connection, readOnly: true);
+            return new DbSession(connection, this);
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>Runs <paramref name="work"/> on a pooled read-only connection</summary>
     public async Task<T> ReadAsync<T>(Func<DbSession, T> work, CancellationToken cancellationToken = default,
         [CallerMemberName] string caller = "", [CallerFilePath] string file = "")
@@ -183,10 +199,7 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
         {
             if (!_readers.TryTake(out session))
             {
-                var connection = new SqliteConnection(_connectionString);
-                connection.Open();
-                ConfigureConnection(connection, readOnly: true);
-                session = new DbSession(connection, this);
+                session = OpenReader();
             }
             cancellationToken.ThrowIfCancellationRequested();
             if (IsInMemory)
@@ -391,9 +404,13 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
 
     /// <inheritdoc />
     public Task<string?> QuickCheckAsync(CancellationToken cancellationToken = default) =>
-        ReadAsync(session =>
+        ReadAsync(_ =>
         {
-            var problem = DatabaseFiles.CheckStructure(session.Connection, full: false);
+            // Not on the pooled connection: FTS5 keeps the layout of the search index per connection and refreshes it when a search
+            // starts, but not when the check does. On a connection that searched or checked before the last write, SQLite compares the
+            // old layout with the new content and reports "fts5: checksum mismatch" for a sound index. A new connection remembers nothing.
+            using var fresh = OpenReader();
+            var problem = DatabaseFiles.CheckStructure(fresh.Connection, full: false);
             if (problem is not null && Damage is null)
             {
                 Damage = new DatabaseDamage(Clock.GetUtcNow(), problem);
