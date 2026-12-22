@@ -98,6 +98,9 @@ public sealed class ConversionService(
     /// <summary>Failures kept for the admin view</summary>
     private const int FailureLogMax = 200;
 
+    /// <summary>How often a conversion held between two pages looks whether it may go on (<see cref="HoldWhilePausedAsync"/>)</summary>
+    private static readonly TimeSpan PausePoll = TimeSpan.FromMilliseconds(500);
+
     /// <summary>A rendered PDF page is expected to take at most this much in the CBZ (<see cref="EstimateBytes"/>)</summary>
     private const long PdfPageEstimateBytes = 1024 * 1024;
 
@@ -1272,6 +1275,9 @@ public sealed class ConversionService(
                         await RecordHistoryAsync(job, failed, Stopwatch.GetElapsedTime(started));
                     }
                 }
+                // PDFium, the image encoder and the archive reader leave their freed working memory in the C heap. The idle trimmer gives
+                // it back, but not while one book follows the other: after an hour of PDFs in a row Robin's NAS held 2.4 GB that one trim gave back (2026-12-22)
+                NativeHeap.Trim();
             }
             if (heldBack)
             {
@@ -1721,6 +1727,26 @@ public sealed class ConversionService(
     }
 
     /// <summary>
+    /// Between two pages: waits while the background work is paused (by an admin, or by the temperature guard on a hot server), so a
+    /// large book does not go on for half an hour after the pause. A conversion someone asked for or reads goes on, and so does this
+    /// one while such a conversion waits for its turn: books are converted one at a time, so holding it would hold that one too.
+    /// </summary>
+    private async Task HoldWhilePausedAsync(Job job, CancellationToken cancellationToken)
+    {
+        while (adminPause.IsPaused)
+        {
+            lock (_lock)
+            {
+                if (job.Priority <= ConversionPriority.Reading || _jobs.Values.Any(other => !other.Running && other.Priority <= ConversionPriority.Reading))
+                {
+                    return;
+                }
+            }
+            await Task.Delay(PausePoll, cancellationToken);
+        }
+    }
+
+    /// <summary>
     /// Writes the CBZ of a book (<see cref="WriteCbzFileAsync"/>), then lets the operating system drop the source and the new file from
     /// its cache: a conversion run over a library must not leave every file it read and wrote in it (Docker and Synology count the
     /// cache as the container's memory)
@@ -1770,6 +1796,7 @@ public sealed class ConversionService(
                 foreach (var page in pages)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    await HoldWhilePausedAsync(job, cancellationToken);
                     if (isPdf)
                     {
                         // encoded straight into the entry: no page is held in memory
