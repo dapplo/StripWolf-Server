@@ -1,6 +1,8 @@
 using System.Buffers;
+using StripWolf.Formats.Identifiers;
+using StripWolf.Formats.Images;
 
-namespace StripWolf.Server.Application.Ocr;
+namespace StripWolf.Formats.Ocr;
 
 /// <summary>
 /// Reads the digits printed at a barcode whose bars could not be read (docs/ocr.md, "Close-up of a barcode"): the part of the page
@@ -46,7 +48,7 @@ public static class BarcodeCloseUp
             return null;
         }
         // one buffer for every size: a cut-out is about a megabyte
-        var pixels = ArrayPool<byte>.Shared.Rent(ITextRecognition.MaxDetectionSide * ITextRecognition.MaxDetectionSide);
+        var pixels = ArrayPool<byte>.Shared.Rent(ITextReader.MaxDetectionSide * ITextReader.MaxDetectionSide);
         try
         {
             return Read(reader, page, box, pixels, cancellationToken);
@@ -95,7 +97,7 @@ public static class BarcodeCloseUp
         int right = Math.Min(page.Width, box.Right + around), bottom = Math.Min(page.Height, box.Bottom + around);
         int sourceWidth = right - left, sourceHeight = bottom - top;
         var scale = Math.Clamp(modulePixels / module, 1, MaxScale);
-        scale = Math.Min(scale, (double)ITextRecognition.MaxDetectionSide / Math.Max(sourceWidth, sourceHeight));
+        scale = Math.Min(scale, (double)ITextReader.MaxDetectionSide / Math.Max(sourceWidth, sourceHeight));
         var sideways = turns % 2 == 1;
         int width = (int)((sideways ? sourceHeight : sourceWidth) * scale), height = (int)((sideways ? sourceWidth : sourceHeight) * scale);
         for (var y = 0; y < height; y++)

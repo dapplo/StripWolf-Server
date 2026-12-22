@@ -1,4 +1,6 @@
-namespace StripWolf.Server.Application.Ocr;
+using StripWolf.Formats.Identifiers;
+
+namespace StripWolf.Formats.Ocr;
 
 /// <summary>
 /// The UPCs known in a library by their ten middle digits (<see cref="IssueCodeText.MiddleDigits"/>), for completing the ten digits

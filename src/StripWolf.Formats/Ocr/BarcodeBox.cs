@@ -1,7 +1,8 @@
 using System.Numerics;
 using System.Runtime.Intrinsics;
+using StripWolf.Formats.Images;
 
-namespace StripWolf.Server.Application.Ocr;
+namespace StripWolf.Formats.Ocr;
 
 /// <summary>
 /// Where the bars of a barcode are on a page, in its pixels; <paramref name="Sideways"/>: the bars lie flat (the code reads up or down)

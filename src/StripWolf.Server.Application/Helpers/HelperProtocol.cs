@@ -35,11 +35,11 @@ public static class HelperProtocol
 /// <param name="Barcode"><see cref="IBarcodeReader.Version"/></param>
 /// <param name="Text"><see cref="ImprintPages.Version"/></param>
 /// <param name="TextRead"><see cref="ImprintPages.ReadVersion"/></param>
-/// <param name="TextPage"><see cref="Ocr.TextPage.Version"/></param>
+/// <param name="TextPage"><see cref="StripWolf.Formats.Ocr.TextPage.Version"/></param>
 public sealed record HelperVersions(int Protocol, int Barcode, int Text, int TextRead, int TextPage)
 {
     /// <summary>The versions of this program</summary>
-    public static HelperVersions Of(int barcode) => new(HelperProtocol.Version, barcode, ImprintPages.Version, ImprintPages.ReadVersion, Ocr.TextPage.Version);
+    public static HelperVersions Of(int barcode) => new(HelperProtocol.Version, barcode, StripWolf.Formats.Ocr.ImprintPages.Version, StripWolf.Formats.Ocr.ImprintPages.ReadVersion, StripWolf.Formats.Ocr.TextPage.Version);
 }
 
 /// <summary>Body of <c>POST helper/pair</c>: the code the admin page shows, and a name for this computer</summary>
@@ -89,7 +89,7 @@ public static class HelperRefusals
 /// <summary>What the search of a library's books needs besides the books</summary>
 /// <param name="Id">The library</param>
 /// <param name="Finds">Where its ISBNs were found so far (<see cref="ImprintPageOrder.From"/>)</param>
-/// <param name="KnownUpcs">Its series codes (<see cref="Ocr.KnownUpcs"/>)</param>
+/// <param name="KnownUpcs">Its series codes (<see cref="StripWolf.Formats.Ocr.KnownUpcs"/>)</param>
 /// <param name="MaxTextPages">The server's <see cref="OcrSettings.MaxTextPages"/></param>
 /// <param name="DetectionSide">The server's <see cref="OcrSettings.DetectionSide"/></param>
 public sealed record HelperLibrary(string Id, HelperFind[] Finds, string[] KnownUpcs, int MaxTextPages, int DetectionSide);

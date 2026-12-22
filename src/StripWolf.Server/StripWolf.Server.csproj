@@ -52,7 +52,7 @@
   <!--
     The OCR models (docs/ocr.md): RapidOCR's PP-OCRv6 models as Greenshot publishes them (its release rapidocr-models-1), downloaded
     once into obj/ocr-models and checked by SHA-256, then copied into the folder "ocr" next to the binary (build, tests, publish,
-    Docker image) with their licenses and ONNX Runtime's notices. Set SkipOcrModels=true to build without them (OCR is then
+    Docker image; the hashes are also in StripWolf.Ocr/OcrModels.cs) with their licenses and ONNX Runtime's notices. Set SkipOcrModels=true to build without them (OCR is then
     reported as not available).
   -->
   <PropertyGroup>

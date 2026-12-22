@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The text recognition (OCR) of imprint pages shared by the server and the StripWolf desktop app, published as the NuGet package
+    Dapplo.StripWolf.Ocr (docs/packages.md, docs/ocr.md): the PP-OCR models on ONNX Runtime. Only ONNX Runtime's managed part is
+    referenced: its native library (20 to 48 MB) and the models are the application's to bring. Which pages are read, and the rules
+    for what is found in the lines, are in Formats (StripWolf.Formats.Ocr).
+  -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <IsPackable>true</IsPackable>
+    <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md) -->
+    <Version>1.0.0</Version>
+    <PackageId>Dapplo.StripWolf.Ocr</PackageId>
+    <Description>Text recognition for comic pages as StripWolf reads the ISBN on an imprint page: the PP-OCR models of RapidOCR on ONNX Runtime, greyscale in, lines of text out, with bounded memory. Without the native library and the models, which the application brings. AOT and trimming safe.</Description>
+    <PackageTags>stripwolf;comics;ocr;onnx;isbn</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Formats\StripWolf.Formats.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <!-- parts are ported from RapidOCR (Apache License 2.0) -->
+    <None Include="..\StripWolf.Server\Ocr\Licenses\RapidOCR-LICENSE.txt" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

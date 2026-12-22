@@ -6,16 +6,9 @@
  */
 
 using System.Buffers;
+using StripWolf.Formats.Ocr;
 
-namespace StripWolf.Server.Application.Ocr;
-
-/// <summary>An upright text line in pixels of the page: left, top, right and bottom edge (exclusive), and its mean probability</summary>
-public readonly record struct TextBox(int Left, int Top, int Right, int Bottom, float Score)
-{
-    public int Width => Right - Left;
-
-    public int Height => Bottom - Top;
-}
+namespace StripWolf.Ocr;
 
 /// <summary>
 /// Turns the probability map of the text detection model (Differentiable Binarization) into text lines, as the DBPostProcess of

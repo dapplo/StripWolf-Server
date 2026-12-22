@@ -358,7 +358,7 @@ public static class ServerSettingDefinitions
         // OCR
         Integer("Ocr:MaxTextPages", Ocr, ServerSettingApply.Live, 1, 20, o => o.Ocr.MaxTextPages, (o, v) => o.Ocr.MaxTextPages = v),
         Integer("Ocr:Threads", Ocr, ServerSettingApply.Restart, 1, 16, o => o.Ocr.Threads, (o, v) => o.Ocr.Threads = v),
-        Integer("Ocr:DetectionSide", Ocr, ServerSettingApply.Restart, 320, ITextRecognition.MaxDetectionSide * 2, o => o.Ocr.DetectionSide, (o, v) => o.Ocr.DetectionSide = v),
+        Integer("Ocr:DetectionSide", Ocr, ServerSettingApply.Restart, 320, ITextReader.MaxDetectionSide * 2, o => o.Ocr.DetectionSide, (o, v) => o.Ocr.DetectionSide = v),
 
         // backups (docs/backup.md; the folder, the check at start and the restore without asking are container-only: they act before
         // the database, and with it these settings, is opened)

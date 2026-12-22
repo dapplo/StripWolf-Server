@@ -1,6 +1,6 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Server.Ocr;
+using StripWolf.Ocr;
 
 namespace StripWolf.Server.Tests.Core;
 
@@ -42,6 +42,18 @@ public class OcrTests
     // a date and a year
     [InlineData("1. Auflage 06/2016 · Bielefeld 2016")]
     public void Other_numbers_are_not_taken(string line) => Assert.Null(IsbnText.Find(["Some text", line]));
+
+    // the app checks its download against the hashes in the package, the server's build against the ones in its project file
+    [Fact]
+    public void The_package_names_the_models_the_server_ships()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "ocr");
+        foreach (var (file, hash) in new[] { (OcrModels.DetectionFile, OcrModels.DetectionHash), (OcrModels.RecognitionFile, OcrModels.RecognitionHash) })
+        {
+            using var model = File.OpenRead(Path.Combine(folder, file));
+            Assert.Equal(hash, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(model)));
+        }
+    }
 
     [Fact]
     public void A_bare_isbn_10_with_hyphens_counts_on_a_back_cover_only()
@@ -278,7 +290,7 @@ public class OcrTests
         var models = Path.Combine(AppContext.BaseDirectory, "ocr");
         using var reader = new PageTextReader(Path.Combine(models, "PP-OCRv6_det_small_int8.onnx"), Path.Combine(models, "PP-OCRv6_rec_tiny.onnx"), 1);
 
-        var lines = IssueCodeZoom.Read(reader, ImprintPages.Reduce(page, TextSearch.OcrLongEdge), Ct).ConvertAll(line => line.Text);
+        var lines = IssueCodeZoom.Read(reader, ImprintPages.Reduce(page, ImprintSearch.LongEdge), Ct).ConvertAll(line => line.Text);
 
         var report = string.Join(" | ", lines);
         // the add-on is read (the front cover's sideways), but the small digits outside the bars are not: no code by itself, and no wrong one

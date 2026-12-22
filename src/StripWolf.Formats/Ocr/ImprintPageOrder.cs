@@ -1,4 +1,6 @@
-namespace StripWolf.Server.Application.Ocr;
+using StripWolf.Formats.Images;
+
+namespace StripWolf.Formats.Ocr;
 
 /// <summary>Where an ISBN was found, counted from the front (page 2, 3 …) or from the back (1: the last inner page, 0: the back cover)</summary>
 /// <param name="FromBack">Counted from the back: the page lies after the front pages <see cref="ImprintPages.Candidates"/> looks at</param>

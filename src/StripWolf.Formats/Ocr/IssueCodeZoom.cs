@@ -1,8 +1,11 @@
-namespace StripWolf.Server.Application.Ocr;
+using StripWolf.Formats.Identifiers;
+using StripWolf.Formats.Images;
+
+namespace StripWolf.Formats.Ocr;
 
 /// <summary>
 /// A closer look at a barcode box (docs/ocr.md, "Finding UPCs"): the digits printed under a UPC are a few pixels high, too small for
-/// the text detection of the whole page, which sees it at most <see cref="ITextRecognition.MaxDetectionSide"/> pixels long. Its
+/// the text detection of the whole page, which sees it at most <see cref="ITextReader.MaxDetectionSide"/> pixels long. Its
 /// add-on (five digits above the small bars) is printed larger and is found; around it the page is cut out, enlarged and read again.
 /// Thread-safe.
 /// </summary>
@@ -84,7 +87,7 @@ public static class IssueCodeZoom
         {
             return lines;
         }
-        var closer = reader.Read(Cut(page, addOn, ITextRecognition.MaxDetectionSide), out _, cancellationToken);
+        var closer = reader.Read(Cut(page, addOn, ITextReader.MaxDetectionSide), out _, cancellationToken);
         // the cut-out's lines first: their code and add-on belong together
         return [.. closer, .. lines];
     }

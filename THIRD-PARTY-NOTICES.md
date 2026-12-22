@@ -95,7 +95,7 @@ models of [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (weights copyri
 8 bit by the Greenshot developers. They are licensed under the Apache License, Version 2.0 (`ocr/RapidOCR-LICENSE.txt`, with
 RapidOCR's model attribution in `ocr/RapidOCR-MODEL_LICENSES.md`).
 
-The text detection and recognition steps (`src/StripWolf.Server.Ocr/PageTextReader.cs`, `src/StripWolf.Server.Application/Ocr/TextLineFinder.cs`) are ported from
+The text detection and recognition steps (`src/StripWolf.Ocr/PageTextReader.cs`, `src/StripWolf.Ocr/TextLineFinder.cs`) are ported from
 RapidOCR 3.10 (Copyright (c) 2021 RapidOCR Authors, Apache License, Version 2.0) by way of Greenshot's C# port (GPL-3.0) and
 changed for this server (greyscale pages, upright lines, no word boxes); the files say so in their headers.
 

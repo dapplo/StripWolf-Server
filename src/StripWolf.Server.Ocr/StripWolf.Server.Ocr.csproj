@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Driven adapter for text recognition (OCR) of imprint pages: ONNX Runtime with the PP-OCR models (docs/ocr.md) -->
+  <!-- Driven adapter for text recognition (OCR) of imprint pages: the shared StripWolf.Ocr with the server's settings, and ONNX Runtime's native library (docs/ocr.md) -->
 
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Ocr\StripWolf.Ocr.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Application\StripWolf.Server.Application.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Domain\StripWolf.Server.Domain.csproj" />
   </ItemGroup>
