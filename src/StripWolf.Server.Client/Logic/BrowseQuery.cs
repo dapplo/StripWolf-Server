@@ -15,7 +15,7 @@ public sealed record BrowseQuery
     public IReadOnlyList<string> AgeRatings { get; init; } = [];
     /// <summary>Series labels (Komga's sharing labels)</summary>
     public IReadOnlyList<string> Labels { get; init; } = [];
-    /// <summary>The list starts at the first series with this letter ('#' for others)</summary>
+    /// <summary>Only series whose sort title starts with this letter ('#': with none of A to Z)</summary>
     public string? Letter { get; init; }
 
     /// <summary>Sort keys shown in the UI and their Komga sort property</summary>
@@ -39,9 +39,7 @@ public sealed record BrowseQuery
         }
     }
 
-    public bool IsTitleAscending => Sort == "title" && !Descending;
-
-    public bool HasFilters => ReadStatus.Count + Genres.Count + Tags.Count + Publishers.Count + Languages.Count + AgeRatings.Count + Labels.Count > 0;
+    public bool HasFilters => ReadStatus.Count + Genres.Count + Tags.Count + Publishers.Count + Languages.Count + AgeRatings.Count + Labels.Count > 0 || Letter is not null;
 
     public int FilterCount => ReadStatus.Count + Genres.Count + Tags.Count + Publishers.Count + Languages.Count + AgeRatings.Count + Labels.Count;
 
@@ -76,14 +74,14 @@ public sealed record BrowseQuery
         foreach (var v in Languages) Add("language", v);
         foreach (var v in AgeRatings) Add("age", v);
         foreach (var v in Labels) Add("label", v);
-        if (Letter is not null && IsTitleAscending) Add("letter", Letter);
+        if (Letter is not null) Add("letter", Letter);
         return sb.ToString();
     }
 
     public BrowseQuery Toggle(string kind, string value)
     {
         static IReadOnlyList<string> Flip(IReadOnlyList<string> list, string v) => list.Contains(v) ? list.Where(x => x != v).ToList() : [.. list, v];
-        var q = kind switch
+        return kind switch
         {
             "read" => this with { ReadStatus = Flip(ReadStatus, value) },
             "genre" => this with { Genres = Flip(Genres, value) },
@@ -94,7 +92,6 @@ public sealed record BrowseQuery
             "label" => this with { Labels = Flip(Labels, value) },
             _ => this,
         };
-        return q with { Letter = null };
     }
 
     private static List<string> Clean(string[]? values) =>
