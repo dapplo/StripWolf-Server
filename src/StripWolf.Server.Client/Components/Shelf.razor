@@ -1,13 +1,17 @@
 @inject Interop Interop
-@* A titled horizontal row of cards with scroll buttons *@
+@* A titled horizontal row of cards with scroll buttons; with HasMore it loads the next cards when its end comes near *@
 <section class="shelf" aria-labelledby="@_id">
     <div class="shelf-head">
-        <h2 id="@_id">@Title</h2>
+        <h2 id="@_id">@Title @if (Note is not null) { <span class="chip">@Note</span> }</h2>
         <button type="button" class="icon-btn" aria-label="@Text.ScrollLeft" @onclick="() => Scroll(-1)"><Icon Name="chevron-left" /></button>
         <button type="button" class="icon-btn" aria-label="@Text.ScrollRight" @onclick="() => Scroll(1)"><Icon Name="chevron-right" /></button>
     </div>
     <div class="shelf-track" @ref="_track">
         @ChildContent
+        @if (HasMore)
+        {
+            <InfiniteSentinel Sideways="true" HasMore="true" Busy="Busy" OnLoadMore="OnLoadMore" />
+        }
     </div>
 </section>
 
@@ -18,6 +22,18 @@
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>A short note behind the title, such as "12 new"</summary>
+    [Parameter] public string? Note { get; set; }
+
+    /// <summary>There are more cards than the row holds: <see cref="OnLoadMore"/> brings the next ones</summary>
+    [Parameter] public bool HasMore { get; set; }
+
+    /// <summary>The next cards are being loaded</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>The row's end comes near</summary>
+    [Parameter] public EventCallback OnLoadMore { get; set; }
 
     private Task Scroll(int direction) => Interop.CallAsync("scrollShelf", _track, direction);
 }

@@ -62,6 +62,7 @@ internal static class MigrationRunner
         session.Exec(M0001Initial.BookTitleMatchSql);
         session.Exec(M0001Initial.CatalogueMatchSql);
         session.Exec(M0001Initial.MissingBooksSql);
+        session.Exec(M0001Initial.RecentSeenSql);
         // book_gtin is made (and filled from older data) by PatchPreRelease
         M0001Initial.PatchPreRelease(session);
         return current;

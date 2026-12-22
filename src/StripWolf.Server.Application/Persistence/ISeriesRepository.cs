@@ -15,7 +15,7 @@ public interface ISeriesRepository
     /// <summary><c>GET /api/v1/series/new</c>: sorted by created desc, only the series added after <paramref name="since"/> (UTC) when given</summary>
     Task<ResultPage<Series>> NewAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default, DateTime? since = null);
 
-    /// <summary><c>GET /api/v1/series/updated</c>: modified after creation (and after <paramref name="since"/>, UTC, when given), sorted by lastModified desc</summary>
+    /// <summary><c>GET /api/v1/series/updated</c>: modified after creation (with <paramref name="since"/>, UTC: modified after it, but added before, as <see cref="NewAsync"/> has the rest), sorted by lastModified desc</summary>
     Task<ResultPage<Series>> UpdatedAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default, DateTime? since = null);
 
     /// <summary>One series, null when it does not exist or is not accessible</summary>

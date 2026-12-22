@@ -95,6 +95,7 @@ public static class Composition
         services.AddSingleton<IPanelRepository, PanelRepository>();
         services.AddSingleton<IPairingRepository, PairingRepository>();
         services.AddSingleton<IAccountSetupRepository, AccountSetupRepository>();
+        services.AddSingleton<IRecentSeenRepository, RecentSeenRepository>();
         services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
         services.AddSingleton<IRemoteSyncRepository, RemoteSyncRepository>();
         services.AddSingleton<IRemoteImportRepository, RemoteImportRepository>();

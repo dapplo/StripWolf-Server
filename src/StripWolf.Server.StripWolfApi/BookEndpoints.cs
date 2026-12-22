@@ -48,7 +48,7 @@ public static class BookEndpoints
         {
             var user = context.CurrentUser();
             var page = await books.NewAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted,
-                await recent.ClearedAsync(context.RequestAborted));
+                await recent.SinceAsync(user.Id, context.RequestAborted));
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 

@@ -76,6 +76,13 @@
   <data name="RecentListsClear" xml:space="preserve"><value>Listen leeren</value></data>
   <data name="RecentListsRestore" xml:space="preserve"><value>Wieder alles zeigen</value></data>
   <data name="RecentListsCleared_1" xml:space="preserve"><value>Geleert am {0}. Nur was neuer ist, wird gezeigt.</value></data>
+  <data name="MarkSeen" xml:space="preserve"><value>Neues als gesehen markieren</value></data>
+  <data name="MarkSeenHint" xml:space="preserve"><value>Die Reihen „Neu hinzugefügt“ und „Kürzlich aktualisiert“ zeigen dann nur noch, was später kommt</value></data>
+  <data name="MarkedSeen" xml:space="preserve"><value>Als gesehen markiert. Die Reihen erscheinen wieder, sobald es neue Comics gibt.</value></data>
+  <data name="RecentSeen" xml:space="preserve"><value>Was du gesehen hast</value></data>
+  <data name="RecentSeenUntil_1" xml:space="preserve"><value>Die Reihen „Neu hinzugefügt“ und „Kürzlich aktualisiert“ zeigen, was neuer ist als {0}, als du sie als gesehen markiert hast.</value></data>
+  <data name="CountNew_1" xml:space="preserve"><value>{0} neu</value></data>
+  <data name="Undo" xml:space="preserve"><value>Rückgängig</value></data>
   <data name="ScrollLeft" xml:space="preserve"><value>Nach links blättern</value></data>
   <data name="ScrollRight" xml:space="preserve"><value>Nach rechts blättern</value></data>
   <data name="Series" xml:space="preserve"><value>Serien</value></data>

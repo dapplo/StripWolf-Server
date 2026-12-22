@@ -138,4 +138,6 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(KomgaErrorDto))]
 [JsonSerializable(typeof(ShelfDto))]
 [JsonSerializable(typeof(List<ShelfDto>))]
+[JsonSerializable(typeof(RecentStateDto))]
+[JsonSerializable(typeof(RecentSeenDto))]
 public sealed partial class StripWolfJsonContext : JsonSerializerContext;

@@ -76,6 +76,13 @@
   <data name="RecentListsClear" xml:space="preserve"><value>Lijsten leegmaken</value></data>
   <data name="RecentListsRestore" xml:space="preserve"><value>Alles weer tonen</value></data>
   <data name="RecentListsCleared_1" xml:space="preserve"><value>Leeggemaakt op {0}. Alleen wat nieuwer is wordt getoond.</value></data>
+  <data name="MarkSeen" xml:space="preserve"><value>Nieuwe als gezien markeren</value></data>
+  <data name="MarkSeenHint" xml:space="preserve"><value>De rijen "Recent toegevoegd" en "Recent bijgewerkt" tonen dan alleen wat later komt</value></data>
+  <data name="MarkedSeen" xml:space="preserve"><value>Als gezien gemarkeerd. De rijen komen terug zodra er nieuwe strips zijn.</value></data>
+  <data name="RecentSeen" xml:space="preserve"><value>Wat je hebt gezien</value></data>
+  <data name="RecentSeenUntil_1" xml:space="preserve"><value>De rijen "Recent toegevoegd" en "Recent bijgewerkt" tonen wat nieuwer is dan {0}, toen je ze als gezien markeerde.</value></data>
+  <data name="CountNew_1" xml:space="preserve"><value>{0} nieuw</value></data>
+  <data name="Undo" xml:space="preserve"><value>Ongedaan maken</value></data>
   <data name="ScrollLeft" xml:space="preserve"><value>Naar links scrollen</value></data>
   <data name="ScrollRight" xml:space="preserve"><value>Naar rechts scrollen</value></data>
   <data name="Series" xml:space="preserve"><value>Series</value></data>

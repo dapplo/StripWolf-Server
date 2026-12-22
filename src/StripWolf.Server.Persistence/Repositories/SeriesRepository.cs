@@ -33,13 +33,13 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
             cancellationToken);
     }
 
-    /// <summary><c>GET /api/v1/series/updated</c>: modified after creation (and after <paramref name="since"/>, UTC, when given), sorted by lastModified desc</summary>
+    /// <summary><c>GET /api/v1/series/updated</c>: modified after creation (with <paramref name="since"/>, UTC: modified after it, but added before, as <see cref="NewAsync"/> has the rest), sorted by lastModified desc</summary>
     public Task<ResultPage<Series>> UpdatedAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default,
         DateTime? since = null)
     {
         return database.ReadAsync(
             session => Search(session, new SearchRequest(filter, null), userId, access, page.WithSort(SortOrder.Desc("lastModified")),
-                p => "s.created_date <> s.last_modified_date" + (since is { } after ? $" AND s.last_modified_date > {p.Add(Db.Ts(after))}" : "")),
+                p => "s.created_date <> s.last_modified_date" + (since is { } after ? $" AND s.last_modified_date > {p.Add(Db.Ts(after))} AND s.created_date <= {p.Add(Db.Ts(after))}" : "")),
             cancellationToken);
     }
 

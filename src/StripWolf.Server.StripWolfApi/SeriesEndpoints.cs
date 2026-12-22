@@ -46,7 +46,7 @@ public static class SeriesEndpoints
         {
             var user = context.CurrentUser();
             var page = await series.NewAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted,
-                await recent.ClearedAsync(context.RequestAborted));
+                await recent.SinceAsync(user.Id, context.RequestAborted));
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
@@ -54,7 +54,7 @@ public static class SeriesEndpoints
         {
             var user = context.CurrentUser();
             var page = await series.UpdatedAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted,
-                await recent.ClearedAsync(context.RequestAborted));
+                await recent.SinceAsync(user.Id, context.RequestAborted));
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 

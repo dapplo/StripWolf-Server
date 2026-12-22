@@ -1,9 +1,9 @@
 @implements IAsyncDisposable
 @inject Interop Interop
-@* Calls OnLoadMore when scrolled near; a button is the keyboard/no-JS fallback *@
+@* Calls OnLoadMore when scrolled near; a button is the keyboard/no-JS fallback (a sideways row has its own scroll buttons) *@
 
 <div class="sentinel" @ref="_el"></div>
-@if (HasMore)
+@if (HasMore && !Sideways)
 {
     <div class="btn-row"><button type="button" class="btn" @onclick="LoadMore" disabled="@Busy">@Text.LoadMore</button></div>
 }
@@ -17,6 +17,9 @@
     [Parameter] public bool HasMore { get; set; }
     [Parameter] public bool Busy { get; set; }
 
+    /// <summary>The sentinel ends a row that scrolls sideways (its parent element) instead of the page</summary>
+    [Parameter] public bool Sideways { get; set; }
+
     private bool _disposed;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -24,7 +27,7 @@
         if (firstRender && !_disposed)
         {
             _self = DotNetObjectReference.Create(this);
-            _observer = await Interop.CallForObjectAsync("observeSentinel", _el, _self);
+            _observer = await Interop.CallForObjectAsync("observeSentinel", _el, _self, Sideways);
             if (_disposed)
             {
                 await Interop.DisposeObjectAsync(_observer);

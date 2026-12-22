@@ -76,6 +76,13 @@
   <data name="RecentListsClear" xml:space="preserve"><value>Clear the lists</value></data>
   <data name="RecentListsRestore" xml:space="preserve"><value>Show everything again</value></data>
   <data name="RecentListsCleared_1" xml:space="preserve"><value>Cleared on {0}. Only what is newer is shown.</value></data>
+  <data name="MarkSeen" xml:space="preserve"><value>Mark new as seen</value></data>
+  <data name="MarkSeenHint" xml:space="preserve"><value>The recently added and updated rows then only show what comes later</value></data>
+  <data name="MarkedSeen" xml:space="preserve"><value>Marked as seen. The recent rows come back with the next new comics.</value></data>
+  <data name="RecentSeen" xml:space="preserve"><value>What you have seen</value></data>
+  <data name="RecentSeenUntil_1" xml:space="preserve"><value>The recently added and updated rows show what is newer than {0}, when you marked them as seen.</value></data>
+  <data name="CountNew_1" xml:space="preserve"><value>{0} new</value></data>
+  <data name="Undo" xml:space="preserve"><value>Undo</value></data>
   <data name="ScrollLeft" xml:space="preserve"><value>Scroll left</value></data>
   <data name="ScrollRight" xml:space="preserve"><value>Scroll right</value></data>
   <data name="Series" xml:space="preserve"><value>Series</value></data>

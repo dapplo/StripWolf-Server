@@ -19,6 +19,13 @@ public enum HomeRow
     RecentlyUpdatedSeries,
 }
 
+/// <summary>What the rows have in common</summary>
+public static class HomeRows
+{
+    /// <summary>One of the recently added and updated rows, which a user can mark as seen</summary>
+    public static bool IsRecent(this HomeRow row) => row is HomeRow.RecentlyAddedBooks or HomeRow.RecentlyAddedSeries or HomeRow.RecentlyUpdatedSeries;
+}
+
 /// <summary>A row's place in a <see cref="HomeLayout"/></summary>
 /// <param name="Row">The row</param>
 /// <param name="Shown">Whether the home page shows it</param>

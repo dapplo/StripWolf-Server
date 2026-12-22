@@ -279,9 +279,9 @@ public sealed class ApiClient(HttpClient http)
     public Task<List<GroupCountDto>> SeriesAlphabeticalGroupsAsync(string searchJson, CancellationToken ct = default) =>
         PostJsonTextAsync("api/stripwolf/v1/series/list/alphabetical-groups", searchJson, Json.ListGroupCountDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> SeriesNewAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/new?size={size}&deleted=false", Json.KomgaPageSeriesDto, ct);
+    public Task<KomgaPage<SeriesDto>> SeriesNewAsync(int page, int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/new?page={page}&size={size}&deleted=false", Json.KomgaPageSeriesDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> SeriesUpdatedAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/updated?size={size}&deleted=false", Json.KomgaPageSeriesDto, ct);
+    public Task<KomgaPage<SeriesDto>> SeriesUpdatedAsync(int page, int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/updated?page={page}&size={size}&deleted=false", Json.KomgaPageSeriesDto, ct);
 
     public Task<SeriesDto?> SeriesAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/series/{Esc(id)}", Json.SeriesDto, ct);
 
@@ -323,9 +323,19 @@ public sealed class ApiClient(HttpClient http)
     public Task<KomgaPage<BookDto>> BooksListAsync(string searchJson, int page, int size, string? sort, CancellationToken ct = default) =>
         PostJsonTextAsync($"api/stripwolf/v1/books/list?page={page}&size={size}" + SortQuery(sort), searchJson, Json.KomgaPageBookDto, ct);
 
-    public Task<KomgaPage<BookDto>> BooksNewAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/new?size={size}&deleted=false", Json.KomgaPageBookDto, ct);
+    /// <summary>From when on the user's recent lists show books and series</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.RecentStateDto> RecentAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/recent", StripWolfJsonContext.Default.RecentStateDto, ct);
 
-    public Task<KomgaPage<BookDto>> BooksOnDeckAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/ondeck?size={size}", Json.KomgaPageBookDto, ct);
+    /// <summary>The user has seen what the recent lists show up to <paramref name="until"/>; null: as if never marked</summary>
+    public Task SetRecentSeenAsync(DateTimeOffset? until, CancellationToken ct = default) => until is { } moment
+        ? SendAsync(HttpMethod.Put, "api/stripwolf/v1/recent/seen", new StripWolf.Server.Contracts.StripWolf.RecentSeenDto(moment), StripWolfJsonContext.Default.RecentSeenDto, ct)
+        : SendAsync(HttpMethod.Delete, "api/stripwolf/v1/recent/seen", ct);
+
+    /// <summary>The books added last, newest first</summary>
+    public Task<KomgaPage<BookDto>> BooksNewAsync(int page, int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/new?page={page}&size={size}&deleted=false", Json.KomgaPageBookDto, ct);
+
+    public Task<KomgaPage<BookDto>> BooksOnDeckAsync(int page, int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/ondeck?page={page}&size={size}", Json.KomgaPageBookDto, ct);
 
     public Task<BookDto?> BookAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/books/{Esc(id)}", Json.BookDto, ct);
 

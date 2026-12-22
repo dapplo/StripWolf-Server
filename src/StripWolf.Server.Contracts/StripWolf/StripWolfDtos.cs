@@ -99,6 +99,12 @@ public static class StripWolfFeatures
     /// <c>series/{id}/cover</c> (the book whose cover a series shows); changing them needs an admin
     /// </summary>
     public const string Covers = "covers";
+
+    /// <summary>
+    /// The recent lists per user (docs/stripwolf-api.md, "Recent lists"): <c>books/new</c>, and <c>recent/seen</c> with which a user
+    /// marks <c>books/new</c>, <c>series/new</c> and <c>series/updated</c> as seen
+    /// </summary>
+    public const string RecentLists = "recentLists";
 }
 
 /// <summary>

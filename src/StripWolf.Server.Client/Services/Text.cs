@@ -94,6 +94,16 @@ public static class Text
     public static string RecentListsRestore => L("RecentListsRestore");
     public static string RecentListsCleared(DateTime cleared) => F("RecentListsCleared_1", DateAndTime(cleared));
 
+    public static string MarkSeen => L("MarkSeen");
+    public static string MarkSeenHint => L("MarkSeenHint");
+    public static string MarkedSeen => L("MarkedSeen");
+    public static string Undo => L("Undo");
+    public static string RecentSeen => L("RecentSeen");
+    public static string RecentSeenUntil(DateTime seen) => F("RecentSeenUntil_1", DateAndTime(seen));
+
+    /// <summary>"12 new" behind the heading of a recent row</summary>
+    public static string CountNew(long count) => F("CountNew_1", count);
+
     /// <summary>The heading of a row of the home page</summary>
     public static string HomeRowTitle(HomeRow row) => row switch
     {
