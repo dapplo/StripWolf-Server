@@ -82,6 +82,9 @@ Helpers get no books while an admin paused the background work, while a scan, an
 time while someone reads, because the disks are shared. The helper's page says when the background work is paused. A server that paused itself because it is **too hot** still hands out books:
 its processor has next to nothing to do with it.
 
+Pages that go through the server cost it more than files read from a share: it looks for them in the comic itself. A comic a helper reads
+this way stays open on the server until its result is there (32 at most), so the pages are looked for once.
+
 ### Several helpers
 
 Any number may be paired. One fast computer usually is enough: every helper reads from the same disks through the same network, so a
