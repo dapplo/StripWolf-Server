@@ -61,6 +61,10 @@
                     {
                         <p class="small">@Text.HelperVersionDiffers(Short(status.Version), Short(status.ServerVersion))</p>
                     }
+                    @if (status.Phase == "SERVER_PAUSED")
+                    {
+                        <p class="small">@Text.HelperServerPausedHint</p>
+                    }
                     <dl class="helper-figures">
                         <div><dt>@Text.HelperWork</dt><dd data-testid="helper-books">@Text.HelperBooks(status.Books)</dd><dd class="muted small">@Text.HelperCodes(status.Codes)</dd></div>
                         <div><dt>@Text.HelperPace</dt><dd data-testid="helper-pace">@(status.BooksPerMinute is { } pace ? Text.HelperSpeed(pace) : "–")</dd><dd class="muted small">@Text.HelperHolding(status.Holding)</dd></div>
@@ -124,7 +128,7 @@
     private static string Tone(string? phase) => phase switch
     {
         "WORKING" => "tag-ok",
-        "UNREACHABLE" or "OTHER_VERSION" => "tag-warn",
+        "UNREACHABLE" or "OTHER_VERSION" or "SERVER_PAUSED" => "tag-warn",
         _ => "",
     };
 

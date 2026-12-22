@@ -79,7 +79,7 @@ By default server and helper search **side by side**. With the setting **"Leave 
 It goes on by itself when the last helper stops.
 
 Helpers get no books while an admin paused the background work, while a scan, an analysis or a conversion runs, and one book at a
-time while someone reads, because the disks are shared. A server that paused itself because it is **too hot** still hands out books:
+time while someone reads, because the disks are shared. The helper's page says when the background work is paused. A server that paused itself because it is **too hot** still hands out books:
 its processor has next to nothing to do with it.
 
 ### Several helpers

@@ -206,7 +206,7 @@ public sealed class HelperDesk(
 
             HelperWorkAnswer Answer(string? refused, List<HelperBook> books, List<HelperLibrary> facts, string[] taken, TimeSpan wait) =>
                 new(refused, versions, ServerVersion.Current, [.. books], [.. facts], taken, (int)wait.TotalSeconds,
-                    Volatile.Read(ref _waiting));
+                    Volatile.Read(ref _waiting), pause.PausedSince is not null);
         }
         finally
         {

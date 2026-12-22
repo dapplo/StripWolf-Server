@@ -51,6 +51,7 @@ public enum HelperPhase
     Connecting,
     Working,
     Waiting,
+    ServerPaused,
     Unreachable,
     OtherVersion,
 }
@@ -243,7 +244,7 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
                 }
             }
             nextAsk = clock.GetTimestamp() + (long)(Math.Clamp(answer.WaitSeconds, 0, 3600) * (double)clock.TimestampFrequency);
-            Enter(_holding.IsEmpty ? HelperPhase.Waiting : HelperPhase.Working);
+            Enter(!_holding.IsEmpty ? HelperPhase.Working : answer.Paused ? HelperPhase.ServerPaused : HelperPhase.Waiting);
         }
     }
 

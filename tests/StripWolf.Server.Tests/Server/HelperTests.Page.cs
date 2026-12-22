@@ -224,6 +224,14 @@ public partial class HelperTests
             Assert.Equal(("FAST", 3, 2), (fast["speed"]!.GetValue<string>(), fast["books"]!.GetValue<int>(), fast["codes"]!.GetValue<int>()));
             Assert.Equal(3, fast["last"]!.AsArray().Count);
             Assert.Equal("PAUSED", Phase((await SendAsync(browser, HttpMethod.Post, "/pause"))["helper"]!));
+
+            // a pause of the server is told apart from having nothing to do
+            var background = setup.Server.Services.GetRequiredService<BackgroundPause>();
+            await background.PauseAsync(Ct);
+            await SendAsync(browser, HttpMethod.Post, "/resume");
+            await UntilAsync(async () => Phase(await StatusAsync(browser)) == "SERVER_PAUSED");
+            await background.ResumeAsync(Ct);
+            await SendAsync(browser, HttpMethod.Post, "/pause");
             Assert.NotEqual("PAUSED", Phase((await SendAsync(browser, HttpMethod.Post, "/resume"))["helper"]!));
         }
         await app.StopAsync(Ct);

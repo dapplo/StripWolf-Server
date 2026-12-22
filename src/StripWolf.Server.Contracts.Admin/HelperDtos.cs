@@ -33,7 +33,7 @@ public sealed record HelperModeDto(bool Active, bool CanChoose, HelperStatusDto?
 /// <param name="Server">The address of its server (after it was removed there: of the last one)</param>
 /// <param name="Name">The name of this computer</param>
 /// <param name="Version">The version of this program</param>
-/// <param name="Phase">In the step <c>RUN</c>: <c>CONNECTING</c>, <c>WORKING</c>, <c>WAITING</c>, <c>UNREACHABLE</c>, <c>OTHER_VERSION</c> or <c>PAUSED</c></param>
+/// <param name="Phase">In the step <c>RUN</c>: <c>CONNECTING</c>, <c>WORKING</c>, <c>WAITING</c>, <c>SERVER_PAUSED</c> (its background work), <c>UNREACHABLE</c>, <c>OTHER_VERSION</c> or <c>PAUSED</c></param>
 /// <param name="ServerVersion">With <c>OTHER_VERSION</c>: the version of the server</param>
 /// <param name="Problem">What went wrong: <c>ADDRESS</c>, <c>CODE</c>, <c>UNREACHABLE</c>, <c>TOO_OLD</c> or <c>REMOVED</c>; null when nothing did</param>
 /// <param name="Speed"><c>QUIET</c>, <c>BALANCED</c> or <c>FAST</c></param>
