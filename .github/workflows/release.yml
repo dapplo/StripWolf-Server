@@ -37,29 +37,27 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
-  # Native AOT compiles only for the operating system and architecture it runs on, so each platform builds on its own runner
+  # Native AOT compiles only for the operating system and architecture it runs on, so each platform builds on its own runner.
+  # Linux is a job of its own because the image needs only these two: it neither waits for Windows and macOS nor fails with them
   package:
     name: package (${{ matrix.rid }}, ${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
-        # Linux builds on the oldest Ubuntu runner: the binary needs the glibc it was linked against or newer (2.35 here).
-        # macos-15-intel is the last Intel macOS runner image. A pull request builds the first list, everything else the second
+        # The oldest Ubuntu runner: the binary needs the glibc it was linked against or newer (2.35 here). A pull request builds
+        # the first list, everything else the second
         include: >-
           ${{ fromJSON(github.event_name == 'pull_request' && '[
             {"rid": "linux-x64", "runner": "ubuntu-22.04"}
           ]' || '[
             {"rid": "linux-x64", "runner": "ubuntu-22.04"},
-            {"rid": "linux-arm64", "runner": "ubuntu-22.04-arm"},
-            {"rid": "win-x64", "runner": "windows-latest"},
-            {"rid": "osx-arm64", "runner": "macos-latest"},
-            {"rid": "osx-x64", "runner": "macos-15-intel"}
+            {"rid": "linux-arm64", "runner": "ubuntu-22.04-arm"}
           ]') }}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &package-steps
       # The whole history and the tags: build/version.sh counts commits and looks for the newest release tag
       - uses: actions/checkout@v4
         with:
@@ -96,6 +94,27 @@ jobs:
           if-no-files-found: error
           # The archives are compressed already
           compression-level: 0
+
+  # The same steps for Windows and macOS; never for pull requests (docs/ci.md)
+  package-desktop:
+    if: github.event_name != 'pull_request'
+    name: package (${{ matrix.rid }}, ${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            runner: windows-latest
+          - rid: osx-arm64
+            runner: macos-latest
+          # The last Intel macOS runner image
+          - rid: osx-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps: *package-steps
 
   # The Docker image of each architecture, from the Linux archive of the package job (no second compilation). Runs on a runner of
   # its own architecture: the image proves with --self-check that PDFium and every library it needs load. Pushed by digest only;
@@ -223,8 +242,9 @@ jobs:
             $(printf '${{ steps.image.outputs.name }}@sha256:%s ' *)
 
   release:
+    # A release is complete or not made: every platform must have succeeded
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: package
+    needs: [package, package-desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -247,12 +267,13 @@ jobs:
             gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes "${prerelease[@]}"
           fi
 
-  # Every push to main: a pre-release with the five downloads. GitHub creates its tag (v0.2.0-ci.137) on the pushed commit; a tag
+  # Every push to main: a pre-release with the downloads. GitHub creates its tag (v0.2.0-ci.137) on the pushed commit; a tag
   # made with the workflow token starts no workflow, so this does not build twice. Never marked "latest": that stays the newest
-  # stable release.
+  # stable release. A macOS build that failed or never got a runner does not hold it back: the pre-release then says which
+  # download is missing, and re-running the failed job adds it. Linux and Windows must have succeeded.
   prerelease:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: package
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.package.result == 'success' }}
+    needs: [package, package-desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -281,16 +302,32 @@ jobs:
           TAG: v${{ steps.version.outputs.value }}
           VERSION: ${{ steps.version.outputs.value }}
         run: |
+          if ! compgen -G "dist/*-win-x64.zip" > /dev/null; then
+            echo "::error::The Windows build failed: no pre-release"
+            exit 1
+          fi
+          missing=""
+          for rid in osx-arm64 osx-x64; do
+            compgen -G "dist/*-$rid.tar.gz" > /dev/null || missing+=" $rid"
+          done
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/stripwolf-server"
           {
             echo "Automatic build of \`main\` at ${GITHUB_SHA::7}: not a stable release, for trying out what was merged."
             echo
             echo "Docker image: \`$image:$VERSION\` (or \`$image:main\` for the newest build of main)."
             echo
+            if [ -n "$missing" ]; then
+              echo "Missing downloads, their build failed:$missing"
+              echo
+            fi
           } > notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
-            # A re-run of the same commit
+            # A re-run of the same commit, usually of a failed macOS job
             gh release upload "$TAG" dist/* --clobber
+            if [ -z "$missing" ]; then
+              gh release view "$TAG" --json body --jq .body | sed '/^Missing downloads, /d' > body.md
+              gh release edit "$TAG" --notes-file body.md
+            fi
           else
             gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "$VERSION" --notes-file notes.md --generate-notes

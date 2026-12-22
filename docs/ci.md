@@ -16,6 +16,16 @@ of the `package` job and builds the Dockerfile's `prebuilt` stage from it (`APP_
 as with `docker build .`, which still compiles inside the SDK image (the default `build` stage), and it proves with
 `--self-check` that PDFium and every library it needs load in the chiseled runtime image.
 
+## When a platform fails on `main`
+
+| Failed build | Docker image | Pre-release |
+| --- | --- | --- |
+| Linux | not published | not published |
+| Windows | published | not published |
+| macOS (also when GitHub had no runner for it) | published | published without that download; its notes name what is missing |
+
+Re-running the failed macOS job adds its download to the pre-release. The release of a tag needs every platform.
+
 ## What a pull request checks
 
 A pull request runs the minimum; the full work happens after the merge.
@@ -28,8 +38,7 @@ A pull request runs the minimum; the full work happens after the merge.
 | only `docs/` and `.md` files | nothing (`docs/stripwolf-api.md` runs "Build and test": a test compares it with the endpoints) |
 
 No pull request builds for Windows, macOS or arm64. A break that only shows in the Native AOT compilation or on one platform
-therefore appears on `main`: the run fails there, and no pre-release is published and no image gets its tags, so what is
-already published stays as it is. To try every platform on a branch before merging, start "Downloads and image" by hand
+therefore appears on `main`, where the run fails and publishes less (next section). To try every platform on a branch before merging, start "Downloads and image" by hand
 (Actions, Run workflow, pick the branch); it publishes nothing.
 
 A newer push to a pull request cancels the older run of the same workflow; runs on `main` and tags always finish.
