@@ -10,6 +10,8 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
+    <!-- newer than the one Aspire asks for: a security fix, see Directory.Packages.props -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
 </Project>
