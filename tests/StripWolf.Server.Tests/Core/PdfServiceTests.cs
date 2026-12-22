@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text;
+using Microsoft.Extensions.Logging.Abstractions;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Files.Analysis;
@@ -6,6 +8,7 @@ using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Files.Pdf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Tests.Shared;
 
 namespace StripWolf.Server.Tests.Core;
@@ -517,6 +520,60 @@ public class PdfServiceTests
         {
             page.Dispose();
         }
+    }
+
+    [Fact]
+    public async Task While_the_server_runs_warm_bulk_renders_rest_and_readers_do_not_wait_for_it()
+    {
+        using var temp = new TempFolder();
+        // drawn, not passed through (raw pixels), and large enough that a render and the rest after it can be measured
+        var path = Write(temp, "large.pdf", TestPdf.RawGrayImage(6000, 8000));
+        var pause = new BackgroundPause(new NoSettings(), TimeProvider.System, NullLogger<BackgroundPause>.Instance);
+        using var pdf = new PdfService(new PdfOptions(), new ImageService(), pause);
+        async Task<TimeSpan> Render(PdfPriority priority)
+        {
+            var start = Stopwatch.GetTimestamp();
+            using var page = await pdf.GetPageImageAsync(path, 0, 2000, priority, Token);
+            return Stopwatch.GetElapsedTime(start);
+        }
+        await Render(PdfPriority.Bulk);
+
+        pause.SetHeat(new HeatState(HeatLevels.Slow, 76, "test", 75, 85, 5, null));
+        var first = await Render(PdfPriority.Bulk);
+        // rests about as long as the first took, then renders itself
+        var rested = await Render(PdfPriority.Bulk);
+        Assert.True(rested > first * 1.3, $"The bulk render did not rest: {rested} after {first}");
+        // a reader's page in the middle of a rest is drawn at once, before the waiting bulk one
+        var second = Render(PdfPriority.Bulk);
+        await Render(PdfPriority.Interactive);
+        Assert.False(second.IsCompleted);
+        await second;
+
+        // cooled down: no rest, also not the one that had begun
+        var third = Render(PdfPriority.Bulk);
+        pause.SetHeat(new HeatState(HeatLevels.Normal, 60, "test", 75, 85, 5, null));
+        await third.WaitAsync(TimeSpan.FromSeconds(30), Token);
+    }
+
+    [Fact]
+    public async Task A_document_is_closed_by_the_size_of_all_images_drawn_from_it()
+    {
+        using var temp = new TempFolder();
+        // small compared with its pixels is only a compressed image: 1000 x 1000 raw pixels are 1 MB the document keeps, not a quarter
+        var path = Write(temp, "raw.pdf", TestPdf.RawGrayImage(1000, 1000));
+        using var pdf = new PdfService(new PdfOptions { DocumentLoadedBytes = 1_500_000 }, new ImageService());
+        for (var i = 0; i < 4; i++)
+        {
+            (await pdf.GetPageImageAsync(path, 0, 100, PdfPriority.Bulk, Token)).Dispose();
+        }
+        // closed after every second page
+        Assert.Equal(2, pdf.Opened);
+    }
+
+    private sealed class NoSettings : IServerSettingRepository
+    {
+        public Task<string?> GetAsync(string name, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+        public Task SetAsync(string name, string? value, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     [Fact]

@@ -599,9 +599,11 @@ setups (quiet fan profiles, a warm cupboard, dust) fare no better. So the server
   barcode and OCR searches read one book at a time (`IdentificationWorkers.Books`; a running search starts over with one worker at its
   next book), and the `BackgroundThreads`, where every kind of background work computes (analysis, hashing, covers, conversions,
   barcodes, OCR), run one piece at a time and rest after it as long as it took (at most 30 s): the processor works about half the
-  time. Requests do not run on those threads, so reading is not slowed down.
+  time. The PDFium thread rests in the same way after each page it draws for background work (`PdfPriority.Bulk`: conversions, barcodes,
+  OCR). Requests do not run on those threads and a reader's PDF page does not wait for that rest, so reading is not slowed down.
 - **Pause** (`HeatLevels.Paused`): `BackgroundPause.SetHeat` holds the work exactly like an admin's pause (`IsPaused`, `WaitAsync`), but
-  it is not saved, an admin's resume does not end it, and it ends by itself. What a person asks for on one book still runs.
+  it is not saved, an admin's resume does not end it, and it ends by itself. A running conversion of a PDF or EPUB waits between two
+  pages (`ConversionService.HoldWhilePausedAsync`); a solid archive, repacked in one pass, is finished first. What a person asks for on one book still runs.
 - **Stepping back**: up at the first reading above a threshold, down only after three readings in a row (30 s) at least
   `HeatCoolDownCelsius` (5 °C) below it, so it does not switch back and forth; from the pause to the slow level while it is still warm.
 - **Shown**: `GET admin/server` (`temperature`: every sensor, the limit and where it comes from, the guard's state) on the Server page;

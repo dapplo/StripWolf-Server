@@ -78,7 +78,7 @@ public static class Composition
             RaisedImagePixels = Math.Max(1, options.MaxImagePixels) * 4,
             RaisedScanImagePixels = Math.Max(1, options.MaxImagePixels) * 16,
             RaisedRenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfConversionRenderTimeoutSeconds, 1, 3600) * 4),
-        }, provider.GetRequiredService<IImageProcessor>()));
+        }, provider.GetRequiredService<IImageProcessor>(), provider.GetService<BackgroundPause>()));
         services.AddSingleton<IComicFiles, ComicFiles>();
         services.AddSingleton<IBarcodeReader, BarcodeReader>();
         services.AddSingleton<ITextRecognition, OcrEngine>();

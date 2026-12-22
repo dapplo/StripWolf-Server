@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using StripWolf.Server.Application.Infrastructure;
 using StripWolf.Server.Domain;
 using Native = StripWolf.Server.Files.Pdf.PdfiumNative;
 
@@ -15,6 +16,11 @@ namespace StripWolf.Server.Files.Pdf;
 /// await them. The reader's page (<see cref="PdfPriority.Interactive"/>) is taken before analysis, analysis before conversions. A
 /// cancelled item that has not started is dropped; a running render checks the cancellation and its time limit between PDFium's
 /// progressive render steps (<c>FPDF_RenderPage_Continue</c> with a pause callback every 50 ms).
+/// </para>
+/// <para>
+/// <b>Heat</b>: this thread is none of the <see cref="BackgroundThreads"/>, so it follows their rule itself: while the server runs warm
+/// (<see cref="BackgroundPause.SlowedForHeat"/>) the next <see cref="PdfPriority.Bulk"/> item waits as long as the last one took (at
+/// most <see cref="BackgroundThreads.MaxRest"/>). Readers' pages and analysis never wait for that rest.
 /// </para>
 /// <para>
 /// <b>Limits</b> (hostile input): page count (<see cref="PdfOptions.MaxPages"/>), objects per page, the pixel size of every image in
@@ -49,16 +55,23 @@ public sealed class PdfService : IPdfRenderer, IDisposable
 
     private readonly PdfOptions _options;
     private readonly IImageProcessor _images;
+    private readonly BackgroundPause? _pause;
     private readonly object _lock = new();
     private readonly PriorityQueue<WorkItem, (int Priority, long Sequence)> _queue = new();
     private readonly List<OpenDocument> _documents = [];
     private Thread? _thread;
     private long _sequence;
+    private int _opened;
     private bool _disposed;
-    private unsafe Native.Pause* _pause;
+    private unsafe Native.Pause* _renderPause;
 
-    public PdfService(PdfOptions options, IImageProcessor images)
+    /// <summary>Until when (<see cref="Stopwatch.GetTimestamp"/>) no bulk item starts while the server runs warm; only the PDFium thread uses it</summary>
+    private long _bulkRestUntil;
+
+    /// <param name="pause">Says when the server runs warm (see <see cref="PdfService"/>, "Heat"); null: bulk work never rests</param>
+    public PdfService(PdfOptions options, IImageProcessor images, BackgroundPause? pause = null)
     {
+        _pause = pause;
         _options = options;
         _images = images;
     }
@@ -77,6 +90,9 @@ public sealed class PdfService : IPdfRenderer, IDisposable
 
     /// <summary>Why PDFs cannot be rendered (null when they can)</summary>
     public string? CannotRenderReason => UnavailableReason;
+
+    /// <summary>How often a document was opened, again after it was closed for its loaded data included (for tests)</summary>
+    internal int Opened => Volatile.Read(ref _opened);
 
     /// <summary>Requests waiting for the PDFium thread (for tests and diagnostics)</summary>
     public int Queued
@@ -284,30 +300,42 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 _libraryInitialized = true;
             }
         }
-        _pause = (Native.Pause*)NativeMemory.AllocZeroed((nuint)sizeof(Native.Pause));
-        _pause->Version = 1;
-        _pause->NeedToPauseNow = &NeedToPauseNow;
+        _renderPause = (Native.Pause*)NativeMemory.AllocZeroed((nuint)sizeof(Native.Pause));
+        _renderPause->Version = 1;
+        _renderPause->NeedToPauseNow = &NeedToPauseNow;
         try
         {
             while (true)
             {
                 WorkItem? item;
+                (int Priority, long Sequence) turn;
                 lock (_lock)
                 {
-                    if (_queue.Count == 0 && !_disposed)
+                    if (!_disposed && (_queue.Count == 0 ? IdlePoll : BulkRest()) is var wait && wait > TimeSpan.Zero)
                     {
-                        Monitor.Wait(_lock, TimeSpan.FromSeconds(5));
+                        // new work wakes the thread: a reader's page does not wait for the rest of bulk work
+                        Monitor.Wait(_lock, wait);
                     }
                     if (_disposed)
                     {
                         break;
                     }
-                    _queue.TryDequeue(out item, out _);
+                    if (BulkRest() > TimeSpan.Zero)
+                    {
+                        continue;
+                    }
+                    _queue.TryDequeue(out item, out turn);
                 }
+                var start = Stopwatch.GetTimestamp();
                 lock (NativeLock)
                 {
                     CloseIdleDocuments();
                     item?.Execute();
+                }
+                if (item is not null && turn.Priority == (int)PdfPriority.Bulk && _pause?.SlowedForHeat == true)
+                {
+                    var end = Stopwatch.GetTimestamp();
+                    _bulkRestUntil = end + Math.Min(end - start, (long)(BackgroundThreads.MaxRest.TotalSeconds * Stopwatch.Frequency));
                 }
             }
         }
@@ -328,11 +356,31 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 }
             }
             _documents.Clear();
-            NativeMemory.Free(_pause);
-            _pause = null;
+            NativeMemory.Free(_renderPause);
+            _renderPause = null;
             // The library stays initialized for the life of the process (another PdfService may use it; FPDF_DestroyLibrary is
             // only safe when nothing else ever calls PDFium again)
         }
+    }
+
+    /// <summary>How long the thread sleeps without work before it looks for idle documents to close</summary>
+    private static readonly TimeSpan IdlePoll = TimeSpan.FromSeconds(5);
+
+    /// <summary>The longest sleep of a rest before the thread looks again whether the server is still warm</summary>
+    private static readonly TimeSpan RestPoll = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How long to wait before the next queued item may start: zero unless only bulk work is queued, the server runs warm and the rest
+    /// after the last bulk item is not over (call it with <see cref="_lock"/> held)
+    /// </summary>
+    private TimeSpan BulkRest()
+    {
+        if (!_queue.TryPeek(out _, out var next) || next.Priority != (int)PdfPriority.Bulk || _pause?.SlowedForHeat != true)
+        {
+            return TimeSpan.Zero;
+        }
+        var remaining = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), _bulkRestUntil);
+        return remaining <= TimeSpan.Zero ? TimeSpan.Zero : remaining < RestPoll ? remaining : RestPoll;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -411,6 +459,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 : new PdfException($"The PDF cannot be read (PDFium error {error})");
         }
         _documents.Insert(0, new OpenDocument(key, handle));
+        Interlocked.Increment(ref _opened);
         while (_documents.Count > Math.Max(1, _options.OpenDocuments))
         {
             Native.CloseDocument(_documents[^1].Handle);
@@ -571,6 +620,8 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         public readonly int Limit = limit;
         /// <summary>Images with more pixels are checked for whether PDFium has to decode them in full (<see cref="DecodesInParts"/>)</summary>
         public readonly long FullDecodeThreshold = fullDecodeThreshold;
+        /// <summary>Whether <see cref="ImageBytes"/> is counted (for a page that is about to be drawn: it makes PDFium load the images)</summary>
+        public bool CountBytes;
         public int Objects;
         public double LargestImageArea;
         /// <summary>The width and height of the largest image on the page</summary>
@@ -586,6 +637,8 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         /// <summary>Visible text objects at least <see cref="WideTextWidth"/> wide: lines of running text, not balloon lettering</summary>
         public int WideTextLines;
         public long LargestImagePixels;
+        /// <summary>The compressed sizes of all images added up: what PDFium reads from the file to draw them and keeps with the document</summary>
+        public long ImageBytes;
         /// <summary>The largest image above <see cref="FullDecodeThreshold"/> that PDFium decodes into memory in full</summary>
         public long LargestFullDecodePixels;
         public bool Exceeded;
@@ -615,6 +668,10 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 {
                     var pixels = (long)width * height;
                     stats.LargestImagePixels = Math.Max(stats.LargestImagePixels, pixels);
+                    if (stats.CountBytes)
+                    {
+                        stats.ImageBytes += (long)Native.GetImageDataRaw(item, null, default).Value;
+                    }
                     if (pixels > stats.FullDecodeThreshold && pixels > stats.LargestFullDecodePixels && !DecodesInParts(item))
                     {
                         stats.LargestFullDecodePixels = pixels;
@@ -768,16 +825,17 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         {
             throw new PdfException("The page cannot be read");
         }
-        // what PDFium loads for this page: the passed-through JPEG, else an estimate of the page's images
+        // what PDFium loads for this page and keeps: the data of all its images. Not the pixels of the largest one: a page put together
+        // from many images, or one stored without loss (a tenth to half of its raw size), is many times that
         long loaded = 0;
         try
         {
             var raised = limits == PdfLimits.Raised;
             var maxImagePixels = raised ? Math.Max(_options.RaisedImagePixels, _options.MaxImagePixels) : _options.MaxImagePixels;
             var maxScanImagePixels = raised ? Math.Max(_options.RaisedScanImagePixels, _options.MaxScanImagePixels) : _options.MaxScanImagePixels;
-            var stats = new ObjectStats(_options.MaxPageObjects, maxImagePixels);
+            var stats = new ObjectStats(_options.MaxPageObjects, maxImagePixels) { CountBytes = true };
             Walk(page, IntPtr.Zero, 0, ref stats);
-            loaded = Math.Min(stats.LargestImagePixels, _options.MaxImagePixels) / 4;
+            loaded = stats.ImageBytes;
             if (stats.Exceeded)
             {
                 throw new PdfRenderLimitException($"The page has more than {_options.MaxPageObjects} objects");
@@ -797,7 +855,6 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             // a passed-through JPEG over the pixel limit would be refused by every reader of the CBZ: render it at the long edge
             if (allowPassthrough && stats.LargestImagePixels <= _options.MaxImagePixels && PassthroughJpeg(page) is { } jpeg)
             {
-                loaded = jpeg.Jpeg.Length;
                 return jpeg;
             }
             var timeout = raised ? (_options.RaisedRenderTimeout > _options.BulkRenderTimeout ? _options.RaisedRenderTimeout : _options.BulkRenderTimeout)
@@ -1049,7 +1106,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             {
                 Native.FillRect(bitmap, 0, 0, width, height, new CULong(0xFFFFFFFF));
                 Volatile.Write(ref _sliceEnd, Stopwatch.GetTimestamp() + slice);
-                var status = Native.RenderStart(bitmap, page, startX, startY, fullWidth, fullHeight, 0, Native.RenderAnnotations | Native.RenderLimitedImageCache, _pause);
+                var status = Native.RenderStart(bitmap, page, startX, startY, fullWidth, fullHeight, 0, Native.RenderAnnotations | Native.RenderLimitedImageCache, _renderPause);
                 try
                 {
                     while (status == Native.RenderToBeContinued)
@@ -1060,7 +1117,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                             throw new PdfRenderLimitException($"Rendering the page took longer than {timeout.TotalSeconds:0} s");
                         }
                         Volatile.Write(ref _sliceEnd, Stopwatch.GetTimestamp() + slice);
-                        status = Native.RenderContinue(page, _pause);
+                        status = Native.RenderContinue(page, _renderPause);
                     }
                 }
                 finally

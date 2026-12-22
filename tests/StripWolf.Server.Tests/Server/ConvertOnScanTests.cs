@@ -63,6 +63,36 @@ public class ConvertOnScanTests
     }
 
     [Fact]
+    public async Task A_pause_holds_a_running_conversion_between_two_pages_until_someone_asks_for_the_book()
+    {
+        using var server = Server();
+        // scans over the pixel limit are drawn, not passed through: the book takes seconds
+        server.Settings["StripWolf:MaxImagePixels"] = "1000000";
+        var jpeg = CoreTestFiles.Jpeg(1500, 2200, new SixLabors.ImageSharp.PixelFormats.Rgba32(40, 90, 200));
+        Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Saga"));
+        File.WriteAllBytes(Path.Combine(server.LibraryPath, "Saga", "Saga 1.pdf"), TestPdf.Images([.. Enumerable.Repeat((jpeg, 1500, 2200), 200)]));
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        await LibraryAsync(admin, new { name = "Docs", root = server.LibraryPath });
+        async Task<int> PagesDoneAsync() => (await OverviewAsync(admin))["current"]?["pagesDone"]?.GetValue<int>() ?? 0;
+        await WaitUntilAsync(async () => await PagesDoneAsync() > 0, "the conversion to start");
+
+        (await admin.PostAsync("/api/stripwolf/v1/admin/tasks/pause", null, Ct)).EnsureSuccessStatusCode();
+        // the page being drawn is finished, then nothing moves
+        await Task.Delay(1000, Ct);
+        var held = await PagesDoneAsync();
+        Assert.InRange(held, 1, 199);
+        await Task.Delay(1500, Ct);
+        Assert.Equal(held, await PagesDoneAsync());
+        Assert.Empty(Pinned(server));
+
+        // someone asks for this very book: it goes on although the pause stays
+        var id = (await OverviewAsync(admin))["current"]!["bookId"]!.GetValue<string>();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/conversions/{id}", null, Ct)).EnsureSuccessStatusCode();
+        await WaitUntilAsync(async () => await PagesDoneAsync() > held || (await OverviewAsync(admin))["current"] is null, "the conversion to go on");
+        (await admin.PostAsync("/api/stripwolf/v1/admin/tasks/resume", null, Ct)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task A_scan_converts_comic_pdfs_and_epubs_ahead_of_time_into_the_cache()
     {
         using var server = Server();
