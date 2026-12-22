@@ -28,6 +28,8 @@
     <!-- Aspire (local orchestration, telemetry, health checks) -->
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
+    <!-- comes with Aspire 17.0.1 as 18.1.0, which GHSA-r5w3-c3gf-w53h affects; drop this once Aspire brings 18.1.2 or later -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.1.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
