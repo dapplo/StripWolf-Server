@@ -2675,6 +2675,20 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="HelperTime" xml:space="preserve"><value>Waar de tijd naartoe gaat</value></data>
   <data name="HelperReadingShare" xml:space="preserve"><value>{0} wachten op pagina's</value></data>
   <data name="HelperSearchingShare" xml:space="preserve"><value>{0} zoeken naar codes</value></data>
+  <data name="HelperToDo" xml:space="preserve"><value>Nog te doen</value></data>
+  <data name="HelperNothingLeft" xml:space="preserve"><value>Alle boeken zijn doorzocht</value></data>
+  <data name="HelperTextsLeft" xml:space="preserve"><value>{0} daarvan alleen tekst</value></data>
+  <data name="HelperTimeLeft" xml:space="preserve"><value>In dit tempo nog ongeveer {0}. Tekst lezen duurt langer dan barcodes.</value></data>
+  <data name="HelperRightNow" xml:space="preserve"><value>Op dit moment</value></data>
+  <data name="HelperStep_READING" xml:space="preserve"><value>Wacht op pagina's</value></data>
+  <data name="HelperStep_BARCODE" xml:space="preserve"><value>Zoekt een barcode</value></data>
+  <data name="HelperStep_TEXT" xml:space="preserve"><value>Leest tekst</value></data>
+  <data name="HelperStep_IDLE" xml:space="preserve"><value>Vrij</value></data>
+  <data name="HelperSeconds" xml:space="preserve"><value>{0} s</value></data>
+  <data name="HelperPerMinute" xml:space="preserve"><value>Boeken per minuut</value></data>
+  <data name="HelperGraphStart" xml:space="preserve"><value>{0} minuten geleden</value></data>
+  <data name="HelperGraphEnd" xml:space="preserve"><value>Nu</value></data>
+  <data name="HelperMinute" xml:space="preserve"><value>{0}: {1}, {2}</value></data>
   <data name="HelperLast" xml:space="preserve"><value>Laatst doorzocht</value></data>
   <data name="HelperNoCode" xml:space="preserve"><value>Geen code</value></data>
   <data name="HelperLeft" xml:space="preserve"><value>{0} aan de server overgelaten</value></data>

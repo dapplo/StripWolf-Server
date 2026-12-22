@@ -88,6 +88,9 @@ public sealed class HelperDesk(
     /// <summary>The books per minute are those of this time</summary>
     private static readonly TimeSpan RateWindow = TimeSpan.FromMinutes(10);
 
+    /// <summary>The waiting books of a library no helper sent results for are counted again after this time: a scan may have found new ones</summary>
+    private static readonly TimeSpan CountAgain = TimeSpan.FromMinutes(5);
+
     private static readonly TimeSpan WaitForReader = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan WaitForBooks = TimeSpan.FromSeconds(10);
 
@@ -96,6 +99,9 @@ public sealed class HelperDesk(
 
     private readonly ConcurrentDictionary<string, Active> _active = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, LibraryWork> _libraries = new(StringComparer.Ordinal);
+
+    /// <summary>What waits, as the helpers are told; null until it was counted</summary>
+    private HelperWaiting[]? _waiting;
 
     /// <summary>A book a helper has</summary>
     private sealed record Loan(ReadableBook Book, Library Library, IReadOnlyList<BookPageInfo> Pages, SearchKind Kind, bool Text, bool UsesKept);
@@ -143,6 +149,12 @@ public sealed class HelperDesk(
 
         /// <summary>Books came back, or can only be searched here: the server's own search takes them</summary>
         public bool Barcodes, Text;
+
+        /// <summary>The books waiting for each search when they were counted last (<see cref="Counted"/>)</summary>
+        public int BarcodesLeft, TextsLeft;
+
+        /// <summary>When that was, null before</summary>
+        public long? Counted;
     }
 
     /// <summary>Answers a <c>POST helper/work</c> (see <see cref="HelperWorkRequest"/>)</summary>
@@ -189,7 +201,8 @@ public sealed class HelperDesk(
             return Answer(null, lent, facts, taken, wait);
 
             HelperWorkAnswer Answer(string? refused, List<HelperBook> books, List<HelperLibrary> facts, string[] taken, TimeSpan wait) =>
-                new(refused, versions, ServerVersion.Current, [.. books], [.. facts], taken, (int)wait.TotalSeconds);
+                new(refused, versions, ServerVersion.Current, [.. books], [.. facts], taken, (int)wait.TotalSeconds,
+                    Volatile.Read(ref _waiting));
         }
         finally
         {
@@ -335,7 +348,39 @@ public sealed class HelperDesk(
         {
             await FollowUpAsync(libraryId, work, cancellationToken);
         }
+        if (_active.Values.Any(active => clock.GetElapsedTime(Volatile.Read(ref active.Seen)) < Connected))
+        {
+            await CountWaitingAsync(cancellationToken);
+        }
     }
+
+    /// <summary>What the libraries have waiting, for the helpers' own pages: <see cref="FollowUpAsync"/> counted the ones results came for</summary>
+    private async Task CountWaitingAsync(CancellationToken cancellationToken)
+    {
+        var waiting = new List<HelperWaiting>();
+        foreach (var library in Searched(await libraries.ListAsync(LibraryAccess.All, cancellationToken)).OrderByDescending(library => library.BackgroundPriority))
+        {
+            var work = _libraries.GetOrAdd(library.Id, _ => new LibraryWork());
+            if (work.Counted is not { } counted || clock.GetElapsedTime(counted) >= CountAgain)
+            {
+                await CountAsync(library, work, cancellationToken);
+            }
+            waiting.Add(new HelperWaiting(library.Id, library.Name, work.BarcodesLeft, work.TextsLeft));
+        }
+        Volatile.Write(ref _waiting, [.. waiting]);
+    }
+
+    private async Task<(IsbnSearchCounts? Barcodes, IsbnSearchCounts? Texts)> CountAsync(Library library, LibraryWork work, CancellationToken cancellationToken)
+    {
+        var barcode = library.ImportBarcodeIsbn ? await barcodes.CountAsync(library.Id, barcodeSearch.Version, cancellationToken) : null;
+        var text = library.ImportOcrIsbn ? await ocr.CountAsync(library.Id, ImprintPages.Version, barcodeSearch.Version, cancellationToken) : null;
+        (work.BarcodesLeft, work.TextsLeft, work.Counted) = (barcode?.Pending ?? 0, text?.Pending ?? 0, clock.GetTimestamp());
+        return (barcode, text);
+    }
+
+    /// <summary>The libraries whose books are searched now</summary>
+    private static IEnumerable<Library> Searched(IEnumerable<Library> libraries) =>
+        libraries.Where(library => !library.Unavailable && (library.ImportBarcodeIsbn || library.ImportOcrIsbn));
 
     /// <summary>Writes the counts of every helper (at the end of the server)</summary>
     public async Task StopAsync(CancellationToken cancellationToken)
@@ -387,13 +432,14 @@ public sealed class HelperDesk(
             // counted anew, not up: the text search's total changes with every barcode search that finds nothing
             var current = progressTracker.Find(libraryId);
             var progress = current ?? progressTracker.Start(libraryId, ScanKinds.Barcodes, 1, ScanPhases.Analyzing);
-            if (library.ImportBarcodeIsbn)
+            var (barcode, text) = await CountAsync(library, work, cancellationToken);
+            if (barcode is not null)
             {
-                progress.BarcodesStarted(await barcodes.CountAsync(libraryId, barcodeSearch.Version, cancellationToken));
+                progress.BarcodesStarted(barcode);
             }
-            if (library.ImportOcrIsbn)
+            if (text is not null)
             {
-                progress.OcrStarted(await ocr.CountAsync(libraryId, ImprintPages.Version, barcodeSearch.Version, cancellationToken));
+                progress.OcrStarted(text);
             }
             if (current is null)
             {
@@ -495,8 +541,7 @@ public sealed class HelperDesk(
             wanted = 1;
         }
         // as the server's own searches: the libraries of a higher priority first, in each priority the barcodes before the text
-        foreach (var priority in (await libraries.ListAsync(LibraryAccess.All, cancellationToken))
-            .Where(library => !library.Unavailable && (library.ImportBarcodeIsbn || library.ImportOcrIsbn))
+        foreach (var priority in Searched(await libraries.ListAsync(LibraryAccess.All, cancellationToken))
             .GroupBy(library => library.BackgroundPriority).OrderByDescending(group => group.Key))
         {
             foreach (var kind in new[] { SearchKind.Barcode, SearchKind.Text })

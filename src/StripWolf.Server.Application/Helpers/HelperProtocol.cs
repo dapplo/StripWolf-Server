@@ -76,8 +76,16 @@ public sealed record HelperWorkRequest(HelperVersions? Versions, string? Program
 /// <param name="Taken">Books the helper named as held that the server gave to someone else meanwhile (it did not report in time, or the
 /// server restarted): it stops working on them, their results would not be taken</param>
 /// <param name="WaitSeconds">When it got fewer books than it wanted: how long to wait before asking again</param>
+/// <param name="Waiting">How much there is to do, for the helper's page: the libraries in the order they are searched. Null while the server has not counted yet, and from an older server</param>
 public sealed record HelperWorkAnswer(string? Refused, HelperVersions Versions, string Program, HelperBook[] Books, HelperLibrary[] Libraries, string[] Taken,
-    int WaitSeconds);
+    int WaitSeconds, HelperWaiting[]? Waiting = null);
+
+/// <summary>The books of a library that wait for a search, the ones helpers have now included</summary>
+/// <param name="Id">The library</param>
+/// <param name="Name">Its name</param>
+/// <param name="Barcodes">Books not searched for a barcode yet; one without gets its text read in the same go</param>
+/// <param name="Texts">Books of which only the text is left to read</param>
+public sealed record HelperWaiting(string Id, string Name, int Barcodes, int Texts);
 
 /// <summary>Why a server gives a helper no work at all</summary>
 public static class HelperRefusals

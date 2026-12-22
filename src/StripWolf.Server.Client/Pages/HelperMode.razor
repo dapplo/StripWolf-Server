@@ -41,7 +41,7 @@
     }
     else
     {
-        <div class="auth-card wide">
+        <div class="auth-card wide live">
             <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="icon.svg#logo" /></svg> @Text.AppName</div>
             <h1>@Text.HelperOf(Host(status.Server))</h1>
             @if (status.Problem is { } problem)
@@ -55,8 +55,8 @@
 
             @if (status.Step == "RUN")
             {
-                <section class="helper-now" aria-live="polite">
-                    <p><span class="chip @Tone(status.Phase)" data-testid="helper-phase" data-phase="@status.Phase">@Text.HelperPhase(status.Phase)</span></p>
+                <section class="helper-now">
+                    <p aria-live="polite"><span class="chip @Tone(status.Phase)" data-testid="helper-phase" data-phase="@status.Phase">@Text.HelperPhase(status.Phase)</span></p>
                     @if (status.Phase == "OTHER_VERSION")
                     {
                         <p class="small">@Text.HelperVersionDiffers(Short(status.Version), Short(status.ServerVersion))</p>
@@ -70,6 +70,7 @@
                             <div><dt>@Text.HelperTime</dt><dd data-testid="helper-time">@Text.HelperReadingShare(reading)</dd><dd class="muted small">@Text.HelperSearchingShare(reading)</dd></div>
                         }
                     </dl>
+                    <HelperLive Status="status" />
                     @if (status.Last.Length > 0)
                     {
                         <h2>@Text.HelperLast</h2>
@@ -139,7 +140,7 @@
     {
         try
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
             while (await timer.WaitForNextTickAsync(token))
             {
                 if (!_busy)

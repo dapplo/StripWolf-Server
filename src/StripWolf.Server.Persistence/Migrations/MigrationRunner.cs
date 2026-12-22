@@ -17,7 +17,8 @@ internal static class MigrationRunner
     public static int Apply(DbSession session)
     {
         session.Exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, applied_date TEXT NOT NULL);");
-        var current = (int)session.NewCommand("SELECT COALESCE(MAX(version), 0) FROM schema_version").ScalarLong();
+        using var version = session.NewCommand("SELECT COALESCE(MAX(version), 0) FROM schema_version");
+        var current = (int)version.ScalarLong();
         var latest = All.Count == 0 ? 0 : All[^1].Version;
         if (current > latest)
         {

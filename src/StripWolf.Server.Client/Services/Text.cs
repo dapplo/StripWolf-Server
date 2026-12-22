@@ -2456,6 +2456,24 @@ public static class Text
     public static string HelperPagesRead => L("HelperPagesRead");
     public static string HelperFromFolders => L("HelperFromFolders");
     public static string HelperTime => L("HelperTime");
+    public static string HelperToDo => L("HelperToDo");
+    public static string HelperNothingLeft => L("HelperNothingLeft");
+    public static string HelperRightNow => L("HelperRightNow");
+    public static string HelperPerMinute => L("HelperPerMinute");
+    public static string HelperGraphEnd => L("HelperGraphEnd");
+    public static string HelperGraphStart(int minutes) => F("HelperGraphStart", minutes);
+    public static string HelperTextsLeft(int n) => F("HelperTextsLeft", N(n));
+    public static string HelperTimeLeft(double seconds) => F("HelperTimeLeft", Duration(seconds));
+    public static string HelperSeconds(double seconds) => F("HelperSeconds", seconds.ToString("0", CultureInfo.CurrentCulture));
+    public static string HelperMinute(System.DateTime start, int books, int codes) =>
+        F("HelperMinute", LocalTime.ToLocal(start).ToString("HH:mm", CultureInfo.InvariantCulture), HelperBooks(books), HelperCodes(codes));
+    public static string HelperStep(string step) => step switch
+    {
+        "READING" => L("HelperStep_READING"),
+        "BARCODE" => L("HelperStep_BARCODE"),
+        "TEXT" => L("HelperStep_TEXT"),
+        _ => L("HelperStep_IDLE"),
+    };
     public static string HelperLast => L("HelperLast");
     public static string HelperNoCode => L("HelperNoCode");
     public static string HelperThroughServer(string bytes) => F("HelperThroughServer", bytes);

@@ -288,6 +288,12 @@ public partial class HelperTests
         Assert.DoesNotContain(rest.Id, ids);
         Assert.Equal("WORKING", (await setup.HelpersAsync())[0]!["state"]!.GetValue<string>());
 
+        // for the helper's page: how much waits, the books lent included
+        Assert.Null(lent.Waiting);
+        await setup.Desk.TidyAsync(Ct);
+        var waiting = Assert.Single((await setup.WorkAsync(second, 0, [rest.Id])).Waiting!);
+        Assert.Equal((setup.LibraryId, "Comics", 3, 0), (waiting.Id, waiting.Name, waiting.Barcodes, waiting.Texts));
+
         // the pages of its books, and of no other
         Assert.Equal(HttpStatusCode.OK, (await first.GetAsync($"{HelperProtocol.Path}/books/{ids[0]}/pages/1", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await first.GetAsync($"{HelperProtocol.Path}/books/{ids[0]}/pages/6", Ct)).StatusCode);

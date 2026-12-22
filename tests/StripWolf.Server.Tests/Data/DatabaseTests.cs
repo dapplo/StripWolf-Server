@@ -123,6 +123,42 @@ public sealed class DatabaseTests
         }
     }
 
+    /// <summary>
+    /// SQLite removes the write-ahead log when the last connection closes, and the start takes a log left beside the file for a crash.
+    /// A command that is forgotten instead of disposed keeps its connection open until the finalizer ran, when the garbage collector
+    /// comes between opening and closing: here it does, and the finalizer is held up.
+    /// </summary>
+    [Fact]
+    public async Task Closing_leaves_no_write_ahead_log()
+    {
+        var folder = Directory.CreateTempSubdirectory("stripwolf-close").FullName;
+        using var release = new ManualResetEventSlim();
+        try
+        {
+            HoldFinalizer.Start(release);
+            GC.Collect();
+            var database = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
+            GC.Collect();
+            await database.DisposeAsync();
+            Assert.False(File.Exists(Path.Combine(folder, "stripwolf.db-wal")));
+        }
+        finally
+        {
+            release.Set();
+            GC.WaitForPendingFinalizers();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>Its finalizer ends when it is told to (or after a while), and so do those behind it</summary>
+    private sealed class HoldFinalizer(ManualResetEventSlim release)
+    {
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        public static void Start(ManualResetEventSlim release) => _ = new HoldFinalizer(release);
+
+        ~HoldFinalizer() => release.Wait(TimeSpan.FromSeconds(10));
+    }
+
     [Fact]
     public async Task Pragmas_are_set_on_writer_and_readers()
     {

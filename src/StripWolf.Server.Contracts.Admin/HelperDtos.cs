@@ -42,9 +42,31 @@ public sealed record HelperModeDto(bool Active, bool CanChoose, HelperStatusDto?
 /// <param name="BooksPerMinute">Over the last minutes, null when it searched none</param>
 /// <param name="ReadingShare">The part (0 to 1) of the search time of the last minutes that was spent waiting for pages (reading and unpacking them), the rest is the search itself; null when it searched none</param>
 /// <param name="Last">The books searched last, the latest first</param>
+/// <param name="Searches">The searches running side by side, each always in the same place; empty while none run</param>
+/// <param name="Libraries">What the server has left to search, in the order it is searched; null when it has not said yet</param>
+/// <param name="Minutes">The books of each of the last 30 minutes, the oldest first; the last one is not over</param>
 public sealed record HelperStatusDto(string Step, string? Server, string Name, string Version, string? Phase, string? ServerVersion, string? Problem, string Speed,
     int Holding, int Books, int Codes, int LeftToServer, long Bytes, long BytesFromServer, double? BooksPerMinute, double? ReadingShare,
-    HelperSearchedDto[] Last);
+    HelperSearchedDto[] Last, HelperSearchDto[] Searches, HelperLibraryDto[]? Libraries, HelperMinuteDto[] Minutes);
+
+/// <summary>One of the searches of a helper</summary>
+/// <param name="Step"><c>READING</c> (it waits for a page), <c>BARCODE</c> (it looks for a barcode), <c>TEXT</c> (it reads the text) or <c>IDLE</c> (it has no book)</param>
+/// <param name="File">The file name of its book</param>
+/// <param name="Library">The library of the book, null when the server has not said yet</param>
+/// <param name="Seconds">How long the book has been searched</param>
+public sealed record HelperSearchDto(string Step, string? File, string? Library, double Seconds);
+
+/// <summary>What a library has left to search</summary>
+/// <param name="Name">The library</param>
+/// <param name="Barcodes">Books not searched for a barcode yet; one without gets its text read in the same go</param>
+/// <param name="Texts">Books of which only the text is left to read</param>
+public sealed record HelperLibraryDto(string Name, int Barcodes, int Texts);
+
+/// <summary>A minute of a helper</summary>
+/// <param name="Start">When it began (UTC)</param>
+/// <param name="Books">Books searched</param>
+/// <param name="Codes">Of those, books with a code</param>
+public sealed record HelperMinuteDto(DateTime Start, int Books, int Codes);
 
 /// <summary>A book a helper searched</summary>
 /// <param name="File">Its file name</param>

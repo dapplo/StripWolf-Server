@@ -1,0 +1,83 @@
+@using StripWolf.Server.Client.Logic
+@using StripWolf.Server.Contracts.Admin
+
+@* What a helper does, live (docs/helpers.md): the books left per library, every search with its book, and the books of each minute *@
+
+@if (Status.Libraries is { } libraries)
+{
+    <h2>@Text.HelperToDo</h2>
+    <ul class="helper-todo" data-testid="helper-todo">
+        @foreach (var library in libraries.Where(library => library.Barcodes + library.Texts > 0))
+        {
+            <li><strong>@library.Name</strong> <span>@Text.BooksLeft(library.Barcodes + library.Texts)@if (library.Texts > 0) { <span class="muted small"> · @Text.HelperTextsLeft(library.Texts)</span> }</span></li>
+        }
+        @if (HelperView.TimeLeft(Status) is { } time)
+        {
+            <li class="muted small">@Text.HelperTimeLeft(time)</li>
+        }
+        else if (libraries.All(library => library.Barcodes + library.Texts == 0))
+        {
+            <li class="muted">@Text.HelperNothingLeft</li>
+        }
+    </ul>
+}
+
+@if (Status.Searches.Length > 0)
+{
+    <h2>@Text.HelperRightNow</h2>
+    <ul class="helper-steps" data-testid="helper-steps">
+        @foreach (var step in HelperView.Steps)
+        {
+            <li data-step="@step"><i aria-hidden="true"></i>@Text.HelperStep(step) <strong>@Status.Searches.Count(search => search.Step == step)</strong></li>
+        }
+    </ul>
+    <ol class="helper-searches" data-testid="helper-searches">
+        @foreach (var search in Status.Searches)
+        {
+            <li data-step="@search.Step" title="@search.File">
+                <i aria-hidden="true"></i>
+                <span class="file">@(search.File ?? Text.HelperStep(search.Step))</span>
+                @if (search.File is not null)
+                {
+                    <span class="visually-hidden">@Text.HelperStep(search.Step)</span>
+                    <span class="muted small">@Text.HelperSeconds(search.Seconds)</span>
+                }
+                @if (search.Library is { } name)
+                {
+                    <span class="library muted small">@name</span>
+                }
+            </li>
+        }
+    </ol>
+}
+
+@if (Status.Minutes.Any(minute => minute.Books > 0))
+{
+    var top = HelperView.Top(Status.Minutes);
+    <h2>@Text.HelperPerMinute</h2>
+    <div class="helper-graph" data-testid="helper-graph">
+        <span class="top muted small" aria-hidden="true">@top</span>
+        <ol>
+            @for (var empty = Status.Minutes.Length; empty < HelperView.Minutes; empty++)
+            {
+                <li aria-hidden="true"></li>
+            }
+            @foreach (var minute in Status.Minutes)
+            {
+                <li @key="minute.Start">
+                    @if (minute.Books > 0)
+                    {
+                        @* an svg, because it takes its height as an attribute: the content security policy forbids styles in the page *@
+                        <svg height="@HelperView.Height(minute.Books, top)" aria-hidden="true"></svg>
+                    }
+                    <span class="tip">@Text.HelperMinute(minute.Start, minute.Books, minute.Codes)</span>
+                </li>
+            }
+        </ol>
+        <span class="axis muted small" aria-hidden="true"><span>@Text.HelperGraphStart(HelperView.Minutes)</span><span>@Text.HelperGraphEnd</span></span>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public HelperStatusDto Status { get; set; } = default!;
+}
