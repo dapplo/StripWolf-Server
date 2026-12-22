@@ -441,9 +441,13 @@ public class BackupTests
     {
         long pageSize;
         long page;
-        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString()))
         {
             connection.Open();
+            // a read that outlives the server's shutdown keeps the write-ahead log, whose copy of a page hides the noise in the file
+            using var checkpoint = connection.CreateCommand();
+            checkpoint.CommandText = "PRAGMA busy_timeout=10000; PRAGMA wal_checkpoint(TRUNCATE);";
+            checkpoint.ExecuteNonQuery();
             using var size = connection.CreateCommand();
             size.CommandText = "PRAGMA page_size";
             pageSize = (long)size.ExecuteScalar()!;
