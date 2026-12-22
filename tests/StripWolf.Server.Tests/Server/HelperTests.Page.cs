@@ -204,9 +204,20 @@ public partial class HelperTests
             Assert.Equal((BarcodeIsbn, "BARCODE"), (await setup.IsbnsAsync())["Bars 1"]);
             await UntilAsync(async () => Phase(await StatusAsync(browser)) == "WAITING");
 
+            // where the pages came from, what the time went into, and the books with what was found
+            var working = await StatusAsync(browser);
+            Assert.True(working["bytes"]!.GetValue<long>() > 0);
+            Assert.Equal(0, working["bytesFromServer"]!.GetValue<long>());
+            Assert.InRange(working["readingShare"]!.GetValue<double>(), 0, 1);
+            var last = working["last"]!.AsArray().Select(book => (File: book!["file"]!.GetValue<string>(), Code: book["code"]?.GetValue<string>())).ToList();
+            Assert.Equal(3, last.Count);
+            Assert.Contains(last, book => book.File.StartsWith("Bars 1.", StringComparison.Ordinal) && book.Code == BarcodeIsbn);
+            Assert.Single(last, book => book.Code is null);
+
             // what was done stays shown when the work starts over
             var fast = (await SendAsync(browser, HttpMethod.Put, "/speed", new { speed = "FAST" }))["helper"]!;
             Assert.Equal(("FAST", 3, 2), (fast["speed"]!.GetValue<string>(), fast["books"]!.GetValue<int>(), fast["codes"]!.GetValue<int>()));
+            Assert.Equal(3, fast["last"]!.AsArray().Count);
             Assert.Equal("PAUSED", Phase((await SendAsync(browser, HttpMethod.Post, "/pause"))["helper"]!));
             Assert.NotEqual("PAUSED", Phase((await SendAsync(browser, HttpMethod.Post, "/resume"))["helper"]!));
         }

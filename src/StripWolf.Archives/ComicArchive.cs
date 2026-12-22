@@ -33,8 +33,7 @@ public static class ComicArchive
             throw new NotSupportedException($"{actual} files are not archives.");
         }
 
-        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 16 * 1024, FileOptions.RandomAccess);
-        return Create(file, leaveOpen: false, actual, limits);
+        return Create(new ReadAheadFile(path), leaveOpen: false, actual, limits);
     }
 
     /// <summary>

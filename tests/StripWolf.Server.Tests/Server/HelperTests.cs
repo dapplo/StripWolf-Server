@@ -264,6 +264,10 @@ public partial class HelperTests
         var pages = requests.Where(request => request.Contains("/pages/", StringComparison.Ordinal)).ToList();
         Assert.Equal(pages.Count, pages.Distinct().Count());
         Assert.Equal(mounted, pages.Count == 0);
+        var reading = worker.Progress.Reading;
+        Assert.True(reading.Bytes > 0);
+        Assert.Equal(mounted ? 0 : reading.Bytes, reading.FromServer);
+        Assert.InRange(reading.Time, TimeSpan.Zero, worker.Progress.Time);
     }
 
     [Fact]

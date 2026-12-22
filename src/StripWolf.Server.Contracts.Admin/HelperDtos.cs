@@ -38,9 +38,18 @@ public sealed record HelperModeDto(bool Active, bool CanChoose, HelperStatusDto?
 /// <param name="Codes">Of those, books with a code</param>
 /// <param name="LeftToServer">Books it could not read</param>
 /// <param name="Bytes">Bytes of the pages read</param>
+/// <param name="BytesFromServer">Of those, the bytes that came through the server instead of from a folder of this computer</param>
 /// <param name="BooksPerMinute">Over the last minutes, null when it searched none</param>
+/// <param name="ReadingShare">The part (0 to 1) of the search time of the last minutes that was spent waiting for pages (reading and unpacking them), the rest is the search itself; null when it searched none</param>
+/// <param name="Last">The books searched last, the latest first</param>
 public sealed record HelperStatusDto(string Step, string? Server, string Name, string Version, string? Phase, string? ServerVersion, string? Problem, string Speed,
-    int Holding, int Books, int Codes, int LeftToServer, long Bytes, double? BooksPerMinute);
+    int Holding, int Books, int Codes, int LeftToServer, long Bytes, long BytesFromServer, double? BooksPerMinute, double? ReadingShare,
+    HelperSearchedDto[] Last);
+
+/// <summary>A book a helper searched</summary>
+/// <param name="File">Its file name</param>
+/// <param name="Code">The code read in it, null when it has none that could be read</param>
+public sealed record HelperSearchedDto(string File, string? Code);
 
 /// <summary>Body of <c>POST helper-mode/pair</c></summary>
 public sealed record HelperModePairDto(string? Server, string? Code, string? Name);

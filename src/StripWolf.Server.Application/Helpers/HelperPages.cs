@@ -1,10 +1,22 @@
 namespace StripWolf.Server.Application.Helpers;
 
+/// <summary>The pages a helper read</summary>
+/// <param name="Bytes">Their encoded bytes</param>
+/// <param name="FromServer">Of those, the bytes that came through the server instead of from a folder</param>
+/// <param name="Time">How long the searches waited for them (reading, and unpacking or drawing them)</param>
+public readonly record struct HelperReading(long Bytes, long FromServer, TimeSpan Time)
+{
+    public static HelperReading None => default;
+
+    public static HelperReading operator +(HelperReading one, HelperReading other) =>
+        new(one.Bytes + other.Bytes, one.FromServer + other.FromServer, one.Time + other.Time);
+}
+
 /// <summary>
 /// The pages of a book on a helper: from the file on this computer, else from the server. A page is fetched once and kept until the
 /// book is done, because the text search looks at the covers again that the barcode search read.
 /// </summary>
-internal sealed class HelperPages(IHelperServer server, HelperConnection connection, string bookId, ISearchPages? local, bool canAskServer, ILogger logger) : ISearchPages
+internal sealed class HelperPages(IHelperServer server, HelperConnection connection, string bookId, ISearchPages? local, bool canAskServer, TimeProvider clock, ILogger logger) : ISearchPages
 {
     /// <summary>The most encoded bytes kept of one book (as <see cref="PagesAhead.MaxBytes"/>)</summary>
     private const long MaxBytes = PagesAhead.MaxBytes;
@@ -18,10 +30,23 @@ internal sealed class HelperPages(IHelperServer server, HelperConnection connect
     /// <summary>The file could not be read here and the server's pages are no way around it: the server has to search the book</summary>
     public bool Unreadable { get; private set; }
 
-    /// <summary>The encoded bytes of the pages read</summary>
-    public long Bytes { get; private set; }
+    /// <summary>What was read so far</summary>
+    public HelperReading Reading { get; private set; } = HelperReading.None;
 
     public async Task<SearchPage> ReadAsync(BookPageInfo page, int pdfLongEdge, CancellationToken cancellationToken)
+    {
+        var started = clock.GetTimestamp();
+        try
+        {
+            return await GetAsync(page, pdfLongEdge, cancellationToken);
+        }
+        finally
+        {
+            Reading += new HelperReading(0, 0, clock.GetElapsedTime(started));
+        }
+    }
+
+    private async Task<SearchPage> GetAsync(BookPageInfo page, int pdfLongEdge, CancellationToken cancellationToken)
     {
         if (_held.TryGetValue(page.Number, out var held))
         {
@@ -34,7 +59,7 @@ internal sealed class HelperPages(IHelperServer server, HelperConnection connect
             {
                 var read = await local.ReadAsync(page, pdfLongEdge, cancellationToken);
                 // rendered pages are drawn for each search at the size it wants
-                return read.Encoded is { } encoded ? Keep(page.Number, encoded) : read;
+                return read.Encoded is { } encoded ? Keep(page.Number, encoded, fromServer: false) : read;
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -50,7 +75,7 @@ internal sealed class HelperPages(IHelperServer server, HelperConnection connect
         {
             // only what the server cannot read either is a page that cannot be read
             return Keep(page.Number, await server.ReadPageAsync(connection, bookId, page.Number, cancellationToken)
-                ?? throw new InvalidDataException("The server cannot read the page"));
+                ?? throw new InvalidDataException("The server cannot read the page"), fromServer: true);
         }
         catch (HelperServerException)
         {
@@ -59,9 +84,9 @@ internal sealed class HelperPages(IHelperServer server, HelperConnection connect
         }
     }
 
-    private SearchPage Keep(int number, Stream encoded)
+    private SearchPage Keep(int number, Stream encoded, bool fromServer)
     {
-        Bytes += encoded.Length;
+        Reading += new HelperReading(encoded.Length, fromServer ? encoded.Length : 0, TimeSpan.Zero);
         if (_heldBytes + encoded.Length > MaxBytes)
         {
             return new SearchPage(encoded);
