@@ -13,6 +13,17 @@ public class BookCoversTests
     }
 
     [Fact]
+    public void An_advertisement_is_no_back_cover_when_they_are_skipped_unless_it_is_typed_as_the_back_too()
+    {
+        Assert.Equal(4, BookCovers.BackCoverPage([null, null, null, "Advertisement"]));
+        Assert.Equal(4, BookCovers.BackCoverPage([null, null, null, "Advertisement"], null, skipAdvertisements: false));
+        Assert.Equal(3, BookCovers.BackCoverPage([null, null, null, "Advertisement"], null, skipAdvertisements: true));
+        Assert.Equal(2, BookCovers.BackCoverPage([null, null, null, "Advertisement"], new HashSet<int> { 3 }, skipAdvertisements: true));
+        Assert.Equal(3, BookCovers.BackCoverPage([null, null, "BackCover Advertisement", null], null, skipAdvertisements: true));
+        Assert.Null(BookCovers.BackCoverPage([null, "Advertisement"], null, skipAdvertisements: true));
+    }
+
+    [Fact]
     public void There_is_no_back_cover_without_another_page()
     {
         Assert.Null(BookCovers.BackCoverPage([]));

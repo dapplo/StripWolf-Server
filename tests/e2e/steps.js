@@ -498,14 +498,14 @@ step('comicinfo-reader', async (state) => {
   await shot(page, 'reader-bookmarks');
   await list.getByRole('button', { name: /Chapter Two/ }).click();
   await waitFor(async () => (await readerState(page)).label === '12 / 18', 'jumped to bookmark page 12');
-  // thumbnail labels for non-story types; the Deleted page has no thumbnail
+  // thumbnail labels for non-story types; the Deleted page and the skipped advertisement have no thumbnail
   if (await page.locator('.reader.chrome-hidden').count()) {
     await page.keyboard.press('m'); // shows the toolbars until the next toggle
   }
   await page.locator('.thumbs').waitFor();
   const labels = await page.locator('.thumbs .thumb-type').allTextContents();
-  assert.deepEqual(labels, ['Inner cover', 'Cover', 'Ad', 'Letters', 'Back cover']);
-  assert.equal(await page.locator('.thumbs button').count(), 17);
+  assert.deepEqual(labels, ['Inner cover', 'Cover', 'Letters', 'Back cover']);
+  assert.equal(await page.locator('.thumbs button').count(), 16);
   await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 12 image');
   await shot(page, 'reader-thumb-labels');
   await assertCoversWhole(page, '.thumbs img', 'reader thumbnails', 3);
@@ -517,8 +517,8 @@ step('comicinfo-reader', async (state) => {
   // double page: the declared double page 6 stands alone (it is portrait), pairs continue after the skipped page
   await page.keyboard.press('d');
   await page.waitForTimeout(300); // the mode is saved to localStorage
-  await page.goto(`/book/${book.id}/read?page=4`);
-  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[4,5]', 'pages 4-5');
+  await page.goto(`/book/${book.id}/read?page=5`);
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[5]', 'page 5 alone between the skipped ad and a double page');
   await page.keyboard.press('ArrowRight');
   await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[6]', 'declared double page 6 alone');
   await page.keyboard.press('ArrowRight');
@@ -527,20 +527,22 @@ step('comicinfo-reader', async (state) => {
   await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[10]', 'landscape page 10 alone');
   await page.keyboard.press('d');
   await page.waitForTimeout(300);
-  // skip advertisements (off by default): page 4 is skipped once it is on
+  // skip advertisements (on by default): page 4 is skipped until it is turned off
   await page.goto(`/book/${book.id}/read?page=3`);
   await waitFor(async () => (await readerState(page)).label === '3 / 18', 'page 3');
   await page.keyboard.press('ArrowRight');
-  await waitFor(async () => (await readerState(page)).label === '4 / 18', 'the ad is shown by default');
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByLabel('Skip advertisements').check();
-  await page.keyboard.press('Escape');
-  await waitFor(async () => (await readerState(page)).label === '5 / 18', 'the ad page is left');
+  await waitFor(async () => (await readerState(page)).label === '5 / 18', 'the ad is skipped by default');
   await page.keyboard.press('ArrowLeft');
   await waitFor(async () => (await readerState(page)).label === '3 / 18', 'back over the skipped ad');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Skip advertisements').uncheck();
   await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === '4 / 18', 'the ad is shown when it is off');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Skip advertisements').check();
+  await page.keyboard.press('Escape');
+  await waitFor(async () => (await readerState(page)).label === '5 / 18', 'the ad page is left');
 
   // the same screens on a phone
   const mobile = await newPage(state.browser, 'mobile-comicinfo', { width: 390, height: 844 });
@@ -571,6 +573,49 @@ async function readerState(page) {
     return { visible, label };
   });
 }
+
+step('advertisement-page', async (state) => {
+  // a scanner's page at the end of a comic, marked as an advertisement in the panel editor: the reader and the back of the 3D book
+  // leave it out at once
+  const page = state.page;
+  const books = (await api(page, 'GET', `/api/stripwolf/v1/series/${state.harborBook.seriesId}/books?unpaged=true`)).json.content;
+  const book = books.find((b) => b.id !== state.harborBook.id);
+  const last = book.media.pagesCount;
+  const backOf = async () => {
+    await page.goto(`/book/${book.id}`);
+    await page.getByTestId('cover-zoom').click();
+    await page.getByTestId('viewer-turn').click();
+    await waitFor(() => page.locator('.viewer-preload').count().then((n) => n === 0), 'both covers loaded');
+    const src = await page.getByAltText(`Back cover of ${book.metadata.title}`).getAttribute('src');
+    return Number(/\/pages\/(\d+)/.exec(src)[1]);
+  };
+  assert.equal(await backOf(), last, 'the last page is the back cover');
+  await page.goto(`/book/${book.id}/panels?page=${last}`);
+  const type = page.getByTestId('pe-page-type');
+  const saveType = async (value) => {
+    const saved = page.waitForResponse((r) => r.url().endsWith(`/pages/${last}/type`) && r.status() === 204);
+    await type.selectOption(value);
+    await saved;
+  };
+  await saveType('Advertisement');
+  assert.equal(await backOf(), last - 1, 'the page before the advertisement is the back cover');
+  await shot(page, 'advertisement-back-cover');
+  await page.goto(`/book/${book.id}/read?page=${last - 1}`);
+  await waitFor(async () => (await readerState(page)).label === `${last - 1} / ${last}`, 'the page before the advertisement');
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('dialog', { name: 'You finished this book.' }).waitFor();
+  // turned off on the account page, the advertisement is a page like any other
+  await page.goto('/account');
+  await page.getByTestId('skip-ads').uncheck();
+  assert.equal(await backOf(), last, 'the advertisement is the back cover when they are not skipped');
+  await page.goto('/account');
+  await page.getByTestId('skip-ads').check();
+  await page.getByTestId('reading').scrollIntoViewIfNeeded();
+  await shot(page, 'account-skip-ads');
+  await page.goto(`/book/${book.id}/panels?page=${last}`);
+  await saveType('');
+  await api(page, 'DELETE', `/api/stripwolf/v1/books/${book.id}/read-progress`);
+});
 
 step('reader-single', async (state) => {
   const page = state.page;
