@@ -25,7 +25,7 @@ dependencies, Native AOT and trimming safe. Every parser treats its input as unt
 - `StripWolf.Formats.Images`: `ImageHeaders` reads the type, width and height of JPEG, PNG, GIF, WebP, BMP and QOI images from
   their first bytes without decoding them; `PageMediaTypes` maps extensions and file signatures to media types; `CoverCrop`
   is a part of a cover page, and `CoverCrop.Automatic` finds the front cover of a wrap-around scan (back, spine and front side by side).
-  `BookCovers` holds the rules for showing a cover as a 3D book: the back cover page (`BackCoverPage`), the thickness from the
+  `BookCovers` holds the rules for showing a cover as a 3D book: the back cover page (`BackCoverPage`; `BackCoverCandidates` finds it before pages a scanner added), the thickness from the
   page count (`Depth`), and a wrap-around scan split into front, spine and back (`SplitWrapAround`, `WrapAroundParts`).
 - `StripWolf.Formats.Epub`: `EpubReader` tells a picture-book EPUB (each spine document one image) from a text book, lists its
   page images in spine order and reads the package metadata (`EpubReader.ToComicInfo`). No HTML engine, nothing rendered.

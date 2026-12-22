@@ -102,7 +102,7 @@ public sealed class BookIdentifier(
         try
         {
             using var archive = comicFiles.Open(path, format: format);
-            foreach (var number in BarcodePages.Candidates(pages.Count))
+            foreach (var number in BarcodePages.Candidates(pages.Select(page => page.Shape).ToList()))
             {
                 if (archive.FindEntry(pages[number - 1].FileName) is not { } entry)
                 {

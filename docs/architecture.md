@@ -687,12 +687,20 @@ and last seen; the admin navigation shows the number of entries that need a deci
 Library option `importBarcodeIsbn` (Komga's name and default: on). Books without an ISBN get the one printed as an EAN-13 barcode
 (`Barcodes/BarcodeService.cs`, decoder `StripWolf.Barcodes/ComicBarcodes.cs`).
 
-- **Which pages** (`BarcodePages`, reader version 3): the back cover (the last page: albums, trade paperbacks and manga print the
+- **Which pages** (`BarcodePages`, reader version 3): the back cover (usually the last page, see "Added pages": albums, trade paperbacks and manga print the
   ISBN there), then the front cover (US comics of the 1980s to 2000s print their UPC in a box in its lower left corner, often
   sideways), then pages 2 and 3 (the indicia of later US comics, with the UPC). The search stops at the first page with a barcode,
   so a book costs one page when its back cover has one and four when no page has. `book_barcode.page` is the page it was found on
   (the last page when none). A book whose stored result is `NONE` by reader version 2 (back cover only) at its current file state
   reads only the three front pages: version 3 reads back covers as version 2 did, and version 4 too unless the back cover is one it reads larger (`BarcodePages.BackCoverDone`).
+- **Added pages** (reader version 5, `BarcodePages.AddedPagesVersion`): many scans end with a page a scanner added after the back
+  cover, often a landscape credit picture. `BookCovers.BackCoverCandidates` (Formats) starts from the 3D book's rule (the page
+  ComicInfo calls `BackCover`, else the last page that is not deleted, skipped or an advertisement); when that page is not marked
+  `BackCover` and its shape differs by more than 8 % from the front cover's, the nearest of the three pages before it with the
+  front cover's shape is read first, then the pages after that one (a back cover can be scanned with its spine). An unmarked
+  added page of the same shape as the cover is not recognized. In a sample of 395 books without an ISBN on Robin's server
+  (2026-12-22) 30 of 150 German, 36 of 95 English and 7 of 150 Dutch books ended with a page of another shape. Only books whose
+  last page is marked or has another shape than page 1 are searched again for this version (`BarcodeRepository.MayHaveAddedPages`).
 - **Add-on** (reader version 3): the 2- or 5-digit add-on right of the code is read with it (ZXing's `UPC_EAN_EXTENSION`). On a US
   comic's UPC the 5 digits are the issue (and the variant), on a book the price. Once three rows agree on the code, the rows go on
   into the barcode (on its side of the page) until two rows read the same add-on or three rows in a row no longer read the code;
@@ -707,8 +715,8 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   An EAN-13 that is not an ISBN (prefix other than 978/979, for example a magazine) is recorded in `book_barcode.code` only.
 - **State per book** (`book_barcode`: file size and time at the search, reader version, result `FOUND`/`NONE`/`FAILED`, code, page,
   date): a book is pending when it has no row, its file changed since (size or time), or the result is not `FOUND` and
-  `ComicBarcodes.Version` grew (for version 4 only when the book has a page that version reads differently, see "Reading the
-  page"). So an unchanged book is read once, an interrupted run continues with what is left, and a better
+  `ComicBarcodes.Version` grew (for versions 4 and 5 only when the book has a page that version reads differently, see "Reading the
+  page" and "Added pages"). So an unchanged book is read once, an interrupted run continues with what is left, and a better
   decoder retries only the misses. A result is saved only if the file still has the size and time the search started with.
 - **When**: a `ReadBarcodesTask` per library, queued after each analysis that analyzed books, when the option is switched on, and at
   startup. It is the queue's third tier (`ServerTask.Lowest`): dequeued only when no normal or low-priority task waits. Between books

@@ -3,6 +3,45 @@ namespace StripWolf.Server.Tests.Core;
 /// <summary>The 3D book rules shared with the StripWolf app (<see cref="BookCovers"/>)</summary>
 public class BookCoversTests
 {
+    private static readonly BookPageShape Upright = new(2560, 3600);
+    private static readonly BookPageShape Credit = new(1920, 1080);
+
+    [Fact]
+    public void The_back_cover_is_looked_for_behind_pages_a_scanner_added()
+    {
+        // Robin's Cyann 1: an airship after the back cover; the added page follows, in case it is the back cover after all
+        Assert.Equal([3, 4], BookCovers.BackCoverCandidates([Upright, Upright, new(2560, 3585), Credit]));
+        Assert.Equal([3, 4, 5], BookCovers.BackCoverCandidates([Upright, Upright, Upright, Credit, new(2048, 768)]));
+        // the last page fits, or its size is unknown
+        Assert.Equal([3], BookCovers.BackCoverCandidates([Upright, Upright, new(1500, 2200)]));
+        Assert.Equal([3], BookCovers.BackCoverCandidates([Upright, Credit, new(null, null)]));
+        // no page near the end has the front cover's shape: the front cover is the odd one
+        Assert.Equal([4], BookCovers.BackCoverCandidates([new(5200, 3600), Upright, Upright, Upright]));
+        Assert.Equal([6], BookCovers.BackCoverCandidates([Upright, Upright, Credit, Credit, Credit, Credit]));
+        Assert.Equal([2], BookCovers.BackCoverCandidates([Upright, Credit]));
+        Assert.Empty(BookCovers.BackCoverCandidates([Upright]));
+        Assert.Empty(BookCovers.BackCoverCandidates([]));
+    }
+
+    [Fact]
+    public void Marked_pages_decide_the_back_cover()
+    {
+        Assert.Equal([2], BookCovers.BackCoverCandidates([Upright, Upright, Upright with { Types = "Advertisement" }]));
+        Assert.Equal([2], BookCovers.BackCoverCandidates([Upright, Upright, Upright with { Hidden = true }]));
+        Assert.Equal([3], BookCovers.BackCoverCandidates([Upright, Upright, Credit with { Types = "BackCover" }]));
+        Assert.Equal([2, 4], BookCovers.BackCoverCandidates([Upright, Upright, Upright with { Types = "Advertisement" }, Credit]));
+    }
+
+    [Fact]
+    public void The_barcode_pages_start_with_the_back_cover_found()
+    {
+        Assert.Equal([5, 6, 1, 2, 3], BarcodePages.Candidates([Upright, Upright, Upright, Upright, Upright, Credit]));
+        Assert.Equal([3, 1, 2], BarcodePages.Candidates([Upright, Upright, Upright]));
+        Assert.Equal([2, 3, 1], BarcodePages.Candidates([Upright, Upright, Credit]));
+        Assert.Equal([1], BarcodePages.Candidates([Upright]));
+        Assert.Empty(BarcodePages.Candidates([]));
+    }
+
     [Fact]
     public void The_back_cover_is_the_last_BackCover_page_else_the_last_page_a_reader_shows()
     {

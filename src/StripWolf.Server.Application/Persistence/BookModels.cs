@@ -31,7 +31,11 @@ public sealed record BookFileInfo(
 /// a checksum for a PDF page.
 /// </summary>
 public sealed record BookPageInfo(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize,
-    string? PageType = null, bool DoublePage = false, string? Bookmark = null, bool Skip = false, uint? Crc32 = null);
+    string? PageType = null, bool DoublePage = false, string? Bookmark = null, bool Skip = false, uint? Crc32 = null)
+{
+    /// <summary>What finds the back cover among the book's pages (<see cref="StripWolf.Formats.Images.BookCovers.BackCoverCandidates"/>)</summary>
+    public StripWolf.Formats.Images.BookPageShape Shape => new(Width, Height, PageType, Skip);
+}
 
 
 /// <summary>Which superseded books (originals replaced by an upload, see docs/architecture.md) a book search returns</summary>

@@ -245,6 +245,20 @@ public class BarcodeServerTests
     }
 
     [Fact]
+    public async Task The_back_cover_is_read_when_a_scanner_added_a_page_after_it()
+    {
+        using var server = new TestServer();
+        // Robin's Cyann 1 (2026-12-22): a landscape picture after the back cover with the barcode
+        WriteComic(Path.Combine(server.LibraryPath, "Cyann", "Cyann 1.cbz"), CoreTestFiles.Jpeg(960, 540), beforeLast: BackCover(IsbnA));
+
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        await LibraryAsync(admin, "Cyann", server.LibraryPath, barcodes: true);
+        await DocumentTests.SettleAsync(server);
+
+        Assert.Equal((IsbnA, "BARCODE", false), Isbn((await BooksAsync(admin))["Cyann 1"]));
+    }
+
+    [Fact]
     public async Task Books_with_the_same_non_isbn_barcode_number_are_grouped()
     {
         using var server = new TestServer();

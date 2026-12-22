@@ -16,9 +16,16 @@ public static class ImprintPages
     /// name the edition ("ISBN (PDF):", "ISBN der Printausgabe:"), so books with two ISBNs, which earlier versions left without
     /// one, are read again; 5 reads "ISBN" on a line of its own before the number, "ISBN/CIP", a full-width colon and a number run
     /// straight into the word before it ("ISBN SOFTCOVER9789088862847"); 6 reads text pages with one picture beside the text (a photo
-    /// of the authors above the imprint, <see cref="TextPage"/>)
+    /// of the authors above the imprint, <see cref="TextPage"/>); 7 finds the back cover behind pages a scanner added after it
+    /// (<see cref="AddedPagesVersion"/>)
     /// </remarks>
-    public const int Version = 6;
+    public const int Version = 7;
+
+    /// <summary>
+    /// The version that finds the back cover behind added pages (<see cref="BookCovers.BackCoverCandidates"/>). It reads other pages
+    /// only of books whose last page is marked or has another shape than the front cover, so only those are searched again.
+    /// </summary>
+    public const int AddedPagesVersion = 7;
 
     /// <summary>
     /// The version of how a page becomes lines of text: the models, the detection and the recognition, the closer look at an

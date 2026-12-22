@@ -1,5 +1,6 @@
 using System.Globalization;
 using StripWolf.Server.Application.Identification;
+using StripWolf.Server.Application.Ocr;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
@@ -25,8 +26,18 @@ public sealed class OcrRepository(Database database) : IOcrRepository
              OR (bc.book_id IS NOT NULL AND bc.file_size = b.file_size AND bc.file_last_modified = b.file_last_modified
                  AND (bc.result = '{BarcodeResults.Found}' OR {BarcodeRepository.Current(barcodeVersion)})))
         AND (bo.book_id IS NULL OR bo.file_size <> b.file_size OR bo.file_last_modified <> b.file_last_modified
-             OR (bo.result <> '{OcrResults.Found}' AND bo.reader_version < {version} AND NOT {OcrUpc}))
+             OR (bo.result <> '{OcrResults.Found}' AND NOT {Current(version)} AND NOT {OcrUpc}))
         AND NOT {OtherCode}
+        """;
+
+    /// <summary>
+    /// The stored search (alias bo, of the book b with its media md) is as good as one by reader <paramref name="version"/>: made by it,
+    /// or by the one before <see cref="ImprintPages.AddedPagesVersion"/> when that is the current one and the book's last page is
+    /// taken for its back cover as before (<see cref="BarcodeRepository.MayHaveAddedPages"/>)
+    /// </summary>
+    internal static string Current(string version) => $"""
+        (bo.reader_version >= {version}
+         OR (bo.reader_version = {ImprintPages.AddedPagesVersion - 1} AND {version} = {ImprintPages.AddedPagesVersion} AND NOT {BarcodeRepository.MayHaveAddedPages}))
         """;
 
     /// <summary>
@@ -49,7 +60,7 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         AND bm.isbn_source NOT IN ('{IsbnSources.ComicInfo}', '{IsbnSources.Barcode}') AND COALESCE(ci.gtin, '') = ''
         AND (bm.isbn_source = '{IsbnSources.Ocr}' OR NOT {OtherCode})
         AND bo.book_id IS NOT NULL AND bo.file_size = b.file_size AND bo.file_last_modified = b.file_last_modified
-        AND (bo.result = '{OcrResults.Found}' OR bo.reader_version >= {version} OR {OcrUpc})
+        AND (bo.result = '{OcrResults.Found}' OR {Current(version)} OR {OcrUpc})
         """;
 
     private const string PendingFrom = """

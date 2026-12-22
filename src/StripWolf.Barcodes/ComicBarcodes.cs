@@ -27,7 +27,7 @@ public static class ComicBarcodes
     /// The version of this reader. Stored with every result, so a book scanned without success by an older version is scanned once more
     /// by a better one; raise it when detection improves.
     /// </summary>
-    public const int Version = 4;
+    public const int Version = 5;
 
     /// <summary>
     /// The page is reduced by halves only while its longest edge stays at least this long (StripWolf Server: <c>ImageService.ReadLuminanceAsync</c>;

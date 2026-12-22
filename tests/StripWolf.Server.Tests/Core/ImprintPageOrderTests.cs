@@ -41,6 +41,20 @@ public sealed class ImprintPageOrderTests
     }
 
     [Fact]
+    public void The_book_ends_at_its_back_cover_and_the_pages_added_after_it_come_last()
+    {
+        BookPageShape page = new(2560, 3600), credit = new(1920, 1080);
+        List<BookPageShape> book = [.. Enumerable.Repeat(page, 48), credit];
+
+        Assert.Equal([.. Fixed(48), (49, true)], ImprintPageOrder.Default.Plan(book));
+        Assert.Equal((48, true), ImprintPageOrder.From([(48, 48, 60)]).Plan(book)[0]);
+        Assert.Equal(Fixed(48), ImprintPageOrder.Default.Plan(book.Take(48).ToList()));
+        // a page near the front that ComicInfo calls the back cover: the book still ends at its last page
+        book[1] = page with { Types = "BackCover" };
+        Assert.Equal([.. Fixed(49), (2, true)], ImprintPageOrder.Default.Plan(book));
+    }
+
+    [Fact]
     public void The_back_cover_moves_up_when_it_is_where_the_isbns_are()
     {
         var order = ImprintPageOrder.From([(48, 48, 60), (4, 48, 20)]);

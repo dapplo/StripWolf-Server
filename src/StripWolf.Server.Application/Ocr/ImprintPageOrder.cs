@@ -62,6 +62,23 @@ public sealed class ImprintPageOrder
     public IReadOnlyDictionary<ImprintSlot, int> Hits => _hits;
 
     /// <summary>
+    /// The pages of a book to read, in order, with its back cover found behind pages a scanner added after it
+    /// (<see cref="BookCovers.BackCoverCandidates"/>): the plan of the book that ends at its likeliest back cover, then the other pages
+    /// that may be the back cover. A page far from the end that ComicInfo calls the back cover does not end the book.
+    /// </summary>
+    public IReadOnlyList<(int Page, bool BackCover)> Plan(IReadOnlyList<BookPageShape> pages)
+    {
+        var backs = BookCovers.BackCoverCandidates(pages);
+        var end = backs.Count > 0 && pages.Count - backs[0] <= MaxPagesAfterBack ? backs[0] : pages.Count;
+        var plan = Plan(end).ToList();
+        plan.AddRange(backs.Select(page => (page, true)).Where(entry => !plan.Contains(entry)));
+        return plan;
+    }
+
+    /// <summary>A back cover with more pages than this after it is not where the book ends</summary>
+    private const int MaxPagesAfterBack = 10;
+
+    /// <summary>
     /// The pages of a book of <paramref name="pageCount"/> pages to read, in order: the imprint page candidates and (books of 2 pages
     /// or more) the back cover, last in the fixed order, in its learned place otherwise
     /// </summary>
