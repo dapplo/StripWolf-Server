@@ -2638,7 +2638,9 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="HelperState_WAITING" xml:space="preserve"><value>Wartet auf Bücher</value></data>
   <data name="HelperState_OTHER_VERSION" xml:space="preserve"><value>Andere Version</value></data>
   <data name="HelperState_AWAY" xml:space="preserve"><value>Nicht verbunden</value></data>
-  <data name="HelperOtherVersionHint" xml:space="preserve"><value>Sein Programm ({0}) findet Codes anders als dieser Server ({1}), deshalb nimmt der Server keine Ergebnisse von ihm an. Bringe beide auf dieselbe Version.</value></data>
+  <data name="HelperOtherVersionHint" xml:space="preserve"><value>Sein Programm ({0}) findet Codes anders als dieser Server ({1}), deshalb nimmt der Server keine Ergebnisse von ihm an. {2}</value></data>
+  <data name="HelperUpdateHelper" xml:space="preserve"><value>Aktualisiere das Programm auf jenem Computer.</value></data>
+  <data name="HelperUpdateServer" xml:space="preserve"><value>Aktualisiere diesen Server.</value></data>
   <data name="HelperHolding_1" xml:space="preserve"><value>{0} Buch in Arbeit</value></data>
   <data name="HelperHolding_2" xml:space="preserve"><value>{0} Bücher in Arbeit</value></data>
   <data name="HelperSpeed" xml:space="preserve"><value>{0} Bücher pro Minute</value></data>
@@ -2669,7 +2671,9 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="HelperPhase_PAUSED" xml:space="preserve"><value>Pausiert</value></data>
   <data name="HelperPhase_SERVER_PAUSED" xml:space="preserve"><value>Auf dem Server pausiert</value></data>
   <data name="HelperServerPausedHint" xml:space="preserve"><value>Die Hintergrundarbeit des Servers ist pausiert. Setze sie auf dem Server fort, dann geht die Suche hier von selbst weiter.</value></data>
-  <data name="HelperVersionDiffers" xml:space="preserve"><value>Dieses Programm ({0}) findet Codes anders als der Server ({1}), deshalb nimmt der Server keine Ergebnisse an. Bringe beide auf dieselbe Version.</value></data>
+  <data name="HelperVersionDiffers" xml:space="preserve"><value>Dieses Programm ({0}) findet Codes anders als der Server ({1}), deshalb nimmt der Server keine Ergebnisse an. {2}</value></data>
+  <data name="HelperModeUpdateHelper" xml:space="preserve"><value>Aktualisiere dieses Programm.</value></data>
+  <data name="HelperModeUpdateServer" xml:space="preserve"><value>Aktualisiere den Server.</value></data>
   <data name="HelperPace" xml:space="preserve"><value>Geschwindigkeit</value></data>
   <data name="HelperPagesRead" xml:space="preserve"><value>Gelesene Seiten</value></data>
   <data name="HelperFromFolders" xml:space="preserve"><value>Alle aus deinen Ordnern</value></data>

@@ -552,7 +552,7 @@ public class OcrServerTests
         }
         // what this machine gives the fastest speed: all processors but one, at least two when it has two
         var workers = server.Services.GetRequiredService<StripWolf.Server.Application.Identification.IdentificationWorkers>();
-        Assert.Equal(StripWolf.Server.Application.Identification.IdentificationWorkers.For("FAST", Environment.ProcessorCount), workers.Books);
+        Assert.Equal(SearchSpeeds.Books("FAST", Environment.ProcessorCount), workers.Books);
         recognition.Expected = Math.Min(workers.OcrBooks, books);
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",

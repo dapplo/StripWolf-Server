@@ -1,5 +1,3 @@
-using StripWolf.Server.Application.Helpers;
-
 namespace StripWolf.Server.Tests.Core;
 
 /// <summary>The server's files on the helper's computer (<see cref="HelperFolderMap"/>)</summary>

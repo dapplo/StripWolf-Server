@@ -1,19 +1,12 @@
-using StripWolf.Server.Application.Helpers;
-using StripWolf.Server.Application.Identification;
-using StripWolf.Server.Contracts.Admin;
-
-namespace StripWolf.Server.HelperMode;
+namespace StripWolf.Helpers;
 
 /// <summary>
-/// The helper behind the page (docs/helpers.md): it is paired, told where the folders are, and then works until it is paused, stopped
-/// or removed on its server. One change at a time; a change that matters to a running <see cref="HelperWorker"/> ends that run (its
+/// A helper as its page or window shows and controls it (docs/helpers.md): it is paired, told where the folders are, and then works
+/// until it is paused, stopped or removed on its server. One change at a time; a change that matters to a running <see cref="HelperWorker"/> ends that run (its
 /// books go back to the server) and starts another.
 /// </summary>
-internal sealed class HelperRunner(IServiceProvider services, IHelperServer server, HelperChoice choice, StripWolfOptions options, TimeProvider clock,
-    ILogger<HelperRunner> logger) : BackgroundService
+public sealed class HelperRunner(IHelperServer server, IHelperProgram program, IHelperStore store, TimeProvider clock)
 {
-    private const string Pair = "PAIR", Folders = "FOLDERS", Run = "RUN";
-
     /// <summary>After a run that ended with an error</summary>
     private static readonly TimeSpan RunAgain = TimeSpan.FromMinutes(1);
 
@@ -42,43 +35,40 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
     private HelperWorker? _worker;
     private HelperPhase _phase;
     private string? _phaseText;
-    private string? _problem;
+    private HelperFit _fit;
+    private HelperProblem? _problem;
     private bool _paused;
 
     // guarded by _gate
     private CancellationTokenSource? _stop;
     private Task _running = Task.CompletedTask;
 
-    public HelperStatusDto Status
+    /// <summary>What it does at this moment; asked for as often as someone looks</summary>
+    public HelperState State
     {
         get
         {
             lock (_state)
             {
                 var progress = Total();
-                var now = _worker?.Now ?? HelperNow.Nothing;
-                var step = _settings is null ? Pair : _settings.Folders.Length == 0 ? Folders : Run;
-                var otherVersion = step == Run && !_paused && _phase == HelperPhase.OtherVersion;
-                return new HelperStatusDto(step, (_settings ?? _former)?.Server, Environment.MachineName, ServerVersion.Current,
-                    step != Run ? null : _paused ? "PAUSED" : PhaseName(_phase), otherVersion ? _phaseText : null, _problem,
-                    IdentificationWorkers.Known(options.IdentificationSpeed), progress.Holding, progress.Books, progress.Codes, progress.LeftToServer,
-                    progress.Reading.Bytes, progress.Reading.FromServer, BooksPerMinute(progress), BytesPerSecond(progress), ReadingShare(progress),
-                    [.. progress.Last.Select(book => new HelperSearchedDto(book.File, book.Code))],
-                    [.. now.Searches.Select(search => search is null ? new HelperSearchDto("IDLE", null, null, 0)
-                        : new HelperSearchDto(StepName(search.Step), search.File, now.Waiting?.FirstOrDefault(library => library.Id == search.LibraryId)?.Name, Math.Round(search.Time.TotalSeconds, 1)))],
-                    now.Waiting is null ? null : [.. now.Waiting.Select(library => new HelperLibraryDto(library.Name, library.Barcodes, library.Texts))], PerMinute(progress));
+                var step = _settings is null ? HelperSetupStep.Pair : _settings.Folders.Length == 0 ? HelperSetupStep.Folders : HelperSetupStep.Run;
+                var otherVersion = step == HelperSetupStep.Run && !_paused && _phase == HelperPhase.OtherVersion;
+                return new HelperState(step, (_settings ?? _former)?.Server, step == HelperSetupStep.Run && !_paused ? _phase : null, step == HelperSetupStep.Run && _paused,
+                    otherVersion ? _phaseText : null, otherVersion ? _fit : HelperFit.Same, _problem, program.Speed, progress, _worker?.Now ?? HelperNow.Nothing,
+                    BooksPerMinute(progress), BytesPerSecond(progress), ReadingShare(progress), PerMinute(progress));
             }
         }
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <summary>Keeps the helper until <paramref name="stoppingToken"/> is cancelled: it works whenever it is paired, knows the folders and is not paused. Once per object.</summary>
+    public async Task RunAsync(CancellationToken stoppingToken)
     {
         await ChangeAsync(() =>
         {
             lock (_state)
             {
-                _settings = HelperSettings.Load(choice.Folder);
-                HelperHost.SetSpeed(options, _settings?.Speed);
+                _settings = store.Load();
+                program.Speed = SearchSpeeds.Known(_settings?.Speed);
                 _samples.Enqueue((clock.GetTimestamp(), HelperProgress.None));
                 _minutes.Enqueue((clock.GetUtcNow().UtcDateTime, HelperProgress.None));
             }
@@ -130,62 +120,61 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
     }
 
     /// <summary>Pairs with a server; what went wrong is the state's problem</summary>
+    /// <param name="address">The server's address (http or https, without a slash at the end), null when what was entered is none</param>
+    /// <param name="code">The code from the server's page Helpers</param>
+    /// <param name="name">How the server lists this computer, null: the computer's name</param>
+    /// <param name="cancellationToken">Gives up</param>
+    /// <exception cref="InvalidOperationException">Already paired.</exception>
     public Task PairAsync(string? address, string? code, string? name, CancellationToken cancellationToken) => ChangeAsync(async () =>
     {
         lock (_state)
         {
             if (_settings is not null)
             {
-                throw new ServiceException(ServiceError.Conflict, "Already paired with a server");
+                throw new InvalidOperationException("Already paired with a server");
             }
             _problem = null;
         }
-        if (string.IsNullOrWhiteSpace(address) || HelperPlaces.Normalize(address.Trim()) is not { } normalized)
+        if (address is null)
         {
-            SetProblem("ADDRESS");
+            SetProblem(HelperProblem.Address);
             return;
         }
         if (string.IsNullOrWhiteSpace(code))
         {
-            SetProblem("CODE");
+            SetProblem(HelperProblem.Code);
             return;
         }
         try
         {
-            var answer = await server.PairAsync(normalized, new HelperPairRequest(code.Trim(), string.IsNullOrWhiteSpace(name) ? Environment.MachineName : name.Trim()), cancellationToken);
+            var answer = await server.PairAsync(address, new HelperPairRequest(code.Trim(), string.IsNullOrWhiteSpace(name) ? Environment.MachineName : name.Trim()), cancellationToken);
             HelperFolderPair[] folders;
             lock (_state)
             {
                 // removed there and paired again: the folders are where they were
-                folders = _former?.Server == normalized ? _former.Folders : [];
+                folders = _former?.Server == address ? _former.Folders : [];
             }
-            Store(new HelperSettings(normalized, answer.Key, folders, IdentificationWorkers.Known(options.IdentificationSpeed)));
+            Store(new HelperSettings(address, answer.Key, folders, program.Speed));
         }
         catch (HelperServerException exception)
         {
-            logger.LogWarning("Not paired: {Reason}", exception.Message);
+            program.LogWarning($"Not paired: {exception.Message}");
             SetProblem(exception.Problem switch
             {
-                HelperServerProblem.NotAllowed => "CODE",
-                HelperServerProblem.TooOld => "TOO_OLD",
-                _ => "UNREACHABLE",
+                HelperServerProblem.NotAllowed => HelperProblem.Code,
+                HelperServerProblem.TooOld => HelperProblem.TooOld,
+                _ => HelperProblem.Unreachable,
             });
         }
     }, cancellationToken);
 
     /// <summary>The server's folders and where they are here; one not answered yet comes with a proposal when there is one</summary>
-    public async Task<HelperFolderDto[]> FoldersAsync(CancellationToken cancellationToken)
+    /// <exception cref="InvalidOperationException">Not paired.</exception>
+    /// <exception cref="HelperServerException">The server cannot be reached or does not know the helper.</exception>
+    public async Task<HelperPlace[]> FoldersAsync(CancellationToken cancellationToken)
     {
         var settings = Paired();
-        HelperFolders known;
-        try
-        {
-            known = await server.FoldersAsync(new HelperConnection(settings.Server, settings.Key), cancellationToken);
-        }
-        catch (HelperServerException exception)
-        {
-            throw new ServiceException(ServiceError.BadGateway, exception.Message);
-        }
+        var known = await server.FoldersAsync(new HelperConnection(settings.Server, settings.Key), cancellationToken);
         // a folder that is no library's, such as the one above them all, was given on the command line
         var libraries = known.Folders.DistinctBy(folder => folder.Path).ToArray();
         return await CheckAsync(settings.Folders.Where(pair => libraries.All(library => library.Path != pair.Server)).Select(pair => ((string?)null, pair.Server, (string?)pair.Local))
@@ -194,12 +183,14 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
     }
 
     /// <summary>Takes the folders over when each that is given is there; the answer says which are not</summary>
-    public async Task<HelperFolderDto[]> SetFoldersAsync(IReadOnlyList<HelperFolderDto> folders, CancellationToken cancellationToken)
+    /// <exception cref="InvalidOperationException">Not paired.</exception>
+    /// <exception cref="ArgumentException">A folder of the server is missing.</exception>
+    public async Task<HelperPlace[]> SetFoldersAsync(IReadOnlyList<HelperPlace> folders, CancellationToken cancellationToken)
     {
         Paired();
         if (folders.Count == 0 || folders.Any(folder => string.IsNullOrWhiteSpace(folder.Server)))
         {
-            throw ServiceException.BadRequest("Folders of the server are missing");
+            throw new ArgumentException("Folders of the server are missing", nameof(folders));
         }
         // a path copied in the Windows Explorer comes in quotes
         var checkedFolders = await CheckAsync(folders.DistinctBy(folder => folder.Server).Select(folder => (folder.Library, folder.Server, folder.Local?.Trim().Trim('"'))), cancellationToken);
@@ -214,16 +205,19 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
         return checkedFolders;
     }
 
+    /// <summary>Changes the speed to one of <see cref="SearchSpeeds"/></summary>
+    /// <exception cref="InvalidOperationException">Not paired.</exception>
+    /// <exception cref="ArgumentException">There is no such speed.</exception>
     public Task SetSpeedAsync(string? speed, CancellationToken cancellationToken)
     {
-        if (speed is null || !IdentificationSpeeds.All.Contains(speed))
+        if (speed is null || !SearchSpeeds.All.Contains(speed))
         {
-            throw ServiceException.BadRequest("Unknown speed");
+            throw new ArgumentException("Unknown speed", nameof(speed));
         }
         return ChangeAsync(() =>
         {
             Store(Paired() with { Speed = speed });
-            HelperHost.SetSpeed(options, speed);
+            program.Speed = speed;
             return Task.CompletedTask;
         }, cancellationToken);
     }
@@ -233,7 +227,10 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
 
     public Task ResumeAsync(CancellationToken cancellationToken) => SetPausedAsync(false, cancellationToken);
 
-    /// <summary>Helps no more: the server forgets this helper (when it can be reached), the program forgets the server and is one itself at the next start</summary>
+    /// <summary>Starts over with what the program can do now: its text recognition was installed or removed (<see cref="IHelperProgram.CanReadText"/>)</summary>
+    public Task RestartAsync(CancellationToken cancellationToken) => ChangeAsync(() => Task.CompletedTask, cancellationToken);
+
+    /// <summary>Helps no more: the server forgets this helper (when it can be reached) and the program forgets the server</summary>
     public Task LeaveAsync(CancellationToken cancellationToken) => ChangeAsync(async () =>
     {
         HelperSettings? settings;
@@ -253,11 +250,10 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
             }
             catch (Exception exception) when (exception is HelperServerException or OperationCanceledException)
             {
-                logger.LogWarning("The server could not be told that this helper left, remove it on its page \"Helpers\": {Reason}", exception.Message);
+                program.LogWarning($"The server could not be told that this helper left, remove it on its page \"Helpers\": {exception.Message}");
             }
         }
-        HelperSettings.Delete(choice.Folder);
-        choice.BeServer();
+        store.Delete();
     }, cancellationToken);
 
     private Task SetPausedAsync(bool paused, CancellationToken cancellationToken) => ChangeAsync(() =>
@@ -324,7 +320,7 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
         while (!cancellationToken.IsCancellationRequested)
         {
             HelperSettings settings;
-            var worker = services.GetRequiredService<HelperWorker>();
+            var worker = new HelperWorker(server, program, clock);
             worker.PhaseChanged += Enter;
             lock (_state)
             {
@@ -337,21 +333,21 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
             }
             catch (HelperServerException exception) when (exception.Problem == HelperServerProblem.NotAllowed)
             {
-                logger.LogWarning("{Reason}", exception.Message);
-                HelperSettings.Delete(choice.Folder);
+                program.LogWarning(exception.Message);
+                store.Delete();
                 lock (_state)
                 {
-                    (_settings, _former, _problem) = (null, settings, "REMOVED");
+                    (_settings, _former, _problem) = (null, settings, HelperProblem.Removed);
                 }
                 return;
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                logger.LogError(exception, "The helper stopped, it starts again in a while");
+                program.LogWarning("The helper stopped, it starts again in a while", exception);
                 lock (_state)
                 {
                     _phase = HelperPhase.Unreachable;
-                    _problem = exception is HelperServerException { Problem: HelperServerProblem.TooOld } ? "TOO_OLD" : null;
+                    _problem = exception is HelperServerException { Problem: HelperServerProblem.TooOld } ? HelperProblem.TooOld : null;
                 }
             }
             catch (OperationCanceledException)
@@ -378,25 +374,25 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
     {
         lock (_state)
         {
-            (_phase, _phaseText) = (phase, text);
+            (_phase, _phaseText, _fit) = (phase, text, _worker?.Fit ?? HelperFit.Same);
             if (phase is HelperPhase.Working or HelperPhase.Waiting or HelperPhase.ServerPaused)
             {
                 _problem = null;
             }
         }
-        logger.LogInformation("{Phase} {Text}", phase, text);
+        program.LogDetail($"{phase} {text}");
     }
 
     private void Store(HelperSettings settings)
     {
-        settings.Save(choice.Folder);
+        store.Save(settings);
         lock (_state)
         {
             (_settings, _former, _problem) = (settings, null, null);
         }
     }
 
-    private void SetProblem(string problem)
+    private void SetProblem(HelperProblem problem)
     {
         lock (_state)
         {
@@ -408,7 +404,7 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
     {
         lock (_state)
         {
-            return _settings ?? throw new ServiceException(ServiceError.Conflict, "Not paired with a server");
+            return _settings ?? throw new InvalidOperationException("Not paired with a server");
         }
     }
 
@@ -425,9 +421,9 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
         : null;
 
     /// <summary>What was done in each of the last minutes, the last one still counting</summary>
-    private HelperMinuteDto[] PerMinute(HelperProgress now) =>
+    private HelperMinute[] PerMinute(HelperProgress now) =>
         [.. _minutes.Zip(_minutes.Skip(1).Select(minute => minute.Progress).Append(now),
-            (minute, end) => new HelperMinuteDto(minute.Start, end.Books - minute.Progress.Books, end.Codes - minute.Progress.Codes, end.Reading.Bytes - minute.Progress.Reading.Bytes))];
+            (minute, end) => new HelperMinute(minute.Start, end.Books - minute.Progress.Books, end.Codes - minute.Progress.Codes, end.Reading.Bytes - minute.Progress.Reading.Bytes))];
 
     /// <summary>The part of the search time that went into waiting for pages, over the same minutes as the speed</summary>
     private double? ReadingShare(HelperProgress now) => _samples.TryPeek(out var first) && now.Time - first.Progress.Time is var time && time > TimeSpan.Zero
@@ -435,24 +431,7 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
         : null;
 
     /// <summary>Looks at every folder at the same time, not on the caller's thread: a network share that is off takes its time to say so</summary>
-    private static Task<HelperFolderDto[]> CheckAsync(IEnumerable<(string? Library, string Server, string? Local)> folders, CancellationToken cancellationToken) =>
-        Task.WhenAll(folders.Select(folder => Task.Run(() => new HelperFolderDto(folder.Library, folder.Server, folder.Local ?? "",
+    private static Task<HelperPlace[]> CheckAsync(IEnumerable<(string? Library, string Server, string? Local)> folders, CancellationToken cancellationToken) =>
+        Task.WhenAll(folders.Select(folder => Task.Run(() => new HelperPlace(folder.Library, folder.Server, folder.Local ?? "",
             folder.Local is { Length: > 0 } local && Path.IsPathFullyQualified(local) && Directory.Exists(local)), CancellationToken.None))).WaitAsync(cancellationToken);
-
-    private static string StepName(HelperStep step) => step switch
-    {
-        HelperStep.Barcode => "BARCODE",
-        HelperStep.Text => "TEXT",
-        _ => "READING",
-    };
-
-    private static string PhaseName(HelperPhase phase) => phase switch
-    {
-        HelperPhase.Working => "WORKING",
-        HelperPhase.Waiting => "WAITING",
-        HelperPhase.ServerPaused => "SERVER_PAUSED",
-        HelperPhase.Unreachable => "UNREACHABLE",
-        HelperPhase.OtherVersion => "OTHER_VERSION",
-        _ => "CONNECTING",
-    };
 }

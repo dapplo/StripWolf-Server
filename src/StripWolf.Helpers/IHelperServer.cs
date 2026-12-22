@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Application.Helpers;
+namespace StripWolf.Helpers;
 
 /// <summary>The server a helper works for</summary>
 /// <param name="Address">Its address, without a trailing slash</param>
@@ -20,9 +20,9 @@ public interface IHelperServer
     /// <exception cref="HelperServerException">The server cannot be reached or does not know the helper.</exception>
     Task<HelperWorkAnswer> WorkAsync(HelperConnection connection, HelperWorkRequest request, CancellationToken cancellationToken);
 
-    /// <summary>A page of a book the helper has (positioned at the start; the caller disposes it), null when the server cannot read it</summary>
+    /// <summary>A page of a book the helper has (seekable, positioned at the start; the caller disposes it), null when the server cannot read it</summary>
     /// <exception cref="HelperServerException">The server cannot be reached or does not know the helper.</exception>
-    Task<PooledBufferStream?> ReadPageAsync(HelperConnection connection, string bookId, int page, CancellationToken cancellationToken);
+    Task<Stream?> ReadPageAsync(HelperConnection connection, string bookId, int page, CancellationToken cancellationToken);
 
     /// <summary>The helper stops for good: the server forgets it</summary>
     /// <exception cref="HelperServerException">The server cannot be reached or does not know the helper.</exception>

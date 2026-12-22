@@ -166,7 +166,7 @@ public enum PdfPixelFormat
 /// to be encoded by the caller. The bytes live in native memory (<see cref="NativeBuffer"/>), not on the GC heap: dispose the image
 /// as soon as it is encoded or written.
 /// </summary>
-public sealed class PdfPageImage : IDisposable
+public sealed class PdfPageImage : IDrawnPage
 {
     private readonly NativeBuffer _buffer;
     private readonly int _length;
@@ -189,6 +189,8 @@ public sealed class PdfPageImage : IDisposable
 
     /// <summary>The rendered pixels; empty for a JPEG</summary>
     public Memory<byte> Pixels => IsJpeg ? Memory<byte>.Empty : _buffer.Memory[.._length];
+
+    ReadOnlyMemory<byte> IDrawnPage.Pixels => Pixels;
 
     /// <summary>The layout of <see cref="Pixels"/></summary>
     public PdfPixelFormat Format { get; }

@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- The use cases (scanning, conversions, uploads, metadata lookups, ...) and the ports they need from the adapters
-       (Ports/: persistence, comic files, imaging, OCR, ISBN catalogues). Depends on the domain only, besides the
+       (Ports/: persistence, comic files, imaging, OCR, ISBN catalogues). Depends on the domain only, besides the searches and the
+       helpers' protocol shared with the StripWolf app (StripWolf.Helpers) and the
        Microsoft.Extensions abstractions for logging and hosting (docs/architecture.md, ArchitectureTests). -->
 
   <PropertyGroup>
@@ -12,6 +13,7 @@
 
   <ItemGroup>
     <PackageReference Include="System.IO.Hashing" />
+    <ProjectReference Include="..\StripWolf.Helpers\StripWolf.Helpers.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Domain\StripWolf.Server.Domain.csproj" />
   </ItemGroup>
 

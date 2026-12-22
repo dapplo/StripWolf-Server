@@ -1,4 +1,5 @@
 using System.Globalization;
+using StripWolf.Helpers;
 using StripWolf.Server.Application.Identification;
 using StripWolf.Formats.Ocr;
 using StripWolf.Server.Application.Persistence;

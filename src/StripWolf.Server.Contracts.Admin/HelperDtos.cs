@@ -15,6 +15,9 @@ public sealed record HelperDto(string Id, string Name, DateTime CreatedDate, Dat
 {
     /// <summary>While <c>WORKING</c>: the libraries of the books it has, the one with the most books first; else empty</summary>
     public IReadOnlyList<string> LibraryIds { get; init; } = [];
+
+    /// <summary>While <c>OTHER_VERSION</c>: which of the two is the older one and needs an update, <c>HELPER</c> or <c>SERVER</c>; else null</summary>
+    public string? Outdated { get; init; }
 }
 
 /// <summary>A code for pairing a helper (<c>POST admin/helpers/code</c>); a new one replaces the one before</summary>
@@ -52,7 +55,11 @@ public sealed record HelperModeDto(bool Active, bool CanChoose, HelperStatusDto?
 /// <param name="Minutes">The books of each of the last 30 minutes, the oldest first; the last one is not over</param>
 public sealed record HelperStatusDto(string Step, string? Server, string Name, string Version, string? Phase, string? ServerVersion, string? Problem, string Speed,
     int Holding, int Books, int Codes, int LeftToServer, long Bytes, long BytesFromServer, double? BooksPerMinute, double? BytesPerSecond, double? ReadingShare,
-    HelperSearchedDto[] Last, HelperSearchDto[] Searches, HelperLibraryDto[]? Libraries, HelperMinuteDto[] Minutes);
+    HelperSearchedDto[] Last, HelperSearchDto[] Searches, HelperLibraryDto[]? Libraries, HelperMinuteDto[] Minutes)
+{
+    /// <summary>With <c>OTHER_VERSION</c>: which of the two is the older one and needs an update, <c>HELPER</c> or <c>SERVER</c>; else null</summary>
+    public string? Outdated { get; init; }
+}
 
 /// <summary>One of the searches of a helper</summary>
 /// <param name="Step"><c>READING</c> (it waits for a page), <c>BARCODE</c> (it looks for a barcode), <c>TEXT</c> (it reads the text) or <c>IDLE</c> (it has no book)</param>

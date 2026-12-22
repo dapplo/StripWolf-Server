@@ -1,5 +1,6 @@
 using StripWolf.Formats.Images;
 using StripWolf.Formats.Metadata;
+using StripWolf.Helpers;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;

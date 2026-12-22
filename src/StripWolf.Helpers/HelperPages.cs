@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Application.Helpers;
+namespace StripWolf.Helpers;
 
 /// <summary>The pages a helper read</summary>
 /// <param name="Bytes">Their encoded bytes</param>
@@ -17,10 +17,10 @@ public readonly record struct HelperReading(long Bytes, long FromServer, TimeSpa
 /// book is done, because the text search looks at the covers again that the barcode search read. <c>reading</c> is told when a search
 /// begins and ends to wait for a page.
 /// </summary>
-internal sealed class HelperPages(IHelperServer server, HelperConnection connection, string bookId, ISearchPages? local, bool canAskServer, TimeProvider clock, ILogger logger, Action<bool> reading) : ISearchPages
+internal sealed class HelperPages(IHelperServer server, HelperConnection connection, string bookId, ISearchPages? local, bool canAskServer, TimeProvider clock, ISearchTools tools, Action<bool> reading) : ISearchPages
 {
-    /// <summary>The most encoded bytes kept of one book (as <see cref="PagesAhead.MaxBytes"/>)</summary>
-    private const long MaxBytes = PagesAhead.MaxBytes;
+    /// <summary>The most encoded bytes kept of one book (the pages the searches want are some 20 of 0.3 to 2 MB each)</summary>
+    private const long MaxBytes = 64L * 1024 * 1024;
 
     private readonly Dictionary<int, Stream> _held = [];
     private long _heldBytes;
@@ -34,7 +34,7 @@ internal sealed class HelperPages(IHelperServer server, HelperConnection connect
     /// <summary>What was read so far</summary>
     public HelperReading Reading { get; private set; } = HelperReading.None;
 
-    public async Task<SearchPage> ReadAsync(BookPageInfo page, int pdfLongEdge, CancellationToken cancellationToken)
+    public async Task<SearchPage> ReadAsync(int page, int pdfLongEdge, CancellationToken cancellationToken)
     {
         var started = clock.GetTimestamp();
         reading(true);
@@ -49,9 +49,9 @@ internal sealed class HelperPages(IHelperServer server, HelperConnection connect
         }
     }
 
-    private async Task<SearchPage> GetAsync(BookPageInfo page, int pdfLongEdge, CancellationToken cancellationToken)
+    private async Task<SearchPage> GetAsync(int page, int pdfLongEdge, CancellationToken cancellationToken)
     {
-        if (_held.TryGetValue(page.Number, out var held))
+        if (_held.TryGetValue(page, out var held))
         {
             held.Position = 0;
             return new SearchPage(new KeptStream(held));
@@ -61,12 +61,12 @@ internal sealed class HelperPages(IHelperServer server, HelperConnection connect
             try
             {
                 var read = await local.ReadAsync(page, pdfLongEdge, cancellationToken);
-                // rendered pages are drawn for each search at the size it wants
-                return read.Encoded is { } encoded ? Keep(page.Number, encoded, fromServer: false) : read;
+                // a PDF page is drawn for each search at the size it wants
+                return read.Encoded is { } encoded ? Keep(page, encoded, fromServer: false) : read;
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                logger.LogDebug("Page {Page} of book {BookId} could not be read from the folder: {Reason}", page.Number, bookId, exception.Message);
+                tools.LogDetail($"Page {page} of book {bookId} could not be read from the folder: {exception.Message}");
                 if (!canAskServer)
                 {
                     Unreadable = true;
@@ -77,7 +77,7 @@ internal sealed class HelperPages(IHelperServer server, HelperConnection connect
         try
         {
             // only what the server cannot read either is a page that cannot be read
-            return Keep(page.Number, await server.ReadPageAsync(connection, bookId, page.Number, cancellationToken)
+            return Keep(page, await server.ReadPageAsync(connection, bookId, page, cancellationToken)
                 ?? throw new InvalidDataException("The server cannot read the page"), fromServer: true);
         }
         catch (HelperServerException)

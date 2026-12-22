@@ -2057,7 +2057,7 @@ Other computers that search for barcodes and ISBNs ([helpers.md](helpers.md)).
 ```
 
 `state`: `WORKING` (it has `holding` books), `WAITING` (connected, no books), `OTHER_VERSION` (its program finds codes in another way:
-it gets none) or `AWAY`. `version` is null until it connected to this run of the server, `booksPerMinute` (over the last ten minutes)
+it gets none; `outdated` says which of the two is older and needs the update, `HELPER` or `SERVER`, else it is null) or `AWAY`. `version` is null until it connected to this run of the server, `booksPerMinute` (over the last ten minutes)
 unless it is working. `libraryIds` are the libraries of the books it has now, the one with the most first (empty unless it is working). `books` and `codes` count what it searched and where it found an ISBN or issue UPC.
 
 #### POST admin/helpers/code
@@ -2072,7 +2072,9 @@ the one before. **403** for an API key: only a signed-in admin gives another com
 #### The helpers' own endpoints
 
 `POST helper/pair`, `DELETE helper` (it stops for good), `GET helper/folders`, `POST helper/work` and `GET helper/books/{id}/pages/{number}` are the conversation between
-two copies of this program. They are **no contract for other clients** and change without notice (`HelperProtocol`). `helper/pair` is
+a server and a helper: this program in its helper mode or the StripWolf desktop app, both through the package `Dapplo.StripWolf.Helpers`
+([packages.md](packages.md)), which holds the messages (`HelperProtocol`). They are **no contract for other clients**: each request names the versions of
+its searches, and one that differs from the server's gets no books. `helper/pair` is
 anonymous and limited like `pairing/redeem`; the others take `Authorization: Bearer <helper key>` only (**401** otherwise).
 
 #### GET helper-mode

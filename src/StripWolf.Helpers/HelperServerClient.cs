@@ -1,26 +1,28 @@
+using System.Buffers;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using StripWolf.Server.Application;
-using StripWolf.Server.Application.Helpers;
-using StripWolf.Server.Application.IO;
 
-namespace StripWolf.Server.Remotes;
+namespace StripWolf.Helpers;
 
 /// <summary>The helper's side of the conversation with its server (docs/helpers.md), over HTTP; the key goes in <c>Authorization: Bearer</c></summary>
-public sealed class HelperServerClient(RemoteTransport transport) : IHelperServer
+/// <param name="http">The connection. It must not follow redirects (the key would go along to another host); its own timeout must be
+/// longer than <see cref="Timeout"/>, or none</param>
+/// <param name="program">The program and its version for the <c>User-Agent</c>, such as <c>StripWolf/1.2.3</c></param>
+/// <param name="buffer">Makes an empty, seekable stream for an answer, such as one of pooled memory (a page may have several MB)</param>
+public sealed class HelperServerClient(HttpClient http, string program, Func<Stream> buffer) : IHelperServer
 {
     /// <summary>A larger answer is refused (64 books with the text kept of each are a few MB)</summary>
-    private const int MaxAnswerBytes = 64 * 1024 * 1024;
+    private const long MaxAnswerBytes = 64 * 1024 * 1024;
 
     /// <summary>A larger page is refused (as the server's own limit for one image)</summary>
-    private const int MaxPageBytes = 256 * 1024 * 1024;
+    private const long MaxPageBytes = 256 * 1024 * 1024;
 
     /// <summary>For the headers of an answer; a page of a large archive on a sleeping disk takes a while</summary>
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(100);
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(100);
 
-    private static readonly string UserAgent = $"StripWolf-Server/{ServerVersion.Current} (helper)";
+    private readonly string _userAgent = program + " (helper)";
 
     public Task<HelperPairAnswer> PairAsync(string address, HelperPairRequest request, CancellationToken cancellationToken) =>
         JsonAsync(address, null, HttpMethod.Post, "/pair", JsonContent.Create(request, HelperJsonContext.Default.HelperPairRequest),
@@ -33,8 +35,8 @@ public sealed class HelperServerClient(RemoteTransport transport) : IHelperServe
         JsonAsync(connection.Address, connection.Key, HttpMethod.Post, "/work", JsonContent.Create(request, HelperJsonContext.Default.HelperWorkRequest),
             HelperJsonContext.Default.HelperWorkAnswer, cancellationToken);
 
-    public Task<PooledBufferStream?> ReadPageAsync(HelperConnection connection, string bookId, int page, CancellationToken cancellationToken) =>
-        SendAsync(connection.Address, connection.Key, HttpMethod.Get, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/books/{Uri.EscapeDataString(bookId)}/pages/{page}"),
+    public Task<Stream?> ReadPageAsync(HelperConnection connection, string bookId, int page, CancellationToken cancellationToken) =>
+        SendAsync<Stream?>(connection.Address, connection.Key, HttpMethod.Get, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/books/{Uri.EscapeDataString(bookId)}/pages/{page}"),
             null, async (response, token) =>
             {
                 if (response.StatusCode == HttpStatusCode.NotFound)
@@ -42,8 +44,7 @@ public sealed class HelperServerClient(RemoteTransport transport) : IHelperServe
                     return null;
                 }
                 Check(response);
-                await using var body = await response.Content.ReadAsStreamAsync(token);
-                return await PooledBufferStream.CopyFromAsync(body, MaxPageBytes, static () => new InvalidDataException("The page is too large"), token);
+                return await ReadAsync(response, MaxPageBytes, token);
             }, cancellationToken);
 
     public Task LeaveAsync(HelperConnection connection, CancellationToken cancellationToken) =>
@@ -57,16 +58,22 @@ public sealed class HelperServerClient(RemoteTransport transport) : IHelperServe
         SendAsync(address, key, method, path, content, async (response, token) =>
         {
             Check(response, pairing: key is null);
-            await using var body = await response.Content.ReadAsStreamAsync(token);
-            await using var bounded = new BoundedStream(body, MaxAnswerBytes);
-            return await JsonSerializer.DeserializeAsync(bounded, type, token) ?? throw new JsonException("The answer is empty");
+            try
+            {
+                await using var body = await ReadAsync(response, MaxAnswerBytes, token);
+                return await JsonSerializer.DeserializeAsync(body, type, token) ?? throw new JsonException("The answer is empty");
+            }
+            catch (InvalidDataException exception)
+            {
+                throw new JsonException(exception.Message, exception);
+            }
         }, cancellationToken);
 
     private async Task<T> SendAsync<T>(string address, string? key, HttpMethod method, string path, HttpContent? content,
         Func<HttpResponseMessage, CancellationToken, Task<T>> read, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(method, address.TrimEnd('/') + HelperProtocol.Path + path) { Content = content };
-        request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
+        request.Headers.TryAddWithoutValidation("User-Agent", _userAgent);
         if (key is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
@@ -75,7 +82,7 @@ public sealed class HelperServerClient(RemoteTransport transport) : IHelperServe
         timeout.CancelAfter(Timeout);
         try
         {
-            using var response = await transport.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             return await read(response, timeout.Token);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
@@ -85,6 +92,39 @@ public sealed class HelperServerClient(RemoteTransport transport) : IHelperServe
         catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException)
         {
             throw new HelperServerException(HelperServerProblem.Unreachable, $"{address} cannot be reached: {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>The body in memory, positioned at its start; one of more than <paramref name="most"/> bytes is refused</summary>
+    private async Task<Stream> ReadAsync(HttpResponseMessage response, long most, CancellationToken cancellationToken)
+    {
+        var read = buffer();
+        try
+        {
+            await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+            var block = ArrayPool<byte>.Shared.Rent(64 * 1024);
+            try
+            {
+                while (await body.ReadAsync(block, cancellationToken) is > 0 and var count)
+                {
+                    if (read.Length + count > most)
+                    {
+                        throw new InvalidDataException("The answer is too large");
+                    }
+                    await read.WriteAsync(block.AsMemory(0, count), cancellationToken);
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(block);
+            }
+            read.Position = 0;
+            return read;
+        }
+        catch
+        {
+            await read.DisposeAsync();
+            throw;
         }
     }
 

@@ -11,7 +11,7 @@ namespace StripWolf.Server.Tests.Server;
 public sealed class ServerSettingsTests
 {
     private static int IdentificationWorkersFor(string speed) =>
-        StripWolf.Server.Application.Identification.IdentificationWorkers.For(speed, Environment.ProcessorCount);
+        SearchSpeeds.Books(speed, Environment.ProcessorCount);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

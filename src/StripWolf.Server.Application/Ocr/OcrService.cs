@@ -330,7 +330,7 @@ public sealed class OcrService(
         var input = await InputAsync(info, pageList, order, known, store, cancellationToken);
         var book = new ReadableBook(info, path);
         var wanted = TextSearch.Pages(input);
-        await using var source = pageFiles.Open(book, wanted);
+        await using var source = pageFiles.Open(book, pageList, wanted);
         var cached = archives.Contains(book.Path);
         // a place of its own in the archive cache while the book is searched (several are at the same time)
         using var place = archives.ReserveForBackgroundWork();
@@ -359,7 +359,7 @@ public sealed class OcrService(
     /// <summary>What the search of a book starts from; <paramref name="kept"/> false: as if no search had kept anything of it</summary>
     internal async Task<TextSearchBook> InputAsync(BookFileInfo info, IReadOnlyList<BookPageInfo> pageList, ImprintPageOrder order, KnownUpcs? known, bool kept,
         CancellationToken cancellationToken) =>
-        new(info.Id, pageList, order, Math.Max(1, options.Ocr.MaxTextPages))
+        new(info.Id, pageList.Select(page => page.Shape).ToList(), order, Math.Max(1, options.Ocr.MaxTextPages))
         {
             Kept = kept
                 ? await ocr.GetPagesAsync(info.Id, info.FileSize, info.FileLastModified, ImprintPages.ReadVersion, TextPage.Version, cancellationToken)

@@ -1,4 +1,4 @@
-using StripWolf.Server.Application.Helpers;
+using StripWolf.Helpers;
 
 namespace StripWolf.Server.HelperMode;
 
@@ -6,7 +6,7 @@ namespace StripWolf.Server.HelperMode;
 /// Finds out what a helper needs to know: from its stored settings and options, else by asking (<paramref name="input"/> null: nobody
 /// is there to answer, so what is missing is an error)
 /// </summary>
-internal sealed class HelperSetup(IHelperServer server, string folder, HelperArguments arguments, TextReader? input, TextWriter output)
+internal sealed class HelperSetup(IHelperServer server, IHelperStore store, HelperArguments arguments, TextReader? input, TextWriter output)
 {
     private bool _paired;
 
@@ -17,8 +17,8 @@ internal sealed class HelperSetup(IHelperServer server, string folder, HelperArg
     public async Task<HelperSettings?> GetAsync(CancellationToken cancellationToken)
     {
         // what the options ask for is done once: later rounds (the server removed this helper) ask
-        var settings = _paired || !(arguments.Setup || arguments.Code is not null) ? HelperSettings.Load(folder) : null;
-        if (settings is not null && arguments.Server is { } wanted && HelperPlaces.Normalize(wanted) != settings.Server)
+        var settings = _paired || !(arguments.Setup || arguments.Code is not null) ? store.Load() : null;
+        if (settings is not null && arguments.Server is { } wanted && HelperAddress.Normalize(wanted) != settings.Server)
         {
             settings = null;
         }
@@ -29,14 +29,14 @@ internal sealed class HelperSetup(IHelperServer server, string folder, HelperArg
             {
                 return null;
             }
-            settings.Save(folder);
+            store.Save(settings);
         }
         _paired = true;
         var folders = await FoldersAsync(settings, cancellationToken);
         if (!folders.SequenceEqual(settings.Folders))
         {
             settings = settings with { Folders = folders };
-            settings.Save(folder);
+            store.Save(settings);
         }
         return settings;
     }
@@ -56,7 +56,7 @@ internal sealed class HelperSetup(IHelperServer server, string folder, HelperArg
             {
                 return null;
             }
-            if (HelperPlaces.Normalize(given) is not { } address)
+            if (HelperAddress.Normalize(given) is not { } address)
             {
                 await output.WriteLineAsync($"\"{given}\" is no address of a server.");
                 given = null;

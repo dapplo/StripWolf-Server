@@ -9,6 +9,7 @@
     <Project Path="src/StripWolf.Archives/StripWolf.Archives.csproj" />
     <Project Path="src/StripWolf.Barcodes/StripWolf.Barcodes.csproj" />
     <Project Path="src/StripWolf.Catalogues/StripWolf.Catalogues.csproj" />
+    <Project Path="src/StripWolf.Helpers/StripWolf.Helpers.csproj" />
     <Project Path="src/StripWolf.Ocr/StripWolf.Ocr.csproj" />
     <Project Path="src/StripWolf.Formats/StripWolf.Formats.csproj" />
     <Project Path="src/StripWolf.Server.Catalogues/StripWolf.Server.Catalogues.csproj" />

@@ -8,7 +8,7 @@ namespace StripWolf.Server.Application.Helpers;
 /// </summary>
 internal sealed class HelperFiles(ArchiveCache archives)
 {
-    /// <summary>The most files kept open. A computer searches fewer books at the same time than that (<see cref="IdentificationWorkers.Max"/>)</summary>
+    /// <summary>The most files kept open. A computer searches fewer books at the same time than that (<see cref="SearchSpeeds.MaxBooks"/>)</summary>
     public const int Most = 32;
 
     private readonly object _sync = new();

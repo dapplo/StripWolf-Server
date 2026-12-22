@@ -1,10 +1,7 @@
-using StripWolf.Server.Application.Helpers;
-using StripWolf.Server.Domain;
+namespace StripWolf.Helpers;
 
-namespace StripWolf.Server.HelperMode;
-
-/// <summary>What the console and the page of a helper both need to know about addresses and folders</summary>
-internal static class HelperPlaces
+/// <summary>What is known about where the server's folders are on the helper's computer</summary>
+public static class HelperPlaces
 {
     /// <summary>The server's folder was answered for, or is in one that was and is there</summary>
     public static bool IsKnown(string serverPath, IReadOnlyCollection<HelperFolderPair> folders) =>
@@ -33,8 +30,4 @@ internal static class HelperPlaces
         }
         return null;
     }
-
-    /// <summary>The address as the server is asked at; without http:// it is added. Null when it is none.</summary>
-    public static string? Normalize(string address) =>
-        PairingAddress.TryNormalize(address.Contains("://", StringComparison.Ordinal) ? address : "http://" + address, out var normalized, out _) ? normalized : null;
 }

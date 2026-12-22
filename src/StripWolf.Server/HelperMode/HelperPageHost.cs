@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using StripWolf.Helpers;
 using StripWolf.Server.Application.Helpers;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Admin;
@@ -7,7 +8,7 @@ namespace StripWolf.Server.HelperMode;
 
 /// <summary>
 /// The program as a helper with a page (docs/helpers.md), after "Help another server" on the first page: the browser client on the
-/// computer's own address shows and controls the <see cref="HelperRunner"/>. There is no database and nobody signs in, so it answers
+/// computer's own address shows and controls the <see cref="HelperPageService"/>. There is no database and nobody signs in, so it answers
 /// only this computer: whoever could reach it could send the helper to a server of theirs.
 /// </summary>
 internal static class HelperPageHost
@@ -60,7 +61,8 @@ internal static class HelperPageHost
         services.AddSingleton(choice);
         services.AddSingleton<ServerRestart>();
         services.AddSingleton<HelperRunner>();
-        services.AddHostedService(provider => provider.GetRequiredService<HelperRunner>());
+        services.AddSingleton<HelperPageService>();
+        services.AddHostedService(provider => provider.GetRequiredService<HelperPageService>());
         services.ConfigureHttpJsonOptions(json => Composition.ConfigureJson(json.SerializerOptions));
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
@@ -123,43 +125,43 @@ internal static class HelperPageHost
     {
         var api = app.MapGroup(Path);
 
-        api.MapGet("", (HttpContext context, HelperRunner runner) => State(context, runner));
+        api.MapGet("", (HttpContext context, HelperPageService runner) => State(context, runner));
 
-        api.MapPost("/pair", async (HelperModePairDto body, HttpContext context, HelperRunner runner) =>
+        api.MapPost("/pair", async (HelperModePairDto body, HttpContext context, HelperPageService runner) =>
         {
             await runner.PairAsync(body.Server, body.Code, body.Name, context.RequestAborted);
             return State(context, runner);
         });
 
-        api.MapGet("/folders", async (HttpContext context, HelperRunner runner) =>
+        api.MapGet("/folders", async (HttpContext context, HelperPageService runner) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(await runner.FoldersAsync(context.RequestAborted));
         });
 
-        api.MapPut("/folders", async (HelperFolderDto[] body, HttpContext context, HelperRunner runner) =>
+        api.MapPut("/folders", async (HelperFolderDto[] body, HttpContext context, HelperPageService runner) =>
             TypedResults.Ok(await runner.SetFoldersAsync(body, context.RequestAborted)));
 
-        api.MapPut("/speed", async (HelperModeSpeedDto body, HttpContext context, HelperRunner runner) =>
+        api.MapPut("/speed", async (HelperModeSpeedDto body, HttpContext context, HelperPageService runner) =>
         {
             await runner.SetSpeedAsync(body.Speed, context.RequestAborted);
             return State(context, runner);
         });
 
-        api.MapPost("/pause", async (HttpContext context, HelperRunner runner) =>
+        api.MapPost("/pause", async (HttpContext context, HelperPageService runner) =>
         {
             await runner.PauseAsync(context.RequestAborted);
             return State(context, runner);
         });
 
-        api.MapPost("/resume", async (HttpContext context, HelperRunner runner) =>
+        api.MapPost("/resume", async (HttpContext context, HelperPageService runner) =>
         {
             await runner.ResumeAsync(context.RequestAborted);
             return State(context, runner);
         });
 
         // stops helping: this is a server again, with the first page
-        api.MapDelete("", async (HelperRunner runner, ServerRestart restart) =>
+        api.MapDelete("", async (HelperPageService runner, ServerRestart restart) =>
         {
             // done to the end even when the browser went away
             await runner.LeaveAsync(CancellationToken.None);
@@ -168,7 +170,7 @@ internal static class HelperPageHost
         });
     }
 
-    private static Microsoft.AspNetCore.Http.HttpResults.Ok<HelperModeDto> State(HttpContext context, HelperRunner runner)
+    private static Microsoft.AspNetCore.Http.HttpResults.Ok<HelperModeDto> State(HttpContext context, HelperPageService runner)
     {
         context.Response.Headers.CacheControl = "no-store";
         return TypedResults.Ok(new HelperModeDto(true, false, runner.Status));

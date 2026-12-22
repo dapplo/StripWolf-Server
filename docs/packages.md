@@ -15,6 +15,7 @@ publish under it). The assemblies and namespaces keep their names without the pr
 | `Dapplo.StripWolf.Barcodes` | `src/StripWolf.Barcodes` | its `.csproj` | The comic barcode reader (`StripWolf.Barcodes.ComicBarcodes`): EAN-13 (ISBN, UPC-A) with its add-on on a cover or indicia page, from greyscale or BGR(A) pixels. Depends on `Dapplo.StripWolf.Formats` |
 | `Dapplo.StripWolf.Catalogues` | `src/StripWolf.Catalogues` | its `.csproj` | The online book catalogues ([isbn-lookup.md](isbn-lookup.md)): `CatalogueClient` asks the DNB, BnF, KB, Library of Congress, Open Library, Google Books and Metron about an ISBN, an issue UPC or a title, with the keys the user entered. Depends on `Dapplo.StripWolf.Formats` |
 | `Dapplo.StripWolf.Ocr` | `src/StripWolf.Ocr` | its `.csproj` | The text recognition of imprint pages ([ocr.md](ocr.md)): `PageTextReader` runs the PP-OCR models on ONNX Runtime. Without the native library and the models: the server ships them, the StripWolf desktop app downloads them when its user switches the text recognition on (`OnnxRuntimeLibrary.UseFile`, `OcrModels`). Depends on `Dapplo.StripWolf.Formats` and `Microsoft.ML.OnnxRuntime.Managed` |
+| `Dapplo.StripWolf.Helpers` | `src/StripWolf.Helpers` | its `.csproj` | A program as a helper of a server ([helpers.md](helpers.md)): `HelperRunner` (pairing, folders, speed, pause and the state for a live view), `HelperWorker`, the messages (`HelperProtocol`) with the version check (`HelperVersions.Fits`), the HTTP client, and the searches of a book the server uses itself (`BarcodeSearch`, `TextSearch`). What it needs of a program, such as decoding images or opening comics, are ports (`IHelperProgram`, `IHelperStore`). Depends on `Dapplo.StripWolf.Formats` |
 
 ## Rules for a package project
 
@@ -28,6 +29,13 @@ publish under it). The assemblies and namespaces keep their names without the pr
   Formats, so code that reads pages does not depend on the decompressors. `Dapplo.StripWolf.Catalogues` follows the same rule: only
   Formats, no logging library (it reports through a delegate), no key or account inside. `Dapplo.StripWolf.Ocr` needs ONNX Runtime's managed
   part besides Formats, never `Microsoft.ML.OnnxRuntime` itself: that would put its native library (20 to 48 MB) into the app.
+- `Dapplo.StripWolf.Helpers` references only Formats, and the server's Application layer uses it: its searches are the server's own.
+  Its JSON is spoken between releases that never saw each other: a field may be added, anything else raises
+  `HelperProtocol.Version` (`HelperProtocolTests` hold the names).
+- **An app is only a helper while its searches are the server's.** A pull request that raises the version of the barcode reader
+  (`ComicBarcodes.Version`), of the text rules (`ImprintPages.Version`, `ReadVersion`, `TextPage.Version`) or of
+  `HelperProtocol` keeps the released apps from helping until an app with the new packages is out: say so in the pull request, and
+  update the packages in the app soon after.
 - A change in `Dapplo.StripWolf.Archives` that needs new Formats types raises both versions in the same pull request; the workflow
   publishes both from the same run.
 - `IsAotCompatible` and `IsTrimmable` are on; a trim or AOT warning is a build error, like everywhere in this repository.

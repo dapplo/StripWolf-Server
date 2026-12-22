@@ -59,7 +59,7 @@
                     <p aria-live="polite"><span class="chip @Tone(status.Phase)" data-testid="helper-phase" data-phase="@status.Phase">@Text.HelperPhase(status.Phase)</span></p>
                     @if (status.Phase == "OTHER_VERSION")
                     {
-                        <p class="small">@Text.HelperVersionDiffers(Short(status.Version), Short(status.ServerVersion))</p>
+                        <p class="small">@Text.HelperVersionDiffers(Short(status.Version), Short(status.ServerVersion), status.Outdated)</p>
                     }
                     @if (status.Phase == "SERVER_PAUSED")
                     {

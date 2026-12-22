@@ -229,15 +229,16 @@ public partial class HelperTests
         var root = setup.Server.LibraryPath;
         var requests = new List<string>();
         using var data = new TempFolder();
+        var store = new HelperSettingsFile(data.Path);
         await using var provider = Helper(setup.Server, requests);
         Assert.True(HelperArguments.TryParse(["--server", "localhost", "--code", await setup.CodeAsync(), "--name", "Tower", "--map", $"{root}={(mounted ? root : "")}"],
             out var arguments, out var error), error);
         var server = provider.GetRequiredService<IHelperServer>();
-        var settings = await new HelperSetup(server, data.Path, arguments, null, TextWriter.Null).GetAsync(Ct);
+        var settings = await new HelperSetup(server, store, arguments, null, TextWriter.Null).GetAsync(Ct);
         Assert.NotNull(settings);
         // the next start needs no option
         Assert.True(HelperArguments.TryParse([], out var none, out _));
-        var stored = await new HelperSetup(server, data.Path, none, null, TextWriter.Null).GetAsync(Ct);
+        var stored = await new HelperSetup(server, store, none, null, TextWriter.Null).GetAsync(Ct);
         Assert.Equal((settings.Server, settings.Key), (stored!.Server, stored.Key));
         Assert.Equal(settings.Folders, stored.Folders);
 
@@ -340,7 +341,10 @@ public partial class HelperTests
         // nor are its results taken
         Assert.False(await setup.SearchedAsync(held.Books[0].Id));
         var listed = Assert.Single(await setup.HelpersAsync())!;
-        Assert.Equal(("OTHER_VERSION", "1.2.3"), (listed["state"]!.GetValue<string>(), listed["version"]!.GetValue<string>()));
+        Assert.Equal(("OTHER_VERSION", "1.2.3", "HELPER"), (listed["state"]!.GetValue<string>(), listed["version"]!.GetValue<string>(), listed["outdated"]!.GetValue<string>()));
+        // a newer one: the server is to be updated
+        await setup.WorkAsync(helper, 5, versions: setup.Versions with { Barcode = 1000 });
+        Assert.Equal("SERVER", Assert.Single(await setup.HelpersAsync())!["outdated"]!.GetValue<string>());
         // updated: it works
         Assert.Equal(3, (await setup.WorkAsync(helper, 5)).Books.Length);
     }
@@ -489,28 +493,29 @@ public partial class HelperTests
         using var setup = await Setup.CreateAsync();
         await using var provider = Helper(setup.Server, []);
         using var data = new TempFolder();
+        var store = new HelperSettingsFile(data.Path);
         Assert.True(HelperArguments.TryParse([], out var none, out _));
         var server = provider.GetRequiredService<IHelperServer>();
         // nobody to ask
-        Assert.Null(await new HelperSetup(server, data.Path, none, null, TextWriter.Null).GetAsync(Ct));
+        Assert.Null(await new HelperSetup(server, store, none, null, TextWriter.Null).GetAsync(Ct));
 
         var code = await setup.CodeAsync();
         var output = new StringWriter();
         var answers = new StringReader(string.Join('\n', "not an address at all", "localhost", "2222-2222", code, "/no/such/folder", $"\"{setup.Server.LibraryPath}\""));
-        var settings = await new HelperSetup(server, data.Path, none, answers, output).GetAsync(Ct);
+        var settings = await new HelperSetup(server, store, none, answers, output).GetAsync(Ct);
         Assert.Equal([new HelperFolderPair(setup.Server.LibraryPath, setup.Server.LibraryPath)], settings!.Folders);
         Assert.Contains("There is no folder /no/such/folder here.", output.ToString(), StringComparison.Ordinal);
         Assert.Contains("The code is invalid or has expired.", output.ToString(), StringComparison.Ordinal);
         if (!OperatingSystem.IsWindows())
         {
-            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(data.Path, HelperSettings.FileName)));
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(data.Path, HelperSettingsFile.FileName)));
         }
     }
 
     /// <summary>The helper program's own services, talking to the test server (null: to nobody)</summary>
     private static ServiceProvider Helper(TestServer? server, List<string> requests)
     {
-        var options = new StripWolfOptions { IdentificationSpeed = IdentificationSpeeds.Balanced };
+        var options = new StripWolfOptions { IdentificationSpeed = SearchSpeeds.Balanced };
         var services = HelperHost.Services(options, LogLevel.Warning);
         services.AddSingleton(new RemoteTransport(new Recorder(server?.Server.CreateHandler(), requests)));
         return services.BuildServiceProvider();

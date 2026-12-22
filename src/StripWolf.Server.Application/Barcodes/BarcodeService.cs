@@ -193,14 +193,15 @@ public sealed class BarcodeService(
             return (false, false);
         }
         var book = new ReadableBook(info, path);
+        var shapes = pageList.Select(page => page.Shape).ToList();
         var cached = archives.Contains(path);
         // a place of its own in the archive cache while the book is searched (several are at the same time)
         using var place = archives.ReserveForBackgroundWork();
-        await using var source = pageFiles.Open(book, BarcodeSearch.Pages(pageList));
+        await using var source = pageFiles.Open(book, pageList, BarcodeSearch.Pages(shapes));
         BarcodeScan scan;
         try
         {
-            scan = await search.SearchAsync(bookId, pageList, source, cancellationToken);
+            scan = await search.SearchAsync(bookId, shapes, source, cancellationToken);
         }
         finally
         {
