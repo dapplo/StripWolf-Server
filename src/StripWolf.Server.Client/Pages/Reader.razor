@@ -95,7 +95,7 @@
             <button type="button" class="icon-btn @(_panel == Panel.Help ? "on" : "")" aria-label="@Text.Shortcuts" title="@Text.Shortcuts (?)" @onclick="() => TogglePanel(Panel.Help)"><Icon Name="help" /></button>
         </div>
 
-        <div class="reader-bar reader-bottom">
+        <div class="reader-bar reader-bottom" @onpointerenter="HoldChrome" @onpointerleave="ReleaseChrome">
             <div class="slider-row @(_settings.Direction == ReaderDirection.RightToLeft ? "rtl" : "")">
                 <button type="button" class="icon-btn" aria-label="@Text.PreviousBook" title="@Text.PreviousBook" @onclick="() => OpenSiblingAsync(false)"><Icon Name="@(_settings.Direction == ReaderDirection.RightToLeft ? "last" : "first")" /></button>
                 <label class="visually-hidden" for="page-slider">@Text.PageSlider</label>
@@ -331,6 +331,12 @@
     private bool _resetScroll;
     private CancellationTokenSource? _hideChrome;
 
+    /// <summary>The pointer is over the bottom bar (previews, page slider): the bars stay, someone is choosing a page</summary>
+    private bool _chromeHeld;
+
+    /// <summary>The bars hide by themselves; not after the user switched them on, then they stay until switched off</summary>
+    private bool _chromeAutoHides;
+
     private static string Esc(string v) => Uri.EscapeDataString(v);
 
     private int PageCount => _pages.Count;
@@ -424,6 +430,7 @@
         _panelPages = [];
         _panelIndex = -1;
         _readable = false;
+        _chromeHeld = false; // the bar goes while the book loads, without a leave event
         await FlushProgressAsync();
         await Interop.CallOnAsync(_reader, "newBook");
         _error = null;
@@ -903,6 +910,7 @@
     private void ShowChrome()
     {
         _chrome = true;
+        _chromeAutoHides = true;
         _hideChrome?.Cancel();
         _hideChrome = new CancellationTokenSource();
         _ = HideChromeLaterAsync(_hideChrome.Token);
@@ -918,16 +926,29 @@
         {
             return;
         }
-        if (_panel == Panel.None && _overlay == Overlay.None && !token.IsCancellationRequested)
+        if (!_chromeHeld && _panel == Panel.None && _overlay == Overlay.None && !token.IsCancellationRequested)
         {
             _chrome = false;
             StateHasChanged();
         }
     }
 
+    private void HoldChrome() => _chromeHeld = true;
+
+    private void ReleaseChrome()
+    {
+        _chromeHeld = false;
+        if (_chrome && _chromeAutoHides)
+        {
+            // the full time again, so the bars do not go the moment the pointer leaves them
+            ShowChrome();
+        }
+    }
+
     private void ToggleChrome()
     {
         _hideChrome?.Cancel();
+        _chromeAutoHides = false;
         _chrome = !_chrome;
         if (!_chrome)
         {

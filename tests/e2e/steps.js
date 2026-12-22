@@ -555,6 +555,17 @@ step('comicinfo-reader', async (state) => {
   await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 12 image');
   await shot(page, 'reader-thumb-labels');
   await assertCoversWhole(page, '.thumbs img', 'reader thumbnails', 3);
+  // the bars hide by themselves, but not while the mouse is over the previews
+  const hidden = page.locator('.reader.chrome-hidden');
+  await page.mouse.move(640, 300);
+  await page.goto(`/book/${book.id}/read?page=1`);
+  await page.locator('.thumbs button').nth(2).hover();
+  await page.waitForTimeout(5000); // longer than the 3.5 s after which the bars hide
+  assert.equal(await hidden.count(), 0, 'the previews stay while the mouse is over them');
+  await page.locator('.thumbs button').nth(2).click();
+  await waitFor(async () => (await readerState(page)).label === '3 / 18', 'the clicked preview\'s page');
+  await page.mouse.move(640, 300);
+  await hidden.waitFor({ state: 'attached', timeout: 8000 });
   // the Deleted page 7 is skipped
   await page.goto(`/book/${book.id}/read?page=6`);
   await waitFor(async () => (await readerState(page)).label === '6 / 18', 'page 6');
