@@ -631,7 +631,8 @@ readers: comic PDFs, comic EPUBs and solid RAR/7z archives, right after each sca
 goes:
 
 - if the library option "Convert PDFs and comic EPUBs to CBZ" is on and the library has a write folder (or a writable root):
-  stored there, in `.stripwolf-converted/`, **for the same book**. The book stays where it is, in its library and series, with
+  stored there, in `.stripwolf-converted/`, **for the same book** (`Saga 1.pdf` becomes `Saga 1.cbz`, or `Saga 1.pdf.cbz` when a
+  `Saga 1.epub` beside it has that name already). The book stays where it is, in its library and series, with
   its read progress, details, collections and read lists; from then on its pages and its CBZ download come from the stored
   CBZ. The original file is never changed;
 - otherwise into the server's conversion cache in `/data/cache/converted` (bounded by `ConvertedCacheMaxBytes`, 5 GiB; up to
