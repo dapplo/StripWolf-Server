@@ -3,7 +3,7 @@
 
 <Modal Title="@(Library is null ? Text.NewLibrary : Text.Edit + ": " + Library.Name)" OnClose="OnClose" Wide="true">
     <ChildContent>
-        <form id="library-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <form id="library-form" autocomplete="off" @onsubmit="SaveAsync" @onsubmit:preventDefault>
             @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
             <p class="hint library-editor-intro">@Text.LibraryEditorIntro</p>
             <div class="grid-2">

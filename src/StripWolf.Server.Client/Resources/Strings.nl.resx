@@ -291,6 +291,7 @@
   <data name="BgWhite" xml:space="preserve"><value>Wit</value></data>
   <data name="CoverAlone" xml:space="preserve"><value>Omslag apart tonen</value></data>
   <data name="SkipAds" xml:space="preserve"><value>Advertenties overslaan</value></data>
+  <data name="SkipAdsHint" xml:space="preserve"><value>Pagina's die als advertentie gemarkeerd zijn, zoals de pagina van een scangroep achterin een strip, worden in de lezer overgeslagen en niet als achterkant van het 3D-boek gebruikt. De paginanummers blijven gelijk. Een beheerder stelt het type van een pagina in onder ‘Panelen bewerken’ op de boekpagina. Wordt in deze browser voor je account bewaard.</value></data>
   <data name="Bookmarks" xml:space="preserve"><value>Bladwijzers</value></data>
   <data name="ShowThumbnails" xml:space="preserve"><value>Paginaminiaturen tonen</value></data>
   <data name="Fullscreen" xml:space="preserve"><value>Volledig scherm</value></data>

@@ -71,7 +71,19 @@ public static class BookCovers
     /// </summary>
     /// <param name="pageTypes">The ComicInfo types of each page in order (null where none is stated)</param>
     /// <param name="hiddenPages">1-based numbers of further pages a reader skips</param>
-    public static int? BackCoverPage(IReadOnlyList<string?> pageTypes, IReadOnlySet<int>? hiddenPages = null)
+    public static int? BackCoverPage(IReadOnlyList<string?> pageTypes, IReadOnlySet<int>? hiddenPages = null) =>
+        BackCoverPage(pageTypes, hiddenPages, skipAdvertisements: false);
+
+    /// <summary>
+    /// The 1-based number of the back cover for a reader that can skip advertisements: as
+    /// <see cref="BackCoverPage(IReadOnlyList{string?}, IReadOnlySet{int}?)"/>, but with <paramref name="skipAdvertisements"/> a page
+    /// typed Advertisement (such as a scanner's credit page at the end) is not taken for the back cover. A page that is typed BackCover
+    /// as well is one: the back of many comics is printed with an advertisement.
+    /// </summary>
+    /// <param name="pageTypes">The ComicInfo types of each page in order (null where none is stated)</param>
+    /// <param name="hiddenPages">1-based numbers of further pages a reader skips</param>
+    /// <param name="skipAdvertisements">The reader skips pages typed Advertisement</param>
+    public static int? BackCoverPage(IReadOnlyList<string?> pageTypes, IReadOnlySet<int>? hiddenPages, bool skipAdvertisements)
     {
         if (pageTypes.Count < 2)
         {
@@ -90,7 +102,7 @@ public static class BookCovers
         }
         for (var number = pageTypes.Count; number >= 1 && back is null; number--)
         {
-            if (Shown(number))
+            if (Shown(number) && !(skipAdvertisements && ComicPageTypes.Contains(pageTypes[number - 1], ComicPageTypes.Advertisement)))
             {
                 back = number;
             }

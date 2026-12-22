@@ -291,6 +291,7 @@
   <data name="BgWhite" xml:space="preserve"><value>Weiß</value></data>
   <data name="CoverAlone" xml:space="preserve"><value>Titelbild allein zeigen</value></data>
   <data name="SkipAds" xml:space="preserve"><value>Werbung überspringen</value></data>
+  <data name="SkipAdsHint" xml:space="preserve"><value>Seiten, die als Werbung markiert sind, zum Beispiel die Seite einer Scan-Gruppe am Ende eines Comics, werden im Reader ausgelassen und nicht als Rückseite des 3D-Buchs verwendet. Die Seitenzahlen bleiben gleich. Ein Admin legt den Typ einer Seite auf der Buchseite unter „Panels bearbeiten“ fest. Wird in diesem Browser für dein Konto gespeichert.</value></data>
   <data name="Bookmarks" xml:space="preserve"><value>Lesezeichen</value></data>
   <data name="ShowThumbnails" xml:space="preserve"><value>Seitenvorschauen zeigen</value></data>
   <data name="Fullscreen" xml:space="preserve"><value>Vollbild</value></data>

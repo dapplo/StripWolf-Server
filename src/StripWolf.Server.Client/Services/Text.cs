@@ -433,6 +433,7 @@ public static class Text
     public static string BgWhite => L("BgWhite");
     public static string CoverAlone => L("CoverAlone");
     public static string SkipAds => L("SkipAds");
+    public static string SkipAdsHint => L("SkipAdsHint");
     public static string Bookmarks => L("Bookmarks");
     public static string ShowThumbnails => L("ShowThumbnails");
     public static string Fullscreen => L("Fullscreen");

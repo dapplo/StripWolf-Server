@@ -46,6 +46,8 @@
     <h2 id="reading-head">@Text.Reading</h2>
     <label class="check"><input type="checkbox" checked="@_followRightToLeft" @onchange="ToggleFollowRightToLeftAsync" data-testid="follow-right-to-left" /> @Text.FollowRightToLeft</label>
     <p class="small muted">@Text.FollowRightToLeftHint</p>
+    <label class="check"><input type="checkbox" checked="@_skipAds" @onchange="ToggleSkipAdsAsync" data-testid="skip-ads" /> @Text.SkipAds</label>
+    <p class="small muted">@Text.SkipAdsHint</p>
     <div class="field">
         <label for="acc-keep-screen-on">@Text.KeepScreenOn</label>
         <select id="acc-keep-screen-on" value="@_keepScreenOn.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="ChooseKeepScreenOnAsync" data-testid="keep-screen-on">
@@ -170,6 +172,7 @@
     private bool _showLocations;
     private bool _bookCover3D = true;
     private bool _followRightToLeft = true;
+    private bool _skipAds = true;
     private int _keepScreenOn = KeepScreenOn.DefaultMinutes;
 
     private async Task ChooseKeepScreenOnAsync(ChangeEventArgs e)
@@ -190,6 +193,15 @@
         if (Session.User is { } user)
         {
             await Prefs.SetFollowRightToLeftAsync(user, _followRightToLeft);
+        }
+    }
+
+    private async Task ToggleSkipAdsAsync(ChangeEventArgs e)
+    {
+        _skipAds = e.Value is true;
+        if (Session.User is { } user)
+        {
+            await Prefs.SetSkipAdsAsync(user, _skipAds);
         }
     }
 
@@ -226,6 +238,7 @@
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
         _bookCover3D = await Prefs.ShowBookCover3DAsync(Session.User);
         _followRightToLeft = await Prefs.FollowRightToLeftAsync(Session.User);
+        _skipAds = await Prefs.SkipAdsAsync(Session.User);
         _keepScreenOn = await Prefs.KeepScreenOnMinutesAsync(Session.User);
         await LoadKeysAsync();
     }

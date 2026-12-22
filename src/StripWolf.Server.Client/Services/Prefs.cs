@@ -7,7 +7,8 @@ namespace StripWolf.Server.Client.Services;
 
 /// <summary>
 /// Preferences in localStorage (nothing sensitive): the reader's global default and one entry per series, and per signed-in user
-/// whether series folders and book files are shown, what the home page shows and whether the book page shows its cover as a 3D book
+/// whether series folders and book files are shown, what the home page shows, whether the book page shows its cover as a 3D book and
+/// whether advertisements are skipped
 /// </summary>
 public sealed class Prefs(Interop interop)
 {
@@ -17,6 +18,7 @@ public sealed class Prefs(Interop interop)
     private const string HomeLayoutPrefix = "sw.home.";
     private const string BookCover3DPrefix = "sw.bookCover3d.";
     private const string FollowRightToLeftPrefix = "sw.reader.followRtl.";
+    private const string SkipAdsPrefix = "sw.reader.skipAds.";
     private const string BookDirectionPrefix = "sw.reader.book.";
     private const string KeepScreenOnPrefix = "sw.reader.keepScreenOn.";
 
@@ -67,6 +69,16 @@ public sealed class Prefs(Interop interop)
 
     /// <summary>Saves the user's choice for <see cref="FollowRightToLeftAsync"/> in this browser</summary>
     public Task SetFollowRightToLeftAsync(UserDto user, bool follow) => interop.SetItemAsync(FollowRightToLeftPrefix + user.Id, follow ? "1" : "0");
+
+    /// <summary>
+    /// Whether pages typed Advertisement (such as a scanner's credit page) are left out: the reader skips them and the 3D book does not
+    /// take one for its back cover. Saved per user in this browser; on until the user turns it off.
+    /// </summary>
+    public async Task<bool> SkipAdsAsync(UserDto? user) =>
+        user is null || await interop.GetItemAsync(SkipAdsPrefix + user.Id) != "0";
+
+    /// <summary>Saves the user's choice for <see cref="SkipAdsAsync"/> in this browser</summary>
+    public Task SetSkipAdsAsync(UserDto user, bool skip) => interop.SetItemAsync(SkipAdsPrefix + user.Id, skip ? "1" : "0");
 
     /// <summary>
     /// How many minutes after the last page turn or touch the reader keeps the screen on (<see cref="KeepScreenOn"/>). Saved per user

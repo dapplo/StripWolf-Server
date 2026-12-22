@@ -152,6 +152,11 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   notice "Conversions are paused" with the full folder, its free space and what the next book needs (`paused`); it refreshes
   every 2 s while open. For a new library the editor turns "Convert to CBZ" on when the server converts on scan and the library
   has a write folder or a writable root.
+- What the browser may fill in: only sign-in and password forms have password boxes (`autocomplete="current-password"` or
+  `"new-password"`). Keys of other services (the settings' secrets, a remote server's API key) use `Components/SecretInput.razor`, a
+  text box that hides its characters: next to a password box a browser fills in a login it saved for the site, despite
+  `autocomplete="off"`. Settings forms have `autocomplete="off"`, so nothing is suggested in their other boxes either.
+  `BrowserFillTests` enforce this.
 - The remote sync (`docs/remote-sync.md`, `docs/stripwolf-api.md` "Remote sync"): the admin page `/admin/sync`
   (`Pages/Admin/Sync.razor`) lists the remotes with their last run ("Sync now", "Check only", "Stop", edit, delete), the reports
   and the settings (speed limits in KB/s, shared libraries); it refreshes every 2 s while a run is queued or running. The remote
@@ -197,7 +202,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   sideways turns it and it stays; no `:hover`, which stuck on touch screens); CSS `.book-3d` with `--turn`. A wide cover (a scan of back and front, a landscape album)
   stays flat: `app.js` sets `data-shape` from the loaded image's own size.
   With the option on, the full-size cover is the same 3D book and turns over to its back cover ("Turn over", or a click on the
-  book): the last `BackCover` page, else the last page a reader shows (`CoverPreview.BackPage`), only for users who may see
+  book): the last `BackCover` page, else the last page the reader shows (`CoverPreview.BackPage`: not a
+  `Deleted` page, not a skipped repeated page, and not an `Advertisement` page while "Skip advertisements" is on), only for users who may see
   pages and not when the front page is wider than tall (a scan of back and front already shows the back).
   A wrap-around scan (back cover, spine and front cover on one page) is a book of its own parts (`Logic/WrapAroundCover.cs`):
   when the cover is made from a part of its page (`GET books/{id}/cover` answers a `crop`, the server's automatic one or a
@@ -244,7 +250,8 @@ closing a section keeps them. The e2e steps open a section with `openLibrarySect
 
 - The reader uses each page's `type`, `doublePage` and `bookmark` (`GET /api/stripwolf/v1/books/{id}/pages`, see `docs/comicinfo.md`):
   pages typed `Deleted` are always skipped (they stay in the page numbering, the slider and the URL), pages typed
-  `Advertisement` with the setting "Skip advertisements" (off by default, saved per series); a book whose pages would all be
+  `Advertisement` with the setting "Skip advertisements" (Account, "Reading", and the reader's settings; on by default, saved per user in this browser, for all
+  series); a book whose pages would all be
   skipped shows them all. In double-page mode a declared double page stands alone, otherwise a landscape page does. Bookmarks
   are a list in the toolbar (key B) and marks on the page slider (placed by `reader.js` through CSSOM). The thumbnail strip
   labels every page that is not a plain story page. Reaching the last shown page completes the book.

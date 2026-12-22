@@ -158,6 +158,8 @@ input, select, textarea {
 textarea { min-height: 90px; resize: vertical; width: 100%; }
 input[type="checkbox"], input[type="radio"] { min-height: 0; width: 18px; height: 18px; accent-color: var(--accent); }
 input[type="range"] { accent-color: var(--accent); background: transparent; border: 0; padding: 0; }
+/* a key of another service: hidden like a password, without being a password box (Components/SecretInput.razor) */
+.secret-input { -webkit-text-security: disc; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 /* iOS Safari zooms the page in when a field with text under 16px gets the focus (search, sign-in, the reader's settings) and
    stays zoomed afterwards, so every page, the reader's included, is then a bit wider than the screen. At least 16px on touch
