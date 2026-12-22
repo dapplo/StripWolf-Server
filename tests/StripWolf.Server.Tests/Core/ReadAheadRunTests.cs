@@ -29,6 +29,16 @@ public class ReadAheadRunTests
         public List<string> ForgottenNow() { lock (_lock) { return [.. Forgotten]; } }
     }
 
+    /// <summary>
+    /// Waits for the files dropped from the cache: a book whose search ends while its read-ahead is still finishing is dropped by the
+    /// read-ahead itself, a moment later
+    /// </summary>
+    private static async Task AssertForgottenAsync(Recorder recorder, params string[] paths)
+    {
+        await WaitForAsync(() => recorder.ForgottenNow().Count >= paths.Length);
+        Assert.Equal(paths, recorder.ForgottenNow().Order());
+    }
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
         for (var i = 0; i < 200 && !condition(); i++)
@@ -48,7 +58,7 @@ public class ReadAheadRunTests
 
         run.Done("a");
 
-        Assert.Equal(["/books/a"], recorder.ForgottenNow());
+        await AssertForgottenAsync(recorder, "/books/a");
         Assert.Equal(0, run.Count);
     }
 
@@ -64,7 +74,7 @@ public class ReadAheadRunTests
 
         run.Dispose();
 
-        Assert.Equal(["/books/a", "/books/b"], recorder.ForgottenNow().Order());
+        await AssertForgottenAsync(recorder, "/books/a", "/books/b");
         run.Next("c");
         Assert.Equal(0, run.Count);
     }
@@ -81,7 +91,7 @@ public class ReadAheadRunTests
 
         run.Next("c");
 
-        Assert.Equal(["/books/a"], recorder.ForgottenNow());
+        await AssertForgottenAsync(recorder, "/books/a");
         Assert.Equal(2, run.Count);
     }
 
@@ -96,7 +106,7 @@ public class ReadAheadRunTests
 
         recorder.Resolving.SetResult();
 
-        await WaitForAsync(() => recorder.ForgottenNow().Count == 1);
+        await AssertForgottenAsync(recorder, "/books/a");
         Assert.Equal(["/books/a"], recorder.ReadAhead);
     }
 
