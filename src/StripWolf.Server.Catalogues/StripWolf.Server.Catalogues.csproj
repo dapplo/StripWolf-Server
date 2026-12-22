@@ -1,18 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Driven adapter for the online ISBN catalogues (DNB, BnF, Library of Congress, KB, Open Library, Google Books): HTTP requests and their answers (docs/isbn-lookup.md) -->
+  <!-- Driven adapter for the online book catalogues (docs/isbn-lookup.md): the shared client of StripWolf.Catalogues with the server's settings, name and log -->
 
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Catalogues\StripWolf.Catalogues.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Application\StripWolf.Server.Application.csproj" />
-    <ProjectReference Include="..\StripWolf.Server.Domain\StripWolf.Server.Domain.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
   </ItemGroup>
 
 </Project>

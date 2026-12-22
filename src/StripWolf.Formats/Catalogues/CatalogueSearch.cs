@@ -2,7 +2,7 @@ using System.Globalization;
 using StripWolf.Formats.Naming;
 using System.Text.RegularExpressions;
 
-namespace StripWolf.Server.Domain.Lookup;
+namespace StripWolf.Formats.Catalogues;
 
 /// <summary>
 /// What a catalogue search looks for (docs/isbn-lookup.md, "Fetch details"): the album title, and the series and album number that

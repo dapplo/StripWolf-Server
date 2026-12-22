@@ -1,5 +1,5 @@
 using StripWolf.Server.Contracts.StripWolf;
-using StripWolf.Server.Domain.Lookup;
+using StripWolf.Formats.Catalogues;
 
 namespace StripWolf.Server.StripWolfApi;
 

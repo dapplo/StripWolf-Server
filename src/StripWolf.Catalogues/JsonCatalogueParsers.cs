@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace StripWolf.Server.Catalogues;
+namespace StripWolf.Catalogues;
 
 /// <summary>
 /// Reads the answer of the Open Library Books API (<c>/api/books?bibkeys=ISBN:…&amp;jscmd=data&amp;format=json</c>) into a

@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
-using StripWolf.Server.Domain.Lookup;
-using StripWolf.Server.Catalogues;
+using StripWolf.Formats.Catalogues;
+using StripWolf.Catalogues;
 
 namespace StripWolf.Server.Tests.Core;
 

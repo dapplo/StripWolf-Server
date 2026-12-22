@@ -1,7 +1,7 @@
 using StripWolf.Formats.Identifiers;
 using System.Text.Json.Serialization;
 
-namespace StripWolf.Server.Domain.Lookup;
+namespace StripWolf.Formats.Catalogues;
 
 /// <summary>
 /// What a catalogue knows about an edition (looked up by its ISBN, see docs/isbn-lookup.md), normalized from the catalogue's own
@@ -77,6 +77,19 @@ public static class LookupSources
 
     /// <summary>The sources for an ISBN of a registration group without a list of its own (<see cref="IsbnSourceGroups"/>)</summary>
     public static IReadOnlyList<string> Default { get; } = [OpenLibrary, GoogleBooks];
+
+    /// <summary>The catalogue's own name, for a link or a message ("Deutsche Nationalbibliothek"); an unknown source as it is</summary>
+    public static string Name(string source) => source switch
+    {
+        Dnb => "Deutsche Nationalbibliothek",
+        Bnf => "Bibliothèque nationale de France",
+        Kb => "KB, nationale bibliotheek",
+        Loc => "Library of Congress",
+        OpenLibrary => "Open Library",
+        GoogleBooks => "Google Books",
+        Metron => "Metron",
+        _ => source,
+    };
 
     /// <summary>The known name for a configured value (case ignored), or null</summary>
     public static string? Parse(string? value) => value?.Trim().ToUpperInvariant() switch

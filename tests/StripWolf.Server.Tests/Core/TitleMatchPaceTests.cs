@@ -1,4 +1,5 @@
 using StripWolf.Server.Tests.Data;
+using StripWolf.Formats.Catalogues;
 
 namespace StripWolf.Server.Tests.Core;
 

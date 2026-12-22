@@ -18,6 +18,7 @@ on:
       - "src/StripWolf.Formats/**"
       - "src/StripWolf.Archives/**"
       - "src/StripWolf.Barcodes/**"
+      - "src/StripWolf.Catalogues/**"
       - "build/package-icon.png"
       - "Directory.Build.props"
       - "Directory.Packages.props"
@@ -29,6 +30,7 @@ on:
       - "src/StripWolf.Formats/**"
       - "src/StripWolf.Archives/**"
       - "src/StripWolf.Barcodes/**"
+      - "src/StripWolf.Catalogues/**"
       - "build/package-icon.png"
       - "Directory.Build.props"
       - "Directory.Packages.props"
@@ -42,7 +44,7 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
-  PACKAGE_PROJECTS: "src/StripWolf.Server.Contracts src/StripWolf.Formats src/StripWolf.Archives src/StripWolf.Barcodes"
+  PACKAGE_PROJECTS: "src/StripWolf.Server.Contracts src/StripWolf.Formats src/StripWolf.Archives src/StripWolf.Barcodes src/StripWolf.Catalogues"
 
 jobs:
   pack:

@@ -1,4 +1,3 @@
-using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Persistence;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -6,6 +5,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.Data.Sqlite;
 using StripWolf.Server.Persistence.Migrations;
 using StripWolf.Server.Persistence.Sql;
+using StripWolf.Formats.Naming;
 
 namespace StripWolf.Server.Persistence;
 

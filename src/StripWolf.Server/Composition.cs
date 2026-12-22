@@ -18,6 +18,8 @@ using StripWolf.Server.Files.Pdf;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Catalogues;
+using StripWolf.Catalogues;
+using StripWolf.Formats.Catalogues;
 using StripWolf.Server.Files;
 using StripWolf.Server.Ocr;
 using StripWolf.Server.Releases;
@@ -170,7 +172,8 @@ public static class Composition
         services.AddBookSearches(options);
         // The adapters behind the other ports of the use cases
         services.AddSingleton<CatalogueTransport>();
-        services.AddSingleton<IBookCatalogues, CatalogueClient>();
+        services.AddSingleton<IBookCatalogues>(provider => ServerCatalogues.Create(provider.GetRequiredService<CatalogueTransport>(), options,
+            provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<CatalogueClient>>()));
         services.AddSingleton<RemoteTransport>();
         services.AddSingleton<IRemoteServers, RemoteServerClient>();
 

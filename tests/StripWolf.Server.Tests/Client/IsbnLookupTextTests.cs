@@ -33,8 +33,8 @@ public class IsbnLookupTextTests
     public void A_refused_key_or_account_says_where_to_fix_it()
     {
         // the server's reasons (CatalogueClient.GoogleKeyRefused, MetronSignInRefused), which the client cannot reference
-        Assert.Equal(StripWolf.Server.Catalogues.CatalogueClient.GoogleKeyRefused, "API key refused: check the Google Books API key");
-        Assert.Equal(StripWolf.Server.Catalogues.CatalogueClient.MetronSignInRefused, "sign-in refused: check the Metron API token");
+        Assert.Equal(StripWolf.Catalogues.CatalogueClient.GoogleKeyRefused, "API key refused: check the Google Books API key");
+        Assert.Equal(StripWolf.Catalogues.CatalogueClient.MetronSignInRefused, "sign-in refused: check the Metron API token");
         Assert.Equal("Google Books refused the API key (check it under Settings, ISBN lookup); asked again later",
             Text.IsbnUnavailable([new IsbnUnavailableCatalogueDto("GOOGLEBOOKS", "RATE_LIMITED", "API key refused: check the Google Books API key", null)]));
         Assert.Equal("Metron refused the sign-in (check the Metron API token under Settings); asked again later",
