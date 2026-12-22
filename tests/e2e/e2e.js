@@ -11,6 +11,8 @@ const kidsRoot = process.argv[4] || '/tmp/e2e-lib/kids';
 const shots = process.argv[5] || '';
 const only = (process.env.E2E_STEPS || '').split(',').filter(Boolean);
 
+const failFast = process.env.E2E_FAIL_FAST === '1';
+
 const admin = { email: 'admin@example.com', password: 'Admin-password-1' };
 const reader = { email: 'kid@example.com', password: 'Kid-password-12' };
 
@@ -87,18 +89,20 @@ async function shotElement(locator, name) {
   await locator.screenshot({ path: `${shots}/${name}.png` });
 }
 
-async function api(page, method, path, body) {
-  return page.evaluate(async ({ method, path, body }) => {
+// The run's own reads are marked as refreshes nobody waits for: polled like a reader's requests, they would hold up the background
+// work (scan, barcode and text recognition searches) the run waits for. `asReader` leaves the mark out.
+async function api(page, method, path, body, { asReader = false } = {}) {
+  return page.evaluate(async ({ method, path, body, asReader }) => {
     const response = await fetch(path, {
       method,
-      headers: { 'X-Requested-With': 'XMLHttpRequest', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { 'X-Requested-With': 'XMLHttpRequest', ...(asReader ? {} : { 'X-StripWolf-Refresh': 'live' }), ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     const text = await response.text();
     let json = null;
     try { json = JSON.parse(text); } catch { /* not JSON */ }
     return { status: response.status, json, text };
-  }, { method, path, body });
+  }, { method, path, body, asReader });
 }
 
 async function waitFor(fn, what, timeout = 30000) {
@@ -142,7 +146,8 @@ require('./steps.js');
   // stripwolf.test resolves to this machine: the plain-http-hostname step opens the client on an insecure origin (not localhost)
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP stripwolf.test 127.0.0.1'] });
   const state = { browser };
-  let failed = null;
+  const passed = [];
+  const failed = [];
   for (const { name, fn } of steps) {
     if (only.length && !only.includes(name)) {
       continue;
@@ -151,13 +156,17 @@ require('./steps.js');
     try {
       await fn(state);
       console.log(`ok   ${name} (${Date.now() - started} ms)`);
+      passed.push(name);
     } catch (error) {
       console.log(`FAIL ${name}: ${error.stack || error}`);
-      failed = error;
+      failed.push(name);
       if (state.page) {
         await state.page.screenshot({ path: `/tmp/e2e-fail-${name}.png` }).catch(() => {});
       }
-      break;
+      // the other steps still run, so one stale step does not hide the rest; without a claimed server there is nothing to test
+      if (failFast || name === 'claim') {
+        break;
+      }
     }
   }
   await browser.close();
@@ -168,5 +177,6 @@ require('./steps.js');
     }
   }
   console.log('\ntimings:', JSON.stringify(timings));
-  process.exit(failed || problems.length ? 1 : 0);
+  console.log(`\n${passed.length} passed, ${failed.length} failed${failed.length ? ': ' + failed.join(', ') : ''}`);
+  process.exit(failed.length || problems.length ? 1 : 0);
 })();

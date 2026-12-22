@@ -19,6 +19,8 @@ async function openLibrarySection(dialog, section) {
 allow(401, /^\/api\/stripwolf\/v1\/users\/me$/);
 // Komga answers 404 when a book has no previous or next book in its series (first and last book); the book page asks both
 allow(404, /^\/api\/stripwolf\/v1\/books\/[^/]+\/(previous|next)$/);
+// a book no barcode was found in, or the text recognition has nothing to say about: the admin's book page asks for both
+allow(404, /^\/api\/stripwolf\/v1\/admin\/books\/[^/]+\/(barcode|ocr)$/);
 
 step('claim', async (state) => {
   const page = state.page = await newPage(state.browser, 'admin');
@@ -203,16 +205,18 @@ async function imagesLoaded(page, selector) {
 /**
  * Every loaded cover or thumbnail matching the selector shows the whole image with its aspect ratio: the image drawn inside
  * the element's content box (object-fit contain/scale-down, or a box of the image's own shape) is never larger than the box.
+ * The covers fanned out behind a series' front cover are decoration and left out; a 3D book is measured before it is turned.
  */
 async function assertCoversWhole(page, selector, what, min = 1) {
   const bad = await page.evaluate((selector) => {
     const result = { checked: 0, problems: [] };
     for (const img of document.querySelectorAll(selector)) {
-      if (!img.complete || !img.naturalWidth || img.classList.contains('img-missing')) {
+      if (!img.complete || !img.naturalWidth || img.classList.contains('img-missing') || img.closest('.stack-layer')) {
         continue;
       }
       const style = getComputedStyle(img);
-      const box = img.getBoundingClientRect();
+      const turned = img.closest('.book-3d') !== null;
+      const box = turned ? { width: img.offsetWidth, height: img.offsetHeight } : img.getBoundingClientRect();
       if (box.width === 0) {
         continue;
       }
@@ -228,7 +232,7 @@ async function assertCoversWhole(page, selector, what, min = 1) {
       const tile = img.closest('.cover');
       if (tile) {
         const t = tile.getBoundingClientRect();
-        if (box.left < t.left - 0.5 || box.right > t.right + 0.5 || box.top < t.top - 0.5 || box.bottom > t.bottom + 0.5) {
+        if (turned ? box.width > tile.clientWidth + 0.5 || box.height > tile.clientHeight + 0.5 : box.left < t.left - 0.5 || box.right > t.right + 0.5 || box.top < t.top - 0.5 || box.bottom > t.bottom + 0.5) {
           result.problems.push(`${img.src.replace(location.origin, '')}: larger than its tile`);
         }
       }
@@ -347,11 +351,12 @@ step('series-page', async (state) => {
   state.longSeries = series;
   await page.goto(`/series/${series.id}`);
   await page.getByRole('heading', { name: LONG }).waitFor();
+  // the collections of a series load after its details
+  await page.locator('dl.meta').getByText('Wolf Universe').waitFor(); // collection from SeriesGroup
   const meta = await page.locator('dl.meta').textContent();
   assert.ok(meta.includes('Wolf Press'), meta);
   assert.ok(meta.includes('science fiction'), meta);
   assert.ok(meta.includes('Ada Long-Name'), meta);
-  assert.ok(meta.includes('Wolf Universe'), 'collection from SeriesGroup: ' + meta);
   // the header shows while the books load (skeleton cards, aria-hidden); then the five books
   const bookCards = page.locator('section[aria-labelledby=books-head] .card:not([aria-hidden])');
   await waitFor(async () => (await bookCards.count()) === 5, 'the five books of the series');
@@ -420,7 +425,7 @@ step('file-locations', async (state) => {
   await page.goto('/account');
   const toggle = page.getByTestId('show-file-locations');
   await toggle.waitFor();
-  assert.ok(await toggle.isChecked(), 'on by default for an admin');
+  await waitFor(() => toggle.isChecked(), 'file locations on by default for an admin', 5000);
   await page.getByTestId('file-locations').scrollIntoViewIfNeeded();
   await shot(page, 'account-file-locations');
   await toggle.uncheck();
@@ -441,7 +446,8 @@ step('book-back', async (state) => {
   // a book opened from the home page: the back arrow goes home again, the series has its own link
   await page.goto('/');
   const shelf = page.locator('.shelf').filter({ hasText: 'Recently added books' });
-  await shelf.locator('a.card-link').first().click();
+  // any book that can be read: the PDF without pages has no Read button
+  await shelf.locator('.card:not([aria-hidden])').filter({ hasNotText: 'Manual' }).locator('a.card-link').first().click();
   await page.waitForURL(/\/book\/[^/]+$/);
   const back = page.getByRole('link', { name: 'Back', exact: true });
   await back.waitFor();
@@ -1323,11 +1329,13 @@ step('account', async (state) => {
   await page.getByRole('heading', { name: 'Change password' }).waitFor();
   const newPassword = 'Admin-password-2';
   // the current password is asked again: a wrong one changes nothing
+  const undo403 = allow(403, /^\/api\/stripwolf\/v1\/users\/me\/password$/);
   await page.fill('#acc-pw-current', 'not-the-password');
   await page.fill('#acc-pw', newPassword);
   await page.fill('#acc-pw2', newPassword);
   await page.locator('form').filter({ has: page.locator('#acc-pw') }).getByRole('button', { name: 'Change password' }).click();
   await page.getByTestId('pw-error').getByText('The current password is wrong.').waitFor();
+  undo403();
   await page.fill('#acc-pw-current', admin.password);
   await page.fill('#acc-pw', newPassword);
   await page.fill('#acc-pw2', newPassword);
@@ -1887,6 +1895,9 @@ step('uploads', async (state) => {
   // the libraries come with the capabilities, after the page shows
   await page.locator('#upload-library option').first().waitFor({ state: 'attached' });
   assert.equal(await page.locator('#upload-library option').count(), 1, 'only the writable library is offered');
+  // the server places a book itself unless a series is chosen
+  assert.ok(await page.locator('#upload-series').isDisabled(), 'no series to type while the server places the books');
+  await page.getByTestId('upload-placement-SERIES').check();
   await page.fill('#upload-series', 'E2E Uploads');
 
   // chunks are slowed down so pausing can be seen; the content-sniffed "comic" is refused by the server (415 on complete)
@@ -2016,6 +2027,7 @@ step('uploads', async (state) => {
   await signIn(mobile, admin);
   await mobile.goto('/upload');
   await mobile.getByRole('heading', { name: 'Upload comics' }).waitFor();
+  await mobile.getByTestId('upload-placement-SERIES').check();
   await mobile.fill('#upload-series', 'Phone Uploads');
   await mobile.setInputFiles('#upload-files', [path.join(uploadSource, 'replacement.cbz'), path.join(uploadSource, 'notes.txt')]);
   await queueItem(mobile, 'replacement.cbz').getByRole('link', { name: 'Open book' }).waitFor({ timeout: 60000 });
@@ -2195,7 +2207,7 @@ step('documents', async (state) => {
   for (const path of ['Reading/Night Train.epub', 'Reading/Field Guide.pdf']) {
     const row = page.getByTestId('ignored-table').locator(`tr[data-path="${path}"]`);
     await row.getByTestId('undo').click();
-    await row.getByText('Text book').waitFor();
+    await row.getByText('Text book', { exact: true }).waitFor();
   }
   await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json.content.length === 2, 'the text books gone again');
   const undo404 = allow(404, new RegExp(`^/api/stripwolf/v1/books/${novel.id}$`));
@@ -2520,7 +2532,7 @@ step('scan-progress', async (state) => {
   let reading = true;
   const readLoop = (async () => {
     while (reading) {
-      await api(kidPage, 'GET', '/api/stripwolf/v1/books?size=1').catch(() => {});
+      await api(kidPage, 'GET', '/api/stripwolf/v1/books?size=1', undefined, { asReader: true }).catch(() => {});
       await kidPage.waitForTimeout(150).catch(() => {});
     }
   })();
@@ -2635,11 +2647,12 @@ step('barcodes-and-duplicates', async (state) => {
   // the book page shows the ISBN with its source, and it finds the other books with that ISBN
   await page.goto(`/book/${byName['Back Covers 001'].id}`);
   await page.getByTestId('book-isbn').getByText(BARCODE_ISBN).waitFor();
-  assert.match(await page.getByTestId('book-isbn-source').innerText(), /from the barcode on the back cover/);
+  assert.match(await page.getByTestId('book-isbn-source').innerText(), /from a printed barcode/);
   await page.goto(`/search?q=${encodeURIComponent('978-3-551-71234-9')}`);
   await page.getByRole('heading', { name: 'Books (3)' }).waitFor();
-  assert.equal(await page.locator('#main').getByText('Back Covers 2', { exact: true }).count(), 1, 'the book with the ISBN in its ComicInfo');
-  assert.equal(await page.locator('#main').getByText('Back Covers 3', { exact: true }).count(), 0, 'not the book without an ISBN');
+  const results = page.locator('#main .card-title'); // with the book's number in front
+  assert.equal(await results.filter({ hasText: 'Back Covers 2' }).count(), 1, 'the book with the ISBN in its ComicInfo');
+  assert.equal(await results.filter({ hasText: 'Back Covers 3' }).count(), 0, 'not the book without an ISBN');
 
   // the library card counts the identified books and links its duplicates
   const hd = await newPage(state.browser, 'admin-hidpi', { width: 1280, height: 800 }, { deviceScaleFactor: 2 });
@@ -2649,7 +2662,7 @@ step('barcodes-and-duplicates', async (state) => {
   // the counts once every back cover was read (no "still to read" left)
   await waitFor(async () => (await card.getByTestId('library-identified').innerText()) === '3 of 4 books (75 %)',
     'the identified books on the library card', 60000);
-  await card.getByTestId('scan-barcodes-read').getByText('3 back covers read').waitFor();
+  await card.getByTestId('scan-barcodes-read').getByText('3 books read').waitFor();
   await card.getByTestId('scan-barcodes-found').getByText('2 ISBNs found').waitFor();
   const chip = card.getByTestId('library-duplicates');
   await chip.getByText('2 groups of duplicates').waitFor();
@@ -2666,7 +2679,7 @@ step('barcodes-and-duplicates', async (state) => {
   await shotElement(identification, 'library-identification@2x');
   await hd.goBack();
   await chip.getByRole('link').click();
-  await hd.waitForURL(/admin\/duplicates\?library=/);
+  await hd.waitForURL(/tab=duplicates&library=/);
   const groups = hd.getByTestId('dup-group');
   await waitFor(async () => (await groups.count()) === 2, 'two groups of duplicates');
   const file = hd.locator('[data-testid=dup-group][data-reason=FILE]');
@@ -2790,8 +2803,7 @@ step('check-again', async (state) => {
   const listed = async () => (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${library}`)).json?.content ?? [];
   await waitFor(async () => (await listed()).some((f) => f.reason === 'UNREADABLE'), 'the damaged file on the ignored files list', 30000);
 
-  // "Check again" on the still damaged file while the background work is paused: the row says it is queued and why, and the
-  // button stays disabled; once resumed the check runs and the row says so with its time
+  // "Check again" on the still damaged file runs at once, also while the background work is paused: the row says so with its time
   await page.goto(`/admin/ignored?library=${library}`);
   const row = page.getByTestId('ignored-table').locator('tr[data-path="Repair Me/Repair Me 01.cbz"]');
   await row.getByText('Unreadable').waitFor();
@@ -2799,15 +2811,10 @@ step('check-again', async (state) => {
   assert.equal((await api(page, 'POST', '/api/stripwolf/v1/admin/tasks/pause')).status, 204);
   try {
     await row.getByTestId('check-again').click();
-    await row.locator('[data-testid="check-state"][data-state="PAUSED"]').waitFor({ timeout: 10000 });
-    assert.ok(await row.getByTestId('check-again').isDisabled(), 'a queued check cannot be queued again');
-    await shot(page, 'ignored-check-queued');
-    const waiting = (await listed()).find((f) => f.path === 'Repair Me/Repair Me 01.cbz');
-    assert.equal(waiting.check, 'PAUSED');
+    await row.locator('[data-testid="check-state"][data-state="STILL_FAILING"]').waitFor({ timeout: 20000 });
   } finally {
     assert.equal((await api(page, 'POST', '/api/stripwolf/v1/admin/tasks/resume')).status, 204);
   }
-  await row.locator('[data-testid="check-state"][data-state="STILL_FAILING"]').waitFor({ timeout: 20000 });
   assert.match(await row.getByTestId('check-state').innerText(), /^Checked again \d{4}-\d\d-\d\d \d\d:\d\d: still failing$/);
   assert.ok(!(await row.getByTestId('check-again').isDisabled()), 'the button is back once the check ran');
   await shot(page, 'ignored-check-still-failing');
@@ -3083,14 +3090,16 @@ step('panel-editor', async (state) => {
   await page.getByTestId('pe-file-state').waitFor();
   assert.match(await page.getByTestId('pe-file-state').innerText(), /read-only/);
   assert.equal((await api(page, 'PATCH', `/api/stripwolf/v1/admin/libraries/${library}`, { writable: true })).status, 204);
-  const hash = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}`)).json.fileHash;
+  const before = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}`)).json;
   await page.reload();
   await page.getByTestId('pe-write-file').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Save panels into the file' }).click();
   await waitFor(async () => /^Saved the panels of 3 pages into Panel Patrol 01\.acbf\./.test((await shown()).status ?? ''), 'saved into the file', 20000);
   await shot(page, 'panel-file');
-  // the book is analyzed again: a new file, the same panels
-  await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}`)).json.fileHash !== hash, 'the book analyzed again', 30000);
+  // the file on disk changed, the book is still the same one (its file hash, by which the app notices a replaced book) with the same panels
+  const written = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}`)).json;
+  assert.notEqual(written.sizeBytes, before.sizeBytes, 'the file was written');
+  assert.equal(written.fileHash, before.fileHash, 'writing into the file keeps the file hash');
   const after = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/panels`)).json.pages;
   assert.equal(after.find((x) => x.number === 2).panels.length, 2);
   assert.equal((await api(page, 'PATCH', `/api/stripwolf/v1/admin/libraries/${library}`, { writable: false })).status, 204);
