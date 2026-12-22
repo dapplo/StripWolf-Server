@@ -259,6 +259,7 @@ public partial class HelperTests
         Assert.Equal(0, (await ocr.CountAsync(setup.LibraryId, ImprintPages.Version, setup.Versions.Barcode, Ct)).Pending);
         var helper = (await setup.HelpersAsync())[0]!;
         Assert.Equal((3, 2, 0), (helper["books"]!.GetValue<int>(), helper["codes"]!.GetValue<int>(), helper["holding"]!.GetValue<int>()));
+        Assert.Empty(helper["libraryIds"]!.AsArray());
         Assert.Equal((3, 2, 0), (worker.Progress.Books, worker.Progress.Codes, worker.Progress.LeftToServer));
         // a page is fetched once for both searches, or not at all with the folder mounted
         var pages = requests.Where(request => request.Contains("/pages/", StringComparison.Ordinal)).ToList();
@@ -287,6 +288,8 @@ public partial class HelperTests
         var rest = Assert.Single((await setup.WorkAsync(second, 10)).Books);
         Assert.DoesNotContain(rest.Id, ids);
         Assert.Equal("WORKING", (await setup.HelpersAsync())[0]!["state"]!.GetValue<string>());
+        // and the admin sees which library they are from
+        Assert.Equal([setup.LibraryId], (await setup.HelpersAsync())[0]!["libraryIds"]!.AsArray().Select(id => id!.GetValue<string>()));
 
         // the pages of its books, and of no other
         Assert.Equal(HttpStatusCode.OK, (await first.GetAsync($"{HelperProtocol.Path}/books/{ids[0]}/pages/1", Ct)).StatusCode);

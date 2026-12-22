@@ -66,15 +66,26 @@ public static class BackgroundWorkView
     }
 
     /// <summary>
-    /// The books a task still has to go through, from its library's totals: the barcode and OCR searches, whose books are counted
-    /// whether they run or wait ("36,927 books left"); null for the other types and when none is left
+    /// The books a task still has to go through, from its library's totals: the barcode and OCR searches and the online catalogue
+    /// lookup, whose books are counted whether they run or wait ("36,927 books left"); null for the other types and when none is left
     /// </summary>
     public static string? Left(BackgroundTaskDto task, LibraryStatsDto? stats) => task.Type switch
     {
         "ReadBarcodes" when stats?.BooksBarcodePendingCount is > 0 and var left => Text.BooksLeft(left),
         "ReadIsbnText" when stats?.BooksOcrPendingCount is > 0 and var left => Text.BooksLeft(left),
+        "LookupIsbn" when stats?.BooksIsbnLookupPendingCount is > 0 and var left => Text.BooksLeft(left),
         _ => null,
     };
+
+    /// <summary>
+    /// What is left in a library a helper searches, by search: "Reading barcodes: 2,312 books left", "OCR for ISBNs and UPCs: 82 books
+    /// left" (without the searches that have none left)
+    /// </summary>
+    public static IReadOnlyList<string> HelperLeft(LibraryStatsDto? stats) =>
+        [.. new[] { "ReadBarcodes", "ReadIsbnText" }
+            .Select(type => (Type: type, Left: Left(new BackgroundTaskDto(type, stats?.LibraryId, true), stats)))
+            .Where(search => search.Left is not null)
+            .Select(search => Text.TaskType(search.Type) + ": " + search.Left)];
 
     /// <summary>What a helper does now: "48 books at hand, 43 books a minute" (the speed once it is known)</summary>
     public static string Helper(HelperDto helper) =>
