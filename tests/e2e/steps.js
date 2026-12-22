@@ -292,6 +292,23 @@ step('home-customize', async (state) => {
   await dialog.getByTestId('recent-restore').click();
   await waitFor(async () => (await headings()).includes('Recently added books'), 'the recent lists to be back');
   await dialog.getByRole('button', { name: 'Close' }).last().click();
+
+  // the user marks the new comics as seen, takes it back, marks them again and shows everything again
+  const recentGone = () => waitFor(async () => !(await headings()).some((h) => h.startsWith('Recently')), 'the seen rows to go');
+  const recentBack = () => waitFor(async () => (await headings()).some((h) => h.startsWith('Recently added books')), 'the recent rows to be back');
+  await page.getByTestId('mark-seen').click();
+  await recentGone();
+  await shot(page, 'home-marked-seen');
+  await page.getByTestId('marked-seen').getByRole('button', { name: 'Undo' }).click();
+  await recentBack();
+  await page.getByTestId('mark-seen').click();
+  await recentGone();
+  await page.reload();
+  await page.getByText('Nothing to show here right now').waitFor();
+  await page.getByTestId('customize-home').click();
+  await dialog.getByTestId('recent-forget').click();
+  await recentBack();
+  await dialog.getByRole('button', { name: 'Close' }).last().click();
 });
 
 step('library-grid-filters-sort', async (state) => {

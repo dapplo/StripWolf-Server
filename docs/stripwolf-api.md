@@ -121,7 +121,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers", "recentLists"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -1769,16 +1769,38 @@ Asking again while one waits does not queue a second one.
 
 ## Recent lists
 
-The recently added books, recently added series and recently updated series, as the browser's home page shows them. They are the same
-for the whole server (within what the caller may see), not per user or sign-in.
+The recently added books, recently added series and recently updated series, as the browser's home page shows them (feature
+`recentLists`). Each user marks them as seen, then they only hold what is newer; `totalElements` of a page is the number of new
+books or series, and the pages go from newest to oldest.
 
 - `GET books/new` (StripWolf only): the books by the date they were added, newest first, as `BookDto` pages; filters `library_id`,
   `deleted`, `oneshot`. `GET books/latest` sorts by the last change instead, so a metadata lookup or a conversion brings old books up.
-- `GET series/new`, `GET series/updated`: as Komga's.
+- `GET series/new`, `GET series/updated`: as Komga's. Once marked as seen (or cleared), `updated` leaves out the series that `new`
+  holds, so a new series is not in both.
 
-An admin can clear the three lists for everyone, for example after the first scan: from then on they only hold what was added
-(`updated`: changed) later. Only the moment is saved, no book or series changes. `books/latest`, `series/latest` and the whole Komga
+An admin can also clear the three lists for everyone, for example after the first scan; the later of the two moments counts. Only
+the moments are saved, no book or series changes. `books/latest`, `series/latest` and the whole Komga
 API (`/api/v1/...`) are not affected.
+
+### GET recent
+
+`Cache-Control: no-store`. The caller's state:
+
+```json
+{ "since": "2026-12-22T06:30:00.123+00:00", "seen": "2026-12-22T06:30:00.123+00:00", "now": "2026-12-23T18:05:12.482+00:00" }
+```
+
+- `since`: the lists only hold what is newer; null: everything. `seen`: up to when the caller marked them as seen, null when never.
+- `now`: the server's time. Ask for it before loading the lists and send it as `until`: what is added in between stays new.
+
+### PUT recent/seen
+
+`{ "until": "2026-12-23T18:05:12.482+00:00" }`: the caller has seen what came up to then (a time in the future counts as now). An
+earlier time than before is allowed (an undo). Answers the state above. Saved per user on the server, so it holds on every device.
+
+### DELETE recent/seen
+
+As if the caller had never marked the lists as seen; answers the state above.
 
 ### GET admin/server/recent-lists
 
