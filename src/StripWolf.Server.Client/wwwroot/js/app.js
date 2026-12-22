@@ -293,16 +293,6 @@ export function isSecureContext() {
     return window.isSecureContext === true;
 }
 
-export function scrollIntoView(selector) {
-    const el = document.querySelector(selector);
-    if (!el) return;
-    el.scrollIntoView({ block: 'start', behavior: 'instant' });
-    // cards use content-visibility:auto: their real height is known only once rendered, so correct the position twice
-    let n = 0;
-    const again = () => { el.scrollIntoView({ block: 'start', behavior: 'instant' }); if (++n < 3) setTimeout(again, 120); };
-    setTimeout(again, 60);
-}
-
 /** Scrolls an option of a list (pill input) into view inside its list, without moving the focus */
 export function scrollOptionIntoView(id) {
     const el = document.getElementById(id);

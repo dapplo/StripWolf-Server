@@ -5,6 +5,14 @@ namespace StripWolf.Server.Tests.Client;
 public class LoadedPagesTests
 {
     [Fact]
+    public void RemembersHowManyItemsTheListDidNotShow()
+    {
+        var loaded = new LoadedPages();
+        loaded.Remember("browse:1?letter=W", 2, 1, 14);
+        Assert.Equal(new LoadedPages.Range(2, 1, 14), loaded.Recall("browse:1?letter=W"));
+    }
+
+    [Fact]
     public void RemembersTheLatestPagesPerList()
     {
         var loaded = new LoadedPages();

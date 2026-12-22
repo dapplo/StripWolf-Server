@@ -237,7 +237,11 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   same place: cards have `content-visibility: auto`, so cards above it that were not on screen since the page was drawn again
   only have an estimated height, and the bare scroll position would land elsewhere. `NavHistory.CameBack` tells the page it was
   a return; the series page then draws all its books first, the series list
-  it opened with loads again every page it had loaded when it was left (`NavHistory.Loaded`, `Logic/LoadedPages.cs`, all requests at once). Every page of the main layout has floating buttons at the bottom right (`ScrollButtons`):
+  it opened with loads again every page it had loaded when it was left (`NavHistory.Loaded`, `Logic/LoadedPages.cs`, all requests at once).
+- The letters above a series list are a start, not a filter: the list begins at the first series with the chosen letter and goes on
+  to the end; "Show earlier series" brings back what comes before. The page still loads whole pages of 60 and leaves out the series
+  before the letter (`Browse.razor`, `_hidden`), whose place follows from the counts per first character (`Alphabet.OffsetOf`).
+- Every page of the main layout has floating buttons at the bottom right (`ScrollButtons`):
   back as soon as the page is scrolled at all, to the top once scrolled down a screen, to the bottom while more than a screen is
   left (it follows a list that renders more as it scrolls, for at most two seconds). Floating back goes back in the browser's
   history; in a tab with no earlier page of the app (a link, a bookmark, a reload) it goes to the page's parent instead, which

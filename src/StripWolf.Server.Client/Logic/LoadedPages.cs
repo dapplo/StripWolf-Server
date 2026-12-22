@@ -13,11 +13,14 @@ public sealed class LoadedPages
     /// <summary>Lists, oldest first</summary>
     private readonly List<(string Key, Range Pages)> _lists = [];
 
-    /// <summary>A run of loaded pages: <see cref="Start"/> is the first page number, <see cref="Count"/> how many follow from it</summary>
-    public readonly record struct Range(int Start, int Count);
+    /// <summary>
+    /// A run of loaded pages: <see cref="Start"/> is the first page number, <see cref="Count"/> how many follow from it,
+    /// <see cref="Hidden"/> how many of its first items the list did not show (they come before the letter it starts at)
+    /// </summary>
+    public readonly record struct Range(int Start, int Count, int Hidden = 0);
 
-    /// <summary>Notes that the list <paramref name="key"/> now shows <paramref name="count"/> pages from page <paramref name="start"/> on</summary>
-    public void Remember(string key, int start, int count)
+    /// <summary>Notes that the list <paramref name="key"/> now shows <paramref name="count"/> pages from page <paramref name="start"/> on, without the first <paramref name="hidden"/> items</summary>
+    public void Remember(string key, int start, int count, int hidden = 0)
     {
         var index = _lists.FindIndex(list => list.Key == key);
         if (index >= 0)
@@ -28,7 +31,7 @@ public sealed class LoadedPages
         {
             return;
         }
-        _lists.Add((key, new Range(start, count)));
+        _lists.Add((key, new Range(start, count, hidden)));
         if (_lists.Count > MaxEntries)
         {
             _lists.RemoveAt(0);

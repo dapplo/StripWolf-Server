@@ -168,8 +168,6 @@ public sealed class Interop(IJSRuntime js) : IAsyncDisposable
         }
     }
 
-    public Task ScrollIntoViewAsync(string selector) => CallAsync("scrollIntoView", selector);
-
     /// <summary>POSTs the file chosen in <paramref name="input"/> as the raw body to <paramref name="url"/>; null when it worked, else the error</summary>
     public async Task<string?> UploadFileAsync(Microsoft.AspNetCore.Components.ElementReference input, string url)
     {
