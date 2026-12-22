@@ -95,7 +95,7 @@
     {
         <ul class="chips scan-conversions" data-testid="scan-conversions" title="@Text.ScanConversionsHint">
             <li class="chip @(Scan.ConversionsWaiting + Scan.ConversionsRunning == 0 && Scan.ConversionsFailed == 0 ? "tag-ok" : "")" data-testid="scan-converted">
-                <a href="admin/conversions">@Text.ScanConversions(Scan.ConversionsWaiting + Scan.ConversionsRunning, total, Scan.ConversionsDone)</a>
+                <a href="@LibraryTabs.Link(LibraryTabs.Conversions, Scan.LibraryId)">@Text.ScanConversions(Scan.ConversionsWaiting + Scan.ConversionsRunning, total, Scan.ConversionsDone)</a>
             </li>
             @if (Scan.ConversionsRunning > 0)
             {
@@ -109,7 +109,7 @@
                     @(Scan.ConversionsWaiting + Scan.ConversionsRunning > 0 ? Text.ConversionsRunningFor(took, Scan.ConversionSecondsPerBook) : Text.ConversionsTook(took, Scan.ConversionSecondsPerBook))
                 </li>
             }
-            @if (Scan.ConversionsFailed > 0) { <li class="chip error-text" data-testid="scan-conversions-failed"><a href="admin/conversions">@Text.ConversionsFailed(Scan.ConversionsFailed)</a></li> }
+            @if (Scan.ConversionsFailed > 0) { <li class="chip error-text" data-testid="scan-conversions-failed"><a href="@LibraryTabs.Link(LibraryTabs.Conversions, Scan.LibraryId)">@Text.ConversionsFailed(Scan.ConversionsFailed)</a></li> }
         </ul>
     }
     @if (Scan.BarcodesTotal is > 0 and var barcodes)

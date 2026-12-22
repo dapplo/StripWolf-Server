@@ -557,7 +557,7 @@ priority together with the pages list, and the thumbnail strip and the preloads 
 `Reader.razor`, `reader.js`).
 
 An admin can also stop the background work altogether for a while (`Infrastructure/BackgroundPause.cs`, the "Pause scans and
-conversions" button on Manage libraries and Conversions, `POST admin/tasks/pause` in `docs/stripwolf-api.md`): the task worker takes no
+conversions" button on the Libraries page (Overview and Conversions), `POST admin/tasks/pause` in `docs/stripwolf-api.md`): the task worker takes no
 task, `BackgroundThrottle` gives no turn (a running scan stops before its next book), hashing stops before its next file, the
 lowest tasks give way as if other work were queued (`TaskQueue.HasWaitingAbove`), and the conversion worker runs only conversions a
 person asked for or reads. Nothing is cancelled; the pause is kept in the `meta` table (`setting:background_paused_since`) across restarts until an admin resumes.
@@ -589,7 +589,7 @@ setups (quiet fan profiles, a warm cupboard, dust) fare no better. So the server
 - **Stepping back**: up at the first reading above a threshold, down only after three readings in a row (30 s) at least
   `HeatCoolDownCelsius` (5 °C) below it, so it does not switch back and forth; from the pause to the slow level while it is still warm.
 - **Shown**: `GET admin/server` (`temperature`: every sensor, the limit and where it comes from, the guard's state) on the Server page;
-  `heat` on `GET admin/tasks/progress` and `GET admin/conversions`, a notice on Manage libraries and Conversions. Level changes are
+  `heat` on `GET admin/tasks/progress` and `GET admin/conversions`, a notice on the Libraries page (Overview and Conversions). Level changes are
   logged as warnings.
 
 Database: SQLite in WAL mode lets the pooled read connections read while the scan writes (readers never wait for the writer); each

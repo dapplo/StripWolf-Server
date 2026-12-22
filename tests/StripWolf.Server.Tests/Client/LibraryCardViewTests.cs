@@ -5,7 +5,7 @@ using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.Tests.Client;
 
-/// <summary>The wording of the library cards on "Manage libraries"</summary>
+/// <summary>The wording of the library cards on the Libraries page</summary>
 public class LibraryCardViewTests
 {
     private static LibraryStatsDto Stats(int books = 10, int read = 3, int inProgress = 1, int notAnalyzed = 0, int errors = 0, int trash = 0, long? onDisk = null) =>
@@ -68,7 +68,7 @@ public class LibraryCardViewTests
         // books without an ISBN but with an issue UPC are identified too; 999 of 1,000 is not all of them
         Assert.Equal("6 of 10 books (60 %)", LibraryCardView.Identified(Stats(10, 2, 2, 0, 6, 0, upc: 2)));
         Assert.Equal("999 of 1,000 books (> 99 %)", LibraryCardView.Identified(Stats(1000, 999, 0, 0, 1, 0)));
-        Assert.Equal("admin/duplicates?library=0SG%2F1", LibraryCardView.DuplicatesLink("0SG/1"));
+        Assert.Equal("admin/libraries?tab=duplicates&library=0SG%2F1", LibraryCardView.DuplicatesLink("0SG/1"));
     }
 
     [Fact]

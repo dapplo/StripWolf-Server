@@ -74,15 +74,6 @@
                     <ul class="nav-list">
                         <li><NavLink class="nav-item" href="admin/libraries"><Icon Name="settings" /><span>@Text.AdminLibraries</span>@if (Live.RunningScans.FirstOrDefault() is { } scan) { <span class="nav-count nav-scan" title="@ScanTitle(scan)" data-testid="scan-badge">@if (scan.Throttled) { <Icon Name="pause" /> }@ScanProgressView.Badge(scan)</span> } else if (Live.Tasks > 0) { <span class="nav-busy" role="status" title="@BackgroundWorkView.Title(Live.TaskTypes)" data-testid="tasks-badge"><span class="visually-hidden">@BackgroundWorkView.Title(Live.TaskTypes)</span></span> }</NavLink></li>
                         <li><NavLink class="nav-item" href="admin/users"><Icon Name="users" /><span>@Text.AdminUsers</span></NavLink></li>
-                        <li><NavLink class="nav-item" href="admin/ignored"><Icon Name="filter" /><span>@Text.IgnoredFiles</span>@if (Session.IgnoredAttention > 0) { <span class="nav-count" title="@Text.IgnoredAttention(Session.IgnoredAttention)" data-testid="ignored-badge">@Session.IgnoredAttention</span> }</NavLink></li>
-                        <li><NavLink class="nav-item" href="admin/duplicates"><Icon Name="copy" /><span>@Text.Duplicates</span></NavLink></li>
-                        <li><NavLink class="nav-item" href="admin/loose-books"><Icon Name="folder" /><span>@Text.LooseBooks</span></NavLink></li>
-                        <li><NavLink class="nav-item" href="admin/missing-books"><Icon Name="search" /><span>@Text.MissingBooks</span></NavLink></li>
-                        <li><NavLink class="nav-item" href="admin/repeated-pages"><Icon Name="grid" /><span>@Text.RepeatedPages</span></NavLink></li>
-                        <li><NavLink class="nav-item" href="admin/conversions"><Icon Name="refresh" /><span>@Text.Conversions</span></NavLink></li>
-                        <li><NavLink class="nav-item" href="admin/remote-servers"><Icon Name="external" /><span>@Text.RemoteServersTitle</span></NavLink></li>
-                        <li><NavLink class="nav-item" href="admin/sync"><Icon Name="download" /><span>@Text.Sync</span></NavLink></li>
-                        <li><NavLink class="nav-item" href="admin/import"><Icon Name="upload" /><span>@Text.Import</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/server"><Icon Name="server" /><span>@Text.AdminServer</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/access"><Icon Name="lock" /><span>@Text.AccessAttempts</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/backups"><Icon Name="backup" /><span>@Text.Backups</span>@if (Session.BackupAlert) { <span class="nav-count warn" title="@Text.BackupNeedsAttention">!</span> }</NavLink></li>
@@ -150,18 +141,7 @@
         return $"{Text.ScanKind(scan.Kind)} {library}: {detail}{throttled}{tasks}";
     }
 
-    private int _tasks;
-
-    private void OnLiveStatus()
-    {
-        // a scan or analysis finished: the ignored files badge may have changed
-        if (_tasks > 0 && Live.Tasks == 0)
-        {
-            _ = Session.RefreshIgnoredAsync();
-        }
-        _tasks = Live.Tasks;
-        InvokeAsync(StateHasChanged);
-    }
+    private void OnLiveStatus() => InvokeAsync(StateHasChanged);
 
     private void OnLiveChange(LiveChange change)
     {

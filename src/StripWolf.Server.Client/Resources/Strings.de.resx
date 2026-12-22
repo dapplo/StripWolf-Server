@@ -11,7 +11,7 @@
   <data name="ReadLists" xml:space="preserve"><value>Leselisten</value></data>
   <data name="Account" xml:space="preserve"><value>Konto</value></data>
   <data name="Administration" xml:space="preserve"><value>Verwaltung</value></data>
-  <data name="AdminLibraries" xml:space="preserve"><value>Bibliotheken verwalten</value></data>
+  <data name="AdminLibraries" xml:space="preserve"><value>Bibliotheken</value></data>
   <data name="AdminUsers" xml:space="preserve"><value>Benutzer</value></data>
   <data name="AdminServer" xml:space="preserve"><value>Server</value></data>
   <data name="SignOut" xml:space="preserve"><value>Abmelden</value></data>
@@ -428,7 +428,7 @@
   <data name="RoleBookReplace" xml:space="preserve"><value>Bücher ersetzen</value></data>
   <data name="RoleBookReplaceHint" xml:space="preserve"><value>Eine Datei hochladen, die an die Stelle eines vorhandenen Buchs tritt. Das Original wird nie geändert oder gelöscht, nur ausgeblendet. Braucht „Comics hochladen“.</value></data>
   <data name="RoleServerSync" xml:space="preserve"><value>Mit anderen Servern synchronisieren</value></data>
-  <data name="RoleServerSyncHint" xml:space="preserve"><value>Ein anderer StripWolf Server darf mit dem API-Schlüssel dieses Benutzers Buchdateien aus den Bibliotheken kopieren, die dieser Benutzer sieht, aber nur aus Bibliotheken, die auf der Seite Synchronisieren freigegeben sind.</value></data>
+  <data name="RoleServerSyncHint" xml:space="preserve"><value>Ein anderer StripWolf Server darf mit dem API-Schlüssel dieses Benutzers Buchdateien aus den Bibliotheken kopieren, die dieser Benutzer sieht, aber nur aus Bibliotheken, die in den Sync-Einstellungen freigegeben sind.</value></data>
   <data name="LibraryAccess" xml:space="preserve"><value>Zugriff auf Bibliotheken</value></data>
   <data name="AllLibrariesAccess" xml:space="preserve"><value>Alle Bibliotheken (auch künftige)</value></data>
   <data name="NewUser" xml:space="preserve"><value>Neuer Benutzer</value></data>
@@ -645,7 +645,7 @@
   <data name="Cover_LAST" xml:space="preserve"><value>Letztes Buch</value></data>
   <data name="Cover_Other" xml:space="preserve"><value>Erstes Buch</value></data>
   <data name="Writable" xml:space="preserve"><value>Stammordner ist beschreibbar</value></data>
-  <data name="WritableHint" xml:space="preserve"><value>StripWolf darf Dateien im Stammordner selbst ändern: Ohne Schreibordner landen Uploads und umgewandelte CBZ-Dateien im Stammordner, und die Seite Duplikate darf dort Kopien löschen. Lass es aus für Ordner, die nie geändert werden dürfen; der Server liest sie dann nur.</value></data>
+  <data name="WritableHint" xml:space="preserve"><value>StripWolf darf Dateien im Stammordner selbst ändern: Ohne Schreibordner landen Uploads und umgewandelte CBZ-Dateien im Stammordner, und unter Bibliotheken, Duplikate lassen sich dort Kopien löschen. Lass es aus für Ordner, die nie geändert werden dürfen; der Server liest sie dann nur.</value></data>
   <data name="WritePath" xml:space="preserve"><value>Schreibordner</value></data>
   <data name="WritePathPlaceholder" xml:space="preserve"><value>/library-extra/comics (optional)</value></data>
   <data name="WritePathHint" xml:space="preserve"><value>Eine Erweiterung dieser Bibliothek außerhalb ihres Stammordners, für schreibgeschützte Bibliotheken: Uploads und die CBZ-Dateien, die der Server umwandelt, werden hier gespeichert, und der Stammordner wird nie angefasst. Hochgeladene Bücher erscheinen in dieser Bibliothek (ein Ordner mit demselben Pfad wie ein Serienordner gehört zu dieser Serie); umgewandelte CBZ-Dateien bleiben versteckt in .stripwolf-converted und werden für das Buch verwendet, aus dem sie entstanden sind. Der Server muss dort schreiben dürfen (in Docker: ein beschreibbares Volume).</value></data>
@@ -666,7 +666,7 @@
   <data name="Upload" xml:space="preserve"><value>Hochladen</value></data>
   <data name="UploadTitle" xml:space="preserve"><value>Comics hochladen</value></data>
   <data name="UploadIntro" xml:space="preserve"><value>Füge einer Bibliothek CBZ-, CBR-, CB7-, CBT-, PDF- oder EPUB-Dateien hinzu. Sie werden in ihrem Schreibordner gespeichert (oder im Stammordner, wenn er beschreibbar ist). Uploads laufen weiter, während du stöberst; schließe den Tab nicht, bevor sie fertig sind.</value></data>
-  <data name="UploadNoLibrary" xml:space="preserve"><value>Es gibt keine Bibliothek, in die du hochladen kannst. Ein Administrator kann einer Bibliothek unter „Bibliotheken verwalten“ einen Schreibordner geben.</value></data>
+  <data name="UploadNoLibrary" xml:space="preserve"><value>Es gibt keine Bibliothek, in die du hochladen kannst. Ein Administrator kann einer Bibliothek unter „Bibliotheken“ einen Schreibordner geben.</value></data>
   <data name="UploadNotAllowed" xml:space="preserve"><value>Zum Hochladen braucht es die Rolle „Comics hochladen“. Frag einen Administrator.</value></data>
   <data name="UploadLibrary" xml:space="preserve"><value>Bibliothek</value></data>
   <data name="UploadSeries" xml:space="preserve"><value>Serienordner</value></data>
@@ -1011,8 +1011,6 @@
   <data name="Book" xml:space="preserve"><value>Buch</value></data>
   <data name="IgnoredFiles" xml:space="preserve"><value>Ignorierte Dateien</value></data>
   <data name="BackgroundWorkRunning" xml:space="preserve"><value>Hintergrundarbeit läuft (Scans, Dateiprüfungen, Suchen, Umwandlungen)</value></data>
-  <data name="IgnoredAttention_1" xml:space="preserve"><value>1 Datei braucht einen Blick</value></data>
-  <data name="IgnoredAttention_2" xml:space="preserve"><value>{0} Dateien brauchen einen Blick</value></data>
   <data name="IgnoredIntro" xml:space="preserve"><value>Dateien, die der Server aus dem Comic-Katalog heraushält (Textbücher, von einem Administrator ignorierte Dateien), und Dateien, die eine Entscheidung brauchen: PDFs, die er nicht einordnen konnte, und Dateien, die er nicht lesen konnte. Leser sehen die ignorierten nie.</value></data>
   <data name="Library" xml:space="preserve"><value>Bibliothek</value></data>
   <data name="SearchByName" xml:space="preserve"><value>Nach Name oder Pfad suchen</value></data>
@@ -1068,7 +1066,7 @@
   <data name="IgnoredToast_1" xml:space="preserve"><value>{0} steht jetzt auf der Liste der ignorierten Dateien.</value></data>
   <data name="UndoneToast_1" xml:space="preserve"><value>Die Entscheidung für {0} wurde zurückgenommen.</value></data>
   <data name="IgnoreThisFile" xml:space="preserve"><value>Diese Datei ignorieren</value></data>
-  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Diese Datei aus dem Katalog heraushalten (unter Verwaltung, Ignorierte Dateien lässt sie sich zurückholen).</value></data>
+  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Diese Datei aus dem Katalog heraushalten (unter Bibliotheken, Ignorierte Dateien lässt sie sich zurückholen).</value></data>
   <data name="IgnoredReasonName_TEXT_BOOK" xml:space="preserve"><value>Textbuch</value></data>
   <data name="IgnoredReasonName_IGNORED_BY_ADMIN" xml:space="preserve"><value>Von einem Administrator ignoriert</value></data>
   <data name="IgnoredReasonName_NEEDS_A_LOOK" xml:space="preserve"><value>Braucht einen Blick</value></data>
@@ -1077,7 +1075,7 @@
   <data name="IgnoredReasonName_UNSUPPORTED" xml:space="preserve"><value>Nicht unterstützt</value></data>
   <data name="IgnoredReasonName_INCLUDED" xml:space="preserve"><value>Als Comic behandelt</value></data>
   <data name="IncludeTextBooks" xml:space="preserve"><value>Textbücher auflisten</value></data>
-  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Text-PDFs und -EPUBs (Romane, Handbücher) werden aus dem Comic-Katalog herausgehalten und unter Verwaltung, Ignorierte Dateien gezeigt. Schalte dies ein, um sie hier als „Buch (Text)“ aufzulisten, nur zum Herunterladen.</value></data>
+  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Text-PDFs und -EPUBs (Romane, Handbücher) werden aus dem Comic-Katalog herausgehalten und unter Bibliotheken, Ignorierte Dateien gezeigt. Schalte dies ein, um sie hier als „Buch (Text)“ aufzulisten, nur zum Herunterladen.</value></data>
   <data name="ConvertTextBooksNeedsInclude" xml:space="preserve"><value>Braucht „Textbücher auflisten“: Textbücher, die nicht aufgelistet sind, werden nie umgewandelt.</value></data>
   <data name="FindBooks" xml:space="preserve"><value>Bücher finden</value></data>
   <data name="CoverColumn" xml:space="preserve"><value>Titelbild</value></data>
@@ -1191,7 +1189,7 @@
   <data name="SyncKindKomga" xml:space="preserve"><value>Komga</value></data>
   <data name="SyncKindStripWolf" xml:space="preserve"><value>StripWolf Server</value></data>
   <data name="SyncKindKomgaHint" xml:space="preserve"><value>Der Benutzer des API-Schlüssels braucht auf dem Komga-Server die Rolle „File download“.</value></data>
-  <data name="SyncKindStripWolfHint" xml:space="preserve"><value>Der Benutzer des API-Schlüssels braucht dort die Rolle „Mit anderen Servern synchronisieren“, und dessen Administrator gibt die Bibliotheken auf seiner Seite Synchronisieren frei.</value></data>
+  <data name="SyncKindStripWolfHint" xml:space="preserve"><value>Der Benutzer des API-Schlüssels braucht dort die Rolle „Mit anderen Servern synchronisieren“, und dessen Administrator gibt die Bibliotheken in seinen Sync-Einstellungen frei.</value></data>
   <data name="SyncUrl" xml:space="preserve"><value>Adresse</value></data>
   <data name="SyncUrlHint" xml:space="preserve"><value>Die Adresse, mit der du den Server öffnest, z. B. https://comics.example.org</value></data>
   <data name="SyncApiKey" xml:space="preserve"><value>API-Schlüssel</value></data>
@@ -1244,7 +1242,7 @@
   <data name="SyncChosen" xml:space="preserve"><value>deine Wahl</value></data>
   <data name="SyncAutomatic" xml:space="preserve"><value>erste Kopie</value></data>
   <data name="SyncWaitingCount" xml:space="preserve"><value>Wartend</value></data>
-  <data name="SyncNoTargetLibrary" xml:space="preserve"><value>Noch keine Bibliothek kann Kopien aufnehmen: Gib einer Bibliothek zuerst unter „Bibliotheken verwalten“ einen Schreibordner.</value></data>
+  <data name="SyncNoTargetLibrary" xml:space="preserve"><value>Noch keine Bibliothek kann Kopien aufnehmen: Gib einer Bibliothek zuerst unter „Bibliotheken“ einen Schreibordner.</value></data>
   <data name="SyncSchedule" xml:space="preserve"><value>Automatisch synchronisieren</value></data>
   <data name="SyncScheduleName_0" xml:space="preserve"><value>Nie (nur von Hand)</value></data>
   <data name="SyncScheduleName_1" xml:space="preserve"><value>Stündlich</value></data>
@@ -1256,7 +1254,7 @@
   <data name="SyncTest" xml:space="preserve"><value>Verbindung testen</value></data>
   <data name="SyncTestOk_1" xml:space="preserve"><value>Verbunden: 1 Bibliothek wird angeboten.</value></data>
   <data name="SyncTestOk_2" xml:space="preserve"><value>Verbunden: {0} Bibliotheken werden angeboten.</value></data>
-  <data name="SyncTestOkNone" xml:space="preserve"><value>Verbunden, aber keine Bibliothek wird angeboten: Auf einem StripWolf Server muss dessen Administrator Bibliotheken auf der Seite Synchronisieren freigeben.</value></data>
+  <data name="SyncTestOkNone" xml:space="preserve"><value>Verbunden, aber keine Bibliothek wird angeboten: Auf einem StripWolf Server muss dessen Administrator Bibliotheken in den Sync-Einstellungen freigeben.</value></data>
   <data name="SyncError_UNREACHABLE" xml:space="preserve"><value>Der Server ist nicht erreichbar: Prüfe die Adresse. </value></data>
   <data name="SyncError_UNAUTHORIZED" xml:space="preserve"><value>Der Server hat den API-Schlüssel abgelehnt.</value></data>
   <data name="SyncError_FORBIDDEN" xml:space="preserve"><value>Dem Benutzer des API-Schlüssels fehlt die Berechtigung (Komga: File download; StripWolf: Mit anderen Servern synchronisieren).</value></data>
@@ -1409,10 +1407,10 @@
   <data name="ScanDiskReadsHint" xml:space="preserve"><value>Wie viele Bücher ein Scan gleichzeitig von der Platte liest (0 bis 16). 0 nimmt die Servereinstellung, die so viele liest, wie der Scan untersucht. Drehende Festplatten sind mit weniger oft schneller: Probier 2 oder 1 für einen Spiegel aus zwei Platten und vergleiche die MB/s während eines Scans.</value></data>
   <data name="ScanDiskReadsRange" xml:space="preserve"><value>Gleichzeitig von der Platte gelesene Bücher muss zwischen 0 und 16 liegen.</value></data>
   <data name="HashPages" xml:space="preserve"><value>Wiederholte Seiten finden</value></data>
-  <data name="HashPagesHint" xml:space="preserve"><value>Findet Seiten, die in vielen Büchern vorkommen, etwa die Credit-Seite eines Scanners oder eine Verlagswerbung, anhand der Prüfsummen, die die Archive speichern (ohne zusätzliches Lesen). Auf der Seite „Wiederholte Seiten“ markierst du eine einmal, und Leser überspringen sie in jedem Buch. Dateien werden nie geändert.</value></data>
+  <data name="HashPagesHint" xml:space="preserve"><value>Findet Seiten, die in vielen Büchern vorkommen, etwa die Credit-Seite eines Scanners oder eine Verlagswerbung, anhand der Prüfsummen, die die Archive speichern (ohne zusätzliches Lesen). Unter Bibliotheken, Wiederholte Seiten markierst du eine einmal, und Leser überspringen sie in jedem Buch. Dateien werden nie geändert.</value></data>
   <data name="RepeatedPages" xml:space="preserve"><value>Wiederholte Seiten</value></data>
   <data name="RepeatedPagesIntro" xml:space="preserve"><value>Seiten, deren Bild in mehreren Büchern steckt, etwa die Credit-Seite eines Scanners oder eine Verlagswerbung. Überspringst du eine, lassen der Browser-Reader und die StripWolf-App sie in jedem Buch weg, das sie enthält, auch in später hinzugefügten. Dateien werden nie geändert: Die Seite behält ihre Nummer, und „Rückgängig“ holt sie zurück.</value></data>
-  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>Noch keine Bibliothek sucht nach wiederholten Seiten. Schalte „Wiederholte Seiten finden“ in den Einstellungen einer Bibliothek ein (Bibliotheken verwalten, Bearbeiten, Scan).</value></data>
+  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>Noch keine Bibliothek sucht nach wiederholten Seiten. Schalte „Wiederholte Seiten finden“ in den Einstellungen einer Bibliothek ein (Bibliotheken, Bearbeiten, Scan).</value></data>
   <data name="RepeatedPagesHowFound" xml:space="preserve"><value>Gefunden über die Prüfsummen, die CBZ-, CBR-, CB7- und EPUB-Dateien für jede Seite speichern; solche Seiten werden einmal gelesen, um zu bestätigen, dass es dasselbe Bild ist. PDF-Seiten werden nicht verglichen.</value></data>
   <data name="RepeatedPagesToDecide" xml:space="preserve"><value>Zu entscheiden</value></data>
   <data name="RepeatedPagesSkipped" xml:space="preserve"><value>Übersprungen</value></data>
@@ -2242,16 +2240,16 @@
   <data name="WriteDetailsToFilesHint" xml:space="preserve"><value>Standardmäßig aus. Eingeschaltet ändert der Server deine Comic-Dateien: Sobald sich die Details eines Buches oder einer Serie ändern (Bearbeiten, Katalogsuche, Scans), schreibt er sie in die ComicInfo.xml des CBZ des Buches (nur wo er Dateien ändern darf) oder des CBZ, das er von anderen Formaten aufbewahrt. Die Seiten bleiben, wie sie sind, und die Dateien behalten, was sie schon sagen, außer du hast einen Wert gesperrt. Gut für eine Bibliothek, die ihre Details behalten soll, wenn du zu einer anderen App oder einem anderen Server wechselst; lass es aus, wenn andere Programme oder Personen die Dateien unverändert vorfinden müssen.</value></data>
   <data name="WriteDetailsToFilesNeedsPlace" xml:space="preserve"><value>Der Server ändert keine Datei dieser Bibliothek: Er braucht einen Schreibordner oder „Stammordner ist beschreibbar“ an. Ohne das wird nichts geschrieben.</value></data>
   <data name="RemoteServersTitle" xml:space="preserve"><value>Andere Server</value></data>
-  <data name="RemoteServersIntro" xml:space="preserve"><value>Die Komga- und StripWolf-Server, von denen dieser Server liest, mit ihren Adressen und API-Schlüsseln an einem Ort. Wähle dort Comics zum Importieren aus (auf der Import-Seite) und synchronisiere, wenn du es einschaltest, die Comics eines Servers (auf der Sync-Seite). Die Schlüssel verlassen diesen Server nie.</value></data>
+  <data name="RemoteServersIntro" xml:space="preserve"><value>Die Komga- und StripWolf-Server, von denen dieser Server liest, mit ihren Adressen und API-Schlüsseln an einem Ort. Wähle dort Comics zum Importieren aus und synchronisiere, wenn du es einschaltest, die Comics eines Servers. Die Schlüssel verlassen diesen Server nie.</value></data>
   <data name="RemoteServersNone" xml:space="preserve"><value>Noch kein Server hinzugefügt.</value></data>
   <data name="RemoteServerAdd" xml:space="preserve"><value>Server hinzufügen</value></data>
   <data name="RemoteServerKomgaHint" xml:space="preserve"><value>Wird über die Komga-API gelesen: Der Benutzer des Schlüssels braucht dort die Rolle FILE_DOWNLOAD, um Comics herunterzuladen.</value></data>
   <data name="RemoteServerSync" xml:space="preserve"><value>Comics dieses Servers synchronisieren</value></data>
-  <data name="RemoteServerSyncHint" xml:space="preserve"><value>Aus: Der Server dient nur zum Auswählen von Comics für den Import. An: Er erscheint auf der Sync-Seite, wo du festlegst, welche seiner Bibliotheken wohin gehen.</value></data>
+  <data name="RemoteServerSyncHint" xml:space="preserve"><value>Aus: Der Server dient nur zum Auswählen von Comics für den Import. An: Er erscheint unter „Von anderen Servern synchronisieren“, wo du festlegst, welche seiner Bibliotheken wohin gehen.</value></data>
   <data name="RemoteServerSaved" xml:space="preserve"><value>Server gespeichert</value></data>
   <data name="RemoteServerDelete" xml:space="preserve"><value>diesen Server löschen? Seine Sync-Einstellungen und Berichte und die zum Import ausgewählten Comics, die noch nicht heruntergeladen sind, gehen mit; schon kopierte Comics bleiben.</value></data>
   <data name="RemoteServerUsedFor" xml:space="preserve"><value>Verwendet für</value></data>
-  <data name="SyncRemoteServersLink" xml:space="preserve"><value>Server und ihre Schlüssel stehen auf der Seite Andere Server.</value></data>
+  <data name="SyncRemoteServersLink" xml:space="preserve"><value>Server und ihre Schlüssel stehen unter Andere Server.</value></data>
   <data name="RemoteImportTitle" xml:space="preserve"><value>Von einem anderen Server importieren</value></data>
   <data name="RemoteImportIntro" xml:space="preserve"><value>Suche auf einem Komga- oder StripWolf-Server nach Comics, hake die gewünschten an und wähle eine Bibliothek: Sie werden nacheinander in deren Import-Ordner heruntergeladen und von dort importiert wie jede Datei, die du dort ablegst. Comics, die dieser Server schon hat, sind markiert und nicht angehakt.</value></data>
   <data name="RemoteImportNoServers" xml:space="preserve"><value>Füge zuerst einen Server hinzu:</value></data>
@@ -2546,6 +2544,11 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="SettingsUnsaved" xml:space="preserve"><value>Geändert, noch nicht gespeichert</value></data>
   <data name="SettingsUnsavedCount_1" xml:space="preserve"><value>1 Änderung noch nicht gespeichert</value></data>
   <data name="SettingsUnsavedCount_2" xml:space="preserve"><value>{0} Änderungen noch nicht gespeichert</value></data>
+  <data name="LibraryTab_overview" xml:space="preserve"><value>Übersicht</value></data>
+  <data name="LibraryTab_cleanup" xml:space="preserve"><value>Aufräumen</value></data>
+  <data name="LibraryTab_transfer" xml:space="preserve"><value>Import und Sync</value></data>
+  <data name="WaitingForYou_1" xml:space="preserve"><value>1 Eintrag wartet auf deine Entscheidung</value></data>
+  <data name="WaitingForYou_2" xml:space="preserve"><value>{0} Einträge warten auf deine Entscheidung</value></data>
   <data name="SettingsTab_scanning" xml:space="preserve"><value>Scannen</value></data>
   <data name="SettingsTab_catalogues" xml:space="preserve"><value>Kataloge</value></data>
   <data name="SettingsTab_reading" xml:space="preserve"><value>Lesen und Dateien</value></data>
@@ -2573,7 +2576,6 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="TaskType_FindMissingBooks" xml:space="preserve"><value>Fehlende Bücher auf anderen Servern suchen</value></data>
   <data name="MissingBooks" xml:space="preserve"><value>Fehlende Bücher</value></data>
   <data name="MissingBooksIntro" xml:space="preserve"><value>Serien, deren Nummern Lücken haben. Der Server sucht die fehlenden Bücher von selbst auf deinen anderen Servern; heruntergeladen wird erst, wenn du sie abrufst. Abgerufene Bücher gehen durch den Importordner ihrer Bibliothek.</value></data>
-  <data name="MissingAllLibraries" xml:space="preserve"><value>Alle Bibliotheken</value></data>
   <data name="MissingFilterOpen" xml:space="preserve"><value>Fehlend</value></data>
   <data name="MissingFilterFound" xml:space="preserve"><value>Auf einem anderen Server</value></data>
   <data name="MissingFilterNotFound" xml:space="preserve"><value>Nicht gefunden</value></data>
@@ -2606,7 +2608,7 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="MissingRetrieved_1" xml:space="preserve"><value>1 Buch wird heruntergeladen</value></data>
   <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} Bücher werden heruntergeladen</value></data>
   <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} hat noch keinen Importordner. Lege einen fest, um Bücher abzurufen:</value></data>
-  <data name="MissingOnImportPage" xml:space="preserve"><value>siehe Import-Seite</value></data>
+  <data name="MissingOnImportPage" xml:space="preserve"><value>siehe Importordner</value></data>
   <data name="KeyPage_GoogleBooksApi" xml:space="preserve"><value>Books API bei Google einschalten</value></data>
   <data name="KeyPage_GoogleCredentials" xml:space="preserve"><value>API-Schlüssel bei Google erstellen</value></data>
   <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Kostenloses Metron-Konto anlegen</value></data>

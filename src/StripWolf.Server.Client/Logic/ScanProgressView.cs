@@ -39,7 +39,7 @@ public static class ScanProgressView
     public static int ConversionsTotal(ScanProgressDto scan) => scan.ConversionsWaiting + scan.ConversionsRunning + scan.ConversionsDone + scan.ConversionsFailed;
 
     /// <summary>The ignored files list filtered to one library</summary>
-    public static string IgnoredLink(string libraryId) => "admin/ignored?library=" + Uri.EscapeDataString(libraryId);
+    public static string IgnoredLink(string libraryId) => LibraryTabs.Link(LibraryTabs.Ignored, libraryId);
 
     /// <summary>True when a library's counts show conversion work that is not done yet (the list then refreshes them)</summary>
     public static bool Converting(LibraryCountsDto counts) =>

@@ -62,7 +62,7 @@ public class ScanProgressViewTests
         Assert.Equal("Converting", Text.ConversionCurrent(null, 0, 0));
         Assert.Equal("took 12 min 05 s · 23 s per book", Text.ConversionsTook(725, 23));
         Assert.Equal("converting for 40 s", Text.ConversionsRunningFor(40, null));
-        Assert.Equal("admin/ignored?library=a%20b", ScanProgressView.IgnoredLink("a b"));
+        Assert.Equal("admin/libraries?tab=ignored&library=a%20b", ScanProgressView.IgnoredLink("a b"));
 
         var idle = new LibraryCountsDto("lib", 0, 0, 2, 40, 38, 0, 3, 1, 0);
         Assert.False(ScanProgressView.Converting(idle));

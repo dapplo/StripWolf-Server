@@ -11,7 +11,7 @@
   <data name="ReadLists" xml:space="preserve"><value>Leeslijsten</value></data>
   <data name="Account" xml:space="preserve"><value>Account</value></data>
   <data name="Administration" xml:space="preserve"><value>Beheer</value></data>
-  <data name="AdminLibraries" xml:space="preserve"><value>Bibliotheken beheren</value></data>
+  <data name="AdminLibraries" xml:space="preserve"><value>Bibliotheken</value></data>
   <data name="AdminUsers" xml:space="preserve"><value>Gebruikers</value></data>
   <data name="AdminServer" xml:space="preserve"><value>Server</value></data>
   <data name="SignOut" xml:space="preserve"><value>Uitloggen</value></data>
@@ -428,7 +428,7 @@
   <data name="RoleBookReplace" xml:space="preserve"><value>Boeken vervangen</value></data>
   <data name="RoleBookReplaceHint" xml:space="preserve"><value>Een bestand uploaden dat de plaats van een bestaand boek inneemt. Het origineel wordt nooit gewijzigd of verwijderd, alleen verborgen. Vereist Strips uploaden.</value></data>
   <data name="RoleServerSync" xml:space="preserve"><value>Synchroniseren naar andere servers</value></data>
-  <data name="RoleServerSyncHint" xml:space="preserve"><value>Een andere StripWolf Server mag met de API-sleutel van deze gebruiker boekbestanden kopiëren uit de bibliotheken die deze gebruiker ziet, maar alleen uit bibliotheken die op de pagina Synchroniseren gedeeld zijn.</value></data>
+  <data name="RoleServerSyncHint" xml:space="preserve"><value>Een andere StripWolf Server mag met de API-sleutel van deze gebruiker boekbestanden kopiëren uit de bibliotheken die deze gebruiker ziet, maar alleen uit bibliotheken die in de synchronisatie-instellingen gedeeld zijn.</value></data>
   <data name="LibraryAccess" xml:space="preserve"><value>Toegang tot bibliotheken</value></data>
   <data name="AllLibrariesAccess" xml:space="preserve"><value>Alle bibliotheken (ook toekomstige)</value></data>
   <data name="NewUser" xml:space="preserve"><value>Nieuwe gebruiker</value></data>
@@ -645,7 +645,7 @@
   <data name="Cover_LAST" xml:space="preserve"><value>Laatste boek</value></data>
   <data name="Cover_Other" xml:space="preserve"><value>Eerste boek</value></data>
   <data name="Writable" xml:space="preserve"><value>Hoofdmap is beschrijfbaar</value></data>
-  <data name="WritableHint" xml:space="preserve"><value>StripWolf mag bestanden in de hoofdmap zelf wijzigen: zonder schrijfmap komen uploads en omgezette CBZ-bestanden in de hoofdmap, en de pagina Duplicaten mag daar kopieën verwijderen. Laat het uit voor mappen die nooit gewijzigd mogen worden; de server leest ze dan alleen.</value></data>
+  <data name="WritableHint" xml:space="preserve"><value>StripWolf mag bestanden in de hoofdmap zelf wijzigen: zonder schrijfmap komen uploads en omgezette CBZ-bestanden in de hoofdmap, en onder Bibliotheken, Duplicaten kun je daar kopieën verwijderen. Laat het uit voor mappen die nooit gewijzigd mogen worden; de server leest ze dan alleen.</value></data>
   <data name="WritePath" xml:space="preserve"><value>Schrijfmap</value></data>
   <data name="WritePathPlaceholder" xml:space="preserve"><value>/library-extra/comics (optioneel)</value></data>
   <data name="WritePathHint" xml:space="preserve"><value>Een uitbreiding van deze bibliotheek buiten haar hoofdmap, voor alleen-lezen bibliotheken: uploads en de CBZ-bestanden die de server omzet worden hier opgeslagen, en de hoofdmap wordt nooit aangeraakt. Geüploade boeken verschijnen in deze bibliotheek (een map met hetzelfde pad als een seriemap hoort bij die serie); omgezette CBZ-bestanden blijven verborgen in .stripwolf-converted en worden gebruikt voor het boek waaruit ze gemaakt zijn. De server moet daar kunnen schrijven (in Docker: een beschrijfbaar volume).</value></data>
@@ -666,7 +666,7 @@
   <data name="Upload" xml:space="preserve"><value>Uploaden</value></data>
   <data name="UploadTitle" xml:space="preserve"><value>Strips uploaden</value></data>
   <data name="UploadIntro" xml:space="preserve"><value>Voeg CBZ-, CBR-, CB7-, CBT-, PDF- of EPUB-bestanden toe aan een bibliotheek. Ze worden opgeslagen in haar schrijfmap (of in haar hoofdmap, als die beschrijfbaar is). Uploads lopen door terwijl je bladert; sluit het tabblad niet voordat ze klaar zijn.</value></data>
-  <data name="UploadNoLibrary" xml:space="preserve"><value>Er is geen bibliotheek waarnaar je kunt uploaden. Een beheerder kan een bibliotheek een schrijfmap geven onder Bibliotheken beheren.</value></data>
+  <data name="UploadNoLibrary" xml:space="preserve"><value>Er is geen bibliotheek waarnaar je kunt uploaden. Een beheerder kan een bibliotheek een schrijfmap geven onder Bibliotheken.</value></data>
   <data name="UploadNotAllowed" xml:space="preserve"><value>Uploaden vereist de rol Strips uploaden. Vraag het een beheerder.</value></data>
   <data name="UploadLibrary" xml:space="preserve"><value>Bibliotheek</value></data>
   <data name="UploadSeries" xml:space="preserve"><value>Seriemap</value></data>
@@ -1011,8 +1011,6 @@
   <data name="Book" xml:space="preserve"><value>Boek</value></data>
   <data name="IgnoredFiles" xml:space="preserve"><value>Genegeerde bestanden</value></data>
   <data name="BackgroundWorkRunning" xml:space="preserve"><value>Achtergrondwerk bezig (scans, bestandscontroles, zoekacties, conversies)</value></data>
-  <data name="IgnoredAttention_1" xml:space="preserve"><value>1 bestand vraagt om een blik</value></data>
-  <data name="IgnoredAttention_2" xml:space="preserve"><value>{0} bestanden vragen om een blik</value></data>
   <data name="IgnoredIntro" xml:space="preserve"><value>Bestanden die de server buiten de stripcatalogus houdt (tekstboeken, bestanden die een beheerder negeerde), en bestanden die een beslissing nodig hebben: pdf's die hij niet kon indelen en bestanden die hij niet kon lezen. Lezers zien de genegeerde nooit.</value></data>
   <data name="Library" xml:space="preserve"><value>Bibliotheek</value></data>
   <data name="SearchByName" xml:space="preserve"><value>Zoeken op naam of pad</value></data>
@@ -1068,7 +1066,7 @@
   <data name="IgnoredToast_1" xml:space="preserve"><value>{0} staat nu op de lijst met genegeerde bestanden.</value></data>
   <data name="UndoneToast_1" xml:space="preserve"><value>De beslissing voor {0} is ongedaan gemaakt.</value></data>
   <data name="IgnoreThisFile" xml:space="preserve"><value>Dit bestand negeren</value></data>
-  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Dit bestand buiten de catalogus houden (via Beheer, Genegeerde bestanden kan het terugkomen).</value></data>
+  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Dit bestand buiten de catalogus houden (via Bibliotheken, Genegeerde bestanden kan het terugkomen).</value></data>
   <data name="IgnoredReasonName_TEXT_BOOK" xml:space="preserve"><value>Tekstboek</value></data>
   <data name="IgnoredReasonName_IGNORED_BY_ADMIN" xml:space="preserve"><value>Genegeerd door een beheerder</value></data>
   <data name="IgnoredReasonName_NEEDS_A_LOOK" xml:space="preserve"><value>Vraagt om een blik</value></data>
@@ -1077,7 +1075,7 @@
   <data name="IgnoredReasonName_UNSUPPORTED" xml:space="preserve"><value>Niet ondersteund</value></data>
   <data name="IgnoredReasonName_INCLUDED" xml:space="preserve"><value>Als strip behandeld</value></data>
   <data name="IncludeTextBooks" xml:space="preserve"><value>Tekstboeken tonen</value></data>
-  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Tekst-pdf's en -EPUB's (romans, handleidingen) worden buiten de stripcatalogus gehouden en getoond onder Beheer, Genegeerde bestanden. Zet dit aan om ze hier te tonen als ‘Boek (tekst)’, alleen om te downloaden.</value></data>
+  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Tekst-pdf's en -EPUB's (romans, handleidingen) worden buiten de stripcatalogus gehouden en getoond onder Bibliotheken, Genegeerde bestanden. Zet dit aan om ze hier te tonen als ‘Boek (tekst)’, alleen om te downloaden.</value></data>
   <data name="ConvertTextBooksNeedsInclude" xml:space="preserve"><value>Vereist ‘Tekstboeken tonen’: tekstboeken die niet getoond worden, worden nooit omgezet.</value></data>
   <data name="FindBooks" xml:space="preserve"><value>Boeken zoeken</value></data>
   <data name="CoverColumn" xml:space="preserve"><value>Omslag</value></data>
@@ -1191,7 +1189,7 @@
   <data name="SyncKindKomga" xml:space="preserve"><value>Komga</value></data>
   <data name="SyncKindStripWolf" xml:space="preserve"><value>StripWolf Server</value></data>
   <data name="SyncKindKomgaHint" xml:space="preserve"><value>De gebruiker van de API-sleutel heeft op de Komga-server de rol ‘File download’ nodig.</value></data>
-  <data name="SyncKindStripWolfHint" xml:space="preserve"><value>De gebruiker van de API-sleutel heeft daar de rol ‘Synchroniseren naar andere servers’ nodig, en de beheerder deelt de bibliotheken op zijn pagina Synchroniseren.</value></data>
+  <data name="SyncKindStripWolfHint" xml:space="preserve"><value>De gebruiker van de API-sleutel heeft daar de rol ‘Synchroniseren naar andere servers’ nodig, en de beheerder deelt de bibliotheken in zijn synchronisatie-instellingen.</value></data>
   <data name="SyncUrl" xml:space="preserve"><value>Adres</value></data>
   <data name="SyncUrlHint" xml:space="preserve"><value>Het adres waarmee je de server opent, bijv. https://comics.example.org</value></data>
   <data name="SyncApiKey" xml:space="preserve"><value>API-sleutel</value></data>
@@ -1244,7 +1242,7 @@
   <data name="SyncChosen" xml:space="preserve"><value>jouw keuze</value></data>
   <data name="SyncAutomatic" xml:space="preserve"><value>eerste kopie</value></data>
   <data name="SyncWaitingCount" xml:space="preserve"><value>Wachtend</value></data>
-  <data name="SyncNoTargetLibrary" xml:space="preserve"><value>Nog geen bibliotheek kan kopieën ontvangen: geef eerst een bibliotheek een schrijfmap onder Bibliotheken beheren.</value></data>
+  <data name="SyncNoTargetLibrary" xml:space="preserve"><value>Nog geen bibliotheek kan kopieën ontvangen: geef eerst een bibliotheek een schrijfmap onder Bibliotheken.</value></data>
   <data name="SyncSchedule" xml:space="preserve"><value>Automatisch synchroniseren</value></data>
   <data name="SyncScheduleName_0" xml:space="preserve"><value>Nooit (alleen handmatig)</value></data>
   <data name="SyncScheduleName_1" xml:space="preserve"><value>Elk uur</value></data>
@@ -1256,7 +1254,7 @@
   <data name="SyncTest" xml:space="preserve"><value>Verbinding testen</value></data>
   <data name="SyncTestOk_1" xml:space="preserve"><value>Verbonden: 1 bibliotheek wordt aangeboden.</value></data>
   <data name="SyncTestOk_2" xml:space="preserve"><value>Verbonden: {0} bibliotheken worden aangeboden.</value></data>
-  <data name="SyncTestOkNone" xml:space="preserve"><value>Verbonden, maar er wordt geen bibliotheek aangeboden: op een StripWolf Server moet de beheerder bibliotheken delen op de pagina Synchroniseren.</value></data>
+  <data name="SyncTestOkNone" xml:space="preserve"><value>Verbonden, maar er wordt geen bibliotheek aangeboden: op een StripWolf Server moet de beheerder bibliotheken delen in de synchronisatie-instellingen.</value></data>
   <data name="SyncError_UNREACHABLE" xml:space="preserve"><value>De server is niet bereikbaar: controleer het adres. </value></data>
   <data name="SyncError_UNAUTHORIZED" xml:space="preserve"><value>De server weigerde de API-sleutel.</value></data>
   <data name="SyncError_FORBIDDEN" xml:space="preserve"><value>De gebruiker van de API-sleutel heeft niet de juiste rechten (Komga: File download; StripWolf: Synchroniseren naar andere servers).</value></data>
@@ -1409,10 +1407,10 @@
   <data name="ScanDiskReadsHint" xml:space="preserve"><value>Hoeveel boeken een scan tegelijk van de schijf leest (0 tot 16). 0 gebruikt de serverinstelling, die er zoveel leest als de scan onderzoekt. Draaiende schijven zijn met minder vaak sneller: probeer 2 of 1 voor een spiegel van twee schijven en vergelijk de MB/s tijdens een scan.</value></data>
   <data name="ScanDiskReadsRange" xml:space="preserve"><value>Boeken tegelijk van schijf gelezen moet tussen 0 en 16 liggen.</value></data>
   <data name="HashPages" xml:space="preserve"><value>Herhaalde pagina's vinden</value></data>
-  <data name="HashPagesHint" xml:space="preserve"><value>Vindt pagina's die in veel boeken terugkomen, zoals de creditpagina van een scanner of een advertentie van een uitgever, aan de hand van de controlesommen die de archieven opslaan (zonder extra lezen). Op de pagina Herhaalde pagina's markeer je er één eenmalig en lezers slaan hem in elk boek over. Bestanden worden nooit gewijzigd.</value></data>
+  <data name="HashPagesHint" xml:space="preserve"><value>Vindt pagina's die in veel boeken terugkomen, zoals de creditpagina van een scanner of een advertentie van een uitgever, aan de hand van de controlesommen die de archieven opslaan (zonder extra lezen). Onder Bibliotheken, Herhaalde pagina's markeer je er één eenmalig en lezers slaan hem in elk boek over. Bestanden worden nooit gewijzigd.</value></data>
   <data name="RepeatedPages" xml:space="preserve"><value>Herhaalde pagina's</value></data>
   <data name="RepeatedPagesIntro" xml:space="preserve"><value>Pagina's waarvan de afbeelding in meerdere boeken zit, zoals de creditpagina van een scanner of een advertentie van een uitgever. Sla er één over en de browserlezer en de StripWolf-app laten hem weg uit elk boek dat hem heeft, ook uit later toegevoegde boeken. Bestanden worden nooit gewijzigd: de pagina houdt zijn nummer en Ongedaan maken haalt hem terug.</value></data>
-  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>Nog geen bibliotheek zoekt naar herhaalde pagina's. Zet "Herhaalde pagina's vinden" aan in de instellingen van een bibliotheek (Bibliotheken beheren, Bewerken, Scan).</value></data>
+  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>Nog geen bibliotheek zoekt naar herhaalde pagina's. Zet "Herhaalde pagina's vinden" aan in de instellingen van een bibliotheek (Bibliotheken, Bewerken, Scan).</value></data>
   <data name="RepeatedPagesHowFound" xml:space="preserve"><value>Gevonden via de controlesommen die CBZ-, CBR-, CB7- en EPUB-bestanden voor elke pagina opslaan; zulke pagina's worden één keer gelezen om te bevestigen dat het dezelfde afbeelding is. PDF-pagina's worden niet vergeleken.</value></data>
   <data name="RepeatedPagesToDecide" xml:space="preserve"><value>Te beslissen</value></data>
   <data name="RepeatedPagesSkipped" xml:space="preserve"><value>Overgeslagen</value></data>
@@ -2242,16 +2240,16 @@
   <data name="WriteDetailsToFilesHint" xml:space="preserve"><value>Standaard uit. Aan wijzigt de server je stripbestanden: zodra de gegevens van een boek of serie veranderen (bewerken, catalogus opzoeken, scans), schrijft hij ze in de ComicInfo.xml van de CBZ van het boek (alleen waar hij bestanden mag wijzigen) of van de CBZ die hij van andere formaten bewaart. De pagina's blijven zoals ze zijn en de bestanden houden wat ze al zeggen, tenzij je een waarde vergrendeld hebt. Goed voor een bibliotheek die haar gegevens moet houden als je naar een andere app of server overstapt; laat het uit als andere programma's of mensen de bestanden ongewijzigd moeten vinden.</value></data>
   <data name="WriteDetailsToFilesNeedsPlace" xml:space="preserve"><value>De server wijzigt geen bestand van deze bibliotheek: hij heeft een schrijfmap nodig, of „Hoofdmap is beschrijfbaar” aan. Zonder dat wordt niets geschreven.</value></data>
   <data name="RemoteServersTitle" xml:space="preserve"><value>Andere servers</value></data>
-  <data name="RemoteServersIntro" xml:space="preserve"><value>De Komga- en StripWolf-servers waar deze server van leest, met hun adressen en API-sleutels, op één plek. Kies er strips uit om te importeren (op de pagina Importeren) en synchroniseer, als je dat aanzet, de strips van een server (op de pagina Synchroniseren). De sleutels verlaten deze server nooit.</value></data>
+  <data name="RemoteServersIntro" xml:space="preserve"><value>De Komga- en StripWolf-servers waar deze server van leest, met hun adressen en API-sleutels, op één plek. Kies er strips uit om te importeren en synchroniseer, als je dat aanzet, de strips van een server. De sleutels verlaten deze server nooit.</value></data>
   <data name="RemoteServersNone" xml:space="preserve"><value>Nog geen server toegevoegd.</value></data>
   <data name="RemoteServerAdd" xml:space="preserve"><value>Server toevoegen</value></data>
   <data name="RemoteServerKomgaHint" xml:space="preserve"><value>Wordt gelezen via de API van Komga: de gebruiker van de sleutel heeft daar de rol FILE_DOWNLOAD nodig om strips te downloaden.</value></data>
   <data name="RemoteServerSync" xml:space="preserve"><value>Strips van deze server synchroniseren</value></data>
-  <data name="RemoteServerSyncHint" xml:space="preserve"><value>Uit: de server wordt alleen gebruikt om strips te kiezen om te importeren. Aan: hij verschijnt op de pagina Synchroniseren, waar je kiest welke van zijn bibliotheken waarheen gaan.</value></data>
+  <data name="RemoteServerSyncHint" xml:space="preserve"><value>Uit: de server wordt alleen gebruikt om strips te kiezen om te importeren. Aan: hij verschijnt onder ‘Synchroniseren van andere servers’, waar je kiest welke van zijn bibliotheken waarheen gaan.</value></data>
   <data name="RemoteServerSaved" xml:space="preserve"><value>Server opgeslagen</value></data>
   <data name="RemoteServerDelete" xml:space="preserve"><value>deze server verwijderen? Zijn synchronisatie-instellingen en rapporten en de strips die voor import gekozen zijn maar nog niet gedownload, verdwijnen ook; al gekopieerde strips blijven.</value></data>
   <data name="RemoteServerUsedFor" xml:space="preserve"><value>Gebruikt voor</value></data>
-  <data name="SyncRemoteServersLink" xml:space="preserve"><value>Servers en hun sleutels staan op de pagina Andere servers.</value></data>
+  <data name="SyncRemoteServersLink" xml:space="preserve"><value>Servers en hun sleutels staan onder Andere servers.</value></data>
   <data name="RemoteImportTitle" xml:space="preserve"><value>Importeren van een andere server</value></data>
   <data name="RemoteImportIntro" xml:space="preserve"><value>Zoek op een Komga- of StripWolf-server naar strips, vink aan wat je wilt en kies een bibliotheek: ze worden een voor een gedownload in haar importmap en vanaf daar geïmporteerd zoals elk bestand dat je daar neerzet. Strips die deze server al heeft, zijn gemarkeerd en niet aangevinkt.</value></data>
   <data name="RemoteImportNoServers" xml:space="preserve"><value>Voeg eerst een server toe:</value></data>
@@ -2546,6 +2544,11 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="SettingsUnsaved" xml:space="preserve"><value>Gewijzigd, nog niet opgeslagen</value></data>
   <data name="SettingsUnsavedCount_1" xml:space="preserve"><value>1 wijziging nog niet opgeslagen</value></data>
   <data name="SettingsUnsavedCount_2" xml:space="preserve"><value>{0} wijzigingen nog niet opgeslagen</value></data>
+  <data name="LibraryTab_overview" xml:space="preserve"><value>Overzicht</value></data>
+  <data name="LibraryTab_cleanup" xml:space="preserve"><value>Opruimen</value></data>
+  <data name="LibraryTab_transfer" xml:space="preserve"><value>Import en sync</value></data>
+  <data name="WaitingForYou_1" xml:space="preserve"><value>1 item wacht op je beslissing</value></data>
+  <data name="WaitingForYou_2" xml:space="preserve"><value>{0} items wachten op je beslissing</value></data>
   <data name="SettingsTab_scanning" xml:space="preserve"><value>Scannen</value></data>
   <data name="SettingsTab_catalogues" xml:space="preserve"><value>Catalogi</value></data>
   <data name="SettingsTab_reading" xml:space="preserve"><value>Lezen en bestanden</value></data>
@@ -2573,7 +2576,6 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="TaskType_FindMissingBooks" xml:space="preserve"><value>Ontbrekende boeken op andere servers zoeken</value></data>
   <data name="MissingBooks" xml:space="preserve"><value>Ontbrekende boeken</value></data>
   <data name="MissingBooksIntro" xml:space="preserve"><value>Series met gaten in hun nummering. De server zoekt de ontbrekende boeken zelf op je andere servers; er wordt pas iets gedownload als je het ophaalt. Opgehaalde boeken gaan via de importmap van hun bibliotheek.</value></data>
-  <data name="MissingAllLibraries" xml:space="preserve"><value>Alle bibliotheken</value></data>
   <data name="MissingFilterOpen" xml:space="preserve"><value>Ontbrekend</value></data>
   <data name="MissingFilterFound" xml:space="preserve"><value>Op een andere server</value></data>
   <data name="MissingFilterNotFound" xml:space="preserve"><value>Niet gevonden</value></data>
@@ -2606,7 +2608,7 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="MissingRetrieved_1" xml:space="preserve"><value>1 boek wordt gedownload</value></data>
   <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} boeken worden gedownload</value></data>
   <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} heeft nog geen importmap. Stel er een in om boeken op te halen:</value></data>
-  <data name="MissingOnImportPage" xml:space="preserve"><value>zie de importpagina</value></data>
+  <data name="MissingOnImportPage" xml:space="preserve"><value>zie Importmappen</value></data>
   <data name="KeyPage_GoogleBooksApi" xml:space="preserve"><value>Books API bij Google inschakelen</value></data>
   <data name="KeyPage_GoogleCredentials" xml:space="preserve"><value>API-sleutel bij Google aanmaken</value></data>
   <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Gratis Metron-account aanmaken</value></data>

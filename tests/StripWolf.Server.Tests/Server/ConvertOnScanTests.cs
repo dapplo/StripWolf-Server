@@ -111,6 +111,10 @@ public class ConvertOnScanTests
         });
         Assert.Contains(history, entry => entry!["source"]!.GetValue<string>() == "PDF");
         Assert.Contains(history, entry => entry!["source"]!.GetValue<string>() == "EPUB");
+        // of one library: the book's, or none
+        var historyLibrary = history[0]!["libraryId"]!.GetValue<string>();
+        Assert.Equal(2, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/conversions/history?library_id={historyLibrary}", Ct)))["content"]!.AsArray().Count);
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions/history?library_id=other", Ct)))["content"]!.AsArray());
         // paging: newest first, the cursor leads to the older one
         var first = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions/history?size=1", Ct));
         Assert.Single(first["content"]!.AsArray());

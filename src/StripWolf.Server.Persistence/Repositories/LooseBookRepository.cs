@@ -7,6 +7,9 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// <summary>Loose books (one-shots in a library's root or one-shots folder) and their joins to series (<c>loose_book_join</c>, docs/loose-books.md)</summary>
 public sealed class LooseBookRepository(Database database) : ILooseBookRepository
 {
+    /// <summary>A loose book <c>b</c> of the series <c>s</c>: a one-shot that is not deleted, ignored or superseded</summary>
+    private static readonly string Loose = $"s.oneshot = 1 AND b.deleted_date IS NULL AND s.deleted_date IS NULL AND {SupersedeSql.Counted("b")}";
+
     public Task<Dictionary<string, string>> JoinsAsync(string libraryId, CancellationToken cancellationToken = default) =>
         database.ReadAsync(session =>
         {
@@ -56,7 +59,7 @@ public sealed class LooseBookRepository(Database database) : ILooseBookRepositor
                 JOIN series s ON s.id = b.series_id
                 JOIN book_metadata m ON m.book_id = b.id
                 LEFT JOIN book_comicinfo ci ON ci.book_id = b.id
-                WHERE b.library_id = $l AND s.oneshot = 1 AND b.deleted_date IS NULL AND s.deleted_date IS NULL AND {SupersedeSql.Counted("b")}
+                WHERE b.library_id = $l AND {Loose}
                 ORDER BY b.name COLLATE NOCASE, b.id
                 """);
             command.P("$l", libraryId);
@@ -68,6 +71,19 @@ public sealed class LooseBookRepository(Database database) : ILooseBookRepositor
                     reader.StrOrNull(6), reader.StrOrNull(7), reader.StrOrNull(8), reader.GetString(9)));
             }
             return list;
+        }, cancellationToken);
+
+    public Task<Dictionary<string, int>> CountLooseAsync(CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command($"SELECT b.library_id, COUNT(*) FROM series s JOIN book b ON b.series_id = s.id WHERE {Loose} GROUP BY b.library_id");
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                counts[reader.GetString(0)] = reader.GetInt32(1);
+            }
+            return counts;
         }, cancellationToken);
 
     public Task<LooseBookTwin?> FindTwinAsync(string libraryId, string bookId, string hash, string isbn, CancellationToken cancellationToken = default) =>

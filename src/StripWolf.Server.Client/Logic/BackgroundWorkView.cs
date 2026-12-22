@@ -2,7 +2,7 @@ using StripWolf.Server.Client.Services;
 
 namespace StripWolf.Server.Client.Logic;
 
-/// <summary>How the server's background tasks are shown: the navigation dot's title and the list on "Manage libraries"</summary>
+/// <summary>How the server's background tasks are shown: the navigation dot's title and the list on the Libraries page</summary>
 public static class BackgroundWorkView
 {
     /// <summary>How many waiting tasks the list names before "and N more"</summary>
@@ -28,7 +28,7 @@ public static class BackgroundWorkView
     public static (string Type, string Library) Line(BackgroundTaskDto task, IReadOnlyDictionary<string, string> libraryNames) =>
         (Text.TaskType(task.Type), task.LibraryId is null ? Text.BackgroundWorkServer : libraryNames.GetValueOrDefault(task.LibraryId, task.LibraryId));
 
-    /// <summary>The link to a library's card on "Manage libraries" (its heading <c>lib-{id}</c>), from a line of the background work</summary>
+    /// <summary>The link to a library's card on the Libraries page (its heading <c>lib-{id}</c>), from a line of the background work</summary>
     public static string CardLink(string libraryId) => "admin/libraries#lib-" + Uri.EscapeDataString(libraryId);
 
     /// <summary>

@@ -39,6 +39,19 @@ public static class LibraryEndpoints
         admin.MapGet("", async (HttpContext context, ILibraryRepository libraries) =>
             TypedResults.Ok((await libraries.ListAsync(LibraryAccess.All, context.RequestAborted)).Select(library => library.ToAdminDto()).ToList()));
 
+        // what waits for an admin on the pages about the libraries (docs/stripwolf-api.md, "GET admin/libraries/attention")
+        admin.MapGet("/attention", async (HttpContext context, LibraryAttentionService attention, ILibraryRepository libraries, CountsCache cache) =>
+        {
+            var user = context.CurrentUser();
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(await cache.GetAsync("library-attention:" + user.Id, async cancellationToken =>
+            {
+                var counts = await attention.CountAsync(user.Access, cancellationToken);
+                var visible = await libraries.ListAsync(user.Access, cancellationToken);
+                return ToDto(counts, visible.Select(library => library.Id));
+            }, context.RequestAborted));
+        });
+
         admin.MapGet("/{id}", async (string id, HttpContext context, ILibraryRepository libraries) =>
             TypedResults.Ok((await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) ?? throw ServiceException.NotFound()).ToAdminDto()));
 
@@ -292,6 +305,14 @@ public static class LibraryEndpoints
             Queue(id, context, libraries, queue, new RefreshMetadataTask(id)));
         admin.MapPost("/{id}/empty-trash", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
             Queue(id, context, libraries, queue, new EmptyTrashTask(id)));
+    }
+
+    private static LibrariesAttentionDto ToDto(LibraryAttention counts, IEnumerable<string> libraryIds)
+    {
+        LibraryAttentionDto Of(Func<LibraryTally, int> count, int sync) => new(count(counts.Ignored), count(counts.Duplicates), count(counts.RepeatedPages),
+            count(counts.LooseBooks), count(counts.MissingBooks), count(counts.Conversions), count(counts.Imports), sync);
+        return new LibrariesAttentionDto(Of(tally => tally.All, counts.Sync),
+            libraryIds.ToDictionary(id => id, id => Of(tally => tally.Libraries.GetValueOrDefault(id), 0), StringComparer.Ordinal));
     }
 
     private static async Task<IResult> Queue(string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue, ServerTask task)

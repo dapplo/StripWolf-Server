@@ -5,7 +5,7 @@ namespace StripWolf.Server.StripWolfApi;
 /// <summary>
 /// The conversion worker for admins (docs/stripwolf-api.md, "Conversions"): <c>GET conversions</c> (queue, current book, failures,
 /// the converted cache), <c>GET conversions/history</c> (finished conversions) and <c>POST conversions/{bookId}</c> ("convert now" and "retry"). Books and failures of libraries outside the
-/// admin's own access are not shown (the counts are server-wide).
+/// admin's own access are not shown (the counts are server-wide). <c>library_id</c> keeps one library's books.
 /// </summary>
 public static class ConversionAdminEndpoints
 {
@@ -13,18 +13,18 @@ public static class ConversionAdminEndpoints
     {
         var group = app.MapGroup(Api.AdminPrefix + "/conversions").RequireAuthorization(Policies.Admin);
 
-        group.MapGet("", async (HttpContext context, ConversionService conversions, ILibraryRepository libraries) =>
+        group.MapGet("", async (HttpContext context, ConversionService conversions, ILibraryRepository libraries, string? library_id) =>
         {
             var visible = (await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted)).Select(library => library.Id).ToHashSet(StringComparer.Ordinal);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok((await conversions.GetOverviewAsync(visible.Contains, context.RequestAborted)).ToDto());
+            return TypedResults.Ok((await conversions.GetOverviewAsync(visible.Contains, string.IsNullOrEmpty(library_id) ? null : library_id, context.RequestAborted)).ToDto());
         });
 
         // the finished conversions, newest first: what, why, where the CBZ went, how long it took (?before= the previous page's nextBefore)
-        group.MapGet("/history", async (HttpContext context, ILibraryRepository libraries, IConversionHistoryRepository history, long? before, int? size) =>
+        group.MapGet("/history", async (HttpContext context, ILibraryRepository libraries, IConversionHistoryRepository history, long? before, int? size, string? library_id) =>
         {
             var visible = (await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted)).ToDictionary(library => library.Id, library => library.Name, StringComparer.Ordinal);
-            var page = await history.ListAsync(visible.Keys, before, Math.Clamp(size ?? 50, 1, 200), context.RequestAborted);
+            var page = await history.ListAsync(string.IsNullOrEmpty(library_id) ? visible.Keys : visible.Keys.Where(id => id == library_id).ToList(), before, Math.Clamp(size ?? 50, 1, 200), context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok((page with
             {

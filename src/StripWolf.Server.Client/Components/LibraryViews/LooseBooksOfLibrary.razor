@@ -1,0 +1,278 @@
+@inherits LibraryView
+
+@if (_books is { } loaded)
+{
+    <div class="chips reason-chips" role="group" aria-label="@Text.LooseBooksState">
+        @foreach (var (filter, label) in Filters)
+        {
+            <button type="button" class="chip @(_filter == filter ? "accent" : "")" aria-pressed="@(_filter == filter ? "true" : "false")"
+                    data-testid="@($"loose-filter-{filter}")" @onclick="() => SetFilter(filter)">@label</button>
+        }
+        <span class="muted small" data-testid="loose-count">@Text.LooseBooksCount(loaded.Books.Count)</span>
+        @if (loaded.Sure > 0)
+        {
+            <button type="button" class="btn small primary" disabled="@_busy" data-testid="loose-join-sure" @onclick="JoinSureAsync"><Icon Name="check" /> @Text.LooseBooksJoinSure(loaded.Sure)</button>
+        }
+    </div>
+}
+
+@if (_books is null)
+{
+    <div class="spinner"></div>
+}
+else if (_books.Books.Count == 0)
+{
+    <div class="empty" data-testid="loose-none">@Text.LooseBooksNone</div>
+}
+else
+{
+    var shown = Visible().ToList();
+    @if (shown.Count == 0)
+    {
+        <div class="empty">@Text.NothingFound</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table ignored-table loose-table">
+                <thead>
+                    <tr>
+                        <th scope="col">@Text.Book</th>
+                        <th scope="col">@Text.LooseBooksSuggested</th>
+                        <th scope="col">@Text.LooseBooksState</th>
+                        <th scope="col"><span class="visually-hidden">@Text.LooseBooksJoin</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var book in shown.Take(_limit))
+                    {
+                        <tr @key="book.BookId" data-testid="loose-book" data-book="@book.BookId" data-sure="@(book.Sure ? "true" : "false")">
+                            <td class="file-cell">
+                                <a class="file-name" href="@($"book/{Uri.EscapeDataString(book.BookId)}")">@book.Name</a>
+                                <span class="muted small mono file-path">@book.Path</span>
+                            </td>
+                            <td class="file-cell">
+                                @if (book.SuggestedSeriesTitle is { } title)
+                                {
+                                    @if (book.SuggestedSeriesId is { } seriesId)
+                                    {
+                                        <a class="file-name" href="@($"series/{Uri.EscapeDataString(seriesId)}")" data-testid="loose-suggested">@title</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="file-name" data-testid="loose-suggested">@title</span>
+                                    }
+                                    <span class="muted small">@(book.Number is { Length: > 0 } number ? $"{Text.Number} {number} · " : "")@Text.LooseBooksFrom(book.Sources)</span>
+                                }
+                                else
+                                {
+                                    <span class="muted">@Text.LooseBooksNoSuggestion</span>
+                                }
+                            </td>
+                            <td class="small">
+                                @if (book.Sure)
+                                {
+                                    <span class="chip small-chip tag-ok" data-testid="loose-state">@Text.LooseBooksSure</span>
+                                }
+                                else if (book.Reason is { } reason)
+                                {
+                                    <span class="chip small-chip @(book.Twin is null ? "" : "tag-warn")" data-testid="loose-state" data-reason="@reason">@Text.LooseBookReason(reason, book.Number, book.Twin?.Name, book.Twin?.SeriesTitle)</span>
+                                    @if (book.Twin is { } twin)
+                                    {
+                                        <span class="check-state">
+                                            <a href="@($"book/{Uri.EscapeDataString(twin.BookId)}")">@twin.Name</a> ·
+                                            <a href="@LibraryTabs.Link(LibraryTabs.Duplicates, LibraryId)" data-testid="loose-duplicates">@Text.LooseBooksDuplicatesLink</a>
+                                        </span>
+                                    }
+                                }
+                            </td>
+                            <td class="actions">
+                                @if (_choosing == book.BookId)
+                                {
+                                    <form class="loose-choose" @onsubmit="() => JoinChosenAsync(book)">
+                                        <input type="text" list="@SeriesListId" class="input" @bind="_chosenTitle" placeholder="@Text.LooseBooksSeriesPlaceholder"
+                                               aria-label="@Text.Series" data-testid="loose-series-input" />
+                                        <button type="submit" class="btn small primary" disabled="@_busy" data-testid="loose-join-chosen">@Text.LooseBooksJoin</button>
+                                        <button type="button" class="btn small" @onclick="() => _choosing = null">@Text.Cancel</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    @if (book.SuggestedSeriesId is { } target)
+                                    {
+                                        <button type="button" class="btn small @(book.Sure ? "primary" : "")" disabled="@_busy" data-testid="loose-join"
+                                                aria-label="@Text.LooseBooksJoinTo(book.SuggestedSeriesTitle ?? "")" @onclick="() => JoinAsync(book, target)">@Text.LooseBooksJoin</button>
+                                    }
+                                    <button type="button" class="btn small" disabled="@_busy" data-testid="loose-other" @onclick="() => ChooseAsync(book)">@Text.LooseBooksOtherSeries</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (shown.Count > _limit)
+        {
+            <button type="button" class="btn small" @onclick="() => _limit += PageSize">@Text.LooseBooksShowMore</button>
+        }
+    }
+}
+<datalist id="@SeriesListId">
+    @foreach (var series in _series) { <option value="@series.Title"></option> }
+</datalist>
+
+@if (_joins is { Count: > 0 } joins)
+{
+    <section class="panel loose-joined" data-testid="loose-joined">
+        <h2>@Text.LooseBooksJoinedTitle</h2>
+        <p class="muted small">@Text.LooseBooksJoinedHint</p>
+        <div class="table-wrap">
+            <table class="table ignored-table">
+                <tbody>
+                    @foreach (var join in joins)
+                    {
+                        <tr @key="join.Path" data-testid="loose-join-row">
+                            <td class="file-cell">
+                                @if (join.BookId is { } bookId)
+                                {
+                                    <a class="file-name" href="@($"book/{Uri.EscapeDataString(bookId)}")">@join.BookName</a>
+                                }
+                                <span class="muted small mono file-path">@join.RelativePath@(join.BookId is null ? " · " + Text.LooseBooksFileGone : "")</span>
+                            </td>
+                            <td class="file-cell">
+                                @if (join.SeriesId is { } seriesId)
+                                {
+                                    <a href="@($"series/{Uri.EscapeDataString(seriesId)}")">@join.SeriesTitle</a>
+                                }
+                                else
+                                {
+                                    <span class="muted">@Text.LooseBooksSeriesGone</span>
+                                }
+                            </td>
+                            <td class="actions">
+                                <button type="button" class="btn small" disabled="@_busy" data-testid="loose-undo" @onclick="() => UnjoinAsync(join)">@Text.LooseBooksUndo</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    private const int PageSize = 200;
+
+    /// <summary>The series to choose from; its own for each library, as the page can show several</summary>
+    private string SeriesListId => "loose-series-" + LibraryId;
+
+    private LooseBooksDto? _books;
+    private List<LooseBookJoinDto>? _joins;
+    private List<LooseBookSeriesDto> _series = [];
+    private string _filter = "all";
+    private int _limit = PageSize;
+    private bool _busy;
+    private string? _choosing;
+    private string _chosenTitle = "";
+
+    private static (string Filter, string Label)[] Filters =>
+        [("all", Text.LooseBooksFilterAll), ("sure", Text.LooseBooksFilterSure), ("check", Text.LooseBooksFilterCheck), ("same", Text.LooseBooksFilterSame)];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override Task LibraryChangedAsync() => ReloadAsync();
+
+    private IEnumerable<LooseBookDto> Visible() => (_books?.Books ?? []).Where(book => _filter switch
+    {
+        "sure" => book.Sure,
+        "check" => !book.Sure && book.Twin is null && book.SuggestedSeriesId is not null,
+        "same" => book.Twin is not null,
+        _ => true,
+    });
+
+    private void SetFilter(string filter)
+    {
+        _filter = filter;
+        _limit = PageSize;
+    }
+
+    private async Task ReloadAsync()
+    {
+        _books = null;
+        _joins = null;
+        _series = [];
+        _choosing = null;
+        _limit = PageSize;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var token = RestartToken();
+        await TryAsync(async () =>
+        {
+            var books = Api.LooseBooksAsync(LibraryId, token);
+            var joins = Api.LooseBookJoinsAsync(LibraryId, token);
+            _books = await books;
+            _joins = await joins;
+        });
+    }
+
+    private async Task ChooseAsync(LooseBookDto book)
+    {
+        _choosing = book.BookId;
+        _chosenTitle = book.SuggestedSeriesTitle ?? "";
+        if (_series.Count == 0)
+        {
+            await TryAsync(async () => _series = await Api.LooseBookSeriesAsync(LibraryId));
+        }
+    }
+
+    private Task JoinChosenAsync(LooseBookDto book)
+    {
+        var title = _chosenTitle.Trim();
+        var matches = _series.Where(series => string.Equals(series.Title, title, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        if (matches.Count != 1)
+        {
+            Toaster.Error(Text.LooseBooksUnknownSeries);
+            return Task.CompletedTask;
+        }
+        return JoinAsync(book, matches[0].Id);
+    }
+
+    private Task JoinAsync(LooseBookDto book, string seriesId) => RunAsync(async () =>
+    {
+        var result = await Api.JoinLooseBooksAsync(LibraryId, [(book.BookId, seriesId)]);
+        Toaster.Info(Text.LooseBooksJoined(result.Joined));
+    });
+
+    private Task JoinSureAsync() => RunAsync(async () =>
+    {
+        var result = await Api.JoinSureLooseBooksAsync(LibraryId);
+        Toaster.Info(Text.LooseBooksJoined(result.Joined));
+    });
+
+    private Task UnjoinAsync(LooseBookJoinDto join) => RunAsync(async () =>
+    {
+        await Api.UnjoinLooseBookAsync(LibraryId, join.Path);
+        Toaster.Info(Text.LooseBooksUndone);
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        try
+        {
+            if (await TryAsync(action))
+            {
+                _choosing = null;
+                await LoadAsync();
+                await OnChanged.InvokeAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

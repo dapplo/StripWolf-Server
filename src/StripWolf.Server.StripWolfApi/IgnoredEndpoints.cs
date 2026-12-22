@@ -42,7 +42,7 @@ public static class IgnoredEndpoints
         group.MapGet("/ignored/summary", async (HttpContext context, IIgnoredFileRepository ignored) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok((await ignored.SummaryAsync(context.CurrentUser().Access, context.RequestAborted)).ToDto());
+            return TypedResults.Ok((await ignored.SummaryAsync(context.CurrentUser().Access, Filters(context).LibraryId, context.RequestAborted)).ToDto());
         });
 
         group.MapPost("/ignored/{id}/include", (string id, HttpContext context, IIgnoredFileRepository ignored) =>

@@ -91,7 +91,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   after a gap in the stream every page loads again. The pages (home, library grid, series, book) reload in place, keeping the
   scroll position, and send those requests with `X-StripWolf-Refresh: live` (not counted as someone waiting, so a scan keeps its
   workers; every request of the admin pages carries `X-StripWolf-Refresh: admin`, their images `?refresh=admin`); the navigation reloads the library list on library events and shows admins the number of background tasks
-  (`TaskQueueStatus`), or the percentage of a running scan (`StripWolfScanProgress`, a StripWolf event; the "Manage libraries"
+  (`TaskQueueStatus`), or the percentage of a running scan (`StripWolfScanProgress`, a StripWolf event; the Libraries
   page shows the whole progress per library with `Components/ScanProgressPanel.razor` and loads `GET
   /api/stripwolf/v1/admin/tasks/progress` when it opens). Its "Background work" panel is a table (`Logic/BackgroundWorkView.cs`):
   running, paused and waiting tasks (numbered in run order) and each library's conversions, with the library linked to its card
@@ -113,8 +113,14 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   the media status ("Solid archive (converted)", "(waiting for conversion)", "(converting)", "(not converted)"), and offers
   "Download as CBZ" like for PDFs; the "Conversions" admin page labels each job and failure with its `source` ("PDF", "EPUB",
   "Solid RAR", "Solid 7z"), and names each library in `targetProblems` (its CBZ target is no longer writable) with the reason.
-- The ignored files list (`docs/stripwolf-api.md`, "Ignored files"): the admin page `/admin/ignored` (filters by library,
-  reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; "Check again" for every file the server sorted by itself
+- The Libraries page (`/admin/libraries`, `Pages/Admin/Libraries.razor`) gathers everything about the libraries in tabs:
+  `Logic/LibraryTabs.cs` maps the tabs to their views, the address names the view and the chosen library
+  (`?tab=duplicates&library=<id>`), and the numbers come from `GET admin/libraries/attention` (when the page opens, a view is opened or
+  changes something, and when the background work is done). The page owns the title, the library filter and the admin check; a view
+  (`Components/LibraryViews/`, base `LibraryView`) gets `LibraryId` and reports changes with `OnChanged`. A new page about the libraries becomes
+  a view there. `Components/TabBar.razor` draws the tabs of this page and of Settings. The views' earlier addresses (`/admin/duplicates`, ...)
+  lead to them (`Pages/Admin/LibraryPageMoved.razor`).
+- The ignored files list (`docs/stripwolf-api.md`, "Ignored files"): the view `ignored` of the Libraries page (`IgnoredFilesView.razor`; reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; "Check again" for every file the server sorted by itself
   (needs a look, text book, unreadable, encrypted, unsupported; `ignored/{id}/check-again`); for a PDF that needs a look or is a
   text book, why (from `samples`, `Logic/ContentSamplesView`): the sampled pages counted as comic, text and unclear, what a comic
   (or text book) needs, a "Pages looked at" list with a reader link per page, the pictures' share and the text on it (lettering in
@@ -122,9 +128,9 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   before samples were kept; and "Check all again" above the list
   for every such file the filters show (`ignored/check-again`, after a confirmation; while it runs, a line per library with a bar counts down the files left, from the live scan progress; the count is shown when one reason is chosen;
   the toast says how many stored CBZs of PDFs are made again; the row then shows "Queued", "Checking now…" or "Queued, background work is paused" from the list's `check` until the check ran, polling every 3 s besides the book's live change, then "Checked again …: still failing" ("…: no change" for a file that needs a look or a text book), or a toast that the file can be read now (or, for those, that it is no longer listed); the button stays disabled while a check waits; other failed rows show when they were last read); for a file with pages (`pagesCount`) a small cover, its name linking to the book page and a "Look" button opening the reader (primary for "Needs a look"), which work for files kept out of the catalogue too because admins reach them by id; a download link; a card layout on
-  phones), a count badge next to "Ignored files" in the admin navigation (`ignored/summary`: `needsALook` + `failed`), the
+  phones), the
   library editor's "Include text books" switch (`includeTextBooks`; "Convert text books too" is disabled while it is off) and
-  "Ignore this file" on the book page for admins. Against a server without the list the badge stays hidden.
+  "Ignore this file" on the book page for admins.
 - Pairing (`docs/stripwolf-api.md`, "Pairing"): the account page's "Connect the StripWolf app" panel prefills the address with
   `capabilities.publicUrl` or the browser's origin (editable; warnings for localhost, private and Tailscale addresses and plain
   http, from `PairingAddress.Warnings` in Contracts), takes an optional device name, and shows the QR code, the short code, a
@@ -134,19 +140,19 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   attributes only: no JavaScript, no style attribute (CSP). `QrCodeTests` compare it module by module with the QRCoder package
   (tests only); the e2e run decodes the rendered SVG with its own decoder (`tests/e2e/qrdecode.js`: format BCH, Reed-Solomon
   syndromes, byte mode).
-- Duplicates and barcode ISBNs (`docs/stripwolf-api.md`, "GET duplicates"; `docs/architecture.md`, "Barcodes"): the admin page
-  `/admin/duplicates` (`Pages/Admin/Duplicates.razor`; filters by library (`?library=`) and reason chips; each group with its
+- Duplicates and barcode ISBNs (`docs/stripwolf-api.md`, "GET duplicates"; `docs/architecture.md`, "Barcodes"): the view
+  `duplicates` of the Libraries page (`DuplicatesView.razor`; reason chips; each group with its
   reason and key, a "Why" sentence (identical bytes, the same ISBN with different files, warning when a barcode ISBN is
   involved, or the same non-ISBN barcode number, saying whether it came from ComicInfo or the back cover) and its books with library, series, path, writable/read-only library, "converted CBZ", size, format, pages and read
   state, linking to book and series; a "Keep" radio per book (`PUT admin/duplicates/choice`), "Undo choice", "Delete the other copies"
   only when every other copy is in a writable library (a confirmation, then `DELETE books/{id}` per copy), the
   "Not decided"/"Decided" chips (`decided=`), the cleanup list download as CSV or text (`GET admin/duplicates/cleanup`, library filter
-  carried over); a pager), linked from the admin navigation, the links row of "Manage libraries" and a library card's "Needs attention"
+  carried over); a pager), linked from a library card's "Needs attention"
   ("2 groups of duplicates"). The library card's Identified row ("n of m books (p %)", `LibraryCardView.Identified`, linking to the statistics),
   the scan panel's "Reading barcodes: x of y" with books read and ISBNs found, the library editor's "ISBN from the barcode on the
   back cover" switch (`importBarcodeIsbn`) and the book page's ISBN with its source, linked to a search; the "Fill in book details by
   ISBN (online)" switch (`lookupIsbnMetadata`) and, for admins, the book page's "Fill in by ISBN" button (`POST books/{id}/isbn-lookup`).
-- The conversions view (`docs/stripwolf-api.md`, "Conversions"): the admin page `/admin/conversions` shows the running book with
+- The conversions view (`docs/stripwolf-api.md`, "Conversions"): the view `conversions` of the Libraries page shows the running book with
   a progress bar, the number of waiting books and the next ten ("Convert now"), failures with their reason ("Retry"), the
   converted cache, the notice "N books not pre-converted" when its share for conversions ahead of time is full, and the
   notice "Conversions are paused" with the full folder, its free space and what the next book needs (`paused`); it refreshes
@@ -157,8 +163,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   text box that hides its characters: next to a password box a browser fills in a login it saved for the site, despite
   `autocomplete="off"`. Settings forms have `autocomplete="off"`, so nothing is suggested in their other boxes either.
   `BrowserFillTests` enforce this.
-- The remote sync (`docs/remote-sync.md`, `docs/stripwolf-api.md` "Remote sync"): the admin page `/admin/sync`
-  (`Pages/Admin/Sync.razor`) lists the remotes with their last run ("Sync now", "Check only", "Stop", edit, delete), the reports
+- The remote sync (`docs/remote-sync.md`, `docs/stripwolf-api.md` "Remote sync"): the view `sync` of the Libraries page
+  (`SyncView.razor`) lists the remotes with their last run ("Sync now", "Check only", "Stop", edit, delete), the reports
   and the settings (speed limits in KB/s, shared libraries); it refreshes every 2 s while a run is queued or running. The remote
   editor (`Components/SyncRemoteEditor.razor`) has the kind, address, API key ("Test connection" loads the remote's libraries), one
   select per remote library ("Don't sync" or a library with a write folder or writable root, prefilled with the stored mapping or the
@@ -168,8 +174,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   "Needs a decision" (per series a target select: the candidates, disabled when their library cannot take books, and "New series
   in" every library that can; Approve, Ignore, "Approve all suggestions"), "Remembered places" (Forget), the excluded series with
   the remote series search; `/admin/sync/runs/{id}` is one report with its books, the waiting count and new libraries. The user editor has "Sync to other servers" (`SERVER_SYNC`).
-- The import folders (`docs/imports.md`, `docs/stripwolf-api.md` "Import folders"): the admin page `/admin/import`
-  (`Pages/Admin/Import.razor`) sets an import folder per library (folder picker, "Place automatically when sure" or "Ask first"),
+- The import folders (`docs/imports.md`, `docs/stripwolf-api.md` "Import folders"): the view `import` of the Libraries page
+  (`ImportView.razor`) sets an import folder per library (folder picker, "Place automatically when sure" or "Ask first"),
   shows each folder's counts and problem, and has "Check now" and "Delete originals now" (with a confirmation). Tabs list the
   files that need a decision, are waiting, were placed or set aside; a card shows the cover, the clues with their source, the
   reason and the proposed place. "Place" accepts the proposal, "Choose…" searches the library's series or names a new one with

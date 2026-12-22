@@ -1,0 +1,550 @@
+@inherits LibraryView
+@using StripWolf.Server.Contracts.Komga
+@using StripWolf.Server.Contracts.StripWolf
+
+<div class="view-head">
+    <p class="muted">@Text.ImportIntro</p>
+    <div class="actions"><button type="button" class="btn" data-testid="import-check-now" @onclick="CheckNowAsync"><Icon Name="refresh" /> @Text.ImportCheckNow</button></div>
+</div>
+
+<section class="panel" data-testid="import-folders">
+    <h2>@Text.ImportFolders</h2>
+    @if (_folders is null)
+    {
+        <div class="spinner"></div>
+    }
+    else
+    {
+        @if (!ShownFolders.Any())
+        {
+            <p class="empty" data-testid="import-no-folders">@Text.ImportNoFolders</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table import-folders">
+                    <thead><tr><th scope="col">@Text.Library</th><th scope="col">@Text.ImportFolder</th><th scope="col">@Text.ImportMode</th><th scope="col"><span class="visually-hidden">@Text.Edit</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var folder in ShownFolders)
+                        {
+                            <tr @key="folder.LibraryId" data-testid="import-folder">
+                                <td><strong>@folder.LibraryName</strong>
+                                    <div class="muted small">@Counts(folder)</div></td>
+                                <td class="small"><code>@folder.Path</code>
+                                    @if (folder.Problem is { } problem) { <div class="form-error" data-testid="import-folder-problem">@problem</div> }
+                                    <div class="muted">@Text.ImportOriginals(folder.Originals, folder.OriginalBytes, folder.KeepOriginalsDays)</div></td>
+                                <td class="small">@Text.ImportModeName(folder.Mode)</td>
+                                <td class="actions">
+                                    @if (folder.Originals > 0)
+                                    {
+                                        <button type="button" class="btn small" data-testid="import-delete-originals" @onclick="() => _deletingOriginals = folder"><Icon Name="delete" /> @Text.ImportDeleteOriginals</button>
+                                    }
+                                    <button type="button" class="btn small" aria-label="@($"{Text.Edit}: {folder.LibraryName}")" @onclick="() => Edit(folder)"><Icon Name="edit" /></button>
+                                    <button type="button" class="btn small danger" aria-label="@($"{Text.Delete}: {folder.LibraryName}")" @onclick="() => _removing = folder"><Icon Name="delete" /></button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (_editLibraryId is null)
+        {
+            <button type="button" class="btn small" data-testid="import-add-folder" @onclick="() => Edit(null)"><Icon Name="plus" /> @Text.ImportAddFolder</button>
+        }
+        else
+        {
+            <form class="import-folder-form" autocomplete="off" @onsubmit="SaveFolderAsync" @onsubmit:preventDefault data-testid="import-folder-form">
+                <div class="field">
+                    <label for="import-library">@Text.Library</label>
+                    <select id="import-library" @bind="_editLibraryId" disabled="@_editExisting">
+                        <option value="">—</option>
+                        @foreach (var library in Session.Libraries.Where(l => _editExisting || _folders.All(f => f.LibraryId != l.Id)))
+                        {
+                            <option value="@library.Id">@library.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="import-path">@Text.ImportFolder</label>
+                    <div class="path-input"><input id="import-path" @bind="_editPath" @bind:event="oninput" placeholder="@Text.ImportFolderPlaceholder" aria-describedby="import-path-hint" />
+                        <button type="button" class="btn small" title="@Text.BrowseFoldersLabel" @onclick="() => _browse = !_browse"><Icon Name="folder" /></button></div>
+                    @if (_browse)
+                    {
+                        <FolderPicker What="@Text.ImportFolder.ToLowerInvariant()" Start="@_editPath" TestId="folder-picker-import" OnPicked="path => { _editPath = path; _browse = false; }" OnClose="() => _browse = false" />
+                    }
+                    <span id="import-path-hint" class="hint">@Text.ImportFolderHint</span>
+                </div>
+                <div class="field">
+                    <label for="import-mode">@Text.ImportMode</label>
+                    <select id="import-mode" @bind="_editMode">
+                        <option value="@ImportModes.WhenSure">@Text.ImportModeWhenSure</option>
+                        <option value="@ImportModes.Ask">@Text.ImportModeAsk</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn primary" disabled="@(_busy || string.IsNullOrEmpty(_editLibraryId) || string.IsNullOrWhiteSpace(_editPath))" data-testid="import-folder-save">@Text.Save</button>
+                    <button type="button" class="btn" @onclick="() => _editLibraryId = null">@Text.Cancel</button>
+                </div>
+            </form>
+        }
+    }
+</section>
+
+<RemoteImportPicker OnDownloaded="LoadAsync" />
+
+<div class="chips reason-chips" role="group" aria-label="@Text.Import">
+    @foreach (var (tab, label) in Tabs)
+    {
+        <button type="button" class="chip @(_tab == tab ? "accent" : "")" aria-pressed="@(_tab == tab ? "true" : "false")" data-testid="@($"import-tab-{tab}")" @onclick="() => SetTabAsync(tab)">
+            @label @if (TabCount(tab) is > 0 and var count) { <span class="count">@count</span> }
+        </button>
+    }
+</div>
+@if (BulkState is { } bulk && StateCount(bulk) is > 0 and var bulkCount)
+{
+    <div class="form-actions">
+        <button type="button" class="btn small danger" data-testid="import-delete-all" data-state="@bulk" @onclick="() => _deletingAll = bulk"><Icon Name="delete" /> @Text.ImportDeleteAll(bulk, bulkCount)</button>
+    </div>
+}
+
+@if (_items is null)
+{
+    <div class="spinner"></div>
+}
+else if (_items.Count == 0)
+{
+    <div class="empty" data-testid="import-empty">@Text.ImportNothing</div>
+}
+else
+{
+    @foreach (var item in _items)
+    {
+        <section class="panel import-item" @key="item.Id" data-testid="import-item" data-state="@item.State" data-path="@item.Path">
+            @if (_noCover.Contains(item.Id) || ImportCover.Url(item) is not { } cover)
+            {
+                <div class="import-cover"></div>
+            }
+            else
+            {
+                <img class="import-cover" src="@cover" alt="" loading="lazy" data-testid="import-cover" @onerror="() => _noCover.Add(item.Id)" />
+            }
+            <div class="import-body">
+                <h2 class="import-name">@item.Path</h2>
+                <div class="muted small">@Session.LibraryName(item.LibraryId)@(item.Format is { } format ? $" · {format}" : "")@(item.Pages > 0 ? $" · {item.Pages} p." : "") · @Text.Bytes(item.FileSize)@if (item.Converted) { <span data-testid="import-converted"> · @Text.ImportConverted</span> }</div>
+                <div class="import-state">
+                    <span class="chip @StateClass(item.State)" data-testid="import-state">@Text.ImportStateName(item.State)</span>
+                    @if (Text.ImportReasonText(item.Reason) is { Length: > 0 } reason) { <span class="small" data-testid="import-reason" data-reason="@item.Reason">@reason</span> }
+                    @if (item.Detail is { } detail) { <span class="muted small">@detail</span> }
+                </div>
+                @if (item.Clues.Count > 0)
+                {
+                    <ul class="import-clues small">
+                        @foreach (var clue in item.Clues)
+                        {
+                            <li><strong>@Text.ImportSourceName(clue.Source)@(clue.Detail is { } d ? $" ({d})" : "")</strong>: @ClueText(clue)</li>
+                        }
+                    </ul>
+                }
+                @if (item.Target is { } target && item.State != ImportStates.Discarded)
+                {
+                    <div class="import-target" data-testid="import-target">
+                        <span class="muted">@(item.State == ImportStates.Placed ? Text.ImportTabPlaced : Text.ImportGoesTo):</span>
+                        <strong>@target.Series</strong>@(target.SeriesId is null ? $" ({Text.ImportNewSeries})" : "")
+                        <span class="muted small">· @target.Folder/@target.FileName</span>
+                    </div>
+                }
+                @if (item.Quality is { } quality && item.State != ImportStates.Discarded)
+                {
+                    <div class="import-quality small" data-testid="import-quality" data-verdict="@quality.Verdict">
+                        <span class="chip @QualityClass(quality.Verdict)">@Text.ImportQualityVerdict(quality.Verdict)</span>
+                        <span class="muted">@Text.ImportQualityReason(quality.Reason)</span>
+                        @if (quality.Import is { } mine && quality.Library is { } theirs)
+                        {
+                            <div class="muted">@Text.ImportQualityCompare(QualityText(mine), QualityText(theirs))</div>
+                        }
+                    </div>
+                }
+                @if (item.State == ImportStates.Placed && item.ReplacesBookId is { } replaced)
+                {
+                    <div class="small" data-testid="import-replaced">@Text.ImportReplacesCopy · <a href="@($"book/{replaced}")">@Text.ImportShowReplaced</a></div>
+                }
+                @if (item.State == ImportStates.Placed && item.PlacedPath is { } placed)
+                {
+                    <div class="muted small">@Text.ImportPlacedAt(placed)@(item.PlacedDate is { } at ? $" · {Text.DateAndTime(at)}" : "")</div>
+                }
+                @if (_deciding == item.Id)
+                {
+                    <form class="import-decide" @onsubmit="() => PlaceAsync(item, true)" @onsubmit:preventDefault data-testid="import-decide">
+                        <div class="field">
+                            <label for="import-series-@item.Id">@Text.ImportSeriesSearch</label>
+                            <input id="import-series-@item.Id" @bind="_seriesQuery" @bind:event="oninput" @bind:after="() => SearchSeriesAsync(item.LibraryId)" placeholder="@Text.ImportSeriesSearchPlaceholder" autocomplete="off" />
+                            @if (_seriesHits.Count > 0)
+                            {
+                                <div class="chips" data-testid="import-series-hits">
+                                    @foreach (var hit in _seriesHits)
+                                    {
+                                        <button type="button" class="chip @(_seriesId == hit.Id ? "accent" : "")" @onclick="() => PickSeries(hit)">@hit.Metadata.Title@(hit.Oneshot ? $" · {Text.ImportSeriesOneshot}" : "")</button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="field">
+                            <label for="import-new-@item.Id">@Text.ImportOrNewSeries</label>
+                            <input id="import-new-@item.Id" @bind="_newSeries" @bind:event="oninput" @bind:after="() => _seriesId = null" data-testid="import-new-series" />
+                        </div>
+                        <div class="field-row">
+                            <div class="field"><label for="import-number-@item.Id">@Text.ImportNumber</label><input id="import-number-@item.Id" @bind="_number" data-testid="import-number" /></div>
+                            <div class="field"><label for="import-title-@item.Id">@Text.ImportBookTitle</label><input id="import-title-@item.Id" @bind="_title" /></div>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn primary" disabled="@_busy" data-testid="import-decide-place">@Text.ImportAccept</button>
+                            <button type="button" class="btn" @onclick="() => _deciding = null">@Text.Cancel</button>
+                        </div>
+                    </form>
+                }
+                <div class="import-actions" hidden="@(_deciding == item.Id)">
+                    @switch (item.State)
+                    {
+                        case ImportStates.NeedsDecision or ImportStates.Ready or ImportStates.Duplicate:
+                            @if (item.Target is not null)
+                            {
+                                <button type="button" class="btn small primary" disabled="@_busy" data-testid="import-accept" @onclick="() => PlaceAsync(item, false)"><Icon Name="check" /> @Text.ImportAccept</button>
+                            }
+                            <button type="button" class="btn small" data-testid="import-choose" @onclick="() => StartDecision(item)">@Text.ImportChoose</button>
+                            <button type="button" class="btn small" data-testid="import-check-again" @onclick="() => ActionAsync(item, ActionCheckAgain, null)">@Text.ImportCheckAgain</button>
+                            <button type="button" class="btn small" data-testid="import-discard" @onclick="() => ActionAsync(item, ActionDiscard, Text.ImportDiscarded)">@Text.ImportDiscard</button>
+                            <button type="button" class="btn small @(item.State == ImportStates.Duplicate ? "danger" : "")" data-testid="import-delete" @onclick="() => _deletingFile = item"><Icon Name="delete" /> @Text.ImportDeleteFile</button>
+                            @if (item.State == ImportStates.Duplicate && item.DuplicateBookId is not null && item.Reason != "SAME_FILE")
+                            {
+                                <button type="button" class="btn small @(item.Quality?.Verdict == ImportQualityVerdicts.Better ? "primary" : "")" disabled="@_busy" title="@Text.ImportReplaceHint" data-testid="import-replace" @onclick="() => ReplaceAsync(item)"><Icon Name="refresh" /> @Text.ImportReplace</button>
+                            }
+                            @if (item.DuplicateBookId is { } duplicate) { <a class="btn small" href="@($"book/{duplicate}")">@Text.ImportDuplicateOf</a> }
+                            break;
+                        case ImportStates.Failed:
+                            <button type="button" class="btn small" data-testid="import-check-again" @onclick="() => ActionAsync(item, ActionCheckAgain, null)">@Text.ImportCheckAgain</button>
+                            <button type="button" class="btn small" data-testid="import-discard" @onclick="() => ActionAsync(item, ActionDiscard, Text.ImportDiscarded)">@Text.ImportDiscard</button>
+                            <button type="button" class="btn small" data-testid="import-delete" @onclick="() => _deletingFile = item"><Icon Name="delete" /> @Text.ImportDeleteFile</button>
+                            break;
+                        case ImportStates.Discarded:
+                            <button type="button" class="btn small" data-testid="import-delete" @onclick="() => _deletingFile = item"><Icon Name="delete" /> @Text.ImportDeleteFile</button>
+                            break;
+                        case ImportStates.Placed:
+                            @if (item.BookId is { } book) { <a class="btn small" href="@($"book/{book}")" data-testid="import-show-book">@Text.ImportShowBook</a> }
+                            <button type="button" class="btn small" data-testid="import-undo" @onclick="() => _undoing = item">@Text.ImportUndo</button>
+                            break;
+                    }
+                </div>
+            </div>
+        </section>
+    }
+}
+
+@if (_removing is { } removing)
+{
+    <ConfirmDialog Message="@($"{removing.LibraryName}: {Text.ImportRemoveFolder}")" ConfirmLabel="@Text.Remove" OnCancel="() => _removing = null" OnConfirm="RemoveFolderAsync" />
+}
+@if (_deletingOriginals is { } originals)
+{
+    <ConfirmDialog Message="@($"{originals.LibraryName}: {Text.ImportDeleteOriginalsConfirm}")" ConfirmLabel="@Text.ImportDeleteOriginals" OnCancel="() => _deletingOriginals = null" OnConfirm="DeleteOriginalsAsync" />
+}
+@if (_deletingAll is { } all)
+{
+    <ConfirmDialog Title="@Text.ImportDeleteAll(all, StateCount(all))" Message="@Text.ImportDeleteAllConfirm" ConfirmLabel="@Text.ImportDeleteFile" OnCancel="() => _deletingAll = null" OnConfirm="DeleteAllAsync" />
+}
+@if (_deletingFile is { } deleting)
+{
+    <ConfirmDialog Title="@Text.ImportDeleteFile" Message="@($"{deleting.Path}: {Text.ImportDeleteFileConfirm}")" ConfirmLabel="@Text.ImportDeleteFile" OnCancel="() => _deletingFile = null" OnConfirm="DeleteFileAsync" />
+}
+@if (_undoing is { } undoing)
+{
+    <ConfirmDialog Title="@Text.ImportUndo" Message="@($"{undoing.Path}: {Text.ImportUndoConfirm}")" ConfirmLabel="@Text.ImportUndo" OnCancel="() => _undoing = null" OnConfirm="UndoAsync" />
+}
+
+@code {
+    /// <summary>Items without a cover (PDF, solid archives, a book whose cover is not made yet): an empty box instead of a broken image</summary>
+    private readonly HashSet<long> _noCover = [];
+
+    private const string ActionCheckAgain = "check-again", ActionDiscard = "discard";
+
+    private const string TabDecide = "decide", TabWaiting = "waiting", TabPlaced = "placed", TabDiscarded = "discarded";
+
+    private static readonly (string Tab, string Label)[] Tabs =
+        [(TabDecide, Text.ImportTabDecide), (TabWaiting, Text.ImportTabWaiting), (TabPlaced, Text.ImportTabPlaced), (TabDiscarded, Text.ImportTabDiscarded)];
+
+    private List<ImportFolderDto>? _folders;
+    private List<ImportItemDto>? _items;
+
+    /// <summary>The import folders of the chosen library, or all of them</summary>
+    private IEnumerable<ImportFolderDto> ShownFolders => (_folders ?? []).Where(folder => LibraryId.Length == 0 || folder.LibraryId == LibraryId);
+
+    private string _tab = TabDecide;
+    private ImportFolderDto? _removing, _deletingOriginals;
+    private ImportItemDto? _undoing, _deletingFile;
+    private string? _deletingAll;
+    private string? _editLibraryId;
+    private string _editPath = "", _editMode = ImportModes.WhenSure;
+    private bool _editExisting, _browse, _busy;
+    private long? _deciding;
+    private string _seriesQuery = "", _newSeries = "", _number = "", _title = "";
+    private string? _seriesId;
+    private List<SeriesDto> _seriesHits = [];
+
+    private static string States(string tab) => tab switch
+    {
+        TabWaiting => ImportStates.Waiting,
+        TabPlaced => ImportStates.Placed,
+        TabDiscarded => ImportStates.Discarded,
+        _ => $"{ImportStates.NeedsDecision},{ImportStates.Ready},{ImportStates.Duplicate},{ImportStates.Failed}",
+    };
+
+    /// <summary>The state whose files the current tab can delete all at once: duplicates (to decide) or files set aside</summary>
+    private string? BulkState => _tab switch
+    {
+        TabDecide => ImportStates.Duplicate,
+        TabDiscarded => ImportStates.Discarded,
+        _ => null,
+    };
+
+    private int StateCount(string state) => ShownFolders.Sum(folder => folder.Counts.GetValueOrDefault(state));
+
+    private int TabCount(string tab) => ShownFolders.Sum(folder => States(tab).Split(',').Sum(state => folder.Counts.GetValueOrDefault(state)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await TryAsync(() => FetchAsync(Token));
+        _ = PollAsync(Token);
+    }
+
+    // the files of the tab are another list, and "delete all" and a decision being made belong to the library chosen before
+    protected override Task LibraryChangedAsync()
+    {
+        _deletingAll = null;
+        return SetTabAsync(_tab);
+    }
+
+    private async Task LoadAsync()
+    {
+        await TryAsync(() => FetchAsync(Token));
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task FetchAsync(CancellationToken token)
+    {
+        var (library, tab) = (LibraryId, _tab);
+        var folders = await Api.ImportFoldersAsync(token);
+        var items = await Api.ImportItemsAsync(library, States(tab), token);
+        if (library == LibraryId && tab == _tab)
+        {
+            (_folders, _items) = (folders, items);
+        }
+    }
+
+    /// <summary>Refreshes every five seconds (files arrive and are placed in the background); not while a decision is being made</summary>
+    private async Task PollAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), token);
+                if (_deciding is not null || _editLibraryId is not null || _busy)
+                {
+                    continue;
+                }
+                await FetchAsync(token);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+        }
+    }
+
+    private async Task SetTabAsync(string tab)
+    {
+        _tab = tab;
+        _items = null;
+        _deciding = null;
+        await LoadAsync();
+    }
+
+    private string Counts(ImportFolderDto folder) =>
+        string.Join(" · ", folder.Counts.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{Text.ImportStateName(pair.Key)}: {pair.Value}"));
+
+    private static string StateClass(string state) => state switch
+    {
+        ImportStates.Placed => "ok",
+        ImportStates.NeedsDecision or ImportStates.Duplicate or ImportStates.Failed => "warn",
+        ImportStates.Ready => "accent",
+        _ => "",
+    };
+
+    private static string QualityClass(string verdict) => verdict switch
+    {
+        ImportQualityVerdicts.Better => "ok",
+        ImportQualityVerdicts.Worse => "warn",
+        _ => "",
+    };
+
+    private static string QualityText(ImportBookQualityDto quality) => quality.Width > 0 && quality.Height > 0
+        ? Text.ImportQualitySizes(quality.Width, quality.Height, quality.Pages, quality.BytesPerPage)
+        : Text.ImportQualityNoSizes(quality.Pages);
+
+    private async Task ReplaceAsync(ImportItemDto item)
+    {
+        _busy = true;
+        await TryAsync(() => Api.PlaceImportAsync(item.Id, new ImportPlaceDto(null, null, null, null) { Replace = true }), Text.ImportReplacedToast);
+        _busy = false;
+        await LoadAsync();
+    }
+
+    private static string ClueText(ImportClueDto clue) =>
+        string.Join(" · ", new[] { clue.Series, clue.Number is { } n ? "#" + n : null, clue.Title, clue.Isbn is { } isbn ? "ISBN " + isbn : null }.Where(part => part is not null));
+
+    private void Edit(ImportFolderDto? folder)
+    {
+        _editExisting = folder is not null;
+        _editLibraryId = folder?.LibraryId ?? "";
+        _editPath = folder?.Path ?? "";
+        _editMode = folder?.Mode ?? ImportModes.WhenSure;
+        _browse = false;
+    }
+
+    private async Task SaveFolderAsync()
+    {
+        if (string.IsNullOrEmpty(_editLibraryId))
+        {
+            return;
+        }
+        _busy = true;
+        if (await TryAsync(() => Api.SaveImportFolderAsync(_editLibraryId, new ImportFolderRequestDto(_editPath.Trim(), _editMode)), Text.ImportFolderSaved))
+        {
+            _editLibraryId = null;
+            await LoadAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task RemoveFolderAsync()
+    {
+        if (_removing is { } folder && await TryAsync(() => Api.DeleteImportFolderAsync(folder.LibraryId), Text.ImportFolderRemoved))
+        {
+            _removing = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteOriginalsAsync()
+    {
+        if (_deletingOriginals is not { } folder)
+        {
+            return;
+        }
+        _deletingOriginals = null;
+        await TryAsync(async () =>
+        {
+            var result = await Api.DeleteImportOriginalsAsync(folder.LibraryId);
+            Toaster.Info(Text.ImportOriginalsDeleted(result.Deleted));
+        });
+        await LoadAsync();
+    }
+
+    private async Task CheckNowAsync()
+    {
+        await TryAsync(() => Api.CheckImportsNowAsync(), Text.ImportLooking);
+        await Task.Delay(1500);
+        await LoadAsync();
+    }
+
+    private void StartDecision(ImportItemDto item)
+    {
+        _deciding = item.Id;
+        _seriesId = item.Target?.SeriesId;
+        _seriesQuery = item.Target?.SeriesId is null ? "" : item.Target.Series;
+        _newSeries = item.Target is { SeriesId: null } target ? target.Series : "";
+        _number = item.Target?.Number ?? "";
+        _title = item.Target?.Title ?? "";
+        _seriesHits = [];
+    }
+
+    private void PickSeries(SeriesDto series)
+    {
+        _seriesId = series.Id;
+        _newSeries = "";
+    }
+
+    private async Task SearchSeriesAsync(string libraryId)
+    {
+        var query = _seriesQuery.Trim();
+        if (query.Length < 2)
+        {
+            _seriesHits = [];
+            return;
+        }
+        await TryAsync(async () =>
+        {
+            var body = new SearchBody().WithoutTrash().Is("libraryId", libraryId).FullText(query).ToJson();
+            _seriesHits = [.. (await Api.SeriesListAsync(body, 0, 8, null, Token)).Content];
+        });
+    }
+
+    private async Task PlaceAsync(ImportItemDto item, bool chosen)
+    {
+        _busy = true;
+        var body = chosen
+            ? new ImportPlaceDto(_seriesId, string.IsNullOrWhiteSpace(_newSeries) || _seriesId is not null ? null : _newSeries.Trim(), _number.Trim(), _title.Trim())
+            : new ImportPlaceDto(null, null, null, null);
+        if (await TryAsync(() => Api.PlaceImportAsync(item.Id, body), Text.ImportPlaced))
+        {
+            _deciding = null;
+        }
+        _busy = false;
+        await LoadAsync();
+    }
+
+    private async Task ActionAsync(ImportItemDto item, string action, string? success)
+    {
+        await TryAsync(() => Api.ImportActionAsync(item.Id, action), success);
+        await LoadAsync();
+    }
+
+    private async Task UndoAsync()
+    {
+        if (_undoing is { } item && await TryAsync(() => Api.ImportActionAsync(item.Id, "undo"), Text.ImportUndone))
+        {
+            _undoing = null;
+        }
+        _undoing = null;
+        await LoadAsync();
+    }
+
+    private async Task DeleteFileAsync()
+    {
+        if (_deletingFile is not { } item)
+        {
+            return;
+        }
+        _deletingFile = null;
+        await TryAsync(() => Api.ImportActionAsync(item.Id, "delete"), Text.ImportFileDeleted);
+        await LoadAsync();
+    }
+
+    private async Task DeleteAllAsync()
+    {
+        if (_deletingAll is not { } state)
+        {
+            return;
+        }
+        _deletingAll = null;
+        await TryAsync(async () =>
+        {
+            var result = await Api.DeleteAllImportsAsync(LibraryId, state);
+            Toaster.Info(Text.ImportFilesDeleted(result.Deleted));
+        });
+        await LoadAsync();
+    }
+}

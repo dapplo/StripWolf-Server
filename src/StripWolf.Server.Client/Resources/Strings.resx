@@ -11,7 +11,7 @@
   <data name="ReadLists" xml:space="preserve"><value>Read lists</value></data>
   <data name="Account" xml:space="preserve"><value>Account</value></data>
   <data name="Administration" xml:space="preserve"><value>Administration</value></data>
-  <data name="AdminLibraries" xml:space="preserve"><value>Manage libraries</value></data>
+  <data name="AdminLibraries" xml:space="preserve"><value>Libraries</value></data>
   <data name="AdminUsers" xml:space="preserve"><value>Users</value></data>
   <data name="AdminServer" xml:space="preserve"><value>Server</value></data>
   <data name="SignOut" xml:space="preserve"><value>Sign out</value></data>
@@ -428,7 +428,7 @@
   <data name="RoleBookReplace" xml:space="preserve"><value>Replace books</value></data>
   <data name="RoleBookReplaceHint" xml:space="preserve"><value>Upload a file that takes the place of an existing book. The original is never changed or deleted, only hidden. Needs Upload comics.</value></data>
   <data name="RoleServerSync" xml:space="preserve"><value>Sync to other servers</value></data>
-  <data name="RoleServerSyncHint" xml:space="preserve"><value>Another StripWolf Server may copy book files from the libraries this user can see, with this user's API key, but only from libraries shared on the Sync page.</value></data>
+  <data name="RoleServerSyncHint" xml:space="preserve"><value>Another StripWolf Server may copy book files from the libraries this user can see, with this user's API key, but only from libraries shared in the sync settings.</value></data>
   <data name="LibraryAccess" xml:space="preserve"><value>Library access</value></data>
   <data name="AllLibrariesAccess" xml:space="preserve"><value>All libraries (including future ones)</value></data>
   <data name="NewUser" xml:space="preserve"><value>New user</value></data>
@@ -645,7 +645,7 @@
   <data name="Cover_LAST" xml:space="preserve"><value>Last book</value></data>
   <data name="Cover_Other" xml:space="preserve"><value>First book</value></data>
   <data name="Writable" xml:space="preserve"><value>Root is writable</value></data>
-  <data name="WritableHint" xml:space="preserve"><value>StripWolf may change files in the root folder itself: without a write folder, uploads and converted CBZ files go into the root, and the Duplicates page may delete copies there. Leave it off for folders it must never change; the server then only reads them.</value></data>
+  <data name="WritableHint" xml:space="preserve"><value>StripWolf may change files in the root folder itself: without a write folder, uploads and converted CBZ files go into the root, and copies can be deleted there under Libraries, Duplicates. Leave it off for folders it must never change; the server then only reads them.</value></data>
   <data name="WritePath" xml:space="preserve"><value>Write folder</value></data>
   <data name="WritePathPlaceholder" xml:space="preserve"><value>/library-extra/comics (optional)</value></data>
   <data name="WritePathHint" xml:space="preserve"><value>An extension of this library outside its root, for read-only libraries: uploads and the CBZ files the server converts are stored here, and the root is never touched. Uploaded books appear in this library (a folder with the same path as a series folder joins that series); converted CBZ files stay hidden in .stripwolf-converted and are used for the book they were made from. The server must be able to write there (in Docker, a writable volume).</value></data>
@@ -666,7 +666,7 @@
   <data name="Upload" xml:space="preserve"><value>Upload</value></data>
   <data name="UploadTitle" xml:space="preserve"><value>Upload comics</value></data>
   <data name="UploadIntro" xml:space="preserve"><value>Add CBZ, CBR, CB7, CBT, PDF or EPUB files to a library. They are stored in its write folder (or its root, when that is writable). Uploads keep running while you browse; do not close the tab until they are done.</value></data>
-  <data name="UploadNoLibrary" xml:space="preserve"><value>There is no library you can upload to. An administrator can give a library a write folder in Manage libraries.</value></data>
+  <data name="UploadNoLibrary" xml:space="preserve"><value>There is no library you can upload to. An administrator can give a library a write folder in Libraries.</value></data>
   <data name="UploadNotAllowed" xml:space="preserve"><value>Uploading needs the Upload role. Ask an administrator.</value></data>
   <data name="UploadLibrary" xml:space="preserve"><value>Library</value></data>
   <data name="UploadSeries" xml:space="preserve"><value>Series folder</value></data>
@@ -1011,8 +1011,6 @@
   <data name="Book" xml:space="preserve"><value>Book</value></data>
   <data name="IgnoredFiles" xml:space="preserve"><value>Ignored files</value></data>
   <data name="BackgroundWorkRunning" xml:space="preserve"><value>Background work running (scans, file checks, searches, conversions)</value></data>
-  <data name="IgnoredAttention_1" xml:space="preserve"><value>1 file needs a look</value></data>
-  <data name="IgnoredAttention_2" xml:space="preserve"><value>{0} files need a look</value></data>
   <data name="IgnoredIntro" xml:space="preserve"><value>Files the server keeps out of the comic catalogue (text books, files an admin ignored), and files that need a decision: PDFs it could not classify and files it could not read. Readers never see the ignored ones.</value></data>
   <data name="Library" xml:space="preserve"><value>Library</value></data>
   <data name="SearchByName" xml:space="preserve"><value>Search by name or path</value></data>
@@ -1068,7 +1066,7 @@
   <data name="IgnoredToast_1" xml:space="preserve"><value>{0} is now on the ignored files list.</value></data>
   <data name="UndoneToast_1" xml:space="preserve"><value>The decision for {0} was undone.</value></data>
   <data name="IgnoreThisFile" xml:space="preserve"><value>Ignore this file</value></data>
-  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Keep this file out of the catalogue (Administration, Ignored files can bring it back).</value></data>
+  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Keep this file out of the catalogue (Libraries, Ignored files can bring it back).</value></data>
   <data name="IgnoredReasonName_TEXT_BOOK" xml:space="preserve"><value>Text book</value></data>
   <data name="IgnoredReasonName_IGNORED_BY_ADMIN" xml:space="preserve"><value>Ignored by an admin</value></data>
   <data name="IgnoredReasonName_NEEDS_A_LOOK" xml:space="preserve"><value>Needs a look</value></data>
@@ -1077,7 +1075,7 @@
   <data name="IgnoredReasonName_UNSUPPORTED" xml:space="preserve"><value>Unsupported</value></data>
   <data name="IgnoredReasonName_INCLUDED" xml:space="preserve"><value>Treated as comic</value></data>
   <data name="IncludeTextBooks" xml:space="preserve"><value>List text books</value></data>
-  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Text PDFs and EPUBs (novels, manuals) are kept out of the comic catalogue and shown under Administration, Ignored files. Turn this on to list them here as "Book (text)", for download only.</value></data>
+  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Text PDFs and EPUBs (novels, manuals) are kept out of the comic catalogue and shown under Libraries, Ignored files. Turn this on to list them here as "Book (text)", for download only.</value></data>
   <data name="ConvertTextBooksNeedsInclude" xml:space="preserve"><value>Needs "List text books": text books that are not listed are never converted.</value></data>
   <data name="FindBooks" xml:space="preserve"><value>Find books</value></data>
   <data name="CoverColumn" xml:space="preserve"><value>Cover</value></data>
@@ -1191,7 +1189,7 @@
   <data name="SyncKindKomga" xml:space="preserve"><value>Komga</value></data>
   <data name="SyncKindStripWolf" xml:space="preserve"><value>StripWolf Server</value></data>
   <data name="SyncKindKomgaHint" xml:space="preserve"><value>The API key's user needs the "File download" role on the Komga server.</value></data>
-  <data name="SyncKindStripWolfHint" xml:space="preserve"><value>The API key's user needs the "Sync to other servers" role there, and its admin shares the libraries on their Sync page.</value></data>
+  <data name="SyncKindStripWolfHint" xml:space="preserve"><value>The API key's user needs the "Sync to other servers" role there, and its admin shares the libraries in their sync settings.</value></data>
   <data name="SyncUrl" xml:space="preserve"><value>Address</value></data>
   <data name="SyncUrlHint" xml:space="preserve"><value>The address you open the server with, e.g. https://comics.example.org</value></data>
   <data name="SyncApiKey" xml:space="preserve"><value>API key</value></data>
@@ -1244,7 +1242,7 @@
   <data name="SyncChosen" xml:space="preserve"><value>your choice</value></data>
   <data name="SyncAutomatic" xml:space="preserve"><value>first copy</value></data>
   <data name="SyncWaitingCount" xml:space="preserve"><value>Waiting</value></data>
-  <data name="SyncNoTargetLibrary" xml:space="preserve"><value>No library can take copies yet: give a library a write folder on Manage libraries first.</value></data>
+  <data name="SyncNoTargetLibrary" xml:space="preserve"><value>No library can take copies yet: give a library a write folder on Libraries first.</value></data>
   <data name="SyncSchedule" xml:space="preserve"><value>Sync automatically</value></data>
   <data name="SyncScheduleName_0" xml:space="preserve"><value>Never (only by hand)</value></data>
   <data name="SyncScheduleName_1" xml:space="preserve"><value>Every hour</value></data>
@@ -1256,7 +1254,7 @@
   <data name="SyncTest" xml:space="preserve"><value>Test connection</value></data>
   <data name="SyncTestOk_1" xml:space="preserve"><value>Connected: 1 library is offered.</value></data>
   <data name="SyncTestOk_2" xml:space="preserve"><value>Connected: {0} libraries are offered.</value></data>
-  <data name="SyncTestOkNone" xml:space="preserve"><value>Connected, but no library is offered: on a StripWolf Server its admin has to share libraries on the Sync page.</value></data>
+  <data name="SyncTestOkNone" xml:space="preserve"><value>Connected, but no library is offered: on a StripWolf Server its admin has to share libraries in the sync settings.</value></data>
   <data name="SyncError_UNREACHABLE" xml:space="preserve"><value>The server cannot be reached: check the address. </value></data>
   <data name="SyncError_UNAUTHORIZED" xml:space="preserve"><value>The server refused the API key.</value></data>
   <data name="SyncError_FORBIDDEN" xml:space="preserve"><value>The API key's user lacks the permission (Komga: File download; StripWolf: Sync to other servers).</value></data>
@@ -1409,10 +1407,10 @@
   <data name="ScanDiskReadsHint" xml:space="preserve"><value>How many books a scan reads from the disk at the same time (0 to 16). 0 uses the server setting, which reads as many as the scan analyzes. Spinning disks can be faster with fewer: try 2 or 1 for a two-disk mirror, and compare the MB/s while a scan runs.</value></data>
   <data name="ScanDiskReadsRange" xml:space="preserve"><value>Books read from disk at once must be 0 to 16.</value></data>
   <data name="HashPages" xml:space="preserve"><value>Find repeated pages</value></data>
-  <data name="HashPagesHint" xml:space="preserve"><value>Finds pages that recur in many books, such as a scanner's credit page or a publisher's advert, from the checksums the archives store (no extra reading). On the Repeated pages page you mark one once and readers skip it in every book. Files are never changed.</value></data>
+  <data name="HashPagesHint" xml:space="preserve"><value>Finds pages that recur in many books, such as a scanner's credit page or a publisher's advert, from the checksums the archives store (no extra reading). Under Libraries, Repeated pages you mark one once and readers skip it in every book. Files are never changed.</value></data>
   <data name="RepeatedPages" xml:space="preserve"><value>Repeated pages</value></data>
   <data name="RepeatedPagesIntro" xml:space="preserve"><value>Pages whose image is in several books, such as a scanner's credit page or a publisher's advert. Skip one and the browser reader and the StripWolf app leave it out of every book that has it, also books added later. Files are never changed: the page keeps its number and Undo brings it back.</value></data>
-  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>No library looks for repeated pages yet. Turn on "Find repeated pages" in a library's settings (Manage libraries, Edit, Scan).</value></data>
+  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>No library looks for repeated pages yet. Turn on "Find repeated pages" in a library's settings (Libraries, Edit, Scan).</value></data>
   <data name="RepeatedPagesHowFound" xml:space="preserve"><value>Found from the checksums that CBZ, CBR, CB7 and EPUB files store for every page; such pages are read once to confirm they are the same image. PDF pages are not compared.</value></data>
   <data name="RepeatedPagesToDecide" xml:space="preserve"><value>To decide</value></data>
   <data name="RepeatedPagesSkipped" xml:space="preserve"><value>Skipped</value></data>
@@ -2242,16 +2240,16 @@
   <data name="WriteDetailsToFilesHint" xml:space="preserve"><value>Off by default. When on, the server changes your comic files: whenever the details of a book or series change (edits, catalogue lookups, scans), it writes them into the ComicInfo.xml of the book's CBZ (only where it may change files) or of the CBZ it keeps of other formats. The pages stay as they are and the files keep what they say already, unless you locked a value. Good for a library that should keep its details when you move to another app or server; leave it off when other programs or people must find the files unchanged.</value></data>
   <data name="WriteDetailsToFilesNeedsPlace" xml:space="preserve"><value>The server changes no file of this library: it needs a write folder, or "Root is writable" on. Without one, nothing is written.</value></data>
   <data name="RemoteServersTitle" xml:space="preserve"><value>Remote servers</value></data>
-  <data name="RemoteServersIntro" xml:space="preserve"><value>The Komga and StripWolf Servers this server reads from, with their addresses and API keys, in one place. Use them to pick comics to import (on the Import page) and, when you turn it on, to sync a server's comics (on the Sync page). The keys never leave this server.</value></data>
+  <data name="RemoteServersIntro" xml:space="preserve"><value>The Komga and StripWolf Servers this server reads from, with their addresses and API keys, in one place. Use them to pick comics to import and, when you turn it on, to sync a server's comics. The keys never leave this server.</value></data>
   <data name="RemoteServersNone" xml:space="preserve"><value>No server added yet.</value></data>
   <data name="RemoteServerAdd" xml:space="preserve"><value>Add server</value></data>
   <data name="RemoteServerKomgaHint" xml:space="preserve"><value>Read through Komga's API: the key's user needs the FILE_DOWNLOAD role there to download comics.</value></data>
   <data name="RemoteServerSync" xml:space="preserve"><value>Sync this server's comics</value></data>
-  <data name="RemoteServerSyncHint" xml:space="preserve"><value>Off: the server is only used to pick comics to import. On: it shows up on the Sync page, where you choose which of its libraries go where.</value></data>
+  <data name="RemoteServerSyncHint" xml:space="preserve"><value>Off: the server is only used to pick comics to import. On: it shows up under "Sync from other servers", where you choose which of its libraries go where.</value></data>
   <data name="RemoteServerSaved" xml:space="preserve"><value>Server saved</value></data>
   <data name="RemoteServerDelete" xml:space="preserve"><value>delete this server? Its sync settings and reports and the comics picked to import from it that are not downloaded yet go too; comics already copied stay.</value></data>
   <data name="RemoteServerUsedFor" xml:space="preserve"><value>Used for</value></data>
-  <data name="SyncRemoteServersLink" xml:space="preserve"><value>Servers and their keys are kept on the Remote servers page.</value></data>
+  <data name="SyncRemoteServersLink" xml:space="preserve"><value>Servers and their keys are kept under Remote servers.</value></data>
   <data name="RemoteImportTitle" xml:space="preserve"><value>Import from a remote server</value></data>
   <data name="RemoteImportIntro" xml:space="preserve"><value>Search a Komga or StripWolf Server for comics, tick the ones you want and pick a library: they are downloaded into its import folder, one at a time, and imported from there like any file you put there. Comics this server already has are marked and not ticked.</value></data>
   <data name="RemoteImportNoServers" xml:space="preserve"><value>Add a server first:</value></data>
@@ -2546,6 +2544,11 @@ The link works once, until {1}.</value></data>
   <data name="SettingsUnsaved" xml:space="preserve"><value>Changed, not saved yet</value></data>
   <data name="SettingsUnsavedCount_1" xml:space="preserve"><value>1 change not saved yet</value></data>
   <data name="SettingsUnsavedCount_2" xml:space="preserve"><value>{0} changes not saved yet</value></data>
+  <data name="LibraryTab_overview" xml:space="preserve"><value>Overview</value></data>
+  <data name="LibraryTab_cleanup" xml:space="preserve"><value>Clean up</value></data>
+  <data name="LibraryTab_transfer" xml:space="preserve"><value>Import and sync</value></data>
+  <data name="WaitingForYou_1" xml:space="preserve"><value>1 item waits for your decision</value></data>
+  <data name="WaitingForYou_2" xml:space="preserve"><value>{0} items wait for your decision</value></data>
   <data name="SettingsTab_scanning" xml:space="preserve"><value>Scanning</value></data>
   <data name="SettingsTab_catalogues" xml:space="preserve"><value>Catalogues</value></data>
   <data name="SettingsTab_reading" xml:space="preserve"><value>Reading and files</value></data>
@@ -2573,7 +2576,6 @@ The link works once, until {1}.</value></data>
   <data name="TaskType_FindMissingBooks" xml:space="preserve"><value>Looking for missing books on remote servers</value></data>
   <data name="MissingBooks" xml:space="preserve"><value>Missing books</value></data>
   <data name="MissingBooksIntro" xml:space="preserve"><value>Series whose numbers have gaps. The server looks for the missing books on your remote servers by itself; nothing is downloaded until you retrieve it. Retrieved books go through the import folder of their library.</value></data>
-  <data name="MissingAllLibraries" xml:space="preserve"><value>All libraries</value></data>
   <data name="MissingFilterOpen" xml:space="preserve"><value>Missing</value></data>
   <data name="MissingFilterFound" xml:space="preserve"><value>On a remote server</value></data>
   <data name="MissingFilterNotFound" xml:space="preserve"><value>Not found</value></data>
@@ -2606,7 +2608,7 @@ The link works once, until {1}.</value></data>
   <data name="MissingRetrieved_1" xml:space="preserve"><value>1 book is being downloaded</value></data>
   <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} books are being downloaded</value></data>
   <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} has no import folder yet. Give it one to retrieve books:</value></data>
-  <data name="MissingOnImportPage" xml:space="preserve"><value>see the Import page</value></data>
+  <data name="MissingOnImportPage" xml:space="preserve"><value>see Import folders</value></data>
   <data name="KeyPage_GoogleBooksApi" xml:space="preserve"><value>Turn on the Books API at Google</value></data>
   <data name="KeyPage_GoogleCredentials" xml:space="preserve"><value>Create an API key at Google</value></data>
   <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Create a free Metron account</value></data>

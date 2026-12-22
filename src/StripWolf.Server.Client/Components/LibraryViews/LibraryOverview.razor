@@ -1,0 +1,616 @@
+@inherits LibraryView
+@using StripWolf.Server.Contracts.StripWolf
+
+<div class="view-head">
+    <div class="actions">
+        @if (_pausedSince is null && _progressLoaded)
+        {
+            <BackgroundPauseBar PausedSince="null" Changed="LoadAsync" />
+        }
+        <button type="button" class="btn primary" @onclick="() => { _editing = null; _editorOpen = true; }"><Icon Name="plus" /> @Text.NewLibrary</button>
+    </div>
+</div>
+@if (_pausedSince is not null)
+{
+    <BackgroundPauseBar PausedSince="_pausedSince" Changed="LoadAsync" />
+}
+<HeatNotice Heat="_heat" />
+@if (_tasks.Count > 0 || _libraries.Any(l => _counts.TryGetValue(l.Id, out var c) && BackgroundWorkView.Conversions(c) is not null))
+{
+    var names = _libraries.ToDictionary(l => l.Id, l => l.Name, StringComparer.Ordinal);
+    var runningTasks = _tasks.Where(t => t.Running && !t.Paused).ToList();
+    var pausedTasks = _tasks.Where(t => t.Running && t.Paused).ToList();
+    var waitingTasks = _tasks.Where(t => !t.Running).ToList();
+    var converting = _libraries.Select(l => (Library: l, Counts: _counts.GetValueOrDefault(l.Id)))
+        .Where(x => x.Counts is not null && BackgroundWorkView.Conversions(x.Counts) is not null)
+        .OrderByDescending(x => x.Counts!.ConversionsRunning).ToList();
+    <section class="panel background-work" aria-labelledby="background-work-head" data-testid="background-work">
+        <h2 id="background-work-head">@Text.BackgroundWork</h2>
+        <p class="muted small">@Text.BackgroundWorkIntro</p>
+        <div class="table-wrap">
+            <table class="table background-work-table" data-testid="background-work-table">
+                <thead>
+                    <tr><th scope="col"><span class="visually-hidden">@Text.BackgroundWorkColState</span></th><th scope="col">@Text.BackgroundWorkColTask</th><th scope="col">@Text.BackgroundWorkColLibrary</th><th scope="col">@Text.BackgroundWorkColProgress</th></tr>
+                </thead>
+                @if (runningTasks.Count > 0)
+                {
+                    <tbody data-testid="tasks-running">
+                        <tr class="group"><th colspan="4" scope="rowgroup">@Text.BackgroundWorkRunningNow</th></tr>
+                        @foreach (var task in runningTasks)
+                        {
+                            var (type, library) = BackgroundWorkView.Line(task, names);
+                            var progress = BackgroundWorkView.Progress(task, task.LibraryId is { } taskLibrary ? Live.Scans.GetValueOrDefault(taskLibrary) : null);
+                            <tr><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong>@type</strong></td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-progress">@progress</td></tr>
+                        }
+                    </tbody>
+                }
+                @if (pausedTasks.Count > 0)
+                {
+                    <tbody data-testid="tasks-paused">
+                        <tr class="group"><th colspan="4" scope="rowgroup">@Text.BackgroundWorkPausedNow</th></tr>
+                        @foreach (var task in pausedTasks)
+                        {
+                            var (type, library) = BackgroundWorkView.Line(task, names);
+                            <tr><td class="state"><Icon Name="pause" /></td><td><strong>@type</strong></td><td>@LibraryLink(task, library)</td><td></td></tr>
+                        }
+                    </tbody>
+                }
+                @if (waitingTasks.Count > 0)
+                {
+                    <tbody data-testid="tasks-waiting">
+                        <tr class="group"><th colspan="4" scope="rowgroup">@Text.BackgroundWorkWaiting(waitingTasks.Count)</th></tr>
+                        @foreach (var (task, index) in waitingTasks.Take(BackgroundWorkView.WaitingShown).Select((task, index) => (task, index)))
+                        {
+                            var (type, library) = BackgroundWorkView.Line(task, names);
+                            <tr><td class="state muted">@(index + 1)</td><td>@type</td><td>@LibraryLink(task, library)</td><td></td></tr>
+                        }
+                        @if (waitingTasks.Count > BackgroundWorkView.WaitingShown)
+                        {
+                            <tr><td></td><td colspan="3" class="muted small">@Text.BackgroundWorkMore(waitingTasks.Count - BackgroundWorkView.WaitingShown)</td></tr>
+                        }
+                    </tbody>
+                }
+                @if (converting.Count > 0)
+                {
+                    <tbody data-testid="conversions-running">
+                        <tr class="group"><th colspan="4" scope="rowgroup"><a href="@LibraryTabs.Link(LibraryTabs.Conversions)">@Text.BackgroundWorkConversions</a> <span class="muted small">@Text.BackgroundWorkConversionsHint</span></th></tr>
+                        @foreach (var (library, counts) in converting)
+                        {
+                            <tr><td class="state">@if (counts!.ConversionsRunning > 0) { <span class="task-dot" aria-hidden="true"></span> }</td><td><a href="@LibraryTabs.Link(LibraryTabs.Conversions)">@Text.BackgroundWorkConversions</a></td><td><a href="@BackgroundWorkView.CardLink(library.Id)" data-testid="task-library">@library.Name</a></td><td class="muted">@BackgroundWorkView.Conversions(counts)</td></tr>
+                        }
+                    </tbody>
+                }
+            </table>
+        </div>
+    </section>
+}
+@if (_conversions.Length > 0)
+{
+    <p class="muted small" data-testid="conversions-pending"><a href="@LibraryTabs.Link(LibraryTabs.Conversions)">@_conversions</a></p>
+}
+@if (_libraries.Count == 0 && _librariesFailed)
+{
+    <div class="empty" role="alert" data-testid="libraries-failed">
+        <p>@Text.LibrariesLoadFailed</p>
+        <button type="button" class="btn" @onclick="ReloadLibrariesAsync">@Text.Retry</button>
+    </div>
+}
+else if (_libraries.Count == 0 && !_librariesLoaded)
+{
+    <div class="empty muted" data-testid="libraries-loading">@Text.Loading</div>
+}
+else if (_libraries.Count == 0)
+{
+    <div class="empty">@Text.NoLibraries @Text.NoLibrariesAdmin</div>
+}
+else
+{
+    @foreach (var library in _libraries.Where(library => LibraryId.Length == 0 || library.Id == LibraryId))
+    {
+        var stats = _stats.GetValueOrDefault(library.Id);
+        var running = Live.Scans.TryGetValue(library.Id, out var scan) && scan.Running;
+        <section class="panel library-card" @key="library.Id" aria-labelledby="@($"lib-{library.Id}")" data-library="@library.Id">
+            <div class="page-head">
+                <h2 id="@($"lib-{library.Id}")"><a href="@($"libraries/{Uri.EscapeDataString(library.Id)}")">@library.Name</a></h2>
+                @if (library.Unavailable)
+                {
+                    <span class="chip error-text">@Text.Unavailable</span>
+                }
+            </div>
+            @if (stats is not null)
+            {
+                <dl class="library-stats" data-testid="library-stats" aria-label="@Text.LibraryStatistics">
+                    <div><dt>@Text.StatSeries</dt><dd data-testid="stat-series">@LibraryCardView.Count(stats.SeriesCount)</dd></div>
+                    <div><dt>@Text.StatBooks</dt><dd data-testid="stat-books">@LibraryCardView.Count(stats.BooksCount)</dd></div>
+                    <div><dt>@Text.StatPages</dt><dd data-testid="stat-pages">@LibraryCardView.Count(stats.PagesCount)</dd></div>
+                    <div title="@(stats.FileSizeOnDisk is null ? null : Text.StatOnDiskHint)"><dt>@(stats.FileSizeOnDisk is null ? Text.StatSize : Text.StatOnDisk)</dt><dd data-testid="stat-size">@Text.Bytes(LibraryCardView.Size(stats))</dd></div>
+                </dl>
+            }
+            <dl class="library-facts">
+                <div class="fact"><dt>@Text.LibraryLocation</dt><dd class="mono" data-testid="library-root">@library.Root</dd></div>
+                <div class="fact" data-testid="library-access">
+                    <dt>@Text.LibraryFiles</dt>
+                    <dd>
+                        @if (library.Writable)
+                        {
+                            <span class="chip tag-ok"><Icon Name="upload" /> @Text.WritableBadge</span> <span class="muted">@Text.WritableHintShort</span>
+                        }
+                        else
+                        {
+                            <span class="chip"><Icon Name="lock" /> @Text.ReadOnly</span> <span class="muted">@Text.ReadOnlyHintShort</span>
+                        }
+                        @if (library.WritePath is { } writePath)
+                        {
+                            <br /><span class="chip tag-ok" data-testid="library-write-folder"><Icon Name="upload" /> @Text.WriteFolderBadge</span> <span class="muted">@Text.WriteFolderHintShort(writePath)</span>
+                        }
+                    </dd>
+                </div>
+                <div class="fact"><dt>@Text.ScanSchedule</dt><dd data-testid="library-schedule">@LibraryCardView.Schedule(library.ScanInterval, library.ScanOnStartup)</dd></div>
+                <div class="fact"><dt>@Text.WatchingForChanges</dt><dd data-testid="library-watch">@LibraryCardView.Watching(library.WatchForChanges, library.WatchSettleSeconds)</dd></div>
+                <div class="fact" data-testid="library-last-scan">
+                    <dt>@(running ? Text.ScanningNow : Text.LastScan)</dt>
+                    <dd>
+                        @if (scan is not null)
+                        {
+                            <ScanProgressPanel Scan="scan" />
+                        }
+                        else if (stats is not null)
+                        {
+                            @LibraryCardView.LastScan(stats.LastScanDate, DateTime.UtcNow)
+                        }
+                    </dd>
+                </div>
+                <div class="fact"><dt>@Text.LibraryFormats</dt><dd>@LibraryCardView.Formats(library)</dd></div>
+                <div class="fact"><dt>@Text.ConversionToCbz</dt><dd data-testid="library-conversion">@LibraryCardView.Conversion(library)</dd></div>
+                @if (_counts.TryGetValue(library.Id, out var counts))
+                {
+                    <LibraryCounts Counts="counts" />
+                }
+                <div class="fact"><dt>@Text.LibraryMetadata</dt><dd>@LibraryCardView.Metadata(library)</dd></div>
+                @if (library.ScanDirectoryExclusions.Count > 0)
+                {
+                    <div class="fact"><dt>@Text.ExcludedFolders</dt><dd class="mono">@string.Join(", ", library.ScanDirectoryExclusions)</dd></div>
+                }
+                @if (stats is not null && LibraryCardView.Identified(stats) is { } identified)
+                {
+                    <div class="fact" title="@Text.IdentifiedHint">
+                        <dt>@Text.LibraryIdentified</dt>
+                        <dd><span data-testid="library-identified">@identified</span> <a href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/statistics")" data-testid="library-identified-how">@Text.LibraryIdentifiedHow</a></dd>
+                    </div>
+                }
+                @if (stats is not null && LibraryCardView.Reading(stats) is { } reading)
+                {
+                    <div class="fact"><dt>@Text.YourReading</dt><dd data-testid="library-reading">@reading</dd></div>
+                }
+                @if (stats is not null && LibraryCardView.Attention(stats) is { Count: > 0 } attention)
+                {
+                    <div class="fact" data-testid="library-attention">
+                        <dt>@Text.NeedsAttention</dt>
+                        <dd>
+                            <ul class="chips">
+                                @foreach (var (kind, text) in attention)
+                                {
+                                    @switch (kind)
+                                    {
+                                        case "errors":
+                                            <li class="chip error-text" data-testid="library-errors"><a href="@ScanProgressView.IgnoredLink(library.Id)">@text</a></li>
+                                            break;
+                                        case "trash":
+                                            <li class="chip" title="@Text.TrashHint" data-testid="library-trash">@text</li>
+                                            break;
+                                        case "duplicates":
+                                            <li class="chip" data-testid="library-duplicates"><a href="@LibraryCardView.DuplicatesLink(library.Id)">@text</a></li>
+                                            break;
+                                        default:
+                                            <li class="chip warn" data-testid="library-not-analyzed">@text</li>
+                                            break;
+                                    }
+                                }
+                            </ul>
+                        </dd>
+                    </div>
+                }
+            </dl>
+            <div class="btn-row">
+                <button type="button" class="btn small" title="@Text.ScanHint" data-testid="library-scan" @onclick='() => ActionAsync(library, "scan", false)'><Icon Name="refresh" /> @Text.ScanForChanges</button>
+                @if (stats is { BooksInTrashCount: > 0 } trashStats)
+                {
+                    @* only when there is something to empty: the books whose file is gone *@
+                    <button type="button" class="btn small" title="@Text.EmptyTrashHint(trashStats.BooksInTrashCount)" data-testid="library-empty-trash"
+                            @onclick='() => ActionAsync(library, "empty-trash", false)'><Icon Name="delete" /> @Text.EmptyTrashCount(trashStats.BooksInTrashCount)</button>
+                }
+                <div class="account-menu library-actions">
+                    <button type="button" class="btn small" aria-haspopup="menu" aria-expanded="@(_actionsOpen == library.Id ? "true" : "false")" data-testid="library-more"
+                            @onclick="() => _actionsOpen = _actionsOpen == library.Id ? null : library.Id"><Icon Name="tune" /> @Text.LibraryMoreActions</button>
+                    @if (_actionsOpen == library.Id)
+                    {
+                        <div class="menu-dismiss" @onclick="() => _actionsOpen = null"></div>
+                        <div class="menu-popup action-menu" role="menu" @onkeydown="ActionsKey">
+                            <button type="button" role="menuitem" data-testid="library-deep-scan" @onclick='() => MenuActionAsync(library, "scan", true)'>
+                                <span><strong>@Text.ScanDeep</strong><small>@Text.ScanDeepHint</small></span>
+                            </button>
+                            <button type="button" role="menuitem" data-testid="library-analyze" @onclick='() => MenuActionAsync(library, "analyze", false)'>
+                                <span><strong>@Text.Analyze</strong><small>@Text.AnalyzeHint</small></span>
+                            </button>
+                            <button type="button" role="menuitem" data-testid="library-refresh-metadata" @onclick='() => MenuActionAsync(library, "refresh-metadata", false)'>
+                                <span><strong>@Text.RefreshMetadata</strong><small>@Text.RefreshMetadataHint</small></span>
+                            </button>
+                            <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/scan-speed")" data-testid="library-scan-speed">
+                                <span><strong>@Text.ScanSpeed</strong><small>@Text.ScanSpeedHint</small></span>
+                            </a>
+                            <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/statistics")" data-testid="library-statistics">
+                                <span><strong>@Text.LibraryStatistics</strong><small>@Text.LibraryStatisticsHint</small></span>
+                            </a>
+                        </div>
+                    }
+                </div>
+                <span class="spacer"></span>
+                <button type="button" class="btn small" @onclick="() => { _editing = library; _editorOpen = true; }"><Icon Name="edit" /> @Text.Edit</button>
+                <button type="button" class="btn small danger" @onclick="() => _deleting = library"><Icon Name="delete" /> @Text.Delete</button>
+            </div>
+        </section>
+    }
+}
+
+@if (_editorOpen)
+{
+    <LibraryEditor Library="_editing" OnClose="() => _editorOpen = false" OnSaved="SavedAsync" />
+}
+@if (_deleting is { } deleting)
+{
+    <ConfirmDialog Message="@($"{deleting.Name} ({deleting.Root}). The files stay on disk; series, read progress and metadata in StripWolf are removed.")" OnCancel="() => _deleting = null" OnConfirm="DeleteAsync" />
+}
+
+@code {
+    /// <summary>The library a background task works on, as a link to its card further down (plain text for a task of the whole server)</summary>
+    private static RenderFragment LibraryLink(BackgroundTaskDto task, string name) => builder =>
+    {
+        if (task.LibraryId is null)
+        {
+            builder.AddContent(0, name);
+            return;
+        }
+        builder.OpenElement(1, "a");
+        builder.AddAttribute(2, "href", BackgroundWorkView.CardLink(task.LibraryId));
+        builder.AddAttribute(3, "data-testid", "task-library");
+        builder.AddContent(4, name);
+        builder.CloseElement();
+    };
+
+    private bool _editorOpen;
+    /// <summary>The libraries with all their settings (the admin API); the navigation's list is reloaded with them</summary>
+    private List<AdminLibraryDto> _libraries = [];
+
+    // "No libraries yet" only after the server said so: while the list loads (a busy server can take long) or when it failed, the
+    // page says that instead
+    private bool _librariesLoaded;
+    private bool _librariesFailed;
+    private AdminLibraryDto? _editing;
+    private AdminLibraryDto? _deleting;
+
+    private string _conversions = "";
+    /// <summary>When an admin paused the scans, imports and conversions (null: they run)</summary>
+    private DateTime? _pausedSince;
+    private HeatStateDto? _heat;
+    private bool _progressLoaded;
+    private Dictionary<string, LibraryCountsDto> _counts = new(StringComparer.Ordinal);
+
+    /// <summary>The server's background tasks, running first (the "Background work" panel)</summary>
+    private IReadOnlyList<BackgroundTaskDto> _tasks = [];
+
+    /// <summary>The live task count changed since the last load: the timer loads the list again (at most every <see cref="CountsInterval"/>)</summary>
+    private bool _tasksDue;
+    private Dictionary<string, LibraryStatsDto> _stats = new(StringComparer.Ordinal);
+    private readonly CancellationTokenSource _closed = new();
+    private bool _reloading;
+    private bool _reloadAgain;
+    private DateTime _lastLoad;
+    private DateTime _lastStats;
+    /// <summary>A scan or a back-cover read ended: the next load takes the library totals too, however recent they are</summary>
+    private bool _statsDue = true;
+
+    /// <summary>The counts are refreshed at most this often while conversions go on</summary>
+    private static readonly TimeSpan CountsInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// The library totals (one pass over every book) are loaded again at most this often while a scan or conversions run; each end
+    /// loads them at once
+    /// </summary>
+    private static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(30);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Live.ProgressChanged += OnProgress;
+        Live.Changed += OnLiveChange;
+        Live.StatusChanged += OnTasksChanged;
+        // the live stream sends running scans; the endpoint also has the last finished one per library, and the library counts
+        var progress = LoadAsync();
+        await ReloadLibrariesAsync();
+        await progress;
+        _ = RefreshWhileConvertingAsync();
+    }
+
+    /// <summary>
+    /// Loads the progress with the library counts, and the library statistics when they are due (a scan ended, or
+    /// <see cref="StatsInterval"/> passed): the totals are the expensive part, the progress is cheap
+    /// </summary>
+    private async Task LoadAsync()
+    {
+        _lastLoad = DateTime.UtcNow;
+        Task<List<LibraryStatsDto>?>? stats = null;
+        if (_statsDue || _lastLoad - _lastStats >= StatsInterval)
+        {
+            _statsDue = false;
+            _lastStats = _lastLoad;
+            stats = LoadStatsAsync();
+        }
+        _loading = true;
+        TasksProgressDto? loaded;
+        try
+        {
+            // (its progress event comes back here while loading: the ends it carries are taken as seen, not as a reason to reload)
+            loaded = await Live.LoadProgressAsync(libraries: true);
+        }
+        finally
+        {
+            _loading = false;
+        }
+        if (loaded is not null && !IsDisposed)
+        {
+            foreach (var scan in loaded.Scans)
+            {
+                if (!scan.Running && scan.EndedAt is { } end)
+                {
+                    _endsSeen.Add((scan.LibraryId, end));
+                }
+            }
+            _conversions = Text.ConversionsPending(loaded.ConversionsWaiting, loaded.ConversionRunning);
+            _pausedSince = loaded.BackgroundPausedSince;
+            _heat = loaded.Heat;
+            _progressLoaded = true;
+            _counts = (loaded.Libraries ?? []).ToDictionary(counts => counts.LibraryId, StringComparer.Ordinal);
+            _tasks = loaded.Tasks ?? [];
+        }
+        if (stats is not null && await stats is { } loadedStats && !IsDisposed)
+        {
+            _stats = loadedStats.ToDictionary(s => s.LibraryId, StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>Series, books, pages and size per library; null when they could not be loaded (the card then shows the settings only)</summary>
+    private async Task<List<LibraryStatsDto>?> LoadStatsAsync()
+    {
+        try
+        {
+            return await Api.LibraryStatsAsync(_closed.Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// While conversions wait or run (or a scan does), the counts are loaded again every few seconds: conversions that no scan
+    /// queued send no event. While paused, the same until every taken task waits for the resume: a running task stops only once
+    /// its current book is done, which sends no event either
+    /// </summary>
+    private async Task RefreshWhileConvertingAsync()
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(CountsInterval);
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+            {
+                if ((_counts.Values.Any(ScanProgressView.Converting) || Live.RunningScans.Any() || _tasksDue || StoppingForPause) && DateTime.UtcNow - _lastLoad >= CountsInterval)
+                {
+                    _tasksDue = false;
+                    await InvokeAsync(ReloadAsync);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // the page closed
+        }
+    }
+
+    /// <summary>Loads everything, the library totals included (a scan ended, or a library was changed)</summary>
+    private Task ReloadAllAsync()
+    {
+        _statsDue = true;
+        return ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_reloading)
+        {
+            // asked again while loading (a scan ended meanwhile): load once more when this load is done
+            _reloadAgain = true;
+            return;
+        }
+        _reloading = true;
+        try
+        {
+            do
+            {
+                _reloadAgain = false;
+                await LoadAsync();
+            }
+            while (_reloadAgain && !IsDisposed);
+        }
+        finally
+        {
+            _reloading = false;
+        }
+        if (!IsDisposed)
+        {
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>The scans whose end the counts already include (library and end time), so each end reloads them once</summary>
+    private readonly HashSet<(string, DateTime)> _endsSeen = [];
+
+    /// <summary>The back covers read per library that the counts already include</summary>
+    private readonly Dictionary<string, int> _barcodesSeen = new(StringComparer.Ordinal);
+
+    /// <summary>The books whose imprint pages were read per library that the counts already include</summary>
+    private readonly Dictionary<string, int> _ocrSeen = new(StringComparer.Ordinal);
+    private bool _loading;
+
+    private void OnProgress()
+    {
+        // a scan ended (its totals and the conversions it queued are worth a look; a short scan may never be seen running), or a
+        // finished scan's conversions went on: the counts changed
+        var ended = false;
+        foreach (var scan in Live.Scans.Values)
+        {
+            if (!scan.Running && scan.EndedAt is { } end && _endsSeen.Add((scan.LibraryId, end)))
+            {
+                ended = true;
+            }
+        }
+        var converting = Live.Scans.Values.Any(scan => !scan.Running && scan.ConversionsWaiting + scan.ConversionsRunning > 0);
+        // back covers read (also after the task ended): the ISBN counts changed; the last one always reloads them
+        foreach (var scan in Live.Scans.Values)
+        {
+            if (scan.BarcodesTotal is { } total && _barcodesSeen.GetValueOrDefault(scan.LibraryId, -1) != scan.BarcodesDone)
+            {
+                _barcodesSeen[scan.LibraryId] = scan.BarcodesDone;
+                if (scan.BarcodesDone >= total)
+                {
+                    ended = true;
+                }
+                else
+                {
+                    converting = true;
+                }
+            }
+        }
+        // imprint pages read by OCR (after the barcodes): the same
+        foreach (var scan in Live.Scans.Values)
+        {
+            if (scan.OcrTotal is { } total && _ocrSeen.GetValueOrDefault(scan.LibraryId, -1) != scan.OcrDone)
+            {
+                _ocrSeen[scan.LibraryId] = scan.OcrDone;
+                if (scan.OcrDone >= total)
+                {
+                    ended = true;
+                }
+                else
+                {
+                    converting = true;
+                }
+            }
+        }
+        if (ended)
+        {
+            _statsDue = true;
+        }
+        if (!_loading && (ended || (converting && DateTime.UtcNow - _lastLoad >= CountsInterval)))
+        {
+            _ = InvokeAsync(ReloadAsync);
+        }
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>A task was queued, taken or finished: the "Background work" list is loaded again by the timer (tasks that give way
+    /// queue themselves again often, so not at every change)</summary>
+    private void OnTasksChanged() => _tasksDue = true;
+
+    /// <summary>Paused, but a task still runs (it finishes its current book first, or ignores the pause like emptying the trash)</summary>
+    private bool StoppingForPause => _pausedSince is not null && _tasks.Any(task => task.Running && !task.Paused);
+
+    public override void Dispose()
+    {
+        Live.ProgressChanged -= OnProgress;
+        Live.Changed -= OnLiveChange;
+        Live.StatusChanged -= OnTasksChanged;
+        _closed.Cancel();
+        base.Dispose();
+    }
+
+    /// <summary>The library whose "More" menu is open (null: none)</summary>
+    private string? _actionsOpen;
+
+    private Task MenuActionAsync(AdminLibraryDto library, string action, bool deep)
+    {
+        _actionsOpen = null;
+        return ActionAsync(library, action, deep);
+    }
+
+    private void ActionsKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            _actionsOpen = null;
+        }
+    }
+
+    private async Task ActionAsync(AdminLibraryDto library, string action, bool deep)
+    {
+        if (await TryAsync(() => Api.LibraryActionAsync(library.Id, action, deep), Text.TaskQueued) && !Live.Connected)
+        {
+            // without the live stream the progress shows what it was when the task started
+            await Task.Delay(500);
+            await ReloadAllAsync();
+        }
+    }
+
+    /// <summary>The libraries with their settings, and the navigation's list</summary>
+    private async Task ReloadLibrariesAsync()
+    {
+        await LoadAdminLibrariesAsync();
+        await Session.ReloadLibrariesAsync();
+    }
+
+    private async Task LoadAdminLibrariesAsync()
+    {
+        try
+        {
+            _libraries = (await Api.AdminLibrariesAsync(_closed.Token)).OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            _librariesLoaded = true;
+            _librariesFailed = false;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // keeps the cards it has
+            _librariesFailed = !_closed.IsCancellationRequested;
+        }
+    }
+
+    /// <summary>A library was added, changed or deleted elsewhere (another tab, the API): the cards follow (the layout reloads the navigation)</summary>
+    private void OnLiveChange(LiveChange change)
+    {
+        if (change.LibraryList || change.All)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadAdminLibrariesAsync();
+                if (!IsDisposed)
+                {
+                    StateHasChanged();
+                }
+            });
+        }
+    }
+
+    /// <summary>A library was created or changed: the list, and the counts (a new library shows its zeros at once)</summary>
+    private async Task SavedAsync()
+    {
+        await ReloadLibrariesAsync();
+        await ReloadAllAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        var library = _deleting;
+        _deleting = null;
+        if (library is not null && await TryAsync(() => Api.DeleteLibraryAsync(library.Id)))
+        {
+            await ReloadLibrariesAsync();
+        }
+    }
+}

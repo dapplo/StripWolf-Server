@@ -26,16 +26,24 @@ public interface IPageHashRepository
 
     /// <summary>
     /// The images an admin decided on, with <paramref name="actions"/> when given (Komga's <c>GET /api/v1/page-hashes</c>); sorts:
-    /// hash, matchCount, deleteCount, deleteSize, fileSize, created, lastModified (default: matchCount descending, hash)
+    /// hash, matchCount, deleteCount, deleteSize, fileSize, created, lastModified (default: matchCount descending, hash).
+    /// <paramref name="libraryId"/> keeps the images on a page of that library.
     /// </summary>
-    Task<ResultPage<PageHashKnown>> ListKnownAsync(IReadOnlyCollection<string>? actions, PageRequest page, CancellationToken cancellationToken = default);
+    Task<ResultPage<PageHashKnown>> ListKnownAsync(IReadOnlyCollection<string>? actions, PageRequest page, string? libraryId = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Repeated images no admin decided on: hashes of pages in at least <paramref name="minBooks"/> different books of the libraries
     /// with <c>hashPages</c> (Komga's <c>GET /api/v1/page-hashes/unknown</c>); sorts: hash, size/fileSize, matchCount, totalSize
-    /// (default: matchCount descending, hash)
+    /// (default: matchCount descending, hash). <paramref name="libraryId"/> keeps the images on a page of that library (their counts stay
+    /// those of every library).
     /// </summary>
-    Task<ResultPage<PageHashUnknown>> ListUnknownAsync(int minBooks, PageRequest page, CancellationToken cancellationToken = default);
+    Task<ResultPage<PageHashUnknown>> ListUnknownAsync(int minBooks, PageRequest page, string? libraryId = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// How many images <see cref="ListUnknownAsync"/> lists: in all, and per library (an image in two libraries counts for both, so the
+    /// libraries can add up to more than all)
+    /// </summary>
+    Task<LibraryTally> CountUnknownAsync(int minBooks, CancellationToken cancellationToken = default);
 
     /// <summary>The pages with an image in the libraries with <c>hashPages</c> (Komga's <c>GET /api/v1/page-hashes/{hash}</c>), by book path and page</summary>
     Task<ResultPage<PageHashMatch>> ListMatchesAsync(string hash, PageRequest page, CancellationToken cancellationToken = default);

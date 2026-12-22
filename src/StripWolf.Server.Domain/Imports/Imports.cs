@@ -31,6 +31,9 @@ public sealed record ImportFolder
 /// <summary>Where a file of an import folder stands (<see cref="ImportItem.State"/>)</summary>
 public static class ImportStates
 {
+    /// <summary>The states that wait for an admin: the Import page's "To decide" list</summary>
+    public static readonly IReadOnlyList<string> ToDecide = [NeedsDecision, Ready, Duplicate, Failed];
+
     /// <summary>Found; waiting until it stops changing (a copy or download in progress), then it is checked and identified</summary>
     public const string Waiting = "WAITING";
 

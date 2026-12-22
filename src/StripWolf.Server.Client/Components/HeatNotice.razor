@@ -1,6 +1,6 @@
 @inherits AppComponent
 
-@* The temperature guard's notice where background work is shown (Manage libraries, Conversions): while the server runs warm the
+@* The temperature guard's notice where background work is shown (Libraries, Conversions): while the server runs warm the
    work is slowed down, while it runs hot it is paused; both end by themselves once it has cooled down (docs/architecture.md,
    "Temperature guard"). Nothing at the normal level. *@
 @if (Heat is { Level: "PAUSED" } paused)

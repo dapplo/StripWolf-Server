@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Persistence.Sql;
 
@@ -23,6 +24,26 @@ internal static class Db
     }
 
     public static string Date(DateOnly value) => value.ToString(DateFormat, CultureInfo.InvariantCulture);
+
+    /// <summary>Reads the rows (library id, count) of <paramref name="command"/>; the row without a library id holds the count of them all</summary>
+    public static LibraryTally Tally(SqliteCommand command)
+    {
+        var all = 0;
+        var libraries = new Dictionary<string, int>(StringComparer.Ordinal);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            if (reader.IsDBNull(0))
+            {
+                all = reader.GetInt32(1);
+            }
+            else
+            {
+                libraries[reader.GetString(0)] = reader.GetInt32(1);
+            }
+        }
+        return new LibraryTally(all, libraries);
+    }
 
     public static SqliteCommand P(this SqliteCommand command, string name, object? value)
     {

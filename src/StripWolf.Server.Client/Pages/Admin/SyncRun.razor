@@ -5,7 +5,7 @@
 <PageTitle>@Text.SyncRunTitle · @Text.AppName</PageTitle>
 
 <AdminOnly>
-    <p><a href="admin/sync"><Icon Name="back" /> @Text.SyncBack</a></p>
+    <p><a href="@LibraryTabs.Link(LibraryTabs.Sync)"><Icon Name="back" /> @Text.SyncBack</a></p>
     @if (_detail is not { } detail)
     {
         <div class="spinner"></div>

@@ -2,8 +2,8 @@
 
 A library can have an **import folder**: an inbox for comics that are new to the collection (a Humble Bundle download, an album
 bought today). The server checks each file put there, finds out which series it belongs to, and places it into the library's
-**write folder**, into the series' folder or a new one, under the series' naming. When it is not sure, the file waits on the admin
-page **Import** (`/admin/import`) until an admin decides. The import folder never touches the existing collection: files go only
+**write folder**, into the series' folder or a new one, under the series' naming. When it is not sure, the file waits in
+**Import folders** on the admin page Libraries (`/admin/libraries?tab=import`) until an admin decides. The import folder never touches the existing collection: files go only
 into the write folder (or the root of a writable library without one), never into a read-only root.
 
 Code: `Application/Imports/ImportService.cs` (the work), `Domain/Imports/ImportPlanner.cs` (the decision, pure),
@@ -180,7 +180,7 @@ new downloads. Once renamed it is an import like any other file put there: check
 (the folder name is the series clue), compared with the library, placed when the server is sure (or offered), and undone the same
 way. So a library needs an import folder to take picks (and a write folder to place them).
 
-The servers come from the admin page **Remote servers** (`/admin/remote-servers`), one list for the sync and for imports: a server's
+The servers come from **Remote servers** on the admin page Libraries (`/admin/libraries?tab=remote-servers`), one list for the sync and for imports: a server's
 address and API key are kept once, sealed (`docs/remote-sync.md`, "Security"), and the browser sees the remote's lists and covers
 only through this server. "Sync this server's comics" is a choice per server (off by default there): off, it is only used to pick
 books to import, never synced. The key's user needs Komga's `FILE_DOWNLOAD` role, or `SERVER_SYNC` on a StripWolf Server with the

@@ -29,22 +29,10 @@
         </div>
         @if (!Searching)
         {
-            <div class="tabs" role="tablist" aria-label="@Text.AdminSettings" data-testid="settings-tabs">
-                @foreach (var tab in SettingsTabs.All)
-                {
-                    var selected = tab == _tab;
-                    <button type="button" role="tab" id="@($"settings-tab-{tab}")" class="tab @(selected ? "active" : "")" aria-selected="@(selected ? "true" : "false")"
-                            aria-controls="settings-panel" data-testid="settings-tab" data-tab="@tab" @onclick="() => ShowTab(tab)">
-                        @Text.SettingsTab(tab)
-                        @if (TabChanged(tab))
-                        {
-                            <span class="tab-dot" title="@Text.SettingsUnsaved" data-testid="settings-tab-unsaved"></span>
-                        }
-                    </button>
-                }
-            </div>
+            <TabBar Id="settings" Label="@Text.AdminSettings" Active="@_tab" OnSelect="ShowTab"
+                    Tabs="@([.. SettingsTabs.All.Select(tab => new TabItem(tab, Text.SettingsTab(tab), Mark: TabChanged(tab) ? Text.SettingsUnsaved : null))])" />
         }
-        <div id="settings-panel" role="@(Searching ? null : "tabpanel")" aria-labelledby="@(Searching ? null : $"settings-tab-{_tab}")">
+        <div id="settings-panel" role="@(Searching ? null : "tabpanel")" aria-labelledby="@(Searching ? null : TabBar.TabId("settings", _tab))">
         @if (Searching ? SettingsTabs.Matches(_search, Text.DatabaseCleanup, Text.DatabaseCleanupIntro) : _tab == SettingsTabs.Database)
         {
             <section class="panel" data-testid="settings-database-cleanup">

@@ -13,6 +13,7 @@ global using StripWolf.Server.Application.Identification;
 global using StripWolf.Server.Application.Imaging;
 global using StripWolf.Server.Application.Imports;
 global using StripWolf.Server.Application.LooseBooks;
+global using StripWolf.Server.Application.Libraries;
 global using StripWolf.Server.Application.Infrastructure;
 global using StripWolf.Server.Application.IsbnLookup;
 global using StripWolf.Server.Application.Ocr;

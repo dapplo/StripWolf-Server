@@ -1,0 +1,19 @@
+@inherits LibraryView
+
+<p class="muted page-intro">@Text.LooseBooksIntro</p>
+
+@if (LibraryId.Length > 0 || Session.Libraries.Count == 1)
+{
+    <LooseBooksOfLibrary LibraryId="@(LibraryId.Length > 0 ? LibraryId : Session.Libraries[0].Id)" OnChanged="OnChanged" />
+}
+else
+{
+    @* the books and their series belong together by library, so all libraries are one list each *@
+    @foreach (var library in Session.Libraries)
+    {
+        <section @key="library.Id" class="loose-library" aria-labelledby="@($"loose-{library.Id}")" data-testid="loose-library">
+            <h2 id="@($"loose-{library.Id}")">@library.Name</h2>
+            <LooseBooksOfLibrary LibraryId="@library.Id" OnChanged="OnChanged" />
+        </section>
+    }
+}

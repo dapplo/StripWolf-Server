@@ -10,7 +10,7 @@
     }
     else if (_servers.Count == 0)
     {
-        <p class="empty" data-testid="remote-import-no-servers">@Text.RemoteImportNoServers <a href="admin/remote-servers">@Text.RemoteServersTitle</a></p>
+        <p class="empty" data-testid="remote-import-no-servers">@Text.RemoteImportNoServers <a href="@LibraryTabs.Link(LibraryTabs.RemoteServers)">@Text.RemoteServersTitle</a></p>
     }
     else if (_targets.Count == 0)
     {

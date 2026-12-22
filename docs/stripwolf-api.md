@@ -291,7 +291,7 @@ Content-Type: application/json; charset=utf-8
 
 ## GET admin/libraries/stats
 
-Totals of every library, sorted by name, for the library overview of the browser's "Manage libraries" (admins only; reading counts
+Totals of every library, sorted by name, for the library overview of the browser's Libraries page (admins only; reading counts
 are the admin's own). `Cache-Control: no-store`.
 
 ```json
@@ -337,6 +337,28 @@ are the admin's own). `Cache-Control: no-store`.
 - Cost: two grouped queries (one pass over the caller's libraries' books with their media, metadata and the caller's progress,
   joined by key; one over the series), plus the duplicate candidates (indexed) and, for admins, the pending barcode count;
   about 0.1 s for 50 000 books.
+
+## GET admin/libraries/attention
+
+How many things wait for an admin on each page about the libraries, in all and per library: the numbers on the tabs of the browser's
+Libraries page (admins only, `Cache-Control: no-store`).
+
+```json
+{
+  "all": { "ignored": 503, "duplicates": 4556, "repeatedPages": 3157, "looseBooks": 757, "missingBooks": 41, "conversions": 0, "imports": 2, "sync": 1 },
+  "libraries": { "0SFXV8STHA79N": { "ignored": 12, "duplicates": 40, "repeatedPages": 9, "looseBooks": 3, "missingBooks": 1, "conversions": 0, "imports": 2, "sync": 0 } }
+}
+```
+
+- `ignored`: `needsALook` + `failed` of `GET admin/ignored/summary`. `duplicates`: groups of `GET admin/duplicates` without a kept copy.
+  `repeatedPages`: images of `GET admin/page-hashes/unknown`. `looseBooks`: the books of `GET admin/loose-books`. `missingBooks`: series
+  with a book that a remote server has and that is not on its way yet. `conversions`: the failures of `GET admin/conversions`.
+  `imports`: files in the import folders that need a decision. `sync`: series of remote servers that need a decision; always 0 per
+  library, as they belong to none yet.
+- `libraries` has every library the caller sees. A group of duplicates or a repeated page in two libraries counts for both, so the
+  libraries can add up to more than `all`.
+- Only counts, no suggestions (working out the series of every loose book takes far longer), and kept until something is written, like
+  the other counts.
 
 ## GET admin/libraries/{id}/details
 
@@ -697,9 +719,10 @@ Komga's:
 
 - `GET admin/page-hashes?action=DELETE_AUTO&action=IGNORE&page=&size=&sort=`: the decided images, `PageHashKnownDto` plus a page that
   shows it: `bookId` and `pageNumber` (for `books/{bookId}/pages/{pageNumber}/thumbnail`; `null` and 0 when no book has it any
-  more), `mediaType`, `width`, `height`. `matchCount` counts the pages with the image, `deleteCount` is always 0.
+  more), `mediaType`, `width`, `height`. `library_id` lists the images in a book of that library. `matchCount` counts the pages with the image, `deleteCount` is always 0.
 - `GET admin/page-hashes/unknown`: the repeated images no one decided on, most pages first: `PageHashUnknownDto` (`hash`, `size`,
-  `matchCount`) plus `bookCount`, `seriesCount`, `bookId`, `pageNumber`, `mediaType`, `width`, `height`.
+  `matchCount`) plus `bookCount`, `seriesCount`, `bookId`, `pageNumber`, `mediaType`, `width`, `height`. `library_id` as above; the
+  counts stay those of every library.
 - `GET admin/page-hashes/{hash}`: the pages with the image, by book path: `PageHashMatchDto` (`bookId`, `url`, `pageNumber`,
   `fileName` (always `""` here), `fileSize`, `mediaType`) plus `seriesId`, `seriesTitle`, `bookTitle`, `libraryId` and `skipped`.
 - `GET admin/page-hashes/{hash}/thumbnail`, `GET admin/page-hashes/unknown/{hash}/thumbnail[?resize=]`: the image from the first book that has
@@ -1578,7 +1601,8 @@ answers `ready` more often.
 
 ### GET admin/conversions
 
-Admins (**403** otherwise), `Cache-Control: no-store`:
+Admins (**403** otherwise), `Cache-Control: no-store`. `library_id` limits the waiting books, failures and target problems to one
+library; `current` is the running conversion whatever its library:
 
 ```json
 {
@@ -1646,7 +1670,7 @@ of the book, readers and covers keep the normal limits.
 
 Admins (**403** otherwise), `Cache-Control: no-store`. The finished conversions, newest first, of the libraries the admin can see
 (the server keeps the newest 2,000 in `conversion_history`; a conversion that turned out to have nothing to do is not recorded).
-Query: `size` (1 to 200, default 50), `before` (the `nextBefore` of the previous page).
+Query: `size` (1 to 200, default 50), `before` (the `nextBefore` of the previous page), `library_id` (only that library's).
 
 ```json
 {
@@ -2235,7 +2259,7 @@ backup, the disks should sleep, a big copy into a library is not finished yet):
 Reading, browsing, downloads, uploads (stored and listed at once, analyzed after the resume) and the StripWolf app's sync are not paused. The
 pause is saved in the database and survives a restart: the startup work is queued but waits. `POST admin/tasks/resume`
 lets everything go on where it stopped. `GET admin/tasks/progress` and `GET admin/conversions` say since when the work is paused
-(`backgroundPausedSince`); the browser shows it on Manage libraries and Conversions, with the buttons to pause and resume.
+(`backgroundPausedSince`); the browser shows it on the Libraries page's Overview and Conversions tabs, with the buttons to pause and resume.
 
 ## Scan speed
 
@@ -2351,8 +2375,8 @@ needs a look or a text book becomes a comic); the browser then notes that it is 
 ### GET admin/ignored/summary
 
 `{"ignored": 2, "needsALook": 1, "failed": 0, "reasons": {"TEXT_BOOK": 2, "IGNORED_BY_ADMIN": 0, ...}}`: `ignored` counts the files
-out of the catalogue, `needsALook` and `failed` the ones that still need a decision (the admin navigation badge shows the sum of
-these two).
+out of the catalogue, `needsALook` and `failed` the ones that still need a decision (the Libraries page shows the sum of these two on
+its tab). `library_id` counts one library.
 
 ### POST / DELETE admin/ignored/{id}/include, POST / DELETE admin/books/{id}/ignore
 

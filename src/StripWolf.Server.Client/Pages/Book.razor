@@ -713,8 +713,7 @@ else
         var book = _book;
         if (book is not null && await TryAsync(() => Api.IgnoreBookAsync(book.Id), Text.IgnoredToast(book.Name)))
         {
-            await Session.RefreshIgnoredAsync();
-            Nav.NavigateTo("admin/ignored");
+            Nav.NavigateTo(LibraryTabs.Link(LibraryTabs.Ignored));
         }
     }
 

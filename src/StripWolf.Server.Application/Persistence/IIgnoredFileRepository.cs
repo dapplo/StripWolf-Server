@@ -11,7 +11,7 @@ public interface IIgnoredFileRepository
     Task<ResultPage<IgnoredFile>> ListAsync(LibraryAccess access, PageRequest page, string? libraryId = null, string? reason = null, string? search = null, CancellationToken cancellationToken = default);
 
     /// <summary>Counts per reason of the files <paramref name="access"/> can see</summary>
-    Task<IgnoredSummary> SummaryAsync(LibraryAccess access, CancellationToken cancellationToken = default);
+    Task<IgnoredSummary> SummaryAsync(LibraryAccess access, string? libraryId = null, CancellationToken cancellationToken = default);
 
     /// <summary>Counts per library (only libraries with entries) of the files <paramref name="access"/> can see, as <see cref="SummaryAsync"/></summary>
     Task<Dictionary<string, IgnoredSummary>> SummaryByLibraryAsync(LibraryAccess access, CancellationToken cancellationToken = default);
