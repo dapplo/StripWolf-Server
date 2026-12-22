@@ -393,6 +393,9 @@ library option **"ISBN from the imprint page (text recognition)"** (off by defau
   on a small NAS) and about 200 MB of memory while it runs, in the background once the barcodes of all libraries are read, with the lowest priority.
 - Every book is read **once** (again only when its file changes), and an interrupted run continues where it stopped.
 
+**A faster computer can help**: the same program on a PC, with **Help another server** chosen on its first page, takes books off a
+slow NAS, for this search and the barcodes. An admin adds it on the page Helpers with a code; see [helpers.md](helpers.md).
+
 The library card shows "Reading imprint pages (OCR): 28 of 40 books left" while it runs, and the ISBN row counts the books "from imprint
 (OCR)". How it works, the models and its limits: [ocr.md](ocr.md).
 
@@ -863,6 +866,7 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 | `IdentificationSpeed` | `QUIET` | Books the barcode search and the OCR search at the same time: `QUIET` (one), `BALANCED` (half the processors) or `FAST` (all processors but one) |
 | `IdentificationSlot` | (none) | A time slot of every day in which `IdentificationSlotSpeed` counts instead of `IdentificationSpeed`, written `HH:mm-HH:mm` (`23:00-07:00`: over midnight), in the server's time zone (the container's `TZ`; the image carries the time zone database); a running search changes over at its next book (`IdentificationWorkers.Speed`) |
 | `IdentificationSlotSpeed` | `FAST` | The speed inside `IdentificationSlot`: `QUIET`, `BALANCED` or `FAST` |
+| `HelpersReplaceServer` | `false` | While a helper has books to search ([helpers.md](helpers.md)), the server's own barcode and OCR search rests |
 | `HeatGuard` | `true` | Slow down background work when the processor runs warm, pause it when it runs hot, go on by itself when it cooled down |
 | `HeatSlowCelsius`, `HeatPauseCelsius` | `0` | The thresholds in °C; 0: 20 and 10 °C below the limit (75 and 85 °C on a Synology, which shuts down at 95 °C) |
 | `HeatCoolDownCelsius` | `5` | How far below a threshold the temperature must stay for 30 s before the work speeds up again |

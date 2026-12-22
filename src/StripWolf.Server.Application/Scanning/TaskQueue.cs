@@ -477,6 +477,21 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         }
     }
 
+    /// <summary>
+    /// Work on the main lane that goes before the searches for codes is queued or running: a scan, analysis, hashing. The helpers get no
+    /// books meanwhile (docs/helpers.md), as the server's own searches wait too: both would read from the same disks.
+    /// </summary>
+    public bool HasWorkBeforeSearches
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _normal.Count + _low.Count > 0 || _runningTasks.Any(task => task is { Lowest: false, NetworkOnly: false, Immediate: false });
+            }
+        }
+    }
+
     private static bool FindsFileFacts(ServerTask task) => task is not (LookupIsbnTask or MatchIsbnByTitleTask or FillMatchedIssuesTask or FindMissingBooksTask);
 
     /// <summary>

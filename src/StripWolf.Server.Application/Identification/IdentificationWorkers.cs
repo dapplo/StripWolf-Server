@@ -77,6 +77,9 @@ public sealed class IdentificationWorkers(StripWolfOptions options, TimeProvider
         return new Measurement(this);
     }
 
+    /// <summary>An identification test measures now</summary>
+    public bool Measuring => Volatile.Read(ref _measured) > 0;
+
     private sealed class Measurement(IdentificationWorkers workers) : IDisposable
     {
         public void Dispose() => Volatile.Write(ref workers._measured, 0);

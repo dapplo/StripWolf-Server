@@ -30,6 +30,9 @@ echo "Package contents:"; ls -la "$dir"
 echo "== self-check (PDFium renders a page, ImageSharp encodes it, ONNX Runtime loads the OCR models)"
 "$exe" --self-check
 
+echo "== helper mode starts (docs/helpers.md)"
+"$exe" helper --help
+
 echo "== start"
 args=()
 [ -n "$port" ] && args=(--urls "http://*:$port")

@@ -719,6 +719,11 @@ service, so `sc create` alone is not enough. Either way, set `DataPath` to an ab
 **macOS**: a LaunchAgent in `~/Library/LaunchAgents` with `ProgramArguments` set to the executable and `RunAtLoad`/`KeepAlive`
 true, loaded with `launchctl load`; or simply start it in Terminal when needed.
 
+## A second computer that helps
+
+The same download on a faster computer can search the comics for barcodes and ISBNs for a server on a NAS: start it,
+open <http://localhost:25600> there and choose **Help another server**. See [helpers.md](helpers.md).
+
 ## Updating
 
 The admin page **Server** shows when a newer version is released, with its release notes (the server asks GitHub a few minutes

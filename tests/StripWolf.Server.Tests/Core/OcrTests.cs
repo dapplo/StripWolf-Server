@@ -278,7 +278,7 @@ public class OcrTests
         var models = Path.Combine(AppContext.BaseDirectory, "ocr");
         using var reader = new PageTextReader(Path.Combine(models, "PP-OCRv6_det_small_int8.onnx"), Path.Combine(models, "PP-OCRv6_rec_tiny.onnx"), 1);
 
-        var lines = IssueCodeZoom.Read(reader, ImprintPages.Reduce(page, OcrService.OcrLongEdge), Ct).ConvertAll(line => line.Text);
+        var lines = IssueCodeZoom.Read(reader, ImprintPages.Reduce(page, TextSearch.OcrLongEdge), Ct).ConvertAll(line => line.Text);
 
         var report = string.Join(" | ", lines);
         // the add-on is read (the front cover's sideways), but the small digits outside the bars are not: no code by itself, and no wrong one

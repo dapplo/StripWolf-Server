@@ -39,6 +39,12 @@ your home network (or behind a reverse proxy with HTTPS), do not forward the por
 
 Back up the `data` folder (especially `stripwolf.db` and `secret.key`) to keep users, API keys, read progress and metadata.
 
+## Helping another server
+
+This computer can search the comics of a StripWolf Server elsewhere, on a NAS for example, for barcodes and ISBNs: open
+http://localhost:25600 and choose **Help another server**, with a code from that server's page **Helpers**.
+Details: https://github.com/dapplo/StripWolf-Server/blob/main/docs/helpers.md
+
 ## Updating
 
 The admin page **Server** shows when a newer version is released. **Install ... and restart** there downloads it, checks it,

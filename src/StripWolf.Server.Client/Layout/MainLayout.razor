@@ -75,6 +75,7 @@
                         <li><NavLink class="nav-item" href="admin/libraries"><Icon Name="settings" /><span>@Text.AdminLibraries</span>@if (Live.RunningScans.FirstOrDefault() is { } scan) { <span class="nav-count nav-scan" title="@ScanTitle(scan)" data-testid="scan-badge">@if (scan.Throttled) { <Icon Name="pause" /> }@ScanProgressView.Badge(scan)</span> } else if (Live.Tasks > 0) { <span class="nav-busy" role="status" title="@BackgroundWorkView.Title(Live.TaskTypes)" data-testid="tasks-badge"><span class="visually-hidden">@BackgroundWorkView.Title(Live.TaskTypes)</span></span> }</NavLink></li>
                         <li><NavLink class="nav-item" href="admin/users"><Icon Name="users" /><span>@Text.AdminUsers</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/server"><Icon Name="server" /><span>@Text.AdminServer</span></NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/helpers"><Icon Name="computer" /><span>@Text.Helpers</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/access"><Icon Name="lock" /><span>@Text.AccessAttempts</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/backups"><Icon Name="backup" /><span>@Text.Backups</span>@if (Session.BackupAlert) { <span class="nav-count warn" title="@Text.BackupNeedsAttention">!</span> }</NavLink></li>
                         <li><NavLink class="nav-item" href="admin/settings"><Icon Name="tune" /><span>@Text.AdminSettings</span></NavLink></li>

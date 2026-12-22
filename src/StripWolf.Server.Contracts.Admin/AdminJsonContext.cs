@@ -135,6 +135,12 @@ namespace StripWolf.Server.Contracts.Admin;
 [JsonSerializable(typeof(List<ImportOperationDto>))]
 [JsonSerializable(typeof(ImportOriginalsDeletedDto))]
 [JsonSerializable(typeof(FileDetailsDto))]
+[JsonSerializable(typeof(HelperDto[]))]
+[JsonSerializable(typeof(HelperCodeDto))]
+[JsonSerializable(typeof(HelperModeDto))]
+[JsonSerializable(typeof(HelperModePairDto))]
+[JsonSerializable(typeof(HelperModeSpeedDto))]
+[JsonSerializable(typeof(HelperFolderDto[]))]
 [JsonSerializable(typeof(KomgaErrorDto))]
 // element types of Optional<T> patch fields
 [JsonSerializable(typeof(IReadOnlyList<string>))]

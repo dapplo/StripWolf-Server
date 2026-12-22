@@ -1,0 +1,201 @@
+@page "/admin/helpers"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Admin
+
+<PageTitle>@Text.Helpers · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.Helpers</h1>
+    </div>
+    <p class="muted page-intro">@Text.HelpersIntro</p>
+
+    @if (_helpers is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_helpers.Length == 0)
+    {
+        <div class="empty helper-list" data-testid="helpers-empty">@Text.HelpersNone</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table" data-testid="helpers-table">
+                <thead>
+                    <tr>
+                        <th scope="col">@Text.HelperName</th>
+                        <th scope="col">@Text.HelperState</th>
+                        <th scope="col">@Text.HelperWork</th>
+                        <th scope="col"><span class="visually-hidden">@Text.Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var computer in _helpers)
+                    {
+                        <tr @key="computer.Id" data-testid="helper-row">
+                            <td>
+                                <strong data-testid="helper-name">@computer.Name</strong>
+                                <div class="muted small">@Text.HelperPairedOn(computer.CreatedDate)</div>
+                            </td>
+                            <td>
+                                <span class="chip @Tone(computer.State)" data-testid="helper-state" data-state="@computer.State">@Text.HelperStateName(computer.State)</span>
+                                @if (computer.State == "WORKING")
+                                {
+                                    <div class="small" data-testid="helper-holding">@Text.HelperHolding(computer.Holding)@if (computer.BooksPerMinute is { } speed) { <text> · @Text.HelperSpeed(speed)</text> }</div>
+                                }
+                                else if (computer.State == "OTHER_VERSION")
+                                {
+                                    <div class="small">@Text.HelperOtherVersionHint(Short(computer.Version), _version)</div>
+                                }
+                                else if (computer.State == "AWAY")
+                                {
+                                    <div class="muted small">@(computer.LastSeenDate is { } seen ? Text.HelperLastSeen(seen) : Text.HelperNeverSeen)</div>
+                                }
+                            </td>
+                            <td data-testid="helper-books">
+                                @Text.HelperBooks(computer.Books)
+                                <div class="muted small">@Text.HelperCodes(computer.Codes)</div>
+                            </td>
+                            <td class="actions">
+                                <button type="button" class="btn small" disabled="@_busy" data-testid="helper-remove" @onclick="() => _removing = computer"><Icon Name="delete" /> @Text.Remove</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small helper-list">@Text.HelperRestSetting <a href="admin/settings">@Text.AdminSettings</a></p>
+    }
+
+    <section class="panel" aria-labelledby="helper-add">
+        <h2 id="helper-add">@Text.HelperAdd</h2>
+        <ol>
+            <li>@Text.HelperStepDownload(_version) <a href="https://github.com/dapplo/StripWolf-Server/releases" target="_blank" rel="noopener noreferrer">@Text.HelperDownloads</a></li>
+            <li>@Text.HelperStepStart <code>http://localhost:25600</code></li>
+            <li>@Text.HelperStepAnswer</li>
+        </ol>
+        <button type="button" class="btn primary" disabled="@_busy" data-testid="helper-code-new" @onclick="NewCodeAsync"><Icon Name="key" /> @(_code is null ? Text.HelperMakeCode : Text.NewCode)</button>
+        @if (_code is { } made)
+        {
+            <div class="pairing-code">
+                @if (Remaining > TimeSpan.Zero)
+                {
+                    <div class="pairing-side">
+                        <p class="short-code" data-testid="helper-code">@made.Code</p>
+                        <p class="small muted">@Text.HelperServerAddress <code>@Nav.BaseUri.TrimEnd('/')</code></p>
+                        <p class="small" aria-live="off">@Text.ExpiresIn(Remaining)</p>
+                    </div>
+                }
+                else
+                {
+                    <p class="muted" role="status">@Text.CodeExpired</p>
+                }
+            </div>
+        }
+        else if (_paired is not null)
+        {
+            <div class="pairing-code"><p class="pairing-connected" role="status" data-testid="helper-paired"><Icon Name="check" /> @Text.HelperPaired(_paired)</p></div>
+        }
+    </section>
+
+    @if (_removing is { } removing)
+    {
+        <ConfirmDialog Title="@Text.Remove" Message="@Text.HelperRemoveConfirm(removing.Name)" ConfirmLabel="@Text.Remove" OnCancel="() => _removing = null" OnConfirm="() => RemoveAsync(removing)" />
+    }
+</AdminOnly>
+
+@code {
+    private const int LoadEverySeconds = 5;
+
+    private HelperDto[]? _helpers;
+    private HelperDto? _removing;
+    private HelperCodeDto? _code;
+    private string? _paired;
+    private string _version = "";
+    private bool _busy;
+
+    private TimeSpan Remaining => _code is null ? TimeSpan.Zero : _code.ExpiresDate - DateTime.UtcNow;
+
+    /// <summary>The version without the commit it was built from</summary>
+    private static string Short(string? version) => version?.Split('+')[0] ?? "";
+
+    private static string Tone(string state) => state switch
+    {
+        "WORKING" => "tag-ok",
+        "OTHER_VERSION" => "tag-warn",
+        _ => "",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await TryAsync(async () =>
+        {
+            _version = Short((await Api.CapabilitiesAsync(Token))?.Version);
+            _helpers = await Api.HelpersAsync(Token);
+        });
+        _ = WatchAsync(Token);
+    }
+
+    /// <summary>The countdown of a code every second, the helpers every few seconds</summary>
+    private async Task WatchAsync(CancellationToken token)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            for (var second = 1; await timer.WaitForNextTickAsync(token); second++)
+            {
+                if (second % LoadEverySeconds == 0)
+                {
+                    await LoadAsync(token);
+                }
+                else if (_code is null)
+                {
+                    continue;
+                }
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // the page closed
+        }
+    }
+
+    private async Task LoadAsync(CancellationToken token)
+    {
+        try
+        {
+            var before = _helpers;
+            _helpers = await Api.HelpersAsync(token);
+            // the code works once: a new helper used it
+            if (_code is not null && before is not null && _helpers.FirstOrDefault(helper => before.All(known => known.Id != helper.Id)) is { } added)
+            {
+                (_code, _paired) = (null, added.Name);
+            }
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // the server restarts: the next round shows it again
+        }
+    }
+
+    private async Task NewCodeAsync()
+    {
+        _busy = true;
+        _paired = null;
+        await TryAsync(async () => _code = await Api.NewHelperCodeAsync(Token));
+        _busy = false;
+    }
+
+    private async Task RemoveAsync(HelperDto helper)
+    {
+        _removing = null;
+        _busy = true;
+        if (await TryAsync(() => Api.RemoveHelperAsync(helper.Id, Token)))
+        {
+            await LoadAsync(Token);
+        }
+        _busy = false;
+    }
+}

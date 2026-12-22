@@ -115,12 +115,13 @@ public class SolidArchiveServerTests
         var library = await LibraryAsync(admin, new { name = "Comics", root = server.LibraryPath, convertSolidArchives = false, importBarcodeIsbn = false });
         await DocumentTests.SettleAsync(server);
         var books = await BooksAsync(admin, library["id"]!.GetValue<string>());
-        var reader = server.Services.GetRequiredService<PageReader>();
+        var finder = server.Services.GetRequiredService<PageReader>();
+        var reader = server.Services.GetRequiredService<PageFiles>();
         var repository = server.Services.GetRequiredService<IBookRepository>();
 
         foreach (var name in (string[])["Solid RAR", "Solid 7z"])
         {
-            var book = await reader.ResolveAsync(books[name]["id"]!.GetValue<string>(), LibraryAccess.System, Ct);
+            var book = await finder.ResolveAsync(books[name]["id"]!.GetValue<string>(), LibraryAccess.System, Ct);
             var pages = (await repository.GetPageInfosAsync(book.Info.Id, LibraryAccess.System, Ct))!;
             Assert.Equal(4, pages.Count);
             var expected = new List<byte[]>();
@@ -147,7 +148,7 @@ public class SolidArchiveServerTests
         }
 
         // an archive whose pages can be opened one by one needs none
-        var plain = await reader.ResolveAsync(books["Plain"]["id"]!.GetValue<string>(), LibraryAccess.System, Ct);
+        var plain = await finder.ResolveAsync(books["Plain"]["id"]!.GetValue<string>(), LibraryAccess.System, Ct);
         Assert.Null(reader.Ahead(plain, (await repository.GetPageInfosAsync(plain.Info.Id, LibraryAccess.System, Ct))!));
     }
 

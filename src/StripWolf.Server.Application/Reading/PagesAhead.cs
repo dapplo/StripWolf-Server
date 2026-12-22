@@ -12,21 +12,21 @@ namespace StripWolf.Server.Application.Reading;
 /// back pages makes one more pass: two passes at most per search, where it was one per page.
 /// </para>
 /// One search uses it, from one thread at a time. What is kept is bounded (<see cref="MaxBytes"/>); a page that is not held
-/// (over the bound, unreadable, not wanted) is simply read the usual way by <see cref="PageReader.ReadPageAsync"/>.
+/// (over the bound, unreadable, not wanted) is simply read the usual way by <see cref="PageFiles.ReadPageAsync"/>.
 /// </summary>
 public sealed class PagesAhead : IAsyncDisposable
 {
     /// <summary>The most encoded bytes kept for one book (the pages a search wants are some 20 of 0.3 to 2 MB each)</summary>
     public const long MaxBytes = 64L * 1024 * 1024;
 
-    private readonly PageReader _reader;
+    private readonly PageFiles _reader;
     private readonly ReadableBook _book;
     private readonly IReadOnlyList<BookPageInfo>[] _groups;
     private readonly bool[] _fetched;
     private readonly Dictionary<int, PooledBufferStream> _held = [];
     private long _heldBytes;
 
-    internal PagesAhead(PageReader reader, ReadableBook book, IEnumerable<BookPageInfo> wanted)
+    internal PagesAhead(PageFiles reader, ReadableBook book, IEnumerable<BookPageInfo> wanted)
     {
         _reader = reader;
         _book = book;

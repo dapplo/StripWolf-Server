@@ -21,7 +21,7 @@ Dependencies point inwards only; `tests/StripWolf.Server.Tests/ArchitectureTests
 | `StripWolf.Server.Imaging` | Driven adapter: image decoding, conversion and thumbnails (ImageSharp), the back-cover barcode reader | Application, Domain |
 | `StripWolf.Server.Ocr` | Driven adapter: the ONNX Runtime text recognition (RapidOCR models), `docs/ocr.md` | Application, Domain |
 | `StripWolf.Server.Catalogues` | Driven adapter: the HTTP clients and parsers of the online ISBN catalogues, `docs/isbn-lookup.md` | Application, Domain |
-| `StripWolf.Server.Remotes` | Driven adapter: the HTTP client of remote Komga and StripWolf Servers for the remote sync (`RemoteServerClient`, no redirects, bounded answers), `docs/remote-sync.md` | Application, Domain |
+| `StripWolf.Server.Remotes` | Driven adapter: the HTTP client of remote Komga and StripWolf Servers for the remote sync (`RemoteServerClient`, no redirects, bounded answers), `docs/remote-sync.md`, and a helper's of its server (`HelperServerClient`) | Application, Domain |
 | `StripWolf.Server.Releases` | Driven adapter: the server's own releases from GitHub's REST API and their downloads (`GitHubReleaseFeed`, https only, bounded answers), for the update check and the self-update (docs/install.md, "Updating") | Application, Domain |
 | `StripWolf.Server.Web` | HTTP plumbing both APIs share: the authentication handler and policies, the Komga/Spring error body (`Infrastructure/ApiErrors.cs`), security, cache and activity middleware, `PageService` (page and file responses), the multipart upload body, the event hub behind the server-sent events (`Events/`), the search request parser, request helpers | Application, Domain |
 | `StripWolf.Server.KomgaApi` | Driving adapter: the Komga API (`/api/v1`, `/api/v2`, `/sse/v1/events`, `/api/logout`), strictly Komga's endpoints and fields (`docs/komga-compatibility.md`). Its own Komga DTOs (`Dtos/`) and JSON context (`Json/`), mapped from the domain by `Endpoints/KomgaMapper.cs` (Riok.Mapperly, source-generated) | Web, Application, Domain (not Contracts) |
@@ -29,7 +29,7 @@ Dependencies point inwards only; `tests/StripWolf.Server.Tests/ArchitectureTests
 | `StripWolf.Server.Contracts` | Wire DTOs of the StripWolf API (`Komga/`: Komga's DTOs with the StripWolf fields; `StripWolf/`: the extras), with their source-generated `JsonSerializerContext`; shared by the StripWolf API and the browser client, and published as the NuGet package `Dapplo.StripWolf.Server.Contracts` for the StripWolf app ([packages.md](packages.md)). Only what a client needs: no server administration | nothing |
 | `StripWolf.Server.Contracts.Admin` | Wire DTOs of the admin API (`/api/stripwolf/v1/admin`: library settings, users, tasks, conversions, imports, syncs, server status and settings, ...) and of the sync source, with `AdminJsonContext`; used only by the StripWolf API and the browser's admin pages, not published, so they change with the server | Contracts |
 | `StripWolf.Server.Client` | Blazor WebAssembly UI: browse, read, administer. Calls only `/api/stripwolf/v1` (the admin pages also `/api/stripwolf/v1/admin`); shares display rules with the app through Formats (`BookCovers`: back cover, thickness, wrap-around parts of the 3D book) | Contracts, Contracts.Admin, Formats |
-| `StripWolf.Server` | Host and composition root (`Composition.cs`): wires the ports to their adapters, maps both APIs, serves the client, `--self-check` | everything above, ServiceDefaults |
+| `StripWolf.Server` | Host and composition root (`Composition.cs`): wires the ports to their adapters, maps both APIs, serves the client, `--self-check`, and `HelperMode/` (this program as a helper of another server, chosen on the first page or started with `helper`, docs/helpers.md) | everything above, ServiceDefaults |
 | `StripWolf.Server.ServiceDefaults` | Aspire defaults: OpenTelemetry (only when an OTLP endpoint is set), health checks | nothing |
 | `StripWolf.Server.AppHost` | Aspire app host for local development (dashboard) | launches the server |
 
@@ -51,6 +51,7 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 | `ITextRecognition`, `ITextReader` | text lines of a page image | Ocr (`OcrEngine`, `PageTextReader`, ONNX Runtime) |
 | `IBookCatalogues` | book records by ISBN from online catalogues | Catalogues (`CatalogueClient`) |
 | `IRemoteServers` | libraries, series, books and files of a remote Komga or StripWolf Server | Remotes (`RemoteServerClient`) |
+| `IHelperServer` | the server a helper works for (docs/helpers.md) | Remotes (`HelperServerClient`) |
 | `IReleaseFeed` | the server's releases and their files | Releases (`GitHubReleaseFeed`) |
 | `IServerInstallation` | how the server was installed; unpacking and checking a new version next to it | host (`Updates/StandaloneInstallation.cs`) |
 | `IUploadBody` | the body of an upload request | Web (`Uploads/MultipartUpload.cs`, `HttpUploadBody`) |
@@ -104,6 +105,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `IdentificationSpeed` | `QUIET` | How many books the barcode search and the OCR search at the same time: `QUIET` one (the default since a Synology shut itself down at 95 °C after hours of balanced searching), `BALANCED` half the processors, `FAST` all processors but one (at least two when there are two); the OCR fewer when the server may use little memory (one book per 512 MB after the first GB); one book at a time while someone reads; changed in the browser it counts at the next book (see "Barcodes") |
 | `IdentificationSlot` | (none) | A time slot of every day in which `IdentificationSlotSpeed` counts instead of `IdentificationSpeed`, written `HH:mm-HH:mm` (`23:00-07:00`: over midnight), in the server's time zone (the container's `TZ`; the image carries the time zone database); a running search changes over at its next book (`IdentificationWorkers.Speed`) |
 | `IdentificationSlotSpeed` | `FAST` | The speed inside `IdentificationSlot`: `QUIET`, `BALANCED` or `FAST` |
+| `HelpersReplaceServer` | `false` | While a helper has books to search ([helpers.md](helpers.md)), the server's own barcode and OCR search rests |
 | `HeatGuard` | `true` | The temperature guard: background work slows down when the processor runs warm and pauses when it runs hot (see "Temperature guard") |
 | `HeatSlowCelsius` | `0` | From this processor temperature on (°C) background work runs one book at a time with rests; 0: 20 °C below the limit (75 °C on a Synology) |
 | `HeatPauseCelsius` | `0` | From this processor temperature on (°C) background work pauses; 0: 10 °C below the limit (85 °C on a Synology) |
@@ -268,6 +270,7 @@ that is killed in between finishes it the next time. One that cannot be renamed 
   1. `X-API-Key` header.
   2. `Authorization: Basic` (Komga clients). Verified credentials are cached for a few minutes, keyed by an HMAC of the header with a per-process random key, so PBKDF2 does not run on every request.
   3. Session cookie `stripwolf_session` for the browser (`HttpOnly`, `SameSite=Strict`, `Secure` when the request is HTTPS), issued when a Basic-authenticated request to `GET /api/stripwolf/v1/users/me` (or Komga's `GET /api/v2/users/me`) asks for it, removed by `POST /api/stripwolf/v1/logout` (or Komga's `POST /api/logout`). The value is a token signed with HMAC-SHA256 (no server-side session store) and bound to the user's security stamp and password hash, so a password change or `POST /api/stripwolf/v1/users/me/logout-everywhere` ends every session. Details and request examples: `docs/api-auth.md`.
+- **Helpers** (`docs/helpers.md`) have a scheme and a policy of their own (`HelperAuthenticationHandler`, `Policies.Helper`): `Authorization: Bearer` with a helper's key opens `/api/stripwolf/v1/helper/...` and nothing else, and no user's credentials open those.
 - **Pairing** (connecting the StripWolf app with a QR code, `docs/stripwolf-api.md`, "Pairing"): a signed-in user creates a
   one-time pairing (5 minutes, at most 3 unused per user); its long code (256 random bits) goes into the QR code, its short code
   (8 characters, 40 bits) can be typed. Only HMACs of both are stored, keyed with a key derived from `secret.key`. Redeeming it
@@ -291,7 +294,7 @@ that is killed in between finishes it the next time. One that cannot be renamed 
 - **Brute force**: failed logins are rate limited per client address (IPv6 per /64) and per account, in memory and bounded: 5 free attempts, then an exponential delay (at most 15 minutes per address, 1 minute per account). A blocked client gets 429 with `Retry-After` and its credentials are not checked. Unknown emails cost the same PBKDF2 work as wrong passwords.
 - **Access log**: requests without a signed-in user (sign-in page, wrong passwords and API keys, scanners) are noted per address and day by `AccessLogMiddleware` right after the authentication, counted in memory and written once a minute, bounded in rows, paths and days; signed-in requests only mark their address. Admin page **Access attempts**, off with `AccessLog:Enabled=false` (docs/access-log.md).
 - **CSRF**: cookie-authenticated unsafe methods must carry the header `X-Requested-With: XMLHttpRequest`; API-key and Basic requests are not affected.
-- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above), `POST /api/stripwolf/v1/account-setup/check` and `POST /api/stripwolf/v1/account-setup` (a one-time setup link with which a user chooses their own password; rate limited, see "Setup links" below), and `GET` and `POST /api/stripwolf/v1/password-reset` (`GET` only says whether a reset is possible; `POST` answers 404 unless `ResetAdminPassword` made a code at this start, needs that code and is rate limited). While the database is
+- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above), `POST /api/stripwolf/v1/helper/pair` (a one-time code for a helper; limited the same way), `GET` and `POST /api/stripwolf/v1/helper-mode` (`GET` only says whether a new server may become a helper; `POST` makes it one, only on the server's own computer and while no user exists, docs/helpers.md), `POST /api/stripwolf/v1/account-setup/check` and `POST /api/stripwolf/v1/account-setup` (a one-time setup link with which a user chooses their own password; rate limited, see "Setup links" below), and `GET` and `POST /api/stripwolf/v1/password-reset` (`GET` only says whether a reset is possible; `POST` answers 404 unless `ResetAdminPassword` made a code at this start, needs that code and is rate limited). While the database is
   missing or damaged at start, a separate recovery server runs instead (docs/backup.md, "Recovery page"): its page and
   `GET /api/stripwolf/v1/recovery/status` are public, its other calls need the recovery code or the container's admin, every other API
   path answers 503. While the server prepares its start, a separate starting page runs (docs/backup.md, "Starting page"): its page and
@@ -798,6 +801,12 @@ Both searches' results can be taken to another server per book file: an identifi
 `known_identification`), whose records books with the same file hash take over (also in libraries that do not search) before a search would read them
 (`KnownIdentificationService`, docs/identification-file.md).
 
+### Helpers
+
+Other computers can take part in both searches ([helpers.md](helpers.md)). The waiting books of a library's search are one
+`SharedSearch`, which the server's own run and `HelperDesk` take from; a taken book belongs to one of them until it is done or
+returned. Results of a helper go through the same `StoreAsync` as the server's.
+
 ### ISBN lookup
 
 Library option `lookupIsbnMetadata` (off by default: it sends ISBNs to third parties). Books with an ISBN get their empty details
@@ -1133,6 +1142,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `server/database`, `server/database/cleanup` (admins): the database file, the free room in it and its last cleanup, and "Clean up now".
   - `server/recent-lists`, `/clear`, `/restore` (admins): clears the recently added and updated lists for everyone (`RecentLists`).
   - `tasks/progress` (admins): the progress of library scans and analyses (also pushed as the event `StripWolfScanProgress`), with the conversions and ignored books per scan and, on request, per library.
+  - `helpers`, `helpers/code`, `helpers/{id}` (admins), `helper/...` (the helpers), `helper-mode` (the first page's choice): other computers that search for barcodes and ISBNs.
   - `pairing`, `pairing/{id}`, `pairing/redeem`, `pairing/sign-in`: connecting the StripWolf app, or signing in a browser on another device, with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **Server-sent events**: `GET /api/stripwolf/v1/events` and Komga's `GET /sse/v1/events`, see "Live updates".

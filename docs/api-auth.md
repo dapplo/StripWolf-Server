@@ -228,6 +228,7 @@ both APIs, and work with Basic credentials or the session cookie:
 
 - `PATCH users/me/password` and `PATCH admin/users/{id}/password` (Komga: `/api/v2/...`)
 - `POST users/me/api-keys` (a new key)
+- `POST admin/helpers/code` (a code that gives another computer access, docs/helpers.md)
 - `POST /api/stripwolf/v1/pairing` (an app pairing code or a browser sign-in code)
 - for an admin's key: `POST` and `DELETE admin/users/{id}/setup-link` (a setup link hands out the account, "Setup links")
 - for an admin's key: `POST`, `PATCH` and `DELETE admin/users[/{id}]` (Komga: `/api/v2/users`): a leaked admin key could otherwise

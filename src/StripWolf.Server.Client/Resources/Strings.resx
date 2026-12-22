@@ -2620,4 +2620,71 @@ The link works once, until {1}.</value></data>
   <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Create a free Metron account</value></data>
   <data name="KeyPage_MetronTokens" xml:space="preserve"><value>Create an API token at Metron</value></data>
   <data name="KeyPage_RemoteApiKeys" xml:space="preserve"><value>Open the API keys page of that server</value></data>
+  <data name="Helpers" xml:space="preserve"><value>Helpers</value></data>
+  <data name="HelpersIntro" xml:space="preserve"><value>A faster computer in your network can search the comics for barcodes and ISBNs together with the server. It runs the same program as the server, reads the comics from the shared folder (or through the server) and sends back only what it found. It can be started and stopped at any time.</value></data>
+  <data name="HelperAdd" xml:space="preserve"><value>Add a helper</value></data>
+  <data name="HelperStepDownload" xml:space="preserve"><value>On the other computer, download StripWolf Server in the same version as this server ({0}) and unpack it.</value></data>
+  <data name="HelperDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="HelperStepStart" xml:space="preserve"><value>Start it there and open this address in the browser of that computer:</value></data>
+  <data name="HelperStepAnswer" xml:space="preserve"><value>Choose “Help another server” and enter the address of this server, the code below and the folders of your libraries on that computer.</value></data>
+  <data name="HelperServerAddress" xml:space="preserve"><value>Address of this server:</value></data>
+  <data name="HelperMakeCode" xml:space="preserve"><value>Make a code</value></data>
+  <data name="HelperPaired" xml:space="preserve"><value>{0} is connected</value></data>
+  <data name="HelpersNone" xml:space="preserve"><value>No helper yet.</value></data>
+  <data name="HelperName" xml:space="preserve"><value>Computer</value></data>
+  <data name="HelperState" xml:space="preserve"><value>State</value></data>
+  <data name="HelperWork" xml:space="preserve"><value>Searched so far</value></data>
+  <data name="HelperState_WORKING" xml:space="preserve"><value>Searching</value></data>
+  <data name="HelperState_WAITING" xml:space="preserve"><value>Waiting for books</value></data>
+  <data name="HelperState_OTHER_VERSION" xml:space="preserve"><value>Other version</value></data>
+  <data name="HelperState_AWAY" xml:space="preserve"><value>Not connected</value></data>
+  <data name="HelperOtherVersionHint" xml:space="preserve"><value>Its program ({0}) finds codes in another way than this server ({1}), so the server takes no results from it. Bring both to the same version.</value></data>
+  <data name="HelperHolding_1" xml:space="preserve"><value>{0} book at hand</value></data>
+  <data name="HelperHolding_2" xml:space="preserve"><value>{0} books at hand</value></data>
+  <data name="HelperSpeed" xml:space="preserve"><value>{0} books a minute</value></data>
+  <data name="HelperBooks_1" xml:space="preserve"><value>{0} book</value></data>
+  <data name="HelperBooks_2" xml:space="preserve"><value>{0} books</value></data>
+  <data name="HelperCodes" xml:space="preserve"><value>{0} with a code</value></data>
+  <data name="HelperPairedOn" xml:space="preserve"><value>Paired {0}</value></data>
+  <data name="HelperLastSeen" xml:space="preserve"><value>Last seen {0}</value></data>
+  <data name="HelperNeverSeen" xml:space="preserve"><value>Never connected</value></data>
+  <data name="HelperRemoveConfirm" xml:space="preserve"><value>Remove {0}? It stops helping, and the books it has go back to the server. What it found stays.</value></data>
+  <data name="HelperRestSetting" xml:space="preserve"><value>While a helper searches, this server can rest its own search:</value></data>
+  <data name="SetupChoice" xml:space="preserve"><value>What should StripWolf do on this computer?</value></data>
+  <data name="SetupNewServer" xml:space="preserve"><value>Set up a new server</value></data>
+  <data name="SetupNewServerHint" xml:space="preserve"><value>With your own comics and users</value></data>
+  <data name="HelpAnotherServer" xml:space="preserve"><value>Help another server</value></data>
+  <data name="HelpAnotherServerHint" xml:space="preserve"><value>This computer searches the comics of a StripWolf Server you already have for barcodes and ISBNs</value></data>
+  <data name="HelperPairIntro" xml:space="preserve"><value>Connect this computer with your StripWolf Server.</value></data>
+  <data name="HelperServer" xml:space="preserve"><value>Address of the server</value></data>
+  <data name="HelperCode" xml:space="preserve"><value>Code</value></data>
+  <data name="HelperCodeHint" xml:space="preserve"><value>The server makes it on its page “Helpers”</value></data>
+  <data name="HelperOwnName" xml:space="preserve"><value>Name of this computer</value></data>
+  <data name="HelperConnect" xml:space="preserve"><value>Connect</value></data>
+  <data name="HelperBeServer" xml:space="preserve"><value>Set up a new server instead</value></data>
+  <data name="HelperOf" xml:space="preserve"><value>Helping {0}</value></data>
+  <data name="HelperNotRunning" xml:space="preserve"><value>StripWolf Server is not running on this computer.</value></data>
+  <data name="HelperPhase_CONNECTING" xml:space="preserve"><value>Connecting</value></data>
+  <data name="HelperPhase_UNREACHABLE" xml:space="preserve"><value>The server does not answer, trying again</value></data>
+  <data name="HelperPhase_PAUSED" xml:space="preserve"><value>Paused</value></data>
+  <data name="HelperVersionDiffers" xml:space="preserve"><value>This program ({0}) finds codes in another way than the server ({1}), so the server takes no results from it. Bring both to the same version.</value></data>
+  <data name="HelperPace" xml:space="preserve"><value>Speed</value></data>
+  <data name="HelperPagesRead" xml:space="preserve"><value>Pages read</value></data>
+  <data name="HelperLeft" xml:space="preserve"><value>{0} left to the server</value></data>
+  <data name="HelperFolders" xml:space="preserve"><value>Folders</value></data>
+  <data name="HelperFoldersIntro" xml:space="preserve"><value>Where are the comics of the server on this computer? With the shared folder of the server the work is fastest. Leave a field empty to read the comics through the server.</value></data>
+  <data name="HelperFolderPlaceholder" xml:space="preserve"><value>\\nas\comics</value></data>
+  <data name="HelperFolderOnServer" xml:space="preserve"><value>{0} on the server</value></data>
+  <data name="HelperFolderMissing" xml:space="preserve"><value>This folder is not there on this computer</value></data>
+  <data name="HelperNoFolders" xml:space="preserve"><value>The server has no libraries yet.</value></data>
+  <data name="HelperStart" xml:space="preserve"><value>Start helping</value></data>
+  <data name="HelperLeave" xml:space="preserve"><value>Stop helping this server</value></data>
+  <data name="HelperLeaveConfirm" xml:space="preserve"><value>The server forgets this computer, and the books it has go back. What it found stays. StripWolf then asks again what to do on this computer.</value></data>
+  <data name="HelperProblem_ADDRESS" xml:space="preserve"><value>This is not the address of a server.</value></data>
+  <data name="HelperProblem_CODE" xml:space="preserve"><value>The code is wrong or has expired. Make a new one on the server.</value></data>
+  <data name="HelperProblem_UNREACHABLE" xml:space="preserve"><value>No StripWolf Server answers at this address.</value></data>
+  <data name="HelperProblem_TOO_OLD" xml:space="preserve"><value>The server is too old to have helpers. Update it first.</value></data>
+  <data name="HelperProblem_REMOVED" xml:space="preserve"><value>This computer was removed on the server. Connect it again with a new code.</value></data>
+  <data name="SettingLabel_HelpersReplaceServer" xml:space="preserve"><value>Leave the barcode and OCR search to helpers</value></data>
+  <data name="SettingHint_HelpersReplaceServer" xml:space="preserve"><value>While a helper (another computer, see “Helpers”) has books to search, this server does not search itself and stays cool. Off: both search, which is faster. Without a connected helper the server always searches itself.</value></data>
 </root>

@@ -1659,6 +1659,23 @@ internal static class M0001Initial
         """;
 
     /// <summary>
+    /// The computers that help with the barcode and text searches (docs/helpers.md; added in place before the first release, run on
+    /// every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent)
+    /// </summary>
+    internal const string HelperSql = """
+        -- key_hash: HMAC-SHA256 of the helper's key; books and codes: what it did so far
+        CREATE TABLE IF NOT EXISTS helper (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL,
+            key_hash TEXT NOT NULL UNIQUE,
+            created_date TEXT NOT NULL,
+            last_seen_date TEXT NULL,
+            books INTEGER NOT NULL DEFAULT 0,
+            codes INTEGER NOT NULL DEFAULT 0
+        );
+        """;
+
+    /// <summary>
     /// The background title search of books without an ISBN (library option match_isbn_by_title, docs/isbn-lookup.md, "Matching by
     /// title"; added in place before the first release, run on every open like <see cref="ConversionHistorySql"/>, so it must stay
     /// idempotent)

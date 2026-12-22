@@ -58,6 +58,8 @@ public static class Api
         AccessLogEndpoints.Map(app);
         BackupEndpoints.Map(app);
         IdentificationFileEndpoints.Map(app);
+        HelperEndpoints.Map(app);
+        HelperModeEndpoints.Map(app);
         SettingsEndpoints.Map(app);
         FileSystemEndpoints.Map(app);
         PageHashEndpoints.Map(app);

@@ -18,6 +18,7 @@ namespace StripWolf.Server.Web.Reading;
 /// </summary>
 public sealed class PageService(
     PageReader reader,
+    PageFiles files,
     IImageProcessor images,
     PdfPages pdfPages,
     ConversionService conversions,
@@ -96,7 +97,7 @@ public sealed class PageService(
         var response = context.Response;
         if (target is { } format)
         {
-            await using var bytes = await reader.ReadEntryAsync(book, page, cancellationToken);
+            await using var bytes = await files.ReadEntryAsync(book, page, cancellationToken);
             await using var output = new PooledBufferStream();
             try
             {
@@ -124,7 +125,7 @@ public sealed class PageService(
 
         try
         {
-            var (lease, entry) = await reader.OpenPageAsync(book, page, cancellationToken);
+            var (lease, entry) = await files.OpenPageAsync(book, page, cancellationToken);
             using (lease)
             {
                 await using var source = lease.Archive.OpenEntry(entry);
@@ -210,7 +211,7 @@ public sealed class PageService(
             }
             else
             {
-                await using var source = await reader.ReadEntryAsync(book, page, context.RequestAborted);
+                await using var source = await files.ReadEntryAsync(book, page, context.RequestAborted);
                 details = await images.CreateThumbnailAsync(source, output, 300, 300, context.RequestAborted);
             }
             SetHeaders(context, book, page.Number, details.MediaType, etag);
