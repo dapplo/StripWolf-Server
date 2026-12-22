@@ -130,17 +130,16 @@ public sealed class BookIdentifier(
     /// </summary>
     public async Task<ImportPlan> PlanAsync(Library library, IReadOnlyList<ImportClue> clues, string baseName, NamingRules rules, CancellationToken cancellationToken)
     {
-        var series = (await repository.SeriesAsync(library.Id, cancellationToken))
-            .Select(entry => entry.Candidate with { Folder = UploadService.RelativeSeriesFolder(library, entry.Url) })
-            .ToList();
+        var series = new ImportSeriesIndex((await repository.SeriesAsync(library.Id, cancellationToken))
+            .Select(entry => entry.Candidate with { Folder = UploadService.RelativeSeriesFolder(library, entry.Url) }), rules);
         // only the series the plan points at needs its numbers: planned once without, then again with them
         var numbers = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal);
-        var plan = ImportPlanner.Plan(clues, series, id => numbers.TryGetValue(id, out var set) ? set : new HashSet<string>(), baseName, rules);
+        var plan = ImportPlanner.Plan(clues, series, id => numbers.TryGetValue(id, out var set) ? set : new HashSet<string>(), baseName);
         if (plan.Target?.SeriesId is { } seriesId)
         {
             var taken = (await repository.NumbersAsync(seriesId, cancellationToken)).Select(ImportPlanner.NormalizeNumber).OfType<string>().ToHashSet(StringComparer.Ordinal);
             numbers[seriesId] = taken;
-            plan = ImportPlanner.Plan(clues, series, id => numbers.TryGetValue(id, out var set) ? set : new HashSet<string>(), baseName, rules);
+            plan = ImportPlanner.Plan(clues, series, id => numbers.TryGetValue(id, out var set) ? set : new HashSet<string>(), baseName);
         }
         return plan;
     }

@@ -19,6 +19,46 @@ public sealed record ImportPlan(bool Sure, string? Reason, ImportTarget? Target,
 }
 
 /// <summary>
+/// The series of a library by the names they are compared by (<see cref="ImportPlanner.Key"/> of title and folder name). Folding every
+/// name is the costly part of a plan, so it is done once here: build one index and plan any number of files with it.
+/// </summary>
+public sealed class ImportSeriesIndex
+{
+    private readonly Dictionary<string, List<ImportSeriesCandidate>> _byKey = new(StringComparer.Ordinal);
+
+    /// <param name="series">The series of the library (one-shots left out); series of the same name are found in this order</param>
+    /// <param name="rules">The library's naming rules, which the names are folded with</param>
+    public ImportSeriesIndex(IEnumerable<ImportSeriesCandidate> series, NamingRules rules)
+    {
+        Rules = rules;
+        foreach (var candidate in series)
+        {
+            var title = ImportPlanner.Key(candidate.Title, rules);
+            Add(title, candidate);
+            if (candidate.Name != candidate.Title && ImportPlanner.Key(candidate.Name, rules) is var name && name != title)
+            {
+                Add(name, candidate);
+            }
+        }
+    }
+
+    /// <summary>The naming rules the names were folded with</summary>
+    public NamingRules Rules { get; }
+
+    /// <summary>The series whose title or folder name has this key</summary>
+    public IReadOnlyList<ImportSeriesCandidate> Find(string key) => _byKey.TryGetValue(key, out var found) ? found : [];
+
+    private void Add(string key, ImportSeriesCandidate candidate)
+    {
+        if (!_byKey.TryGetValue(key, out var entries))
+        {
+            _byKey[key] = entries = [];
+        }
+        entries.Add(candidate);
+    }
+}
+
+/// <summary>
 /// Decides from the clues about an imported file where it belongs (docs/imports.md, "When the server is sure"). Series names are
 /// compared folded (<see cref="NamingRules.Fold"/>, collection status tags like <c>(ic) 1-12</c> left out). Sure means: the series
 /// is one existing series of the library that a source names (and no other name has more sources), or a new series that at least
@@ -31,12 +71,12 @@ public static class ImportPlanner
         [ImportSources.ComicInfo, ImportSources.Epub, ImportSources.Catalogue, ImportSources.Folder, ImportSources.FileName];
 
     /// <param name="clues">What the sources say</param>
-    /// <param name="series">The series of the library (one-shots left out)</param>
+    /// <param name="series">The series of the library (one-shots left out), with the library's naming rules</param>
     /// <param name="numbersOf">The numbers (as <see cref="NormalizeNumber"/> gives them) of a series' books</param>
     /// <param name="originalName">The file name without extension, kept when neither number nor title is known</param>
-    public static ImportPlan Plan(IReadOnlyList<ImportClue> clues, IReadOnlyList<ImportSeriesCandidate> series, Func<string, IReadOnlySet<string>> numbersOf,
-        string originalName, NamingRules rules)
+    public static ImportPlan Plan(IReadOnlyList<ImportClue> clues, ImportSeriesIndex series, Func<string, IReadOnlySet<string>> numbersOf, string originalName)
     {
+        var rules = series.Rules;
         var ordered = clues.OrderBy(clue => Rank(clue.Source)).ToList();
         var number = ordered.Select(clue => NormalizeNumber(clue.Number)).FirstOrDefault(value => value is not null);
         var title = ordered.Select(clue => Clean(clue.Title)).FirstOrDefault(value => value is not null);
@@ -64,11 +104,7 @@ public static class ImportPlanner
             return new ImportPlan(false, ImportReasons.NoSeries, null);
         }
 
-        var keyed = series.Select(candidate => (Candidate: candidate, Keys: new[] { Key(candidate.Title, rules), Key(candidate.Name, rules) }))
-            .ToList();
-        var matches = names
-            .Select(name => (Name: name, Series: keyed.Where(entry => entry.Keys.Contains(name.Key)).Select(entry => entry.Candidate).ToList()))
-            .ToList();
+        var matches = names.Select(name => (Name: name, Series: series.Find(name.Key))).ToList();
         var matched = matches.SelectMany(match => match.Series).DistinctBy(candidate => candidate.Id).ToList();
 
         if (matched.Count > 0)

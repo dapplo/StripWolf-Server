@@ -4,6 +4,8 @@ using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Persistence.Sql;
 using StripWolf.Server.Persistence;
+using Microsoft.Extensions.Logging.Abstractions;
+using StripWolf.Server.Application.LooseBooks;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -366,7 +368,6 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         Assert.Equal(3_000, await db.Database.ReadAsync(s => s.Command("SELECT COUNT(*) FROM series").ScalarLong(), Ct));
     }
 
-    /// <summary>The large library: <see cref="SeriesCount"/> series of <see cref="BooksPerSeries"/> books, as described on the class</summary>
     /// <summary>
     /// A library's statistics page (GET admin/libraries/{id}/details) reads every book and page of the library. Without planner
     /// statistics (as after a first scan) the queries must still start from the library's books and read each book's pages by key,
@@ -420,6 +421,67 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         Assert.Equal(LibraryDetails.Standouts, stats.MostPages.Count);
     }
 
+    /// <summary>
+    /// The Loose books page plans every loose book among all series of the library and looks for a book of a series that is the same
+    /// book. Neither may grow with loose books times series or loose books times books: the names of the series are folded once, and
+    /// the same file or ISBN is found through its index, also without planner statistics (as after a first scan).
+    /// </summary>
+    [Fact]
+    public async Task Loose_books_are_fast_without_planner_statistics()
+    {
+        const int looseCount = 750;
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var user = await db.AddUserAsync();
+        await db.Database.WriteAsync(s =>
+        {
+            Seed(s, library.Id, user.Id);
+            s.Exec("UPDATE book SET file_hash = 'hash ' || id");
+            s.Exec("UPDATE book_metadata SET isbn = 'isbn ' || book_id");
+            // loose books: number 11 of the series their ComicInfo.xml names; the first third are the same file as book 1 of it, the second third have its ISBN
+            s.Command($"""
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {looseCount})
+                INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, oneshot, created_date, last_modified_date)
+                SELECT printf('L%012d', i), $lib, 'Loose 11', '/data/loose ' || i, '2024-01-01T00:00:00.000Z', 1, 1,
+                    '2024-01-01T00:00:00.000Z', '2024-01-01T00:00:00.000Z' FROM n
+                """).P("$lib", library.Id).ExecuteNonQuery();
+            s.Exec($"""
+                INSERT INTO series_metadata (series_id, title, title_key, title_sort, title_sort_key, books_created_date, books_last_modified_date, created_date, last_modified_date)
+                SELECT id, name, lower(name), name, lower(name), created_date, created_date, created_date, created_date FROM series WHERE oneshot = 1;
+                INSERT INTO book (id, series_id, library_id, name, url, number, file_size, file_last_modified, file_hash, created_date, last_modified_date)
+                SELECT 'X' || id, id, library_id, name, url || '.cbz', 1, 1, created_date,
+                    CASE WHEN CAST(substr(id, 2) AS INTEGER) <= {looseCount / 3} THEN 'hash B' || substr(id, 2) || '01' ELSE '' END, created_date, created_date
+                FROM series WHERE oneshot = 1;
+                INSERT INTO book_metadata (book_id, title, title_key, isbn, created_date, last_modified_date)
+                SELECT id, name, lower(name),
+                    CASE WHEN CAST(substr(series_id, 2) AS INTEGER) BETWEEN {looseCount / 3 + 1} AND {looseCount / 3 * 2} THEN 'isbn B' || substr(series_id, 2) || '01' ELSE '' END,
+                    created_date, created_date
+                FROM book WHERE id LIKE 'X%';
+                INSERT INTO book_comicinfo (book_id, series, created_date, last_modified_date)
+                SELECT id, 'Series ' || CAST(substr(series_id, 2) AS INTEGER), created_date, created_date FROM book WHERE id LIKE 'X%';
+                DELETE FROM sqlite_stat1;
+                """);
+        }, Ct);
+        // the scanner is only for joining books
+        var service = new LooseBookService(new LooseBookRepository(db.Database), new ImportRepository(db.Database), db.Libraries, db.Scan, null!,
+            NullLogger<LooseBookService>.Instance);
+
+        var watch = Stopwatch.StartNew();
+        var suggestions = await service.SuggestAsync(library.Id, LibraryAccess.All, Ct);
+        watch.Stop();
+        output.WriteLine($"{looseCount} loose books among {SeriesCount} series: {watch.Elapsed.TotalMilliseconds:F1} ms");
+
+        Assert.Equal(looseCount, suggestions!.Count);
+        Assert.All(suggestions, suggestion => Assert.Equal("S" + suggestion.Book.SeriesId[1..], suggestion.Plan.Target?.SeriesId));
+        Assert.Equal(looseCount / 3, suggestions.Count(suggestion => suggestion.Twin?.Reason == ImportReasons.SameFile));
+        Assert.Equal(looseCount / 3, suggestions.Count(suggestion => suggestion.Twin?.Reason == ImportReasons.SameIsbn));
+        Assert.All(suggestions.Where(suggestion => suggestion.Twin is not null),
+            suggestion => Assert.Equal("B" + suggestion.Book.SeriesId[1..] + "01", suggestion.Twin!.BookId));
+        Assert.Equal(looseCount / 3, suggestions.Count(LooseBookService.IsSure));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"loose books took {watch.Elapsed.TotalMilliseconds} ms");
+    }
+
+    /// <summary>The large library: <see cref="SeriesCount"/> series of <see cref="BooksPerSeries"/> books, as described on the class</summary>
     private static void Seed(DbSession s, string libraryId, string userId)
     {
         s.Command("""
