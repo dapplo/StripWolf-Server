@@ -697,7 +697,9 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   cover, often a landscape credit picture. `BookCovers.BackCoverCandidates` (Formats) starts from the 3D book's rule (the page
   ComicInfo calls `BackCover`, else the last page that is not deleted, skipped or an advertisement); when that page is not marked
   `BackCover` and its shape differs by more than 8 % from the front cover's, the nearest of the three pages before it with the
-  front cover's shape is read first, then the pages after that one (a back cover can be scanned with its spine). An unmarked
+  front cover's shape is read first, then the pages after that one. A last page of the front cover's height (8 %) and nearly its
+  width (15 %) stays first: a back cover scanned with its spine or cropped tighter. The 3D book shows the first of these pages as
+  its back. An unmarked
   added page of the same shape as the cover is not recognized. In a sample of 395 books without an ISBN on Robin's server
   (2026-12-22) 30 of 150 German, 36 of 95 English and 7 of 150 Dutch books ended with a page of another shape. Only books whose
   last page is marked or has another shape than page 1 are searched again for this version (`BarcodeRepository.MayHaveAddedPages`).

@@ -41,7 +41,8 @@ public static class CoverPreview
     /// <summary>
     /// The back cover among <paramref name="pages"/>, for turning the book over in the full-size view: the last BackCover page, else
     /// the last page a reader shows (not Deleted, not a skipped repeated page such as a scanner's credit page, and with
-    /// <paramref name="skipAds"/> not an advertisement). Null when there is no
+    /// <paramref name="skipAds"/> not an advertisement), or the page before it when that last page looks like a picture a scanner
+    /// added (<see cref="BookCovers.BackCoverCandidates"/>, the rule the barcode search uses). Null when there is no
     /// such page apart from the front cover, or when the front cover page is wider than tall: a scan of back and front together
     /// already shows the back.
     /// </summary>
@@ -52,10 +53,10 @@ public static class CoverPreview
         {
             return null;
         }
-        // Formats' BookCovers.BackCoverPage, shared with the StripWolf app, works on the pages in order
+        // the rule of Formats' BookCovers works on the pages in order
         var ordered = pages.OrderBy(page => page.Number).ToList();
-        var hidden = new HashSet<int>(ordered.Select((page, index) => (page, index)).Where(p => p.page.Skip).Select(p => p.index + 1));
-        return BookCovers.BackCoverPage(ordered.Select(page => page.Type).ToList(), hidden, skipAds) is { } number ? ordered[number - 1] : null;
+        var shapes = ordered.ConvertAll(page => new BookPageShape(page.Width, page.Height, page.Type, page.Skip));
+        return BookCovers.BackCoverCandidates(shapes, skipAds) is [var number, ..] ? ordered[number - 1] : null;
     }
 
     private static bool HasType(PageDto page, string type) =>

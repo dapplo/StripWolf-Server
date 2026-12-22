@@ -23,12 +23,27 @@ public class BookCoversTests
         Assert.Empty(BookCovers.BackCoverCandidates([]));
     }
 
+    [Theory] // sizes of real last pages, relative to a front cover of 2000 x 3000
+    [InlineData(2200, 3000, true)] // a back cover scanned with its spine (F.C. De Kampioenen 31, Bakelandt 50)
+    [InlineData(1780, 3000, true)] // a front cover scanned with its spine, the back without (LTB 61 and 139)
+    [InlineData(3120, 3000, false)] // the picture across the spines of a series (LTB 568)
+    [InlineData(220, 3000, false)] // the spine alone (Franquin Collectie 5)
+    [InlineData(4000, 2900, false)] // a double page after the back cover (Lex)
+    [InlineData(2000, 890, false)] // a scanner's picture made as wide as the pages
+    [InlineData(2820, 3570, false)] // an upright credit page
+    public void A_last_page_about_as_large_as_the_front_cover_stays_the_back_cover(int width, int height, bool stays)
+    {
+        BookPageShape front = new(2000, 3000);
+        Assert.Equal(stays ? [4, 3] : [3, 4], BookCovers.BackCoverCandidates([front, front, front, new(width, height)]));
+    }
+
     [Fact]
     public void Marked_pages_decide_the_back_cover()
     {
         Assert.Equal([2], BookCovers.BackCoverCandidates([Upright, Upright, Upright with { Types = "Advertisement" }]));
         Assert.Equal([2], BookCovers.BackCoverCandidates([Upright, Upright, Upright with { Hidden = true }]));
         Assert.Equal([3], BookCovers.BackCoverCandidates([Upright, Upright, Credit with { Types = "BackCover" }]));
+        Assert.Equal([3], BookCovers.BackCoverCandidates([Upright, Upright, Upright with { Types = "Advertisement" }], skipAdvertisements: false));
         Assert.Equal([2, 4], BookCovers.BackCoverCandidates([Upright, Upright, Upright with { Types = "Advertisement" }, Credit]));
     }
 

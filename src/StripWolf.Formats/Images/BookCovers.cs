@@ -130,20 +130,37 @@ public static class BookCovers
         return Math.Abs(shape - expected) * 100 <= expected * ShapeTolerancePercent;
     }
 
+    /// <summary>How much narrower or wider than the front cover a back cover of the same height may be scanned, in percent (with its spine, or cropped)</summary>
+    public const int WidthTolerancePercent = 15;
+
+    /// <summary>
+    /// Whether a page of another shape is still about as large as the front cover, as only a page scanned from the same book is: the
+    /// same height (within <see cref="ShapeTolerancePercent"/>) and nearly the same width (within <see cref="WidthTolerancePercent"/>).
+    /// A scanner's picture seldom has that height; a spine scanned alone, a double page or a picture across the spines does not have
+    /// that width.
+    /// </summary>
+    public static bool IsAboutTheSizeOf(BookPageShape page, BookPageShape front) =>
+        page is { Width: > 0 and var width, Height: > 0 and var height } && front is { Width: > 0 and var frontWidth, Height: > 0 and var frontHeight }
+        && Math.Abs((long)height - frontHeight) * 100 <= (long)frontHeight * ShapeTolerancePercent
+        && Math.Abs((long)width - frontWidth) * 100 <= (long)frontWidth * WidthTolerancePercent;
+
     /// <summary>
     /// The 1-based numbers of the pages that may be the back cover, likeliest first, for a search that can look at more than one
-    /// (barcodes, OCR). Starts from <see cref="BackCoverPage(IReadOnlyList{string?}, IReadOnlySet{int}?, bool)"/> without
-    /// advertisements. When nobody marked that page a BackCover and it has another shape than the front cover, it is probably a page a
-    /// scanner added: the nearest page before it with the front cover's shape comes first then (at most <see cref="MaxAddedPages"/>
-    /// pages back), and the pages after that one follow, since a back cover can also be scanned with its spine. When no page
-    /// near the end has that shape, the front cover is the odd one (a wrap-around scan) and only the last page is returned.
-    /// Empty when the book has no page apart from the front cover.
+    /// (barcodes, OCR); the first one is the back cover to show (the 3D book). Starts from
+    /// <see cref="BackCoverPage(IReadOnlyList{string?}, IReadOnlySet{int}?, bool)"/>. When nobody marked that page a BackCover and it
+    /// has another shape than the front cover, it is probably a page a scanner added: the nearest page before it with the front
+    /// cover's shape comes first then (at most <see cref="MaxAddedPages"/> pages back), and the pages after that one follow. A page
+    /// about as large as the front cover (<see cref="IsAboutTheSizeOf"/>: a back cover scanned with its spine, or cropped tighter)
+    /// stays first and the others follow it. When no page near the end has the front cover's shape, the front cover is the
+    /// odd one (a wrap-around scan) and only the last page is returned. Empty when the book has no page apart from the front cover.
     /// </summary>
-    public static IReadOnlyList<int> BackCoverCandidates(IReadOnlyList<BookPageShape> pages)
+    /// <param name="pages">The book's pages in order</param>
+    /// <param name="skipAdvertisements">Pages typed Advertisement are not taken for the back cover (false: a reader who sees them)</param>
+    public static IReadOnlyList<int> BackCoverCandidates(IReadOnlyList<BookPageShape> pages, bool skipAdvertisements = true)
     {
         var types = pages.Select(page => page.Types).ToList();
         var hidden = pages.Select((page, index) => (page.Hidden, Number: index + 1)).Where(page => page.Hidden).Select(page => page.Number).ToHashSet();
-        if (BackCoverPage(types, hidden, skipAdvertisements: true) is not { } last)
+        if (BackCoverPage(types, hidden, skipAdvertisements) is not { } last)
         {
             return [];
         }
@@ -156,12 +173,16 @@ public static class BookCovers
         for (var number = last - 1; number > 1 && number != front && added.Count <= MaxAddedPages; number--)
         {
             if (hidden.Contains(number) || ComicPageTypes.Contains(types[number - 1], ComicPageTypes.Deleted)
-                || ComicPageTypes.Contains(types[number - 1], ComicPageTypes.Advertisement))
+                || (skipAdvertisements && ComicPageTypes.Contains(types[number - 1], ComicPageTypes.Advertisement)))
             {
                 continue;
             }
             if (HasShapeOf(pages[number - 1], pages[front - 1]))
             {
+                if (IsAboutTheSizeOf(pages[last - 1], pages[front - 1]))
+                {
+                    return [.. added, number];
+                }
                 // the page nearest to the back cover first
                 added.Reverse();
                 return [number, .. added];
