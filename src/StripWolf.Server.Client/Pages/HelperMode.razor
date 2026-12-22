@@ -64,8 +64,22 @@
                     <dl class="helper-figures">
                         <div><dt>@Text.HelperWork</dt><dd data-testid="helper-books">@Text.HelperBooks(status.Books)</dd><dd class="muted small">@Text.HelperCodes(status.Codes)</dd></div>
                         <div><dt>@Text.HelperPace</dt><dd data-testid="helper-pace">@(status.BooksPerMinute is { } pace ? Text.HelperSpeed(pace) : "–")</dd><dd class="muted small">@Text.HelperHolding(status.Holding)</dd></div>
-                        <div><dt>@Text.HelperPagesRead</dt><dd>@Text.Bytes(status.Bytes)</dd>@if (status.LeftToServer > 0) { <dd class="muted small">@Text.HelperLeft(status.LeftToServer)</dd> }</div>
+                        <div><dt>@Text.HelperPagesRead</dt><dd>@Text.Bytes(status.Bytes)</dd>@if (status.Bytes > 0) { <dd class="muted small" data-testid="helper-source">@(status.BytesFromServer > 0 ? Text.HelperThroughServer(Text.Bytes(status.BytesFromServer)) : Text.HelperFromFolders)</dd> }@if (status.LeftToServer > 0) { <dd class="muted small">@Text.HelperLeft(status.LeftToServer)</dd> }</div>
+                        @if (status.ReadingShare is { } reading)
+                        {
+                            <div><dt>@Text.HelperTime</dt><dd data-testid="helper-time">@Text.HelperReadingShare(reading)</dd><dd class="muted small">@Text.HelperSearchingShare(reading)</dd></div>
+                        }
                     </dl>
+                    @if (status.Last.Length > 0)
+                    {
+                        <h2>@Text.HelperLast</h2>
+                        <ul class="helper-last" data-testid="helper-last">
+                            @foreach (var book in status.Last)
+                            {
+                                <li><span>@book.File</span> <span class="@(book.Code is null ? "muted" : "chip tag-ok")">@(book.Code ?? Text.HelperNoCode)</span></li>
+                            }
+                        </ul>
+                    }
                 </section>
                 <div class="field-row helper-controls">
                     <button type="button" class="btn" disabled="@_busy" data-testid="helper-pause" @onclick="() => ChangeAsync(status.Phase == PausedPhase ? Api.HelperResumeAsync(Token) : Api.HelperPauseAsync(Token))">@(status.Phase == PausedPhase ? Text.Resume : Text.Pause)</button>

@@ -8,9 +8,27 @@ namespace StripWolf.Server.Application.Helpers;
 /// <param name="Books">Books searched</param>
 /// <param name="Codes">Of those, books an ISBN or another code was read in</param>
 /// <param name="LeftToServer">Books given back because they can only be read on the server</param>
-/// <param name="Bytes">Encoded bytes of the pages read</param>
+/// <param name="Reading">The pages read</param>
+/// <param name="Time">How long the searches took, added up (several run at the same time)</param>
 /// <param name="Holding">Books it works on or has waiting</param>
-public sealed record HelperProgress(int Books, int Codes, int LeftToServer, long Bytes, int Holding);
+/// <param name="Last">The books searched last, the latest first</param>
+public sealed record HelperProgress(int Books, int Codes, int LeftToServer, HelperReading Reading, TimeSpan Time, int Holding, IReadOnlyList<HelperSearched> Last)
+{
+    /// <summary>Nothing yet</summary>
+    public static HelperProgress None { get; } = new(0, 0, 0, HelperReading.None, TimeSpan.Zero, 0, []);
+
+    /// <summary>The books shown of those searched last</summary>
+    public const int Shown = 5;
+
+    /// <summary>What two runs did, <paramref name="later"/> being the one that may still work</summary>
+    public HelperProgress Then(HelperProgress later) => new(Books + later.Books, Codes + later.Codes, LeftToServer + later.LeftToServer, Reading + later.Reading,
+        Time + later.Time, later.Holding, [.. later.Last.Concat(Last).Take(Shown)]);
+}
+
+/// <summary>A book a helper searched</summary>
+/// <param name="File">Its file name</param>
+/// <param name="Code">The code read in it, null when there is none</param>
+public sealed record HelperSearched(string File, string? Code);
 
 /// <summary>What a helper is doing, for the lines it writes to its window</summary>
 public enum HelperPhase
@@ -48,10 +66,24 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
     private readonly ConcurrentQueue<HelperResult> _results = new();
     private readonly SemaphoreSlim _wake = new(0);
     private int _waiting, _books, _codes, _left, _detectionSide;
-    private long _bytes;
+
+    // guarded by _done
+    private readonly Lock _done = new();
+    private readonly LinkedList<HelperSearched> _last = [];
+    private HelperReading _reading;
+    private TimeSpan _time;
 
     /// <summary>What was done so far</summary>
-    public HelperProgress Progress => new(Volatile.Read(ref _books), Volatile.Read(ref _codes), Volatile.Read(ref _left), Interlocked.Read(ref _bytes), _holding.Count);
+    public HelperProgress Progress
+    {
+        get
+        {
+            lock (_done)
+            {
+                return new(Volatile.Read(ref _books), Volatile.Read(ref _codes), Volatile.Read(ref _left), _reading, _time, _holding.Count, [.. _last]);
+            }
+        }
+    }
 
     /// <summary>Raised when the phase changes, with a text for people for the ones that need one</summary>
     public event Action<HelperPhase, string?>? PhaseChanged;
@@ -275,9 +307,14 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
         using var both = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, held.Token);
         try
         {
-            var (result, bytes) = await search.SearchAsync(connection, folders, book, _libraries.GetValueOrDefault(book.LibraryId) ?? HelperLibraryFacts.None,
+            var started = clock.GetTimestamp();
+            var (result, reading) = await search.SearchAsync(connection, folders, book, _libraries.GetValueOrDefault(book.LibraryId) ?? HelperLibraryFacts.None,
                 reader, buffer, both.Token);
-            Interlocked.Add(ref _bytes, bytes);
+            lock (_done)
+            {
+                _reading += reading;
+                _time += clock.GetElapsedTime(started);
+            }
             if (result is null)
             {
                 // not held any more and without a result: the next request gives it back
@@ -292,9 +329,18 @@ public sealed class HelperWorker(IHelperServer server, HelperSearch search, Barc
             else
             {
                 Interlocked.Increment(ref _books);
-                if (result.Barcode?.Code is not null || result.Text is { } read && (read.Isbn ?? read.Code) is not null)
+                var code = result.Barcode?.Code ?? result.Text?.Isbn ?? result.Text?.Code;
+                if (code is not null)
                 {
                     Interlocked.Increment(ref _codes);
+                }
+                lock (_done)
+                {
+                    _last.AddFirst(new HelperSearched(HelperFolderMap.FileName(book.File.Path), code));
+                    if (_last.Count > HelperProgress.Shown)
+                    {
+                        _last.RemoveLast();
+                    }
                 }
             }
             _holding.TryRemove(book.Id, out _);

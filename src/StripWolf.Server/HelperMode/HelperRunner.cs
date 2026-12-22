@@ -24,12 +24,12 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Lock _state = new();
-    private readonly Queue<(long Time, int Books)> _samples = new();
+    private readonly Queue<(long Time, HelperProgress Progress)> _samples = new();
 
     // guarded by _state: written by the changes and by the running work, read by the page
     private HelperSettings? _settings;
     private HelperSettings? _former;
-    private HelperProgress _done = new(0, 0, 0, 0, 0);
+    private HelperProgress _done = HelperProgress.None;
     private HelperWorker? _worker;
     private HelperPhase _phase;
     private string? _phaseText;
@@ -52,7 +52,8 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
                 return new HelperStatusDto(step, (_settings ?? _former)?.Server, Environment.MachineName, ServerVersion.Current,
                     step != Run ? null : _paused ? "PAUSED" : PhaseName(_phase), otherVersion ? _phaseText : null, _problem,
                     IdentificationWorkers.Known(options.IdentificationSpeed), progress.Holding, progress.Books, progress.Codes, progress.LeftToServer,
-                    progress.Bytes, BooksPerMinute(progress.Books));
+                    progress.Reading.Bytes, progress.Reading.FromServer, BooksPerMinute(progress), ReadingShare(progress),
+                    [.. progress.Last.Select(book => new HelperSearchedDto(book.File, book.Code))]);
             }
         }
     }
@@ -65,7 +66,7 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
             {
                 _settings = HelperSettings.Load(choice.Folder);
                 HelperHost.SetSpeed(options, _settings?.Speed);
-                _samples.Enqueue((clock.GetTimestamp(), 0));
+                _samples.Enqueue((clock.GetTimestamp(), HelperProgress.None));
             }
             return Task.CompletedTask;
         }, stoppingToken);
@@ -78,7 +79,7 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
                 lock (_state)
                 {
                     progress = Total();
-                    _samples.Enqueue((clock.GetTimestamp(), progress.Books));
+                    _samples.Enqueue((clock.GetTimestamp(), progress));
                     while (_samples.Count > Samples)
                     {
                         _samples.Dequeue();
@@ -389,11 +390,15 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
     }
 
     /// <summary>What every run since the start did</summary>
-    private HelperProgress Total() => _worker?.Progress is not { } now ? _done
-        : new HelperProgress(_done.Books + now.Books, _done.Codes + now.Codes, _done.LeftToServer + now.LeftToServer, _done.Bytes + now.Bytes, now.Holding);
+    private HelperProgress Total() => _worker?.Progress is { } now ? _done.Then(now) : _done;
 
-    private double? BooksPerMinute(int books) => _samples.TryPeek(out var first) && books > first.Books && clock.GetElapsedTime(first.Time) is var time && time >= Sample
-        ? (books - first.Books) / time.TotalMinutes
+    private double? BooksPerMinute(HelperProgress now) => _samples.TryPeek(out var first) && now.Books > first.Progress.Books && clock.GetElapsedTime(first.Time) is var time && time >= Sample
+        ? (now.Books - first.Progress.Books) / time.TotalMinutes
+        : null;
+
+    /// <summary>The part of the search time that went into waiting for pages, over the same minutes as the speed</summary>
+    private double? ReadingShare(HelperProgress now) => _samples.TryPeek(out var first) && now.Time - first.Progress.Time is var time && time > TimeSpan.Zero
+        ? Math.Clamp((now.Reading.Time - first.Progress.Reading.Time) / time, 0, 1)
         : null;
 
     /// <summary>Looks at every folder at the same time, not on the caller's thread: a network share that is off takes its time to say so</summary>

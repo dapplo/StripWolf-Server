@@ -630,6 +630,11 @@ table.table { width: 100%; border-collapse: collapse; }
 .helper-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
 .helper-figures dt { font-size: .8rem; color: var(--text-muted); }
 .helper-figures dd { margin: 0; }
+.helper-now h2 { font-size: .8rem; font-weight: 400; color: var(--text-muted); margin: 0 0 4px; }
+.helper-last { list-style: none; margin: 0 0 16px; padding: 0; font-size: .92rem; }
+.helper-last li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 4px 0; border-top: 1px solid var(--border); }
+.helper-last li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.helper-last li > :last-child { flex: none; }
 .helper-controls { margin-bottom: 24px; }
 .helper-controls .btn { flex: none; }
 .helper-folders { border-top: 1px solid var(--border); padding-top: 16px; }

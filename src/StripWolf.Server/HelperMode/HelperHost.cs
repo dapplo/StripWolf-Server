@@ -200,7 +200,7 @@ internal static class HelperHost
     }
 
     private static string Status(HelperProgress progress) => string.Create(CultureInfo.InvariantCulture,
-        $"{progress.Books} books searched, {progress.Codes} with a code{(progress.LeftToServer > 0 ? $", {progress.LeftToServer} left to the server" : "")}, {progress.Bytes / 1_000_000.0:0} MB of pages read");
+        $"{progress.Books} books searched, {progress.Codes} with a code{(progress.LeftToServer > 0 ? $", {progress.LeftToServer} left to the server" : "")}, {progress.Reading.Bytes / 1_000_000.0:0} MB of pages read{(progress.Reading.FromServer > 0 ? $" ({progress.Reading.FromServer / 1_000_000.0:0} MB of it through the server)" : "")}{(progress.Time > TimeSpan.Zero ? $", {100 * (progress.Reading.Time / progress.Time):0} % of the time waiting for pages" : "")}");
 
     private static void Say(string text) => Console.WriteLine($"{DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)} {text}");
 }
