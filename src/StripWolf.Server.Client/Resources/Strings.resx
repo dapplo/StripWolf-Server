@@ -2687,10 +2687,12 @@ The link works once, until {1}.</value></data>
   <data name="HelperStep_TEXT" xml:space="preserve"><value>Reading text</value></data>
   <data name="HelperStep_IDLE" xml:space="preserve"><value>Free</value></data>
   <data name="HelperSeconds" xml:space="preserve"><value>{0} s</value></data>
-  <data name="HelperPerMinute" xml:space="preserve"><value>Books a minute</value></data>
+  <data name="HelperPagesPerMinute" xml:space="preserve"><value>Pages read a minute</value></data>
+  <data name="HelperMegabytes" xml:space="preserve"><value>{0} MB</value></data>
+  <data name="HelperRate" xml:space="preserve"><value>{0} MB/s</value></data>
   <data name="HelperGraphStart" xml:space="preserve"><value>{0} minutes ago</value></data>
   <data name="HelperGraphEnd" xml:space="preserve"><value>Now</value></data>
-  <data name="HelperMinute" xml:space="preserve"><value>{0}: {1}, {2}</value></data>
+  <data name="HelperMinute" xml:space="preserve"><value>{0}: {1}, {2}, {3}</value></data>
   <data name="HelperLast" xml:space="preserve"><value>Searched last</value></data>
   <data name="HelperNoCode" xml:space="preserve"><value>No code</value></data>
   <data name="HelperLeft" xml:space="preserve"><value>{0} left to the server</value></data>

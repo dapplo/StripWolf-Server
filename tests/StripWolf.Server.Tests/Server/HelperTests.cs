@@ -300,10 +300,14 @@ public partial class HelperTests
         // the pages of its books, and of no other
         Assert.Equal(HttpStatusCode.OK, (await first.GetAsync($"{HelperProtocol.Path}/books/{ids[0]}/pages/1", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await first.GetAsync($"{HelperProtocol.Path}/books/{ids[0]}/pages/6", Ct)).StatusCode);
+        // its archive is opened once for all of them
+        var archives = setup.Server.Services.GetRequiredService<ArchiveCache>();
+        Assert.Equal(1, archives.Count);
         Assert.Equal(HttpStatusCode.NotFound, (await first.GetAsync($"{HelperProtocol.Path}/books/{rest.Id}/pages/1", Ct)).StatusCode);
 
         // given up: the other one gets it, with its own still held
         Assert.Empty((await setup.WorkAsync(first, 0, [ids[0]])).Taken);
+        Assert.Equal(1, archives.Count);
         Assert.Equal(ids[1], Assert.Single((await setup.WorkAsync(second, 10, [rest.Id])).Books).Id);
 
         // the first stops reporting, the second does not
@@ -312,6 +316,7 @@ public partial class HelperTests
         clock.Advance(TimeSpan.FromMinutes(2));
         await setup.Desk.TidyAsync(Ct);
         Assert.Equal("AWAY", (await setup.HelpersAsync()).Single(helper => helper!["name"]!.GetValue<string>() == "First")!["state"]!.GetValue<string>());
+        Assert.Equal(0, archives.Count);
         Assert.Equal(ids[0], Assert.Single((await setup.WorkAsync(second, 10, [rest.Id, ids[1]])).Books).Id);
 
         // back again: it learns that the book is not its own, and its late result is not taken

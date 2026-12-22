@@ -80,24 +80,15 @@ public class StartingHostTests
     public async Task The_page_listens_until_it_is_stopped()
     {
         var port = FreePort();
-        var args = RecoveryHost.Args;
-        RecoveryHost.Args = [$"--urls=http://127.0.0.1:{port}"];
-        try
-        {
-            await using var host = await StartingHost.StartAsync(new StartupProgress(TimeProvider.System),
-                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, TestContext.Current.CancellationToken);
-            Assert.NotNull(host);
-            using var client = new HttpClient();
-            using var response = await client.GetAsync($"http://127.0.0.1:{port}/api/v1/series", TestContext.Current.CancellationToken);
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-            Assert.True(response.Headers.Contains(StartingHost.Header));
-            await host.StopAsync();
-            await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync($"http://127.0.0.1:{port}/", TestContext.Current.CancellationToken));
-        }
-        finally
-        {
-            RecoveryHost.Args = args;
-        }
+        await using var host = await StartingHost.StartAsync([$"--urls=http://127.0.0.1:{port}"], new StartupProgress(TimeProvider.System),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, TestContext.Current.CancellationToken);
+        Assert.NotNull(host);
+        using var client = new HttpClient();
+        using var response = await client.GetAsync($"http://127.0.0.1:{port}/api/v1/series", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.True(response.Headers.Contains(StartingHost.Header));
+        await host.StopAsync();
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync($"http://127.0.0.1:{port}/", TestContext.Current.CancellationToken));
     }
 
     private static int FreePort()

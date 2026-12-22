@@ -68,7 +68,7 @@
                     <dl class="helper-figures">
                         <div><dt>@Text.HelperWork</dt><dd data-testid="helper-books">@Text.HelperBooks(status.Books)</dd><dd class="muted small">@Text.HelperCodes(status.Codes)</dd></div>
                         <div><dt>@Text.HelperPace</dt><dd data-testid="helper-pace">@(status.BooksPerMinute is { } pace ? Text.HelperSpeed(pace) : "–")</dd><dd class="muted small">@Text.HelperHolding(status.Holding)</dd></div>
-                        <div><dt>@Text.HelperPagesRead</dt><dd>@Text.Bytes(status.Bytes)</dd>@if (status.Bytes > 0) { <dd class="muted small" data-testid="helper-source">@(status.BytesFromServer > 0 ? Text.HelperThroughServer(Text.Bytes(status.BytesFromServer)) : Text.HelperFromFolders)</dd> }@if (status.LeftToServer > 0) { <dd class="muted small">@Text.HelperLeft(status.LeftToServer)</dd> }</div>
+                        <div><dt>@Text.HelperPagesRead</dt><dd>@Text.Bytes(status.Bytes)</dd>@if (status.BytesPerSecond is { } rate) { <dd class="muted small" data-testid="helper-rate">@Text.HelperRate(rate)</dd> }@if (status.Bytes > 0) { <dd class="muted small" data-testid="helper-source">@(status.BytesFromServer > 0 ? Text.HelperThroughServer(Text.Bytes(status.BytesFromServer)) : Text.HelperFromFolders)</dd> }@if (status.LeftToServer > 0) { <dd class="muted small">@Text.HelperLeft(status.LeftToServer)</dd> }</div>
                         @if (status.ReadingShare is { } reading)
                         {
                             <div><dt>@Text.HelperTime</dt><dd data-testid="helper-time">@Text.HelperReadingShare(reading)</dd><dd class="muted small">@Text.HelperSearchingShare(reading)</dd></div>

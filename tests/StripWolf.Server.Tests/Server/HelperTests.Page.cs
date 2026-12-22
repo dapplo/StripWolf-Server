@@ -219,6 +219,8 @@ public partial class HelperTests
             Assert.All(working["searches"]!.AsArray(), search => Assert.Equal("IDLE", search!["step"]!.GetValue<string>()));
             Assert.Equal((3, 2), (working["minutes"]!.AsArray().Sum(minute => minute!["books"]!.GetValue<int>()), working["minutes"]!.AsArray().Sum(minute => minute!["codes"]!.GetValue<int>())));
 
+            Assert.Equal(working["bytes"]!.GetValue<long>(), working["minutes"]!.AsArray().Sum(minute => minute!["bytes"]!.GetValue<long>()));
+
             // what was done stays shown when the work starts over
             var fast = (await SendAsync(browser, HttpMethod.Put, "/speed", new { speed = "FAST" }))["helper"]!;
             Assert.Equal(("FAST", 3, 2), (fast["speed"]!.GetValue<string>(), fast["books"]!.GetValue<int>(), fast["codes"]!.GetValue<int>()));

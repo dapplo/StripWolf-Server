@@ -1,9 +1,11 @@
 using System.IO.Compression;
 using System.Net;
+using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Application.Imports;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
@@ -29,9 +31,9 @@ public sealed class ImportTests
     }
 
     /// <summary>A server with library "Comics" (Alpha 1-2, Beta 1, Lonely), a write folder and an import folder</summary>
-    private static async Task<Setup> StartAsync(string mode = "WHEN_SURE")
+    private static async Task<Setup> StartAsync(string mode = "WHEN_SURE", Action<IServiceCollection>? services = null)
     {
-        var server = new TestServer();
+        var server = new TestServer { ExtraServices = services };
         server.Settings["StripWolf:ImportSettleSeconds"] = "0";
         // the test drives the rounds itself (ImportService.RunOnceAsync)
         TestComics.WriteLibrary(server.LibraryPath);
@@ -141,6 +143,53 @@ public sealed class ImportTests
         Assert.Empty(await RoundAsync(setup, "REMOVED"));
         Assert.Single(await RoundAsync(setup, "PLACED"));
         Assert.True(File.Exists(Path.Combine(setup.ImportPath, "Mixed", "notes.docx")));
+    }
+
+    /// <summary>The repository, with something happening right after a round read the entries of the files it knows</summary>
+    public class InterruptedRepository : DispatchProxy
+    {
+        public IImportRepository Inner { get; set; } = null!;
+
+        public Func<Task>? AfterOpenItems { get; set; }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            var result = targetMethod!.Invoke(Inner, args);
+            return targetMethod.Name == nameof(IImportRepository.OpenItemsAsync) && AfterOpenItems is { } action
+                ? InterruptAsync((Task<Dictionary<string, ImportItem>>)result!, action)
+                : result;
+        }
+
+        private async Task<Dictionary<string, ImportItem>> InterruptAsync(Task<Dictionary<string, ImportItem>> reading, Func<Task> action)
+        {
+            var items = await reading;
+            AfterOpenItems = null;
+            await action();
+            return items;
+        }
+    }
+
+    /// <summary>The round takes a file that is no longer in the folder for one deleted by hand; placed meanwhile, it keeps its entry and undo</summary>
+    [Fact]
+    public async Task A_file_placed_while_a_round_lists_the_folder_keeps_its_entry()
+    {
+        var repository = (InterruptedRepository)(object)DispatchProxy.Create<IImportRepository, InterruptedRepository>();
+        await using var setup = await StartAsync("ASK", services => services.AddSingleton(provider =>
+        {
+            repository.Inner = ActivatorUtilities.CreateInstance<Persistence.Repositories.ImportRepository>(provider);
+            return (IImportRepository)(object)repository;
+        }));
+        Put(setup, "Beta/Beta 2.cbz", Comic(21));
+        var id = Item(await RoundAsync(setup), "Beta/Beta 2.cbz")["id"];
+        repository.AfterOpenItems = async () =>
+            await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{id}/place", null, Ct));
+
+        var item = Assert.Single(await RoundAsync(setup))!;
+
+        Assert.Null(repository.AfterOpenItems);
+        Assert.Equal("PLACED", item["state"]!.GetValue<string>());
+        var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{id}/undo", null, Ct));
+        Assert.Equal("NEEDS_DECISION", undone["state"]!.GetValue<string>());
     }
 
     [Fact]
