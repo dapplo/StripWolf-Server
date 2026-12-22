@@ -1,7 +1,7 @@
 @using StripWolf.Server.Client.Logic
 @using StripWolf.Server.Contracts.Admin
 
-@* What a helper does, live (docs/helpers.md): the books left per library, every search with its book, and the books of each minute *@
+@* What a helper does, live (docs/helpers.md): the books left per library, every search with its book, and the pages of each minute *@
 
 @if (Status.Libraries is { } libraries)
 {
@@ -51,12 +51,12 @@
     </ol>
 }
 
-@if (Status.Minutes.Any(minute => minute.Books > 0))
+@if (Status.Minutes.Any(minute => minute.Bytes > 0))
 {
     var top = HelperView.Top(Status.Minutes);
-    <h2>@Text.HelperPerMinute</h2>
+    <h2>@Text.HelperPagesPerMinute</h2>
     <div class="helper-graph" data-testid="helper-graph">
-        <span class="top muted small" aria-hidden="true">@top</span>
+        <span class="top muted small" aria-hidden="true">@Text.HelperMegabytes(top)</span>
         <ol>
             @for (var empty = Status.Minutes.Length; empty < HelperView.Minutes; empty++)
             {
@@ -65,12 +65,12 @@
             @foreach (var minute in Status.Minutes)
             {
                 <li @key="minute.Start">
-                    @if (minute.Books > 0)
+                    @if (minute.Bytes > 0)
                     {
                         @* an svg, because it takes its height as an attribute: the content security policy forbids styles in the page *@
-                        <svg height="@HelperView.Height(minute.Books, top)" aria-hidden="true"></svg>
+                        <svg height="@HelperView.Height(minute, top)" aria-hidden="true"></svg>
                     }
-                    <span class="tip">@Text.HelperMinute(minute.Start, minute.Books, minute.Codes)</span>
+                    <span class="tip">@Text.HelperMinute(minute)</span>
                 </li>
             }
         </ol>

@@ -20,10 +20,15 @@ public static class HelperView
             ? left / pace * 60
             : null;
 
+    /// <summary>
+    /// What a column of the graph shows: the MB of pages. The books of a minute say more about their size than about the speed.
+    /// </summary>
+    public static double Megabytes(HelperMinuteDto minute) => minute.Bytes / 1024.0 / 1024;
+
     /// <summary>The value at the top of the graph: a round number not below the largest column</summary>
     public static int Top(IEnumerable<HelperMinuteDto> minutes)
     {
-        var most = minutes.Select(minute => minute.Books).DefaultIfEmpty().Max();
+        var most = minutes.Select(Megabytes).DefaultIfEmpty().Max();
         for (var ten = 1; ; ten *= 10)
         {
             foreach (var step in new[] { 5, 10, 20 })
@@ -37,5 +42,5 @@ public static class HelperView
     }
 
     /// <summary>The height of a column, a share of the graph</summary>
-    public static string Height(int books, int top) => string.Create(CultureInfo.InvariantCulture, $"{100.0 * books / top:0.#}%");
+    public static string Height(HelperMinuteDto minute, int top) => string.Create(CultureInfo.InvariantCulture, $"{100 * Megabytes(minute) / top:0.#}%");
 }

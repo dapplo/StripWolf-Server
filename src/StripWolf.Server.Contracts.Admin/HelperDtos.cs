@@ -44,13 +44,14 @@ public sealed record HelperModeDto(bool Active, bool CanChoose, HelperStatusDto?
 /// <param name="Bytes">Bytes of the pages read</param>
 /// <param name="BytesFromServer">Of those, the bytes that came through the server instead of from a folder of this computer</param>
 /// <param name="BooksPerMinute">Over the last minutes, null when it searched none</param>
+/// <param name="BytesPerSecond">The pages read, over the same minutes; null when it read none</param>
 /// <param name="ReadingShare">The part (0 to 1) of the search time of the last minutes that was spent waiting for pages (reading and unpacking them), the rest is the search itself; null when it searched none</param>
 /// <param name="Last">The books searched last, the latest first</param>
 /// <param name="Searches">The searches running side by side, each always in the same place; empty while none run</param>
 /// <param name="Libraries">What the server has left to search, in the order it is searched; null when it has not said yet</param>
 /// <param name="Minutes">The books of each of the last 30 minutes, the oldest first; the last one is not over</param>
 public sealed record HelperStatusDto(string Step, string? Server, string Name, string Version, string? Phase, string? ServerVersion, string? Problem, string Speed,
-    int Holding, int Books, int Codes, int LeftToServer, long Bytes, long BytesFromServer, double? BooksPerMinute, double? ReadingShare,
+    int Holding, int Books, int Codes, int LeftToServer, long Bytes, long BytesFromServer, double? BooksPerMinute, double? BytesPerSecond, double? ReadingShare,
     HelperSearchedDto[] Last, HelperSearchDto[] Searches, HelperLibraryDto[]? Libraries, HelperMinuteDto[] Minutes);
 
 /// <summary>One of the searches of a helper</summary>
@@ -70,7 +71,8 @@ public sealed record HelperLibraryDto(string Name, int Barcodes, int Texts);
 /// <param name="Start">When it began (UTC)</param>
 /// <param name="Books">Books searched</param>
 /// <param name="Codes">Of those, books with a code</param>
-public sealed record HelperMinuteDto(DateTime Start, int Books, int Codes);
+/// <param name="Bytes">Their pages, encoded as in the comics</param>
+public sealed record HelperMinuteDto(DateTime Start, int Books, int Codes, long Bytes);
 
 /// <summary>A book a helper searched</summary>
 /// <param name="File">Its file name</param>

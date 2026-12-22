@@ -25,7 +25,7 @@ found in each. It is live:
 - **Still to do**: the books left in each library, in the order they are searched, and roughly how long they take at the present speed.
   The server counts them; the ones a helper has at hand are included.
 - **Right now**: every search with its book, its library, and what it does: wait for pages, look for a barcode or read text.
-- **Books a minute**: the last half hour, a column a minute.
+- **Pages read a minute**: the MB of the last half hour, a column a minute. Unlike the books a minute it hardly depends on how large the comics are.
 
 **Pages read** says whether the pages came from the folders or through the server; with the right folders
 that is only a book of which the server keeps a converted copy this computer cannot reach. **Where the time goes** says what the searches waited for in the last five minutes: mostly pages means that the
@@ -94,6 +94,10 @@ second one soon waits for data instead of computing.
 
 On a network share every small read is a trip to the server and back. Archives are therefore read in pieces that grow from 16 KB to
 1 MB while the reading goes on in one place, and start small again after a jump (`ReadAheadFile` in `StripWolf.Archives`).
+
+When the searches still wait for pages most of the time although the disks of the server have little to do, it may answer the reads of
+one computer one after the other. On a Synology NAS try **Enable asynchronous read** (Control Panel > File Services > SMB > Advanced
+Settings).
 
 A helper reads a file from its own folder only when size and modification time are those the server knows (two seconds apart at
 most, as some shares store coarser times); anything else it reads through the server, page by page. It only reads: a share without

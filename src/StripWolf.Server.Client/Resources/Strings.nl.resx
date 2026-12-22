@@ -2687,10 +2687,12 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="HelperStep_TEXT" xml:space="preserve"><value>Leest tekst</value></data>
   <data name="HelperStep_IDLE" xml:space="preserve"><value>Vrij</value></data>
   <data name="HelperSeconds" xml:space="preserve"><value>{0} s</value></data>
-  <data name="HelperPerMinute" xml:space="preserve"><value>Boeken per minuut</value></data>
+  <data name="HelperPagesPerMinute" xml:space="preserve"><value>Gelezen pagina's per minuut</value></data>
+  <data name="HelperMegabytes" xml:space="preserve"><value>{0} MB</value></data>
+  <data name="HelperRate" xml:space="preserve"><value>{0} MB/s</value></data>
   <data name="HelperGraphStart" xml:space="preserve"><value>{0} minuten geleden</value></data>
   <data name="HelperGraphEnd" xml:space="preserve"><value>Nu</value></data>
-  <data name="HelperMinute" xml:space="preserve"><value>{0}: {1}, {2}</value></data>
+  <data name="HelperMinute" xml:space="preserve"><value>{0}: {1}, {2}, {3}</value></data>
   <data name="HelperLast" xml:space="preserve"><value>Laatst doorzocht</value></data>
   <data name="HelperNoCode" xml:space="preserve"><value>Geen code</value></data>
   <data name="HelperLeft" xml:space="preserve"><value>{0} aan de server overgelaten</value></data>
