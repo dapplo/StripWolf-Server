@@ -132,17 +132,17 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
     }
 
     /// <summary>The CBZs recorded for the books of a library whose file is there (not deleted), current or outdated</summary>
-    public Task<HashSet<string>> ListStoredFilesAsync(string libraryId, CancellationToken cancellationToken = default)
+    public Task<List<StoredBookFile>> ListStoredAsync(string libraryId, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
-            var command = session.Command("SELECT converted_file FROM book WHERE library_id = $l AND deleted_date IS NULL AND converted_file IS NOT NULL");
+            var command = session.Command("SELECT id, url, converted_file, converted_source_stamp FROM book WHERE library_id = $l AND deleted_date IS NULL AND converted_file IS NOT NULL ORDER BY id");
             command.P("$l", libraryId);
             using var reader = command.ExecuteReader();
-            var files = new HashSet<string>(StringComparer.Ordinal);
+            var files = new List<StoredBookFile>();
             while (reader.Read())
             {
-                files.Add(reader.GetString(0));
+                files.Add(new StoredBookFile(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.StrOrNull(3)));
             }
             return files;
         }, cancellationToken);

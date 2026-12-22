@@ -1438,7 +1438,7 @@ priority, and stores each CBZ **for the same book**:
   other library; the server must be able to write there), or, without one, the root itself when the library is `writable`. The
   CBZ goes to `<place>/.stripwolf-converted/<folder of the original>/<original file name without its extension>.cbz`, or
   `<original file name>.cbz` when another book's CBZ has that name (`Saga 1.epub` beside `Saga 1.pdf`); CBZs older versions stored
-  under the longer name stay in use (`docs/architecture.md`). The dot folder is never scanned
+  under the longer name are renamed after a scan (`docs/architecture.md`). The dot folder is never scanned
   as books. Creating or updating a library with `convertToCbz` and no such place is **400**, as is a `writePath` inside a library
   or that cannot be written. A `PATCH` checks this only when it sends `convertToCbz`, `writable`, `writePath` or `root`.
 - No book is created and nothing is superseded: the book keeps its id, series, metadata, read progress, collections and read

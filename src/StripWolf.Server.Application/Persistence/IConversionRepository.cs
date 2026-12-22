@@ -31,7 +31,7 @@ public interface IConversionRepository
     Task<bool> RecordAsync(string bookId, string file, string stamp, long size, CancellationToken cancellationToken = default);
 
     /// <summary>The CBZs recorded for the books of a library whose file is there (not deleted), current or outdated</summary>
-    Task<HashSet<string>> ListStoredFilesAsync(string libraryId, CancellationToken cancellationToken = default);
+    Task<List<StoredBookFile>> ListStoredAsync(string libraryId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The books after <paramref name="after"/> (by id) with a recorded CBZ whose size is not known yet (stored before the size was

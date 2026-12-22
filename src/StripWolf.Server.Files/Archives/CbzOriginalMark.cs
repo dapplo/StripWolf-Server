@@ -18,7 +18,10 @@ public static class CbzOriginalMark
     /// <summary>Longest comment that is looked at: a file name is at most 255 characters on every file system the server runs on</summary>
     private const int MaxCommentBytes = 2048;
 
-    /// <summary>Writes the mark into a CBZ this server just made, in place of the comment it has</summary>
+    /// <summary>
+    /// Writes the mark into a CBZ this server made, in place of the comment it has. The text goes in before its length, so a CBZ
+    /// without a comment stays readable when the server is killed in between; readers that have it open are not disturbed.
+    /// </summary>
     /// <exception cref="InvalidDataException">The file does not end like a ZIP</exception>
     public static void Write(string path, string originalName)
     {
@@ -27,14 +30,16 @@ public static class CbzOriginalMark
         {
             throw new InvalidDataException("The name of the original is too long");
         }
-        using var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
         var (end, _) = FindEnd(file) ?? throw new InvalidDataException("The CBZ has no end record");
         Span<byte> length = stackalloc byte[2];
         BinaryPrimitives.WriteUInt16LittleEndian(length, (ushort)comment.Length);
-        file.Position = end + CommentLengthOffset;
-        file.Write(length);
+        file.Position = end + EndSize;
         file.Write(comment);
         file.SetLength(end + EndSize + comment.Length);
+        file.Flush(flushToDisk: true);
+        file.Position = end + CommentLengthOffset;
+        file.Write(length);
         file.Flush(flushToDisk: true);
     }
 
