@@ -1,9 +1,24 @@
 @page "/"
 @inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
 
 <PageTitle>@Text.Home · @Text.AppName</PageTitle>
 
-<h1 class="visually-hidden" tabindex="-1">@Text.Home</h1>
+<div class="page-head">
+    <h1 tabindex="-1">@Text.Home</h1>
+    <div class="actions">
+        @if (_layout.Shown.Any(row => row.IsRecent() && _content.GetValueOrDefault(row) is { IsEmpty: false }))
+        {
+            <button type="button" class="btn small" title="@Text.MarkSeenHint" disabled="@_marking" @onclick="MarkSeenAsync" data-testid="mark-seen"><Icon Name="check" /> @Text.MarkSeen</button>
+        }
+        <button type="button" class="btn small" @onclick="() => _customizing = true" data-testid="customize-home"><Icon Name="tune" /> @Text.Customize</button>
+    </div>
+</div>
+
+@if (_undo is { } undo)
+{
+    <p class="notice" role="status" data-testid="marked-seen">@Text.MarkedSeen <button type="button" class="btn small" disabled="@_marking" @onclick="() => SetSeenAsync(undo.Seen)"><Icon Name="undo" /> @Text.Undo</button></p>
+}
 
 @if (_loading)
 {
@@ -15,10 +30,10 @@
         </section>
     }
 }
-else if (_keepReading.Count + _onDeck.Count + _latestBooks.Count + _newSeries.Count + _updatedSeries.Count == 0)
+else if (_layout.Shown.All(row => _content.GetValueOrDefault(row, RowContent.Empty).IsEmpty))
 {
     <div class="empty">
-        <p>@(Session.Libraries.Count == 0 ? Text.NoLibraries : Text.NothingHereYet)</p>
+        <p>@(Session.Libraries.Count == 0 ? Text.NoLibraries : Text.HomeEmpty)</p>
         @if (Session.IsAdmin && Session.Libraries.Count == 0)
         {
             <a class="btn primary" href="admin/libraries">@Text.NoLibrariesAdmin</a>
@@ -27,46 +42,20 @@ else if (_keepReading.Count + _onDeck.Count + _latestBooks.Count + _newSeries.Co
 }
 else
 {
-    @if (_keepReading.Count > 0)
+    @foreach (var row in _layout.Shown)
     {
-        <Shelf Title="@Text.KeepReading">
-            @foreach (var book in _keepReading)
+        var content = _content.GetValueOrDefault(row, RowContent.Empty);
+        if (content.IsEmpty)
+        {
+            continue;
+        }
+        <Shelf Title="@Text.HomeRowTitle(row)" Note="@(row.IsRecent() && _recent?.Since is not null ? Text.CountNew(content.Total) : null)"
+               HasMore="content.HasMore" Busy="_loadingMore.Contains(row)" OnLoadMore="() => LoadMoreAsync(row)" @key="row">
+            @foreach (var book in content.Books)
             {
-                <BookCard Book="book" ShowSeries="true" OpenReader="true" @key="book.Id" />
+                <BookCard Book="book" ShowSeries="true" OpenReader="@(row == HomeRow.KeepReading)" @key="book.Id" />
             }
-        </Shelf>
-    }
-    @if (_onDeck.Count > 0)
-    {
-        <Shelf Title="@Text.OnDeck">
-            @foreach (var book in _onDeck)
-            {
-                <BookCard Book="book" ShowSeries="true" @key="book.Id" />
-            }
-        </Shelf>
-    }
-    @if (_latestBooks.Count > 0)
-    {
-        <Shelf Title="@Text.RecentlyAddedBooks">
-            @foreach (var book in _latestBooks)
-            {
-                <BookCard Book="book" ShowSeries="true" @key="book.Id" />
-            }
-        </Shelf>
-    }
-    @if (_newSeries.Count > 0)
-    {
-        <Shelf Title="@Text.RecentlyAddedSeries">
-            @foreach (var series in _newSeries)
-            {
-                <SeriesCard Series="series" @key="series.Id" />
-            }
-        </Shelf>
-    }
-    @if (_updatedSeries.Count > 0)
-    {
-        <Shelf Title="@Text.RecentlyUpdatedSeries">
-            @foreach (var series in _updatedSeries)
+            @foreach (var series in content.Series)
             {
                 <SeriesCard Series="series" @key="series.Id" />
             }
@@ -74,44 +63,140 @@ else
     }
 }
 
+@if (_customizing)
+{
+    <HomeLayoutDialog Layout="_layout" OnChange="ChangeLayoutAsync" OnRecentListsChanged="LoadAsync" OnClose="() => _customizing = false" />
+}
+
 @code {
+    [Inject] private Prefs Prefs { get; set; } = default!;
+
     private const int ShelfSize = 20;
+    private const int MaxRefresh = 200;
     private bool _loading = true;
-    private IReadOnlyList<BookDto> _keepReading = [];
-    private IReadOnlyList<BookDto> _onDeck = [];
-    private IReadOnlyList<BookDto> _latestBooks = [];
-    private IReadOnlyList<SeriesDto> _newSeries = [];
-    private IReadOnlyList<SeriesDto> _updatedSeries = [];
+    private bool _customizing;
+    private HomeLayout _layout = HomeLayout.Default;
+    private readonly Dictionary<HomeRow, RowContent> _content = [];
+    private readonly HashSet<HomeRow> _loadingMore = [];
+    private RecentStateDto? _recent;
+    private bool _marking;
+
+    /// <summary>The user just marked the recent rows as seen; <see cref="RecentStateDto.Seen"/> is what an undo goes back to</summary>
+    private RecentStateDto? _undo;
+
+    /// <summary>The cards of a row, books or series, out of <paramref name="Total"/></summary>
+    private sealed record RowContent(IReadOnlyList<BookDto> Books, IReadOnlyList<SeriesDto> Series, long Total)
+    {
+        public static RowContent Empty { get; } = new([], [], 0);
+
+        public int Count => Books.Count + Series.Count;
+
+        public bool IsEmpty => Count == 0;
+
+        public bool HasMore => Count < Total;
+
+        /// <summary>This row with the cards of its next page (a card that moved down a page meanwhile is already there)</summary>
+        public RowContent With(RowContent next)
+        {
+            var all = new RowContent([.. Books.Concat(next.Books).DistinctBy(book => book.Id)], [.. Series.Concat(next.Series).DistinctBy(series => series.Id)], next.Total);
+            // nothing further came (it failed, or everything moved down a page): enough until the row is loaded again
+            return all.Count > Count ? all : this with { Total = Count };
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
+        _layout = await Prefs.HomeLayoutAsync(Session.User);
         // new books, progress from another device: the shelves follow (without the skeletons)
         OnLiveChange(change => change.TouchesContent() ? LoadAsync() : Task.CompletedTask);
         await LoadAsync();
         _loading = false;
     }
 
-    private async Task LoadAsync()
+    private async Task ChangeLayoutAsync(HomeLayout layout)
     {
-        var token = Token;
-        // all five in parallel; one failing shelf does not hide the others
-        var keep = Load(() => Api.BooksListAsync(new SearchBody().WithoutTrash().Is("readStatus", "IN_PROGRESS").ToJson(), 0, ShelfSize, "readProgress.readDate,desc", token));
-        var deck = Load(() => Api.BooksOnDeckAsync(ShelfSize, token));
-        var latest = Load(() => Api.BooksLatestAsync(ShelfSize, token));
-        var added = Load(() => Api.SeriesNewAsync(ShelfSize, token));
-        var updated = Load(() => Api.SeriesUpdatedAsync(ShelfSize, token));
-        _keepReading = await keep;
-        _onDeck = await deck;
-        _latestBooks = await latest;
-        _newSeries = await added;
-        _updatedSeries = await updated;
+        _layout = layout;
+        if (Session.User is { } user)
+        {
+            await Prefs.SetHomeLayoutAsync(user, layout);
+        }
+        // a row that was hidden so far has not been loaded
+        await LoadAsync(layout.Shown.Where(row => !_content.ContainsKey(row)));
     }
 
-    private async Task<IReadOnlyList<T>> Load<T>(Func<Task<KomgaPage<T>>> call)
+    private async Task LoadAsync()
+    {
+        // before the rows: what is added while they load is newer than this answer, so marking them as seen leaves it new
+        await TryAsync(async () => _recent = await Api.RecentAsync(Token));
+        // hidden rows load when they are shown again
+        foreach (var row in _content.Keys.Except(_layout.Shown).ToList())
+        {
+            _content.Remove(row);
+        }
+        await LoadAsync(_layout.Shown);
+    }
+
+    private async Task MarkSeenAsync()
+    {
+        if (_recent is { } recent && await SetSeenAsync(recent.Now))
+        {
+            _undo = recent;
+        }
+    }
+
+    /// <summary>Moves the user's "seen" mark (null: takes it away) and shows the rows from there on</summary>
+    private async Task<bool> SetSeenAsync(DateTimeOffset? until)
+    {
+        _undo = null;
+        _marking = true;
+        var done = await TryAsync(() => Api.SetRecentSeenAsync(until, Token));
+        if (done)
+        {
+            foreach (var row in _content.Keys.Where(row => row.IsRecent()).ToList())
+            {
+                _content.Remove(row);
+            }
+            await LoadAsync();
+        }
+        _marking = false;
+        return done;
+    }
+
+    /// <summary>Loads rows in parallel; one failing row does not hide the others</summary>
+    private Task LoadAsync(IEnumerable<HomeRow> rows) => Task.WhenAll(rows.ToList().Select(async row => _content[row] = await LoadAgainAsync(row)));
+
+    /// <summary>A row's cards again, as many as it showed (at least a page), so a refresh does not throw a reader back to its start</summary>
+    private Task<RowContent> LoadAgainAsync(HomeRow row) =>
+        LoadRowAsync(row, 0, Math.Clamp(_content.GetValueOrDefault(row, RowContent.Empty).Count, ShelfSize, MaxRefresh));
+
+    private async Task LoadMoreAsync(HomeRow row)
+    {
+        if (!_content.TryGetValue(row, out var content) || !content.HasMore || !_loadingMore.Add(row))
+        {
+            return;
+        }
+        var next = await LoadRowAsync(row, content.Count / ShelfSize, ShelfSize);
+        // unless the row was loaded again meanwhile
+        if (ReferenceEquals(_content.GetValueOrDefault(row), content))
+        {
+            _content[row] = content.With(next);
+        }
+        _loadingMore.Remove(row);
+    }
+
+    private async Task<RowContent> LoadRowAsync(HomeRow row, int page, int size)
     {
         try
         {
-            return (await call()).Content;
+            return row switch
+            {
+                HomeRow.KeepReading => Books(await Api.BooksListAsync(new SearchBody().WithoutTrash().Is("readStatus", "IN_PROGRESS").ToJson(), page, size, "readProgress.readDate,desc", Token)),
+                HomeRow.OnDeck => Books(await Api.BooksOnDeckAsync(page, size, Token)),
+                HomeRow.RecentlyAddedBooks => Books(await Api.BooksNewAsync(page, size, Token)),
+                HomeRow.RecentlyAddedSeries => Series(await Api.SeriesNewAsync(page, size, Token)),
+                HomeRow.RecentlyUpdatedSeries => Series(await Api.SeriesUpdatedAsync(page, size, Token)),
+                _ => RowContent.Empty,
+            };
         }
         catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
         {
@@ -119,7 +204,11 @@ else
             {
                 Toaster.Error(e);
             }
-            return [];
+            return RowContent.Empty;
         }
     }
+
+    private static RowContent Books(KomgaPage<BookDto> page) => new(page.Content, [], page.TotalElements);
+
+    private static RowContent Series(KomgaPage<SeriesDto> page) => new([], page.Content, page.TotalElements);
 }

@@ -34,21 +34,21 @@ public static class SeriesEndpoints
         group.MapGet("/latest", async (HttpContext context, ISeriesRepository series) =>
         {
             var user = context.CurrentUser();
-            var page = await series.LatestAsync(QueryConditions.SeriesShortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted);
+            var page = await series.LatestAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted);
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
         group.MapGet("/new", async (HttpContext context, ISeriesRepository series) =>
         {
             var user = context.CurrentUser();
-            var page = await series.NewAsync(QueryConditions.SeriesShortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted);
+            var page = await series.NewAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted);
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
         group.MapGet("/updated", async (HttpContext context, ISeriesRepository series) =>
         {
             var user = context.CurrentUser();
-            var page = await series.UpdatedAsync(QueryConditions.SeriesShortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted);
+            var page = await series.UpdatedAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted);
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 

@@ -95,6 +95,7 @@ public static class Composition
         services.AddSingleton<IPanelRepository, PanelRepository>();
         services.AddSingleton<IPairingRepository, PairingRepository>();
         services.AddSingleton<IAccountSetupRepository, AccountSetupRepository>();
+        services.AddSingleton<IRecentSeenRepository, RecentSeenRepository>();
         services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
         services.AddSingleton<IRemoteSyncRepository, RemoteSyncRepository>();
         services.AddSingleton<IRemoteImportRepository, RemoteImportRepository>();
@@ -235,6 +236,7 @@ public static class Composition
         // Uploads into writable libraries
         services.AddSingleton<DiskSpace>();
         services.AddSingleton<StripWolf.Server.Application.Infrastructure.DatabaseCleanup>();
+        services.AddSingleton<RecentLists>();
         services.AddSingleton<BookIdentifier>();
         services.AddSingleton<BookPreparer>();
         services.AddSingleton<UploadService>();

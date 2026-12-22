@@ -7,13 +7,15 @@ namespace StripWolf.Server.Client.Services;
 
 /// <summary>
 /// Preferences in localStorage (nothing sensitive): the reader's global default and one entry per series, and per signed-in user
-/// whether series folders and book files are shown, whether the book page shows its cover as a 3D book and whether advertisements are skipped
+/// whether series folders and book files are shown, what the home page shows, whether the book page shows its cover as a 3D book and
+/// whether advertisements are skipped
 /// </summary>
 public sealed class Prefs(Interop interop)
 {
     private const string DefaultsKey = "sw.reader.defaults";
     private const string SeriesPrefix = "sw.reader.series.";
     private const string FileLocationsPrefix = "sw.fileLocations.";
+    private const string HomeLayoutPrefix = "sw.home.";
     private const string BookCover3DPrefix = "sw.bookCover3d.";
     private const string FollowRightToLeftPrefix = "sw.reader.followRtl.";
     private const string SkipAdsPrefix = "sw.reader.skipAds.";
@@ -40,6 +42,13 @@ public sealed class Prefs(Interop interop)
 
     /// <summary>Saves the user's choice for <see cref="ShowFileLocationsAsync"/> in this browser</summary>
     public Task SetShowFileLocationsAsync(UserDto user, bool show) => interop.SetItemAsync(FileLocationsPrefix + user.Id, show ? "1" : "0");
+
+    /// <summary>The rows of this user's home page and their order. Saved per user in this browser; every row until the user chooses.</summary>
+    public async Task<HomeLayout> HomeLayoutAsync(UserDto? user) =>
+        user is null ? HomeLayout.Default : HomeLayout.Parse(await interop.GetItemAsync(HomeLayoutPrefix + user.Id));
+
+    /// <summary>Saves the user's choice for <see cref="HomeLayoutAsync"/> in this browser</summary>
+    public Task SetHomeLayoutAsync(UserDto user, HomeLayout layout) => interop.SetItemAsync(HomeLayoutPrefix + user.Id, layout.ToString());
 
     /// <summary>
     /// Whether the book page shows the cover as a 3D book (standing upright, turned a little, with page edges, turning towards the

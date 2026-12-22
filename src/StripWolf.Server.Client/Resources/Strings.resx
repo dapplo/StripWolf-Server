@@ -57,11 +57,30 @@
   <data name="Strength_3" xml:space="preserve"><value>Good password</value></data>
   <data name="Strength_Other" xml:space="preserve"><value>Strong password</value></data>
   <data name="KeepReading" xml:space="preserve"><value>Keep reading</value></data>
-  <data name="OnDeck" xml:space="preserve"><value>On deck</value></data>
+  <data name="OnDeck" xml:space="preserve"><value>Up next</value></data>
   <data name="RecentlyAddedBooks" xml:space="preserve"><value>Recently added books</value></data>
   <data name="RecentlyAddedSeries" xml:space="preserve"><value>Recently added series</value></data>
   <data name="RecentlyUpdatedSeries" xml:space="preserve"><value>Recently updated series</value></data>
-  <data name="NothingHereYet" xml:space="preserve"><value>Nothing here yet. Once a library is scanned, your comics show up here.</value></data>
+  <data name="Customize" xml:space="preserve"><value>Customize</value></data>
+  <data name="CustomizeHome" xml:space="preserve"><value>Customize the home page</value></data>
+  <data name="CustomizeHomeHint" xml:space="preserve"><value>Choose the rows you want to see and their order. A row without books or series stays hidden. Saved in this browser for your account.</value></data>
+  <data name="HomeEmpty" xml:space="preserve"><value>Nothing to show here right now. New comics and comics you read appear here; "Customize" chooses the rows.</value></data>
+  <data name="HomeLayoutReset" xml:space="preserve"><value>Reset to default</value></data>
+  <data name="KeepReadingHint" xml:space="preserve"><value>Books you have started</value></data>
+  <data name="OnDeckHint" xml:space="preserve"><value>The next unread book of each series you are reading</value></data>
+  <data name="RecentlyAddedBooksHint" xml:space="preserve"><value>The newest books on this server</value></data>
+  <data name="RecentlyAddedSeriesHint" xml:space="preserve"><value>The newest series on this server</value></data>
+  <data name="RecentlyUpdatedSeriesHint" xml:space="preserve"><value>Series with new books or changed details</value></data>
+  <data name="RecentLists" xml:space="preserve"><value>Recently added and updated (for everyone)</value></data>
+  <data name="RecentListsHint" xml:space="preserve"><value>Clears these lists for all users, for example after the first scan. From then on they only show what is added or updated later. No books are deleted.</value></data>
+  <data name="RecentListsClear" xml:space="preserve"><value>Clear the lists</value></data>
+  <data name="RecentListsRestore" xml:space="preserve"><value>Undo clearing</value></data>
+  <data name="RecentListsCleared_1" xml:space="preserve"><value>Cleared on {0}. Only what is newer is shown.</value></data>
+  <data name="MarkSeen" xml:space="preserve"><value>Mark new as seen</value></data>
+  <data name="MarkSeenHint" xml:space="preserve"><value>The recently added and updated rows then only show what comes later</value></data>
+  <data name="MarkedSeen" xml:space="preserve"><value>Marked as seen. The recent rows come back with the next new comics.</value></data>
+  <data name="CountNew_1" xml:space="preserve"><value>{0} new</value></data>
+  <data name="Undo" xml:space="preserve"><value>Undo</value></data>
   <data name="ScrollLeft" xml:space="preserve"><value>Scroll left</value></data>
   <data name="ScrollRight" xml:space="preserve"><value>Scroll right</value></data>
   <data name="Series" xml:space="preserve"><value>Series</value></data>

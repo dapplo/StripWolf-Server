@@ -82,8 +82,8 @@ public static class QueryConditions
         return new AllOfCondition(all);
     }
 
-    /// <summary>Filters of <c>/series/latest|new|updated</c> (<c>library_id</c>, <c>deleted</c>, <c>oneshot</c>)</summary>
-    public static SearchCondition SeriesShortcuts(HttpContext context)
+    /// <summary>Filters of <c>/series/latest|new|updated</c> and <c>/books/new</c> (<c>library_id</c>, <c>deleted</c>, <c>oneshot</c>)</summary>
+    public static SearchCondition Shortcuts(HttpContext context)
     {
         var all = new List<SearchCondition>();
         AnyOf(all, context, "library_id", value => new StringCondition(SearchField.LibraryId, SearchOperator.Is, value));

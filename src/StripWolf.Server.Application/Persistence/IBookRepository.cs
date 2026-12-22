@@ -13,6 +13,12 @@ public interface IBookRepository
     /// <summary><c>GET /api/v1/books/latest</c>: all books sorted by lastModifiedDate desc</summary>
     Task<ResultPage<Book>> LatestAsync(string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// <c>GET /api/stripwolf/v1/books/new</c>: sorted by createdDate desc, only the books added after <paramref name="since"/> (UTC)
+    /// when given
+    /// </summary>
+    Task<ResultPage<Book>> NewAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default, DateTime? since = null);
+
     /// <summary>"Keep reading": books in progress, most recently read first</summary>
     Task<ResultPage<Book>> InProgressAsync(string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default);
 
