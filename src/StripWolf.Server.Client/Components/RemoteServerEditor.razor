@@ -3,7 +3,7 @@
 
 <Modal Title="@(Server is null ? Text.RemoteServerAdd : Server.Name)" OnClose="OnClose">
     <ChildContent>
-        <form id="remote-server-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <form id="remote-server-form" autocomplete="off" @onsubmit="SaveAsync" @onsubmit:preventDefault>
             @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
             <fieldset>
                 <legend>@Text.SyncKind</legend>
@@ -17,7 +17,7 @@
             </div>
             <div class="field">
                 <label for="remote-key">@Text.SyncApiKey</label>
-                <input id="remote-key" type="password" autocomplete="off" @bind="_key" required="@(Server is null)" data-testid="remote-key" />
+                <SecretInput id="remote-key" @bind-Value="_key" required="@(Server is null)" data-testid="remote-key" />
                 <span class="hint">@(Server is null ? Text.SyncApiKeyHint : Text.SyncApiKeyKeep(Server.KeyHint))</span>
             </div>
             <div>

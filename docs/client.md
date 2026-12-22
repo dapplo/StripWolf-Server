@@ -151,6 +151,11 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   notice "Conversions are paused" with the full folder, its free space and what the next book needs (`paused`); it refreshes
   every 2 s while open. For a new library the editor turns "Convert to CBZ" on when the server converts on scan and the library
   has a write folder or a writable root.
+- What the browser may fill in: only sign-in and password forms have password boxes (`autocomplete="current-password"` or
+  `"new-password"`). Keys of other services (the settings' secrets, a remote server's API key) use `Components/SecretInput.razor`, a
+  text box that hides its characters: next to a password box a browser fills in a login it saved for the site, despite
+  `autocomplete="off"`. Settings forms have `autocomplete="off"`, so nothing is suggested in their other boxes either.
+  `BrowserFillTests` enforce this.
 - The remote sync (`docs/remote-sync.md`, `docs/stripwolf-api.md` "Remote sync"): the admin page `/admin/sync`
   (`Pages/Admin/Sync.razor`) lists the remotes with their last run ("Sync now", "Check only", "Stop", edit, delete), the reports
   and the settings (speed limits in KB/s, shared libraries); it refreshes every 2 s while a run is queued or running. The remote
