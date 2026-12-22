@@ -11,7 +11,7 @@ helper mode and the [StripWolf](https://github.com/dapplo/StripWolf) desktop app
 
 The program brings the rest along (`IHelperProgram`): decoding images, opening comic files (`ArchivePages` reads the pages of one), a barcode reader
 (`Dapplo.StripWolf.Barcodes`), the text recognition when it has one (`Dapplo.StripWolf.Ocr`), and a place for the settings
-(`IHelperStore`).
+(`IHelperStore`). It may also say when not to help (`MayHelpAsync`), such as while a laptop is away from home.
 
 ```csharp
 using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };

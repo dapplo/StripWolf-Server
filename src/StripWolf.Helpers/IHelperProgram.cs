@@ -12,6 +12,13 @@ public interface IHelperProgram : ISearchTools
     /// <summary>The text recognition runs here; after a change call <see cref="HelperRunner.RestartAsync"/></summary>
     bool CanReadText { get; }
 
+    /// <summary>
+    /// Whether to help with these settings now. Asked before the work starts and every half minute of it, so a laptop can stop when it is
+    /// carried out of the home network; while the answer is no, the helper is in the phase <see cref="HelperPhase.NotAllowedHere"/> and
+    /// asks nothing of the server. After a change of mind call <see cref="HelperRunner.RestartAsync"/>. A program that does not care always may.
+    /// </summary>
+    Task<bool> MayHelpAsync(HelperSettings settings, CancellationToken cancellationToken) => Task.FromResult(true);
+
     /// <summary>How many books are searched side by side (<see cref="SearchSpeeds.Books"/>, with text recognition also <see cref="SearchSpeeds.TextBooksByMemory"/>)</summary>
     int SearchesAtOnce { get; }
 

@@ -197,6 +197,10 @@ public partial class HelperTests
             var wrong = (await SendAsync(browser, HttpMethod.Put, "/folders", new[] { new { library = "Comics", server = root, local = "/no/such/folder", found = true } }))[0]!;
             Assert.False(wrong["found"]!.GetValue<bool>());
             Assert.Equal("FOLDERS", (await StatusAsync(browser))["step"]!.GetValue<string>());
+            // nor one that is there with other files in it
+            var other = (await SendAsync(browser, HttpMethod.Put, "/folders", new[] { new { library = "Comics", server = root, local = data.Path, found = true } }))[0]!;
+            Assert.Equal((false, true), (other["found"]!.GetValue<bool>(), other["other"]!.GetValue<bool>()));
+            Assert.Equal("FOLDERS", (await StatusAsync(browser))["step"]!.GetValue<string>());
             var right = (await SendAsync(browser, HttpMethod.Put, "/folders", new[] { new { library = "Comics", server = root, local = $"\"{root}\"", found = false } }))[0]!;
             Assert.True(right["found"]!.GetValue<bool>());
 

@@ -272,11 +272,19 @@ public sealed class HelperDesk(
         }
     }
 
-    /// <summary>The folders of the libraries whose books a helper may get</summary>
-    public async Task<HelperFolders> FoldersAsync(CancellationToken cancellationToken) =>
-        new([.. (await libraries.ListAsync(LibraryAccess.All, cancellationToken))
-            .Where(library => library.ImportBarcodeIsbn || library.ImportOcrIsbn)
-            .SelectMany(library => new[] { library.Root, library.WritePath }.Where(path => !string.IsNullOrEmpty(path)).Select(path => new HelperFolder(library.Name, path!)))]);
+    /// <summary>The folders of the libraries whose books a helper may get, each with a few of its files</summary>
+    public async Task<HelperFolders> FoldersAsync(CancellationToken cancellationToken)
+    {
+        var folders = new List<HelperFolder>();
+        foreach (var library in (await libraries.ListAsync(LibraryAccess.All, cancellationToken)).Where(library => library.ImportBarcodeIsbn || library.ImportOcrIsbn))
+        {
+            foreach (var path in new[] { library.Root, library.WritePath }.OfType<string>().Where(path => path.Length > 0))
+            {
+                folders.Add(new HelperFolder(library.Name, path) { Samples = [.. await helpers.SampleFilesAsync(library.Id, path, cancellationToken)] });
+            }
+        }
+        return new HelperFolders([.. folders]);
+    }
 
     /// <summary>Every helper with what it does now</summary>
     public async Task<List<HelperStatus>> ListAsync(CancellationToken cancellationToken)

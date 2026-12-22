@@ -96,5 +96,6 @@ public sealed record HelperModeSpeedDto(string? Speed);
 /// <param name="Library">The library</param>
 /// <param name="Server">The folder on the server</param>
 /// <param name="Local">The same folder here; empty: its pages are read through the server</param>
-/// <param name="Found">The folder is there</param>
-public sealed record HelperFolderDto(string? Library, string Server, string? Local, bool Found);
+/// <param name="Found">The folder is there and may be the server's</param>
+/// <param name="Other">The folder is there, but it has none of the server's comics (<paramref name="Found"/> is false)</param>
+public sealed record HelperFolderDto(string? Library, string Server, string? Local, bool Found, bool Other = false);

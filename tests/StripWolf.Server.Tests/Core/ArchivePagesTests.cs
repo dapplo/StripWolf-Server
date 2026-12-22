@@ -8,7 +8,7 @@ public class ArchivePagesTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private sealed class Tools : ISearchTools
+    internal class Tools : ISearchTools
     {
         public List<string> Details { get; } = [];
 
