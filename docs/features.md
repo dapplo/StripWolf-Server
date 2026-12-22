@@ -530,7 +530,9 @@ The **reader**:
   them the device's timeout simply applies. The StripWolf app has the same setting.
 - **Fit**: screen, width, height or original size; background black, gray or white.
 - **Double pages**: in double-page mode a page declared a double page in ComicInfo, or a landscape page, is shown alone.
-- **Page types**: pages typed `Deleted` are always skipped; advertisements are skipped with "Skip advertisements" (off by default).
+- **Page types**: pages typed `Deleted` are always skipped; pages typed `Advertisement` (such as a scan group's page at the
+  end) are skipped too, and not used as the back of the 3D book, unless "Skip advertisements" is turned off on the account page or in
+  the reader (on by default, one choice for all series). An admin sets a page's type in the panel editor; it counts at once.
   Page numbers never change, so progress stays the same on every device.
 - **Bookmarks** from ComicInfo: a list in the toolbar (key B) and marks on the page slider.
 - **Panel by panel** for comics with panels (the frames of an ACBF document, `docs/panels.md`): the panels button in the top bar

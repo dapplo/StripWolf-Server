@@ -40,8 +40,6 @@ public sealed record ReaderSettings
     public ReaderBackground Background { get; init; } = ReaderBackground.Black;
     /// <summary>Double page: show the first page alone (as printed books do)</summary>
     public bool CoverAlone { get; init; } = true;
-    /// <summary>Skip pages ComicInfo types as Advertisement (pages typed Deleted are always skipped)</summary>
-    public bool SkipAds { get; init; }
     /// <summary>
     /// Panel by panel (docs/panels.md): books with panels show one panel at a time, single pages only; books without panels are
     /// read as before

@@ -186,7 +186,7 @@
                         @SegOption("bg", Text.BgWhite, _settings.Background == ReaderBackground.White, () => SetBackground(ReaderBackground.White))
                     </div>
                 </fieldset>
-                <label class="check"><input type="checkbox" checked="@_settings.SkipAds" @onchange="ToggleSkipAds" /> @Text.SkipAds</label>
+                <label class="check"><input type="checkbox" checked="@_skipAds" @onchange="ToggleSkipAdsAsync" /> @Text.SkipAds</label>
                 <label class="check"><input type="checkbox" checked="@_thumbs" @onchange="() => _thumbs = !_thumbs" /> @Text.ShowThumbnails</label>
             </div>
         }
@@ -289,6 +289,8 @@
     private BookDto? _book;
     private List<PageDto> _pages = [];
     private ReaderSettings _settings = new();
+    /// <summary>Pages typed Advertisement are left out (<see cref="Services.Prefs.SkipAdsAsync"/>)</summary>
+    private bool _skipAds = true;
     private string _seriesId = "";
     /// <summary>The book's own reading direction ("" none, the series' applies) and the direction the series reads in</summary>
     private string _bookDirection = "";
@@ -459,6 +461,7 @@
             // what the series reads in without this book's own direction: kept for the series when the direction is changed here
             _seriesDirection = (await Prefs.ReaderSettingsAsync(book.SeriesId, readingDirection, book.Id, "", follow)).Direction;
             _settings = await Prefs.ReaderSettingsAsync(book.SeriesId, readingDirection, book.Id, _bookDirection, follow);
+            _skipAds = await Prefs.SkipAdsAsync(Session.User);
             _pages = pages;
             _bookmarks = ReaderPages.Bookmarks(pages.Select(p => (p.Number, p.Bookmark)).ToList());
             _panelPages = panelsTask is null ? [] : await panelsTask;
@@ -576,7 +579,7 @@
 
     private void RebuildSpreads()
     {
-        _layout = ReaderPages.Layout(_pages.Select(p => (p.Width, p.Height, p.DoublePage, p.Type, p.Skip)).ToList(), _settings.SkipAds);
+        _layout = ReaderPages.Layout(_pages.Select(p => (p.Width, p.Height, p.DoublePage, p.Type, p.Skip)).ToList(), _skipAds);
         _spreads = Spreads.Build(_layout, _settings.Mode == ReaderMode.Double && !PanelViewOn, _settings.CoverAlone);
     }
 
@@ -841,13 +844,17 @@
         _ = SaveSettingsAsync();
     }
 
-    private void ToggleSkipAds()
+    /// <summary>Skipping advertisements is the user's choice for all books (also Account, "Reading"), not a setting of the series</summary>
+    private async Task ToggleSkipAdsAsync()
     {
         var page = CurrentPage;
-        _settings = _settings with { SkipAds = !_settings.SkipAds };
+        _skipAds = !_skipAds;
         RebuildSpreads();
         GoToPage(page, updateUrl: false, saveProgress: false);
-        _ = SaveSettingsAsync();
+        if (Session.User is { } user)
+        {
+            await Prefs.SetSkipAdsAsync(user, _skipAds);
+        }
     }
 
     private void JumpTo(int page)
