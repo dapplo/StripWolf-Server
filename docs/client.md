@@ -195,7 +195,10 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   close button or Escape) without opening the reader. `CoverPreview` asks `GET books/{id}/thumbnails`: a selected uploaded or
   local poster is shown as stored (`.../thumbnails/{thumbnailId}`); a generated cover is shown as the full page it was made from
   (the first `FrontCover` page, else page 1, from `GET books/{id}/pages`, with the reader's page URL) for users with
-  `PAGE_STREAMING`; otherwise, or when a request fails, the cover thumbnail itself.
+  `PAGE_STREAMING`; otherwise, or when a request fails, the cover thumbnail itself. It opens at once, before those requests are
+  answered (the page list of a large archive can take seconds): the cover thumbnail shows as large as the full page will
+  (`--aspect` from `app.js`) until the page is loaded. The 3D book below turns from the start too, with a plain back in the
+  colour of the cover's edge until the back cover's thumbnail, then its page, is there (also when a book has no back cover page).
 - The book page shows an upright cover as a 3D book (Account, "Covers", on by default, saved per user in this browser): turned a
   little away, with a page block on the right as thick as the page count asks (`Logic/BookCover3D.cs`) and a back cover, and
   turned with the pointer (`app.js`: the mouse's place over it turns the nearer side towards the reader, a finger dragged
@@ -206,6 +209,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   `Deleted` page, not a skipped repeated page, and not an `Advertisement` page while "Skip advertisements" is on; when that last page looks like a picture a scanner added, the page before it: "Added
   pages" in `docs/architecture.md`), only for users who may see
   pages and not when the front page is wider than tall (a scan of back and front already shows the back).
+  The back is always as large as the front and the sides: a back cover scanned in about the front's shape fills it (`fitBack` in
+  `app.js` cuts at most 15 % of it), any other picture lies whole on the plain back.
   A wrap-around scan (back cover, spine and front cover on one page) is a book of its own parts (`Logic/WrapAroundCover.cs`):
   when the cover is made from a part of its page (`GET books/{id}/cover` answers a `crop`, the server's automatic one or a
   person's, not for an uploaded poster), the back cover is the same strip at the other edge (mirrored, margins too) and the

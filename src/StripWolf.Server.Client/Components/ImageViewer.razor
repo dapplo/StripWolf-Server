@@ -1,71 +1,68 @@
 @using StripWolf.Formats.Images
 @implements IAsyncDisposable
 @inject Interop Interop
-@* A picture over the whole screen: a click anywhere, the close button or Escape closes it, focus returns afterwards. With a back
-   cover (BackSrc) the picture is a 3D book: a click on it or the button turns it over. *@
+@* A picture over the whole screen: a click anywhere, the close button or Escape closes it, focus returns afterwards. As a book (Book)
+   the picture is a 3D book: a click on it or the button turns it over. It can be shown before its pictures are known: Src and
+   BackSrc may come later, the small pictures (or a plain back) show until then and the book turns all the time. *@
 
 <div class="image-viewer" role="dialog" aria-modal="true" aria-label="@Label" @ref="_root" @onclick="Close" data-testid="image-viewer">
     <button type="button" class="icon-btn image-viewer-close" aria-label="@Text.Close" @onclick="Close" @onclick:stopPropagation data-testid="image-viewer-close"><Icon Name="close" /></button>
-    @if (!_loaded)
+    @if (!_loaded && !_failed)
     {
         @* with a small picture shown meanwhile only a small sign in a corner says the large one is still coming *@
         <div class="spinner @(Previewing ? "viewer-loading" : "")" data-testid="image-viewer-loading"></div>
     }
-    @if (Wrap is { } wrap)
+    @if (Book || Wrap is not null)
     {
-        @* a wrap-around scan (Logic/WrapAroundCover) as a 3D book: its front, spine and back are parts of the one page in Src; the
-           book shows its spine side (the page block's side without a spine) and turns over across it *@
         <div class="viewer-stage">
-            <div class="viewer-book @WrapClass(wrap) @BookClass @(_turned ? "turned" : "") @(_loaded || Previewing ? "" : "loading")" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-book">
-                <PagePart Class="book-front" Src="@Src" PreviewSrc="@PreviewSrc" Page="wrap.Page" Part="wrap.Front" Label="@Label" OnPainted="Painted" />
-                @if (wrap.Spine is { } spine)
+            <div class="viewer-book @(Wrap is { } sides ? WrapClass(sides) : "") @BookClass @(_turned ? "turned" : "") @(_loaded || Previewing ? "" : "loading")" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-book">
+                @if (Wrap is { } wrap && Src is { } wrapSrc)
                 {
-                    <PagePart Class="book-spine" Src="@Src" PreviewSrc="@PreviewSrc" Page="wrap.Page" Part="spine" Label="@SpineLabel" />
+                    @* a wrap-around scan (Logic/WrapAroundCover): front, spine and back are parts of the one page in Src; the book shows
+                       its spine side (the page block's side without a spine) and turns over across it *@
+                    <PagePart Class="book-front" Src="@wrapSrc" PreviewSrc="@WrapPreviewSrc" PartPreviewSrc="@PreviewSrc" Page="wrap.Page" Part="wrap.Front" Label="@Label" OnPainted="Painted" />
+                    @if (wrap.Spine is { } spine)
+                    {
+                        <PagePart Class="book-spine" Src="@wrapSrc" PreviewSrc="@WrapPreviewSrc" Page="wrap.Page" Part="spine" Label="@SpineLabel" />
+                    }
+                    else
+                    {
+                        <span class="book-side"></span>
+                    }
+                    <span class="book-pages"></span>
+                    <PagePart Class="book-back" Src="@wrapSrc" PreviewSrc="@WrapPreviewSrc" Page="wrap.Page" Part="wrap.Back" Label="@BackLabel" />
                 }
                 else
                 {
+                    <img class="book-front" src="@ShownSrc" alt="@Label" @onload="FrontShown" @onerror="FrontFailed" />
+                    @* the side opposite the page block, in the colour of the front cover's edge (app.js) *@
                     <span class="book-side"></span>
+                    <span class="book-pages"></span>
+                    @* a plain back in the same colour; the back cover's small and large picture each cover it once they are loaded *@
+                    <span class="book-back" role="img" aria-label="@BackLabel" data-testid="viewer-back">
+                        @if (BackPreviewSrc is not null && !_backLoaded)
+                        {
+                            <img @key="BackPreviewSrc" class="@(_backPreviewLoaded ? "" : "arriving")" src="@BackPreviewSrc" alt="" @onload="() => _backPreviewLoaded = true" />
+                        }
+                        @if (BackSrc is not null)
+                        {
+                            <img @key="BackSrc" class="@(_backLoaded ? "" : "arriving")" src="@BackSrc" alt="" @onload="() => _backLoaded = true" />
+                        }
+                    </span>
                 }
-                <span class="book-pages"></span>
-                <PagePart Class="book-back" Src="@Src" PreviewSrc="@PreviewSrc" Page="wrap.Page" Part="wrap.Back" Label="@BackLabel" />
             </div>
         </div>
         <button type="button" class="btn viewer-turn" aria-pressed="@(_turned ? "true" : "false")" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-turn">@(_turned ? Text.ShowFront : Text.TurnOver)</button>
-    }
-    else if (BackSrc is null)
-    {
-        @if (Previewing)
-        {
-            <img src="@PreviewSrc" alt="@Label" />
-            <img src="@Src" alt="" class="loading" @onload="() => _loaded = true" @onerror="() => _loaded = true" />
-        }
-        else
-        {
-            <img src="@Src" alt="@Label" class="@(_loaded ? "" : "loading")" @onload="() => _loaded = true" @onerror="() => _loaded = true" />
-        }
     }
     else
     {
-        @* the cover as a 3D book that turns over to its back cover (the book page's 3D option); a click on the book turns it *@
-        <div class="viewer-stage">
-            <div class="viewer-book @BookClass @(_turned ? "turned" : "") @(_loaded || Previewing ? "" : "loading")" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-book">
-                <img class="book-front" src="@(Previewing ? PreviewSrc : Src)" alt="@Label" @onload="FrontShown" @onerror="FrontShown" />
-                @* the side opposite the page block, in the colour of the front cover's edge (app.js) *@
-                <span class="book-side"></span>
-                <span class="book-pages"></span>
-                <img class="book-back" src="@(_backLoaded || BackPreviewSrc is null ? BackSrc : BackPreviewSrc)" alt="@BackLabel" />
-            </div>
-            @if (Previewing)
-            {
-                @* the large front loads out of sight and replaces the small one when it is there (then from the browser's cache) *@
-                <img class="viewer-preload" src="@Src" alt="" @onload="() => _loaded = true" @onerror="() => _loaded = true" />
-            }
-            @if (!_backLoaded && BackPreviewSrc is not null)
-            {
-                <img class="viewer-preload" src="@BackSrc" alt="" @onload="() => _backLoaded = true" @onerror="() => _backLoaded = true" />
-            }
-        </div>
-        <button type="button" class="btn viewer-turn" aria-pressed="@(_turned ? "true" : "false")" @onclick="Turn" @onclick:stopPropagation data-testid="viewer-turn">@(_turned ? Text.ShowFront : Text.TurnOver)</button>
+        @* with a small picture first, both are as large as the screen allows, so nothing jumps when the large one comes *@
+        <img src="@ShownSrc" alt="@Label" class="@(PreviewSrc is null ? "" : "viewer-fit") @(_loaded || Previewing ? "" : "loading")" @onload="FrontShown" @onerror="FrontFailed" />
+    }
+    @if (Previewing && !_failed && Wrap is null && Src is not null)
+    {
+        @* the large picture loads out of sight and replaces the small one when it is there (then from the browser's cache) *@
+        <img class="viewer-preload" src="@Src" alt="" @onload="() => _loaded = true" @onerror="FrontFailed" data-testid="viewer-preload" />
     }
     @if (Caption is not null)
     {
@@ -79,15 +76,16 @@
     private IJSObjectReference? _turning;
     private double? _fittedDepth;
     private DotNetObjectReference<ImageViewer>? _self;
-    private bool _disposed, _loaded, _backLoaded, _turned;
+    private bool _disposed, _loaded, _failed, _backPreviewLoaded, _backLoaded, _turned;
     private string? _shownSrc;
 
-    [Parameter, EditorRequired] public string Src { get; set; } = "";
+    /// <summary>The picture; null while it is not known yet: <see cref="PreviewSrc"/> shows until then</summary>
+    [Parameter, EditorRequired] public string? Src { get; set; }
     [Parameter, EditorRequired] public string Label { get; set; } = "";
 
     /// <summary>
-    /// A small picture of the same (the cover thumbnail, the page's thumbnail), shown at once while <see cref="Src"/> loads, with a
-    /// small loading sign in a corner; null to show a spinner until the picture is there
+    /// A small picture of the same (the cover thumbnail, the page's thumbnail), shown at once and as large as
+    /// <see cref="Src"/> while that loads, with a small loading sign in a corner; null to show a spinner until the picture is there
     /// </summary>
     [Parameter] public string? PreviewSrc { get; set; }
 
@@ -96,7 +94,10 @@
     [Parameter] public RenderFragment? Caption { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
-    /// <summary>The back cover: with it the picture is shown as a 3D book that turns over to it; null for a plain picture</summary>
+    /// <summary>The picture is a 3D book that turns over to its back, a plain one while (or when) there is no <see cref="BackSrc"/></summary>
+    [Parameter] public bool Book { get; set; }
+
+    /// <summary>The back cover of the 3D book (<see cref="Book"/>); null while it is not known, or when there is none</summary>
     [Parameter] public string? BackSrc { get; set; }
 
     /// <summary>The back cover's alternative text</summary>
@@ -117,20 +118,37 @@
     /// </summary>
     [Parameter] public Logic.WrapAroundCover? Wrap { get; set; }
 
+    /// <summary>
+    /// A small picture of the whole wrap-around page (with <see cref="Wrap"/>), where <see cref="PreviewSrc"/> is one of its front only
+    /// </summary>
+    [Parameter] public string? WrapPreviewSrc { get; set; }
+
     /// <summary>The spine's alternative text (with <see cref="Wrap"/>)</summary>
     [Parameter] public string? SpineLabel { get; set; }
 
     private void Turn() => _turned = !_turned;
 
-    /// <summary>The small picture shows while the large one loads</summary>
+    /// <summary>The small picture shows: the large one is not known, still loads or failed</summary>
     private bool Previewing => !_loaded && PreviewSrc is not null && PreviewSrc != Src;
 
-    // the front img shows the large picture itself (no preview): it is there, or it failed
+    private string? ShownSrc => Previewing ? PreviewSrc : Src;
+
+    // the visible img shows the large picture itself, not the small one: it is there
     private void FrontShown()
     {
         if (!Previewing)
         {
             _loaded = true;
+        }
+    }
+
+    // the small picture, if there is one, stays; without one the browser shows the text
+    private void FrontFailed()
+    {
+        if (Src is not null)
+        {
+            _failed = true;
+            _loaded = PreviewSrc is null || PreviewSrc == Src;
         }
     }
 
@@ -144,10 +162,10 @@
     {
         if (_shownSrc != Src)
         {
+            // the picture that was not known yet came: the book stays as the person turned it; another picture starts anew
+            _turned = _turned && _shownSrc is null;
             _shownSrc = Src;
-            _loaded = false;
-            _backLoaded = false;
-            _turned = false;
+            _loaded = _failed = _backPreviewLoaded = _backLoaded = false;
         }
     }
 

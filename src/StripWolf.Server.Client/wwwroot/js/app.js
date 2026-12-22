@@ -1,11 +1,33 @@
 // Small browser helpers for the Blazor UI (imported as an ES module through JS interop).
 
+/* The full-size view shows its cover (.book-front, .viewer-fit) as large as the screen allows, also a small thumbnail before the page
+   is there. CSS can only shrink a picture into a space, so its width / height goes into --aspect on the picture's parent. */
+function fitAspect(element, width, height) {
+    if (width > 0 && height > 0) element.parentElement?.style.setProperty('--aspect', String(width / height));
+}
+
+/* A book's covers are the same size, their scans seldom: one is cropped tighter or holds the spine. A back cover of about the front's
+   shape fills the back (data-fills: its edges beyond the front's shape are cut, at most this share of it), so it is as large as the
+   book's sides. A picture of quite another shape stays whole on the plain back. */
+const backCutShare = 0.15;
+function fitBack(img) {
+    const front = Number(img.closest('.viewer-book')?.style.getPropertyValue('--aspect'));
+    const ratio = front * img.naturalHeight / img.naturalWidth;
+    img.toggleAttribute('data-fills', ratio > 0 && 1 - Math.min(ratio, 1 / ratio) <= backCutShare);
+}
+
 /* The book page's 3D book (.book-3d, and the full-size one in ImageViewer: .book-front) needs the cover's shape, which only the loaded image knows: an upright cover becomes a book,
    a wide one (a wrap-around scan of back and front, a landscape album) stays flat. Load events don't bubble, so one capturing
    listener sees every cover; the attribute is the browser's own, Blazor never renders it, so a re-render keeps it and a new src
    sets it again. The module is loaded before the book page renders (the page reads its preferences through it first). */
 document.addEventListener('load', e => {
     const img = e.target;
+    if (img instanceof HTMLImageElement && img.matches('.book-front, .viewer-fit')) {
+        fitAspect(img, img.naturalWidth, img.naturalHeight);
+    }
+    if (img instanceof HTMLImageElement && img.matches('.book-back > img')) {
+        fitBack(img);
+    }
     if (img instanceof HTMLImageElement
         && (img.parentElement?.parentElement?.classList.contains('book-3d') || img.classList.contains('book-front'))) {
         img.dataset.shape = img.naturalHeight >= img.naturalWidth ? 'upright' : 'wide';
@@ -57,9 +79,11 @@ function partImage(src) {
 
 /** Draws the part (fractions of the page) of the image at src into the canvas, scaled to its size; false when the page failed. With
     a preview (a small picture of the same page, such as its thumbnail) the part is drawn from it first, when it comes before the
-    page, so a large scan shows at once, sharper once it is loaded. */
-export async function paintPart(canvas, src, left, top, width, height, preview) {
-    const draw = img => {
+    page, so a large scan shows at once, sharper once it is loaded. partPreview is a small picture of the part alone (the cover
+    thumbnail for the front), drawn when it comes before both. */
+export async function paintPart(canvas, src, left, top, width, height, preview, partPreview) {
+    if (canvas.classList.contains('book-front')) fitAspect(canvas, canvas.width, canvas.height);
+    const draw = (img, left, top, width, height) => {
         const w = img.naturalWidth, h = img.naturalHeight;
         const context = canvas.getContext('2d');
         context.clearRect(0, 0, canvas.width, canvas.height);
@@ -67,12 +91,19 @@ export async function paintPart(canvas, src, left, top, width, height, preview) 
         if (canvas.classList.contains('book-front')) sideColour(canvas.parentElement, canvas, 0, 0, canvas.width, canvas.height);
     };
     const page = partImage(src);
-    let done = false;
+    let previewed = false, done = false;
+    if (partPreview) {
+        partImage(partPreview).then(img => { if (!done && !previewed) draw(img, 0, 0, 1, 1); }, () => { });
+    }
     if (preview && preview !== src) {
-        partImage(preview).then(img => { if (!done) draw(img); }, () => { });
+        partImage(preview).then(img => {
+            if (done) return;
+            previewed = true;
+            draw(img, left, top, width, height);
+        }, () => { });
     }
     try {
-        draw(await page);
+        draw(await page, left, top, width, height);
         return true;
     } catch {
         return false;

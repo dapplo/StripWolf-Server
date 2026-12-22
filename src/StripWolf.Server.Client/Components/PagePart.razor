@@ -23,6 +23,9 @@
     /// <summary>A small picture of the same page (its thumbnail), drawn first while the page loads; null to wait for the page</summary>
     [Parameter] public string? PreviewSrc { get; set; }
 
+    /// <summary>A small picture of this part alone (the cover thumbnail for the front), drawn until one of the page is there</summary>
+    [Parameter] public string? PartPreviewSrc { get; set; }
+
     [Parameter] public string? Class { get; set; }
 
     [Parameter] public string? Label { get; set; }
@@ -48,7 +51,7 @@
             return;
         }
         _painted = key;
-        var painted = await Interop.PaintPartAsync(_canvas, Src, Part, PreviewSrc);
+        var painted = await Interop.PaintPartAsync(_canvas, Src, Part, PreviewSrc, PartPreviewSrc);
         await OnPainted.InvokeAsync(painted);
     }
 }
