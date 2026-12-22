@@ -264,7 +264,9 @@ public static class StripWolfEndpoints
             var named = await barcodes.GetFoundAsync(id, context.RequestAborted) is { } barcode
                 && global::StripWolf.Formats.Identifiers.Gtin.DuplicateKey(barcode.Code) is not null;
             var current = await ocr.GetAsync(id, context.RequestAborted, file.FileSize, file.FileLastModified) is not null
-                && (state.ReaderVersion >= ImprintPages.Version || state.Result == OcrResults.Found || named);
+                && (state.ReaderVersion >= ImprintPages.Version || state.Result == OcrResults.Found || named
+                    // the version before reads the same pages of a book that ends with its back cover (IOcrRepository's list agrees)
+                    || (state.ReaderVersion == ImprintPages.AddedPagesVersion - 1 && await EndsWithBackCoverAsync(books, id, user, context.RequestAborted)));
             return TypedResults.Ok(new BookOcrDto(state.Result, state.ScannedDate, state.ReaderVersion, current, state.Pages, Math.Round(state.Seconds, 2),
                 [.. state.ReadPages], [.. state.FailedPages], state.Isbn, state.Page, state.Line, canReadAgain, reading));
         }).RequireAuthorization(Policies.Admin);
@@ -476,6 +478,11 @@ public static class StripWolfEndpoints
 
     private static IsbnUnavailableCatalogueDto UnavailableDto(UnavailableCatalogue catalogue) =>
         new(catalogue.Source, catalogue.Reason, catalogue.Problem, catalogue.Until);
+
+    /// <summary>The book's last page is taken for its back cover: no page a scanner added follows it, as far as can be told</summary>
+    private static async Task<bool> EndsWithBackCoverAsync(IBookRepository books, string id, AuthenticatedUser user, CancellationToken cancellationToken) =>
+        await books.GetPageInfosAsync(id, user.Access, cancellationToken) is { } pages
+        && global::StripWolf.Formats.Images.BookCovers.BackCoverCandidates(pages.ConvertAll(page => page.Shape)) is [var back] && back == pages.Count;
 
     private static string LibraryETag(string libraryId, long cursor, string seriesCover, AuthenticatedUser user)
     {

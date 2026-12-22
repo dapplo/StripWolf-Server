@@ -9,7 +9,7 @@ namespace StripWolf.Server.Application.Ocr;
 /// Which pages: the front and back pages of <see cref="ImprintPages.Candidates"/>, each first decoded small and tested by
 /// <see cref="TextPage"/> (a page of text only, no panels); only such pages are read by OCR, at most
 /// <see cref="OcrSettings.MaxTextPages"/> per book, and the search stops at the first page with an ISBN (<see cref="IsbnText"/>).
-/// Then, when none had one, the back cover (the last page) as a whole, without the text page test: the numbers printed under a
+/// Then, when none had one, the back cover (<see cref="BookCovers.BackCoverCandidates"/>) as a whole, without the text page test: the numbers printed under a
 /// barcode that the barcode search could not read.
 /// </para>
 /// <para>
@@ -335,8 +335,9 @@ public sealed class OcrService(
         // what was read and what could not be, kept with the result (shown on the book page)
         List<int> readPages = [], failedPages = [];
         OcrScan? result = null;
+        var shapes = pageList.ConvertAll(entry => entry.Shape);
         // the barcode numbers are only taken on the pages a barcode is printed on
-        var codePages = BarcodePages.Candidates(pageList.Count);
+        var codePages = BarcodePages.Candidates(shapes);
         IssueCodeInText? code = null;
         int? codePage = null;
         void TakeCode(IReadOnlyList<string> lines, int number)
@@ -356,7 +357,7 @@ public sealed class OcrService(
         List<OcrPageText> learned = [];
         // a solid archive is read once for the pages at its front and once for the ones at its back, not once per page: the
         // pages of the plan no earlier search kept, and the front cover
-        var plan = order.Plan(pageList.Count);
+        var plan = order.Plan(shapes);
         await using var ahead = pages.Ahead(book, [.. plan
             .Where(planned => !kept.TryGetValue(planned.Page, out var known) || (known.Lines is null && planned.BackCover))
             .Select(planned => pageList[planned.Page - 1])
@@ -601,7 +602,7 @@ public sealed class OcrService(
             }
             var maxTextPages = Math.Max(1, options.Ocr.MaxTextPages);
             var textPages = 0;
-            foreach (var (number, backCover) in order.Plan(pageList.Count))
+            foreach (var (number, backCover) in order.Plan(pageList.Select(entry => entry.Shape).ToList()))
             {
                 if (!backCover && textPages >= maxTextPages)
                 {

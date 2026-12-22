@@ -17,7 +17,7 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
 
 1. **Which pages.** `ImprintPages.Candidates`: the pages after the cover (pages 2 to 13), then the last three pages before the
    back cover, nearest to it first. German and Dutch albums have the imprint on page 2 to about 6, French albums often on the last
-   inner page. The front cover is left out. The **back cover** (the last page) comes last, and only when none of these pages
+   inner page. The front cover is left out. The **back cover** (the last page, or the page before the ones a scanner added: "Added pages" below) comes last, and only when none of these pages
    had an ISBN: it is read as a whole, without the text page test (it is a picture), for the numbers printed under a barcode that
    the barcode search could not read (search version 2, `ImprintPages.Version`). It costs one OCR run of the whole page: about
    0.85 s for a 1517 × 1600 scan on the 4-core VM, against about 0.05 s for the barcode search of the same page.
@@ -31,6 +31,13 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
    `MaxTextPages` limit then spends its pages on the likely ones; the back cover is not counted in it, and is still read as a
    whole page without the text page test). The order is worked out at the start of each run from the stored finds; the Server page shows it per
    library ("Where the OCR finds ISBNs", `GET admin/ocr/page-order`).
+
+   **Added pages.** Many scans end with a page the scanner added (a credit, often a landscape picture) after the real back cover.
+   The back cover is found by the rule the barcode search uses too (`BookCovers.BackCoverCandidates`, see "Barcodes" in
+   `docs/architecture.md`), and the plan is that of a book which ends there; the pages after it are read as a whole too, last.
+   Search version 7 (`ImprintPages.AddedPagesVersion`, after Robin's Cyann 1, 2026-12-22) added this and reads again only the books
+   whose last page is marked or has another shape than page 1.
+   In the learned order, a find on such a back cover is counted by its page number in the file, so as the last inner page.
 
    **Solid archives.** A solid RAR or 7z without a converted CBZ gives its pages only in archive order, so the pages of the plan
    that still have to be read are fetched in one pass for the front pages and one for the back pages (`PagesAhead`, see "Solid

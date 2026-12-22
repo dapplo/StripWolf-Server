@@ -9,7 +9,8 @@ using StripWolf.Barcodes;
 using StripWolf.Formats.Identifiers;
 using StripWolf.Formats.Images;
 
-foreach (var number in BarcodePages.Candidates(pageCount))          // back cover, front cover, pages 2 and 3
+// the pages' sizes find the back cover before a credit page a scanner added at the end; Candidates(pageCount) takes the last page
+foreach (var number in BarcodePages.Candidates(pageShapes))         // back cover, front cover, pages 2 and 3
 {
     LuminanceImage page = ...;                                     // 8-bit grey, longest edge >= ComicBarcodes.MinLongEdge if the scan has it
     if (ComicBarcodes.Find(page) is { } found)                     // or FindInPixels(bgra, width, height, 4)

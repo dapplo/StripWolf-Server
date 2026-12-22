@@ -1,3 +1,5 @@
+using StripWolf.Formats.Images;
+
 namespace StripWolf.Formats.Identifiers;
 
 /// <summary>
@@ -31,6 +33,29 @@ public static class BarcodePages
         }
         return pages;
     }
+
+    /// <summary>
+    /// The page numbers (1-based) to read, in order, when the pages' sizes and types are known: as <see cref="Candidates(int)"/>, but
+    /// with the back cover found behind pages a scanner added after it (<see cref="BookCovers.BackCoverCandidates"/>)
+    /// </summary>
+    public static IReadOnlyList<int> Candidates(IReadOnlyList<BookPageShape> book)
+    {
+        var pages = new List<int>(BookCovers.BackCoverCandidates(book));
+        for (var page = 1; page <= 1 + IndiciaPages && page <= book.Count; page++)
+        {
+            if (!pages.Contains(page))
+            {
+                pages.Add(page);
+            }
+        }
+        return pages;
+    }
+
+    /// <summary>
+    /// The reader version that looks for the back cover behind added pages (<see cref="Candidates(IReadOnlyList{BookPageShape})"/>):
+    /// it reads other pages only of books whose last page is marked or has another shape than the front cover
+    /// </summary>
+    public const int AddedPagesVersion = 5;
 
     /// <summary>
     /// A page is reduced by halves for the barcode search only while its longest edge stays at least this long. 2400 since reader

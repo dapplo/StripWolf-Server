@@ -110,6 +110,67 @@ public static class BookCovers
         return back == front ? null : back;
     }
 
+    /// <summary>How much the shapes (width : height) of two covers of one book may differ, in percent of the front cover's: scans are cropped by hand</summary>
+    public const int ShapeTolerancePercent = 8;
+
+    /// <summary>How many pages of another shape at the end of a book are looked behind for its back cover (scanners add one to three)</summary>
+    public const int MaxAddedPages = 3;
+
+    /// <summary>
+    /// Whether a page has the shape of the front cover, as the back cover of a printed book does (a scanner's credit page is often
+    /// landscape). True when a size is unknown: nothing speaks against the page then.
+    /// </summary>
+    public static bool HasShapeOf(BookPageShape page, BookPageShape front)
+    {
+        if (page is not { Width: > 0 and var width, Height: > 0 and var height } || front is not { Width: > 0 and var frontWidth, Height: > 0 and var frontHeight })
+        {
+            return true;
+        }
+        long shape = (long)width * frontHeight, expected = (long)frontWidth * height;
+        return Math.Abs(shape - expected) * 100 <= expected * ShapeTolerancePercent;
+    }
+
+    /// <summary>
+    /// The 1-based numbers of the pages that may be the back cover, likeliest first, for a search that can look at more than one
+    /// (barcodes, OCR). Starts from <see cref="BackCoverPage(IReadOnlyList{string?}, IReadOnlySet{int}?, bool)"/> without
+    /// advertisements. When nobody marked that page a BackCover and it has another shape than the front cover, it is probably a page a
+    /// scanner added: the nearest page before it with the front cover's shape comes first then (at most <see cref="MaxAddedPages"/>
+    /// pages back), and the pages after that one follow, since a back cover can also be scanned with its spine. When no page
+    /// near the end has that shape, the front cover is the odd one (a wrap-around scan) and only the last page is returned.
+    /// Empty when the book has no page apart from the front cover.
+    /// </summary>
+    public static IReadOnlyList<int> BackCoverCandidates(IReadOnlyList<BookPageShape> pages)
+    {
+        var types = pages.Select(page => page.Types).ToList();
+        var hidden = pages.Select((page, index) => (page.Hidden, Number: index + 1)).Where(page => page.Hidden).Select(page => page.Number).ToHashSet();
+        if (BackCoverPage(types, hidden, skipAdvertisements: true) is not { } last)
+        {
+            return [];
+        }
+        var front = ComicInfoPages.CoverPage(types);
+        if (ComicPageTypes.Contains(types[last - 1], ComicPageTypes.BackCover) || HasShapeOf(pages[last - 1], pages[front - 1]))
+        {
+            return [last];
+        }
+        var added = new List<int> { last };
+        for (var number = last - 1; number > 1 && number != front && added.Count <= MaxAddedPages; number--)
+        {
+            if (hidden.Contains(number) || ComicPageTypes.Contains(types[number - 1], ComicPageTypes.Deleted)
+                || ComicPageTypes.Contains(types[number - 1], ComicPageTypes.Advertisement))
+            {
+                continue;
+            }
+            if (HasShapeOf(pages[number - 1], pages[front - 1]))
+            {
+                // the page nearest to the back cover first
+                added.Reverse();
+                return [number, .. added];
+            }
+            added.Add(number);
+        }
+        return [last];
+    }
+
     /// <summary>
     /// The parts of a wrap-around scan whose front cover is <paramref name="front"/> (the crop the cover is made from: a person's, or
     /// <see cref="CoverCrop.Automatic"/>). The back is the same strip at the other edge (mirrored, so a margin around the front is left
@@ -149,6 +210,13 @@ public static class BookCovers
         return new WrapAroundParts(front, back, spine, spineOnRight);
     }
 }
+
+/// <summary>What is known of a page without reading it, to find the back cover (<see cref="BookCovers.BackCoverCandidates"/>)</summary>
+/// <param name="Width">Width in pixels, null when unknown</param>
+/// <param name="Height">Height in pixels, null when unknown</param>
+/// <param name="Types">The page's ComicInfo types (null where none is stated)</param>
+/// <param name="Hidden">A reader skips the page (a scanner's credit page a server marks as skipped)</param>
+public readonly record struct BookPageShape(int? Width, int? Height, string? Types = null, bool Hidden = false);
 
 /// <summary>
 /// A wrap-around scan split into its parts (<see cref="BookCovers.SplitWrapAround"/>), each as fractions of the page.

@@ -1,4 +1,6 @@
 using StripWolf.Formats.Identifiers;
+using StripWolf.Formats.Images;
+using StripWolf.Formats.Metadata;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
@@ -24,16 +26,31 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
 
     /// <summary>
     /// The stored search (alias bc, of the book b with its media md) is as good as one by reader <paramref name="version"/>: made by
-    /// it, or by the reader before <see cref="BarcodePages.LargePagesVersion"/> when that version is the current one and none of the
-    /// book's barcode pages (<see cref="BarcodePages"/>: the covers and pages 2 and 3) is one it reads differently
-    /// (<see cref="BarcodePages.IsReadLarger"/>). So the larger <see cref="BarcodePages.MinLongEdge"/> reads again only the books it
-    /// can change, not the whole library. Shared with <see cref="OcrRepository"/> (the OCR waits for the current barcode search).
+    /// it, or by an earlier one, when <see cref="BarcodePages.AddedPagesVersion"/> is the current one, that would have read the book the
+    /// same way: its last page is taken for the back cover as before (<see cref="MayHaveAddedPages"/>) and, for the reader before
+    /// <see cref="BarcodePages.LargePagesVersion"/>, none of its barcode pages (<see cref="BarcodePages"/>: the covers and pages 2 and
+    /// 3) is read at a larger size since (<see cref="BarcodePages.IsReadLarger"/>). So a new version reads again only the books it can
+    /// change, not the whole library. Shared with <see cref="OcrRepository"/> (the OCR waits for the current barcode search).
     /// </summary>
     internal static string Current(string version) => $"""
         (bc.reader_version >= {version}
-         OR (bc.reader_version = {BarcodePages.LargePagesVersion - 1} AND {version} = {BarcodePages.LargePagesVersion} AND NOT EXISTS (
-             SELECT 1 FROM media_page lp
-             WHERE lp.book_key = b.book_key AND lp.number IN (1, 2, 3, md.page_count) AND ({ReadLarger("MAX(COALESCE(lp.width, 0), COALESCE(lp.height, 0))")}))))
+         OR (bc.reader_version >= {BarcodePages.LargePagesVersion - 1} AND {version} = {BarcodePages.AddedPagesVersion} AND NOT {MayHaveAddedPages}
+             AND (bc.reader_version >= {BarcodePages.LargePagesVersion} OR NOT EXISTS (
+                 SELECT 1 FROM media_page lp
+                 WHERE lp.book_key = b.book_key AND lp.number IN (1, 2, 3, md.page_count) AND ({ReadLarger("MAX(COALESCE(lp.width, 0), COALESCE(lp.height, 0))")})))))
+        """;
+
+    /// <summary>
+    /// The last page of a book (aliases b, md) may not be its back cover (<see cref="BookCovers.BackCoverCandidates"/>): it is marked
+    /// as an advertisement, deleted or skipped, or its shape differs from page 1's (<see cref="BookCovers.HasShapeOf"/>)
+    /// </summary>
+    internal static readonly string MayHaveAddedPages = $"""
+        EXISTS (
+            SELECT 1 FROM media_page ep JOIN media_page fp ON fp.book_key = ep.book_key AND fp.number = 1
+            WHERE ep.book_key = b.book_key AND ep.number = md.page_count AND ep.number > 2
+              AND (ep.page_type LIKE '%{ComicPageTypes.Advertisement}%' OR ep.page_type LIKE '%{ComicPageTypes.Deleted}%'
+                   OR ABS(ep.width * fp.height - fp.width * ep.height) * 100 > fp.width * ep.height * {BookCovers.ShapeTolerancePercent}
+                   OR {PageHashSql.Skipped("ep")} = 1))
         """;
 
     /// <summary><see cref="BarcodePages.IsReadLarger"/> for a long edge in SQL</summary>

@@ -78,7 +78,11 @@ public static class MediaComments
 /// <param name="Height">Height in pixels, when dimensions were analyzed and could be read.</param>
 /// <param name="Size">Uncompressed size in bytes, as declared by the archive.</param>
 /// <param name="Crc32">The CRC-32 the archive declares for the entry (<see cref="ComicArchiveEntry.Crc32"/>), null when unknown.</param>
-public sealed record BookPage(int Number, string FileName, string MediaType, int? Width, int? Height, long Size, uint? Crc32 = null);
+public sealed record BookPage(int Number, string FileName, string MediaType, int? Width, int? Height, long Size, uint? Crc32 = null)
+{
+    /// <summary>What finds the back cover among the book's pages (<see cref="StripWolf.Formats.Images.BookCovers.BackCoverCandidates"/>)</summary>
+    public StripWolf.Formats.Images.BookPageShape Shape => new(Width, Height);
+}
 
 /// <summary>A non-page file inside a book (Komga's <c>MediaFile</c>), e.g. ComicInfo.xml.</summary>
 /// <param name="FileName">The archive entry name.</param>
