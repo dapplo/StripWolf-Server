@@ -227,6 +227,9 @@ public sealed class HelperRunner(IHelperServer server, IHelperProgram program, I
 
     public Task ResumeAsync(CancellationToken cancellationToken) => SetPausedAsync(false, cancellationToken);
 
+    /// <summary>Starts over with what the program can do now: its text recognition was installed or removed (<see cref="IHelperProgram.CanReadText"/>)</summary>
+    public Task RestartAsync(CancellationToken cancellationToken) => ChangeAsync(() => Task.CompletedTask, cancellationToken);
+
     /// <summary>Helps no more: the server forgets this helper (when it can be reached) and the program forgets the server</summary>
     public Task LeaveAsync(CancellationToken cancellationToken) => ChangeAsync(async () =>
     {

@@ -9,7 +9,7 @@ public interface IHelperProgram : ISearchTools
     /// <summary>One of <see cref="SearchSpeeds"/>; counts from the next run of the <see cref="HelperWorker"/></summary>
     string Speed { get; set; }
 
-    /// <summary>The text recognition runs here</summary>
+    /// <summary>The text recognition runs here; after a change call <see cref="HelperRunner.RestartAsync"/></summary>
     bool CanReadText { get; }
 
     /// <summary>How many books are searched side by side (<see cref="SearchSpeeds.Books"/>, with text recognition also <see cref="SearchSpeeds.TextBooksByMemory"/>)</summary>

@@ -9,7 +9,7 @@ helper mode and the [StripWolf](https://github.com/dapplo/StripWolf) desktop app
 - `HelperServerClient` talks to the server over HTTP; `HelperProtocol` is what they say.
 - `BarcodeSearch` and `TextSearch` search a book; the server's own searches are the same code.
 
-The program brings the rest along (`IHelperProgram`): decoding images, opening comic files, a barcode reader
+The program brings the rest along (`IHelperProgram`): decoding images, opening comic files (`ArchivePages` reads the pages of one), a barcode reader
 (`Dapplo.StripWolf.Barcodes`), the text recognition when it has one (`Dapplo.StripWolf.Ocr`), and a place for the settings
 (`IHelperStore`).
 
