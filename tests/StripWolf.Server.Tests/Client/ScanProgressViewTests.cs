@@ -108,6 +108,7 @@ public class ScanProgressViewTests
         var stats = Stats with { BooksBarcodePendingCount = 36927, BooksOcrPendingCount = 1 };
         Assert.Equal("36,927 books left", BackgroundWorkView.Left(new BackgroundTaskDto("ReadBarcodes", "lib", false), stats));
         Assert.Equal("1 book left", BackgroundWorkView.Left(new BackgroundTaskDto("ReadIsbnText", "lib", false), stats));
+        Assert.Equal("7 books left", BackgroundWorkView.Left(new BackgroundTaskDto("LookupIsbn", "lib", true), stats with { BooksIsbnLookupPendingCount = 7 }));
         Assert.Null(BackgroundWorkView.Left(new BackgroundTaskDto("HashPages", "lib", false), stats));
         Assert.Null(BackgroundWorkView.Left(new BackgroundTaskDto("ReadBarcodes", "lib", false), Stats));
         Assert.Null(BackgroundWorkView.Left(new BackgroundTaskDto("ReadBarcodes", "lib", false), null));
@@ -119,6 +120,10 @@ public class ScanProgressViewTests
         var helper = new HelperDto("h", "GEN13", DateTime.UnixEpoch, null, "WORKING", null, 48, 667, 40, 42.9);
         Assert.Equal($"{Text.HelperHolding(48)}, {Text.HelperSpeed(42.9)}", BackgroundWorkView.Helper(helper));
         Assert.Equal(Text.HelperHolding(48), BackgroundWorkView.Helper(helper with { BooksPerMinute = null }));
+        Assert.Equal(["Reading barcodes: 2,312 books left", "OCR for ISBNs and UPCs: 82 books left"],
+            BackgroundWorkView.HelperLeft(Stats with { BooksBarcodePendingCount = 2312, BooksOcrPendingCount = 82 }));
+        Assert.Empty(BackgroundWorkView.HelperLeft(Stats));
+        Assert.Empty(BackgroundWorkView.HelperLeft(null));
     }
 
     private static LibraryStatsDto Stats { get; } = new("lib", 1, 10, 100, 1000, 0, 0, 10, 0, 0, 0, null, null);

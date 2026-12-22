@@ -11,7 +11,11 @@ namespace StripWolf.Server.Contracts.Admin;
 /// <param name="Books">Books it searched in all</param>
 /// <param name="Codes">Of those, books it found an ISBN or an issue UPC in</param>
 /// <param name="BooksPerMinute">Its speed over the last ten minutes, null while it does not work</param>
-public sealed record HelperDto(string Id, string Name, DateTime CreatedDate, DateTime? LastSeenDate, string State, string? Version, int Holding, long Books, long Codes, double? BooksPerMinute);
+public sealed record HelperDto(string Id, string Name, DateTime CreatedDate, DateTime? LastSeenDate, string State, string? Version, int Holding, long Books, long Codes, double? BooksPerMinute)
+{
+    /// <summary>While <c>WORKING</c>: the libraries of the books it has, the one with the most books first; else empty</summary>
+    public IReadOnlyList<string> LibraryIds { get; init; } = [];
+}
 
 /// <summary>A code for pairing a helper (<c>POST admin/helpers/code</c>); a new one replaces the one before</summary>
 /// <param name="Code">The code to type on the other computer, as <c>ABCD-EFGH</c></param>

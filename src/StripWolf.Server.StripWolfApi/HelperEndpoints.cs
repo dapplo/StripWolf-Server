@@ -22,7 +22,7 @@ public static class HelperEndpoints
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok((await desk.ListAsync(context.RequestAborted)).Select(status => new HelperDto(status.Helper.Id, status.Helper.Name,
                 status.Helper.Created, status.Helper.LastSeen, status.State, status.Program, status.Holding, status.Helper.Books, status.Helper.Codes,
-                status.BooksPerMinute)).ToArray());
+                status.BooksPerMinute) { LibraryIds = status.LibraryIds }).ToArray());
         });
 
         // like an API key, only someone who signed in may give another computer access, not a key
