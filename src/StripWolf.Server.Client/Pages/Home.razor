@@ -6,11 +6,13 @@
 
 <div class="page-head">
     <h1 tabindex="-1">@Text.Home</h1>
-    @if (_layout.Shown.Any(row => row.IsRecent() && _content.GetValueOrDefault(row) is { IsEmpty: false }))
-    {
-        <button type="button" class="btn small" title="@Text.MarkSeenHint" disabled="@_marking" @onclick="MarkSeenAsync" data-testid="mark-seen"><Icon Name="check" /> @Text.MarkSeen</button>
-    }
-    <button type="button" class="btn small" @onclick="() => _customizing = true" data-testid="customize-home"><Icon Name="tune" /> @Text.Customize</button>
+    <div class="actions">
+        @if (_layout.Shown.Any(row => row.IsRecent() && _content.GetValueOrDefault(row) is { IsEmpty: false }))
+        {
+            <button type="button" class="btn small" title="@Text.MarkSeenHint" disabled="@_marking" @onclick="MarkSeenAsync" data-testid="mark-seen"><Icon Name="check" /> @Text.MarkSeen</button>
+        }
+        <button type="button" class="btn small" @onclick="() => _customizing = true" data-testid="customize-home"><Icon Name="tune" /> @Text.Customize</button>
+    </div>
 </div>
 
 @if (_undo is { } undo)

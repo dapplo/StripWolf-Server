@@ -364,7 +364,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .shelf { margin-bottom: 28px; }
 .shelf-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
 .shelf-head h2 { margin: 0; flex: 1; }
-.shelf-head h2 .chip { vertical-align: middle; font-weight: 500; }
+.shelf-head h2 .chip { margin-left: 8px; vertical-align: middle; font-weight: 500; }
 .shelf-track {
     display: grid; grid-auto-flow: column; grid-auto-columns: var(--card-w); gap: 14px;
     overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 2px 2px 10px; scrollbar-width: thin;
