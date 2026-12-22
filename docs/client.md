@@ -175,9 +175,9 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   in" every library that can; Approve, Ignore, "Approve all suggestions"), "Remembered places" (Forget), the excluded series with
   the remote series search; `/admin/sync/runs/{id}` is one report with its books, the waiting count and new libraries. The user editor has "Sync to other servers" (`SERVER_SYNC`).
 - The import folders (`docs/imports.md`, `docs/stripwolf-api.md` "Import folders"): the view `import` of the Libraries page
-  (`ImportView.razor`) sets an import folder per library (folder picker, "Place automatically when sure" or "Ask first"),
-  shows each folder's counts and problem, and has "Check now" and "Delete originals now" (with a confirmation). Tabs list the
-  files that need a decision, are waiting, were placed or set aside; a card shows the cover, the clues with their source, the
+  (`ImportView.razor`) sets an import folder per library (folder picker, "Place automatically when sure" or "Ask first", the files to clean up),
+  shows each folder's counts and problem, and has "Check now" and "Delete kept files now" (with a confirmation). Tabs list the
+  files that need a decision, are waiting, were placed, set aside or cleaned up; a card shows the cover, the clues with their source, the
   reason and the proposed place. "Place" accepts the proposal, "Choose…" searches the library's series or names a new one with
   number and title, "Check again" reads the file once more, "Set aside" moves it to `.rejected`, and "Undo" (placed files,
   with a confirmation) puts the original back. It refreshes every 5 s.

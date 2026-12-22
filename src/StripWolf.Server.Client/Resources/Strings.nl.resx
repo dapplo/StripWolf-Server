@@ -1459,12 +1459,17 @@
   <data name="ImportFolderSaved" xml:space="preserve"><value>Importmap opgeslagen.</value></data>
   <data name="ImportFolderRemoved" xml:space="preserve"><value>Importmap verwijderd. De bestanden blijven waar ze staan.</value></data>
   <data name="ImportRemoveFolder" xml:space="preserve"><value>Deze importmap verwijderen? De bestanden blijven waar ze staan; de lijst en geschiedenis worden vergeten.</value></data>
-  <data name="ImportDeleteOriginals" xml:space="preserve"><value>Originelen nu verwijderen</value></data>
-  <data name="ImportDeleteOriginalsConfirm" xml:space="preserve"><value>De bewaarde originelen van geplaatste bestanden nu verwijderen? Plaatsingen kunnen daarna nog steeds ongedaan worden gemaakt (het geplaatste bestand gaat terug).</value></data>
+  <data name="ImportDeleteOriginals" xml:space="preserve"><value>Bewaarde bestanden nu verwijderen</value></data>
+  <data name="ImportDeleteOriginalsConfirm" xml:space="preserve"><value>De bewaarde originelen van geplaatste bestanden en de opgeruimde bestanden nu verwijderen? Plaatsingen kunnen daarna nog steeds ongedaan worden gemaakt (het geplaatste bestand gaat terug); opgeruimde bestanden zijn definitief weg.</value></data>
   <data name="ImportTabDecide" xml:space="preserve"><value>Beslissing nodig</value></data>
   <data name="ImportTabWaiting" xml:space="preserve"><value>Komt binnen</value></data>
   <data name="ImportTabPlaced" xml:space="preserve"><value>Geplaatst</value></data>
   <data name="ImportTabDiscarded" xml:space="preserve"><value>Opzijgezet</value></data>
+  <data name="ImportTabRemoved" xml:space="preserve"><value>Opgeruimd</value></data>
+  <data name="ImportCleanUp" xml:space="preserve"><value>Bestanden opruimen die geen strips zijn</value></data>
+  <data name="ImportCleanUpHint" xml:space="preserve"><value>Bestanden met deze extensies worden uit de weg gezet zodra hun download klaar is, en samen met de originelen verwijderd. Laat het leeg om niets op te ruimen. Ook losse afbeeldingen tellen mee: een strip die is uitgepakt in een map met afbeeldingen wordt opgeruimd, niet geïmporteerd.</value></data>
+  <data name="ImportCleansUp_0" xml:space="preserve"><value>Ruimt geen andere bestanden op</value></data>
+  <data name="ImportCleansUp_1" xml:space="preserve"><value>Ruimt op: {0}</value></data>
   <data name="ImportNothing" xml:space="preserve"><value>Hier staat niets.</value></data>
   <data name="ImportGoesTo" xml:space="preserve"><value>Gaat naar</value></data>
   <data name="ImportNewSeries" xml:space="preserve"><value>nieuwe serie</value></data>
@@ -1642,10 +1647,10 @@
   <data name="SettingHint_IsbnLookup_ContactEmail" xml:space="preserve"><value>Wordt meegestuurd zodat Open Library meer verzoeken toestaat.</value></data>
   <data name="SettingHint_Ocr_Threads" xml:space="preserve"><value>1 houdt het werk op één thread met lage prioriteit; meer lezen een pagina sneller met normale prioriteit.</value></data>
   <data name="SettingHint_Ocr_DetectionSide" xml:space="preserve"><value>Het geheugen groeit met het kwadraat; kleine letters hebben misschien meer nodig, een kleine NAS wil misschien minder.</value></data>
-  <data name="ImportOriginals_1" xml:space="preserve"><value>Geen originelen bewaard (bewaartermijn {0} dagen)</value></data>
-  <data name="ImportOriginals_2" xml:space="preserve"><value>{0} originelen bewaard ({1}), elk {2} dagen</value></data>
-  <data name="ImportOriginalsDeleted_1" xml:space="preserve"><value>1 origineel verwijderd.</value></data>
-  <data name="ImportOriginalsDeleted_2" xml:space="preserve"><value>{0} originelen verwijderd.</value></data>
+  <data name="ImportOriginals_1" xml:space="preserve"><value>Geen bestanden bewaard (originelen en opgeruimde bestanden blijven {0} dagen)</value></data>
+  <data name="ImportOriginals_2" xml:space="preserve"><value>{0} originelen en opgeruimde bestanden bewaard ({1}), elk {2} dagen</value></data>
+  <data name="ImportOriginalsDeleted_1" xml:space="preserve"><value>1 bewaard bestand verwijderd.</value></data>
+  <data name="ImportOriginalsDeleted_2" xml:space="preserve"><value>{0} bewaarde bestanden verwijderd.</value></data>
   <data name="ImportStateName_Waiting" xml:space="preserve"><value>Komt binnen</value></data>
   <data name="ImportStateName_NeedsDecision" xml:space="preserve"><value>Beslissing nodig</value></data>
   <data name="ImportStateName_Ready" xml:space="preserve"><value>Klaar om te plaatsen</value></data>
@@ -1653,6 +1658,7 @@
   <data name="ImportStateName_Failed" xml:space="preserve"><value>Niet leesbaar</value></data>
   <data name="ImportStateName_Placed" xml:space="preserve"><value>Geplaatst</value></data>
   <data name="ImportStateName_Discarded" xml:space="preserve"><value>Opzijgezet</value></data>
+  <data name="ImportStateName_Removed" xml:space="preserve"><value>Opgeruimd</value></data>
   <data name="ImportReasonText_NO_SERIES" xml:space="preserve"><value>Geen serienaam gevonden.</value></data>
   <data name="ImportReasonText_SEVERAL_SERIES" xml:space="preserve"><value>De gevonden namen wijzen naar meer dan één serie.</value></data>
   <data name="ImportReasonText_ONE_SOURCE" xml:space="preserve"><value>Een nieuwe serie, maar slechts één bron noemt hem.</value></data>

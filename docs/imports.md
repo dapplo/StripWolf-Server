@@ -44,6 +44,26 @@ being downloaded (`.part`, `.crdownload`, `.tmp` ...). At most 2,000 files per w
 Files are handled one at a time. The work waits while someone reads (at most 10 seconds per file, like the barcode search) and
 stops while background work is paused (`docs/architecture.md`, "Readers before background work").
 
+## Files that are no comics
+
+A download brings more than the comic: `.nfo`, `.nzb`, a `cover.jpg`. None of them ever reaches the library (only the book file is
+placed), and the import folder cleans them up. `cleanUp` of the folder is the list of file name endings, set on the Import page;
+an empty list cleans up nothing. The default, also for a folder that was set before the list existed:
+
+`.nfo .nzb .sfv .par2 .srr .diz .url .txt .jpg .jpeg .png .gif .webp`
+
+- **Only what is on the list**: a file with another ending stays where it is. An ending of a book file (`.cbz`, `.pdf` ...) is refused.
+- **Only inside the import folder**, with the rules of the walk above: no dot files, no NAS system folders, never through a link.
+- **Only once a download has settled**: a folder at the top of the import folder is one download (the files lying loose at the top
+  together are another). Nothing of it is touched while anything in it, a folder's own time included, changed within
+  `ImportSettleSeconds`, or while a file in it is still being downloaded (`.part`, `.tmp` ...).
+- **Not deleted at once**: the file moves to `.imported`, at the same relative path (`REMOVED`, listed under "Cleaned up"), and is
+  deleted after `ImportKeepOriginalsDays` (10) days, or with "Delete kept files now", like an original. Folders left empty are removed.
+- **A folder that holds only images** is cleaned up too: a comic that was unpacked into images is not imported. Until it is deleted it
+  is complete in `.imported`; zip it to a `.cbz` and put that into the import folder.
+
+A file that cannot be moved is logged and tried again within the hour. Nothing is cleaned up while background work is paused.
+
 ## When the server is sure
 
 Series names are compared folded (`NamingRules.Fold`: case, accents, `ä` = `ae`, punctuation), without collection status tags
@@ -139,7 +159,8 @@ comparison existed (with no `quality`) are identified once more by themselves.
   **Delete all: Already in the library** (decide tab) and **Delete all set aside** (set aside tab) do that for every such file at once
   (`POST admin/imports/delete?state=`). Placed files are never deleted this way: their books stay in the library.
 - **Originals**: kept in `.imported` for `ImportKeepOriginalsDays` (10) days after placing, then deleted (checked hourly).
-  "Delete originals now" on the Import page (`POST admin/imports/originals/delete`) deletes them at once. Only files inside
+  "Delete kept files now" on the Import page (`POST admin/imports/originals/delete`) deletes them at once, together with the
+  cleaned-up files ("Files that are no comics"). Only files inside
   `.imported` are deleted, never through a link. Placed entries whose original is gone are listed 90 days.
 - **Covers**: a file still in the import folder shows its first page (`GET admin/imports/{id}/cover`, comic archives and
   converted CBZs, not a PDF or ACBF file); a placed file shows the cover of its book (`GET books/{id}/thumbnail`), as the library
@@ -196,7 +217,7 @@ Picks that ended are kept 30 days. Code: `Application/Imports/RemoteImportServic
 
 | Setting | Default | |
 |---|---|---|
-| `StripWolf:ImportKeepOriginalsDays` | 10 | days originals stay in `.imported`; 0 deletes them right after placing |
+| `StripWolf:ImportKeepOriginalsDays` | 10 | days originals and cleaned-up files stay in `.imported`; 0 deletes originals right after placing, cleaned-up files within the hour |
 | `StripWolf:ImportSettleSeconds` | 60 | seconds a file must stay unchanged before it is imported |
 
 ## Not yet

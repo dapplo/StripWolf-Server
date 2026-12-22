@@ -10,7 +10,7 @@ public interface IImportRepository
     Task<ImportFolder?> GetFolderAsync(string libraryId, CancellationToken cancellationToken = default);
 
     /// <summary>Adds or changes the import folder of a library</summary>
-    Task<ImportFolder> SaveFolderAsync(string libraryId, string path, string mode, CancellationToken cancellationToken = default);
+    Task<ImportFolder> SaveFolderAsync(string libraryId, string path, string mode, IReadOnlyList<string> cleanUp, CancellationToken cancellationToken = default);
 
     /// <summary>Removes the import folder of a library; its items and journal go with it (the files stay where they are)</summary>
     Task<bool> DeleteFolderAsync(string libraryId, CancellationToken cancellationToken = default);
@@ -34,7 +34,7 @@ public interface IImportRepository
 
     Task DeleteItemsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);
 
-    /// <summary>Placed items whose original is still kept in <c>.imported</c>, placed before <paramref name="before"/> (all when null)</summary>
+    /// <summary>Placed and cleaned-up items whose file is still kept in <c>.imported</c>, put there before <paramref name="before"/> (all when null)</summary>
     Task<List<ImportItem>> KeptOriginalsAsync(string? libraryId, DateTime? before, CancellationToken cancellationToken = default);
 
     /// <summary>Records a file operation of an item</summary>

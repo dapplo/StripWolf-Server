@@ -1459,12 +1459,17 @@
   <data name="ImportFolderSaved" xml:space="preserve"><value>Import folder saved.</value></data>
   <data name="ImportFolderRemoved" xml:space="preserve"><value>Import folder removed. Its files stay where they are.</value></data>
   <data name="ImportRemoveFolder" xml:space="preserve"><value>Remove this import folder? Its files stay where they are; the list and history are forgotten.</value></data>
-  <data name="ImportDeleteOriginals" xml:space="preserve"><value>Delete originals now</value></data>
-  <data name="ImportDeleteOriginalsConfirm" xml:space="preserve"><value>Delete the kept originals of placed files now? Placements can still be undone afterwards (the placed file goes back).</value></data>
+  <data name="ImportDeleteOriginals" xml:space="preserve"><value>Delete kept files now</value></data>
+  <data name="ImportDeleteOriginalsConfirm" xml:space="preserve"><value>Delete the kept originals of placed files and the cleaned-up files now? Placements can still be undone afterwards (the placed file goes back); cleaned-up files are gone for good.</value></data>
   <data name="ImportTabDecide" xml:space="preserve"><value>Needs a decision</value></data>
   <data name="ImportTabWaiting" xml:space="preserve"><value>Arriving</value></data>
   <data name="ImportTabPlaced" xml:space="preserve"><value>Placed</value></data>
   <data name="ImportTabDiscarded" xml:space="preserve"><value>Set aside</value></data>
+  <data name="ImportTabRemoved" xml:space="preserve"><value>Cleaned up</value></data>
+  <data name="ImportCleanUp" xml:space="preserve"><value>Clean up files that are no comics</value></data>
+  <data name="ImportCleanUpHint" xml:space="preserve"><value>Files with these endings are moved out of the way once their download has settled, and deleted together with the originals. Leave it empty to clean up nothing. Loose images count too: a comic that was unpacked into a folder of images is cleaned up, not imported.</value></data>
+  <data name="ImportCleansUp_0" xml:space="preserve"><value>Cleans up no other files</value></data>
+  <data name="ImportCleansUp_1" xml:space="preserve"><value>Cleans up: {0}</value></data>
   <data name="ImportNothing" xml:space="preserve"><value>Nothing here.</value></data>
   <data name="ImportGoesTo" xml:space="preserve"><value>Goes to</value></data>
   <data name="ImportNewSeries" xml:space="preserve"><value>new series</value></data>
@@ -1642,10 +1647,10 @@
   <data name="SettingHint_IsbnLookup_ContactEmail" xml:space="preserve"><value>Sent along so Open Library allows more requests.</value></data>
   <data name="SettingHint_Ocr_Threads" xml:space="preserve"><value>1 keeps the work on one low-priority thread; more read a page faster at normal priority.</value></data>
   <data name="SettingHint_Ocr_DetectionSide" xml:space="preserve"><value>Memory grows with its square; small print may need more, a small NAS may want less.</value></data>
-  <data name="ImportOriginals_1" xml:space="preserve"><value>No originals kept (kept {0} days)</value></data>
-  <data name="ImportOriginals_2" xml:space="preserve"><value>{0} originals kept ({1}), each for {2} days</value></data>
-  <data name="ImportOriginalsDeleted_1" xml:space="preserve"><value>1 original deleted.</value></data>
-  <data name="ImportOriginalsDeleted_2" xml:space="preserve"><value>{0} originals deleted.</value></data>
+  <data name="ImportOriginals_1" xml:space="preserve"><value>No files kept (originals and cleaned-up files are kept {0} days)</value></data>
+  <data name="ImportOriginals_2" xml:space="preserve"><value>{0} originals and cleaned-up files kept ({1}), each for {2} days</value></data>
+  <data name="ImportOriginalsDeleted_1" xml:space="preserve"><value>1 kept file deleted.</value></data>
+  <data name="ImportOriginalsDeleted_2" xml:space="preserve"><value>{0} kept files deleted.</value></data>
   <data name="ImportStateName_Waiting" xml:space="preserve"><value>Arriving</value></data>
   <data name="ImportStateName_NeedsDecision" xml:space="preserve"><value>Needs a decision</value></data>
   <data name="ImportStateName_Ready" xml:space="preserve"><value>Ready to place</value></data>
@@ -1653,6 +1658,7 @@
   <data name="ImportStateName_Failed" xml:space="preserve"><value>Cannot be read</value></data>
   <data name="ImportStateName_Placed" xml:space="preserve"><value>Placed</value></data>
   <data name="ImportStateName_Discarded" xml:space="preserve"><value>Set aside</value></data>
+  <data name="ImportStateName_Removed" xml:space="preserve"><value>Cleaned up</value></data>
   <data name="ImportReasonText_NO_SERIES" xml:space="preserve"><value>No series name was found.</value></data>
   <data name="ImportReasonText_SEVERAL_SERIES" xml:space="preserve"><value>The names found point at more than one series.</value></data>
   <data name="ImportReasonText_ONE_SOURCE" xml:space="preserve"><value>A new series, but only one source names it.</value></data>
