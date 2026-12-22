@@ -61,7 +61,21 @@
   <data name="RecentlyAddedBooks" xml:space="preserve"><value>Neu hinzugefügte Bücher</value></data>
   <data name="RecentlyAddedSeries" xml:space="preserve"><value>Neu hinzugefügte Serien</value></data>
   <data name="RecentlyUpdatedSeries" xml:space="preserve"><value>Kürzlich aktualisierte Serien</value></data>
-  <data name="NothingHereYet" xml:space="preserve"><value>Hier ist noch nichts. Sobald eine Bibliothek gescannt ist, erscheinen hier deine Comics.</value></data>
+  <data name="Customize" xml:space="preserve"><value>Anpassen</value></data>
+  <data name="CustomizeHome" xml:space="preserve"><value>Startseite anpassen</value></data>
+  <data name="CustomizeHomeHint" xml:space="preserve"><value>Wähle, welche Reihen du sehen willst und in welcher Reihenfolge. Eine Reihe ohne Bücher oder Serien bleibt ausgeblendet. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="HomeEmpty" xml:space="preserve"><value>Hier gibt es gerade nichts zu zeigen. Neue Comics und Comics, die du liest, erscheinen hier; mit „Anpassen“ wählst du die Reihen.</value></data>
+  <data name="HomeLayoutReset" xml:space="preserve"><value>Auf Standard zurücksetzen</value></data>
+  <data name="KeepReadingHint" xml:space="preserve"><value>Bücher, die du angefangen hast</value></data>
+  <data name="OnDeckHint" xml:space="preserve"><value>Das nächste ungelesene Buch jeder Serie, die du liest</value></data>
+  <data name="RecentlyAddedBooksHint" xml:space="preserve"><value>Die neuesten Bücher auf diesem Server</value></data>
+  <data name="RecentlyAddedSeriesHint" xml:space="preserve"><value>Die neuesten Serien auf diesem Server</value></data>
+  <data name="RecentlyUpdatedSeriesHint" xml:space="preserve"><value>Serien mit neuen Büchern oder geänderten Angaben</value></data>
+  <data name="RecentLists" xml:space="preserve"><value>Neu hinzugefügt und aktualisiert (für alle)</value></data>
+  <data name="RecentListsHint" xml:space="preserve"><value>Leert diese Listen für alle Benutzer, zum Beispiel nach dem ersten Scan. Danach zeigen sie nur, was später hinzugefügt oder aktualisiert wird. Es werden keine Bücher gelöscht.</value></data>
+  <data name="RecentListsClear" xml:space="preserve"><value>Listen leeren</value></data>
+  <data name="RecentListsRestore" xml:space="preserve"><value>Wieder alles zeigen</value></data>
+  <data name="RecentListsCleared_1" xml:space="preserve"><value>Geleert am {0}. Nur was neuer ist, wird gezeigt.</value></data>
   <data name="ScrollLeft" xml:space="preserve"><value>Nach links blättern</value></data>
   <data name="ScrollRight" xml:space="preserve"><value>Nach rechts blättern</value></data>
   <data name="Series" xml:space="preserve"><value>Serien</value></data>

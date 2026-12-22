@@ -25,6 +25,18 @@ public sealed class BookRepository(Database database) : IBookRepository
         return SearchAsync(SearchRequest.Empty, userId, access, page.WithSort(SortOrder.Desc("lastModifiedDate")), cancellationToken);
     }
 
+    /// <summary>
+    /// <c>GET /api/stripwolf/v1/books/new</c>: sorted by createdDate desc, only the books added after <paramref name="since"/> (UTC)
+    /// when given
+    /// </summary>
+    public Task<ResultPage<Book>> NewAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default,
+        DateTime? since = null)
+    {
+        return database.ReadAsync(
+            session => Search(session, new SearchRequest(filter, null), userId, access, page.WithSort(SortOrder.Desc("createdDate")), SupersededFilter.Hide, since),
+            cancellationToken);
+    }
+
     /// <summary>"Keep reading": books in progress, most recently read first</summary>
     public Task<ResultPage<Book>> InProgressAsync(string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
     {
@@ -341,7 +353,8 @@ public sealed class BookRepository(Database database) : IBookRepository
         return rows;
     }
 
-    private static ResultPage<Book> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, SupersededFilter superseded)
+    private static ResultPage<Book> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, SupersededFilter superseded,
+        DateTime? addedSince = null)
     {
         var p = new SqlParams();
         var user = p.Add(userId);
@@ -356,6 +369,10 @@ public sealed class BookRepository(Database database) : IBookRepository
             SupersededFilter.Only => " AND " + SupersedeSql.HiddenFor(access, p),
             _ => "",
         };
+        if (addedSince is { } since)
+        {
+            where += $" AND b.created_date > {p.Add(Db.Ts(since))}";
+        }
         if (search.FullTextSearch is not null && !hasFullText)
         {
             where += " AND 0"; // nothing searchable in the text

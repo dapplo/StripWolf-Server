@@ -61,7 +61,21 @@
   <data name="RecentlyAddedBooks" xml:space="preserve"><value>Recent toegevoegde boeken</value></data>
   <data name="RecentlyAddedSeries" xml:space="preserve"><value>Recent toegevoegde series</value></data>
   <data name="RecentlyUpdatedSeries" xml:space="preserve"><value>Recent bijgewerkte series</value></data>
-  <data name="NothingHereYet" xml:space="preserve"><value>Hier is nog niets. Zodra een bibliotheek gescand is, verschijnen je strips hier.</value></data>
+  <data name="Customize" xml:space="preserve"><value>Aanpassen</value></data>
+  <data name="CustomizeHome" xml:space="preserve"><value>Startpagina aanpassen</value></data>
+  <data name="CustomizeHomeHint" xml:space="preserve"><value>Kies welke rijen je wilt zien en in welke volgorde. Een rij zonder boeken of series blijft verborgen. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="HomeEmpty" xml:space="preserve"><value>Hier is nu niets te tonen. Nieuwe strips en strips die je leest verschijnen hier; met "Aanpassen" kies je de rijen.</value></data>
+  <data name="HomeLayoutReset" xml:space="preserve"><value>Standaard herstellen</value></data>
+  <data name="KeepReadingHint" xml:space="preserve"><value>Boeken waarin je begonnen bent</value></data>
+  <data name="OnDeckHint" xml:space="preserve"><value>Het volgende ongelezen boek van elke serie die je leest</value></data>
+  <data name="RecentlyAddedBooksHint" xml:space="preserve"><value>De nieuwste boeken op deze server</value></data>
+  <data name="RecentlyAddedSeriesHint" xml:space="preserve"><value>De nieuwste series op deze server</value></data>
+  <data name="RecentlyUpdatedSeriesHint" xml:space="preserve"><value>Series met nieuwe boeken of gewijzigde gegevens</value></data>
+  <data name="RecentLists" xml:space="preserve"><value>Recent toegevoegd en bijgewerkt (voor iedereen)</value></data>
+  <data name="RecentListsHint" xml:space="preserve"><value>Maakt deze lijsten leeg voor alle gebruikers, bijvoorbeeld na de eerste scan. Daarna tonen ze alleen wat later wordt toegevoegd of bijgewerkt. Er worden geen boeken verwijderd.</value></data>
+  <data name="RecentListsClear" xml:space="preserve"><value>Lijsten leegmaken</value></data>
+  <data name="RecentListsRestore" xml:space="preserve"><value>Alles weer tonen</value></data>
+  <data name="RecentListsCleared_1" xml:space="preserve"><value>Leeggemaakt op {0}. Alleen wat nieuwer is wordt getoond.</value></data>
   <data name="ScrollLeft" xml:space="preserve"><value>Naar links scrollen</value></data>
   <data name="ScrollRight" xml:space="preserve"><value>Naar rechts scrollen</value></data>
   <data name="Series" xml:space="preserve"><value>Series</value></data>

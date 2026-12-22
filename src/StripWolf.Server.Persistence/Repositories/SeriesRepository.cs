@@ -23,17 +23,23 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
         return SearchAsync(new SearchRequest(filter, null), userId, access, page.WithSort(SortOrder.Desc("lastModified")), cancellationToken);
     }
 
-    /// <summary><c>GET /api/v1/series/new</c>: sorted by created desc</summary>
-    public Task<ResultPage<Series>> NewAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
-    {
-        return SearchAsync(new SearchRequest(filter, null), userId, access, page.WithSort(SortOrder.Desc("created")), cancellationToken);
-    }
-
-    /// <summary><c>GET /api/v1/series/updated</c>: modified after creation, sorted by lastModified desc</summary>
-    public Task<ResultPage<Series>> UpdatedAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    /// <summary><c>GET /api/v1/series/new</c>: sorted by created desc, only the series added after <paramref name="since"/> (UTC) when given</summary>
+    public Task<ResultPage<Series>> NewAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default,
+        DateTime? since = null)
     {
         return database.ReadAsync(
-            session => Search(session, new SearchRequest(filter, null), userId, access, page.WithSort(SortOrder.Desc("lastModified")), "s.created_date <> s.last_modified_date"),
+            session => Search(session, new SearchRequest(filter, null), userId, access, page.WithSort(SortOrder.Desc("created")),
+                p => since is { } after ? $"s.created_date > {p.Add(Db.Ts(after))}" : null),
+            cancellationToken);
+    }
+
+    /// <summary><c>GET /api/v1/series/updated</c>: modified after creation (and after <paramref name="since"/>, UTC, when given), sorted by lastModified desc</summary>
+    public Task<ResultPage<Series>> UpdatedAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default,
+        DateTime? since = null)
+    {
+        return database.ReadAsync(
+            session => Search(session, new SearchRequest(filter, null), userId, access, page.WithSort(SortOrder.Desc("lastModified")),
+                p => "s.created_date <> s.last_modified_date" + (since is { } after ? $" AND s.last_modified_date > {p.Add(Db.Ts(after))}" : "")),
             cancellationToken);
     }
 
@@ -198,16 +204,16 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
         return rows;
     }
 
-    private static (string From, string Where) BuildFromWhere(DbSession session, SearchRequest search, string userId, LibraryAccess access, SqlParams p, string? extra, out ConditionSql conditions)
+    private static (string From, string Where) BuildFromWhere(DbSession session, SearchRequest search, string userId, LibraryAccess access, SqlParams p, Func<SqlParams, string?>? extra, out ConditionSql conditions)
     {
         var user = p.Add(userId);
         var match = search.FullTextSearch is null ? null : FullText.ToMatchQuery(search.FullTextSearch);
         var from = SeriesSql.From(user, match is null ? null : FullText.Source("series", p.Add(match)));
         conditions = new ConditionSql(SearchTarget.Series, p, session.Now());
         var where = $"({conditions.Translate(search.Condition)}) AND {AccessSql.Series(access, p)}";
-        if (extra is not null)
+        if (extra?.Invoke(p) is { } more)
         {
-            where += " AND " + extra;
+            where += " AND " + more;
         }
         if (search.FullTextSearch is not null && match is null)
         {
@@ -216,7 +222,7 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
         return (from, where);
     }
 
-    private static ResultPage<Series> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, string? extra)
+    private static ResultPage<Series> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, Func<SqlParams, string?>? extra)
     {
         var p = new SqlParams();
         var (from, where) = BuildFromWhere(session, search, userId, access, p, extra, out var conditions);

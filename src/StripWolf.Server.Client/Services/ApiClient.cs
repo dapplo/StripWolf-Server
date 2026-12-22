@@ -323,7 +323,7 @@ public sealed class ApiClient(HttpClient http)
     public Task<KomgaPage<BookDto>> BooksListAsync(string searchJson, int page, int size, string? sort, CancellationToken ct = default) =>
         PostJsonTextAsync($"api/stripwolf/v1/books/list?page={page}&size={size}" + SortQuery(sort), searchJson, Json.KomgaPageBookDto, ct);
 
-    public Task<KomgaPage<BookDto>> BooksLatestAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/latest?size={size}", Json.KomgaPageBookDto, ct);
+    public Task<KomgaPage<BookDto>> BooksNewAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/new?size={size}&deleted=false", Json.KomgaPageBookDto, ct);
 
     public Task<KomgaPage<BookDto>> BooksOnDeckAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/ondeck?size={size}", Json.KomgaPageBookDto, ct);
 
@@ -843,6 +843,23 @@ public sealed class ApiClient(HttpClient http)
         using var response = await http.PostAsync("api/stripwolf/v1/admin/server/database/cleanup", null, ct);
         await EnsureSuccessAsync(response, ct);
         return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.DatabaseCleanupStatusDto, ct))!;
+    }
+
+    /// <summary>When the recently added and updated lists were cleared (admins)</summary>
+    public Task<RecentListsDto> RecentListsAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/server/recent-lists", AdminJsonContext.Default.RecentListsDto, ct);
+
+    /// <summary>Clears the recently added and updated lists for everyone (admins)</summary>
+    public Task<RecentListsDto> ClearRecentListsAsync(CancellationToken ct = default) => ChangeRecentListsAsync("clear", ct);
+
+    /// <summary>Brings the full recently added and updated lists back (admins)</summary>
+    public Task<RecentListsDto> RestoreRecentListsAsync(CancellationToken ct = default) => ChangeRecentListsAsync("restore", ct);
+
+    private async Task<RecentListsDto> ChangeRecentListsAsync(string action, CancellationToken ct)
+    {
+        using var response = await http.PostAsync("api/stripwolf/v1/admin/server/recent-lists/" + action, null, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.RecentListsDto, ct))!;
     }
 
     /// <summary>What the last update check found and whether the server can install an update itself (admins)</summary>

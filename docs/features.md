@@ -504,10 +504,15 @@ hashed (library option "Hash files"), so the pick returns by itself. An admin ca
 
 ## Reading in the browser
 
-The browser client is a single-page app served by the server itself. It has a home page (keep reading, on deck, recently added
+The browser client is a single-page app served by the server itself. It has a home page (keep reading, up next, recently added
 books and series, recently updated series), library and series browsing with filters, full-text search, collections, read lists, and book pages with all
 metadata. A theme switch in the top bar toggles light and dark; until you choose, it follows the system setting. The layout
 adapts to phones: the navigation folds into a menu and pages stack into one column.
+
+**Customize** on the home page chooses which rows it shows and in which order, per user in the browser. "Up next" ("on deck" in
+Komga) holds the next unread book of each series you have started and have no book in progress of. The recently added and updated
+rows show the newest of the whole server, not what is new since you signed in; an admin can clear them for everyone in the same
+dialog (useful after the first scan), so they only show what comes later, and bring the full lists back. No books are deleted.
 
 The UI is in **English, German (Deutsch) or Dutch (Nederlands)**: the first of the browser's languages that StripWolf has, else
 English. **Account › Language** overrides it for that browser. Numbers follow the language (1.234 in German and Dutch); dates stay

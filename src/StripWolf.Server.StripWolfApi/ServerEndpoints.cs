@@ -10,6 +10,8 @@ namespace StripWolf.Server.StripWolfApi;
 /// (ask GitHub now) and <c>POST server/update/install</c> (a standalone download installs a newer version and restarts into it).
 /// The database cleanup (docs/stripwolf-api.md, "Database cleanup"): <c>GET server/database</c> (the file, the free room in it, the
 /// last cleanup) and <c>POST server/database/cleanup</c> (runs the daily cleanup at once and gives back every free page).
+/// The recently added and updated lists (docs/stripwolf-api.md, "Recent lists"): <c>GET server/recent-lists</c> (when they were
+/// cleared), <c>POST server/recent-lists/clear</c> and <c>POST server/recent-lists/restore</c>.
 /// </summary>
 public static class ServerEndpoints
 {
@@ -43,6 +45,25 @@ public static class ServerEndpoints
             queue.Enqueue(new MaintenanceTask(Manual: true));
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Accepted((string?)null, ToDto(await cleanup.StatusAsync(context.RequestAborted)));
+        });
+
+        group.MapGet("/recent-lists", async (HttpContext context, RecentLists recent) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new RecentListsDto(await recent.ClearedAsync(context.RequestAborted)));
+        });
+
+        group.MapPost("/recent-lists/clear", async (HttpContext context, RecentLists recent) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new RecentListsDto(await recent.ClearAsync(context.RequestAborted)));
+        });
+
+        group.MapPost("/recent-lists/restore", async (HttpContext context, RecentLists recent) =>
+        {
+            await recent.RestoreAsync(context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new RecentListsDto(null));
         });
 
         group.MapGet("/update", (HttpContext context, UpdateService updates) =>

@@ -1115,6 +1115,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
   - `server`, `server/trim` (admins): what the process uses (memory, processor, database and data folder sizes) and "Free memory now"; not counted as activity.
   - `server/database`, `server/database/cleanup` (admins): the database file, the free room in it and its last cleanup, and "Clean up now".
+  - `server/recent-lists`, `/clear`, `/restore` (admins): clears the recently added and updated lists for everyone (`RecentLists`).
   - `tasks/progress` (admins): the progress of library scans and analyses (also pushed as the event `StripWolfScanProgress`), with the conversions and ignored books per scan and, on request, per library.
   - `pairing`, `pairing/{id}`, `pairing/redeem`, `pairing/sign-in`: connecting the StripWolf app, or signing in a browser on another device, with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.
@@ -1158,7 +1159,7 @@ first-chance exceptions of a browse session (none).
 
 ## Client (browser)
 
-Blazor WebAssembly, served as static files by the server, talking only to the StripWolf API (`/api/stripwolf/v1`) with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash, and the progress of a running scan; users; server info;
+Blazor WebAssembly, served as static files by the server, talking only to the StripWolf API (`/api/stripwolf/v1`) with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, up next, recently added and updated; each user chooses the rows), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash, and the progress of a running scan; users; server info;
 ignored files; conversions), account (password, API keys, pairing). Pages follow the server's events (`Services/LiveUpdates.cs`, `wwwroot/js/events.js`, see
 "Live updates"). User guide with screenshots: `docs/features.md`.
 

@@ -259,6 +259,41 @@ step('home-shelves', async (state) => {
   await shot(page, 'home');
 });
 
+step('home-customize', async (state) => {
+  const { page } = state;
+  const headings = () => page.locator('.shelf h2').allTextContents();
+  await page.goto('/');
+  await page.getByRole('heading', { name: 'Recently added books' }).waitFor();
+  await page.getByTestId('customize-home').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByTestId('recent-clear').waitFor();
+  await shot(page, 'home-customize');
+
+  // hide a row and move another one up: applied at once and kept after a reload
+  await dialog.locator('[data-row="RecentlyAddedBooks"] input').uncheck();
+  await dialog.getByRole('button', { name: 'Move up: Recently updated series' }).click();
+  await waitFor(async () => !(await headings()).includes('Recently added books'), 'the hidden row to go');
+  await page.reload();
+  await page.getByRole('heading', { name: 'Recently added series' }).waitFor();
+  const shown = await headings();
+  assert.ok(!shown.includes('Recently added books'), `hidden row shown again: ${shown}`);
+  if (shown.includes('Recently updated series')) {
+    assert.ok(shown.indexOf('Recently updated series') < shown.indexOf('Recently added series'), `order not kept: ${shown}`);
+  }
+  await page.getByTestId('customize-home').click();
+  await dialog.getByRole('button', { name: 'Reset to default' }).click();
+  await waitFor(async () => (await headings()).includes('Recently added books'), 'the default rows');
+
+  // the admin clears the recent lists for everyone, and brings them back
+  await dialog.getByTestId('recent-clear').click();
+  await waitFor(async () => !(await headings()).some((h) => h.startsWith('Recently')), 'the recent lists to be empty');
+  await dialog.getByText('Only what is newer is shown.').waitFor();
+  await shot(page, 'home-recent-cleared');
+  await dialog.getByTestId('recent-restore').click();
+  await waitFor(async () => (await headings()).includes('Recently added books'), 'the recent lists to be back');
+  await dialog.getByRole('button', { name: 'Close' }).last().click();
+});
+
 step('library-grid-filters-sort', async (state) => {
   const page = state.page;
   await page.goto(`/libraries/${state.libraryId}`);

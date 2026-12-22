@@ -1,0 +1,80 @@
+@inherits AppComponent
+@* Which rows the home page shows, in which order; every change applies at once. Admins also clear the recent lists for everyone here. *@
+
+<Modal Title="@Text.CustomizeHome" OnClose="OnClose">
+    <ChildContent>
+        <p class="small muted">@Text.CustomizeHomeHint</p>
+        <ul class="member-list home-rows" data-testid="home-rows">
+            @for (var i = 0; i < Layout.Rows.Count; i++)
+            {
+                var (row, shown) = Layout.Rows[i];
+                var title = Text.HomeRowTitle(row);
+                <li @key="row" data-row="@row">
+                    <label class="check grow">
+                        <input type="checkbox" checked="@shown" @onchange="e => OnChange.InvokeAsync(Layout.With(row, e.Value is true))" />
+                        <span><strong>@title</strong><span class="small muted">@Text.HomeRowHint(row)</span></span>
+                    </label>
+                    <button type="button" class="icon-btn" aria-label="@($"{Text.MoveUp}: {title}")" disabled="@(i == 0)" @onclick="() => OnChange.InvokeAsync(Layout.Moved(row, -1))"><Icon Name="arrow-up" /></button>
+                    <button type="button" class="icon-btn" aria-label="@($"{Text.MoveDown}: {title}")" disabled="@(i == Layout.Rows.Count - 1)" @onclick="() => OnChange.InvokeAsync(Layout.Moved(row, 1))"><Icon Name="arrow-down" /></button>
+                </li>
+            }
+        </ul>
+        @if (Session.IsAdmin)
+        {
+            <section class="section" aria-labelledby="recent-lists-head" data-testid="recent-lists">
+                <h3 id="recent-lists-head">@Text.RecentLists</h3>
+                <p class="small muted">@Text.RecentListsHint</p>
+                @if (_recent?.Cleared is { } cleared)
+                {
+                    <p class="small" role="status">@Text.RecentListsCleared(cleared)</p>
+                }
+                <div class="btn-row">
+                    <button type="button" class="btn" disabled="@(_recent is null || _busy)" @onclick="() => ChangeRecentAsync(Api.ClearRecentListsAsync)" data-testid="recent-clear"><Icon Name="clean" /> @Text.RecentListsClear</button>
+                    @if (_recent?.Cleared is not null)
+                    {
+                        <button type="button" class="btn" disabled="@_busy" @onclick="() => ChangeRecentAsync(Api.RestoreRecentListsAsync)" data-testid="recent-restore"><Icon Name="undo" /> @Text.RecentListsRestore</button>
+                    }
+                </div>
+            </section>
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" disabled="@Layout.IsDefault" @onclick="() => OnChange.InvokeAsync(HomeLayout.Default)">@Text.HomeLayoutReset</button>
+        <button type="button" class="btn primary" @onclick="OnClose">@Text.Close</button>
+    </Footer>
+</Modal>
+
+@code {
+    private RecentListsDto? _recent;
+    private bool _busy;
+
+    /// <summary>The layout shown now</summary>
+    [Parameter, EditorRequired] public HomeLayout Layout { get; set; } = HomeLayout.Default;
+
+    /// <summary>The user changed the layout</summary>
+    [Parameter] public EventCallback<HomeLayout> OnChange { get; set; }
+
+    /// <summary>An admin cleared or restored the recent lists: the home page loads them again</summary>
+    [Parameter] public EventCallback OnRecentListsChanged { get; set; }
+
+    /// <summary>The dialog closes</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.IsAdmin)
+        {
+            await TryAsync(async () => _recent = await Api.RecentListsAsync(Token));
+        }
+    }
+
+    private async Task ChangeRecentAsync(Func<CancellationToken, Task<RecentListsDto>> change)
+    {
+        _busy = true;
+        if (await TryAsync(async () => _recent = await change(Token)))
+        {
+            await OnRecentListsChanged.InvokeAsync();
+        }
+        _busy = false;
+    }
+}

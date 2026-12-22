@@ -1,4 +1,5 @@
 using System.Globalization;
+using StripWolf.Server.Client.Logic;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
 using static StripWolf.Server.Client.Services.Localized;
@@ -82,9 +83,38 @@ public static class Text
     public static string KeepReading => L("KeepReading");
     public static string OnDeck => L("OnDeck");
     public static string RecentlyAddedBooks => L("RecentlyAddedBooks");
+    public static string Customize => L("Customize");
+    public static string CustomizeHome => L("CustomizeHome");
+    public static string CustomizeHomeHint => L("CustomizeHomeHint");
+    public static string HomeEmpty => L("HomeEmpty");
+    public static string HomeLayoutReset => L("HomeLayoutReset");
+    public static string RecentLists => L("RecentLists");
+    public static string RecentListsHint => L("RecentListsHint");
+    public static string RecentListsClear => L("RecentListsClear");
+    public static string RecentListsRestore => L("RecentListsRestore");
+    public static string RecentListsCleared(DateTime cleared) => F("RecentListsCleared_1", DateAndTime(cleared));
+
+    /// <summary>The heading of a row of the home page</summary>
+    public static string HomeRowTitle(HomeRow row) => row switch
+    {
+        HomeRow.KeepReading => KeepReading,
+        HomeRow.OnDeck => OnDeck,
+        HomeRow.RecentlyAddedBooks => RecentlyAddedBooks,
+        HomeRow.RecentlyAddedSeries => RecentlyAddedSeries,
+        _ => RecentlyUpdatedSeries,
+    };
+
+    /// <summary>What a row of the home page holds</summary>
+    public static string HomeRowHint(HomeRow row) => row switch
+    {
+        HomeRow.KeepReading => L("KeepReadingHint"),
+        HomeRow.OnDeck => L("OnDeckHint"),
+        HomeRow.RecentlyAddedBooks => L("RecentlyAddedBooksHint"),
+        HomeRow.RecentlyAddedSeries => L("RecentlyAddedSeriesHint"),
+        _ => L("RecentlyUpdatedSeriesHint"),
+    };
     public static string RecentlyAddedSeries => L("RecentlyAddedSeries");
     public static string RecentlyUpdatedSeries => L("RecentlyUpdatedSeries");
-    public static string NothingHereYet => L("NothingHereYet");
     public static string ScrollLeft => L("ScrollLeft");
     public static string ScrollRight => L("ScrollRight");
 

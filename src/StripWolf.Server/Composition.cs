@@ -235,6 +235,7 @@ public static class Composition
         // Uploads into writable libraries
         services.AddSingleton<DiskSpace>();
         services.AddSingleton<StripWolf.Server.Application.Infrastructure.DatabaseCleanup>();
+        services.AddSingleton<RecentLists>();
         services.AddSingleton<BookIdentifier>();
         services.AddSingleton<BookPreparer>();
         services.AddSingleton<UploadService>();
