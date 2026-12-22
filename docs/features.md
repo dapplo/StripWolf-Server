@@ -749,7 +749,8 @@ it into the library's write folder: into the existing series' folder or a new on
 waits on the Import page with the reason and the clues: accept the proposal, choose a series (or name a new one), number and
 title, check again, or set the file aside. Duplicates (same file or same ISBN) are never placed by themselves. "Ask first" mode
 makes every file wait. Every file operation is journaled, so a placement can be undone; originals are kept for 10 days (or
-deleted at once with "Delete originals now"). Your existing books and folders are never touched. Details:
+deleted at once with "Delete kept files now"). Files that are no comics (`.nfo`, `.nzb`, loose images such as `cover.jpg`; the list is an
+option of the folder) are cleaned up the same way: moved aside, then deleted after 10 days. Your existing books and folders are never touched. Details:
 [imports.md](imports.md).
 
 ## Loose books

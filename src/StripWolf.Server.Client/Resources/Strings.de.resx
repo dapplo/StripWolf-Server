@@ -1459,12 +1459,17 @@
   <data name="ImportFolderSaved" xml:space="preserve"><value>Importordner gespeichert.</value></data>
   <data name="ImportFolderRemoved" xml:space="preserve"><value>Importordner entfernt. Seine Dateien bleiben, wo sie sind.</value></data>
   <data name="ImportRemoveFolder" xml:space="preserve"><value>Diesen Importordner entfernen? Seine Dateien bleiben, wo sie sind; Liste und Verlauf werden vergessen.</value></data>
-  <data name="ImportDeleteOriginals" xml:space="preserve"><value>Originale jetzt löschen</value></data>
-  <data name="ImportDeleteOriginalsConfirm" xml:space="preserve"><value>Die aufbewahrten Originale abgelegter Dateien jetzt löschen? Ablagen lassen sich danach trotzdem rückgängig machen (die abgelegte Datei geht zurück).</value></data>
+  <data name="ImportDeleteOriginals" xml:space="preserve"><value>Aufbewahrte Dateien jetzt löschen</value></data>
+  <data name="ImportDeleteOriginalsConfirm" xml:space="preserve"><value>Die aufbewahrten Originale abgelegter Dateien und die aufgeräumten Dateien jetzt löschen? Ablagen lassen sich danach trotzdem rückgängig machen (die abgelegte Datei geht zurück); aufgeräumte Dateien sind endgültig weg.</value></data>
   <data name="ImportTabDecide" xml:space="preserve"><value>Braucht eine Entscheidung</value></data>
   <data name="ImportTabWaiting" xml:space="preserve"><value>Kommt an</value></data>
   <data name="ImportTabPlaced" xml:space="preserve"><value>Abgelegt</value></data>
   <data name="ImportTabDiscarded" xml:space="preserve"><value>Beiseitegelegt</value></data>
+  <data name="ImportTabRemoved" xml:space="preserve"><value>Aufgeräumt</value></data>
+  <data name="ImportCleanUp" xml:space="preserve"><value>Dateien aufräumen, die keine Comics sind</value></data>
+  <data name="ImportCleanUpHint" xml:space="preserve"><value>Dateien mit diesen Endungen werden aus dem Weg geräumt, sobald ihr Download abgeschlossen ist, und zusammen mit den Originalen gelöscht. Leer lassen, um nichts aufzuräumen. Auch lose Bilder zählen dazu: Ein Comic, der in einen Ordner voller Bilder entpackt wurde, wird aufgeräumt und nicht importiert.</value></data>
+  <data name="ImportCleansUp_0" xml:space="preserve"><value>Räumt keine anderen Dateien auf</value></data>
+  <data name="ImportCleansUp_1" xml:space="preserve"><value>Räumt auf: {0}</value></data>
   <data name="ImportNothing" xml:space="preserve"><value>Hier ist nichts.</value></data>
   <data name="ImportGoesTo" xml:space="preserve"><value>Kommt nach</value></data>
   <data name="ImportNewSeries" xml:space="preserve"><value>neue Serie</value></data>
@@ -1642,10 +1647,10 @@
   <data name="SettingHint_IsbnLookup_ContactEmail" xml:space="preserve"><value>Wird mitgeschickt, damit Open Library mehr Anfragen erlaubt.</value></data>
   <data name="SettingHint_Ocr_Threads" xml:space="preserve"><value>1 hält die Arbeit auf einem Thread mit niedriger Priorität; mehr lesen eine Seite schneller mit normaler Priorität.</value></data>
   <data name="SettingHint_Ocr_DetectionSide" xml:space="preserve"><value>Der Speicher wächst mit dem Quadrat; kleine Schrift braucht eventuell mehr, ein kleines NAS will eventuell weniger.</value></data>
-  <data name="ImportOriginals_1" xml:space="preserve"><value>Keine Originale aufbewahrt (Aufbewahrung {0} Tage)</value></data>
-  <data name="ImportOriginals_2" xml:space="preserve"><value>{0} Originale aufbewahrt ({1}), jeweils {2} Tage</value></data>
-  <data name="ImportOriginalsDeleted_1" xml:space="preserve"><value>1 Original gelöscht.</value></data>
-  <data name="ImportOriginalsDeleted_2" xml:space="preserve"><value>{0} Originale gelöscht.</value></data>
+  <data name="ImportOriginals_1" xml:space="preserve"><value>Keine Dateien aufbewahrt (Originale und aufgeräumte Dateien bleiben {0} Tage)</value></data>
+  <data name="ImportOriginals_2" xml:space="preserve"><value>{0} Originale und aufgeräumte Dateien aufbewahrt ({1}), jeweils {2} Tage</value></data>
+  <data name="ImportOriginalsDeleted_1" xml:space="preserve"><value>1 aufbewahrte Datei gelöscht.</value></data>
+  <data name="ImportOriginalsDeleted_2" xml:space="preserve"><value>{0} aufbewahrte Dateien gelöscht.</value></data>
   <data name="ImportStateName_Waiting" xml:space="preserve"><value>Kommt an</value></data>
   <data name="ImportStateName_NeedsDecision" xml:space="preserve"><value>Braucht eine Entscheidung</value></data>
   <data name="ImportStateName_Ready" xml:space="preserve"><value>Bereit zum Ablegen</value></data>
@@ -1653,6 +1658,7 @@
   <data name="ImportStateName_Failed" xml:space="preserve"><value>Nicht lesbar</value></data>
   <data name="ImportStateName_Placed" xml:space="preserve"><value>Abgelegt</value></data>
   <data name="ImportStateName_Discarded" xml:space="preserve"><value>Beiseitegelegt</value></data>
+  <data name="ImportStateName_Removed" xml:space="preserve"><value>Aufgeräumt</value></data>
   <data name="ImportReasonText_NO_SERIES" xml:space="preserve"><value>Kein Serienname gefunden.</value></data>
   <data name="ImportReasonText_SEVERAL_SERIES" xml:space="preserve"><value>Die gefundenen Namen verweisen auf mehr als eine Serie.</value></data>
   <data name="ImportReasonText_ONE_SOURCE" xml:space="preserve"><value>Eine neue Serie, aber nur eine Quelle nennt sie.</value></data>

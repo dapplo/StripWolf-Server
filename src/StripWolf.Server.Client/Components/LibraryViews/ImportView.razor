@@ -32,7 +32,8 @@
                                     <div class="muted small">@Counts(folder)</div></td>
                                 <td class="small"><code>@folder.Path</code>
                                     @if (folder.Problem is { } problem) { <div class="form-error" data-testid="import-folder-problem">@problem</div> }
-                                    <div class="muted">@Text.ImportOriginals(folder.Originals, folder.OriginalBytes, folder.KeepOriginalsDays)</div></td>
+                                    <div class="muted">@Text.ImportOriginals(folder.Originals, folder.OriginalBytes, folder.KeepOriginalsDays)</div>
+                                    <div class="muted" data-testid="import-folder-clean-up">@Text.ImportCleansUp(folder.CleanUp)</div></td>
                                 <td class="small">@Text.ImportModeName(folder.Mode)</td>
                                 <td class="actions">
                                     @if (folder.Originals > 0)
@@ -82,6 +83,11 @@
                         <option value="@ImportModes.Ask">@Text.ImportModeAsk</option>
                     </select>
                 </div>
+                <div class="field">
+                    <label for="import-clean-up">@Text.ImportCleanUp</label>
+                    <input id="import-clean-up" @bind="_editCleanUp" spellcheck="false" autocapitalize="none" aria-describedby="import-clean-up-hint" data-testid="import-clean-up" />
+                    <span id="import-clean-up-hint" class="hint">@Text.ImportCleanUpHint</span>
+                </div>
                 <div class="form-actions">
                     <button type="submit" class="btn primary" disabled="@(_busy || string.IsNullOrEmpty(_editLibraryId) || string.IsNullOrWhiteSpace(_editPath))" data-testid="import-folder-save">@Text.Save</button>
                     <button type="button" class="btn" @onclick="() => _editLibraryId = null">@Text.Cancel</button>
@@ -121,7 +127,11 @@ else
     @foreach (var item in _items)
     {
         <section class="panel import-item" @key="item.Id" data-testid="import-item" data-state="@item.State" data-path="@item.Path">
-            @if (_noCover.Contains(item.Id) || ImportCover.Url(item) is not { } cover)
+            @if (item.State == ImportStates.Removed)
+            {
+                // no comic: no cover, so a long list stays short
+            }
+            else if (_noCover.Contains(item.Id) || ImportCover.Url(item) is not { } cover)
             {
                 <div class="import-cover"></div>
             }
@@ -267,10 +277,11 @@ else
 
     private const string ActionCheckAgain = "check-again", ActionDiscard = "discard";
 
-    private const string TabDecide = "decide", TabWaiting = "waiting", TabPlaced = "placed", TabDiscarded = "discarded";
+    private const string TabDecide = "decide", TabWaiting = "waiting", TabPlaced = "placed", TabDiscarded = "discarded", TabRemoved = "removed";
 
     private static readonly (string Tab, string Label)[] Tabs =
-        [(TabDecide, Text.ImportTabDecide), (TabWaiting, Text.ImportTabWaiting), (TabPlaced, Text.ImportTabPlaced), (TabDiscarded, Text.ImportTabDiscarded)];
+        [(TabDecide, Text.ImportTabDecide), (TabWaiting, Text.ImportTabWaiting), (TabPlaced, Text.ImportTabPlaced), (TabDiscarded, Text.ImportTabDiscarded),
+            (TabRemoved, Text.ImportTabRemoved)];
 
     private List<ImportFolderDto>? _folders;
     private List<ImportItemDto>? _items;
@@ -283,7 +294,7 @@ else
     private ImportItemDto? _undoing, _deletingFile;
     private string? _deletingAll;
     private string? _editLibraryId;
-    private string _editPath = "", _editMode = ImportModes.WhenSure;
+    private string _editPath = "", _editMode = ImportModes.WhenSure, _editCleanUp = "";
     private bool _editExisting, _browse, _busy;
     private long? _deciding;
     private string _seriesQuery = "", _newSeries = "", _number = "", _title = "";
@@ -295,6 +306,7 @@ else
         TabWaiting => ImportStates.Waiting,
         TabPlaced => ImportStates.Placed,
         TabDiscarded => ImportStates.Discarded,
+        TabRemoved => ImportStates.Removed,
         _ => $"{ImportStates.NeedsDecision},{ImportStates.Ready},{ImportStates.Duplicate},{ImportStates.Failed}",
     };
 
@@ -411,6 +423,7 @@ else
         _editLibraryId = folder?.LibraryId ?? "";
         _editPath = folder?.Path ?? "";
         _editMode = folder?.Mode ?? ImportModes.WhenSure;
+        _editCleanUp = string.Join(' ', folder?.CleanUp ?? ImportCleanUpDefaults.Endings);
         _browse = false;
     }
 
@@ -421,7 +434,11 @@ else
             return;
         }
         _busy = true;
-        if (await TryAsync(() => Api.SaveImportFolderAsync(_editLibraryId, new ImportFolderRequestDto(_editPath.Trim(), _editMode)), Text.ImportFolderSaved))
+        var body = new ImportFolderRequestDto(_editPath.Trim(), _editMode)
+        {
+            CleanUp = _editCleanUp.Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries),
+        };
+        if (await TryAsync(() => Api.SaveImportFolderAsync(_editLibraryId, body), Text.ImportFolderSaved))
         {
             _editLibraryId = null;
             await LoadAsync();
