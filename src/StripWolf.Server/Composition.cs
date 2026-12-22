@@ -368,7 +368,7 @@ public static class Composition
     /// Checks (and if needed restores) the database file, opens it, creates the configured admin and checks the data folder before the
     /// server listens. False when the server should not start: it was stopped while the recovery page waited (docs/backup.md).
     /// </summary>
-    public static async Task<bool> InitializeStripWolfAsync(this WebApplication app, StartingHost? startingPage = null)
+    public static async Task<bool> InitializeStripWolfAsync(this WebApplication app, string[] args, StartingHost? startingPage = null)
     {
         var services = app.Services;
         var startup = services.GetRequiredService<DatabaseStartup>();
@@ -384,7 +384,7 @@ public static class Composition
             {
                 await startingPage.StopAsync();
             }
-            return await Recovery.RecoveryHost.RunAsync(startup, state, problem, options, paths, app.Logger);
+            return await Recovery.RecoveryHost.RunAsync(args, startup, state, problem, options, paths, app.Logger);
         }, app.Lifetime.ApplicationStopping);
         if (!ready)
         {

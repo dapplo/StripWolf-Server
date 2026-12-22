@@ -62,7 +62,7 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
                 return new HelperStatusDto(step, (_settings ?? _former)?.Server, Environment.MachineName, ServerVersion.Current,
                     step != Run ? null : _paused ? "PAUSED" : PhaseName(_phase), otherVersion ? _phaseText : null, _problem,
                     IdentificationWorkers.Known(options.IdentificationSpeed), progress.Holding, progress.Books, progress.Codes, progress.LeftToServer,
-                    progress.Reading.Bytes, progress.Reading.FromServer, BooksPerMinute(progress), ReadingShare(progress),
+                    progress.Reading.Bytes, progress.Reading.FromServer, BooksPerMinute(progress), BytesPerSecond(progress), ReadingShare(progress),
                     [.. progress.Last.Select(book => new HelperSearchedDto(book.File, book.Code))],
                     [.. now.Searches.Select(search => search is null ? new HelperSearchDto("IDLE", null, null, 0)
                         : new HelperSearchDto(StepName(search.Step), search.File, now.Waiting?.FirstOrDefault(library => library.Id == search.LibraryId)?.Name, Math.Round(search.Time.TotalSeconds, 1)))],
@@ -419,10 +419,15 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
         ? (now.Books - first.Progress.Books) / time.TotalMinutes
         : null;
 
-    /// <summary>The books of each of the last minutes, the last one still counting</summary>
+    /// <summary>The pages read, over the same minutes: unlike the books it says little about how large the comics are</summary>
+    private double? BytesPerSecond(HelperProgress now) => _samples.TryPeek(out var first) && now.Reading.Bytes > first.Progress.Reading.Bytes && clock.GetElapsedTime(first.Time) is var time && time >= Sample
+        ? (now.Reading.Bytes - first.Progress.Reading.Bytes) / time.TotalSeconds
+        : null;
+
+    /// <summary>What was done in each of the last minutes, the last one still counting</summary>
     private HelperMinuteDto[] PerMinute(HelperProgress now) =>
         [.. _minutes.Zip(_minutes.Skip(1).Select(minute => minute.Progress).Append(now),
-            (minute, end) => new HelperMinuteDto(minute.Start, end.Books - minute.Progress.Books, end.Codes - minute.Progress.Codes))];
+            (minute, end) => new HelperMinuteDto(minute.Start, end.Books - minute.Progress.Books, end.Codes - minute.Progress.Codes, end.Reading.Bytes - minute.Progress.Reading.Bytes))];
 
     /// <summary>The part of the search time that went into waiting for pages, over the same minutes as the speed</summary>
     private double? ReadingShare(HelperProgress now) => _samples.TryPeek(out var first) && now.Time - first.Progress.Time is var time && time > TimeSpan.Zero

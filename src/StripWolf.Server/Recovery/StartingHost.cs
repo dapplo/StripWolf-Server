@@ -30,9 +30,10 @@ public sealed class StartingHost : IAsyncDisposable
     private StartingHost(WebApplication app) => _app = app;
 
     /// <summary>Starts the starting page; null (and logged) when it cannot listen, the start then goes on without it</summary>
-    public static async Task<StartingHost?> StartAsync(StartupProgress progress, ILogger logger, CancellationToken cancellationToken = default)
+    /// <param name="args">The command line of the process: it listens where the real server will</param>
+    public static async Task<StartingHost?> StartAsync(string[] args, StartupProgress progress, ILogger logger, CancellationToken cancellationToken = default)
     {
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [.. RecoveryHost.Args, "--hostBuilder:reloadConfigOnChange=false"] });
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [.. args, "--hostBuilder:reloadConfigOnChange=false"] });
         if (ListenAddress.IsUnset(builder.Configuration))
         {
             builder.WebHost.UseUrls(ListenAddress.Default);

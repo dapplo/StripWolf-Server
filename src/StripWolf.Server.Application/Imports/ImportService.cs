@@ -78,6 +78,7 @@ public sealed class ImportService(
     private static readonly string[] PartialEndings = [".part", ".partial", ".crdownload", ".download", ".tmp", ".temp", ".filepart", ".!qb", ".opdownload"];
 
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly SemaphoreSlim _round = new(1, 1);
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private DateTimeOffset _lastPurge = DateTimeOffset.MinValue;
 
@@ -792,6 +793,20 @@ public sealed class ImportService(
     /// <summary>One round: every import folder is walked, every file that is ready is handled, old originals are deleted</summary>
     public async Task RunOnceAsync(CancellationToken cancellationToken)
     {
+        // one at a time: two rounds would both add the files they find
+        await _round.WaitAsync(cancellationToken);
+        try
+        {
+            await RoundAsync(cancellationToken);
+        }
+        finally
+        {
+            _round.Release();
+        }
+    }
+
+    private async Task RoundAsync(CancellationToken cancellationToken)
+    {
         var folders = await repository.ListFoldersAsync(cancellationToken);
         var all = await libraries.ListAsync(LibraryAccess.All, cancellationToken);
         foreach (var folder in folders)
@@ -900,11 +915,7 @@ public sealed class ImportService(
         var gone = known.Values.Where(item => !found.ContainsKey(item.Path)).Select(item => item.Id).ToList();
         if (gone.Count > 0)
         {
-            await repository.DeleteItemsAsync(gone, cancellationToken);
-            foreach (var id in gone)
-            {
-                DeleteWorkFile(id);
-            }
+            await ForgetAsync(folder.LibraryId, gone, cancellationToken);
         }
         var settle = TimeSpan.FromSeconds(Math.Max(0, options.ImportSettleSeconds));
         foreach (var (path, info) in found)
@@ -986,6 +997,29 @@ public sealed class ImportService(
             {
                 _lock.Release();
             }
+        }
+    }
+
+    /// <summary>
+    /// Forgets files that left the import folder. Under the lock and only while they are still open: an admin's action may have placed one
+    /// or set it aside since the folder was listed, and that entry is its history and its undo.
+    /// </summary>
+    private async Task ForgetAsync(string libraryId, List<long> gone, CancellationToken cancellationToken)
+    {
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            var open = (await repository.OpenItemsAsync(libraryId, cancellationToken)).Values.Select(item => item.Id).ToHashSet();
+            gone = gone.Where(open.Contains).ToList();
+            await repository.DeleteItemsAsync(gone, cancellationToken);
+            foreach (var id in gone)
+            {
+                DeleteWorkFile(id);
+            }
+        }
+        finally
+        {
+            _lock.Release();
         }
     }
 

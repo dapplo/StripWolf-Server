@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using StripWolf.Server.Application.Barcodes;
 
 namespace StripWolf.Server.Application.Helpers;
@@ -103,6 +104,9 @@ public sealed class HelperDesk(
 
     private readonly ConcurrentDictionary<string, Active> _active = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, LibraryWork> _libraries = new(StringComparer.Ordinal);
+
+    /// <summary>The archives the helpers read through the server</summary>
+    private readonly HelperFiles _files = new(archives);
 
     /// <summary>What waits, as the helpers are told; null until it was counted</summary>
     private HelperWaiting[]? _waiting;
@@ -224,7 +228,7 @@ public sealed class HelperDesk(
         {
             throw ServiceException.NotFound();
         }
-        var cached = archives.Contains(loan.Book.Path);
+        _files.Use(bookId, loan.Book.Path);
         try
         {
             await using var pages = pageFiles.Open(loan.Book, []);
@@ -256,9 +260,10 @@ public sealed class HelperDesk(
         }
         finally
         {
-            if (!cached)
+            if (!active.Loans.ContainsKey(bookId))
             {
-                archives.ReleaseAfterBackgroundWork(loan.Book.Path);
+                // came back while its page was read
+                _files.Done(bookId);
             }
         }
     }
@@ -474,7 +479,7 @@ public sealed class HelperDesk(
             {
                 logger.LogWarning("The helper {Helper} sent a result for book {BookId} that is not valid; the server searches it", active.Name, bookId);
             }
-            active.Loans.TryRemove(bookId, out _);
+            TryEnd(active, bookId, out _);
             search.LeaveToServer(bookId);
             ForServer(work, loan.Kind);
             return;
@@ -513,7 +518,7 @@ public sealed class HelperDesk(
                 text.Done(bookId);
             }
         }
-        active.Loans.TryRemove(bookId, out _);
+        TryEnd(active, bookId, out _);
         search.Done(bookId);
         Volatile.Write(ref work.Changed, true);
         if (isbn || upc)
@@ -665,9 +670,17 @@ public sealed class HelperDesk(
         }
     }
 
+    /// <summary>The helper has the book no more</summary>
+    private bool TryEnd(Active active, string bookId, [NotNullWhen(true)] out Loan? loan)
+    {
+        var lent = active.Loans.TryRemove(bookId, out loan);
+        _files.Done(bookId);
+        return lent;
+    }
+
     private void Return(Active active, string bookId)
     {
-        if (active.Loans.TryRemove(bookId, out var loan))
+        if (TryEnd(active, bookId, out var loan))
         {
             searches.Of(loan.Kind, loan.Library.Id).Return(bookId);
             ForServer(_libraries.GetOrAdd(loan.Library.Id, _ => new LibraryWork()), loan.Kind);
