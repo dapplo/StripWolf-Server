@@ -2667,6 +2667,8 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="HelperPhase_CONNECTING" xml:space="preserve"><value>Verbindet</value></data>
   <data name="HelperPhase_UNREACHABLE" xml:space="preserve"><value>Der Server antwortet nicht, neuer Versuch folgt</value></data>
   <data name="HelperPhase_PAUSED" xml:space="preserve"><value>Pausiert</value></data>
+  <data name="HelperPhase_SERVER_PAUSED" xml:space="preserve"><value>Auf dem Server pausiert</value></data>
+  <data name="HelperServerPausedHint" xml:space="preserve"><value>Die Hintergrundarbeit des Servers ist pausiert. Setze sie auf dem Server fort, dann geht die Suche hier von selbst weiter.</value></data>
   <data name="HelperVersionDiffers" xml:space="preserve"><value>Dieses Programm ({0}) findet Codes anders als der Server ({1}), deshalb nimmt der Server keine Ergebnisse an. Bringe beide auf dieselbe Version.</value></data>
   <data name="HelperPace" xml:space="preserve"><value>Geschwindigkeit</value></data>
   <data name="HelperPagesRead" xml:space="preserve"><value>Gelesene Seiten</value></data>
@@ -2678,10 +2680,10 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="HelperToDo" xml:space="preserve"><value>Noch zu tun</value></data>
   <data name="HelperNothingLeft" xml:space="preserve"><value>Alle Bücher sind durchsucht</value></data>
   <data name="HelperTextsLeft" xml:space="preserve"><value>{0} davon nur Text</value></data>
-  <data name="HelperTimeLeft" xml:space="preserve"><value>Bei diesem Tempo noch etwa {0}. Text lesen dauert länger als Barcodes.</value></data>
+  <data name="HelperTimeLeft" xml:space="preserve"><value>Bei diesem Tempo noch etwa {0}. Text lesen dauert länger als Strichcodes.</value></data>
   <data name="HelperRightNow" xml:space="preserve"><value>Gerade jetzt</value></data>
   <data name="HelperStep_READING" xml:space="preserve"><value>Wartet auf Seiten</value></data>
-  <data name="HelperStep_BARCODE" xml:space="preserve"><value>Sucht einen Barcode</value></data>
+  <data name="HelperStep_BARCODE" xml:space="preserve"><value>Sucht einen Strichcode</value></data>
   <data name="HelperStep_TEXT" xml:space="preserve"><value>Liest Text</value></data>
   <data name="HelperStep_IDLE" xml:space="preserve"><value>Frei</value></data>
   <data name="HelperSeconds" xml:space="preserve"><value>{0} s</value></data>

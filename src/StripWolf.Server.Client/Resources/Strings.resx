@@ -2667,6 +2667,8 @@ The link works once, until {1}.</value></data>
   <data name="HelperPhase_CONNECTING" xml:space="preserve"><value>Connecting</value></data>
   <data name="HelperPhase_UNREACHABLE" xml:space="preserve"><value>The server does not answer, trying again</value></data>
   <data name="HelperPhase_PAUSED" xml:space="preserve"><value>Paused</value></data>
+  <data name="HelperPhase_SERVER_PAUSED" xml:space="preserve"><value>Paused on the server</value></data>
+  <data name="HelperServerPausedHint" xml:space="preserve"><value>The server's background work is paused. Resume it on the server and the search goes on here by itself.</value></data>
   <data name="HelperVersionDiffers" xml:space="preserve"><value>This program ({0}) finds codes in another way than the server ({1}), so the server takes no results from it. Bring both to the same version.</value></data>
   <data name="HelperPace" xml:space="preserve"><value>Speed</value></data>
   <data name="HelperPagesRead" xml:space="preserve"><value>Pages read</value></data>

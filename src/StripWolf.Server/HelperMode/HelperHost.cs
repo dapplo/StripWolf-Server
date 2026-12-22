@@ -151,6 +151,7 @@ internal static class HelperHost
             HelperPhase.Connecting => $"Connecting to {settings.Server} (Ctrl+C stops)",
             HelperPhase.Working => "Searching books",
             HelperPhase.Waiting => "Nothing to do at the moment, waiting for books",
+            HelperPhase.ServerPaused => "The background work of the server is paused, waiting until it goes on",
             HelperPhase.Unreachable => $"{text}. Trying again",
             HelperPhase.OtherVersion => $"The server runs version {text}, this program is {ServerVersion.Current}: they find codes in different ways, so the server takes no results. Bring both to the same version",
             _ => phase.ToString(),

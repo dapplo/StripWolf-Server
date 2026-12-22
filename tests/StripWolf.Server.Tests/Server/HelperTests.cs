@@ -413,6 +413,7 @@ public partial class HelperTests
         var answer = await setup.WorkAsync(helper, 5);
         Assert.Empty(answer.Books);
         Assert.True(answer.WaitSeconds > 0);
+        Assert.True(answer.Paused);
         Assert.Equal("WAITING", Assert.Single(await setup.HelpersAsync())!["state"]!.GetValue<string>());
     }
 

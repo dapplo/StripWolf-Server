@@ -2498,8 +2498,10 @@ public static class Text
         "OTHER_VERSION" => L("HelperState_OTHER_VERSION"),
         "UNREACHABLE" => L("HelperPhase_UNREACHABLE"),
         "PAUSED" => L("HelperPhase_PAUSED"),
+        "SERVER_PAUSED" => L("HelperPhase_SERVER_PAUSED"),
         _ => L("HelperPhase_CONNECTING"),
     };
+    public static string HelperServerPausedHint => L("HelperServerPausedHint");
     public static string HelperProblem(string problem) => problem switch
     {
         "ADDRESS" => L("HelperProblem_ADDRESS"),

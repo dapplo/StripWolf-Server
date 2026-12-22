@@ -379,7 +379,7 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
         lock (_state)
         {
             (_phase, _phaseText) = (phase, text);
-            if (phase is HelperPhase.Working or HelperPhase.Waiting)
+            if (phase is HelperPhase.Working or HelperPhase.Waiting or HelperPhase.ServerPaused)
             {
                 _problem = null;
             }
@@ -445,6 +445,7 @@ internal sealed class HelperRunner(IServiceProvider services, IHelperServer serv
     {
         HelperPhase.Working => "WORKING",
         HelperPhase.Waiting => "WAITING",
+        HelperPhase.ServerPaused => "SERVER_PAUSED",
         HelperPhase.Unreachable => "UNREACHABLE",
         HelperPhase.OtherVersion => "OTHER_VERSION",
         _ => "CONNECTING",

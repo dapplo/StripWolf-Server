@@ -77,8 +77,9 @@ public sealed record HelperWorkRequest(HelperVersions? Versions, string? Program
 /// server restarted): it stops working on them, their results would not be taken</param>
 /// <param name="WaitSeconds">When it got fewer books than it wanted: how long to wait before asking again</param>
 /// <param name="Waiting">How much there is to do, for the helper's page: the libraries in the order they are searched. Null while the server has not counted yet, and from an older server</param>
+/// <param name="Paused">An admin paused the background work of the server: no books until it goes on</param>
 public sealed record HelperWorkAnswer(string? Refused, HelperVersions Versions, string Program, HelperBook[] Books, HelperLibrary[] Libraries, string[] Taken,
-    int WaitSeconds, HelperWaiting[]? Waiting = null);
+    int WaitSeconds, HelperWaiting[]? Waiting = null, bool Paused = false);
 
 /// <summary>The books of a library that wait for a search, the ones helpers have now included</summary>
 /// <param name="Id">The library</param>
