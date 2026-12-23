@@ -1746,6 +1746,7 @@ public static class Text
     public static string BackgroundWorkRunningNow => L("BackgroundWorkRunningNow");
     public static string BackgroundWorkPausedNow => L("BackgroundWorkPausedNow");
     public static string BackgroundWorkWaiting(int n) => F("BackgroundWorkWaiting", N(n));
+    public static string BackgroundWorkTasks(int n) => F("BackgroundWorkTasks", N(n));
     public static string BackgroundWorkMore(int n) => F("BackgroundWorkMore", N(n));
     public static string BackgroundWorkServer => L("BackgroundWorkServer");
     public static string BackgroundWorkColState => L("BackgroundWorkColState");
