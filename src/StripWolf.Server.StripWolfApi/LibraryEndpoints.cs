@@ -310,7 +310,7 @@ public static class LibraryEndpoints
     private static LibrariesAttentionDto ToDto(LibraryAttention counts, IEnumerable<string> libraryIds)
     {
         LibraryAttentionDto Of(Func<LibraryTally, int> count, int sync) => new(count(counts.Ignored), count(counts.Duplicates), count(counts.RepeatedPages),
-            count(counts.LooseBooks), count(counts.MissingBooks), count(counts.Conversions), count(counts.Imports), sync);
+            count(counts.LooseBooks), count(counts.MissingBooks), count(counts.Conversions), count(counts.Imports), count(counts.RemoteImports), sync);
         return new LibrariesAttentionDto(Of(tally => tally.All, counts.Sync),
             libraryIds.ToDictionary(id => id, id => Of(tally => tally.Libraries.GetValueOrDefault(id), 0), StringComparer.Ordinal));
     }

@@ -212,7 +212,8 @@ five seconds while a scan keeps changing things); admins see the number of runni
 
 **The Libraries page.** Everything about the libraries is on one admin page, "Libraries", with five tabs: **Overview** (the library
 cards below), **Clean up** (ignored files, duplicates, repeated pages), **Series** (loose books, missing books), **Conversions**, and
-**Import and sync** (import folders, sync from other servers, remote servers). A number on a tab says how many things wait for your
+**Import and sync** (import folders, import from a remote server, sync from other servers, remote servers). A number on a tab says how many
+things wait for your
 decision there. "All libraries" beside the title chooses one library for every tab (not for the sync and the remote servers, which belong to
 no single library). Links to the earlier separate pages still work.
 

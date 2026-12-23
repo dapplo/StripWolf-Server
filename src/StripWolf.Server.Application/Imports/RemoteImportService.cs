@@ -8,6 +8,10 @@ namespace StripWolf.Server.Application.Imports;
 /// <param name="Problem">Why its import folder cannot be used now (in English), null when it works</param>
 public sealed record RemoteImportTarget(string LibraryId, string Name, string? Problem);
 
+/// <summary>How many picks are in each state (<see cref="RemoteImportStates"/>)</summary>
+/// <param name="ToDecide">Files in the import folders that need a decision (<see cref="ImportStates.ToDecide"/>)</param>
+public sealed record RemoteImportCounts(int Failed, int Downloading, int Queued, int Downloaded, int ToDecide);
+
 /// <summary>What became of a remote book here (<see cref="RemoteBookChoice.Status"/>)</summary>
 public static class RemoteBookStatuses
 {
@@ -181,9 +185,32 @@ public sealed class RemoteImportService(
         return added;
     }
 
-    /// <summary>The newest picks (of one remote when set), those still to download first, with the bytes of the running download</summary>
-    public async Task<List<RemoteImport>> ListAsync(string? remoteId, int limit, CancellationToken cancellationToken) =>
-        (await repository.ListAsync(remoteId, limit, cancellationToken)).Select(Live).ToList();
+    /// <summary>
+    /// The picks (of one remote, one library and in some states when set), with the bytes of the running download: failed ones first,
+    /// then those still to download, then the downloaded ones, newest first
+    /// </summary>
+    public async Task<List<RemoteImport>> ListAsync(string? remoteId, string? libraryId, IReadOnlyCollection<string> states, int limit, CancellationToken cancellationToken)
+    {
+        if (states.Any(state => !RemoteImportStates.All.Contains(state)))
+        {
+            throw ServiceException.BadRequest($"state must be one of {string.Join(", ", RemoteImportStates.All)}");
+        }
+        return (await repository.ListAsync(remoteId, libraryId, states, limit, cancellationToken)).Select(Live).ToList();
+    }
+
+    /// <summary>
+    /// How many picks (of one library when set) are in each state, and how many files in the import folders need a decision: what
+    /// became of downloaded picks is told there
+    /// </summary>
+    public async Task<RemoteImportCounts> CountsAsync(string? libraryId, CancellationToken cancellationToken)
+    {
+        bool Counts(string library) => libraryId is null || library == libraryId;
+        var picks = (await repository.CountsAsync(cancellationToken)).Where(pair => Counts(pair.Key)).Select(pair => pair.Value).ToList();
+        var files = (await imports.CountsAsync(cancellationToken)).Where(pair => Counts(pair.Key)).Select(pair => pair.Value.States);
+        int Picks(string state) => picks.Sum(states => states.GetValueOrDefault(state));
+        return new RemoteImportCounts(Picks(RemoteImportStates.Failed), Picks(RemoteImportStates.Downloading), Picks(RemoteImportStates.Queued),
+            Picks(RemoteImportStates.Downloaded), files.Sum(states => ImportStates.ToDecide.Sum(state => states.GetValueOrDefault(state))));
+    }
 
     private RemoteImport Live(RemoteImport import)
     {
@@ -237,7 +264,7 @@ public sealed class RemoteImportService(
     /// <summary>Stops the running download of a remote (before the remote is deleted; its entries go with it)</summary>
     public async Task ForgetRemoteAsync(string remoteId, CancellationToken cancellationToken)
     {
-        var running = (await repository.ListAsync(remoteId, int.MaxValue, cancellationToken)).Where(import => RemoteImportStates.IsOpen(import.State)).ToList();
+        var running = (await repository.ListAsync(remoteId, null, [RemoteImportStates.Queued, RemoteImportStates.Downloading], int.MaxValue, cancellationToken)).ToList();
         foreach (var import in running)
         {
             await RemoveAsync(import.Id, cancellationToken);

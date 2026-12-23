@@ -19,6 +19,7 @@ public sealed record LibrariesAttentionDto(LibraryAttentionDto All, IReadOnlyDic
 /// <param name="MissingBooks">Series of which a remote server has a book to retrieve (<c>GET admin/missing-books</c>)</param>
 /// <param name="Conversions">Conversions that failed (<c>GET admin/conversions</c>: <c>failures</c>)</param>
 /// <param name="Imports">Files in the import folders that need a decision (<c>GET admin/imports</c>)</param>
+/// <param name="RemoteImports">Books picked on a remote server whose download failed (<c>GET admin/imports/remote</c>)</param>
 /// <param name="Sync">Series of remote servers that need a decision; 0 per library, as they belong to none yet</param>
 public sealed record LibraryAttentionDto(
     int Ignored,
@@ -28,4 +29,5 @@ public sealed record LibraryAttentionDto(
     int MissingBooks,
     int Conversions,
     int Imports,
+    int RemoteImports,
     int Sync);

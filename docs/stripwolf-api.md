@@ -345,8 +345,8 @@ Libraries page (admins only, `Cache-Control: no-store`).
 
 ```json
 {
-  "all": { "ignored": 503, "duplicates": 4556, "repeatedPages": 3157, "looseBooks": 757, "missingBooks": 41, "conversions": 0, "imports": 2, "sync": 1 },
-  "libraries": { "0SFXV8STHA79N": { "ignored": 12, "duplicates": 40, "repeatedPages": 9, "looseBooks": 3, "missingBooks": 1, "conversions": 0, "imports": 2, "sync": 0 } }
+  "all": { "ignored": 503, "duplicates": 4556, "repeatedPages": 3157, "looseBooks": 757, "missingBooks": 41, "conversions": 0, "imports": 2, "remoteImports": 1, "sync": 1 },
+  "libraries": { "0SFXV8STHA79N": { "ignored": 12, "duplicates": 40, "repeatedPages": 9, "looseBooks": 3, "missingBooks": 1, "conversions": 0, "imports": 2, "remoteImports": 1, "sync": 0 } }
 }
 ```
 
@@ -2446,7 +2446,7 @@ changed or re-added file; it goes with the library. **204**, or **404** for an u
 ## Remote servers
 
 One list of the remote Komga and StripWolf Servers this server reads from, with their addresses and sealed API keys
-(`docs/imports.md`, "Import from a remote server"): the sync uses the servers whose `sync` is on, the Import page picks books on any
+(`docs/imports.md`, "Import from a remote server"): the sync uses the servers whose `sync` is on, the page "Import from a remote server" picks books on any
 of them. A remote server is the same record as a sync remote (the same id), so `admin/remotes/...` and `admin/remote-servers/...`
 name the same servers; `GET admin/remotes` lists only those that sync. Every endpoint below needs the `ADMIN` role (**403**
 otherwise); a remote that cannot be read is **502** with the remote error code in the message (as under "Remote sync").
@@ -2502,7 +2502,9 @@ the import folder cannot be used now (in English), `null` when it works.
 
 ### GET admin/imports/remote, POST admin/imports/remote
 
-`GET` (`?remoteId=` one server, `size` default 100, at most 500) lists the picks, those still to download first:
+`GET` (`?remoteId=` one server, `?libraryId=` one library, `?state=` some states, comma separated, **400** for an unknown one; `size`
+default 100, at most 500) lists the picks: the failed ones, the running download, those that wait in the order they are downloaded,
+then the downloaded ones, newest first:
 `[RemoteImportDto]` = `{"id", "remoteId", "remoteBookId", "libraryId", "series", "fileName", "size", "state", "error", "path",
 "bytes", "createdDate", "endedDate"}`; `state` is `QUEUED`, `DOWNLOADING` (`bytes` so far), `DOWNLOADED` (`path` relative to the
 import folder; the import list shows what became of it) or `FAILED` (`error`). Picks that ended are kept 30 days.
@@ -2510,6 +2512,11 @@ import folder; the import list shows what became of it) or `FAILED` (`error`). P
 again: ids that are not in that series are left out, names and sizes never come from the request; books that wait or download
 already are not picked twice. Answers the new picks; **409** when the library has no import folder, **404** when none of the ids
 is in the series.
+
+### GET admin/imports/remote/counts
+
+How many picks are in each state (`?libraryId=` one library): `{"failed", "downloading", "queued", "downloaded", "toDecide"}`.
+`toDecide` counts the files in the import folders that need a decision (`GET admin/imports`), however they got there.
 
 ### POST admin/imports/remote/{id}/retry, DELETE admin/imports/remote/{id}
 

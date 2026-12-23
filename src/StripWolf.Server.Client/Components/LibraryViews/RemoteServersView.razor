@@ -28,7 +28,7 @@ else
                             <div class="muted small">@Text.SyncApiKeyKeep(server.KeyHint)</div>
                         </td>
                         <td class="small">
-                            <a href="@($"{LibraryTabs.Link(LibraryTabs.Import)}#remote")" class="chip">@Text.Import</a>
+                            <a href="@LibraryTabs.Link(LibraryTabs.RemoteImport)" class="chip">@Text.Import</a>
                             @if (server.Sync)
                             {
                                 <a href="@($"admin/sync/{server.Id}")" class="chip accent" data-testid="remote-syncs">@Text.Sync</a>

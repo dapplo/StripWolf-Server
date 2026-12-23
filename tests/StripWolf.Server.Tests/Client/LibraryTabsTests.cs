@@ -7,7 +7,7 @@ namespace StripWolf.Server.Tests.Client;
 /// <summary>The Libraries page gathers the pages about the libraries in a few tabs, and their earlier addresses still lead to them</summary>
 public class LibraryTabsTests
 {
-    private static readonly LibraryAttentionDto Counts = new(1, 2, 4, 8, 16, 32, 64, 128);
+    private static readonly LibraryAttentionDto Counts = new(1, 2, 4, 8, 16, 32, 64, 128, 256);
 
     [Theory]
     [InlineData(null, LibraryTabs.Overview)]
@@ -40,7 +40,7 @@ public class LibraryTabsTests
     [Fact]
     public void Tabs_add_up_what_waits_in_their_views()
     {
-        Assert.Equal([0, 7, 24, 32, 192], LibraryTabs.All.Select(tab => LibraryTabs.Attention(tab, Counts)));
+        Assert.Equal([0, 7, 24, 32, 448], LibraryTabs.All.Select(tab => LibraryTabs.Attention(tab, Counts)));
         Assert.Equal(4, LibraryTabs.Attention(LibraryTabs.RepeatedPages, Counts));
         Assert.Equal(0, LibraryTabs.Attention(LibraryTabs.RepeatedPages, null));
     }
@@ -48,10 +48,11 @@ public class LibraryTabsTests
     [Fact]
     public void Every_earlier_address_leads_to_its_view()
     {
+        // the overview kept its address, and the import from a remote server was never a page of its own
         var page = typeof(StripWolf.Server.Client.Pages.Admin.LibraryPageMoved);
         var moved = page.GetCustomAttributes(typeof(Microsoft.AspNetCore.Components.RouteAttribute), false)
             .Select(route => ((Microsoft.AspNetCore.Components.RouteAttribute)route).Template.Split('/')[^1]).ToList();
-        Assert.Equal(LibraryTabs.All.SelectMany(tab => tab.Views).Where(view => view != LibraryTabs.Overview).Order(), moved.Order());
+        Assert.Equal(LibraryTabs.All.SelectMany(tab => tab.Views).Where(view => view is not (LibraryTabs.Overview or LibraryTabs.RemoteImport)).Order(), moved.Order());
         Assert.All(moved, view => Assert.Equal(view, LibraryTabs.Parse(view)));
     }
 }

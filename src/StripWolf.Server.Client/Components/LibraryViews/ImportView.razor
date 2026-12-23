@@ -7,8 +7,9 @@
     <div class="actions"><button type="button" class="btn" data-testid="import-check-now" @onclick="CheckNowAsync"><Icon Name="refresh" /> @Text.ImportCheckNow</button></div>
 </div>
 
-<section class="panel" data-testid="import-folders">
-    <h2>@Text.ImportFolders</h2>
+@* set once, so folded away: what needs a decision comes first *@
+<details class="panel fold" data-testid="import-folders" open="@(_folders is not null && (!ShownFolders.Any() || ShownFolders.Any(folder => folder.Problem is not null)))">
+    <summary><h2>@Text.ImportFolders</h2> @if (ShownFolders.Count() is > 0 and var folderCount) { <span class="count">@folderCount</span> }</summary>
     @if (_folders is null)
     {
         <div class="spinner"></div>
@@ -95,9 +96,7 @@
             </form>
         }
     }
-</section>
-
-<RemoteImportPicker OnDownloaded="LoadAsync" />
+</details>
 
 <div class="chips reason-chips" role="group" aria-label="@Text.Import">
     @foreach (var (tab, label) in Tabs)
@@ -248,6 +247,7 @@ else
             </div>
         </section>
     }
+    <InfiniteSentinel OnLoadMore="MoreAsync" HasMore="@HasMore" Busy="@_loadingMore" />
 }
 
 @if (_removing is { } removing)
@@ -290,6 +290,14 @@ else
     private IEnumerable<ImportFolderDto> ShownFolders => (_folders ?? []).Where(folder => LibraryId.Length == 0 || folder.LibraryId == LibraryId);
 
     private string _tab = TabDecide;
+
+    /// <summary>How many files are shown: a page of them, and one more each time the end of the list comes into view</summary>
+    private int _shown = PageSize;
+    private bool _loadingMore;
+
+    private const int PageSize = 20, MaxShown = 1000;
+
+    private bool HasMore => _items?.Count >= _shown && _shown < MaxShown;
     private ImportFolderDto? _removing, _deletingOriginals;
     private ImportItemDto? _undoing, _deletingFile;
     private string? _deletingAll;
@@ -343,13 +351,21 @@ else
 
     private async Task FetchAsync(CancellationToken token)
     {
-        var (library, tab) = (LibraryId, _tab);
+        var (library, tab, shown) = (LibraryId, _tab, _shown);
         var folders = await Api.ImportFoldersAsync(token);
-        var items = await Api.ImportItemsAsync(library, States(tab), token);
-        if (library == LibraryId && tab == _tab)
+        var items = await Api.ImportItemsAsync(library, States(tab), shown, token);
+        if (library == LibraryId && tab == _tab && shown == _shown)
         {
             (_folders, _items) = (folders, items);
         }
+    }
+
+    private async Task MoreAsync()
+    {
+        _loadingMore = true;
+        _shown = Math.Min(_shown + PageSize, MaxShown);
+        await TryAsync(() => FetchAsync(Token));
+        _loadingMore = false;
     }
 
     /// <summary>Refreshes every five seconds (files arrive and are placed in the background); not while a decision is being made</summary>
@@ -380,6 +396,7 @@ else
     {
         _tab = tab;
         _items = null;
+        _shown = PageSize;
         _deciding = null;
         await LoadAsync();
     }

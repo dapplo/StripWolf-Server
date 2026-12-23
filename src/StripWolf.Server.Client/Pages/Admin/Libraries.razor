@@ -38,6 +38,7 @@
                 case LibraryTabs.MissingBooks: <MissingBooksView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.Conversions: <ConversionsView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.Import: <ImportView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
+                case LibraryTabs.RemoteImport: <RemoteImportView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.Sync: <SyncView OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.RemoteServers: <RemoteServersView OnChanged="LoadCountsAsync" />; break;
                 default: <LibraryOverview LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;

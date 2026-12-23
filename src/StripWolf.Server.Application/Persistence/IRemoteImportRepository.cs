@@ -8,8 +8,14 @@ public interface IRemoteImportRepository
 
     Task<RemoteImport?> GetAsync(long id, CancellationToken cancellationToken = default);
 
-    /// <summary>The newest entries (of one remote when set), open ones first</summary>
-    Task<List<RemoteImport>> ListAsync(string? remoteId, int limit, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// The entries (of one remote, one library and in some states when set): failed ones, the running download, those that wait in the
+    /// order they are downloaded, then the downloaded ones, newest first
+    /// </summary>
+    Task<List<RemoteImport>> ListAsync(string? remoteId, string? libraryId, IReadOnlyCollection<string> states, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>How many entries each library has in each state</summary>
+    Task<Dictionary<string, Dictionary<string, int>>> CountsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>The newest entry of each of these remote books</summary>
     Task<Dictionary<string, RemoteImport>> LatestAsync(string remoteId, IReadOnlyCollection<string> remoteBookIds, CancellationToken cancellationToken = default);
