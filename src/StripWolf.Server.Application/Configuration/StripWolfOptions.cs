@@ -65,6 +65,12 @@ public sealed class StripWolfOptions
     public string IdentificationSpeed { get; set; } = SearchSpeeds.Quiet;
 
     /// <summary>
+    /// The most of all processors the server uses, in percent (10 to 99), while background work runs: it rests when the server used more
+    /// (<see cref="Infrastructure.CpuLimiter"/>). 100 (the default) or 0: no limit. Reading never waits for it.
+    /// </summary>
+    public int CpuLimitPercent { get; set; } = 100;
+
+    /// <summary>
     /// The temperature guard (<see cref="Infrastructure.TemperatureGuard"/>): background work slows down from
     /// <see cref="HeatSlowCelsius"/> and pauses from <see cref="HeatPauseCelsius"/> on, and goes on by itself once the processor has
     /// cooled down. On by default; it does nothing where no temperature can be read.

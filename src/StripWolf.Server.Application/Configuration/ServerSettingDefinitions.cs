@@ -285,6 +285,9 @@ public static class ServerSettingDefinitions
         Integer("AnalysisTimeoutMinutes", Scanning, ServerSettingApply.Live, 0, 24 * 60, o => o.AnalysisTimeoutMinutes, (o, v) => o.AnalysisTimeoutMinutes = v),
         Integer("InteractiveQuietMilliseconds", Scanning, ServerSettingApply.Live, 0, 60_000, o => o.InteractiveQuietMilliseconds, (o, v) => o.InteractiveQuietMilliseconds = v),
 
+        // read before each piece of background work (CpuLimiter)
+        Integer("CpuLimitPercent", Temperature, ServerSettingApply.Live, CpuLimiter.MinPercent, 100, o => o.CpuLimitPercent, (o, v) => o.CpuLimitPercent = v),
+
         // the temperature guard (TemperatureGuard reads them at every reading; HeatLimitsFile is a mount, container-only)
         Flag("HeatGuard", Temperature, o => o.HeatGuard, (o, v) => o.HeatGuard = v),
         Integer("HeatSlowCelsius", Temperature, ServerSettingApply.Live, 0, 120, o => o.HeatSlowCelsius, (o, v) => o.HeatSlowCelsius = v),

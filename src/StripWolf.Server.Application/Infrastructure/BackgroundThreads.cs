@@ -21,6 +21,10 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// over, nor while another thread works: one piece at a time, and the processor works about half the time and can cool down. This covers every kind of background work that computes (scans,
 /// hashing, covers, conversions, barcodes, OCR) in one place; the pieces are short (a page, a file), so the rests are too.
 /// </para>
+/// <para>
+/// With a processor limit (<see cref="CpuLimiter"/>) a thread also rests before a piece of work while the server has used more than its
+/// share, at most <see cref="MaxRest"/>; not for what a person asked for directly (<see cref="BackgroundPause.ExemptsThisFlow"/>).
+/// </para>
 /// </summary>
 public sealed partial class BackgroundThreads : TaskScheduler
 {
@@ -42,13 +46,17 @@ public sealed partial class BackgroundThreads : TaskScheduler
     /// <summary>How long a resting thread sleeps before it looks again whether the server is still warm</summary>
     private static readonly TimeSpan RestPoll = TimeSpan.FromSeconds(1);
 
+    /// <summary>The shortest sleep for the processor limit (shorter ones only cost wake-ups)</summary>
+    private static readonly TimeSpan MinSleep = TimeSpan.FromMilliseconds(5);
+
     /// <summary>How often a thread that waits for another one's piece of work looks again</summary>
     private static readonly TimeSpan OthersPoll = TimeSpan.FromMilliseconds(20);
 
     private readonly object _lock = new();
-    private readonly Queue<Task> _queue = new();
+    private readonly Queue<(Task Task, bool Exempt)> _queue = new();
     private readonly int _max;
     private readonly BackgroundPause? _pause;
+    private readonly CpuLimiter? _limiter;
     private int _threads;
     private int _idle;
 
@@ -60,11 +68,13 @@ public sealed partial class BackgroundThreads : TaskScheduler
 
     /// <summary>Creates the scheduler; no thread is started before work arrives</summary>
     /// <param name="maxThreads">The most threads at the same time</param>
-    /// <param name="pause">Tells whether the server runs warm (the threads rest between pieces of work); null: they never rest</param>
-    public BackgroundThreads(int maxThreads, BackgroundPause? pause = null)
+    /// <param name="pause">Tells whether the server runs warm (the threads rest between pieces of work); null: they never rest for that</param>
+    /// <param name="limiter">Tells how long to rest to stay within the processor limit; null: there is none</param>
+    public BackgroundThreads(int maxThreads, BackgroundPause? pause = null, CpuLimiter? limiter = null)
     {
         _max = Math.Clamp(maxThreads, 1, 64);
         _pause = pause;
+        _limiter = limiter;
     }
 
     /// <inheritdoc />
@@ -93,9 +103,11 @@ public sealed partial class BackgroundThreads : TaskScheduler
     /// <inheritdoc />
     protected override void QueueTask(Task task)
     {
+        // asked here: the queueing flow is the one that knows (the background thread runs outside it)
+        var exempt = _pause?.ExemptsThisFlow == true;
         lock (_lock)
         {
-            _queue.Enqueue(task);
+            _queue.Enqueue((task, exempt));
             if (_idle > 0)
             {
                 Monitor.Pulse(_lock);
@@ -118,7 +130,7 @@ public sealed partial class BackgroundThreads : TaskScheduler
     {
         lock (_lock)
         {
-            return [.. _queue];
+            return [.. _queue.Select(queued => queued.Task)];
         }
     }
 
@@ -128,6 +140,7 @@ public sealed partial class BackgroundThreads : TaskScheduler
         while (true)
         {
             Task task;
+            bool exempt;
             lock (_lock)
             {
                 while (_queue.Count == 0)
@@ -141,7 +154,11 @@ public sealed partial class BackgroundThreads : TaskScheduler
                         return;
                     }
                 }
-                task = _queue.Dequeue();
+                (task, exempt) = _queue.Dequeue();
+            }
+            if (!exempt)
+            {
+                RestWhileOverLimit();
             }
             if (_pause is null)
             {
@@ -174,6 +191,28 @@ public sealed partial class BackgroundThreads : TaskScheduler
                 // only after the rest is set: work queued the moment this piece completed must not slip in before it
                 Interlocked.Decrement(ref _running);
             }
+        }
+    }
+
+    /// <summary>Sleeps while the server has used more than the processor limit allows, at most <see cref="MaxRest"/></summary>
+    private void RestWhileOverLimit()
+    {
+        if (_limiter is null)
+        {
+            return;
+        }
+        var started = Stopwatch.GetTimestamp();
+        // asked again after each sleep: other threads worked meanwhile, or the limit was changed
+        while (_limiter.Rest() is var rest && rest > TimeSpan.Zero)
+        {
+            var left = MaxRest - Stopwatch.GetElapsedTime(started);
+            if (left <= TimeSpan.Zero)
+            {
+                return;
+            }
+            rest = rest < RestPoll ? rest : RestPoll;
+            rest = rest > MinSleep ? rest : MinSleep;
+            Thread.Sleep(rest < left ? rest : left);
         }
     }
 

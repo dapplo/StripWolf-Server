@@ -2454,7 +2454,9 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Tussen deze twee tijdstippen loopt het zoeken naar barcodes en met OCR elke dag op de hieronder gekozen snelheid, bijvoorbeeld ’s nachts snel en overdag rustig. Een tijdvak mag over middernacht lopen. Een lopende zoektocht schakelt bij het volgende boek om.</value></data>
   <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Snelheid binnen het tijdvak</value></data>
   <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Telt alleen zolang er een tijdvak is ingesteld.</value></data>
-  <data name="SettingsGroup_temperature" xml:space="preserve"><value>Temperatuur</value></data>
+  <data name="SettingsGroup_temperature" xml:space="preserve"><value>Processor en temperatuur</value></data>
+  <data name="SettingLabel_CpuLimitPercent" xml:space="preserve"><value>Hoogstens zoveel van de processor gebruiken (%)</value></data>
+  <data name="SettingHint_CpuLimitPercent" xml:space="preserve"><value>Het achtergrondwerk (scans, omzettingen, barcodes, OCR) neemt korte pauzes, zodat de server gemiddeld rond dit deel van alle processorkernen blijft. Hij blijft koeler en doet er langer over: bij 80 ongeveer een kwart. Lezen en wat je zelf voor één boek start, worden niet afgeremd. 100: geen grens.</value></data>
   <data name="SettingLabel_HeatGuard" xml:space="preserve"><value>Afremmen of pauzeren als de server heet wordt</value></data>
   <data name="SettingHint_HeatGuard" xml:space="preserve"><value>Leest elke 10 seconden de processortemperatuur. Wordt het warm, dan loopt het achtergrondwerk één boek tegelijk met pauzes; wordt het heet, dan pauzeert het en gaat het vanzelf verder zodra de server is afgekoeld. Lezen wordt nooit afgeremd. Zonder leesbare temperatuur gebeurt er niets (zie de pagina Server).</value></data>
   <data name="SettingLabel_HeatSlowCelsius" xml:space="preserve"><value>Afremmen vanaf (°C)</value></data>

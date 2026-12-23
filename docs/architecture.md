@@ -110,6 +110,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `IdentificationSlot` | (none) | A time slot of every day in which `IdentificationSlotSpeed` counts instead of `IdentificationSpeed`, written `HH:mm-HH:mm` (`23:00-07:00`: over midnight), in the server's time zone (the container's `TZ`; the image carries the time zone database); a running search changes over at its next book (`IdentificationWorkers.Speed`) |
 | `IdentificationSlotSpeed` | `FAST` | The speed inside `IdentificationSlot`: `QUIET`, `BALANCED` or `FAST` |
 | `HelpersReplaceServer` | `false` | While a helper has books to search ([helpers.md](helpers.md)), the server's own barcode and OCR search rests |
+| `CpuLimitPercent` | `100` | The most of all processors the server uses while background work runs, in percent (10 to 99; 100: no limit): the work rests in between, reading does not (see "Processor limit") |
 | `HeatGuard` | `true` | The temperature guard: background work slows down when the processor runs warm and pauses when it runs hot (see "Temperature guard") |
 | `HeatSlowCelsius` | `0` | From this processor temperature on (°C) background work runs one book at a time with rests; 0: 20 °C below the limit (75 °C on a Synology) |
 | `HeatPauseCelsius` | `0` | From this processor temperature on (°C) background work pauses; 0: 10 °C below the limit (85 °C on a Synology) |
@@ -577,6 +578,25 @@ conversions" button on the Libraries page (Overview and Conversions), `POST admi
 task, `BackgroundThrottle` gives no turn (a running scan stops before its next book), hashing stops before its next file, the
 lowest tasks give way as if other work were queued (`TaskQueue.HasWaitingAbove`), and the conversion worker runs only conversions a
 person asked for or reads. Nothing is cancelled; the pause is kept in the `meta` table (`setting:background_paused_since`) across restarts until an admin resumes.
+
+### Processor limit
+
+`CpuLimitPercent` (100: no limit) keeps the server at a share of all processors while background work runs, for a NAS that should stay cool and
+quiet or has other things to do (`Infrastructure/CpuLimiter.cs`). It is a budget of processor time that fills up at the allowed rate (80 %
+of four processors: 3.2 seconds per second) and from which everything the process uses is taken (`Environment.CpuUsage`). While it is
+overdrawn, a background thread rests before its next piece of work, and so does the PDFium thread before a `PdfPriority.Bulk` item.
+
+- **The process is measured, not the threads**: ImageSharp and the OCR spread their work over other threads, and so the background work
+  makes room for what readers use. Other programs on the machine are not counted.
+- **Only background work waits**: requests do not run on those threads and a reader's PDF page goes first. Neither does what a person asked for
+  directly on one book or series (the quick lane, and a conversion someone asked for or reads; `BackgroundPause.ExemptsThisFlow`).
+- **It is an average**: a piece of work (a page, a file) runs through and is paid for after it, so the usage goes above the limit for moments. A
+  debt costs at most 30 s of rest, and no piece waits longer than that, so readers never stop the background work for good; a very long
+  piece (a large solid archive) with a very low limit therefore ends up above it.
+- **With the temperature guard** both hold: the guard still slows the work down or pauses it when the server gets warm.
+
+Unlike Docker's `cpus`, which also slows reading down and needs a kernel with CPU quotas (many Synology kernels have none), it works
+everywhere, and a change on the Settings page counts at once.
 
 ### Temperature guard
 
