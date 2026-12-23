@@ -230,6 +230,11 @@ of the wall time; it is not done. Tried and not kept: rendering 32-bit BGRx inst
 Text pages as 8-bit gray PNG would be about half the size of a gray JPEG (291 KiB instead of 530 KiB for a 1545 × 2000 page) but
 need PNG entries in converted CBZs and the page cache; not done.
 
+**Print PDFs** (2026-12-23, 4-core VM, one 983 MB book of 263 pages with CMYK art and a FOGRA39 profile, rendered at 2000 px and encoded):
+483 s before, 88 s after the art is shrunk before its colours are converted (`docs/architecture.md`, "Print PDFs"), peak RSS 267 to 281 MB
+before and 270 MB after. Seven pages still take 2 to 3 s: their art is stored with Flate, not as a JPEG. Against PDFium's own colours the pages differ by
+0.1 to 2.6 of 255 levels on average (edges and grain, shrunk in another order), without a shift to lighter or darker.
+
 ## Reading while a scan runs
 
 Measured on 2026-12-11 on the same machine with `bench.py --phases scanlat` (see

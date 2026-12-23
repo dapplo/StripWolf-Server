@@ -51,6 +51,17 @@ internal static unsafe partial class PdfiumNative
         public void* User;
     }
 
+    /// <summary><c>FPDF_FILEWRITE</c> (version 1, the callback) followed by our own fields: the memory it writes to</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct FileWrite
+    {
+        public int Version;
+        public delegate* unmanaged[Cdecl]<FileWrite*, void*, CULong, int> WriteBlock;
+        public byte* Memory;
+        public long Capacity;
+        public long Length;
+    }
+
     /// <summary><c>FPDF_LIBRARY_CONFIG</c> version 2 (no V8, no user font paths)</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct LibraryConfig
@@ -129,6 +140,23 @@ internal static unsafe partial class PdfiumNative
 
     [LibraryImport(Library, EntryPoint = "FPDFImageObj_GetImageDataRaw")]
     public static partial CULong GetImageDataRaw(IntPtr imageObject, byte* buffer, CULong length);
+
+    /// <summary>The colour profile of an image; false without one. Sizes are C <c>size_t</c></summary>
+    [LibraryImport(Library, EntryPoint = "FPDFImageObj_GetIccProfileDataDecoded")]
+    public static partial int GetImageIccProfile(IntPtr imageObject, IntPtr page, byte* buffer, nuint length, nuint* needed);
+
+    /// <summary>Gives an image other pixels (copied); it stays in its place</summary>
+    [LibraryImport(Library, EntryPoint = "FPDFImageObj_SetBitmap")]
+    public static partial int SetImageBitmap(IntPtr* pages, int count, IntPtr imageObject, IntPtr bitmap);
+
+    [LibraryImport(Library, EntryPoint = "FPDF_CreateNewDocument")]
+    public static partial IntPtr CreateDocument();
+
+    [LibraryImport(Library, EntryPoint = "FPDF_ImportPagesByIndex")]
+    public static partial int ImportPages(IntPtr destination, IntPtr source, int* indexes, CULong count, int at);
+
+    [LibraryImport(Library, EntryPoint = "FPDF_SaveAsCopy")]
+    public static partial int SaveCopy(IntPtr document, FileWrite* file, CULong flags);
 
     [LibraryImport(Library, EntryPoint = "FPDFText_LoadPage")]
     public static partial IntPtr LoadTextPage(IntPtr page);

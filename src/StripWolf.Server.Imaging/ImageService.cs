@@ -39,6 +39,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
     private readonly Configuration _configuration;
     private readonly PriorityGate _workers;
     private readonly Timer _releaseTimer;
+    private readonly PrintPictures _printPictures;
     private int _active;
     private bool _disposed;
 
@@ -49,6 +50,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConcurrency, 1, nameof(options));
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxImagePixels, 1, nameof(options));
         _configuration = ImageSharpConfigurations.Create(_options.MemoryPoolMegabytes);
+        _printPictures = new PrintPictures(_configuration, _options.MaxImagePixels);
         _workers = _options.BackgroundConcurrency is { } concurrency ? new PriorityGate(concurrency, reservedSlots: 1) : new PriorityGate(_options.MaxConcurrency, reservedSlots: 1);
         _releaseTimer = new Timer(_ => ReleaseIfIdle(), null, Timeout.Infinite, Timeout.Infinite);
     }
@@ -485,6 +487,10 @@ public sealed class ImageService : IImageProcessor, IDisposable
         return true;
     }
 
+    /// <inheritdoc />
+    public PdfPageImage? DrawPrintPicture(ReadOnlySpan<byte> jpeg, ReadOnlySpan<byte> profile, bool inverted, int minWidth, int minHeight) =>
+        _printPictures.Draw(jpeg, profile, inverted, minWidth, minHeight);
+
     /// <summary>
     /// True when <paramref name="data"/> is a JPEG that every viewer decodes the same way outside its container: a YCbCr, RGB or
     /// grayscale JPEG within the pixel limit. CMYK/YCCK JPEGs can depend on the PDF's <c>/Decode</c> array (inverted Adobe CMYK),
@@ -538,6 +544,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
     {
         _configuration.MemoryAllocator.ReleaseRetainedResources();
         Volatile.Write(ref _grey, null);
+        _printPictures.Clear();
     }
 
     /// <inheritdoc />
