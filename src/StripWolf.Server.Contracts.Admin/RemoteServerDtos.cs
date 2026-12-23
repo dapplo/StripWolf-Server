@@ -97,6 +97,14 @@ public static class RemoteImportStates
 public sealed record RemoteImportDto(long Id, string RemoteId, string RemoteBookId, string LibraryId, string Series, string FileName, long Size, string State, string? Error,
     string? Path, long Bytes, DateTime CreatedDate, DateTime? EndedDate);
 
+/// <summary>How many picks are in each state (<c>GET admin/imports/remote/counts</c>)</summary>
+/// <param name="Failed">Could not be downloaded: try again, or remove</param>
+/// <param name="Downloading">Being downloaded</param>
+/// <param name="Queued">Wait for their download</param>
+/// <param name="Downloaded">Downloaded in the last 30 days</param>
+/// <param name="ToDecide">Files in the import folders that need a decision, however they got there (<c>GET admin/imports</c>)</param>
+public sealed record RemoteImportCountsDto(int Failed, int Downloading, int Queued, int Downloaded, int ToDecide);
+
 /// <summary>Body of <c>POST admin/imports/remote</c>: books of one remote series to import into a library's import folder</summary>
 /// <param name="RemoteId">The remote server</param>
 /// <param name="LibraryId">A library with an import folder</param>

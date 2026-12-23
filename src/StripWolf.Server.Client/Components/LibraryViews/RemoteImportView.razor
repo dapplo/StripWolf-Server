@@ -1,0 +1,42 @@
+@inherits LibraryView
+
+@* Books picked on a remote Komga or StripWolf Server (docs/imports.md, "Import from a remote server"): what is going on first, the
+   remote's series, a list without an end, last *@
+<p class="muted page-intro">@Text.RemoteImportIntro</p>
+@if (_toDecide > 0)
+{
+    <p data-testid="remote-import-decide"><a href="@LibraryTabs.Link(LibraryTabs.Import, LibraryId)" class="chip warn">@Text.ImportTitle: @Text.WaitingForYou(_toDecide)</a></p>
+}
+@if (_servers is null || _targets is null)
+{
+    <div class="spinner"></div>
+}
+else
+{
+    <RemoteDownloads @ref="_downloads" Servers="_servers" LibraryId="@LibraryId" OnCounted="CountedAsync" OnBooksChanged="@(() => _picker?.RefreshAsync() ?? Task.CompletedTask)" />
+    <RemoteImportPicker @ref="_picker" Servers="_servers" Targets="_targets" LibraryId="@LibraryId" OnPicked="@(() => _downloads?.RefreshAsync() ?? Task.CompletedTask)" />
+}
+
+@code {
+    private List<RemoteServerDto>? _servers;
+    private List<RemoteImportTargetDto>? _targets;
+    private RemoteDownloads? _downloads;
+    private RemoteImportPicker? _picker;
+    private int _toDecide;
+
+    protected override Task OnInitializedAsync() => TryAsync(async () =>
+    {
+        _servers = await Api.RemoteServersAsync(Token);
+        _targets = await Api.RemoteImportTargetsAsync(Token);
+    });
+
+    /// <summary>The downloads were counted again: the numbers on the tabs follow when something new waits (or no longer does)</summary>
+    private async Task CountedAsync((RemoteImportCountsDto? Before, RemoteImportCountsDto Now) counts)
+    {
+        _toDecide = counts.Now.ToDecide;
+        if (counts.Before is { } before && (before.ToDecide != counts.Now.ToDecide || before.Failed != counts.Now.Failed))
+        {
+            await OnChanged.InvokeAsync();
+        }
+    }
+}

@@ -120,11 +120,21 @@ public static class RemoteImportEndpoints
                 .Select(target => new RemoteImportTargetDto(target.LibraryId, target.Name, target.Problem)).ToList());
         });
 
-        // the picks, those still to download first (?remoteId= one remote)
-        group.MapGet("", async (HttpContext context, RemoteImportService remoteImports, string? remoteId, int? size) =>
+        // how many picks are in each state (?libraryId= one library)
+        group.MapGet("/counts", async (HttpContext context, RemoteImportService remoteImports, string? libraryId) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            var list = await remoteImports.ListAsync(string.IsNullOrEmpty(remoteId) ? null : remoteId, Math.Clamp(size ?? 100, 1, MaxList), context.RequestAborted);
+            var counts = await remoteImports.CountsAsync(string.IsNullOrEmpty(libraryId) ? null : libraryId, context.RequestAborted);
+            return TypedResults.Ok(new RemoteImportCountsDto(counts.Failed, counts.Downloading, counts.Queued, counts.Downloaded, counts.ToDecide));
+        });
+
+        // the picks: failed, still to download, downloaded (?remoteId= one remote, ?libraryId= one library, ?state= some states)
+        group.MapGet("", async (HttpContext context, RemoteImportService remoteImports, string? remoteId, string? libraryId, string? state, int? size) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var states = (state ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var list = await remoteImports.ListAsync(string.IsNullOrEmpty(remoteId) ? null : remoteId, string.IsNullOrEmpty(libraryId) ? null : libraryId, states,
+                Math.Clamp(size ?? 100, 1, MaxList), context.RequestAborted);
             return TypedResults.Ok(list.Select(ToDto).ToList());
         });
 

@@ -524,6 +524,13 @@ export function installScrollButtons(el) {
     };
 }
 
+/** Moves the focus to an element that took the place of a longer list, and the window so that it starts there */
+export function startAt(el) {
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+
 export function scrollToTop() {
     window.scrollTo({ top: 0, behavior: reduceMotion() ? 'instant' : 'smooth' });
 }

@@ -1167,9 +1167,9 @@ public sealed class ApiClient(HttpClient http)
 
     public Task DeleteImportFolderAsync(string libraryId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/imports/folders/{Esc(libraryId)}");
 
-    /// <summary>The files of the import folders (<paramref name="states"/> comma separated, all when null)</summary>
-    public Task<List<ImportItemDto>> ImportItemsAsync(string? libraryId, string? states, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/admin/imports?size=500&libraryId={Esc(libraryId ?? "")}&state={Esc(states ?? "")}", AdminJsonContext.Default.ListImportItemDto, ct);
+    /// <summary>The first <paramref name="size"/> files of the import folders (<paramref name="states"/> comma separated, all when null)</summary>
+    public Task<List<ImportItemDto>> ImportItemsAsync(string? libraryId, string? states, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/imports?size={size.ToString(System.Globalization.CultureInfo.InvariantCulture)}&libraryId={Esc(libraryId ?? "")}&state={Esc(states ?? "")}", AdminJsonContext.Default.ListImportItemDto, ct);
 
     public Task<ImportItemDto> PlaceImportAsync(long id, ImportPlaceDto body) =>
         SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/place", body, AdminJsonContext.Default.ImportPlaceDto, AdminJsonContext.Default.ImportItemDto);
@@ -1221,8 +1221,13 @@ public sealed class ApiClient(HttpClient http)
     public Task<List<RemoteImportTargetDto>> RemoteImportTargetsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/imports/remote/targets", AdminJsonContext.Default.ListRemoteImportTargetDto, ct);
 
-    public Task<List<RemoteImportDto>> RemoteImportsAsync(CancellationToken ct = default) =>
-        GetAsync("api/stripwolf/v1/admin/imports/remote?size=200", AdminJsonContext.Default.ListRemoteImportDto, ct);
+    /// <summary>The first <paramref name="size"/> books picked on remote servers (<paramref name="states"/> comma separated) for one library, or ("") for all</summary>
+    public Task<List<RemoteImportDto>> RemoteImportsAsync(string libraryId, string states, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/imports/remote?size={size.ToString(System.Globalization.CultureInfo.InvariantCulture)}&libraryId={Esc(libraryId)}&state={Esc(states)}",
+            AdminJsonContext.Default.ListRemoteImportDto, ct);
+
+    public Task<RemoteImportCountsDto> RemoteImportCountsAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/imports/remote/counts?libraryId={Esc(libraryId)}", AdminJsonContext.Default.RemoteImportCountsDto, ct);
 
     public Task<List<RemoteImportDto>> PickRemoteBooksAsync(RemoteImportRequestDto body) =>
         SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/imports/remote", body, AdminJsonContext.Default.RemoteImportRequestDto, AdminJsonContext.Default.ListRemoteImportDto);

@@ -16,6 +16,9 @@ public static class RemoteImportStates
 
     public static readonly IReadOnlyList<string> All = [Queued, Downloading, Downloaded, Failed];
 
+    /// <summary>A person has to look at it: try again, or take it off the list</summary>
+    public static readonly IReadOnlyList<string> ToDecide = [Failed];
+
     /// <summary>Still to be downloaded</summary>
     public static bool IsOpen(string state) => state is Queued or Downloading;
 }

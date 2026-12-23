@@ -73,16 +73,36 @@ public sealed class RemoteImportRepository(Database database) : IRemoteImportRep
             return ReadAll(command).FirstOrDefault();
         }, cancellationToken);
 
-    public Task<List<RemoteImport>> ListAsync(string? remoteId, int limit, CancellationToken cancellationToken = default) =>
+    public Task<List<RemoteImport>> ListAsync(string? remoteId, string? libraryId, IReadOnlyCollection<string> states, int limit, CancellationToken cancellationToken = default) =>
         database.ReadAsync(session =>
         {
             var command = session.Command($"""
-                SELECT {Columns} FROM remote_import WHERE ($remote IS NULL OR remote_id = $remote)
-                ORDER BY CASE WHEN state IN ('QUEUED', 'DOWNLOADING') THEN 0 ELSE 1 END, CASE WHEN state IN ('QUEUED', 'DOWNLOADING') THEN id ELSE -id END
+                SELECT {Columns} FROM remote_import
+                WHERE ($remote IS NULL OR remote_id = $remote) AND ($library IS NULL OR library_id = $library)
+                  AND ($states IS NULL OR state IN (SELECT value FROM json_each($states)))
+                ORDER BY CASE state WHEN 'FAILED' THEN 0 WHEN 'DOWNLOADING' THEN 1 WHEN 'QUEUED' THEN 2 ELSE 3 END, CASE state WHEN 'QUEUED' THEN id ELSE -id END
                 LIMIT $limit
                 """);
-            command.P("$remote", remoteId).P("$limit", limit);
+            command.P("$remote", remoteId).P("$library", libraryId).P("$states", states.Count == 0 ? null : Db.JsonArray(states)).P("$limit", limit);
             return ReadAll(command);
+        }, cancellationToken);
+
+    public Task<Dictionary<string, Dictionary<string, int>>> CountsAsync(CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var libraries = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+            var command = session.Command("SELECT library_id, state, count(*) FROM remote_import GROUP BY library_id, state");
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var library = reader.GetString(0);
+                if (!libraries.TryGetValue(library, out var counts))
+                {
+                    libraries[library] = counts = new Dictionary<string, int>(StringComparer.Ordinal);
+                }
+                counts[reader.GetString(1)] = reader.GetInt32(2);
+            }
+            return libraries;
         }, cancellationToken);
 
     public Task<Dictionary<string, RemoteImport>> LatestAsync(string remoteId, IReadOnlyCollection<string> remoteBookIds, CancellationToken cancellationToken = default) =>

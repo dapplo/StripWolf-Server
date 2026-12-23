@@ -2131,7 +2131,7 @@ public static class Text
         _ => key,
     };
 
-    // remote servers and imports from them (Pages/Admin/RemoteServers.razor, Components/RemoteImportPicker.razor)
+    // remote servers and imports from them (Pages/Admin/RemoteServers.razor, Components/LibraryViews/RemoteImportView.razor)
     public static string RemoteServersTitle => L("RemoteServersTitle");
     public static string RemoteServersIntro => L("RemoteServersIntro");
     public static string RemoteServersNone => L("RemoteServersNone");
@@ -2705,6 +2705,7 @@ public static class Text
         LibraryTabs.MissingBooks => MissingBooks,
         LibraryTabs.Conversions => Conversions,
         LibraryTabs.Import => ImportTitle,
+        LibraryTabs.RemoteImport => RemoteImportTitle,
         LibraryTabs.Sync => SyncTitle,
         LibraryTabs.RemoteServers => RemoteServersTitle,
         _ => LibraryTab("overview"),

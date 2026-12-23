@@ -119,6 +119,7 @@ namespace StripWolf.Server.Contracts.Admin;
 [JsonSerializable(typeof(List<RemoteBookPickDto>))]
 [JsonSerializable(typeof(List<RemoteImportDto>))]
 [JsonSerializable(typeof(RemoteImportDto))]
+[JsonSerializable(typeof(RemoteImportCountsDto))]
 [JsonSerializable(typeof(RemoteImportRequestDto))]
 [JsonSerializable(typeof(List<RemoteImportTargetDto>))]
 [JsonSerializable(typeof(List<GoneSeriesDto>))]

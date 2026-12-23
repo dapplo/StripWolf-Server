@@ -1,0 +1,219 @@
+@inherits AppComponent
+
+@* The books picked on remote servers: those that failed, download or wait, a few at a time; the downloaded ones are folded away *@
+@if (_counts is { } counts && (Open(counts) > 0 || counts.Downloaded > 0))
+{
+    <section class="panel remote-downloads" data-testid="remote-import-downloads">
+        <h2>@Text.RemoteImportDownloads</h2>
+        @if (_open.Count > 0)
+        {
+            <div class="chips">
+                @foreach (var (state, count) in States(counts))
+                {
+                    <span class="chip @StateClass(state)" data-testid="remote-import-count" data-state="@state">@Text.RemoteImportStateName(state) <span class="count">@Text.Count(count)</span></span>
+                }
+            </div>
+            @Table(_open)
+            @if (_open.Count >= _openShown && _openShown < MaxShown)
+            {
+                <button type="button" class="btn small more" disabled="@_busy" data-testid="remote-import-open-more" @onclick="MoreOpenAsync">@Text.LoadMore</button>
+            }
+        }
+        @if (counts.Downloaded > 0)
+        {
+            <details class="details-block" data-testid="remote-import-downloaded" @ontoggle="ToggleDoneAsync">
+                <summary>@Text.RemoteImportStateName(RemoteImportStates.Downloaded) <span class="count">@Text.Count(counts.Downloaded)</span></summary>
+                @if (_done is null)
+                {
+                    <div class="spinner"></div>
+                }
+                else
+                {
+                    @Table(_done)
+                    @if (_done.Count >= _doneShown && _doneShown < MaxShown)
+                    {
+                        <button type="button" class="btn small more" disabled="@_busy" data-testid="remote-import-done-more" @onclick="MoreDoneAsync">@Text.LoadMore</button>
+                    }
+                }
+            </details>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>The remote servers, for their names</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<RemoteServerDto> Servers { get; set; } = [];
+
+    /// <summary>Only the picks for this library; "" for all of them</summary>
+    [Parameter] public string LibraryId { get; set; } = "";
+
+    /// <summary>Told each time the picks were counted, with the counts before (null the first time, and for another library)</summary>
+    [Parameter] public EventCallback<(RemoteImportCountsDto? Before, RemoteImportCountsDto Now)> OnCounted { get; set; }
+
+    /// <summary>Told when a download ended or a pick was removed or tried again</summary>
+    [Parameter] public EventCallback OnBooksChanged { get; set; }
+
+    private const string OpenStates = $"{RemoteImportStates.Failed},{RemoteImportStates.Downloading},{RemoteImportStates.Queued}";
+
+    private const int OpenPage = 5, DonePage = 20, MaxShown = 500;
+
+    private RemoteImportCountsDto? _counts;
+    private List<RemoteImportDto> _open = [];
+    private List<RemoteImportDto>? _done;
+    private int _openShown = OpenPage, _doneShown = DonePage;
+    private bool _doneOpen, _busy;
+    private string? _library;
+
+    private static int Open(RemoteImportCountsDto counts) => counts.Failed + counts.Downloading + counts.Queued;
+
+    private static IEnumerable<(string State, int Count)> States(RemoteImportCountsDto counts) =>
+        new[] { (RemoteImportStates.Failed, counts.Failed), (RemoteImportStates.Downloading, counts.Downloading), (RemoteImportStates.Queued, counts.Queued) }
+            .Where(state => state.Item2 > 0);
+
+    /// <summary>The look of a pick's state, here and on the remote's books</summary>
+    public static string StateClass(string? state) => state switch
+    {
+        RemoteImportStates.Downloaded => "ok",
+        RemoteImportStates.Failed => "warn",
+        _ => "accent",
+    };
+
+    protected override void OnInitialized() => _ = PollAsync(Token);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_library != LibraryId)
+        {
+            _library = LibraryId;
+            (_counts, _open, _done) = (null, [], null);
+            (_openShown, _doneShown) = (OpenPage, DonePage);
+            _doneOpen = false;
+            await RefreshAsync();
+        }
+    }
+
+    /// <summary>Reads the picks again (books were picked)</summary>
+    public async Task RefreshAsync()
+    {
+        await TryAsync(() => FetchAsync(Token));
+        StateHasChanged();
+    }
+
+    private async Task FetchAsync(CancellationToken token)
+    {
+        var asked = (LibraryId, _openShown, _doneShown, _doneOpen);
+        var counts = await Api.RemoteImportCountsAsync(LibraryId, token);
+        var open = Open(counts) > 0 ? await Api.RemoteImportsAsync(LibraryId, OpenStates, _openShown, token) : [];
+        var done = _doneOpen && counts.Downloaded > 0 ? await Api.RemoteImportsAsync(LibraryId, RemoteImportStates.Downloaded, _doneShown, token) : null;
+        if (asked != (LibraryId, _openShown, _doneShown, _doneOpen))
+        {
+            return;
+        }
+        var before = _counts;
+        (_counts, _open, _done) = (counts, open, done);
+        await OnCounted.InvokeAsync((before, counts));
+        if (before is not null && (before.Downloaded != counts.Downloaded || before.Failed != counts.Failed))
+        {
+            await OnBooksChanged.InvokeAsync();
+        }
+    }
+
+    /// <summary>Every two seconds while something downloads; else every ten, as the downloaded files may come to need a decision</summary>
+    private async Task PollAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(_counts is { Queued: 0, Downloading: 0 } ? 10 : 2), token);
+                try
+                {
+                    await FetchAsync(token);
+                    StateHasChanged();
+                }
+                catch (Exception e) when (e is ApiException or HttpRequestException)
+                {
+                    // the next round tries again
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private Task ToggleDoneAsync()
+    {
+        _doneOpen = !_doneOpen;
+        return _doneOpen ? RefreshAsync() : Task.CompletedTask;
+    }
+
+    private async Task MoreOpenAsync()
+    {
+        _openShown = Math.Min(MaxShown, _openShown + DonePage);
+        await RunAsync(RefreshAsync);
+    }
+
+    private async Task MoreDoneAsync()
+    {
+        _doneShown = Math.Min(MaxShown, _doneShown + DonePage);
+        await RunAsync(RefreshAsync);
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        await action();
+        _busy = false;
+    }
+
+    private Task RetryAsync(RemoteImportDto import) => ChangeAsync(() => Api.RetryRemoteImportAsync(import.Id));
+
+    private Task RemoveAsync(RemoteImportDto import) => ChangeAsync(() => Api.RemoveRemoteImportAsync(import.Id));
+
+    private async Task ChangeAsync(Func<Task> change)
+    {
+        if (await TryAsync(change))
+        {
+            await RefreshAsync();
+            await OnBooksChanged.InvokeAsync();
+        }
+    }
+
+    private string ServerName(string id) => Servers.FirstOrDefault(server => server.Id == id)?.Name ?? "";
+
+    private RenderFragment Table(List<RemoteImportDto> imports) => @<div class="table-wrap">
+        <table class="table remote-download-table">
+            <thead><tr><th scope="col">@Text.Book</th><th scope="col">@Text.Library</th><th scope="col">@Text.RemoteImportState</th><th scope="col"><span class="visually-hidden">@Text.Edit</span></th></tr></thead>
+            <tbody>
+                @foreach (var import in imports)
+                {
+                    <tr @key="import.Id" data-testid="remote-import-download" data-state="@import.State">
+                        <td><strong>@import.FileName</strong><div class="muted small">@import.Series · @ServerName(import.RemoteId)</div></td>
+                        <td class="small">@Session.LibraryName(import.LibraryId)</td>
+                        <td class="small">
+                            <span class="chip @StateClass(import.State)">@Text.RemoteImportStateName(import.State)</span>
+                            @if (import.State == RemoteImportStates.Downloading)
+                            {
+                                <progress max="@Math.Max(1, import.Size)" value="@import.Bytes" aria-label="@import.FileName"></progress>
+                                <div class="muted">@Text.SyncDownloading(import.FileName, import.Bytes, import.Size)</div>
+                            }
+                            else if (import.State == RemoteImportStates.Downloaded && import.Path is { } path)
+                            {
+                                <div class="muted">@Text.RemoteImportDownloadedTo(path)</div>
+                            }
+                            @if (import.Error is { } error) { <div class="form-error">@error</div> }
+                        </td>
+                        <td class="actions">
+                            @if (import.State == RemoteImportStates.Failed)
+                            {
+                                <button type="button" class="btn small" @onclick="() => RetryAsync(import)" data-testid="remote-import-retry"><Icon Name="refresh" /> @Text.RemoteImportRetry</button>
+                            }
+                            <button type="button" class="btn small" aria-label="@($"{Text.RemoteImportRemove}: {import.FileName}")" title="@Text.RemoteImportRemove" @onclick="() => RemoveAsync(import)"><Icon Name="close" /></button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>;
+}

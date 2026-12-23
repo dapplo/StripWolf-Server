@@ -16,6 +16,7 @@ public sealed class LibraryAttentionService(
     MissingBooksService missingBooks,
     ConversionService conversions,
     IImportRepository imports,
+    IRemoteImportRepository remoteImports,
     IRemoteSyncRepository remoteSync)
 {
     /// <summary>The counts over the libraries that <paramref name="access"/> can see (repeated pages: over every library, as their list)</summary>
@@ -28,6 +29,7 @@ public sealed class LibraryAttentionService(
         var files = await ignored.SummaryByLibraryAsync(access, cancellationToken);
         var missing = await missingBooks.ListAsync(null, access, cancellationToken);
         var importCounts = await imports.CountsAsync(cancellationToken);
+        var picks = await remoteImports.CountsAsync(cancellationToken);
         var reviews = await remoteSync.CountReviewsAsync(cancellationToken);
         var syncing = (await remoteSync.ListRemotesAsync(cancellationToken)).Where(remote => remote.Sync);
         return new LibraryAttention(
@@ -39,6 +41,7 @@ public sealed class LibraryAttentionService(
                 .CountBy(series => series.Series.LibraryId)),
             Visible(conversions.FailuresByLibrary()),
             Visible(importCounts.Select(pair => KeyValuePair.Create(pair.Key, ImportStates.ToDecide.Sum(state => pair.Value.States.GetValueOrDefault(state))))),
+            Visible(picks.Select(pair => KeyValuePair.Create(pair.Key, RemoteImportStates.ToDecide.Sum(state => pair.Value.GetValueOrDefault(state))))),
             syncing.Sum(remote => reviews.GetValueOrDefault(remote.Id)));
     }
 }

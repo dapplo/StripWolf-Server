@@ -265,6 +265,48 @@ public sealed class RemoteImportTests
     }
 
     [Fact]
+    public async Task Picks_are_counted_and_listed_by_state_with_the_failed_ones_first()
+    {
+        var (remote, syncKey) = await RemoteAsync();
+        await using var _ = remote;
+        var (local, admin, libraryId, _) = await LocalAsync(remote);
+        await using var __ = local;
+        using var ___ = admin;
+        var id = (await TestServer.JsonAsync(await admin.PostAsJsonAsync($"{Base}/admin/remote-servers",
+            new { name = "Friend", kind = "STRIPWOLF", url = RemoteUrl, apiKey = syncKey, sync = false }, Ct)))["id"]!.GetValue<string>();
+        // the worker is stopped: the picks keep the states given here
+        await local.Services.GetRequiredService<RemoteImportService>().StopAsync(Ct);
+        var repository = local.Services.GetRequiredService<StripWolf.Server.Application.Persistence.IRemoteImportRepository>();
+        string[] states = ["DOWNLOADED", "QUEUED", "FAILED", "DOWNLOADED", "QUEUED", "DOWNLOADING"];
+        await repository.AddAsync(states.Select((state, index) => new RemoteImport
+        {
+            RemoteId = id,
+            RemoteBookId = $"b{index}",
+            LibraryId = libraryId,
+            Series = "Alpha",
+            FileName = $"{index}.cbz",
+            State = state,
+        }).ToList(), Ct);
+
+        async Task<string> Names(string query) => string.Join(' ', (await TestServer.JsonAsync(await admin.GetAsync($"{Base}/admin/imports/remote{query}", Ct))).AsArray()
+            .Select(import => import!["fileName"]!.GetValue<string>()[..1]));
+        Assert.Equal("2 5 1 4 3 0", await Names(""));
+        Assert.Equal("2 5", await Names("?state=FAILED,DOWNLOADING,QUEUED&size=2"));
+        Assert.Equal("3 0", await Names($"?state=DOWNLOADED&libraryId={libraryId}"));
+        Assert.Equal("", await Names("?libraryId=other"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync($"{Base}/admin/imports/remote?state=GONE", Ct)).StatusCode);
+
+        var counts = await TestServer.JsonAsync(await admin.GetAsync($"{Base}/admin/imports/remote/counts?libraryId={libraryId}", Ct));
+        Assert.Equal((1, 1, 2, 2, 0), (counts["failed"]!.GetValue<int>(), counts["downloading"]!.GetValue<int>(), counts["queued"]!.GetValue<int>(),
+            counts["downloaded"]!.GetValue<int>(), counts["toDecide"]!.GetValue<int>()));
+        Assert.Equal(0, (await TestServer.JsonAsync(await admin.GetAsync($"{Base}/admin/imports/remote/counts?libraryId=other", Ct)))["failed"]!.GetValue<int>());
+        // a failed one waits for an admin
+        var attention = await TestServer.JsonAsync(await admin.GetAsync($"{Base}/admin/libraries/attention", Ct));
+        Assert.Equal(1, attention["all"]!["remoteImports"]!.GetValue<int>());
+        Assert.Equal(1, attention["libraries"]![libraryId]!["remoteImports"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task A_library_without_an_import_folder_takes_no_picks()
     {
         var (remote, syncKey) = await RemoteAsync();

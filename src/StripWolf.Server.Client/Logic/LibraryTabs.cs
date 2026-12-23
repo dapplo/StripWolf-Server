@@ -18,6 +18,7 @@ public static class LibraryTabs
     public const string MissingBooks = "missing-books";
     public const string Conversions = "conversions";
     public const string Import = "import";
+    public const string RemoteImport = "remote-import";
     public const string Sync = "sync";
     public const string RemoteServers = "remote-servers";
 
@@ -31,7 +32,7 @@ public static class LibraryTabs
         new("cleanup", [Ignored, Duplicates, RepeatedPages]),
         new("series", [LooseBooks, MissingBooks]),
         new("conversions", [Conversions]),
-        new("transfer", [Import, Sync, RemoteServers]),
+        new("transfer", [Import, RemoteImport, Sync, RemoteServers]),
     ];
 
     /// <summary>The view named in the address, or the overview</summary>
@@ -63,6 +64,7 @@ public static class LibraryTabs
         MissingBooks => counts.MissingBooks,
         Conversions => counts.Conversions,
         Import => counts.Imports,
+        RemoteImport => counts.RemoteImports,
         Sync => counts.Sync,
         _ => 0,
     };

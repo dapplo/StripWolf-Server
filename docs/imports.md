@@ -171,12 +171,14 @@ comparison existed (with no `quality`) are identified once more by themselves.
 
 ## Import from a remote server
 
-Comics can also come from another Komga or StripWolf Server (a friend's, an old Komga): the Import page's section **Import from a
-remote server** searches a server's series (by a part of the title, in one of its libraries or all), shows a series' books with
+Comics can also come from another Komga or StripWolf Server (a friend's, an old Komga): the Libraries page's view **Import
+from a remote server** (`/admin/libraries?tab=remote-import`, beside the import folders) searches a server's series (by a part of the title, in one of its libraries or all), shows a series' books with
 their covers, and marks each as **Missing**, **Already here** (this server has the same file, the same ISBN, or a file of the same
 name and size, in any library, like the sync), **Here in another file** (below, with a link to the book here) or how far an earlier
 pick got. The admin ticks books ("Tick the missing ones" is the
-default when a series opens), picks a library with an import folder, and presses **Import**.
+default when a series opens), picks a library with an import folder, and presses **Import**; these buttons stay in sight above the
+list. The series load in parts while scrolling, and "All series" leads back to the series that was open. When files in the import
+folders need a decision, the view says so on top, with a link to them.
 
 **The same comic in another file** (`Application/RemoteSync/LocalBookNames.cs`): a CBR here is the remote's CBZ when their series,
 number and title agree. The names come from the file names (`docs/file-names.md`), the series title and folder, and the titles both
@@ -207,8 +209,9 @@ only through this server. "Sync this server's comics" is a choice per server (of
 books to import, never synced. The key's user needs Komga's `FILE_DOWNLOAD` role, or `SERVER_SYNC` on a StripWolf Server with the
 libraries shared there (as for the sync); a StripWolf Server added as Komga is refused.
 
-The list of picks (**Downloads**) shows waiting, running (with progress), downloaded (with the path in the import folder) and failed
-ones ("Try again"); "Remove from the list" forgets a pick and stops its download (a downloaded file stays in the import folder).
+The list of picks (**Downloads**, above the search) shows failed ones first ("Try again"; their number is on the view's tab), then
+the running one (with progress) and those that wait, a few at a time with "Load more". The downloaded ones (with the path in the
+import folder) are folded away behind their number. "Remove from the list" forgets a pick and stops its download (a downloaded file stays in the import folder).
 Picks that ended are kept 30 days. Code: `Application/Imports/RemoteImportService.cs`, `Application/RemoteSync/RemoteServerService.cs`
 (the servers and browsing), `RemoteDownloader.cs` (shared with the sync), table `remote_import`; API: `docs/stripwolf-api.md`,
 "Remote servers" and "Import from a remote server".
