@@ -589,7 +589,7 @@ overdrawn, a background thread rests before its next piece of work, and so does 
 - **The process is measured, not the threads**: ImageSharp and the OCR spread their work over other threads, and so the background work
   makes room for what readers use. Other programs on the machine are not counted.
 - **Only background work waits**: requests do not run on those threads and a reader's PDF page goes first. Neither does what a person asked for
-  directly on one book or series (the quick lane, `BackgroundPause.ExemptsThisFlow`).
+  directly on one book or series (the quick lane, and a conversion someone asked for or reads; `BackgroundPause.ExemptsThisFlow`).
 - **It is an average**: a piece of work (a page, a file) runs through and is paid for after it, so the usage goes above the limit for moments. A
   debt costs at most 30 s of rest, and no piece waits longer than that, so readers never stop the background work for good; a very long
   piece (a large solid archive) with a very low limit therefore ends up above it.

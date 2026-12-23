@@ -1747,6 +1747,12 @@ public sealed class ConversionService(
     }
 
     /// <summary>
+    /// A conversion someone asked for or reads does not rest for the processor limit (<see cref="CpuLimiter"/>). Asked again for every
+    /// page: opening the book while it is converted counts at once.
+    /// </summary>
+    private BackgroundPause.WorkScope ExemptWhenAsked(Job job) => adminPause.Track(job, exempt: job.Priority <= ConversionPriority.Reading);
+
+    /// <summary>
     /// Writes the CBZ of a book (<see cref="WriteCbzFileAsync"/>), then lets the operating system drop the source and the new file from
     /// its cache: a conversion run over a library must not leave every file it read and wrote in it (Docker and Synology count the
     /// cache as the container's memory)
@@ -1797,6 +1803,7 @@ public sealed class ConversionService(
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     await HoldWhilePausedAsync(job, cancellationToken);
+                    using var asked = ExemptWhenAsked(job);
                     if (isPdf)
                     {
                         // encoded straight into the entry: no page is held in memory
@@ -1841,6 +1848,7 @@ public sealed class ConversionService(
             SpillDirectory = paths.ConversionTempPath,
             FallbackComicInfo = fallback,
         };
+        using var asked = ExemptWhenAsked(job);
         await background.Run(() =>
         {
             using var archive = comicFiles.Open(book.Path, null, format);
