@@ -81,8 +81,8 @@ public sealed record AnalyzeLibraryTask(string LibraryId) : ServerTask
 }
 
 /// <summary>
-/// Analyze the books of a library that are still UNKNOWN or OUTDATED, without a walk (at startup for libraries that are not scanned
-/// then: a scan interrupted by a restart leaves its remaining new books unanalyzed)
+/// Analyze the books of a library that are still UNKNOWN or OUTDATED, without a walk: the books that uploads and imports stored (one
+/// task for all of them), and at startup, for libraries that are not scanned then, what a scan interrupted by a restart left
 /// </summary>
 public sealed record AnalyzePendingTask(string LibraryId) : ServerTask
 {
@@ -101,7 +101,7 @@ public sealed record RefreshMetadataTask(string LibraryId) : ServerTask
 
 /// <summary>
 /// Re-analyze the books of one series, or one book (<see cref="BookId"/> set); <see cref="Asked"/>: a person asked for it, so it runs
-/// at once (<see cref="ServerTask.Immediate"/>), not after the background work (an upload's analysis is the server's own)
+/// at once (<see cref="ServerTask.Immediate"/>), not after the background work
 /// </summary>
 public sealed record AnalyzeSeriesTask(string LibraryId, string SeriesId, string? BookId = null, bool Asked = false) : ServerTask
 {

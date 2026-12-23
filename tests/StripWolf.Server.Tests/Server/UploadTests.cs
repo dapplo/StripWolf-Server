@@ -1183,6 +1183,41 @@ public class UploadLifecycleTests
     }
 
     [Fact]
+    public async Task Many_stored_books_wait_as_one_analysis_of_their_library()
+    {
+        using var server = new TestServer();
+        UploadServer.ConfigureUploads(server);
+        Directory.CreateDirectory(server.LibraryPath);
+        var key = await UploadServer.ClaimAndKeyAsync(server);
+        using var admin = server.WithApiKey(key);
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/libraries",
+            new { name = "Comics", root = server.LibraryPath, writePath = Path.Combine(server.Root, "extra"), convertToCbz = false }, Ct)))["id"]!.GetValue<string>();
+        await server.WaitForIdleAsync();
+        async Task<int> HistoryAsync() => (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan-history", Ct))).AsArray().Count;
+        var history = await HistoryAsync();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/tasks/pause", null, Ct)).EnsureSuccessStatusCode();
+
+        for (var i = 1; i <= 5; i++)
+        {
+            var data = UploadTests.Cbz(1, seed: 700 + i);
+            var (status, body) = await UploadSmallAsync(admin, new { libraryId, fileName = $"Many {i}.cbz", size = data.Length }, data);
+            Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
+        }
+
+        // the worker holds the first one for the resume, at most one more waits for the books stored since
+        var tasks = server.Services.GetRequiredService<StripWolf.Server.Application.Scanning.TaskQueue>().Snapshot();
+        Assert.InRange(tasks.Count(task => task == new StripWolf.Server.Application.Scanning.AnalyzePendingTask(libraryId)), 1, 2);
+        Assert.DoesNotContain(tasks, task => task is StripWolf.Server.Application.Scanning.AnalyzeSeriesTask);
+
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/tasks/resume", null, Ct)).EnsureSuccessStatusCode();
+        await server.WaitForIdleAsync();
+        var books = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
+        Assert.Equal(5, books.Count);
+        Assert.All(books, book => Assert.Equal("READY", book!["media"]!["status"]!.GetValue<string>()));
+        Assert.Equal(history, await HistoryAsync());
+    }
+
+    [Fact]
     public async Task Uploads_are_placed_automatically_into_a_series_or_as_one_shots_or_where_told()
     {
         using var server = new TestServer();
