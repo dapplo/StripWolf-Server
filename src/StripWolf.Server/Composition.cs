@@ -50,10 +50,11 @@ public static class Composition
     internal static IServiceCollection AddBookSearches(this IServiceCollection services, StripWolfOptions options)
     {
         services.AddSingleton<ServerPaths>();
+        services.AddSingleton(_ => new CpuLimiter(options));
         // room for the most scan workers a library may set (threads start only when work waits and end after a minute without)
-        // (they rest between pieces of work while the temperature guard slows the background work down)
+        // (they rest between pieces of work while the temperature guard slows the background work down, and to stay within the processor limit)
         services.AddSingleton(provider => new BackgroundThreads(ScanSettings.MaxWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1,
-            provider.GetService<BackgroundPause>()));
+            provider.GetService<BackgroundPause>(), provider.GetRequiredService<CpuLimiter>()));
         // how many books the barcode search and the OCR search at the same time (StripWolf:IdentificationSpeed, read live)
         services.AddSingleton<IdentificationWorkers>();
         services.AddSingleton<IImageProcessor>(provider => new ImageService(new ImageServiceOptions
@@ -78,7 +79,7 @@ public static class Composition
             RaisedImagePixels = Math.Max(1, options.MaxImagePixels) * 4,
             RaisedScanImagePixels = Math.Max(1, options.MaxImagePixels) * 16,
             RaisedRenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfConversionRenderTimeoutSeconds, 1, 3600) * 4),
-        }, provider.GetRequiredService<IImageProcessor>(), provider.GetService<BackgroundPause>()));
+        }, provider.GetRequiredService<IImageProcessor>(), provider.GetService<BackgroundPause>(), provider.GetRequiredService<CpuLimiter>()));
         services.AddSingleton<IComicFiles, ComicFiles>();
         services.AddSingleton<IBarcodeReader, BarcodeReader>();
         services.AddSingleton<ITextRecognition, OcrEngine>();

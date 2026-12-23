@@ -167,6 +167,9 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
     /// <summary>The pause holds the work of the current async flow: paused, and the flow is not exempt (see <see cref="Track"/>)</summary>
     public bool HoldsThisFlow => IsPaused && !_exempt.Value;
 
+    /// <summary>The current async flow is something a person asked for directly (see <see cref="Track"/>)</summary>
+    public bool ExemptsThisFlow => _exempt.Value;
+
     /// <summary>The pause holds <paramref name="work"/> (named with <see cref="Track"/>): it waits for the resume, nothing of it runs</summary>
     public bool IsHolding(object work)
     {

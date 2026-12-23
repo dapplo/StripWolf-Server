@@ -2454,7 +2454,9 @@ The link works once, until {1}.</value></data>
   <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Between these two times of every day the barcode and OCR search runs at the speed chosen below, for example fast at night and quiet by day. A slot may run over midnight. A running search changes over at its next book.</value></data>
   <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Speed inside the time slot</value></data>
   <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Counts only while a time slot is set.</value></data>
-  <data name="SettingsGroup_temperature" xml:space="preserve"><value>Temperature</value></data>
+  <data name="SettingsGroup_temperature" xml:space="preserve"><value>Processor and temperature</value></data>
+  <data name="SettingLabel_CpuLimitPercent" xml:space="preserve"><value>Use at most this much of the processor (%)</value></data>
+  <data name="SettingHint_CpuLimitPercent" xml:space="preserve"><value>Background work (scans, conversions, barcodes, OCR) takes short rests so the server stays at about this share of all processor cores on average. It runs cooler and takes longer: at 80 about a quarter. Reading and what you start yourself on one book are not slowed down. 100: no limit.</value></data>
   <data name="SettingLabel_HeatGuard" xml:space="preserve"><value>Slow down or pause when the server runs hot</value></data>
   <data name="SettingHint_HeatGuard" xml:space="preserve"><value>Reads the processor temperature every 10 seconds. When it gets warm, background work runs one book at a time with rests; when it gets hot, it pauses and goes on by itself once the server has cooled down. Reading is never slowed down. Does nothing where no temperature can be read (see the Server page).</value></data>
   <data name="SettingLabel_HeatSlowCelsius" xml:space="preserve"><value>Slow down from (°C)</value></data>

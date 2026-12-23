@@ -867,6 +867,7 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 | `IdentificationSlot` | (none) | A time slot of every day in which `IdentificationSlotSpeed` counts instead of `IdentificationSpeed`, written `HH:mm-HH:mm` (`23:00-07:00`: over midnight), in the server's time zone (the container's `TZ`; the image carries the time zone database); a running search changes over at its next book (`IdentificationWorkers.Speed`) |
 | `IdentificationSlotSpeed` | `FAST` | The speed inside `IdentificationSlot`: `QUIET`, `BALANCED` or `FAST` |
 | `HelpersReplaceServer` | `false` | While a helper has books to search ([helpers.md](helpers.md)), the server's own barcode and OCR search rests |
+| `CpuLimitPercent` | `100` (no limit) | The most of all processors the server uses while background work runs (10 to 99): the work rests in between; reading is not slowed down |
 | `HeatGuard` | `true` | Slow down background work when the processor runs warm, pause it when it runs hot, go on by itself when it cooled down |
 | `HeatSlowCelsius`, `HeatPauseCelsius` | `0` | The thresholds in °C; 0: 20 and 10 °C below the limit (75 and 85 °C on a Synology, which shuts down at 95 °C) |
 | `HeatCoolDownCelsius` | `5` | How far below a threshold the temperature must stay for 30 s before the work speeds up again |

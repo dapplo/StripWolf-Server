@@ -21,6 +21,7 @@ namespace StripWolf.Server.Files.Pdf;
 /// <b>Heat</b>: this thread is none of the <see cref="BackgroundThreads"/>, so it follows their rule itself: while the server runs warm
 /// (<see cref="BackgroundPause.SlowedForHeat"/>) the next <see cref="PdfPriority.Bulk"/> item waits as long as the last one took (at
 /// most <see cref="BackgroundThreads.MaxRest"/>). Readers' pages and analysis never wait for that rest.
+/// Neither do they for the processor limit (<see cref="CpuLimiter"/>), which lets the next bulk item wait in the same way.
 /// </para>
 /// <para>
 /// <b>Limits</b> (hostile input): page count (<see cref="PdfOptions.MaxPages"/>), objects per page, the pixel size of every image in
@@ -56,6 +57,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
     private readonly PdfOptions _options;
     private readonly IImageProcessor _images;
     private readonly BackgroundPause? _pause;
+    private readonly CpuLimiter? _limiter;
     private readonly object _lock = new();
     private readonly PriorityQueue<WorkItem, (int Priority, long Sequence)> _queue = new();
     private readonly List<OpenDocument> _documents = [];
@@ -68,10 +70,15 @@ public sealed class PdfService : IPdfRenderer, IDisposable
     /// <summary>Until when (<see cref="Stopwatch.GetTimestamp"/>) no bulk item starts while the server runs warm; only the PDFium thread uses it</summary>
     private long _bulkRestUntil;
 
-    /// <param name="pause">Says when the server runs warm (see <see cref="PdfService"/>, "Heat"); null: bulk work never rests</param>
-    public PdfService(PdfOptions options, IImageProcessor images, BackgroundPause? pause = null)
+    /// <summary>Since when (<see cref="Stopwatch.GetTimestamp"/>) the next bulk item waits for the processor limit, 0: it does not; only the PDFium thread uses it</summary>
+    private long _limitedSince;
+
+    /// <param name="pause">Says when the server runs warm (see <see cref="PdfService"/>, "Heat"); null: bulk work never rests for that</param>
+    /// <param name="limiter">Says how long bulk work rests to stay within the processor limit; null: there is none</param>
+    public PdfService(PdfOptions options, IImageProcessor images, BackgroundPause? pause = null, CpuLimiter? limiter = null)
     {
         _pause = pause;
+        _limiter = limiter;
         _options = options;
         _images = images;
     }
@@ -262,7 +269,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             return Task.FromException<T>(new PdfUnavailableException("PDFium is not available: " + reason));
         }
         cancellationToken.ThrowIfCancellationRequested();
-        var item = new WorkItem<T>(work, cancellationToken);
+        var item = new WorkItem<T>(work, cancellationToken) { Exempt = _pause?.ExemptsThisFlow == true };
         lock (_lock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -325,6 +332,10 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                         continue;
                     }
                     _queue.TryDequeue(out item, out turn);
+                    if (item is not null && turn.Priority == (int)PdfPriority.Bulk)
+                    {
+                        _limitedSince = 0;
+                    }
                 }
                 var start = Stopwatch.GetTimestamp();
                 lock (NativeLock)
@@ -370,17 +381,37 @@ public sealed class PdfService : IPdfRenderer, IDisposable
     private static readonly TimeSpan RestPoll = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// How long to wait before the next queued item may start: zero unless only bulk work is queued, the server runs warm and the rest
-    /// after the last bulk item is not over (call it with <see cref="_lock"/> held)
+    /// How long to wait before the next queued item may start: zero unless only bulk work is queued, and the server runs warm and the rest
+    /// after the last bulk item is not over, or the server used more than the processor limit allows (call it with <see cref="_lock"/> held)
     /// </summary>
     private TimeSpan BulkRest()
     {
-        if (!_queue.TryPeek(out _, out var next) || next.Priority != (int)PdfPriority.Bulk || _pause?.SlowedForHeat != true)
+        if (!_queue.TryPeek(out var item, out var next) || next.Priority != (int)PdfPriority.Bulk)
         {
             return TimeSpan.Zero;
         }
-        var remaining = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), _bulkRestUntil);
+        var remaining = _pause?.SlowedForHeat == true ? Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), _bulkRestUntil) : TimeSpan.Zero;
+        if (remaining <= TimeSpan.Zero && !item.Exempt)
+        {
+            remaining = LimitRest();
+        }
         return remaining <= TimeSpan.Zero ? TimeSpan.Zero : remaining < RestPoll ? remaining : RestPoll;
+    }
+
+    /// <summary>How long the next bulk item rests for the processor limit: nothing after <see cref="CpuLimiter.MaxRest"/> of waiting</summary>
+    private TimeSpan LimitRest()
+    {
+        var rest = _limiter?.Rest() ?? TimeSpan.Zero;
+        if (rest <= TimeSpan.Zero)
+        {
+            return TimeSpan.Zero;
+        }
+        if (_limitedSince == 0)
+        {
+            _limitedSince = Stopwatch.GetTimestamp();
+        }
+        var left = CpuLimiter.MaxRest - Stopwatch.GetElapsedTime(_limitedSince);
+        return rest < left ? rest : left;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -1146,6 +1177,9 @@ public sealed class PdfService : IPdfRenderer, IDisposable
 
     private abstract class WorkItem
     {
+        /// <summary>A person asked for it directly: it does not wait for the processor limit</summary>
+        public bool Exempt { get; init; }
+
         public abstract void Execute();
         public abstract void Fail(Exception exception);
         public abstract void TryCancel();
