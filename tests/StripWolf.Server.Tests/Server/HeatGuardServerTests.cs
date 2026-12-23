@@ -33,6 +33,8 @@ public class HeatGuardServerTests
         Assert.Equal("coretemp Package id 0", temperature["state"]!["sensor"]!.GetValue<string>());
         Assert.Equal(75, temperature["state"]!["slowAt"]!.GetValue<int>());
         Assert.Equal(85, temperature["state"]!["pauseAt"]!.GetValue<int>());
+        Assert.Equal(30, temperature["state"]!["stepBackSeconds"]!.GetValue<int>());
+        Assert.Null(temperature["state"]!["stepsBackInSeconds"]);
         Assert.Equal("SYNOLOGY", temperature["limitSource"]!.GetValue<string>());
         Assert.Equal("hwmon:coretemp/temp1", temperature["sensorId"]!.GetValue<string>());
         Assert.Equal(2, temperature["sensors"]!.AsArray().Count);

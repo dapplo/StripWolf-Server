@@ -219,7 +219,7 @@ public sealed class TemperatureGuardTests : IDisposable
         // warm: one book at a time
         sensors.Celsius = 76;
         var slow = guard.Check();
-        Assert.Equal(new HeatState(HeatLevels.Slow, 76, "coretemp Package id 0", 75, 85, 5, slow.Since), slow);
+        Assert.Equal(new HeatState(HeatLevels.Slow, 76, "coretemp Package id 0", 75, 85, 5, slow.Since, 30), slow);
         Assert.NotNull(slow.Since);
         Assert.True(pause.SlowedForHeat);
         Assert.False(pause.IsPaused);
@@ -250,9 +250,16 @@ public sealed class TemperatureGuardTests : IDisposable
 
         // cool: full speed again
         sensors.Celsius = 60;
-        guard.Check();
-        guard.Check();
+        Assert.Equal(20, guard.Check().StepsBackInSeconds);
+        Assert.Equal(10, guard.Check().StepsBackInSeconds);
+        // a warm reading in between: the whole time again
+        sensors.Celsius = 72;
+        Assert.Null(guard.Check().StepsBackInSeconds);
+        sensors.Celsius = 60;
+        Assert.Equal(20, guard.Check().StepsBackInSeconds);
+        Assert.Equal(10, guard.Check().StepsBackInSeconds);
         var normal = guard.Check();
+        Assert.Null(normal.StepsBackInSeconds);
         Assert.Equal(HeatLevels.Normal, normal.Level);
         Assert.Null(normal.Since);
         Assert.Equal(fast, workers.Books);

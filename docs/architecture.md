@@ -626,6 +626,8 @@ setups (quiet fan profiles, a warm cupboard, dust) fare no better. So the server
   pages (`ConversionService.HoldWhilePausedAsync`); a solid archive, repacked in one pass, is finished first. What a person asks for on one book still runs.
 - **Stepping back**: up at the first reading above a threshold, down only after three readings in a row (30 s) at least
   `HeatCoolDownCelsius` (5 °C) below it, so it does not switch back and forth; from the pause to the slow level while it is still warm.
+  The state says how long that takes (`stepBackSeconds`) and, while it is cool enough, how much of it is left (`stepsBackInSeconds`);
+  the notices show it.
 - **Shown**: `GET admin/server` (`temperature`: every sensor, the limit and where it comes from, the guard's state) on the Server page;
   `heat` on `GET admin/tasks/progress` and `GET admin/conversions`, a notice on the Libraries page (Overview and Conversions). Level changes are
   logged as warnings.

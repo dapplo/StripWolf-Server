@@ -2467,8 +2467,10 @@ The link works once, until {1}.</value></data>
   <data name="SettingHint_HeatCoolDownCelsius" xml:space="preserve"><value>How far the temperature must fall below a threshold, for 30 seconds, before the work speeds up again, so it does not switch back and forth.</value></data>
   <data name="SettingLabel_HeatSensor" xml:space="preserve"><value>Sensor</value></data>
   <data name="SettingHint_HeatSensor" xml:space="preserve"><value>Empty: the hottest processor sensor. Otherwise a sensor as the Server page lists it, for example hwmon:coretemp/temp1.</value></data>
-  <data name="HeatPaused_2" xml:space="preserve"><value>Background work is paused because the server is too hot ({0}). It goes on by itself once the temperature is below {1}; reading is not affected.</value></data>
-  <data name="HeatSlow_2" xml:space="preserve"><value>Background work is slowed down because the server is warm ({0}): one book at a time, with rests. It runs at full speed again below {1}.</value></data>
+  <data name="HeatPaused_3" xml:space="preserve"><value>Background work is paused because the server is too hot ({0}). It goes on by itself once the temperature has stayed below {1} for {2} seconds; reading is not affected.</value></data>
+  <data name="HeatPausedCooling" xml:space="preserve"><value>Background work is paused because the server was too hot. The temperature is {0} now; if it stays below {1}, the work goes on by itself in about {2} seconds. Reading is not affected.</value></data>
+  <data name="HeatSlow_3" xml:space="preserve"><value>Background work is slowed down because the server is warm ({0}): one book at a time, with rests. It runs at full speed again once the temperature has stayed below {1} for {2} seconds.</value></data>
+  <data name="HeatSlowCooling" xml:space="preserve"><value>Background work is slowed down because the server was warm: one book at a time, with rests. The temperature is {0} now; if it stays below {1}, the work runs at full speed again in about {2} seconds.</value></data>
   <data name="TemperatureTitle" xml:space="preserve"><value>Temperature</value></data>
   <data name="TemperatureIntro" xml:space="preserve"><value>When the processor gets warm, background work slows down; when it gets hot, it pauses until the server has cooled down. Change the thresholds under Settings, Temperature.</value></data>
   <data name="HeatLevel_NORMAL" xml:space="preserve"><value>Normal speed</value></data>

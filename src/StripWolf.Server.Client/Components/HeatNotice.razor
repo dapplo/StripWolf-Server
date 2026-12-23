@@ -6,13 +6,13 @@
 @if (Heat is { Level: "PAUSED" } paused)
 {
     <div class="notice warn" role="status" data-testid="heat-paused">
-        <span><Icon Name="pause" /> @Text.HeatPaused(paused.Celsius, paused.PauseAt - paused.CoolDown)</span>
+        <span><Icon Name="pause" /> @Text.HeatPaused(paused)</span>
     </div>
 }
 else if (Heat is { Level: "SLOW" } slow)
 {
     <div class="notice" role="status" data-testid="heat-slow">
-        <span>@Text.HeatSlow(slow.Celsius, slow.SlowAt - slow.CoolDown)</span>
+        <span>@Text.HeatSlow(slow)</span>
     </div>
 }
 

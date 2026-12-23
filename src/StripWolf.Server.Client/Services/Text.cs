@@ -1338,11 +1338,15 @@ public static class Text
     /// <summary>A temperature in degrees Celsius ("–" when unknown)</summary>
     public static string Celsius(double? celsius) => celsius is { } c ? c.ToString("0.#", CultureInfo.CurrentCulture) + " °C" : "–";
 
-    /// <summary>The notice while the temperature guard pauses the background work</summary>
-    public static string HeatPaused(double? celsius, int below) => F("HeatPaused_2", Celsius(celsius), Celsius(below));
+    /// <summary>The notice while the temperature guard pauses the background work: how long it must stay cool, or how much of that is left</summary>
+    public static string HeatPaused(HeatStateDto heat) => heat.StepsBackInSeconds is { } left
+        ? F("HeatPausedCooling", Celsius(heat.Celsius), Celsius(heat.PauseAt - heat.CoolDown), left)
+        : F("HeatPaused_3", Celsius(heat.Celsius), Celsius(heat.PauseAt - heat.CoolDown), heat.StepBackSeconds);
 
-    /// <summary>The notice while the temperature guard slows the background work down</summary>
-    public static string HeatSlow(double? celsius, int below) => F("HeatSlow_2", Celsius(celsius), Celsius(below));
+    /// <summary>The notice while the temperature guard slows the background work down: how long it must stay cool, or how much of that is left</summary>
+    public static string HeatSlow(HeatStateDto heat) => heat.StepsBackInSeconds is { } left
+        ? F("HeatSlowCooling", Celsius(heat.Celsius), Celsius(heat.SlowAt - heat.CoolDown), left)
+        : F("HeatSlow_3", Celsius(heat.Celsius), Celsius(heat.SlowAt - heat.CoolDown), heat.StepBackSeconds);
 
     public static string TemperatureTitle => L("TemperatureTitle");
 
