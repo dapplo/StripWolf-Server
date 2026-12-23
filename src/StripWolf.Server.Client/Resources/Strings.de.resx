@@ -65,6 +65,14 @@
   <data name="CustomizeHome" xml:space="preserve"><value>Startseite anpassen</value></data>
   <data name="CustomizeHomeHint" xml:space="preserve"><value>Wähle, welche Reihen du sehen willst und in welcher Reihenfolge. Eine Reihe ohne Bücher oder Serien bleibt ausgeblendet. Wird in diesem Browser für dein Konto gespeichert.</value></data>
   <data name="HomeEmpty" xml:space="preserve"><value>Hier gibt es gerade nichts zu zeigen. Neue Comics und Comics, die du liest, erscheinen hier; mit „Anpassen“ wählst du die Reihen.</value></data>
+  <data name="HomeLibraries" xml:space="preserve"><value>Bibliotheken auf der Startseite</value></data>
+  <data name="HomeLibrariesHint" xml:space="preserve"><value>Alle Reihen zeigen nur diese Bibliotheken. Eine neue Bibliothek wird gezeigt, bis du sie abwählst. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="HomeLibrariesAll" xml:space="preserve"><value>Alle Bibliotheken zeigen</value></data>
+  <data name="HomeLibrariesEmpty" xml:space="preserve"><value>Aus den gewählten Bibliotheken gibt es hier gerade nichts zu zeigen.</value></data>
+  <data name="Only" xml:space="preserve"><value>Nur diese</value></data>
+  <data name="HomeLibraryOnly_1" xml:space="preserve"><value>Nur {0} zeigen</value></data>
+  <data name="HomeLibrariesSome_2" xml:space="preserve"><value>{0} von {1} Bibliotheken</value></data>
+  <data name="MarkSeenAllHint" xml:space="preserve"><value>Die Reihen „Neu hinzugefügt“ und „Kürzlich aktualisiert“ zeigen dann nur noch, was später kommt, in jeder Bibliothek, auch in den hier nicht gezeigten</value></data>
   <data name="HomeLayoutReset" xml:space="preserve"><value>Auf Standard zurücksetzen</value></data>
   <data name="KeepReadingHint" xml:space="preserve"><value>Bücher, die du angefangen hast</value></data>
   <data name="OnDeckHint" xml:space="preserve"><value>Das nächste ungelesene Buch jeder Serie, die du liest</value></data>

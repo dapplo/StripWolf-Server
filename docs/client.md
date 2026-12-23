@@ -30,10 +30,10 @@ Tests live in `tests/StripWolf.Server.Tests/Client/`.
   goes to `returnUrl` only when it is a plain relative path of the app (`Logic/ReturnPath.cs`: no scheme, host, leading slash,
   whitespace or control character), so a sign-in link cannot send the user to another site.
 - Sign-out is `POST /api/stripwolf/v1/logout`.
-- `localStorage` only holds the theme, reader preferences, whether file locations are shown, the rows of the home page and their order, whether the book page shows its
+- `localStorage` only holds the theme, reader preferences, whether file locations are shown, the rows of the home page, their order and its libraries, whether the book page shows its
   cover as a 3D book and whether right-to-left series open right to left (Account, "Reading", on by default; a series' own
   reader settings win) and how long the reader keeps the screen on (Account, "Reading", 10 minutes by default) (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`, `sw.fileLocations.{userId}`,
-  `sw.home.{userId}`: the row names in order, hidden ones with a leading minus,
+  `sw.home.{userId}`: the row names in order, hidden ones with a leading minus, `sw.homeLibraries.{userId}`: the ids of the libraries the home page leaves out,
   `sw.bookCover3d.{userId}`, `sw.reader.followRtl.{userId}`, `sw.reader.book.{id}`: the direction picked in the reader for a book
   with its own reading direction, `sw.reader.keepScreenOn.{userId}`: minutes, 0 off, -1 as long as a book is open).
 

@@ -1,0 +1,56 @@
+@inherits AppComponent
+@* Which libraries the home page shows: a button that names the choice and opens the list; every change applies at once. *@
+
+<div class="account-menu library-picker" @onkeydown="Key">
+    <button type="button" class="btn small" aria-haspopup="true" aria-expanded="@(_open ? "true" : "false")" title="@Text.HomeLibraries" data-testid="home-libraries"
+            @onclick="() => _open = !_open"><Icon Name="library" /> <span class="picked">@Label</span></button>
+    @if (_open)
+    {
+        <div class="menu-dismiss" @onclick="() => _open = false"></div>
+        <div class="menu-popup" role="group" aria-label="@Text.HomeLibraries" data-testid="home-libraries-list">
+            <p class="small muted">@Text.HomeLibrariesHint</p>
+            <ul>
+                @foreach (var library in Session.Libraries)
+                {
+                    var shown = _shown.Contains(library.Id);
+                    <li @key="library.Id">
+                        <label class="check">
+                            <input type="checkbox" checked="@shown" disabled="@(shown && _shown.Count == 1)" @onchange="e => OnChange.InvokeAsync(Libraries.With(library.Id, e.Value is true, Ids))" />
+                            <span>@library.Name</span>
+                        </label>
+                        <button type="button" class="link-btn" aria-label="@Text.HomeLibraryOnly(library.Name)"
+                                @onclick="() => OnChange.InvokeAsync(Libraries.Only(library.Id, Ids))">@Text.Only</button>
+                    </li>
+                }
+            </ul>
+            <button type="button" class="btn small" @onclick="() => OnChange.InvokeAsync(HomeLibraries.All)" data-testid="home-libraries-all">@Text.HomeLibrariesAll</button>
+        </div>
+    }
+</div>
+
+@code {
+    private bool _open;
+    private IReadOnlyList<string> _shown = [];
+
+    /// <summary>The choice now</summary>
+    [Parameter, EditorRequired] public HomeLibraries Libraries { get; set; } = HomeLibraries.All;
+
+    /// <summary>The user changed the choice</summary>
+    [Parameter] public EventCallback<HomeLibraries> OnChange { get; set; }
+
+    private List<string> Ids => [.. Session.Libraries.Select(library => library.Id)];
+
+    private string Label => _shown.Count == Session.Libraries.Count ? Text.AllLibraries
+        : _shown.Count == 1 ? Session.LibraryName(_shown[0])
+        : Text.HomeLibrariesSome(_shown.Count, Session.Libraries.Count);
+
+    protected override void OnParametersSet() => _shown = Libraries.Shown(Ids);
+
+    private void Key(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            _open = false;
+        }
+    }
+}

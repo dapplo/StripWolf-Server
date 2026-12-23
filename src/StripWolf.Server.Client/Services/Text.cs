@@ -87,6 +87,16 @@ public static class Text
     public static string CustomizeHome => L("CustomizeHome");
     public static string CustomizeHomeHint => L("CustomizeHomeHint");
     public static string HomeEmpty => L("HomeEmpty");
+    public static string HomeLibraries => L("HomeLibraries");
+    public static string HomeLibrariesHint => L("HomeLibrariesHint");
+    public static string HomeLibrariesAll => L("HomeLibrariesAll");
+    public static string HomeLibrariesEmpty => L("HomeLibrariesEmpty");
+    public static string Only => L("Only");
+    public static string HomeLibraryOnly(string library) => F("HomeLibraryOnly_1", library);
+
+    /// <summary>"2 of 5 libraries" on the home page's library button</summary>
+    public static string HomeLibrariesSome(int shown, int all) => F("HomeLibrariesSome_2", shown, all);
+
     public static string HomeLayoutReset => L("HomeLayoutReset");
     public static string RecentLists => L("RecentLists");
     public static string RecentListsHint => L("RecentListsHint");
@@ -96,6 +106,7 @@ public static class Text
 
     public static string MarkSeen => L("MarkSeen");
     public static string MarkSeenHint => L("MarkSeenHint");
+    public static string MarkSeenAllHint => L("MarkSeenAllHint");
     public static string MarkedSeen => L("MarkedSeen");
     public static string Undo => L("Undo");
 

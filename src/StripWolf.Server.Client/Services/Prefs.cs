@@ -17,6 +17,7 @@ public sealed class Prefs(Interop interop)
     private const string FileLocationsPrefix = "sw.fileLocations.";
     private const string ExpertFiltersPrefix = "sw.findBooks.expert.";
     private const string HomeLayoutPrefix = "sw.home.";
+    private const string HomeLibrariesPrefix = "sw.homeLibraries.";
     private const string BookCover3DPrefix = "sw.bookCover3d.";
     private const string FollowRightToLeftPrefix = "sw.reader.followRtl.";
     private const string SkipAdsPrefix = "sw.reader.skipAds.";
@@ -57,6 +58,13 @@ public sealed class Prefs(Interop interop)
 
     /// <summary>Saves the user's choice for <see cref="HomeLayoutAsync"/> in this browser</summary>
     public Task SetHomeLayoutAsync(UserDto user, HomeLayout layout) => interop.SetItemAsync(HomeLayoutPrefix + user.Id, layout.ToString());
+
+    /// <summary>The libraries this user's home page shows. Saved per user in this browser; every library until the user chooses.</summary>
+    public async Task<HomeLibraries> HomeLibrariesAsync(UserDto? user) =>
+        user is null ? HomeLibraries.All : HomeLibraries.Parse(await interop.GetItemAsync(HomeLibrariesPrefix + user.Id));
+
+    /// <summary>Saves the user's choice for <see cref="HomeLibrariesAsync"/> in this browser</summary>
+    public Task SetHomeLibrariesAsync(UserDto user, HomeLibraries libraries) => interop.SetItemAsync(HomeLibrariesPrefix + user.Id, libraries.ToString());
 
     /// <summary>
     /// Whether the book page shows the cover as a 3D book (standing upright, turned a little, with page edges, turning towards the

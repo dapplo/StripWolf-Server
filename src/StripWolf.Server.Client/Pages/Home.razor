@@ -7,9 +7,13 @@
 <div class="page-head">
     <h1 tabindex="-1">@Text.Home</h1>
     <div class="actions">
+        @if (Session.Libraries.Count > 1)
+        {
+            <HomeLibraryPicker Libraries="_libraries" OnChange="ChangeLibrariesAsync" />
+        }
         @if (_layout.Shown.Any(row => row.IsRecent() && _content.GetValueOrDefault(row) is { IsEmpty: false }))
         {
-            <button type="button" class="btn small" title="@Text.MarkSeenHint" disabled="@_marking" @onclick="MarkSeenAsync" data-testid="mark-seen"><Icon Name="check" /> @Text.MarkSeen</button>
+            <button type="button" class="btn small" title="@(_filter.Count > 0 ? Text.MarkSeenAllHint : Text.MarkSeenHint)" disabled="@_marking" @onclick="MarkSeenAsync" data-testid="mark-seen"><Icon Name="check" /> @Text.MarkSeen</button>
         }
         <button type="button" class="btn small" @onclick="() => _customizing = true" data-testid="customize-home"><Icon Name="tune" /> @Text.Customize</button>
     </div>
@@ -33,7 +37,11 @@
 else if (_layout.Shown.All(row => _content.GetValueOrDefault(row, RowContent.Empty).IsEmpty))
 {
     <div class="empty">
-        <p>@(Session.Libraries.Count == 0 ? Text.NoLibraries : Text.HomeEmpty)</p>
+        <p>@(Session.Libraries.Count == 0 ? Text.NoLibraries : _filter.Count > 0 ? Text.HomeLibrariesEmpty : Text.HomeEmpty)</p>
+        @if (_filter.Count > 0)
+        {
+            <button type="button" class="btn" @onclick="() => ChangeLibrariesAsync(HomeLibraries.All)">@Text.HomeLibrariesAll</button>
+        }
         @if (Session.IsAdmin && Session.Libraries.Count == 0)
         {
             <a class="btn primary" href="admin/libraries">@Text.NoLibrariesAdmin</a>
@@ -76,6 +84,10 @@ else
     private bool _loading = true;
     private bool _customizing;
     private HomeLayout _layout = HomeLayout.Default;
+    private HomeLibraries _libraries = HomeLibraries.All;
+
+    /// <summary>The libraries the rows are narrowed to; empty: all</summary>
+    private IReadOnlyList<string> _filter = [];
     private readonly Dictionary<HomeRow, RowContent> _content = [];
     private readonly HashSet<HomeRow> _loadingMore = [];
     private RecentStateDto? _recent;
@@ -107,6 +119,9 @@ else
     protected override async Task OnInitializedAsync()
     {
         _layout = await Prefs.HomeLayoutAsync(Session.User);
+        _libraries = await Prefs.HomeLibrariesAsync(Session.User);
+        _filter = Filter();
+        Session.Changed += OnSessionChanged;
         // new books, progress from another device: the shelves follow (without the skeletons)
         OnLiveChange(change => change.TouchesContent() ? LoadAsync() : Task.CompletedTask);
         await LoadAsync();
@@ -122,6 +137,47 @@ else
         }
         // a row that was hidden so far has not been loaded
         await LoadAsync(layout.Shown.Where(row => !_content.ContainsKey(row)));
+    }
+
+    private async Task ChangeLibrariesAsync(HomeLibraries libraries)
+    {
+        _libraries = libraries;
+        if (Session.User is { } user)
+        {
+            await Prefs.SetHomeLibrariesAsync(user, libraries);
+        }
+        await ApplyFilterAsync();
+    }
+
+    private IReadOnlyList<string> Filter() => _libraries.Filter([.. Session.Libraries.Select(library => library.Id)]);
+
+    /// <summary>Loads the rows from their start when they are narrowed to other libraries than before</summary>
+    private async Task ApplyFilterAsync()
+    {
+        var filter = Filter();
+        if (filter.SequenceEqual(_filter))
+        {
+            return;
+        }
+        _filter = filter;
+        await Task.WhenAll(_layout.Shown.ToList().Select(row => LoadAsync(row, ShelfSize)));
+    }
+
+    /// <summary>A library was added or deleted: the picker lists it, and narrowed rows ask for the libraries there are now</summary>
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        if (!IsDisposed && Session.User is not null)
+        {
+            StateHasChanged();
+            await ApplyFilterAsync();
+            StateHasChanged();
+        }
+    });
+
+    public override void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        base.Dispose();
     }
 
     private async Task LoadAsync()
@@ -163,11 +219,22 @@ else
     }
 
     /// <summary>Loads rows in parallel; one failing row does not hide the others</summary>
-    private Task LoadAsync(IEnumerable<HomeRow> rows) => Task.WhenAll(rows.ToList().Select(async row => _content[row] = await LoadAgainAsync(row)));
+    private Task LoadAsync(IEnumerable<HomeRow> rows) => Task.WhenAll(rows.ToList().Select(LoadAgainAsync));
 
     /// <summary>A row's cards again, as many as it showed (at least a page), so a refresh does not throw a reader back to its start</summary>
-    private Task<RowContent> LoadAgainAsync(HomeRow row) =>
-        LoadRowAsync(row, 0, Math.Clamp(_content.GetValueOrDefault(row, RowContent.Empty).Count, ShelfSize, MaxRefresh));
+    private Task LoadAgainAsync(HomeRow row) =>
+        LoadAsync(row, Math.Clamp(_content.GetValueOrDefault(row, RowContent.Empty).Count, ShelfSize, MaxRefresh));
+
+    private async Task LoadAsync(HomeRow row, int size)
+    {
+        var filter = _filter;
+        var content = await LoadRowAsync(row, 0, size);
+        // unless other libraries were chosen meanwhile: that choice loads the row itself
+        if (ReferenceEquals(filter, _filter))
+        {
+            _content[row] = content;
+        }
+    }
 
     private async Task LoadMoreAsync(HomeRow row)
     {
@@ -190,11 +257,11 @@ else
         {
             return row switch
             {
-                HomeRow.KeepReading => Books(await Api.BooksListAsync(new SearchBody().WithoutTrash().Is("readStatus", "IN_PROGRESS").ToJson(), page, size, "readProgress.readDate,desc", Token)),
-                HomeRow.OnDeck => Books(await Api.BooksOnDeckAsync(page, size, Token)),
-                HomeRow.RecentlyAddedBooks => Books(await Api.BooksNewAsync(page, size, Token)),
-                HomeRow.RecentlyAddedSeries => Series(await Api.SeriesNewAsync(page, size, Token)),
-                HomeRow.RecentlyUpdatedSeries => Series(await Api.SeriesUpdatedAsync(page, size, Token)),
+                HomeRow.KeepReading => Books(await Api.BooksListAsync(new SearchBody().WithoutTrash().Is("readStatus", "IN_PROGRESS").AnyOf("libraryId", _filter).ToJson(), page, size, "readProgress.readDate,desc", Token)),
+                HomeRow.OnDeck => Books(await Api.BooksOnDeckAsync(page, size, _filter, Token)),
+                HomeRow.RecentlyAddedBooks => Books(await Api.BooksNewAsync(page, size, _filter, Token)),
+                HomeRow.RecentlyAddedSeries => Series(await Api.SeriesNewAsync(page, size, _filter, Token)),
+                HomeRow.RecentlyUpdatedSeries => Series(await Api.SeriesUpdatedAsync(page, size, _filter, Token)),
                 _ => RowContent.Empty,
             };
         }
