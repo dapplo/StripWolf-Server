@@ -1265,7 +1265,7 @@ section.gone { margin-top: 2rem; }
   .import-folders td.actions { display: flex; flex-wrap: wrap; gap: 6px; }
 }
 
-/* selecting many series or books (SelectionBar, SelectTick): a tick on each card, a bar at the bottom with the actions */
+/* selecting many series or books (SelectionBar, SelectTick): a tick on each card, a bar with the actions below the "Select" button that stays below the app bar */
 [data-select-id] { -webkit-touch-callout: none; }
 .select-tick {
     position: absolute; top: 6px; left: 6px; z-index: 2; width: 28px; height: 28px; padding: 0; border-radius: 50%;
@@ -1292,17 +1292,17 @@ section.gone { margin-top: 2rem; }
 .book-search-table tr.selected td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 
 .selection-bar {
-    position: fixed; left: var(--drawer-w); right: 0; bottom: 0; z-index: 35;
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
-    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
-    background: color-mix(in srgb, var(--bg-raised) 94%, transparent); backdrop-filter: blur(10px);
-    border-top: 1px solid var(--accent); box-shadow: 0 -6px 20px rgb(0 0 0 / 35%);
+    position: sticky; top: var(--appbar-h); z-index: 20; margin-bottom: 12px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px;
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg-raised));
+    border: 1px solid var(--accent); border-radius: var(--radius-sm); box-shadow: var(--shadow);
 }
+/* the keyboard focus never hides behind the bar */
+html:has(.selection-bar) { scroll-padding-top: calc(var(--appbar-h) + 120px); }
 .selection-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.selection-count { font-weight: 700; white-space: nowrap; margin-right: 4px; }
-.selection-actions { display: flex; gap: 6px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
-.selection-actions .btn { flex: none; white-space: nowrap; }
-.selection-spacer { height: 120px; }
+.selection-count { font-weight: 700; margin-right: 4px; }
+.selection-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.selection-actions .btn { white-space: nowrap; }
 /* floating back / top / bottom buttons (ScrollButtons) */
 .scroll-fab {
     position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 34;
@@ -1316,18 +1316,15 @@ section.gone { margin-top: 2rem; }
 .fab-btn:hover { background: var(--bg-hover); }
 .fab-btn svg { width: 22px; height: 22px; }
 .scroll-fab:not([data-scrolled]) .fab-back, .scroll-fab:not([data-up]) .fab-up, .scroll-fab:not([data-down]) .fab-down { display: none; }
-body:has(.selection-bar) .scroll-fab { bottom: calc(96px + env(safe-area-inset-bottom)); }
-body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-bottom)); }
-@media (max-width: 900px) {
-    .selection-bar { left: 0; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
-    .selection-actions { margin-left: 0; width: 100%; justify-content: space-between; }
-    body:has(.selection-bar) .toasts { bottom: calc(124px + env(safe-area-inset-bottom)); }
-}
-/* phones: the actions as icons (their names are their tooltips and accessible names) so all of them fit */
+/* phones: the actions in rows of three, with their names */
 @media (max-width: 600px) {
-    .selection-actions .action-label { display: none; }
-    .selection-actions .btn { padding: 0 14px; min-height: 40px; }
-    .selection-actions .btn svg { width: 22px; height: 22px; }
+    .selection-bar { padding: 6px; }
+    .selection-head { flex-wrap: wrap; gap: 0 4px; width: 100%; }
+    .selection-head .btn { padding: 0 8px; }
+    .selection-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; }
+    .selection-actions .btn { min-width: 0; min-height: 40px; justify-content: flex-start; gap: 5px; padding: 3px 6px; }
+    .selection-actions .btn svg { flex: none; }
+    .selection-actions .action-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; hyphens: auto; text-align: left; font-size: .75rem; line-height: 1.15; }
 }
 
 /* Repeated pages (admin) */

@@ -2326,7 +2326,7 @@ disks (the browser's "Scan speed" page per library; how the test works: `docs/sc
 | Request | Answer |
 |---|---|
 | `GET admin/libraries/{id}/scan-settings` | **200** `{"workers": 4, "diskReads": 4, "readKilobytes": 1024}`: what the library's scans use now, each from the library field (`scanWorkers`, `scanDiskReads`, `scanReadKilobytes`) or else the server setting; `diskReads` is spelled out (no limit = as many as `workers`) |
-| `GET admin/libraries/{id}/scan-history?size=50` | **200** `[ScanHistoryEntryDto]`, newest first (at most 100 are kept per library): every finished scan, deep scan, analysis, scan of watched changes that analyzed books, and every measured run of a scan test (`kind` `TEST`, with `testId` and `testStep`) |
+| `GET admin/libraries/{id}/scan-history?size=50` | **200** `[ScanHistoryEntryDto]`, newest first (at most 100 are kept per library): every finished scan, deep scan, analysis (not the one of the books that uploads and imports stored), scan of watched changes that analyzed books, and every measured run of a scan test (`kind` `TEST`, with `testId` and `testStep`) |
 | `GET admin/libraries/{id}/scan-test` | **200** `ScanTestDto`: the library's latest test (queued, running or ended); **204** when none ran since the server started |
 | `POST admin/libraries/{id}/scan-test` (optional JSON `{"sampleSize": 100}`, 5 to 1000) | **202** `ScanTestDto` (state `QUEUED`); **409** when a test of any library is queued or running (two would share the disks) |
 | `DELETE admin/libraries/{id}/scan-test` | **204**: the queued or running test is cancelled; **404** when there is none |

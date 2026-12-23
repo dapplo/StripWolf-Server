@@ -124,6 +124,7 @@ else if (_page.Content.Count == 0)
 }
 else
 {
+    <SelectionBar Selection="_selection" Books="true" Total="_page.TotalElements" AllIds="AllIdsAsync" />
     <div class="table-wrap">
         <table class="table book-search-table" data-testid="book-search-table">
             <thead>
@@ -179,7 +180,6 @@ else
             </tbody>
         </table>
     </div>
-    <SelectionBar Selection="_selection" Books="true" Total="_page.TotalElements" AllIds="AllIdsAsync" />
     @if (_page.TotalPages > 1)
     {
         <nav class="pager" aria-label="@Text.Pages">

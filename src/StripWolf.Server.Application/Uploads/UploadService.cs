@@ -536,7 +536,7 @@ public sealed class UploadService(
         // A replacement supersedes the original: hidden while this book lives, its place, edited metadata, read progress and
         // read list memberships carried over (IUploadRepository.RecordUploadAsync)
         await uploads.RecordUploadAsync(registered.BookId, user.Id, target.Replaces?.BookId, pages, receivedHash, CancellationToken.None);
-        QueueFollowUps(library, registered);
+        QueueFollowUps(library);
         logger.LogInformation("Upload by {User} stored as book {Book} in library {Library} ({Format}, {Pages} pages)",
             user.Id, registered.BookId, library.Name, format, pages);
         return await books.GetAsync(registered.BookId, user.Id, user.Access, CancellationToken.None)
@@ -628,7 +628,7 @@ public sealed class UploadService(
             var destination = Place(library, folder, baseName, FileNameSanitizer.ExtensionOf(format), path, numbered: true);
             var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored file was not registered");
-            QueueFollowUps(library, registered);
+            QueueFollowUps(library);
             logger.LogInformation("Synced file stored as book {Book} in library {Library} ({Format}, {Pages} pages)", registered.BookId, library.Name, format, analysis.Pages.Count);
             return registered;
         }
@@ -661,7 +661,7 @@ public sealed class UploadService(
                 numbered);
             var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored file was not registered");
-            QueueFollowUps(library, registered);
+            QueueFollowUps(library);
             logger.LogInformation("Imported file stored as book {Book} in library {Library} ({Format}, {Pages} pages)", registered.BookId, library.Name, format,
                 analysis.Pages.Count);
             return (registered.BookId, destination);
@@ -726,9 +726,13 @@ public sealed class UploadService(
         }
     }
 
-    private void QueueFollowUps(Library library, (string BookId, string SeriesId) registered)
+    /// <summary>
+    /// The analysis and the hash of a stored book: one task per library, however many books an import or a series of uploads stores
+    /// (the analysis takes every book not analyzed yet; a book stored while it runs queues the next one)
+    /// </summary>
+    private void QueueFollowUps(Library library)
     {
-        queue.Enqueue(new AnalyzeSeriesTask(library.Id, registered.SeriesId, registered.BookId));
+        queue.Enqueue(new AnalyzePendingTask(library.Id));
         if (library.HashFiles)
         {
             queue.Enqueue(new HashLibraryTask(library.Id));

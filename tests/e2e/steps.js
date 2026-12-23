@@ -26,6 +26,12 @@ step('claim', async (state) => {
   const page = state.page = await newPage(state.browser, 'admin');
   await page.goto('/');
   await page.waitForURL('**/claim');
+  // outside a container a new server first asks whether it is a server or a helper of another one
+  await page.waitForLoadState('networkidle');
+  const setupServer = page.getByTestId('setup-server');
+  if (await setupServer.isVisible()) {
+    await setupServer.click();
+  }
   await page.fill('#claim-email', admin.email);
   await page.fill('#claim-password', admin.password);
   await page.fill('#claim-password2', admin.password);
@@ -382,6 +388,63 @@ step('series-page', async (state) => {
     await page.goBack();
     await page.getByRole('heading', { name: LONG }).waitFor();
     assert.equal(await back.getAttribute('href'), `libraries/${series.libraryId}`);
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
+step('select-many', async (state) => {
+  const page = state.page;
+  const bar = page.locator('.selection-bar');
+  const pinned = async () => Math.abs((await bar.boundingBox()).y - 56) <= 1; // right below the app bar
+  const select = page.getByRole('button', { name: 'Select', exact: true });
+  const cards = page.locator('.grid [data-select-id]');
+  try {
+    for (const size of [{ width: 1280, height: 500 }, { width: 390, height: 600 }]) {
+      await page.setViewportSize(size);
+      await page.goto(`/libraries/${state.libraryId}`);
+      await waitFor(async () => (await cards.count()) === 6, 'the series cards');
+      await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'grid covers');
+      assert.equal(await bar.count(), 0);
+      // the actions open right below the "Select" button, before anything is ticked
+      await select.click();
+      await bar.waitFor();
+      const button = await select.boundingBox();
+      const opened = await bar.boundingBox();
+      assert.ok(opened.y >= button.y + button.height && opened.y - (button.y + button.height) < 24, `bar at ${opened.y}, button ends at ${button.y + button.height}`);
+      const actions = bar.locator('.selection-actions .btn');
+      assert.deepEqual((await actions.allInnerTexts()).map((t) => t.trim()), ['Mark as read', 'Mark as unread', 'Add to collection', 'Shelves', 'Automatic cover', 'Edit metadata']);
+      assert.equal(await bar.locator('.selection-actions .btn:disabled').count(), 6);
+      await shot(page, 'select-start');
+      await cards.nth(0).click();
+      await cards.nth(1).click();
+      await bar.getByText('2 selected').waitFor();
+      assert.equal(await bar.locator('.selection-actions .btn:disabled').count(), 0);
+      // scrolled down, they stay in sight
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await waitFor(pinned, 'the bar below the app bar');
+      await shot(page, 'select-scrolled');
+      await page.keyboard.press('Escape');
+      await waitFor(async () => (await bar.count()) === 0, 'selection mode off');
+
+      // a tick on a cover opens the bar above it without moving that cover, at the top of the page and further down
+      for (const top of [0, 200]) {
+        await page.evaluate((y) => window.scrollTo(0, y), top);
+        await page.waitForTimeout(200);
+        const card = cards.nth(top === 0 ? 0 : 5);
+        await card.hover();
+        const tick = card.locator('.select-tick');
+        const before = (await tick.boundingBox()).y;
+        const at = await tick.boundingBox();
+        await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+        await bar.getByText('1 selected').waitFor();
+        await page.waitForTimeout(200);
+        const after = (await tick.boundingBox()).y;
+        assert.ok(Math.abs(after - before) <= 1, `${size.width} px wide, scrolled ${top}: the ticked cover moved from ${before} to ${after}`);
+        await page.keyboard.press('Escape');
+        await waitFor(async () => (await bar.count()) === 0, 'selection mode off');
+      }
+    }
   } finally {
     await page.setViewportSize({ width: 1280, height: 800 });
   }

@@ -35,6 +35,8 @@
     <button type="button" class="btn select-start" aria-pressed="@(_selection.Active ? "true" : "false")" @onclick="_selection.ToggleMode"><Icon Name="select" /> @Text.Select</button>
 </div>
 
+<SelectionBar Selection="_selection" Total="_total" AllIds="AllIdsAsync" />
+
 @if (_showFilters)
 {
     <div id="browse-filters" class="panel filters">
@@ -80,8 +82,6 @@
 }
 
 <InfiniteSentinel OnLoadMore="LoadMore" HasMore="@(!_loading && _nextPage is not null)" Busy="_busy" />
-
-<SelectionBar Selection="_selection" Total="_total" AllIds="AllIdsAsync" />
 
 @code {
     private const int PageSize = 60;

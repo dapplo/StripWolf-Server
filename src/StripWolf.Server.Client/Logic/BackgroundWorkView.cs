@@ -28,6 +28,13 @@ public static class BackgroundWorkView
     public static (string Type, string Library) Line(BackgroundTaskDto task, IReadOnlyDictionary<string, string> libraryNames) =>
         (Text.TaskType(task.Type), task.LibraryId is null ? Text.BackgroundWorkServer : libraryNames.GetValueOrDefault(task.LibraryId, task.LibraryId));
 
+    /// <summary>
+    /// The waiting tasks as lines: those of one type and library together, with their number (metadata refreshes of 40 series are one
+    /// line), where the first of them waits
+    /// </summary>
+    public static IReadOnlyList<(BackgroundTaskDto Task, int Count)> Waiting(IEnumerable<BackgroundTaskDto> tasks) =>
+        [.. tasks.Where(task => !task.Running).GroupBy(task => (task.Type, task.LibraryId)).Select(group => (group.First(), group.Count()))];
+
     /// <summary>The link to a library's card on the Libraries page (its heading <c>lib-{id}</c>), from a line of the background work</summary>
     public static string CardLink(string libraryId) => "admin/libraries#lib-" + Uri.EscapeDataString(libraryId);
 
@@ -47,7 +54,7 @@ public static class BackgroundWorkView
         }
         return task.Type switch
         {
-            "ScanLibrary" or "ScanChanges" or "AnalyzeLibrary" when scan.Running && IsScan(scan.Kind) => scan.Phase switch
+            "ScanLibrary" or "ScanChanges" or "AnalyzeLibrary" or "AnalyzePending" when scan.Running && IsScan(scan.Kind) => scan.Phase switch
             {
                 ScanPhases.Discovering => Text.FilesFound(scan.FilesFound),
                 ScanPhases.Comparing when scan.FilesFound > 0 => Text.FilesCompared(scan.FilesCompared, scan.FilesFound),
@@ -66,11 +73,12 @@ public static class BackgroundWorkView
     }
 
     /// <summary>
-    /// The books a task still has to go through, from its library's totals: the barcode and OCR searches and the online catalogue
-    /// lookup, whose books are counted whether they run or wait ("36,927 books left"); null for the other types and when none is left
+    /// The books a task still has to go through, from its library's totals: the analysis of the books not analyzed yet, the barcode and
+    /// OCR searches and the online catalogue lookup, whose books are counted whether they run or wait ("36,927 books left"); null for the other types and when none is left
     /// </summary>
     public static string? Left(BackgroundTaskDto task, LibraryStatsDto? stats) => task.Type switch
     {
+        "AnalyzePending" when stats?.BooksNotAnalyzedCount is > 0 and var left => Text.BooksLeft(left),
         "ReadBarcodes" when stats?.BooksBarcodePendingCount is > 0 and var left => Text.BooksLeft(left),
         "ReadIsbnText" when stats?.BooksOcrPendingCount is > 0 and var left => Text.BooksLeft(left),
         "LookupIsbn" when stats?.BooksIsbnLookupPendingCount is > 0 and var left => Text.BooksLeft(left),
