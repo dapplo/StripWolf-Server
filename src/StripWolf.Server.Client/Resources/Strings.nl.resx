@@ -2467,8 +2467,10 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="SettingHint_HeatCoolDownCelsius" xml:space="preserve"><value>Hoe ver de temperatuur 30 seconden lang onder een drempel moet liggen voordat het werk weer sneller gaat, zodat het niet heen en weer schakelt.</value></data>
   <data name="SettingLabel_HeatSensor" xml:space="preserve"><value>Sensor</value></data>
   <data name="SettingHint_HeatSensor" xml:space="preserve"><value>Leeg: de heetste processorsensor. Anders een sensor zoals de pagina Server die toont, bijvoorbeeld hwmon:coretemp/temp1.</value></data>
-  <data name="HeatPaused_2" xml:space="preserve"><value>Het achtergrondwerk is gepauzeerd omdat de server te heet is ({0}). Het gaat vanzelf verder zodra de temperatuur onder {1} ligt; lezen merkt er niets van.</value></data>
-  <data name="HeatSlow_2" xml:space="preserve"><value>Het achtergrondwerk is afgeremd omdat de server warm is ({0}): één boek tegelijk, met pauzes. Onder {1} loopt het weer op volle snelheid.</value></data>
+  <data name="HeatPaused_3" xml:space="preserve"><value>Het achtergrondwerk is gepauzeerd omdat de server te heet is ({0}). Het gaat vanzelf verder zodra de temperatuur {2} seconden onder {1} is gebleven; lezen merkt er niets van.</value></data>
+  <data name="HeatPausedCooling" xml:space="preserve"><value>Het achtergrondwerk is gepauzeerd omdat de server te heet was. Het is nu {0}; blijft het onder {1}, dan gaat het werk over ongeveer {2} seconden vanzelf verder. Lezen merkt er niets van.</value></data>
+  <data name="HeatSlow_3" xml:space="preserve"><value>Het achtergrondwerk is afgeremd omdat de server warm is ({0}): één boek tegelijk, met pauzes. Het loopt weer op volle snelheid zodra de temperatuur {2} seconden onder {1} is gebleven.</value></data>
+  <data name="HeatSlowCooling" xml:space="preserve"><value>Het achtergrondwerk is afgeremd omdat de server warm was: één boek tegelijk, met pauzes. Het is nu {0}; blijft het onder {1}, dan loopt het werk over ongeveer {2} seconden weer op volle snelheid.</value></data>
   <data name="TemperatureTitle" xml:space="preserve"><value>Temperatuur</value></data>
   <data name="TemperatureIntro" xml:space="preserve"><value>Wordt de processor warm, dan gaat het achtergrondwerk langzamer; wordt hij heet, dan pauzeert het tot de server is afgekoeld. De drempels wijzig je onder Instellingen, Temperatuur.</value></data>
   <data name="HeatLevel_NORMAL" xml:space="preserve"><value>Normale snelheid</value></data>

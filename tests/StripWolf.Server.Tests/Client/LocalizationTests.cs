@@ -116,6 +116,21 @@ public partial class LocalizationTests
         Assert.Equal("Something new", Text.ConversionTargetProblem("", null, "Something new", convertOnScan: false));
     }
 
+    [Fact]
+    public void The_heat_notice_says_how_long_the_server_must_stay_cool()
+    {
+        using var _ = new UiCulture("en");
+        var warm = new StripWolf.Server.Contracts.Admin.HeatStateDto("SLOW", 72.5, "k10temp", 75, 85, 5, null, 30);
+
+        Assert.EndsWith("(72.5 °C): one book at a time, with rests. It runs at full speed again once the temperature has stayed below 70 °C for 30 seconds.", Text.HeatSlow(warm));
+        // cool enough now: what is left of that time
+        Assert.EndsWith("The temperature is 60.4 °C now; if it stays below 70 °C, the work runs at full speed again in about 20 seconds.",
+            Text.HeatSlow(warm with { Celsius = 60.4, StepsBackInSeconds = 20 }));
+        var hot = warm with { Level = "PAUSED", Celsius = 86 };
+        Assert.Contains("once the temperature has stayed below 80 °C for 30 seconds", Text.HeatPaused(hot));
+        Assert.Contains("if it stays below 80 °C, the work goes on by itself in about 10 seconds", Text.HeatPaused(hot with { Celsius = 78, StepsBackInSeconds = 10 }));
+    }
+
     [Theory]
     [InlineData("de.UTF-8", "de")]
     [InlineData("nl-BE", "nl")]

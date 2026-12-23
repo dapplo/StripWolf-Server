@@ -1623,7 +1623,7 @@ library; `current` is the running conversion whatever its library:
                       "code": "WRITE_FOLDER_MISSING", "folder": "/volume1/comics-converted"}],
   "paused": {"folder": "/volume1/comics/Extra", "freeBytes": 524288000, "neededBytes": 1180000000, "since": "2026-12-15T06:00:00Z"},
   "backgroundPausedSince": null,
-  "heat": {"level": "NORMAL", "celsius": 61.0, "sensor": "coretemp Package id 0", "slowAt": 75, "pauseAt": 85, "coolDown": 5, "since": null}
+  "heat": {"level": "NORMAL", "celsius": 61.0, "sensor": "coretemp Package id 0", "slowAt": 75, "pauseAt": 85, "coolDown": 5, "since": null, "stepBackSeconds": 30, "stepsBackInSeconds": null}
 }
 ```
 
@@ -1734,7 +1734,7 @@ on "Refresh"; it does not poll.
     "measuredAt": "2026-12-12T17:47:30Z"
   },
   "temperature": {
-    "state": {"level": "SLOW", "celsius": 77.0, "sensor": "coretemp Package id 0", "slowAt": 75, "pauseAt": 85, "coolDown": 5, "since": "2026-12-21T09:12:40Z"},
+    "state": {"level": "SLOW", "celsius": 77.0, "sensor": "coretemp Package id 0", "slowAt": 75, "pauseAt": 85, "coolDown": 5, "since": "2026-12-21T09:12:40Z", "stepBackSeconds": 30, "stepsBackInSeconds": null},
     "limit": 95, "limitSource": "SYNOLOGY",
     "sensors": [
       {"id": "hwmon:coretemp/temp1", "name": "coretemp", "label": "Package id 0", "celsius": 77.0, "highCelsius": 105, "criticalCelsius": 105, "processor": true},
@@ -1765,7 +1765,8 @@ on "Refresh"; it does not poll.
   one book at a time with rests), `PAUSED` (it waits until the server has cooled down), `OFF` (`StripWolf:HeatGuard` false) or
   `NO_SENSOR` (no processor temperature readable; `sensors` may then be empty). `state.celsius` and `state.sensor` are the sensor it goes
   by (`sensorId`), `slowAt` and `pauseAt` the thresholds in °C, `coolDown` how far below one the temperature must fall before it steps
-  back, `since` when it entered its level. `limit` is the temperature it keeps away from and `limitSource` where that comes from:
+  back and `stepBackSeconds` how long it must stay there, `stepsBackInSeconds` how much of that time was left at the last reading
+  (`null` while it is not that cool), `since` when it entered its level. `limit` is the temperature it keeps away from and `limitSource` where that comes from:
   `SYNOLOGY` (the shutdown temperature in the Synology's `scemd.xml`, mounted at `StripWolf:HeatLimitsFile`), `SENSOR` (the sensor's
   critical temperature) or `DEFAULT` (95 °C). `sensors`: every sensor the server can read (Linux `/sys/class/hwmon` and
   `/sys/class/thermal`), hottest first; `id` is what `StripWolf:HeatSensor` takes, `processor` whether the guard may go by it.
@@ -2165,7 +2166,7 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
   "conversionRunning": true,
   "libraries": null,
   "backgroundPausedSince": null,
-  "heat": {"level": "NORMAL", "celsius": 61.0, "sensor": "coretemp Package id 0", "slowAt": 75, "pauseAt": 85, "coolDown": 5, "since": null},
+  "heat": {"level": "NORMAL", "celsius": 61.0, "sensor": "coretemp Package id 0", "slowAt": 75, "pauseAt": 85, "coolDown": 5, "since": null, "stepBackSeconds": 30, "stepsBackInSeconds": null},
   "tasks": null
 }
 ```

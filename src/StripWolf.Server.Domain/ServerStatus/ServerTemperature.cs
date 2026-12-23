@@ -43,7 +43,10 @@ public static class HeatLimitSources
 /// <param name="PauseAt">From this temperature on the background work pauses (°C)</param>
 /// <param name="CoolDown">Degrees below a threshold the temperature must fall before the guard steps back</param>
 /// <param name="Since">When the guard entered the current level (UTC); null at the normal level</param>
-public sealed record HeatState(string Level, double? Celsius, string? Sensor, int SlowAt, int PauseAt, int CoolDown, DateTime? Since);
+/// <param name="StepBackSeconds">How long the temperature must stay that far below a threshold before the guard steps back</param>
+/// <param name="StepsBackInSeconds">How much of that time is left while the temperature is low enough now; null while it is not (or at a level the guard does not step back from)</param>
+public sealed record HeatState(string Level, double? Celsius, string? Sensor, int SlowAt, int PauseAt, int CoolDown, DateTime? Since,
+    int StepBackSeconds = 0, int? StepsBackInSeconds = null);
 
 /// <summary>The temperatures the server can read and what the temperature guard makes of them (<c>GET admin/server</c>)</summary>
 /// <param name="State">What the guard does now</param>

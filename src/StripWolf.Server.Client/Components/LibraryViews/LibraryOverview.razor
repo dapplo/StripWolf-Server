@@ -455,7 +455,8 @@ else
     /// <summary>
     /// While conversions wait or run (or a scan does), the counts are loaded again every few seconds: conversions that no scan
     /// queued send no event. While paused, the same until every taken task waits for the resume: a running task stops only once
-    /// its current book is done, which sends no event either
+    /// its current book is done, which sends no event either. While the temperature guard slows the work down or pauses it, the
+    /// same: its notice says how warm the server is and how long the guard still waits, and nothing may run that sends an event
     /// </summary>
     private async Task RefreshWhileConvertingAsync()
     {
@@ -470,7 +471,7 @@ else
                     _tasksDue = false;
                     await InvokeAsync(ReloadAsync);
                 }
-                else if ((_counts.Values.Any(ScanProgressView.Converting) || Live.RunningScans.Any() || _tasksDue || StoppingForPause) && DateTime.UtcNow - _lastLoad >= CountsInterval)
+                else if ((_counts.Values.Any(ScanProgressView.Converting) || Live.RunningScans.Any() || _tasksDue || StoppingForPause || SlowedForHeat) && DateTime.UtcNow - _lastLoad >= CountsInterval)
                 {
                     _tasksDue = false;
                     await InvokeAsync(ReloadAsync);
@@ -587,6 +588,9 @@ else
     /// <summary>A task was queued, taken or finished: the "Background work" list is loaded again by the timer (tasks that give way
     /// queue themselves again often, so not at every change)</summary>
     private void OnTasksChanged() => _tasksDue = true;
+
+    /// <summary>The temperature guard slows the background work down or pauses it: the notice is kept up to date</summary>
+    private bool SlowedForHeat => _heat is { Level: "SLOW" or "PAUSED" };
 
     /// <summary>Paused, but a task still runs (it finishes its current book first, or ignores the pause like emptying the trash)</summary>
     private bool StoppingForPause => _pausedSince is not null && _tasks.Any(task => task.Running && !task.Paused);

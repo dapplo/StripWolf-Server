@@ -29,6 +29,9 @@ public sealed class TemperatureGuard(ITemperatureSensors sensors, BackgroundPaus
     /// <summary>Readings in a row below the threshold before the guard steps back</summary>
     public const int CoolReadings = 3;
 
+    /// <summary>How long the temperature must stay below the threshold before the guard steps back: <see cref="CoolReadings"/> readings</summary>
+    public static readonly int StepBackSeconds = (int)(CoolReadings * Interval.TotalSeconds);
+
     private readonly Lock _lock = new();
     private ServerTemperature _report = new(new HeatState(HeatLevels.Normal, null, null, 0, 0, 0, null), DefaultLimit, HeatLimitSources.Default, [], null);
     private int _coolReadings;
@@ -106,10 +109,12 @@ public sealed class TemperatureGuard(ITemperatureSensors sensors, BackgroundPaus
             if (!options.HeatGuard)
             {
                 level = HeatLevels.Off;
+                _coolReadings = 0;
             }
             else if (sensor is null)
             {
                 level = HeatLevels.NoSensor;
+                _coolReadings = 0;
             }
             else
             {
@@ -117,7 +122,8 @@ public sealed class TemperatureGuard(ITemperatureSensors sensors, BackgroundPaus
                 level = Next(current, sensor.Celsius, slowAt, pauseAt, coolDown, ref _coolReadings);
             }
             var since = level == previous.Level ? previous.Since : level is HeatLevels.Slow or HeatLevels.Paused ? now : null;
-            state = new HeatState(level, sensor?.Celsius, sensor is null ? null : Describe(sensor), slowAt, pauseAt, coolDown, since);
+            int? stepsBackIn = _coolReadings > 0 ? (int)((CoolReadings - _coolReadings) * Interval.TotalSeconds) : null;
+            state = new HeatState(level, sensor?.Celsius, sensor is null ? null : Describe(sensor), slowAt, pauseAt, coolDown, since, StepBackSeconds, stepsBackIn);
             _report = new ServerTemperature(state, limit, source, readings, now, sensor?.Id);
         }
         pause.SetHeat(state);
@@ -218,12 +224,12 @@ public sealed class TemperatureGuard(ITemperatureSensors sensors, BackgroundPaus
         switch (state.Level)
         {
             case HeatLevels.Paused:
-                logger.LogWarning("The processor is at {Celsius} °C ({Sensor}), the pause threshold is {PauseAt} °C: background work pauses until it is below {Below} °C",
-                    state.Celsius, state.Sensor, state.PauseAt, state.PauseAt - state.CoolDown);
+                logger.LogWarning("The processor is at {Celsius} °C ({Sensor}), the pause threshold is {PauseAt} °C: background work pauses until it stays below {Below} °C for {Seconds} s",
+                    state.Celsius, state.Sensor, state.PauseAt, state.PauseAt - state.CoolDown, state.StepBackSeconds);
                 break;
             case HeatLevels.Slow:
-                logger.LogWarning("The processor is at {Celsius} °C ({Sensor}), the slow-down threshold is {SlowAt} °C: background work runs one book at a time with rests until it is below {Below} °C",
-                    state.Celsius, state.Sensor, state.SlowAt, state.SlowAt - state.CoolDown);
+                logger.LogWarning("The processor is at {Celsius} °C ({Sensor}), the slow-down threshold is {SlowAt} °C: background work runs one book at a time with rests until it stays below {Below} °C for {Seconds} s",
+                    state.Celsius, state.Sensor, state.SlowAt, state.SlowAt - state.CoolDown, state.StepBackSeconds);
                 break;
             case HeatLevels.Normal when previous.Level is HeatLevels.Slow or HeatLevels.Paused:
                 logger.LogInformation("The processor cooled down to {Celsius} °C: background work runs at its speed again", state.Celsius);
