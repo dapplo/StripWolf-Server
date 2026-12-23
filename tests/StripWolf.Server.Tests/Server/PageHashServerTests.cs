@@ -210,6 +210,73 @@ public class PageHashServerTests
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync("/api/stripwolf/v1/admin/page-hashes", new { hash = CreditsHash, action = "IGNORE" }, Ct)).StatusCode);
     }
 
+    /// <summary>The page the book's cover is made from, and whether the thumbnail shows the credit page (nearly white)</summary>
+    private static async Task<(int Page, bool Credits)> CoverAsync(HttpClient client, string bookId)
+    {
+        var page = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/cover", Ct)))["page"]!.GetValue<int>();
+        using var image = SixLabors.ImageSharp.Image.Load<Rgba32>(await client.GetByteArrayAsync($"/api/stripwolf/v1/books/{bookId}/thumbnail", Ct));
+        var middle = image[image.Width / 2, image.Height / 2];
+        return (page, middle is { R: > 230, G: > 230, B: > 230 });
+    }
+
+    [Fact]
+    public async Task A_cover_is_not_made_from_a_skipped_page()
+    {
+        using var server = new TestServer();
+        for (var i = 1; i <= 5; i++)
+        {
+            WriteComic(Path.Combine(server.LibraryPath, "Series", $"Book {i}.cbz"), 20 + i * 20, creditsFirst: i != 5);
+        }
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var comics = await LibraryAsync(admin, "Comics", server.LibraryPath, hashPages: true);
+        await DocumentTests.SettleAsync(server);
+        var books = await BookIdsAsync(admin);
+        var thumbnails = server.Services.GetRequiredService<IThumbnailRepository>();
+        Assert.Equal((1, true), await CoverAsync(admin, books["Book 1"]));
+        async Task<string> ThumbnailIdAsync(string book) =>
+            (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books[book]}", Ct)))["thumbnailId"]!.GetValue<string>();
+        var untouched = await ThumbnailIdAsync("Book 5");
+        // a person chose the credit page of one book: that stays
+        (await admin.PutAsJsonAsync($"/api/stripwolf/v1/books/{books["Book 3"]}/cover", new { page = 1, mode = "WHOLE_PAGE" }, Ct)).EnsureSuccessStatusCode();
+        // a cover of an older version: its page was not kept
+        await server.Services.GetRequiredService<Database>().WriteAsync(session =>
+        {
+            session.Exec($"UPDATE thumbnail SET page = NULL WHERE owner_id = '{books["Book 2"]}'");
+            return true;
+        }, Ct);
+
+        // marked to skip: the covers made from it are made again at once, from the first page readers show; no other cover is
+        (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/page-hashes", new { hash = CreditsHash, action = "DELETE_AUTO" }, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        foreach (var book in new[] { "Book 1", "Book 2", "Book 4" })
+        {
+            Assert.Equal((2, false), await CoverAsync(admin, books[book]));
+        }
+        Assert.Equal((1, true), await CoverAsync(admin, books["Book 3"]));
+        Assert.Equal(untouched, await ThumbnailIdAsync("Book 5"));
+        Assert.Equal(0, await thumbnails.CountOutdatedCoversAsync(comics, null, Ct));
+
+        // a new analysis keeps both, and a book added later gets the right cover once its page is hashed
+        (await admin.PostAsync($"/api/v1/books/{books["Book 1"]}/analyze", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/v1/books/{books["Book 3"]}/analyze", null, Ct)).EnsureSuccessStatusCode();
+        WriteComic(Path.Combine(server.LibraryPath, "Series", "Book 6.cbz"), 200);
+        (await admin.PostAsync($"/api/v1/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        books = await BookIdsAsync(admin);
+        Assert.Equal((2, false), await CoverAsync(admin, books["Book 1"]));
+        Assert.Equal((1, true), await CoverAsync(admin, books["Book 3"]));
+        Assert.Equal((2, false), await CoverAsync(admin, books["Book 6"]));
+
+        // no longer skipped: the first page is the cover again
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/stripwolf/v1/admin/page-hashes/{CreditsHash}", Ct)).StatusCode);
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal((1, true), await CoverAsync(admin, books["Book 1"]));
+
+        // a first page typed Advertisement by a person is not the cover either
+        (await admin.PutAsJsonAsync($"/api/stripwolf/v1/books/{books["Book 4"]}/pages/1/type", new { type = "Advertisement", doublePage = false }, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal((2, false), await CoverAsync(admin, books["Book 4"]));
+    }
+
     [Fact]
     public async Task Books_analyzed_before_the_checksums_were_stored_get_them_from_the_entry_list()
     {

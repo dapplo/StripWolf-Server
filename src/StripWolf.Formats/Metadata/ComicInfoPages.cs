@@ -140,12 +140,33 @@ public static class ComicInfoPages
         return result;
     }
 
-    /// <summary>The 1-based number of the first page typed FrontCover, or 1 (the first image) when there is none.</summary>
-    public static int CoverPage(IReadOnlyList<string?> pageTypes)
+    /// <summary>
+    /// The 1-based number of the page a book's cover is made from: the first page typed FrontCover, else the first page that is not
+    /// typed Deleted or Advertisement, else 1 (the first image).
+    /// </summary>
+    public static int CoverPage(IReadOnlyList<string?> pageTypes) => CoverPage(pageTypes, null);
+
+    /// <summary>
+    /// As <see cref="CoverPage(IReadOnlyList{string?})"/>, for a book with pages a reader skips: without a page typed FrontCover the
+    /// cover is the first page a reader shows, so a scanner's credit page in front of the cover does not become the cover. A page
+    /// typed FrontCover is the cover even when it is skipped: somebody said so.
+    /// </summary>
+    /// <param name="pageTypes">The ComicInfo types of each page in order (null where none is stated)</param>
+    /// <param name="hiddenPages">1-based numbers of further pages a reader skips, such as those a server marks as skipped</param>
+    public static int CoverPage(IReadOnlyList<string?> pageTypes, IReadOnlySet<int>? hiddenPages)
     {
         for (var i = 0; i < pageTypes.Count; i++)
         {
             if (ComicPageTypes.Contains(pageTypes[i], ComicPageTypes.FrontCover))
+            {
+                return i + 1;
+            }
+        }
+
+        for (var i = 0; i < pageTypes.Count; i++)
+        {
+            if (hiddenPages?.Contains(i + 1) != true && !ComicPageTypes.Contains(pageTypes[i], ComicPageTypes.Deleted)
+                && !ComicPageTypes.Contains(pageTypes[i], ComicPageTypes.Advertisement))
             {
                 return i + 1;
             }

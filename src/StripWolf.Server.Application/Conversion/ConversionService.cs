@@ -2016,14 +2016,15 @@ public sealed class ConversionService(
             },
         };
         var isPdf = PdfPages.IsPdf(info);
+        var cover = BookPageInfo.CoverPageOf(pages);
         foreach (var page in pages)
         {
-            if (page.PageType is not null || page.DoublePage || page.Bookmark is not null || page.Number == 1)
+            if (page.PageType is not null || page.DoublePage || page.Bookmark is not null || page.Number == cover)
             {
                 comicInfo.Pages.Add(new ComicInfoPage
                 {
                     Image = page.Number - 1,
-                    Type = page.PageType ?? (page.Number == 1 ? "FrontCover" : null),
+                    Type = page.PageType ?? (page.Number == cover ? "FrontCover" : null),
                     DoublePage = page.DoublePage,
                     Bookmark = page.Bookmark,
                     // a PDF page's size is the scaled page box, not always the size of the image in the CBZ (a passed-through JPEG)

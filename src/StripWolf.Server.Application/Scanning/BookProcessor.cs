@@ -194,8 +194,11 @@ public sealed class BookProcessor(
         var ready = analysis.Status == MediaStatus.Ready && analysis.Pages.Count > 0;
         if (ready && path is not null && analysis.Format is not null)
         {
-            // the first page typed FrontCover, else the first image; the part of it a person chose, else the automatic choice
-            var cover = ComicInfoPages.CoverPage(pageData.Select(data => data.Type).ToList());
+            // the first page typed FrontCover, else the first one readers show, by the stored pages: they know a person's page types and
+            // the skipped repeated pages (a new analysis keeps their hashes); the part of it a person chose, else the automatic choice
+            var cover = await books.GetPageInfosAsync(book.Id, LibraryAccess.System, cancellationToken) is { } stored && stored.Count == analysis.Pages.Count
+                ? BookPageInfo.CoverPageOf(stored)
+                : ComicInfoPages.CoverPage(pageData.Select(data => data.Type).ToList());
             var sizes = analysis.Pages.Select((page, i) => (page.Width ?? pageData[i].Width, page.Height ?? pageData[i].Height)).ToList();
             var crop = await CoverCropAsync(book.Id, cover, sizes, analysis.ComicInfo?.GetReadingDirection() == ReadingDirections.RightToLeft, cancellationToken);
             if (analysis.Format is BookFormat.Pdf)
@@ -408,7 +411,7 @@ public sealed class BookProcessor(
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated,
                 async destination => { var details = await WritePdfCoverAsync(path, coverPage - 1, crop, destination, cancellationToken); used = details.Crop; return details; },
                 cancellationToken);
-            var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
+            var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail with { Page = coverPage > 0 ? coverPage : null }, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
             await RememberFoldAsync(bookId, coverPage, crop, used, cancellationToken);
             return true;
@@ -432,7 +435,7 @@ public sealed class BookProcessor(
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated,
                 async destination => { var details = await WriteCoverAsync(path, format, findEntry, crop, destination, cancellationToken); used = details.Crop; return details; },
                 cancellationToken);
-            var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
+            var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail with { Page = coverPage > 0 ? coverPage : null }, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
             await RememberFoldAsync(bookId, coverPage, crop, used, cancellationToken);
             return true;

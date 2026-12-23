@@ -84,6 +84,16 @@ public interface IThumbnailRepository
     /// <summary>How many books <see cref="ListWideCoversAsync"/> would list after <paramref name="afterBookId"/></summary>
     Task<int> CountWideCoversAsync(string libraryId, string? afterBookId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Books of a library (ids after <paramref name="afterBookId"/>, in id order, at most <paramref name="limit"/>) whose generated cover
+    /// was made from another page than the one it is made from now (<see cref="BookPageInfo.CoverPageOf"/>): its first page became one
+    /// readers skip, or is no longer. Books whose cover a person chose are left out.
+    /// </summary>
+    Task<List<string>> ListOutdatedCoversAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>How many books <see cref="ListOutdatedCoversAsync"/> would list after <paramref name="afterBookId"/></summary>
+    Task<int> CountOutdatedCoversAsync(string libraryId, string? afterBookId, CancellationToken cancellationToken = default);
+
     /// <summary>The book a person chose for a series' cover (null: none)</summary>
     Task<string?> GetSeriesCoverBookAsync(string seriesId, CancellationToken cancellationToken = default);
 

@@ -46,8 +46,8 @@ public sealed record ThumbnailRecord(
 }
 
 
-/// <summary>A thumbnail to store</summary>
-public sealed record NewThumbnail(string Type, string FileName, string MediaType, long FileSize, int Width, int Height);
+/// <summary>A thumbnail to store; <paramref name="Page"/>: the page of the book (1-based) a generated cover was made from, null when it is not one</summary>
+public sealed record NewThumbnail(string Type, string FileName, string MediaType, long FileSize, int Width, int Height, int? Page = null);
 
 
 /// <summary>Result of adding a thumbnail: the new row and the files of rows it replaced (delete them from disk)</summary>

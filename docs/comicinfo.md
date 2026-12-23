@@ -64,7 +64,7 @@ Rules:
 | `Review` | `book_comicinfo.review` | `metadata.comicInfo.review` | book details |
 | `GTIN` | `book_metadata.isbn` (only a valid ISBN, as ISBN-13; `isbn_source` `COMICINFO`) and `book_comicinfo.gtin` (as written) | `metadata.isbn`, `metadata.isbnSource`, `metadata.comicInfo.gtin` | full-text search (also by ISBN with hyphens or as ISBN-10); book details when it is not the ISBN. A book without `GTIN` may get its ISBN from the barcode on its last page instead (`importBarcodeIsbn`, `isbn_source` `BARCODE`; `docs/architecture.md`, "Barcodes"); a book with any `GTIN` is not searched. A `GTIN` that is not an ISBN groups duplicates (`GTIN` groups of `GET admin/duplicates`, `book_gtin`) |
 | `Pages/Page@Image` | the page number (Image + 1) | `GET /api/stripwolf/v1/books/{id}/pages` (`number`) | mapping of the attributes below |
-| `Pages/Page@Type` | `media_page.page_type` (normalized, space separated) | `PageDto.type` | cover (first `FrontCover`, else the first image); the browser reader skips `Deleted` pages and, with "skip advertisements" (on by default), `Advertisement` pages, and the 3D book takes none of them for its back cover; thumbnail labels; `pageType` search condition |
+| `Pages/Page@Type` | `media_page.page_type` (normalized, space separated) | `PageDto.type` | cover (first `FrontCover`, else the first page the reader does not skip); the browser reader skips `Deleted` pages and, with "skip advertisements" (on by default), `Advertisement` pages, and the 3D book takes none of them for its back cover; thumbnail labels; `pageType` search condition |
 | `Pages/Page@DoublePage` | `media_page.double_page` | `PageDto.doublePage` | browser reader: a declared double page is shown alone in double-page mode (else a landscape page is) |
 | `Pages/Page@Bookmark` | `media_page.bookmark` | `PageDto.bookmark` | browser reader: bookmark list (toolbar, key B) and marks on the page slider |
 | `Pages/Page@ImageWidth`, `ImageHeight` | `media_page.width`, `height`, only where the server measured none | `PageDto.width`, `height` | page layout |
@@ -86,7 +86,7 @@ a ComicInfo.xml (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB") gets a ComicI
 PDF's `/Title`; usually the scan has filled the book title from it already, docs/architecture.md, "PDF metadata"), `Series`, `Number`, `Summary` (else the PDF's `/Subject`), `Notes` ("Converted by StripWolf Server from PDF",
 "EPUB", "a solid RAR archive" or "a solid 7z archive"), `Year`/`Month`/`Day`, the author roles (`Writer` defaults to the PDF's `/Author`), `Publisher`, `Genre`, `Tags` (else the
 PDF's `/Keywords`), `Web`, `PageCount`, `LanguageISO`, `GTIN`, `Manga` (`YesAndRightToLeft` for a right-to-left series) and
-`Pages`: the first image is `FrontCover` unless the book says otherwise, page types and double pages as stored, and the PDF's
+`Pages`: the page the cover is made from is `FrontCover` unless the book says otherwise, page types and double pages as stored, and the PDF's
 outline (bookmarks) as `Bookmark` on the page each entry points to. EPUB metadata (OPF) is read as if it were a ComicInfo.xml:
 `dc:title` → `Title`, `dc:creator` by MARC relator (`aut` → `Writer`, `art`/`ill` → `Penciller`, `clr` → `Colorist`, `cov` →
 `CoverArtist`, `edt` → `Editor`, `trl` → `Translator`), `dc:publisher`, `dc:language`, `dc:date`, `dc:description`, `dc:subject`

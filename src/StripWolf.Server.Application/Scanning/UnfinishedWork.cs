@@ -83,6 +83,7 @@ public sealed class UnfinishedWork(TaskQueue queue, ILibraryRepository libraries
         yield return (new ApplyIdentificationFileTask(library.Id), token => services.GetRequiredService<Identification.KnownIdentificationService>().HasWorkAsync(library, token));
         yield return (new ReadBarcodesTask(library.Id), token => services.GetRequiredService<Barcodes.BarcodeService>().HasWorkAsync(library, token));
         yield return (new HashPagesTask(library.Id), token => services.GetRequiredService<PageHashes.PageHashService>().HasWorkAsync(library, token));
+        yield return (new RemakeCoversTask(library.Id), token => services.GetRequiredService<Covers.CoverService>().HasOutdatedCoversAsync(library, token));
         yield return (new CropWideCoversTask(library.Id), token => services.GetRequiredService<Covers.CoverService>().HasWideCoversAsync(library, token));
         yield return (new ReadPanelsTask(library.Id), token => services.GetRequiredService<Panels.PanelService>().HasWorkAsync(library, token));
         yield return (new ReadIsbnTextTask(library.Id), token => services.GetRequiredService<Ocr.OcrService>().HasWorkAsync(library, token));

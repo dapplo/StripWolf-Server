@@ -372,7 +372,9 @@ default title, and its books' titles and numbers, are read from the names: `docs
 
 ### Covers
 
-A book's generated cover is made from its cover page (the first page typed `FrontCover`, else page 1) by `BookProcessor`. **Wrap-around
+A book's generated cover is made from its cover page by `BookProcessor`: the first page typed `FrontCover`, else the first page readers
+show, so not a scanner's page in front of the cover that is skipped as a repeated page or typed `Deleted` or `Advertisement`
+(`ComicInfoPages.CoverPage` in Formats, `CoverPageSql` in SQL; page 1 when there is no such page). **Wrap-around
 scans** (back cover, spine and front cover side by side on page 1) show only their front cover: `StripWolf.Formats.Images.CoverCrop.Automatic`
 crops a page that is at least 1.2 times wider than high when the book's other pages are upright (their median width/height at most
 0.9): it keeps a strip at the right edge (left for a series read right to left, or a ComicInfo `Manga` of `YesAndRightToLeft`) as wide
@@ -403,6 +405,13 @@ A person (admin) can choose instead (`Covers/CoverService.cs`, `docs/stripwolf-a
 
 Many books at once go back to the automatic choice with `POST covers/automatic` (the browser's multi-select): an `AutomaticCoversTask`
 per library (immediate, beside the background work, not kept over a restart) sets each book's cover page to `AUTOMATIC`, as the dialog does.
+
+`thumbnail.page` keeps the page a generated cover was made from. When another page becomes the cover page, because an admin marks or
+unmarks a repeated page or the option `hashPages` changes, `RemakeCoversTask` makes exactly those covers again
+(`ThumbnailRepository.ListOutdatedCoversAsync`; covers made before the column existed count as made from the first `FrontCover`, else
+page 1). An admin's decision queues it at once beside the background work; after the hashing of repeated pages, after a scan and at start it runs with low priority as
+the catch-up task `OUTDATED_COVERS`. A book with a chosen part of a page (`book_cover`) keeps its cover: choosing one also types the
+page `FrontCover`. Uploaded posters and artwork files stay selected.
 
 Covers made before the automatic crop existed are fixed by `CropWideCoversTask` (low priority, queued for every library at start):
 it lists books without a chosen crop whose cover page is wide and whose generated cover is still wider than high
@@ -908,7 +917,7 @@ An admin decides per hash (`page_hash`, Komga's actions): DELETE_AUTO or DELETE_
 it off the list of unknown hashes (hashes of at least the minimum number of different books without a decision). Files are never
 changed: `GetPageInfosAsync` marks a page `Skip` when its hash has a skipping decision and its book's library has `hash_pages`
 (`PageHashSql.Skipped`, the primary key and `ix_media_page_hash`), unless every page of the book would be skipped. The StripWolf API
-sends it as the page field `skip`; the browser reader skips it like a ComicInfo `Deleted` page; the page keeps its number, is
+sends it as the page field `skip`; the browser reader skips it like a ComicInfo `Deleted` page; a cover is not made from it (see "Covers"); the page keeps its number, is
 still served, and read progress counts it as before. Turning the option off stops the skipping and the hashing; the stored hashes
 stay. Endpoints: `docs/stripwolf-api.md`, "Repeated pages", and Komga's `/api/v1/page-hashes`.
 

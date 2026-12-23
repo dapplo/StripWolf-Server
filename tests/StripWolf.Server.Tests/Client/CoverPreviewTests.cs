@@ -18,6 +18,14 @@ public class CoverPreviewTests
         Assert.Null(CoverPreview.CoverPage([]));
     }
 
+    [Fact]
+    public void A_page_the_reader_skips_in_front_of_the_cover_is_not_the_cover()
+    {
+        var scanner = Page(1) with { Skip = true };
+        Assert.Equal(2, CoverPreview.CoverPage([scanner, Page(2), Page(3)])!.Number);
+        Assert.Equal(1, CoverPreview.CoverPage([scanner with { Type = "FrontCover" }, Page(2)])!.Number);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("Story")]
