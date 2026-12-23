@@ -1,6 +1,7 @@
 @inherits AppComponent
 @implements IAsyncDisposable
-@* The bar of a page's selection mode: how many are selected, select all, and what can be done with them all at once *@
+@* The bar of a page's selection mode: how many are selected, select all, and what can be done with them all at once.
+   Put it right below the row with the page's "Select" button: it opens there and stays in sight while the page scrolls *@
 
 @if (Selection.Active)
 {
@@ -34,7 +35,6 @@
             }
         </div>
     </div>
-    <div class="selection-spacer" aria-hidden="true"></div>
 }
 
 @if (_confirmUnread)
@@ -84,6 +84,7 @@
     private IJSObjectReference? _handlers;
     private DotNetObjectReference<SelectionBar>? _self;
     private bool _gone;
+    private bool _shown;
 
     private bool LoadsMore => AllIds is not null && Total is { } total && total > Selection.Order().Count;
 
@@ -98,6 +99,15 @@
             if (_gone)
             {
                 await Interop.DisposeObjectAsync(_handlers);
+                return;
+            }
+        }
+        if (_shown != Selection.Active)
+        {
+            _shown = Selection.Active;
+            if (_shown)
+            {
+                await Interop.CallOnAsync(_handlers, "keepCardInPlace");
             }
         }
     }

@@ -367,10 +367,14 @@ export function installSearchShortcut(selector) {
  */
 export function installSelection(dotnet) {
     let timer = 0, startX = 0, startY = 0, swallowUntil = 0;
+    // the card or row last pressed and where it was: the selection bar opens above it and must not push it away
+    let pressed = null, pressedTop = 0;
     const cancel = () => { if (timer) { clearTimeout(timer); timer = 0; } };
     const onDown = e => {
         // a new touch: the click of an earlier long press can no longer come
         swallowUntil = 0;
+        pressed = e.target.closest && e.target.closest('[data-select-id], .book-search-table tr');
+        pressedTop = pressed ? pressed.getBoundingClientRect().top : 0;
         if (e.pointerType === 'mouse' || !e.isPrimary) return;
         const card = e.target.closest && e.target.closest('[data-select-id]');
         if (!card) return;
@@ -394,6 +398,7 @@ export function installSelection(dotnet) {
     };
     const onContext = e => { if (timer || Date.now() < swallowUntil) { e.preventDefault(); } };
     const onKey = e => {
+        pressed = null;
         if (e.key !== 'Escape' || document.querySelector('.modal')) return;
         dotnet.invokeMethodAsync('Escape').catch(() => { });
     };
@@ -406,6 +411,13 @@ export function installSelection(dotnet) {
     window.addEventListener('contextmenu', onContext, true);
     document.addEventListener('keydown', onKey);
     return {
+        // the bar just opened: scroll by what it moved the pressed card, so the next click lands on the card the user sees there
+        keepCardInPlace() {
+            if (pressed && pressed.isConnected) {
+                window.scrollBy({ top: pressed.getBoundingClientRect().top - pressedTop, behavior: 'instant' });
+            }
+            pressed = null;
+        },
         dispose() {
             cancel();
             window.removeEventListener('pointerdown', onDown, true);

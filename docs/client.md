@@ -302,7 +302,8 @@ select many series or books at once and act on all of them (`SelectionBar`, `Sel
 - **Ranges**: Shift with a click selects everything from the last ticked item to the clicked one, in the page's order.
   "Select all" takes every item of the page; where the page loads while scrolling (library grids, "Find books") it says
   "Select all N" and loads the ids of all N first. On "Find books" ticks stay while paging through the results.
-- **Actions** (the bar at the bottom; icons only on a phone): mark read or unread (unread asks first: it removes the progress),
+- **Actions** (the bar right below the "Select" button, which stays below the app bar while the page scrolls; it shows its
+  actions before anything is ticked, and opening it by a tick keeps that cover where it was, `keepCardInPlace`): mark read or unread (unread asks first: it removes the progress),
   and for admins add to a collection (series) or read list (books, appended in selection order), put on or take off a shelf
   (series), and "Edit metadata": add or remove single tags, genres, labels or authors, set status, reading direction,
   publisher, language or age rating, or shift book numbers. Empty fields change nothing; changed fields get locked, as in the
