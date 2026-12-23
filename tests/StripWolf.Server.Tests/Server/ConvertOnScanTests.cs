@@ -213,6 +213,23 @@ public class ConvertOnScanTests
     }
 
     [Fact]
+    public async Task A_failed_library_conversion_leaves_no_folder_behind()
+    {
+        using var server = Server();
+        server.Settings["StripWolf:MaxImagePixels"] = "20000";
+        Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Scans"));
+        File.WriteAllBytes(Path.Combine(server.LibraryPath, "Scans", "Scans 1.pdf"), TestPdf.RawGrayImage(200, 300));
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var writePath = Path.Combine(server.Root, "extra");
+        await LibraryAsync(admin, new { name = "Docs", root = server.LibraryPath, writePath });
+        await DocumentTests.SettleAsync(server);
+
+        Assert.Single((await OverviewAsync(admin))["failures"]!.AsArray());
+        Assert.True(Directory.Exists(writePath));
+        Assert.Empty(Directory.GetFileSystemEntries(writePath));
+    }
+
+    [Fact]
     public async Task New_libraries_convert_into_their_write_folder_by_default_and_the_books_stay_the_same()
     {
         using var server = Server();

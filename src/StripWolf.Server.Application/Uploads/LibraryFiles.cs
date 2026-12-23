@@ -62,21 +62,19 @@ public static class LibraryFiles
 
     /// <summary>
     /// The folder of a converted CBZ: <paramref name="relativeFolder"/> (the original's folder relative to its library folder, "" for
-    /// the top, '/' separated) inside <see cref="LibraryRoots.ConvertedFolderName"/> of the write folder, created when missing
+    /// the top, '/' separated) inside <see cref="LibraryRoots.ConvertedFolderName"/> of the write folder, created when missing (and
+    /// removed again with the lease when nothing was stored in it)
     /// </summary>
-    public static string EnsureConvertedFolder(Library library, string relativeFolder) =>
-        EnsurePlainFolders(WritableRoot(library), [LibraryRoots.ConvertedFolderName, .. Components(relativeFolder)]);
+    public static FolderLease OpenConvertedFolder(Library library, string relativeFolder) =>
+        OpenPlainFolders(WritableRoot(library), [LibraryRoots.ConvertedFolderName, .. Components(relativeFolder)]);
 
     /// <summary>
-    /// The folder for a series, created when missing: a sanitized folder path relative to the write folder ('/' separated: a series
+    /// The folder for a series, created when missing (and removed again with the lease when nothing was stored in it): a sanitized folder path relative to the write folder ('/' separated: a series
     /// of the root in a sub-folder keeps its place, so the scanner sees it as part of that series), or null/empty for the write
     /// folder itself. Every component must be a plain folder (no link) whose canonical path is its lexical one.
     /// </summary>
-    public static string EnsureSeriesFolder(Library library, string? folderPath)
-    {
-        var root = WritableRoot(library);
-        return string.IsNullOrEmpty(folderPath) ? root : EnsurePlainFolders(root, Components(folderPath));
-    }
+    public static FolderLease OpenSeriesFolder(Library library, string? folderPath) =>
+        OpenPlainFolders(WritableRoot(library), Components(folderPath ?? ""));
 
     private static List<string> Components(string relative)
     {
@@ -88,14 +86,15 @@ public static class LibraryFiles
         return components;
     }
 
-    private static string EnsurePlainFolders(string root, IReadOnlyList<string> components)
+    private static FolderLease OpenPlainFolders(string root, IReadOnlyList<string> components)
     {
-        var folder = root.TrimEnd(Path.DirectorySeparatorChar);
+        root = root.TrimEnd(Path.DirectorySeparatorChar);
         foreach (var component in components)
         {
             CheckSingleComponent(component);
-            var parent = folder;
-            folder = Path.Join(parent, component);
+        }
+        return FolderLease.Open(root, components, before: folder =>
+        {
             if (new FileInfo(folder).LinkTarget is not null)
             {
                 throw new LibraryWriteException("The folder is a link");
@@ -104,14 +103,13 @@ public static class LibraryFiles
             {
                 throw new LibraryWriteException("A file is in the way of the folder", conflict: true);
             }
-            Directory.CreateDirectory(folder);
-            var canonical = CheckCanonical(folder, root, mustBeDirectChild: false);
-            if (canonical != folder || Path.GetDirectoryName(canonical) != parent)
+        }, after: folder =>
+        {
+            if (CheckCanonical(folder, root, mustBeDirectChild: false) != folder)
             {
                 throw new LibraryWriteException("The folder must be a plain folder in the library folder");
             }
-        }
-        return folder;
+        });
     }
 
     /// <summary>
@@ -177,15 +175,19 @@ public static class LibraryFiles
         }
     }
 
-    /// <summary>Deletes a book file in the write folder, or under the root of a writable library (not a link, inside the folder)</summary>
+    /// <summary>
+    /// Deletes a book file in the write folder, or under the root of a writable library (not a link, inside the folder), and the
+    /// folders this leaves empty (never the write folder or root itself)
+    /// </summary>
     public static void Delete(Library library, string path)
     {
-        CheckDeletable(library, path);
+        var root = CheckDeletable(library, path);
         if (new FileInfo(path).LinkTarget is not null)
         {
             throw new LibraryWriteException("The file is a link");
         }
         File.Delete(path);
+        FolderLease.DeleteEmpty(root, Path.GetDirectoryName(PathSafety.GetCanonicalPath(path)));
     }
 
     /// <summary>True when <see cref="Delete"/> would accept the path (a file in the write folder, or under a writable root)</summary>
@@ -283,36 +285,16 @@ public static class LibraryFiles
         File.Move(path, target, overwrite: false);
     }
 
-    /// <summary>Removes a folder of the write folder (or of a writable root) when it is empty (never the folder itself); false when it stays</summary>
-    public static bool DeleteFolderIfEmpty(Library library, string folder)
+    /// <summary>
+    /// Removes the folders without anything in them that lie in the write folder, or, for a writable library without one, only in the
+    /// folder of its converted CBZs: the other folders of a root are the admin's own. See <see cref="FolderLease.Sweep"/>. Returns how many.
+    /// </summary>
+    public static int DeleteEmptyFolders(Library library, DateTime unchangedSince, CancellationToken cancellationToken)
     {
-        if (!Directory.Exists(folder) || new FileInfo(folder).LinkTarget is not null)
-        {
-            return false;
-        }
-        string root;
-        try
-        {
-            root = CheckDeletable(library, folder);
-        }
-        catch (LibraryWriteException)
-        {
-            return false;
-        }
-        var canonical = PathSafety.GetCanonicalPath(folder);
-        if (canonical == root || Directory.EnumerateFileSystemEntries(folder).Any())
-        {
-            return false;
-        }
-        try
-        {
-            Directory.Delete(folder, recursive: false);
-            return true;
-        }
-        catch (IOException)
-        {
-            return false;
-        }
+        var root = WritableRoot(library);
+        return string.IsNullOrEmpty(library.WritePath)
+            ? FolderLease.Sweep(Path.Join(root, LibraryRoots.ConvertedFolderName), unchangedSince, [], cancellationToken)
+            : FolderLease.Sweep(root, unchangedSince, [LibraryRoots.ConvertedFolderName], cancellationToken);
     }
 
     private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path) || new FileInfo(path).LinkTarget is not null;

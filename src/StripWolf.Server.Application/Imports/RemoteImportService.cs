@@ -230,7 +230,7 @@ public sealed class RemoteImportService(
         else if (import is { State: RemoteImportStates.Queued, Path: { } path } && await imports.GetFolderAsync(import.LibraryId, cancellationToken) is { } folder)
         {
             // stopped earlier (a server stop): its partial file goes too
-            DeletePart(folder, path);
+            DeleteStoppedPart(folder, path);
         }
     }
 
@@ -330,7 +330,8 @@ public sealed class RemoteImportService(
                 await FailAsync(import, "Not enough free disk space for the import folder", stoppingToken);
                 return;
             }
-            Directory.CreateDirectory(Path.GetDirectoryName(part)!);
+            // removed again when nothing was downloaded into it
+            using var lease = FolderLease.OpenFor(folder.Path, part);
             var endpoint = await remoteServers.EndpointAsync(import.RemoteId, cancel.Token);
             await remoteServers.CheckKindAsync(endpoint, cancel.Token);
             await downloader.DownloadAsync(endpoint, import.ToRemoteBook(), part, offset => SetBytes(import.Id, offset), bytes => AddBytes(import.Id, bytes),
@@ -354,7 +355,7 @@ public sealed class RemoteImportService(
             // removed by an admin: the entry is gone, the partial file goes too
             if (part is not null)
             {
-                TryDelete(part);
+                DeletePart(folder!, part);
             }
             logger.LogInformation("Download of {File} from a remote server stopped by an admin", import.FileName);
         }
@@ -364,7 +365,7 @@ public sealed class RemoteImportService(
             // the partial file stays for a retry only when the remote broke off; anything else starts over
             if (part is not null && exception is not RemoteException { Code: RemoteErrors.Unreachable or RemoteErrors.Http })
             {
-                TryDelete(part);
+                DeletePart(folder!, part);
             }
             await FailAsync(import, exception.Message, CancellationToken.None);
         }
@@ -449,11 +450,11 @@ public sealed class RemoteImportService(
         return path;
     }
 
-    private void DeletePart(ImportFolder folder, string relative)
+    private void DeleteStoppedPart(ImportFolder folder, string relative)
     {
         try
         {
-            TryDelete(FullPath(folder, relative) + PartEnding);
+            DeletePart(folder, FullPath(folder, relative) + PartEnding);
         }
         catch (IOException)
         {
@@ -461,7 +462,8 @@ public sealed class RemoteImportService(
         }
     }
 
-    private void TryDelete(string path)
+    /// <summary>Deletes a partial file and the folders this leaves empty</summary>
+    private void DeletePart(ImportFolder folder, string path)
     {
         try
         {
@@ -469,6 +471,7 @@ public sealed class RemoteImportService(
             {
                 File.Delete(path);
             }
+            FolderLease.DeleteEmpty(folder.Path, Path.GetDirectoryName(path));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

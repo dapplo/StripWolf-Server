@@ -66,6 +66,26 @@ public static partial class SeriesNameChooser
         return stripped.Any(char.IsLetterOrDigit) ? stripped : folderName;
     }
 
+    /// <summary>
+    /// A series name with the article that was put at its end for sorting in front again: "Legendariërs, De" is "De Legendariërs",
+    /// "Boys, The" is "The Boys", "Schlümpfe, Die" is "Die Schlümpfe". Dutch, English, German and French articles, only after a comma;
+    /// any other name is returned as it is. For comparing names: both ways of writing give the same text.
+    /// </summary>
+    public static string ArticleFirst(string name)
+    {
+        if (TrailingArticle().Match(name) is not { Success: true } match)
+        {
+            return name;
+        }
+        var article = match.Groups["article"].Value;
+        return article + (article[^1] is '\'' or '’' ? "" : " ") + match.Groups["name"].Value;
+    }
+
+    // Dutch, English, German, French: not limited to a library's languages, because after a comma at the end these words are articles
+    [GeneratedRegex(@"^\s*(?<name>.*[\p{L}\p{N}].*?)\s*,\s*(?<article>de|het|een|the|an?|der|die|das|eine?|les?|la|une?|l['’])\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TrailingArticle();
+
     // An issue range: "1-12", "01 - 12", "1-12, 15", "1-3+5-7"; at most three digits a number, so years ("2019-2021") are not ranges
     private const string Range = @"[0-9]{1,3}(?:\s*-\s*[0-9]{1,3})?(?:\s*[,+&]\s*[0-9]{1,3}(?:\s*-\s*[0-9]{1,3})?)*";
 

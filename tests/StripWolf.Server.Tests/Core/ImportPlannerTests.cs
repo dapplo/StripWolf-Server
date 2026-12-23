@@ -81,6 +81,36 @@ public class ImportPlannerTests
         Assert.Equal(["s1", "s2"], plan.Matched.Select(series => series.Id).Order());
     }
 
+    [Theory]
+    [InlineData("Legendariers, De", "De Legendariërs")]
+    [InlineData("De Legendariërs", "Legendariers, De")]
+    [InlineData("Legendariers, De (ic) 1-9", "de legendariers")]
+    [InlineData("Geheim, Het", "Het Geheim")]
+    [InlineData("Boys, The", "The Boys")]
+    [InlineData("Schlümpfe, Die", "Die Schlümpfe")]
+    [InlineData("Autre Monde, L'", "L'Autre Monde")]
+    public void An_article_in_front_or_at_the_end_is_the_same_name(string folder, string named)
+    {
+        var series = new ImportSeriesCandidate("s", folder, folder, folder);
+        // as on the NAS: the folder says one, the file name and the catalogue the other
+        var plan = ImportPlanner.Plan([
+            new ImportClue(ImportSources.Folder, folder),
+            new ImportClue(ImportSources.FileName, named, "21", null),
+            new ImportClue(ImportSources.Catalogue, named, "21", null),
+        ], new ImportSeriesIndex([series], NamingRules.For(["nl"])), _ => new HashSet<string>(), "file");
+
+        Assert.True(plan.Sure, plan.Reason);
+        Assert.Equal("s", plan.Target!.SeriesId);
+    }
+
+    [Theory]
+    [InlineData("Legendariers", "De Legendariers")] // without any article it may be another series
+    [InlineData("Het Geheim", "De Geheim")]
+    [InlineData("Legendariers De", "De Legendariers")] // only after a comma
+    [InlineData("Lobbes, Dela", "Dela Lobbes")]
+    public void Other_names_stay_different(string one, string other) =>
+        Assert.NotEqual(ImportPlanner.Key(one, Rules), ImportPlanner.Key(other, Rules));
+
     [Fact]
     public void A_catalogue_and_the_file_agree_on_a_new_series()
     {

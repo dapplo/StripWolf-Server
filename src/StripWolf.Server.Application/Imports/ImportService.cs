@@ -74,6 +74,12 @@ public sealed class ImportService(
     /// <summary>Placed items whose original is gone are listed this long, then forgotten</summary>
     private static readonly TimeSpan HistoryKept = TimeSpan.FromDays(90);
 
+    /// <summary>
+    /// An empty folder is removed once nothing changed in it for this long: someone who makes a folder first and then looks for the files
+    /// to put into it keeps it
+    /// </summary>
+    internal static readonly TimeSpan EmptyFolderAge = TimeSpan.FromHours(1);
+
     /// <summary>Endings of files that are still being written by a browser, a download tool or a copy</summary>
     private static readonly string[] PartialEndings = [".part", ".partial", ".crdownload", ".download", ".tmp", ".temp", ".filepart", ".!qb", ".opdownload"];
 
@@ -81,6 +87,9 @@ public sealed class ImportService(
     private readonly SemaphoreSlim _round = new(1, 1);
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private DateTimeOffset _lastPurge = DateTimeOffset.MinValue;
+
+    /// <summary>The libraries whose waiting files were planned again since the server started (<see cref="PlanAgainAsync"/>)</summary>
+    private readonly HashSet<string> _plannedAgain = new(StringComparer.Ordinal);
 
     /// <summary>Files that could not be moved aside: tried again an hour later, not on every walk</summary>
     private readonly HashSet<string> _notCleanedUp = new(StringComparer.Ordinal);
@@ -485,7 +494,7 @@ public sealed class ImportService(
             }
             File.Delete(path);
             var root = item.State == ImportStates.Discarded ? Path.Join(folder.Path, RejectedFolderName) : folder.Path;
-            DeleteEmptyFolders(root, Path.GetDirectoryName(path));
+            FolderLease.DeleteEmpty(root, Path.GetDirectoryName(path));
         }
         DeleteWorkFile(item.Id);
         // the journal of the entry goes with it (the file is gone, there is nothing left to undo)
@@ -571,7 +580,7 @@ public sealed class ImportService(
                     throw new ServiceException(ServiceError.Conflict, "A file with this name is in the import folder again");
                 }
             }
-            Directory.CreateDirectory(Path.GetDirectoryName(back)!);
+            using var lease = FolderLease.OpenFor(folder.Path, back);
             if (originalExists)
             {
                 File.Move(item.OriginalPath!, back);
@@ -609,10 +618,6 @@ public sealed class ImportService(
                         logger.LogWarning("The stored CBZ of book {Book} could not be deleted: {Reason}", item.BookId, exception.Message);
                     }
                 }
-            }
-            if (item.PlacedPath is not null && Path.GetDirectoryName(item.PlacedPath) is { } placedFolder)
-            {
-                LibraryFiles.DeleteFolderIfEmpty(library, placedFolder);
             }
             await UnjoinOneshotsAsync(library, item, cancellationToken);
             var info = new FileInfo(back);
@@ -696,7 +701,7 @@ public sealed class ImportService(
                 {
                     File.Delete(original);
                     await repository.AddOperationAsync(item.Id, ImportOperationKinds.Delete, original, null, item.FileHash, cancellationToken);
-                    DeleteEmptyFolders(Path.Join(folder.Path, ImportedFolderName), Path.GetDirectoryName(original));
+                    FolderLease.DeleteEmpty(Path.Join(folder.Path, ImportedFolderName), Path.GetDirectoryName(original));
                 }
                 if (item.State == ImportStates.Removed)
                 {
@@ -790,7 +795,10 @@ public sealed class ImportService(
         }
     }
 
-    /// <summary>One round: every import folder is walked, every file that is ready is handled, old originals are deleted</summary>
+    /// <summary>
+    /// One round: every import folder is walked, every file that is ready is handled; once an hour old originals and empty folders are
+    /// deleted
+    /// </summary>
     public async Task RunOnceAsync(CancellationToken cancellationToken)
     {
         // one at a time: two rounds would both add the files they find
@@ -819,6 +827,7 @@ public sealed class ImportService(
             if (!pause.IsPaused)
             {
                 await CleanUpAsync(folder, library, cancellationToken);
+                await PlanAgainAsync(folder, library, cancellationToken);
             }
             await ProcessFolderAsync(folder, library, cancellationToken);
             if (pause.IsPaused)
@@ -837,10 +846,73 @@ public sealed class ImportService(
                 await DeleteOriginalsAsync(null, now.UtcDateTime.AddDays(-Math.Max(0, options.ImportKeepOriginalsDays)), cancellationToken);
                 await repository.PruneAsync(now.UtcDateTime - HistoryKept, cancellationToken);
                 await DeleteStaleWorkFilesAsync(cancellationToken);
+                if (!pause.IsPaused)
+                {
+                    DeleteEmptyFolders(folders, all, now.UtcDateTime - EmptyFolderAge, cancellationToken);
+                }
             }
             finally
             {
                 _lock.Release();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes the empty folders of the import folders and of the libraries' write folders: what a renamed series, a file moved away by
+    /// hand or an older version of the server left behind. The caller holds the lock.
+    /// </summary>
+    private void DeleteEmptyFolders(IReadOnlyList<ImportFolder> folders, IReadOnlyList<Library> all, DateTime unchangedSince, CancellationToken cancellationToken)
+    {
+        foreach (var folder in folders)
+        {
+            if (all.FirstOrDefault(library => library.Id == folder.LibraryId) is { } library && Problem(folder, library, all, folders) is null
+                && FolderLease.Sweep(folder.Path, unchangedSince, [ImportedFolderName, RejectedFolderName], cancellationToken) is > 0 and var removed)
+            {
+                logger.LogInformation("Import folder of library {Library}: {Count} empty folders removed", library.Name, removed);
+            }
+        }
+        foreach (var library in all.Where(library => !library.Unavailable && LibraryRoots.WriteFolder(library) is not null))
+        {
+            try
+            {
+                if (LibraryFiles.DeleteEmptyFolders(library, unchangedSince, cancellationToken) is > 0 and var removed)
+                {
+                    logger.LogInformation("Library {Library}: {Count} empty folders removed from its write folder", library.Name, removed);
+                }
+            }
+            catch (LibraryWriteException exception)
+            {
+                // the write folder is missing (an unmounted share)
+                logger.LogDebug("Library {Library}: empty folders were not looked for: {Reason}", library.Name, exception.Message);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Once after a start: files that waited because their names pointed at several series are planned again from the clues they have. An
+    /// update may compare names better, or the library changed; a file the server is sure about now is looked at once more from the start.
+    /// </summary>
+    private async Task PlanAgainAsync(ImportFolder folder, Library library, CancellationToken cancellationToken)
+    {
+        if (!_plannedAgain.Add(library.Id))
+        {
+            return;
+        }
+        var rules = NamingRules.For(library.NamingLanguages);
+        foreach (var item in (await repository.OpenItemsAsync(folder.LibraryId, cancellationToken)).Values
+            .Where(item => item is { State: ImportStates.NeedsDecision, Reason: ImportReasons.SeveralSeries, Held: false }))
+        {
+            if ((await identifier.PlanAsync(library, item.Clues, BookIdentifier.BaseName(item.Path), rules, cancellationToken)).Sure)
+            {
+                try
+                {
+                    await CheckAgainAsync(item.Id, cancellationToken);
+                }
+                catch (ServiceException)
+                {
+                    // an admin decided about it meanwhile
+                }
             }
         }
     }
@@ -1533,7 +1605,7 @@ public sealed class ImportService(
         {
             throw new IOException("The path leaves the import folder");
         }
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        using var lease = FolderLease.OpenFor(folder.Path, target);
         var extension = Path.GetExtension(target);
         var stem = target[..^extension.Length];
         for (var attempt = 2; File.Exists(target) || Directory.Exists(target); attempt++)
@@ -1541,29 +1613,8 @@ public sealed class ImportService(
             target = $"{stem} ({attempt.ToString(System.Globalization.CultureInfo.InvariantCulture)}){extension}";
         }
         File.Move(source, target);
-        DeleteEmptyFolders(folder.Path, Path.GetDirectoryName(source));
+        FolderLease.DeleteEmpty(folder.Path, Path.GetDirectoryName(source));
         return target;
-    }
-
-    /// <summary>Removes empty folders from <paramref name="folder"/> up to (not including) <paramref name="root"/></summary>
-    private static void DeleteEmptyFolders(string root, string? folder)
-    {
-        while (folder is not null && PathSafety.IsUnder(folder, root) && Path.TrimEndingDirectorySeparator(folder) != Path.TrimEndingDirectorySeparator(root))
-        {
-            try
-            {
-                if (Directory.EnumerateFileSystemEntries(folder).Any())
-                {
-                    return;
-                }
-                Directory.Delete(folder);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                return;
-            }
-            folder = Path.GetDirectoryName(folder);
-        }
     }
 
     private async Task WaitForReadersAsync(CancellationToken cancellationToken)

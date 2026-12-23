@@ -62,13 +62,20 @@ an empty list cleans up nothing. The default, also for a folder that was set bef
 - **A folder that holds only images** is cleaned up too: a comic that was unpacked into images is not imported. Until it is deleted it
   is complete in `.imported`; zip it to a `.cbz` and put that into the import folder.
 
+**Empty folders** go too: once an hour every folder of the import folder (also in `.imported` and `.rejected`) and of the libraries' write
+folders without anything in it is removed, when nothing changed in it for an hour (`docs/architecture.md`, "Read-only libraries, write
+folders and writable roots").
+
 A file that cannot be moved is logged and tried again within the hour. Nothing is cleaned up while background work is paused.
 
 ## When the server is sure
 
 Series names are compared folded (`NamingRules.Fold`: case, accents, `ä` = `ae`, punctuation), without collection status tags
 (`Thorgal (ic) 1-12` is `Thorgal`, `SeriesNameChooser.WithoutStatusTags`), against the title and the folder name of every series
-of the library (one-shots left out). Values win in this order: ComicInfo, EPUB, catalogue, folder, file name.
+of the library (one-shots left out). An article after a comma at the end counts as one in front (`SeriesNameChooser.ArticleFirst`):
+`Legendariers, De` is `De Legendariërs`, `Boys, The` is `The Boys`, `Schlümpfe, Die` is `Die Schlümpfe` (Dutch de, het, een; English
+the, a, an; German der, die, das, ein, eine; French le, la, les, l', un, une; in every library). A name without its article stays
+another name. Values win in this order: ComicInfo, EPUB, catalogue, folder, file name.
 
 - **An existing series**: one series of the library matches a name that a source gives, no other series matches any name, and no
   other name has at least as many sources (and at least two). The number is known and no book of that series has it (the number
@@ -165,6 +172,8 @@ comparison existed (with no `quality`) are identified once more by themselves.
 - **Covers**: a file still in the import folder shows its first page (`GET admin/imports/{id}/cover`, comic archives and
   converted CBZs, not a PDF or ACBF file); a placed file shows the cover of its book (`GET books/{id}/thumbnail`), as the library
   does, also for a converted PDF or solid archive. A set-aside file shows none.
+- **Again after a start**: files that wait with `SEVERAL_SERIES` are planned once more from the clues they have when the server starts (an
+  update may compare names better); one that is sure now is identified again, and placed as the mode says.
 - **Check again**: a waiting or failed file is identified again (after ComicInfo was added, a catalogue answered, a series was
   created).
 - A file removed from the import folder by hand is forgotten; one put back is a new file.

@@ -226,6 +226,14 @@ canonical form leaves that folder, writes to a hidden temporary file in the targ
 and never overwrites a book file (the exceptions: the CBZ conversion re-converting a changed source overwrites its own earlier
 CBZ, and `LibraryFiles.Replace` writes a CBZ with new panels over itself where it may delete it, `docs/panels.md`). The scanner skips dot files, so a temporary file is never seen as a book.
 
+**No empty folders are left behind** (`Infrastructure/FolderLease.cs`). A folder for a new file is opened as a lease, which removes the
+folders it created again when nothing was stored in them (a failed conversion, upload, import or download); deleting a file removes
+the folders this leaves empty. What is left otherwise (a series renamed in the root, files moved away by hand, folders of older
+versions) is swept once an hour by `ImportService`: the empty folders of the import folders and the write folders, `.stripwolf-converted`
+included, that have not changed for an hour. Of a writable root only `.stripwolf-converted` is swept: its other folders are the admin's own.
+Never touched: the write or import folder itself, a read-only root, links, other hidden folders, NAS system folders (`@eaDir`), a
+folder in use, and any folder with something in it. Nothing is swept while background work is paused.
+
 ### Uploads and the scanner
 
 Uploads (`docs/stripwolf-api.md`, "Uploads") are received into `DataPath/uploads/` (mode 700, files mode 600), checked (size,

@@ -702,10 +702,10 @@ public sealed class UploadService(
     {
         try
         {
-            var folder = LibraryFiles.EnsureSeriesFolder(library, folderPath);
+            using var folder = LibraryFiles.OpenSeriesFolder(library, folderPath);
             for (var attempt = 1; ; attempt++)
             {
-                var destination = LibraryFiles.ResolveFile(library, folder, Numbered(baseName, attempt) + extension);
+                var destination = LibraryFiles.ResolveFile(library, folder.Path, Numbered(baseName, attempt) + extension);
                 try
                 {
                     LibraryFiles.MoveInto(library, path, destination, overwrite: false);

@@ -30,6 +30,9 @@ ythaq`), the nicest of those spellings (and the folder's, when it is the same na
 capitals, then the most frequent. Spellings are compared folded: lower case, accents removed, `ß` → `ss`, and with German rules `ä`,
 `ö`, `ü` → `ae`, `oe`, `ue`. So `Die Schiffbrüchigen von Ythaq` from book 12 names the folder above.
 
+When imports, loose books and the list of series that share a name compare two names, an article after a comma at the end counts as one
+in front (`SeriesNameChooser.ArticleFirst`): `Legendariers, De` and `De Legendariërs` are the same series. Titles keep the way they are written.
+
 Collection status tags are dropped from the folder name first (`SeriesNameChooser.WithoutStatusTags`): `(ic)` (incomplete), `(c)`
 (complete), `(i.c.)` and the spelled-out forms (`complete`, `incomplete`, `complet`, `incomplet`, `compleet`, `incompleet`,
 `komplett`, `vollständig`, `unvollständig`), in round or square brackets, together with the issue range inside or next to them,
