@@ -21,6 +21,13 @@ else
     {
         <p class="form-error" data-testid="missing-no-folder">@Text.MissingNoImportFolder(Session.LibraryName(library)) <a href="@LibraryTabs.Link(LibraryTabs.Import)">@Text.Import</a></p>
     }
+    @if (OneSeries)
+    {
+        <p class="missing-one" data-testid="missing-one"><a class="btn small" href="@($"series/{Uri.EscapeDataString(SeriesId!)}")"><Icon Name="back" /> @Text.MissingBackToSeries</a>
+            <a class="btn small" href="@LibraryTabs.Link(LibraryTabs.MissingBooks, LibraryId)" data-testid="missing-show-all">@Text.MissingShowAll</a></p>
+    }
+    else
+    {
     <div class="chips reason-chips missing-filters" role="group" aria-label="@Text.MissingBooks">
         @foreach (var (filter, label) in Filters)
         {
@@ -30,7 +37,8 @@ else
         <span class="muted small" data-testid="missing-summary">@Text.MissingSummary(_data.Series.Count(series => series.Missing.Count > 0), _data.Series.Sum(series => series.Missing.Count))</span>
         @if (_data.ToCheck > 0 && _data.Remotes.Count > 0) { <span class="muted small" role="status" data-testid="missing-to-check">@Text.MissingToCheck(_data.ToCheck)</span> }
     </div>
-    @if (_data.Series.Any(series => series.Found.Count > 0))
+    }
+    @if (!OneSeries && _data.Series.Any(series => series.Found.Count > 0))
     {
         var picked = _data.Series.Sum(series => Picked(series).Count);
         <div class="missing-bar">
@@ -43,7 +51,7 @@ else
     var shown = Shown().ToList();
     @if (shown.Count == 0)
     {
-        <div class="empty" data-testid="missing-none">@(_filter == "open" ? Text.MissingNone : Text.NothingFound)</div>
+        <div class="empty" data-testid="missing-none">@(OneSeries || _filter == "open" ? Text.MissingNone : Text.NothingFound)</div>
     }
     @foreach (var series in shown.Take(_limit))
     {
@@ -139,6 +147,11 @@ else
 }
 
 @code {
+    /// <summary>Show only this series, whatever the filter; null or "": all of them</summary>
+    [Parameter] public string? SeriesId { get; set; }
+
+    private bool OneSeries => !string.IsNullOrEmpty(SeriesId);
+
     private const int PageSize = 50;
     private const int MaxNumbers = 40;
     private MissingBooksDto? _data;
@@ -170,7 +183,7 @@ else
     };
 
     /// <summary>Series with a missing book on a remote first, then those with a newer one, then the rest; each by title</summary>
-    private IEnumerable<MissingSeriesDto> Shown() => (_data?.Series ?? []).Where(series => In(series, _filter))
+    private IEnumerable<MissingSeriesDto> Shown() => (_data?.Series ?? []).Where(series => OneSeries ? series.SeriesId == SeriesId : In(series, _filter))
         .OrderBy(series => series.Found.Any(book => book.Number <= series.Last) ? 0 : series.Found.Count > 0 ? 1 : 2);
 
     private void SetFilter(string filter)
@@ -188,7 +201,7 @@ else
 
     /// <summary>Libraries with found books that have no import folder to retrieve them into</summary>
     private IEnumerable<string> WithoutImportFolder() =>
-        (_data?.Series ?? []).Where(series => series.Found.Count > 0 && !_targets.Contains(series.LibraryId)).Select(series => series.LibraryId).Distinct();
+        (_data?.Series ?? []).Where(series => (!OneSeries || series.SeriesId == SeriesId) && series.Found.Count > 0 && !_targets.Contains(series.LibraryId)).Select(series => series.LibraryId).Distinct();
 
     /// <summary>The ticked books of a series</summary>
     private List<MissingFoundDto> Picked(MissingSeriesDto series) =>

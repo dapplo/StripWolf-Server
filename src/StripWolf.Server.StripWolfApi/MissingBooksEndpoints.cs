@@ -1,3 +1,4 @@
+using StripWolf.Formats.Catalogues;
 using StripWolf.Server.Application.MissingBooks;
 
 namespace StripWolf.Server.StripWolfApi;
@@ -23,7 +24,19 @@ public static class MissingBooksEndpoints
             var overview = await service.ListAsync(libraryId, access, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new MissingBooksDto(overview.Series.Select(ToDto).ToList(),
-                overview.Remotes.Select(remote => new MissingRemoteDto(remote.Id, remote.Name, overview.Unreachable.GetValueOrDefault(remote.Id))).ToList(), overview.ToCheck));
+                ToDto(overview.Remotes, overview.Unreachable), overview.ToCheck));
+        });
+
+        group.MapGet("/{seriesId}", async (string seriesId, HttpContext context, MissingBooksService service) =>
+        {
+            var found = await service.OfSeriesAsync(seriesId, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new SeriesMissingDto(found.Choice.Complete, [.. found.Choice.Ignored], found.Numbers is { } numbers ? ToDto(numbers) : null,
+                found.Catalogue is { } catalogue
+                    ? new CatalogueMissingDto(catalogue.Volume.Source, catalogue.Volume.VolumeId, catalogue.Volume.VolumeName, catalogue.Volume.YearBegan, catalogue.CheckedDate,
+                        catalogue.IssueCount, ToDto(catalogue.Missing), ToDto(catalogue.Announced))
+                    : null,
+                ToDto(found.Remotes, found.Unreachable)));
         });
 
         group.MapPut("/{seriesId}", async (string seriesId, HttpContext context, MissingBooksService service) =>
@@ -53,6 +66,12 @@ public static class MissingBooksEndpoints
             return TypedResults.Ok(added.Select(RemoteImportEndpoints.ToDto).ToList());
         });
     }
+
+    private static List<MissingRemoteDto> ToDto(IReadOnlyList<RemoteServer> remotes, IReadOnlyDictionary<string, string> unreachable) =>
+        remotes.Select(remote => new MissingRemoteDto(remote.Id, remote.Name, unreachable.GetValueOrDefault(remote.Id))).ToList();
+
+    private static List<CatalogueMissingIssueDto> ToDto(IReadOnlyList<CatalogueIssue> issues) =>
+        issues.Select(issue => new CatalogueMissingIssueDto(issue.Number, issue.CoverDate)).ToList();
 
     private static MissingSeriesDto ToDto(MissingSeries row) => new(row.Series.SeriesId, row.Series.LibraryId, row.Series.Title, row.Series.Books, row.Gaps.First, row.Gaps.Last,
         [.. row.Missing], [.. row.Choice.Ignored], row.Choice.Complete,

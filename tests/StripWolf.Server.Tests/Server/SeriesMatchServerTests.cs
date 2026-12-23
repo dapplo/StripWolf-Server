@@ -174,6 +174,19 @@ public class SeriesMatchServerTests
         var again = (await TestServer.JsonAsync(await admin.GetAsync(prefix + "/issues?volume_id=2894", Ct)))["books"]!.AsArray();
         Assert.False(again.Single(r => r!["bookId"]!.GetValue<string>() == second["bookId"]!.GetValue<string>())!["ticked"]!.GetValue<bool>());
 
+        // the volume's issues are kept: the series page names the missing ones without asking Metron
+        var missing = $"/api/stripwolf/v1/admin/missing-books/{seriesId}";
+        var lists = fake.Requests.Count(u => u.AbsolutePath == "/api/issue/");
+        var catalogue = (await TestServer.JsonAsync(await admin.GetAsync(missing, Ct)))["catalogue"]!;
+        Assert.Equal(("Moon Knight", 2021, 3), (catalogue["volumeName"]!.GetValue<string>(), catalogue["yearBegan"]!.GetValue<int>(), catalogue["issueCount"]!.GetValue<int>()));
+        Assert.NotNull(catalogue["checkedDate"]);
+        Assert.Equal(["3"], catalogue["missing"]!.AsArray().Select(i => i!["number"]!.GetValue<string>()));
+        Assert.Empty(catalogue["announced"]!.AsArray());
+        Assert.Equal(lists, fake.Requests.Count(u => u.AbsolutePath == "/api/issue/"));
+        (await admin.PutAsJsonAsync(missing, new { complete = false, ignored = new[] { 3 } }, Ct)).EnsureSuccessStatusCode();
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync(missing, Ct)))["catalogue"]!["missing"]!.AsArray());
+        (await admin.PutAsJsonAsync(missing, new { complete = false }, Ct)).EnsureSuccessStatusCode();
+
         // a new book of the series is matched by its number by itself
         var detailRequests = fake.Requests.Count(u => u.AbsolutePath == "/api/issue/113908/");
         WriteBook(server, "Moon Knight 003.cbz");
@@ -183,12 +196,14 @@ public class SeriesMatchServerTests
             .Single(b => b!["metadata"]!["number"]!.GetValue<string>() == "3")!["id"]!.GetValue<string>();
         await WaitUntilAsync(async () => (await BookAsync(admin, third))["metadata"]!["title"]!.GetValue<string>() == "Third Story; Bonus Story", "the new book's details");
         Assert.True(fake.Requests.Count(u => u.AbsolutePath == "/api/issue/113908/") > detailRequests);
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync(missing, Ct)))["catalogue"]!["missing"]!.AsArray());
         // the skipped book stayed unmatched
         Assert.Equal("", (await BookAsync(admin, second["bookId"]!.GetValue<string>()))["metadata"]!["summary"]!.GetValue<string>());
 
         // forgetting the match keeps what was filled in
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(prefix, Ct)).StatusCode);
         Assert.Null((await TestServer.JsonAsync(await admin.GetAsync(prefix + "/volumes", Ct)))["matched"]);
+        Assert.Null((await TestServer.JsonAsync(await admin.GetAsync(missing, Ct)))["catalogue"]);
         Assert.Equal("Third Story; Bonus Story", (await BookAsync(admin, third))["metadata"]!["title"]!.GetValue<string>());
         Assert.Equal(HttpStatusCode.NotFound, (await admin.DeleteAsync(prefix, Ct)).StatusCode);
     }

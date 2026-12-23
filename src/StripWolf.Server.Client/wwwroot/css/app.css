@@ -1403,6 +1403,10 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .missing-found .check { flex: 1 1 260px; display: flex; gap: 10px; align-items: center; min-width: 0; }
 .missing-found img { width: 40px; height: 60px; flex: none; object-fit: cover; border-radius: 4px; background: var(--bg-hover); }
 .missing-state { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.missing-one { display: flex; flex-wrap: wrap; gap: 8px; }
+.series-missing > p { margin: 10px 0 0; }
+.series-missing .meta { margin: 10px 0 0; }
+.series-missing dd { overflow-wrap: anywhere; }
 .missing-book-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 
 /* loose books (admin) */

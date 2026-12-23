@@ -44,6 +44,7 @@ namespace StripWolf.Server.Contracts.Admin;
 [JsonSerializable(typeof(SeriesTitleApplyDto))]
 [JsonSerializable(typeof(SeriesTitleResultDto))]
 [JsonSerializable(typeof(MissingBooksDto))]
+[JsonSerializable(typeof(SeriesMissingDto))]
 [JsonSerializable(typeof(MissingChoiceDto))]
 [JsonSerializable(typeof(MissingRetrieveDto))]
 [JsonSerializable(typeof(LooseBooksDto))]

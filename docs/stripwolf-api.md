@@ -2810,7 +2810,7 @@ an unsure one. `POST` with `{"books": [{"bookId", "isbn"}]}` (1 to 2000) makes t
 ## Missing books
 
 The numbers series lack and the remote servers' books that fill them (`docs/missing-books.md`). Every endpoint needs the `ADMIN`
-role (**403** otherwise); a series that is unknown or has no gaps is **404**.
+role (**403** otherwise); a series that is unknown or a one-shot is **404**.
 
 ### GET admin/missing-books
 
@@ -2824,13 +2824,24 @@ says why a remote did not answer (`null` when it did), `toCheck` counts the seri
   `GET admin/imports/remote`, `null` when it was never retrieved;
 - `checkedDate` (`null` until every remote was asked), `error` (a failed look-up), `checking` (a "Check now" waits or runs).
 
+A series without gaps is listed only while a remote is known to have a newer book of it.
+
+### GET admin/missing-books/{seriesId}
+
+What is known to be missing of one series, from what is stored (no remote and no catalogue is asked): `{"complete", "ignored",
+"numbers", "catalogue", "remotes"}`. `numbers` is the series as in the list above, also without gaps; `null` when its numbers do not
+run on. `catalogue` is `null` unless the series is matched to a volume ("Find in catalogue"): `{"catalogue": "METRON", "volumeId",
+"volumeName", "yearBegan", "checkedDate" (null until its issues were fetched), "issueCount", "missing", "announced"}`, the last two
+as `[{"number", "coverDate"}]`: issues no book is, and those of them whose cover date is still to come.
+
 ### PUT admin/missing-books/{seriesId}
 
 `{"complete", "ignored": [4, 9]}` replaces the decisions about a series (**204**).
 
 ### POST admin/missing-books/{seriesId}/check
 
-Looks the series up on every remote now (**202**); `checking` tells when it is done.
+Looks the series up on every remote now (**202**), one without gaps for newer books; `checking` tells when it is done. **404** also
+when its numbers do not run on.
 
 ### POST admin/missing-books/{seriesId}/retrieve
 

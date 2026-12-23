@@ -738,6 +738,10 @@ public sealed class ApiClient(HttpClient http)
     public Task<MissingBooksDto> MissingBooksAsync(string libraryId, CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/missing-books" + (libraryId.Length == 0 ? "" : "?library_id=" + Esc(libraryId)), AdminJsonContext.Default.MissingBooksDto, ct);
 
+    /// <summary>What is known to be missing of one series; null when it is gone (<c>GET admin/missing-books/{seriesId}</c>)</summary>
+    public Task<SeriesMissingDto?> SeriesMissingAsync(string seriesId, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/admin/missing-books/{Esc(seriesId)}", AdminJsonContext.Default.SeriesMissingDto, ct);
+
     /// <summary>Marks a series complete (or not) and sets its ignored numbers (<c>PUT admin/missing-books/{id}</c>)</summary>
     public Task ChooseMissingAsync(string seriesId, MissingChoiceDto body) =>
         SendAsync(HttpMethod.Put, $"api/stripwolf/v1/admin/missing-books/{Esc(seriesId)}", body, AdminJsonContext.Default.MissingChoiceDto);

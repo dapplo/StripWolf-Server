@@ -2622,6 +2622,29 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} boeken worden gedownload</value></data>
   <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} heeft nog geen importmap. Stel er een in om boeken op te halen:</value></data>
   <data name="MissingOnImportPage" xml:space="preserve"><value>zie Importmappen</value></data>
+  <data name="SeriesMissingNumbers" xml:space="preserve"><value>Gaten in de nummering</value></data>
+  <data name="SeriesMissingNoGaps_1" xml:space="preserve"><value>Geen van {0} tot en met {1}</value></data>
+  <data name="SeriesMissingOn_1" xml:space="preserve"><value>Op {0}</value></data>
+  <data name="SeriesMissingOnTheirWay" xml:space="preserve"><value>Opgehaald</value></data>
+  <data name="SeriesMissingIn_1" xml:space="preserve"><value>In {0}</value></data>
+  <data name="SeriesMissingAlsoGaps" xml:space="preserve"><value>Ontbreekt ook:</value></data>
+  <data name="SeriesMissingAlso" xml:space="preserve"><value>Ontbreekt:</value></data>
+  <data name="SeriesMissingHaveAll" xml:space="preserve"><value>Er ontbreekt verder niets</value></data>
+  <data name="SeriesMissingNoMore" xml:space="preserve"><value>Behalve de gaten ontbreekt er niets</value></data>
+  <data name="SeriesMissingAnnounced" xml:space="preserve"><value>Aangekondigd:</value></data>
+  <data name="SeriesMissingNewer" xml:space="preserve"><value>Nieuwer dan je laatste:</value></data>
+  <data name="SeriesMissingFetching" xml:space="preserve"><value>De lijst met nummers wordt opgehaald…</value></data>
+  <data name="SeriesMissingMore_1" xml:space="preserve"><value>nog {0}</value></data>
+  <data name="SeriesMissingChoose" xml:space="preserve"><value>Kiezen en ophalen</value></data>
+  <data name="SeriesMissingCheck" xml:space="preserve"><value>Op andere servers zoeken</value></data>
+  <data name="SeriesMissingCheckHint" xml:space="preserve"><value>Zoekt nu op je andere servers naar ontbrekende en nieuwere boeken van deze serie</value></data>
+  <data name="SeriesMissingCompleteHint" xml:space="preserve"><value>Van deze serie ontbreekt niets: niet meer tonen</value></data>
+  <data name="SeriesMissingChecked_1" xml:space="preserve"><value>Andere servers doorzocht: {0}</value></data>
+  <data name="SeriesMissingCheckedNone_1" xml:space="preserve"><value>Andere servers doorzocht: {0}, niets op te halen</value></data>
+  <data name="SeriesMissingNotChecked" xml:space="preserve"><value>Andere servers nog niet doorzocht</value></data>
+  <data name="MissingShowAll" xml:space="preserve"><value>Alle series tonen</value></data>
+  <data name="MissingBackToSeries" xml:space="preserve"><value>Terug naar de serie</value></data>
+  <data name="SeriesMissingIssues_1" xml:space="preserve"><value>{0} nummers</value></data>
   <data name="KeyPage_GoogleBooksApi" xml:space="preserve"><value>Books API bij Google inschakelen</value></data>
   <data name="KeyPage_GoogleCredentials" xml:space="preserve"><value>API-sleutel bij Google aanmaken</value></data>
   <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Gratis Metron-account aanmaken</value></data>

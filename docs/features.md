@@ -774,7 +774,9 @@ Admin page **Missing books**: the series with gaps in their numbers. The server 
 in the background and shows series with books found there on top. Tick the books you want and press "Retrieve missing": they are
 downloaded into the library's import folder and imported like any other file. Newer books than your last one are offered too, but
 not ticked. "Check now" looks a series up at once; mark a series as complete or ignore a number that never existed to take it off
-the list. Details: [missing-books.md](missing-books.md).
+the list. The series page shows an admin the same for its series: the gaps, which remote server has them (with a link to retrieve
+them) and, once the series is matched with "Find in catalogue", the issues Metron lists that you lack. Details:
+[missing-books.md](missing-books.md).
 
 ## For API clients
 

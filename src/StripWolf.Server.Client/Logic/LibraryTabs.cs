@@ -51,6 +51,9 @@ public static class LibraryTabs
         return query.Length == 0 ? Page : $"{Page}?{query}";
     }
 
+    /// <summary>The address of the Missing books view for one series, where its books are ticked and retrieved</summary>
+    public static string MissingBooksOf(string seriesId) => $"{Page}?tab={MissingBooks}&series={Uri.EscapeDataString(seriesId)}";
+
     /// <summary>Whether a view can show one library; the sync and the remote servers belong to no single one</summary>
     public static bool HasLibraries(string view) => view is not (Sync or RemoteServers);
 

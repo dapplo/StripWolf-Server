@@ -35,7 +35,7 @@
                 case LibraryTabs.Duplicates: <DuplicatesView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.RepeatedPages: <RepeatedPagesView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.LooseBooks: <LooseBooksView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
-                case LibraryTabs.MissingBooks: <MissingBooksView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
+                case LibraryTabs.MissingBooks: <MissingBooksView LibraryId="@LibraryId" SeriesId="@SeriesId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.Conversions: <ConversionsView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.Import: <ImportView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.RemoteImport: <RemoteImportView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
@@ -60,6 +60,9 @@
 
     /// <summary>The library chosen for every tab; one that does not exist (any more) counts as all of them</summary>
     [SupplyParameterFromQuery(Name = "library")] public string? Library { get; set; }
+
+    /// <summary>The one series the Missing books view shows, as a series page links to it</summary>
+    [SupplyParameterFromQuery(Name = "series")] public string? SeriesId { get; set; }
 
     private LibraryTabs.Tab Tab => LibraryTabs.Of(_view);
 

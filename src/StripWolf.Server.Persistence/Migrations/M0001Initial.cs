@@ -1734,6 +1734,22 @@ internal static class M0001Initial
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_book_catalogue_match_series ON book_catalogue_match (series_id);
         CREATE INDEX IF NOT EXISTS ix_book_catalogue_match_state ON book_catalogue_match (state) WHERE state IN ('PENDING', 'FAILED');
+        -- the issues of the volume a series is matched to, as the catalogue listed them on checked_date, so the series page can show
+        -- which are missing without asking the catalogue; a list of another volume than the series' own counts as none
+        CREATE TABLE IF NOT EXISTS series_catalogue_list (
+            series_id TEXT PRIMARY KEY NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            source TEXT NOT NULL,
+            volume_id TEXT NOT NULL,
+            checked_date TEXT NOT NULL
+        ) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS series_catalogue_issue (
+            series_id TEXT NOT NULL REFERENCES series_catalogue_list (series_id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            issue_id TEXT NOT NULL,
+            number TEXT NOT NULL,
+            cover_date TEXT NULL,
+            PRIMARY KEY (series_id, position)
+        ) WITHOUT ROWID;
         """;
 
     /// <summary>
