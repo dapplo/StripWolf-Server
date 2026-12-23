@@ -20,7 +20,7 @@
     var names = _libraries.ToDictionary(l => l.Id, l => l.Name, StringComparer.Ordinal);
     var runningTasks = _tasks.Where(t => t.Running && !t.Paused).ToList();
     var pausedTasks = _tasks.Where(t => t.Running && t.Paused).ToList();
-    var waitingTasks = _tasks.Where(t => !t.Running).ToList();
+    var waitingTasks = BackgroundWorkView.Waiting(_tasks);
     var converting = _libraries.Select(l => (Library: l, Counts: _counts.GetValueOrDefault(l.Id)))
         .Where(x => x.Counts is not null && BackgroundWorkView.Conversions(x.Counts) is not null)
         .OrderByDescending(x => x.Counts!.ConversionsRunning).ToList();
@@ -82,15 +82,15 @@
                 @if (waitingTasks.Count > 0)
                 {
                     <tbody data-testid="tasks-waiting">
-                        <tr class="group"><th colspan="4" scope="rowgroup">@Text.BackgroundWorkWaiting(waitingTasks.Count)</th></tr>
-                        @foreach (var (task, index) in waitingTasks.Take(BackgroundWorkView.WaitingShown).Select((task, index) => (task, index)))
+                        <tr class="group"><th colspan="4" scope="rowgroup">@Text.BackgroundWorkWaiting(waitingTasks.Sum(line => line.Count))</th></tr>
+                        @foreach (var (task, count, index) in waitingTasks.Take(BackgroundWorkView.WaitingShown).Select((line, index) => (line.Task, line.Count, index)))
                         {
                             var (type, library) = BackgroundWorkView.Line(task, names);
-                            <tr><td class="state muted">@(index + 1)</td><td>@type@TaskHint(task)</td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-left">@Left(task)</td></tr>
+                            <tr><td class="state muted">@(index + 1)</td><td>@type@TaskHint(task)</td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-left">@(count > 1 ? Text.BackgroundWorkTasks(count) : Left(task))</td></tr>
                         }
                         @if (waitingTasks.Count > BackgroundWorkView.WaitingShown)
                         {
-                            <tr><td></td><td colspan="3" class="muted small">@Text.BackgroundWorkMore(waitingTasks.Count - BackgroundWorkView.WaitingShown)</td></tr>
+                            <tr><td></td><td colspan="3" class="muted small">@Text.BackgroundWorkMore(waitingTasks.Skip(BackgroundWorkView.WaitingShown).Sum(line => line.Count))</td></tr>
                         }
                     </tbody>
                 }

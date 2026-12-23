@@ -109,9 +109,21 @@ public class ScanProgressViewTests
         Assert.Equal("36,927 books left", BackgroundWorkView.Left(new BackgroundTaskDto("ReadBarcodes", "lib", false), stats));
         Assert.Equal("1 book left", BackgroundWorkView.Left(new BackgroundTaskDto("ReadIsbnText", "lib", false), stats));
         Assert.Equal("7 books left", BackgroundWorkView.Left(new BackgroundTaskDto("LookupIsbn", "lib", true), stats with { BooksIsbnLookupPendingCount = 7 }));
+        Assert.Equal("340 books left", BackgroundWorkView.Left(new BackgroundTaskDto("AnalyzePending", "lib", false), stats with { BooksNotAnalyzedCount = 340 }));
         Assert.Null(BackgroundWorkView.Left(new BackgroundTaskDto("HashPages", "lib", false), stats));
         Assert.Null(BackgroundWorkView.Left(new BackgroundTaskDto("ReadBarcodes", "lib", false), Stats));
         Assert.Null(BackgroundWorkView.Left(new BackgroundTaskDto("ReadBarcodes", "lib", false), null));
+    }
+
+    [Fact]
+    public void Waiting_tasks_of_one_type_and_library_are_one_line_with_their_number()
+    {
+        var refresh = new BackgroundTaskDto("RefreshSeriesMetadata", "lib", false);
+        var hash = new BackgroundTaskDto("HashLibrary", "lib", false);
+        var other = refresh with { LibraryId = "other" };
+        Assert.Equal([(refresh, 3), (hash, 1), (other, 1)],
+            BackgroundWorkView.Waiting([refresh with { Running = true }, refresh, hash, refresh, other, refresh]));
+        Assert.Equal("3 tasks", Text.BackgroundWorkTasks(3));
     }
 
     [Fact]
@@ -161,6 +173,8 @@ public class ScanProgressViewTests
     {
         var analyzing = Scan(ScanPhases.Analyzing) with { BooksDone = 25, BooksTotal = 100, EtaSeconds = null };
         Assert.Equal("75 of 100 books left", BackgroundWorkView.Progress(new BackgroundTaskDto("ScanLibrary", "lib", true), analyzing));
+        Assert.Equal("75 of 100 books left",
+            BackgroundWorkView.Progress(new BackgroundTaskDto("AnalyzePending", "lib", true), analyzing with { Kind = ScanKinds.Analyze }));
         Assert.Equal("4 of 10 files left to compare",
             BackgroundWorkView.Progress(new BackgroundTaskDto("ScanChanges", "lib", true), Scan(ScanPhases.Comparing) with { FilesFound = 10, FilesCompared = 6 }));
         var ended = Scan(ScanPhases.Done) with { Running = false, BarcodesTotal = 50, BarcodesDone = 20, OcrTotal = 9, OcrDone = 9 };

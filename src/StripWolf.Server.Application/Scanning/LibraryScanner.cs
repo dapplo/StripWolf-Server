@@ -53,9 +53,9 @@ public sealed class LibraryScanner(
 
     /// <summary>
     /// Runs a tracked task and ends its progress: done, failed, or cancelled by shutdown; then adds it to the library's scan history
-    /// (docs/scan-speed.md)
+    /// (docs/scan-speed.md) unless <paramref name="record"/> is false
     /// </summary>
-    private async Task TrackAsync(ScanProgress progress, Library library, Func<Task> work)
+    private async Task TrackAsync(ScanProgress progress, Library library, Func<Task> work, bool record = true)
     {
         var cpu = Environment.CpuUsage.TotalTime;
         try
@@ -75,7 +75,10 @@ public sealed class LibraryScanner(
         }
         finally
         {
-            await RecordAsync(progress, library, (Environment.CpuUsage.TotalTime - cpu).TotalSeconds);
+            if (record)
+            {
+                await RecordAsync(progress, library, (Environment.CpuUsage.TotalTime - cpu).TotalSeconds);
+            }
         }
     }
 
@@ -800,7 +803,8 @@ public sealed class LibraryScanner(
 
     /// <summary>
     /// Analyzes the books of a library that are still UNKNOWN or OUTDATED (no walk), tracked like an analysis; nothing when there are
-    /// none. Every scan does this after its comparison too.
+    /// none. Every scan does this after its comparison too. Not in the scan history: an import that stores a book every few seconds
+    /// runs this for one or two books at a time, which would push the real scans out of it.
     /// </summary>
     public async Task AnalyzePendingAsync(string libraryId, CancellationToken cancellationToken)
     {
@@ -817,7 +821,7 @@ public sealed class LibraryScanner(
         logger.LogInformation("Analyzing {Count} books of library {Library} that were not analyzed yet", ids.Count, library.Name);
         var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, ScanSettings.For(library, options).Workers, ScanPhases.Analyzing, library.ImportBarcodeIsbn, library.ImportOcrIsbn);
         var done = 0;
-        await TrackAsync(progress, library, async () => done = await AnalyzeBooksAsync(library, ids, cancellationToken, progress));
+        await TrackAsync(progress, library, async () => done = await AnalyzeBooksAsync(library, ids, cancellationToken, progress), record: false);
         await QueueAnalysisWorkAsync(library, done, cancellationToken);
     }
 

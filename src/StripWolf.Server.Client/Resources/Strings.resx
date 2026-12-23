@@ -2083,6 +2083,7 @@
   <data name="BackgroundWorkPausedNow" xml:space="preserve"><value>Paused, goes on when you resume</value></data>
   <data name="BackgroundWorkWaiting" xml:space="preserve"><value>Waiting ({0})</value></data>
   <data name="BackgroundWorkMore" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="BackgroundWorkTasks" xml:space="preserve"><value>{0} tasks</value></data>
   <data name="BackgroundWorkColState" xml:space="preserve"><value>State</value></data>
   <data name="BackgroundWorkColTask" xml:space="preserve"><value>Task</value></data>
   <data name="BackgroundWorkColLibrary" xml:space="preserve"><value>Library</value></data>

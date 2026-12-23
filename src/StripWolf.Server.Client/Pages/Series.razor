@@ -132,6 +132,7 @@ else
             <button type="button" class="icon-btn" aria-pressed="@(_listView ? "false" : "true")" aria-label="@Text.GridView" @onclick="() => _listView = false"><Icon Name="grid" /></button>
             <button type="button" class="icon-btn" aria-pressed="@(_listView ? "true" : "false")" aria-label="@Text.ListView" @onclick="() => _listView = true"><Icon Name="list" /></button>
         </div>
+        <SelectionBar Selection="_selection" Books="true" OnDone="ReloadAsync" />
         @if (_books is null)
         {
             <div class="grid"><SkeletonCards Count="6" /></div>
@@ -176,8 +177,6 @@ else
             <InfiniteSentinel OnLoadMore="ShowMore" HasMore="@(_shown < _books.Count)" />
         }
     </section>
-
-    <SelectionBar Selection="_selection" Books="true" OnDone="ReloadAsync" />
 
     @if (_editing)
     {

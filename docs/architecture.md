@@ -450,7 +450,10 @@ check artwork, and covers imported earlier stay (as in Komga; an admin can selec
 book of the library that is UNKNOWN or OUTDATED after its comparison, whether or not its file changed, so the books a scan registered
 but did not get to (the server stopped, the task was cancelled) are analyzed by the next one; there is no limit on their number.
 At startup a library that is not scanned then (`ScanOnStartup` off and the library's own option off) gets the same analysis of its
-pending books without a walk (`AnalyzePendingTask`). Analysis never leaves a book UNKNOWN: the analyzer turns unreadable files into
+pending books without a walk (`AnalyzePendingTask`). Uploads and imports queue the same task for the books they store: one per
+library however many books wait, with the books left in the background work list; a book stored while it runs queues the next one.
+It is not added to the scan history (a slow import runs it for a book or two at a time).
+Analysis never leaves a book UNKNOWN: the analyzer turns unreadable files into
 ERROR or UNSUPPORTED with Komga's comment; any other failure while processing one book (a database error, a bug) is logged and
 stored as ERROR (`ERR_1005`) unless its analysis was stored already, and the scan goes on with the next book (before, it ended the
 scan, and the next scan stopped at the same book again). Hashing and analysis of one book may take at most `AnalysisTimeoutMinutes`

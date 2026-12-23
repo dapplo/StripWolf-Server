@@ -52,6 +52,7 @@ else
             <button type="button" class="btn" @onclick="StartEdit"><Icon Name="edit" /> @Text.Edit</button>
         }
     </div>
+    <SelectionBar Selection="_selection" OnDone="LoadAsync" />
     @if (_series.Count == 0)
     {
         <div class="empty">@Text.NoResults</div>
@@ -68,8 +69,6 @@ else
 {
     <ConfirmDialog Message="@(_collection?.Name ?? "")" OnCancel="() => _confirmDelete = false" OnConfirm="DeleteAsync" />
 }
-
-<SelectionBar Selection="_selection" OnDone="LoadAsync" />
 
 @code {
     [Parameter] public string Id { get; set; } = "";
