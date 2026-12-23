@@ -14,7 +14,7 @@ namespace StripWolf.Server.Imaging;
 /// </summary>
 internal sealed class PrintPictures(Configuration configuration, long maxPixels)
 {
-    /// <summary>Books use one or two profiles; each one kept takes 1.3 MB</summary>
+    /// <summary>Books use one or two profiles; each one kept takes 1.3 MB of native memory</summary>
     private const int KeptProfiles = 3;
 
     private readonly List<(byte[] Hash, InkColours? Colours)> _profiles = [];
@@ -22,10 +22,15 @@ internal sealed class PrintPictures(Configuration configuration, long maxPixels)
     /// <summary>See <see cref="IImageProcessor.DrawPrintPicture"/></summary>
     public PdfPageImage? Draw(ReadOnlySpan<byte> jpeg, ReadOnlySpan<byte> profile, bool inverted, int minWidth, int minHeight)
     {
-        if (Colours(profile) is not { } colours)
+        // one picture at a time (the PDFium thread's), so no colours are dropped while they are used
+        lock (_profiles)
         {
-            return null;
+            return Colours(profile) is { } colours ? Draw(jpeg, colours, inverted, minWidth, minHeight) : null;
         }
+    }
+
+    private PdfPageImage? Draw(ReadOnlySpan<byte> jpeg, InkColours colours, bool inverted, int minWidth, int minHeight)
+    {
         using var colourJpeg = new NativeBuffer(jpeg.Length + 1024);
         using var blackJpeg = new NativeBuffer(jpeg.Length + 1024);
         if (!JpegInks.TrySplit(jpeg, colourJpeg.GetSpan(), blackJpeg.GetSpan(), out var parts))
@@ -44,7 +49,9 @@ internal sealed class PrintPictures(Configuration configuration, long maxPixels)
         try
         {
             using var colour = Decode<Rgb24>(colourJpeg.OpenRead(parts.ColourLength), parts, divisor);
+            ((IDisposable)colourJpeg).Dispose();
             using var black = Decode<L8>(blackJpeg.OpenRead(parts.BlackLength), parts, divisor);
+            ((IDisposable)blackJpeg).Dispose();
             return colour.Size == black.Size ? Mix(colour, black, colours, parts.Ycc != inverted, inverted) : null;
         }
         catch (Exception exception) when (exception is ImageFormatException or NotSupportedException)
@@ -53,12 +60,24 @@ internal sealed class PrintPictures(Configuration configuration, long maxPixels)
         }
     }
 
-    /// <summary>Drops the kept profiles</summary>
+    /// <summary>Drops the kept profiles, unless a picture is being drawn with one</summary>
     public void Clear()
     {
-        lock (_profiles)
+        if (!Monitor.TryEnter(_profiles))
         {
+            return;
+        }
+        try
+        {
+            foreach (var (_, colours) in _profiles)
+            {
+                colours?.Dispose();
+            }
             _profiles.Clear();
+        }
+        finally
+        {
+            Monitor.Exit(_profiles);
         }
     }
 
@@ -98,23 +117,22 @@ internal sealed class PrintPictures(Configuration configuration, long maxPixels)
     /// <summary>The colours of a profile: of the last ones used, else made now (also remembered when it is not usable)</summary>
     private InkColours? Colours(ReadOnlySpan<byte> profile)
     {
-        var hash = SHA256.HashData(profile);
-        lock (_profiles)
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(profile, hash);
+        foreach (var (known, colours) in _profiles)
         {
-            for (var i = 0; i < _profiles.Count; i++)
+            if (hash.SequenceEqual(known))
             {
-                if (_profiles[i].Hash.AsSpan().SequenceEqual(hash))
-                {
-                    return _profiles[i].Colours;
-                }
+                return colours;
             }
-            var made = InkColours.Create(profile);
-            if (_profiles.Count == KeptProfiles)
-            {
-                _profiles.RemoveAt(0);
-            }
-            _profiles.Add((hash, made));
-            return made;
         }
+        var made = InkColours.Create(profile);
+        if (_profiles.Count == KeptProfiles)
+        {
+            _profiles[0].Colours?.Dispose();
+            _profiles.RemoveAt(0);
+        }
+        _profiles.Add((hash.ToArray(), made));
+        return made;
     }
 }

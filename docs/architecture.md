@@ -1009,7 +1009,8 @@ levels from Little CMS with a FOGRA39 profile). What
 the samples mean and whether the image has a mask stands only in its PDF dictionary, which PDFium's API does not show: it writes a copy of
 the page, in which `Pdf/PdfImageDictionary.cs` reads it. Anything not understood (a mask, another `/Decode`, no profile, a progressive or
 subsampled JPEG, other filters) is left to PDFium. PDFium keeps a replaced picture as long as the document is open, so the document is
-closed after the page.
+closed after the page. A page costs about 60 KB of managed memory: the JPEG parts, the pixels and the colour grid (1.3 MB a profile, at most
+three) are native. Reading a new profile allocates about 10 MB once, inside ImageSharp for the most part.
 
 **Image pipeline** (`Imaging/ImageService.cs`, at most `ImageWorkers` at a time, ImageSharp with a capped pool that the idle
 trimmer releases): no page, upload or rendered bitmap is held in one large managed array. Request and conversion buffers are

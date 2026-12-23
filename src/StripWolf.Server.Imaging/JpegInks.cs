@@ -307,6 +307,9 @@ internal static class JpegInks
         }
     }
 
+    /// <summary>Whether one of the four bytes is 0xFF</summary>
+    private static bool HasMarkerByte(uint bytes) => ((~bytes - 0x01010101u) & bytes & 0x80808080u) != 0;
+
     /// <summary>Reads the entropy-coded data bit by bit</summary>
     private ref struct BitReader(ReadOnlySpan<byte> data)
     {
@@ -360,6 +363,14 @@ internal static class JpegInks
 
         private void Fill()
         {
+            // four bytes at once when none is 0xFF (at most 31 bits are left here)
+            if (_position + 4 <= _data.Length && BinaryPrimitives.ReadUInt32BigEndian(_data[_position..]) is var next && !HasMarkerByte(next))
+            {
+                _bits |= (ulong)next << (32 - _count);
+                _count += 32;
+                _position += 4;
+                return;
+            }
             while (_count <= 56)
             {
                 if (_position >= _data.Length || (_data[_position] == 0xFF && (_position + 1 >= _data.Length || _data[_position + 1] != 0)))
@@ -431,6 +442,12 @@ internal static class JpegInks
                 Full = true;
                 _count &= 7;
                 return;
+            }
+            if (_count >= 32 && (uint)(_bits >> (_count - 32)) is var next && !HasMarkerByte(next))
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(_memory[Length..], next);
+                Length += 4;
+                _count -= 32;
             }
             while (_count >= 8)
             {

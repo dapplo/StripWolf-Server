@@ -9,16 +9,18 @@ namespace StripWolf.Server.Imaging;
 /// <summary>
 /// The sRGB colours of a printer's ink amounts, by the inks' colour profile. ImageSharp converts the points of a grid over the four
 /// inks once; the colours between them are interpolated (three inks in tetrahedra, the black one linearly), as colour engines do.
-/// Converting every pixel through the profile takes ten times as long. The darkest print becomes black (black point compensation), as in
+/// Converting every pixel through the profile takes ten times as long. The grid (1.3 MB) is native memory, not on the managed heap: dispose it. The darkest print becomes black (black point compensation), as in
 /// PDFium, whose colour engine does so for printers' profiles; ImageSharp keeps it as grey as it is on paper.
 /// </summary>
-internal sealed class InkColours
+internal sealed class InkColours : IDisposable
 {
     private const int Points = 17;
-    private const int CyanStep = Points * Points;
-    private const int MagentaStep = Points;
-    private const int YellowStep = 1;
-    private const int BlackStep = Points * Points * Points;
+    private const int GridSize = Points * Points * Points * Points;
+
+    // the black ink runs fastest: the colours for a little less and a little more of it are read at once
+    private const int CyanStep = Points * Points * Points;
+    private const int MagentaStep = Points * Points;
+    private const int YellowStep = Points;
 
     /// <summary>The sRGB profile to convert to (made by Little CMS, "No copyright, use freely"); ImageSharp has one but does not offer it</summary>
     private static readonly byte[] Srgb = Convert.FromBase64String(
@@ -33,29 +35,36 @@ internal sealed class InkColours
     /// <summary>The light (of 1) all inks together may still reflect; a profile with more is not a printer's (Lab lightness 50)</summary>
     private const float MaxBlack = 0.18f;
 
-    /// <summary>For each ink amount, the grid point below it and how far it is from there to the next</summary>
-    private static readonly (int Point, float Beyond)[] Steps = [.. Enumerable.Range(0, 256).Select(amount =>
-    {
-        var place = amount * (Points - 1) / 255f;
-        var point = Math.Min((int)place, Points - 2);
-        return (point, place - point);
-    })];
+    /// <summary>For each amount of an ink, where its grid point below starts</summary>
+    private static readonly int[] CyanPoints = Offsets(CyanStep), MagentaPoints = Offsets(MagentaStep), YellowPoints = Offsets(YellowStep), BlackPoints = Offsets(1);
 
-    /// <summary>Blue, green and red (0 to 255) at the grid points</summary>
-    private readonly Vector128<float>[] _grid;
+    /// <summary>For each amount of an ink, how far it is from that point to the next (of 255)</summary>
+    private static readonly int[] Beyond = [.. Enumerable.Range(0, 256).Select(amount => (amount * (Points - 1)) - (Below(amount) * 255))];
 
-    private InkColours(Vector128<float>[] grid) => _grid = grid;
+    /// <summary>Blue, green, red (0 to 255) and an unused value at the grid points, each divided by 255: the weights add up to 255</summary>
+    private readonly NativeBuffer _grid;
+
+    private InkColours(NativeBuffer grid) => _grid = grid;
+
+    public void Dispose() => ((IDisposable)_grid).Dispose();
+
+    /// <summary>The grid point at or below an amount; never the last one, so that there is always a next</summary>
+    private static int Below(int amount) => Math.Min(amount * (Points - 1) / 255, Points - 2);
+
+    private static int[] Offsets(int step) => [.. Enumerable.Range(0, 256).Select(amount => Below(amount) * step)];
 
     /// <summary>Null when <paramref name="profile"/> is not a usable colour profile of four inks</summary>
     public static InkColours? Create(ReadOnlySpan<byte> profile)
     {
+        if (profile.Length < 128)
+        {
+            return null;
+        }
+        NativeBuffer? grid = null;
         try
         {
+            // ImageSharp reads a profile only from an array of its own
             var bytes = profile.ToArray();
-            if (bytes.Length < 128)
-            {
-                return null;
-            }
             // the rendering intent in the header: perceptual, which PDFium uses too
             bytes.AsSpan(64, 4).Clear();
             var source = new IccProfile(bytes);
@@ -64,31 +73,42 @@ internal sealed class InkColours
                 return null;
             }
             var converter = new ColorProfileConverter(new ColorConversionOptions { SourceIccProfile = source, TargetIccProfile = new IccProfile(Srgb) });
-            var inks = new Cmyk[BlackStep * Points];
-            for (var i = 0; i < inks.Length; i++)
-            {
-                inks[i] = new Cmyk(Amount(i / CyanStep), Amount(i / MagentaStep), Amount(i), Amount(i / BlackStep));
-            }
-            var colours = new Rgb[inks.Length];
-            converter.Convert<Cmyk, Rgb>(inks, colours);
-            var darkest = colours[^1];
+            var darkest = converter.Convert<Cmyk, Rgb>(new Cmyk(1, 1, 1, 1));
             var black = (0.2126f * Linear(darkest.R)) + (0.7152f * Linear(darkest.G)) + (0.0722f * Linear(darkest.B));
             if (black > MaxBlack)
             {
                 return null;
             }
-            var grid = new Vector128<float>[inks.Length];
-            for (var i = 0; i < grid.Length; i++)
+            grid = new NativeBuffer(GridSize * Vector128<byte>.Count);
+            var points = MemoryMarshal.Cast<byte, Vector128<float>>(grid.GetSpan());
+            // one amount of cyan at a time: small arrays
+            var inks = new Cmyk[CyanStep];
+            var colours = new Rgb[CyanStep];
+            for (var start = 0; start < GridSize; start += CyanStep)
             {
-                grid[i] = Vector128.Create(Level(colours[i].B, black), Level(colours[i].G, black), Level(colours[i].R, black), 0f);
+                for (var i = 0; i < inks.Length; i++)
+                {
+                    inks[i] = new Cmyk(Amount(start / CyanStep), Amount(i / MagentaStep), Amount(i / YellowStep), Amount(i));
+                }
+                converter.Convert<Cmyk, Rgb>(inks, colours);
+                for (var i = 0; i < colours.Length; i++)
+                {
+                    points[start + i] = Vector128.Create(Level(colours[i].B, black), Level(colours[i].G, black), Level(colours[i].R, black), 0f);
+                }
             }
-            return new InkColours(grid);
+            var made = new InkColours(grid);
+            grid = null;
+            return made;
         }
         catch (Exception exception) when (exception is InvalidIccProfileException or ArgumentException or NotSupportedException or NotImplementedException
             or InvalidOperationException or IndexOutOfRangeException or OverflowException)
         {
             // a damaged or unusual profile: the caller draws the picture another way
             return null;
+        }
+        finally
+        {
+            ((IDisposable?)grid)?.Dispose();
         }
 
         static float Amount(int index) => index % Points / (float)(Points - 1);
@@ -98,7 +118,7 @@ internal sealed class InkColours
         static float Level(float value, float black)
         {
             var light = Math.Max(0f, (Linear(value) - black) / (1f - black));
-            return 255f * (light <= 0.0031308f ? light * 12.92f : (1.055f * MathF.Pow(light, 1f / 2.4f)) - 0.055f);
+            return light <= 0.0031308f ? light * 12.92f : (1.055f * MathF.Pow(light, 1f / 2.4f)) - 0.055f;
         }
     }
 
@@ -108,76 +128,56 @@ internal sealed class InkColours
     /// </summary>
     public void ToBgr(ReadOnlySpan<byte> colour, bool colourInverted, ReadOnlySpan<byte> black, bool blackInverted, Span<byte> bgr)
     {
+        // the reads and writes below are not checked one by one
+        ArgumentOutOfRangeException.ThrowIfNotEqual(colour.Length, black.Length * 3, nameof(colour));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(bgr.Length, colour.Length, nameof(bgr));
         var flip = (colourInverted ? 0x00FFFFFFu : 0u) | (blackInverted ? 0xFF000000u : 0u);
-        ref var grid = ref MemoryMarshal.GetArrayDataReference(_grid);
-        var steps = Steps.AsSpan(0, 256);
+        ref var grid = ref Unsafe.As<byte, float>(ref MemoryMarshal.GetReference(_grid.GetSpan()));
+        ref var cyanPoints = ref MemoryMarshal.GetArrayDataReference(CyanPoints);
+        ref var magentaPoints = ref MemoryMarshal.GetArrayDataReference(MagentaPoints);
+        ref var yellowPoints = ref MemoryMarshal.GetArrayDataReference(YellowPoints);
+        ref var blackPoints = ref MemoryMarshal.GetArrayDataReference(BlackPoints);
+        ref var beyond = ref MemoryMarshal.GetArrayDataReference(Beyond);
+        ref var from = ref MemoryMarshal.GetReference(colour);
+        ref var to = ref MemoryMarshal.GetReference(bgr);
         var last = -1L;
-        int blue = 0, green = 0, red = 0;
-        for (var x = 0; x < black.Length; x++)
+        var result = 0u;
+        for (nint x = 0, at = 0; x < black.Length; x++, at += 3)
         {
-            var pixel = ((uint)black[x] << 24 | (uint)colour[(3 * x) + 2] << 16 | (uint)colour[(3 * x) + 1] << 8 | colour[3 * x]) ^ flip;
+            var pixel = ((uint)black[(int)x] << 24 | (uint)Unsafe.Add(ref from, at + 2) << 16 | (uint)Unsafe.Add(ref from, at + 1) << 8 | Unsafe.Add(ref from, at)) ^ flip;
             if (pixel != last)
             {
                 // neighbours are often equal: margins, balloons, flat areas
                 last = pixel;
-                var (c, cyan) = steps[(int)(pixel & 0xFF)];
-                var (m, magenta) = steps[(int)((pixel >> 8) & 0xFF)];
-                var (y, yellow) = steps[(int)((pixel >> 16) & 0xFF)];
-                var (k, rest) = steps[(int)(pixel >> 24)];
-                ref var corner = ref Unsafe.Add(ref grid, (c * CyanStep) + (m * MagentaStep) + (y * YellowStep) + (k * BlackStep));
-                var value = Tetrahedron(ref corner, cyan, magenta, yellow);
-                if (rest > 0)
-                {
-                    var next = Tetrahedron(ref Unsafe.Add(ref corner, BlackStep), cyan, magenta, yellow);
-                    value += (next - value) * rest;
-                }
+                var (c, m, y, k) = ((nint)(pixel & 0xFF), (nint)((pixel >> 8) & 0xFF), (nint)((pixel >> 16) & 0xFF), (nint)(pixel >> 24));
+                var corner = Unsafe.Add(ref cyanPoints, c) + Unsafe.Add(ref magentaPoints, m) + Unsafe.Add(ref yellowPoints, y) + Unsafe.Add(ref blackPoints, k);
+
+                // Between the four corners of the tetrahedron of the cube the three colour inks lie in, along the ink that is furthest
+                // beyond its point first. Sorted without branches, which noisy pictures would mispredict: each key is the distance and,
+                // below it, the step to the ink's next point
+                const int stepBits = 13;
+                var cyan = (Unsafe.Add(ref beyond, c) << stepBits) | CyanStep;
+                var magenta = (Unsafe.Add(ref beyond, m) << stepBits) | MagentaStep;
+                var yellow = (Unsafe.Add(ref beyond, y) << stepBits) | YellowStep;
+                var (high, low) = (Math.Max(cyan, magenta), Math.Min(cyan, magenta));
+                var (most, rest) = (Math.Max(high, yellow), Math.Min(high, yellow));
+                var (middle, least) = (Math.Max(rest, low), Math.Min(rest, low));
+                var first = corner + (most & ((1 << stepBits) - 1));
+                var second = first + (middle & ((1 << stepBits) - 1));
+                (most, middle, least) = (most >> stepBits, middle >> stepBits, least >> stepBits);
+
+                // each read is two neighbours: this grid point of the black ink, and the next
+                var sum = (Pair(ref grid, corner) * (255 - most)) + (Pair(ref grid, first) * (most - middle))
+                    + (Pair(ref grid, second) * (middle - least)) + (Pair(ref grid, corner + CyanStep + MagentaStep + YellowStep) * least);
+                var value = sum.GetLower() + ((sum.GetUpper() - sum.GetLower()) * (Unsafe.Add(ref beyond, k) * (1f / 255f)));
                 var levels = Vector128.ConvertToInt32(value + Vector128.Create(0.5f));
-                blue = levels.GetElement(0);
-                green = levels.GetElement(1);
-                red = levels.GetElement(2);
+                result = Vector128.Narrow(Vector128.Narrow(levels, levels).AsUInt16(), Vector128<ushort>.Zero).AsUInt32().ToScalar();
             }
-            bgr[3 * x] = (byte)blue;
-            bgr[(3 * x) + 1] = (byte)green;
-            bgr[(3 * x) + 2] = (byte)red;
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref to, at), (ushort)result);
+            Unsafe.Add(ref to, at + 2) = (byte)(result >> 16);
         }
     }
 
-    /// <summary>Between the four corners of the tetrahedron of the cube the three amounts lie in: along the ink with the most rest first</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<float> Tetrahedron(ref Vector128<float> corner, float cyan, float magenta, float yellow)
-    {
-        int first, second;
-        float most, middle, least;
-        if (cyan >= magenta)
-        {
-            if (magenta >= yellow)
-            {
-                (first, second, most, middle, least) = (CyanStep, CyanStep + MagentaStep, cyan, magenta, yellow);
-            }
-            else if (cyan >= yellow)
-            {
-                (first, second, most, middle, least) = (CyanStep, CyanStep + YellowStep, cyan, yellow, magenta);
-            }
-            else
-            {
-                (first, second, most, middle, least) = (YellowStep, YellowStep + CyanStep, yellow, cyan, magenta);
-            }
-        }
-        else if (cyan >= yellow)
-        {
-            (first, second, most, middle, least) = (MagentaStep, MagentaStep + CyanStep, magenta, cyan, yellow);
-        }
-        else if (magenta >= yellow)
-        {
-            (first, second, most, middle, least) = (MagentaStep, MagentaStep + YellowStep, magenta, yellow, cyan);
-        }
-        else
-        {
-            (first, second, most, middle, least) = (YellowStep, YellowStep + MagentaStep, yellow, magenta, cyan);
-        }
-        return (corner * (1f - most))
-            + (Unsafe.Add(ref corner, first) * (most - middle))
-            + (Unsafe.Add(ref corner, second) * (middle - least))
-            + (Unsafe.Add(ref corner, CyanStep + MagentaStep + YellowStep) * least);
-    }
+    private static Vector256<float> Pair(ref float grid, int point) => Vector256.LoadUnsafe(ref grid, (nuint)point * 4);
 }

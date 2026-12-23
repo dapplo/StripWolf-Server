@@ -183,6 +183,28 @@ public sealed class PrintPictureTests
         Assert.False(JpegInks.TrySplit(stream.ToArray(), colour, black, out _));
     }
 
+    [Fact]
+    public void A_picture_costs_hardly_any_managed_memory()
+    {
+        var jpeg = Picture(JpegColorType.Ycck);
+        var profile = CmykProfile();
+        using var images = new ImageService();
+        // the first one reads the profile and fills ImageSharp's pools
+        images.DrawPrintPicture(jpeg, profile, false, 600, 800)?.Dispose();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        using var picture = images.DrawPrintPicture(jpeg, profile, false, 600, 800);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.NotNull(picture);
+        // the picture itself is 1.4 MB, the split JPEG some 100 KB: neither is on the managed heap
+        Assert.True(allocated < 85_000, $"{allocated} bytes allocated");
+
+        // dropping the kept colours does no harm
+        images.ReleaseRetainedResources();
+        using var again = images.DrawPrintPicture(jpeg, profile, false, 600, 800);
+        Assert.True(again!.Pixels.Span.SequenceEqual(picture.Pixels.Span));
+    }
+
     private static string Write(TempFolder temp, byte[] pdf)
     {
         var path = Path.Join(temp.Path, "print.pdf");
