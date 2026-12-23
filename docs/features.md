@@ -647,7 +647,7 @@ CBZs will go (the write folder, the root, or the server's cache only). The serve
 library or cannot be written). If the write folder goes missing later (an unmounted disk), nothing is stored and nothing is
 deleted: the books are converted into the cache as for a library without the option, the server logs it once, and the
 Conversions page names the library and the reason until the folder is back. A stored CBZ whose original file was deleted is
-removed after the next scan.
+removed after the next scan. Folders left empty in the write folder and the import folders are removed within about two hours.
 
 The page shows the running book with its progress, the waiting books ("Convert now"), failures with their reason ("Retry"), and
 the cache use. Anyone with the download right can also get any comic PDF, EPUB or solid archive as CBZ ("Download as CBZ" on the

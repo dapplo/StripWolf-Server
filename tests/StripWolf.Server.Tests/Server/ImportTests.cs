@@ -194,6 +194,59 @@ public sealed class ImportTests
     }
 
     [Fact]
+    public async Task Empty_folders_of_the_import_and_write_folder_are_removed_after_an_hour()
+    {
+        await using var setup = await StartAsync();
+        var old = DateTime.UtcNow - ImportService.EmptyFolderAge - TimeSpan.FromMinutes(5);
+        string[] empty = [Path.Combine(setup.ImportPath, "Old"), Kept(setup, "Old"), Path.Combine(setup.WritePath, "Old"),
+            Path.Combine(setup.WritePath, ".stripwolf-converted", "Old (c)")];
+        foreach (var folder in empty)
+        {
+            Directory.CreateDirectory(folder);
+            Directory.SetLastWriteTimeUtc(folder, old);
+        }
+        var fresh = Path.Combine(setup.ImportPath, "New");
+        Directory.CreateDirectory(fresh);
+        var inRoot = Path.Combine(setup.Server.LibraryPath, "Empty");
+        Directory.CreateDirectory(inRoot);
+        Directory.SetLastWriteTimeUtc(inRoot, old);
+
+        // once an hour, and at the first round after a start
+        using (var restarted = ActivatorUtilities.CreateInstance<ImportService>(setup.Server.Services))
+        {
+            await restarted.RunOnceAsync(Ct);
+        }
+
+        Assert.All(empty, folder => Assert.False(Directory.Exists(folder), folder));
+        Assert.True(Directory.Exists(fresh));
+        Assert.True(Directory.Exists(inRoot)); // the library's root is never touched
+        Assert.True(Directory.Exists(setup.WritePath));
+    }
+
+    [Fact]
+    public async Task Files_with_an_unclear_series_are_planned_again_once_after_a_start()
+    {
+        await using var setup = await StartAsync("ASK");
+        Put(setup, "Alpha 09.cbz", Comic(9));
+        Assert.Equal("READY", Item(await RoundAsync(setup), "Alpha 09.cbz")["state"]!.GetValue<string>());
+        await TestServer.JsonAsync(await setup.Admin.PutAsJsonAsync($"{Base}/admin/imports/folders/{setup.LibraryId}", new { path = setup.ImportPath, mode = "WHEN_SURE" }, Ct));
+        // as an older version left it, which took the names of its clues for two series
+        var repository = setup.Server.Services.GetRequiredService<StripWolf.Server.Application.Persistence.IImportRepository>();
+        var item = (await repository.OpenItemsAsync(setup.LibraryId, Ct)).Values.Single();
+        await repository.UpdateItemAsync(item with { State = ImportStates.NeedsDecision, Reason = ImportReasons.SeveralSeries }, Ct);
+
+        // not at every round
+        Assert.Equal("NEEDS_DECISION", Item(await RoundAsync(setup), "Alpha 09.cbz")["state"]!.GetValue<string>());
+
+        using (var restarted = ActivatorUtilities.CreateInstance<ImportService>(setup.Server.Services))
+        {
+            await restarted.RunOnceAsync(Ct);
+        }
+        await setup.Server.WaitForIdleAsync();
+        Assert.Equal("PLACED", Item(await RoundAsync(setup), "Alpha 09.cbz")["state"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task The_list_of_files_to_clean_up_is_an_option_of_the_folder()
     {
         await using var setup = await StartAsync();

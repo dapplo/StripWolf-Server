@@ -160,10 +160,6 @@ public static class UploadEndpoints
                     logger.LogWarning("The stored CBZ of book {Book} could not be deleted: {Reason}", state.BookId, exception.Message);
                 }
             }
-            if (Path.GetDirectoryName(state.Url) is { } folder)
-            {
-                LibraryFiles.DeleteFolderIfEmpty(library, folder);
-            }
             logger.LogInformation("Book {Book} deleted by {User}", state.BookId, user.Id);
             return TypedResults.NoContent();
         });

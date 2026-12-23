@@ -60,7 +60,7 @@ public sealed class ImportSeriesIndex
 
 /// <summary>
 /// Decides from the clues about an imported file where it belongs (docs/imports.md, "When the server is sure"). Series names are
-/// compared folded (<see cref="NamingRules.Fold"/>, collection status tags like <c>(ic) 1-12</c> left out). Sure means: the series
+/// compared folded (<see cref="NamingRules.Fold"/>, collection status tags like <c>(ic) 1-12</c> left out, "Legendariërs, De" as "De Legendariërs"). Sure means: the series
 /// is one existing series of the library that a source names (and no other name has more sources), or a new series that at least
 /// two sources name alike; the number is known and not in that series yet.
 /// </summary>
@@ -211,8 +211,8 @@ public static class ImportPlanner
         return (whole.Length == 0 ? "0" : whole) + rest;
     }
 
-    /// <summary>The key a series name is compared by: folded, without collection status tags</summary>
-    public static string Key(string name, NamingRules rules) => rules.Fold(SeriesNameChooser.WithoutStatusTags(name));
+    /// <summary>The key a series name is compared by: folded, without collection status tags, an article at the end (", De") in front</summary>
+    public static string Key(string name, NamingRules rules) => rules.Fold(SeriesNameChooser.ArticleFirst(SeriesNameChooser.WithoutStatusTags(name)));
 
     private static int Rank(string source)
     {

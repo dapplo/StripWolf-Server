@@ -638,7 +638,7 @@ public sealed class ConversionService(
         try
         {
             var removed = 0;
-            foreach (var (file, gone) in StaleStored(library, recorded))
+            foreach (var (file, gone) in StaleStored(library, recorded).ToList())
             {
                 if (gone)
                 {
@@ -1573,7 +1573,9 @@ public sealed class ConversionService(
         var folders = LibraryFolders.Of(source);
         var bookFolder = Path.GetDirectoryName(book.Path) ?? throw new IOException("Invalid book path");
         var relative = Path.GetRelativePath(folders.InWrite(bookFolder) ? folders.Write! : folders.Root, bookFolder).Replace('\\', '/');
-        var folder = LibraryFiles.EnsureConvertedFolder(source, relative == "." ? "" : relative);
+        // removed again when the conversion fails and nothing is stored in it
+        using var lease = LibraryFiles.OpenConvertedFolder(source, relative == "." ? "" : relative);
+        var folder = lease.Path;
         var originalName = Path.GetFileName(book.Path);
         var writeRoot = LibraryFiles.WritableRoot(source);
         string TargetFile(string file) => Path.GetRelativePath(writeRoot, file).Replace('\\', '/');
