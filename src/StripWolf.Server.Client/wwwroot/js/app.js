@@ -249,6 +249,18 @@ export function setTheme(theme) {
     if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f6f8' : '#121216');
 }
 
+// The names of languages ('nl', 'pt-BR') in the UI language; a code without a name stays as it is
+export function languageNames(ui, codes) {
+    const names = new Intl.DisplayNames([ui], { type: 'language', fallback: 'none' });
+    return codes.map(code => {
+        try {
+            return names.of(code.replace('_', '-')) || code;
+        } catch (e) {
+            return code; // not a language code
+        }
+    });
+}
+
 // Stores the UI language for this device ('' = the browser's) and reloads: Blazor starts in it (js/language.js)
 export function setLanguage(code) {
     try {

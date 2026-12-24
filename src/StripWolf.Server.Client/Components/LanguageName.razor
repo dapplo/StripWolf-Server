@@ -1,0 +1,9 @@
+@inject LanguageChoice Languages
+@* A language by its name in the UI's language ("nl": Dutch, Niederländisch, Nederlands) *@
+@Languages.Name(Code)
+
+@code {
+    [Parameter, EditorRequired] public string Code { get; set; } = "";
+
+    protected override Task OnParametersSetAsync() => Languages.LoadNamesAsync([Code]);
+}

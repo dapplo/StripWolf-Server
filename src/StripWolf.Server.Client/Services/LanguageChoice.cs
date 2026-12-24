@@ -38,6 +38,26 @@ public sealed class LanguageChoice(Interop interop)
         CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = culture;
     }
 
+    private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
+
+    /// <summary>The name of a language (a code such as "nl" or "pt-BR") in the UI's language, once <see cref="LoadNamesAsync"/> has it; the code itself for one without a name</summary>
+    public string Name(string code) => _names.GetValueOrDefault(code, code);
+
+    /// <summary>Asks the browser for the names of the languages: it knows them all in every UI language, .NET here knows none (invariant globalization)</summary>
+    public async Task LoadNamesAsync(IEnumerable<string> codes)
+    {
+        var unknown = codes.Where(code => code.Length > 0 && !_names.ContainsKey(code)).Distinct().ToArray();
+        if (unknown.Length == 0)
+        {
+            return;
+        }
+        var names = await interop.LanguageNamesAsync(Current, unknown);
+        for (var i = 0; i < Math.Min(names.Length, unknown.Length); i++)
+        {
+            _names[unknown[i]] = names[i];
+        }
+    }
+
     /// <summary>The language chosen on this device, or "" when the browser's language decides</summary>
     public async Task<string> ChosenAsync()
     {

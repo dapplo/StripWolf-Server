@@ -37,7 +37,7 @@ public static class MissingBooksEndpoints
                         catalogue.IssueCount, ToDto(catalogue.Missing), ToDto(catalogue.Announced), catalogue.Volume.ListOnly,
                         LookupSources.VolumeUrl(catalogue.Volume.Source, catalogue.Volume.VolumeId))
                     : null,
-                ToDto(found.Remotes, found.Unreachable)));
+                ToDto(found.Remotes, found.Unreachable, found.Checks)));
         });
 
         group.MapPut("/{seriesId}", async (string seriesId, HttpContext context, MissingBooksService service) =>
@@ -68,14 +68,16 @@ public static class MissingBooksEndpoints
         });
     }
 
-    private static List<MissingRemoteDto> ToDto(IReadOnlyList<RemoteServer> remotes, IReadOnlyDictionary<string, string> unreachable) =>
-        remotes.Select(remote => new MissingRemoteDto(remote.Id, remote.Name, unreachable.GetValueOrDefault(remote.Id))).ToList();
+    private static List<MissingRemoteDto> ToDto(IReadOnlyList<RemoteServer> remotes, IReadOnlyDictionary<string, string> unreachable,
+        IReadOnlyList<MissingRemoteCheck>? checks = null) =>
+        remotes.Select(remote => new MissingRemoteDto(remote.Id, remote.Name, unreachable.GetValueOrDefault(remote.Id),
+            checks?.FirstOrDefault(check => check.RemoteId == remote.Id)?.CheckedDate)).ToList();
 
     private static List<CatalogueMissingIssueDto> ToDto(IReadOnlyList<CatalogueIssue> issues) =>
         issues.Select(issue => new CatalogueMissingIssueDto(issue.Number, issue.CoverDate)).ToList();
 
     private static MissingSeriesDto ToDto(MissingSeries row) => new(row.Series.SeriesId, row.Series.LibraryId, row.Series.Title, row.Series.Books, row.Gaps.First, row.Gaps.Last,
         [.. row.Missing], [.. row.Choice.Ignored], row.Choice.Complete,
-        row.Books.Select(book => new MissingFoundDto(book.RemoteId, book.BookId, book.Number, book.Title, book.FileName, book.Size, book.ImportState, book.ImportError)).ToList(),
+        row.Books.Select(book => new MissingFoundDto(book.RemoteId, book.BookId, book.Number, book.Title, book.FileName, book.Size, book.ImportState, book.ImportError, book.RemoteLibrary)).ToList(),
         row.CheckedDate, row.Error, row.Checking);
 }

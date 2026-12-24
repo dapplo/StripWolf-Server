@@ -1,81 +1,54 @@
 @inherits AppComponent
 @using StripWolf.Server.Contracts.Admin
 
-@* What is known to be missing of a series, for admins (docs/missing-books.md, "On the series page"). Loaded after the page: only
-   what the server has stored, it asks no remote server and no catalogue for it. *@
+@* What is known to be missing of a series, for admins (docs/missing-books.md, "On the series page"): one line among the series' details
+   (inside their <dl>), the rest in a dialog. Loaded after the page: only what the server has stored, it asks no remote server and no
+   catalogue for it. *@
 @if (_data is { } data && SeriesMissingView.HasContent(data))
 {
-    <section class="panel section series-missing" aria-labelledby="missing-head" data-testid="series-missing">
-        <div class="missing-head">
-            <h2 id="missing-head">@Text.MissingBooks @if (data.Complete) { <span class="chip small-chip tag-ok" data-testid="series-missing-complete">@Text.MissingIsComplete</span> }</h2>
-            <div class="missing-actions">
-                @if (!data.Complete && data.Numbers is { } checkable && data.Remotes.Count > 0)
-                {
-                    <button type="button" class="btn small" disabled="@(_busy || checkable.Checking)" title="@Text.SeriesMissingCheckHint" data-testid="series-missing-check" @onclick="CheckAsync"><Icon Name="refresh" /> @Text.SeriesMissingCheck</button>
-                }
-                <button type="button" class="btn small" disabled="@_busy" title="@(data.Complete ? null : Text.SeriesMissingCompleteHint)" data-testid="series-missing-mark" @onclick="() => CompleteAsync(!data.Complete)">@(data.Complete ? Text.MissingCompleteUndo : Text.MissingComplete)</button>
-            </div>
-        </div>
-        @if (!data.Complete)
+    var summary = SeriesMissingView.Summarize(data);
+    <dt>@Text.MissingBooks</dt>
+    <dd class="missing-summary" data-testid="series-missing">
+        @switch (summary.State)
         {
-            var offers = SeriesMissingView.Offers(data);
-            var way = SeriesMissingView.OnTheirWay(data);
-            <dl class="meta">
-                @if (data.Numbers is { } numbers)
-                {
-                    <dt>@Text.SeriesMissingNumbers</dt>
-                    <dd data-testid="series-missing-numbers">@if (numbers.Missing.Count > 0) { <strong>@Shorten("gaps", NumberRanges.Parts(numbers.Missing))</strong> } else { @Text.SeriesMissingNoGaps(numbers.First, numbers.Last) }</dd>
-                }
-                @foreach (var offer in offers)
-                {
-                    <dt>@Text.SeriesMissingOn(offer.RemoteName)</dt>
-                    <dd data-testid="series-missing-offer">
-                        @if (offer.Missing.Count > 0) { <div><strong>@Shorten("offer" + offer.RemoteName, NumberRanges.Parts(offer.Missing))</strong></div> }
-                        @if (offer.Newer.Count > 0) { <div data-testid="series-missing-newer">@Text.SeriesMissingNewer <strong>@Shorten("newer" + offer.RemoteName, NumberRanges.Parts(offer.Newer))</strong></div> }
-                    </dd>
-                }
-                @if (way.Count > 0)
-                {
-                    <dt>@Text.SeriesMissingOnTheirWay</dt>
-                    <dd data-testid="series-missing-way">@Shorten("way", NumberRanges.Parts(way)) <a href="@LibraryTabs.Link(LibraryTabs.Import, LibraryId)">@Text.MissingOnImportPage</a></dd>
-                }
-                @if (data.Catalogue is { } catalogue)
-                {
-                    var more = SeriesMissingView.OnlyInCatalogue(data);
-                    <dt>@Text.SeriesMissingIn(Text.CatalogueName(catalogue.Catalogue))</dt>
-                    <dd data-testid="series-missing-catalogue">
-                        <div>@if (catalogue.Url is { } webPage) { <a href="@webPage" target="_blank" rel="noopener noreferrer">@Text.SeriesMissingVolume(catalogue.VolumeName, catalogue.YearBegan, catalogue.CheckedDate is null ? null : catalogue.IssueCount)</a> } else { @Text.SeriesMissingVolume(catalogue.VolumeName, catalogue.YearBegan, catalogue.CheckedDate is null ? null : catalogue.IssueCount) }</div>
-                        @if (catalogue.CheckedDate is null) { <div class="muted">@Text.SeriesMissingFetching</div> }
-                        else if (more.Count > 0) { <div>@Text.SeriesMissingAlso(data.Numbers?.Missing.Count > 0) <strong>@Shorten("catalogue", NumberRanges.Parts(more))</strong></div> }
-                        else if (catalogue.Missing.Count == 0) { <div>@Text.SeriesMissingHaveAll</div> }
-                        else { <div>@Text.SeriesMissingNoMore</div> }
-                        @if (catalogue.Announced.Count > 0) { <div class="muted">@Text.SeriesMissingAnnounced @Shorten("announced", NumberRanges.Parts(catalogue.Announced.Select(issue => issue.Number)))</div> }
-                        @if (catalogue.Automatic) { <div class="muted small" data-testid="series-missing-automatic">@Text.SeriesMissingAutomatic <button type="button" class="link-btn" @onclick="OnFind">@Text.FindInCatalogue</button></div> }
-                        @if (catalogue.Catalogue == "GCD") { <div class="muted small">@Text.GcdCredit</div> }
-                    </dd>
-                }
-                else
-                {
-                    <dt>@Text.SeriesMissingCatalogue</dt>
-                    <dd class="muted">@Text.SeriesMissingNoList <button type="button" class="link-btn" data-testid="series-missing-find" @onclick="OnFind">@Text.FindInCatalogue</button></dd>
-                }
-            </dl>
-            @if (offers.Count > 0)
-            {
-                <p><a class="btn small primary" href="@LibraryTabs.MissingBooksOf(SeriesId)" data-testid="series-missing-retrieve"><Icon Name="download" /> @Text.SeriesMissingChoose</a></p>
-            }
-            @if (data.Numbers is { } looked && data.Remotes.Count > 0)
-            {
-                <p class="muted small" role="status" data-testid="series-missing-checked">
-                    @if (looked.Checking) { @Text.MissingChecking }
-                    else if (looked.Error is { } error) { <span class="form-error">@error</span> }
-                    else if (looked.CheckedDate is { } date) { @(looked.Found.Count == 0 ? Text.SeriesMissingCheckedNone(Text.DateAndTime(date)) : Text.SeriesMissingChecked(Text.DateAndTime(date))) }
-                    else if (data.Remotes.FirstOrDefault(remote => remote.Problem is not null) is { } down) { @Text.MissingRemoteProblem(down.Name, down.Problem!) }
-                    else { @Text.SeriesMissingNotChecked }
-                </p>
-            }
+            case SeriesMissingState.Complete:
+                <span class="chip small-chip tag-ok" data-testid="series-missing-state">@Text.MissingIsComplete</span>
+                break;
+            case SeriesMissingState.Missing:
+                <span class="chip small-chip tag-warn" data-testid="series-missing-state">@Text.SeriesMissingCount(summary.Numbers.Count)</span>
+                <span data-testid="series-missing-numbers">@SeriesMissingView.Short(summary.Numbers)</span>
+                break;
+            case SeriesMissingState.Nothing:
+                <span class="chip small-chip tag-ok" data-testid="series-missing-state">@Text.SeriesMissingNothing</span>
+                break;
+            case SeriesMissingState.Checking:
+                <span class="muted" data-testid="series-missing-state">@Text.SeriesMissingFetching</span>
+                break;
+            default:
+                <span class="chip small-chip" data-testid="series-missing-state">@Text.SeriesMissingUnchecked</span>
+                break;
         }
-    </section>
+        @if (summary.State == SeriesMissingState.Missing && !summary.InCatalogue)
+        {
+            <span class="muted small">@Text.SeriesMissingGapsOnly</span>
+        }
+        <button type="button" class="link-btn" aria-haspopup="dialog" aria-label="@($"{Text.MissingBooks}: {Text.Details}")" data-testid="series-missing-details" @onclick="() => _details = true">@Text.Details</button>
+        @if (_details)
+        {
+            <Modal Title="@Text.MissingBooks" OnClose="() => _details = false">
+                <div class="series-missing" data-testid="series-missing-dialog">
+                    @if (!data.Complete)
+                    {
+                        @Details(data)
+                    }
+                    <div class="missing-decide">
+                        <button type="button" class="btn small" disabled="@_busy" data-testid="series-missing-mark" @onclick="() => CompleteAsync(!data.Complete)">@(data.Complete ? Text.MissingCompleteUndo : Text.MissingComplete)</button>
+                        <span class="hint">@(data.Complete ? Text.SeriesMissingUndoHint : Text.SeriesMissingCompleteHint)</span>
+                    </div>
+                </div>
+            </Modal>
+        }
+    </dd>
 }
 
 @code {
@@ -98,6 +71,7 @@
     private SeriesMissingDto? _data;
     private string? _loadedId;
     private bool _busy;
+    private bool _details;
     /// <summary>The series <see cref="PollAsync"/> follows, null when it does not run</summary>
     private string? _polledId;
     private readonly HashSet<string> _open = new(StringComparer.Ordinal);
@@ -113,6 +87,7 @@
         }
         _loadedId = SeriesId;
         _data = null;
+        _details = false;
         _open.Clear();
         RestartToken();
         return LoadAsync();
@@ -188,6 +163,90 @@
         }
     }
 
+    /// <summary>What is missing and where that was looked for: the numbers here, the catalogue, every remote server</summary>
+    private RenderFragment Details(SeriesMissingDto data) => __builder =>
+    {
+        var offers = SeriesMissingView.Offers(data);
+        var way = SeriesMissingView.OnTheirWay(data);
+        <dl class="meta">
+            <dt>@Text.MissingYourLibrary</dt>
+            <dd data-testid="series-missing-library">@Session.LibraryName(LibraryId)</dd>
+            @if (data.Numbers is { } numbers)
+            {
+                <dt>@Text.SeriesMissingNumbers</dt>
+                <dd data-testid="series-missing-gaps">@if (numbers.Missing.Count > 0) { <strong>@Shorten("gaps", NumberRanges.Parts(numbers.Missing))</strong> } else { @Text.SeriesMissingNoGaps(numbers.First, numbers.Last) }</dd>
+            }
+            @if (data.Catalogue is { } catalogue)
+            {
+                var more = SeriesMissingView.OnlyInCatalogue(data);
+                <dt>@Text.CatalogueName(catalogue.Catalogue)</dt>
+                <dd data-testid="series-missing-catalogue">
+                    @if (catalogue.CheckedDate is null) { <div class="muted">@Text.SeriesMissingFetching</div> }
+                    else if (more.Count > 0) { <div>@Text.SeriesMissingAlso(data.Numbers?.Missing.Count > 0) <strong>@Shorten("catalogue", NumberRanges.Parts(more))</strong></div> }
+                    else if (catalogue.Missing.Count == 0) { <div>@Text.SeriesMissingHaveAll</div> }
+                    else { <div>@Text.SeriesMissingNoMore</div> }
+                    @if (catalogue.Announced.Count > 0) { <div class="muted">@Text.SeriesMissingAnnounced @Shorten("announced", NumberRanges.Parts(catalogue.Announced.Select(issue => issue.Number)))</div> }
+                    <div class="small">@if (catalogue.Url is { } webPage) { <a href="@webPage" target="_blank" rel="noopener noreferrer">@Volume(catalogue)</a> } else { @Volume(catalogue) }</div>
+                    @if (catalogue.CheckedDate is { } listed) { <div class="muted small" data-testid="series-missing-listed">@Text.SeriesMissingListChecked(Text.DateAndTime(listed))</div> }
+                    @if (catalogue.Automatic) { <div class="muted small" data-testid="series-missing-automatic">@Text.SeriesMissingAutomatic <button type="button" class="link-btn" @onclick="FindAsync">@Text.FindInCatalogue</button></div> }
+                    @if (catalogue.Catalogue == "GCD") { <div class="muted small">@Text.GcdCredit</div> }
+                </dd>
+            }
+            else
+            {
+                <dt>@Text.SeriesMissingCatalogue</dt>
+                <dd class="muted">@Text.SeriesMissingNoList <button type="button" class="link-btn" data-testid="series-missing-find" @onclick="FindAsync">@Text.FindInCatalogue</button></dd>
+            }
+            @if (data.Numbers is not null)
+            {
+                @foreach (var remote in data.Remotes)
+                {
+                    <dt>@Text.MissingOnServer(remote.Name)</dt>
+                    <dd data-testid="series-missing-remote">
+                        @foreach (var offer in offers.Where(offer => offer.RemoteId == remote.Id))
+                        {
+                            var key = remote.Id + offer.Library;
+                            @if (offer.Library.Length > 0) { <div class="muted small" data-testid="series-missing-remote-library">@Text.MissingRemoteLibrary(offer.Library)</div> }
+                            @if (offer.Missing.Count > 0) { <div><strong>@Shorten("offer" + key, NumberRanges.Parts(offer.Missing))</strong></div> }
+                            @if (offer.Newer.Count > 0) { <div data-testid="series-missing-newer">@Text.SeriesMissingNewer <strong>@Shorten("newer" + key, NumberRanges.Parts(offer.Newer))</strong></div> }
+                        }
+                        @if (remote.Problem is null && offers.All(offer => offer.RemoteId != remote.Id)) { <div class="muted">@(remote.CheckedDate is null ? Text.SeriesMissingNotChecked : Text.SeriesMissingRemoteNone)</div> }
+                        @if (remote.Problem is { } problem) { <div class="form-error small">@Text.SeriesMissingRemoteDown(problem)</div> }
+                        @if (remote.CheckedDate is { } seen) { <div class="muted small" data-testid="series-missing-seen">@Text.SeriesMissingChecked(Text.DateAndTime(seen))</div> }
+                    </dd>
+                }
+            }
+            @if (way.Count > 0)
+            {
+                <dt>@Text.SeriesMissingOnTheirWay</dt>
+                <dd data-testid="series-missing-way">@Shorten("way", NumberRanges.Parts(way)) <a href="@LibraryTabs.Link(LibraryTabs.Import, LibraryId)">@Text.MissingOnImportPage</a></dd>
+            }
+        </dl>
+        @if (data.Numbers is { } state && data.Remotes.Count > 0)
+        {
+            <p class="muted small" role="status" data-testid="series-missing-checked">
+                @if (state.Checking) { @Text.MissingChecking }
+                else if (state.Error is { } error) { <span class="form-error">@error</span> }
+            </p>
+            <div class="btn-row">
+                @if (offers.Count > 0)
+                {
+                    <a class="btn small primary" href="@LibraryTabs.MissingBooksOf(SeriesId)" data-testid="series-missing-retrieve"><Icon Name="download" /> @Text.SeriesMissingChoose</a>
+                }
+                <button type="button" class="btn small" disabled="@(_busy || state.Checking)" title="@Text.SeriesMissingCheckHint" data-testid="series-missing-check" @onclick="CheckAsync"><Icon Name="refresh" /> @Text.SeriesMissingCheck</button>
+            </div>
+        }
+    };
+
+    private static string Volume(CatalogueMissingDto catalogue) =>
+        Text.SeriesMissingVolume(catalogue.VolumeName, catalogue.YearBegan, catalogue.CheckedDate is null ? null : catalogue.IssueCount);
+
+    private Task FindAsync()
+    {
+        _details = false;
+        return OnFind.InvokeAsync();
+    }
+
     /// <summary>The numbers, the rest of a long list behind a button</summary>
-    private RenderFragment Shorten(string key, List<string> parts) =>@<span>@string.Join(", ", _open.Contains(key) ? parts : parts.Take(MaxParts))@if (parts.Count > MaxParts && !_open.Contains(key)) { <text>, </text><button type="button" class="link-btn" @onclick="() => _open.Add(key)">@Text.SeriesMissingMore(parts.Count - MaxParts)</button> }</span>;
+    private RenderFragment Shorten(string key, List<string> parts) =>@<span>@string.Join(", ", (_open.Contains(key) ? parts : parts.Take(MaxParts)).Select(SeriesMissingView.Hash))@if (parts.Count > MaxParts && !_open.Contains(key)) { <text>, </text><button type="button" class="link-btn" @onclick="() => _open.Add(key)">@Text.SeriesMissingMore(parts.Count - MaxParts)</button> }</span>;
 }

@@ -2635,9 +2635,7 @@ The link works once, until {1}.</value></data>
   <data name="MissingOnImportPage" xml:space="preserve"><value>see Import folders</value></data>
   <data name="SeriesMissingNumbers" xml:space="preserve"><value>Gaps in the numbers</value></data>
   <data name="SeriesMissingNoGaps_1" xml:space="preserve"><value>None from {0} to {1}</value></data>
-  <data name="SeriesMissingOn_1" xml:space="preserve"><value>On {0}</value></data>
   <data name="SeriesMissingOnTheirWay" xml:space="preserve"><value>Retrieved</value></data>
-  <data name="SeriesMissingIn_1" xml:space="preserve"><value>In {0}</value></data>
   <data name="SeriesMissingAlsoGaps" xml:space="preserve"><value>Also missing:</value></data>
   <data name="SeriesMissingAlso" xml:space="preserve"><value>Missing:</value></data>
   <data name="SeriesMissingHaveAll" xml:space="preserve"><value>Nothing else is missing</value></data>
@@ -2649,10 +2647,9 @@ The link works once, until {1}.</value></data>
   <data name="SeriesMissingChoose" xml:space="preserve"><value>Choose and retrieve</value></data>
   <data name="SeriesMissingCheck" xml:space="preserve"><value>Look on remote servers</value></data>
   <data name="SeriesMissingCheckHint" xml:space="preserve"><value>Looks for missing and newer books of this series on your remote servers now</value></data>
-  <data name="SeriesMissingCompleteHint" xml:space="preserve"><value>Nothing of this series is missing: stop listing it</value></data>
-  <data name="SeriesMissingChecked_1" xml:space="preserve"><value>Remote servers looked at {0}</value></data>
-  <data name="SeriesMissingCheckedNone_1" xml:space="preserve"><value>Remote servers looked at {0}: nothing to retrieve</value></data>
-  <data name="SeriesMissingNotChecked" xml:space="preserve"><value>Remote servers not looked at yet</value></data>
+  <data name="SeriesMissingCompleteHint" xml:space="preserve"><value>You want nothing more for this series: hides what is missing and stops looking for it, also for books that come out later. You can undo this.</value></data>
+  <data name="SeriesMissingChecked_1" xml:space="preserve"><value>Looked at {0}</value></data>
+  <data name="SeriesMissingNotChecked" xml:space="preserve"><value>Not looked at yet</value></data>
   <data name="MissingShowAll" xml:space="preserve"><value>Show all series</value></data>
   <data name="MissingBackToSeries" xml:space="preserve"><value>Back to the series</value></data>
   <data name="SeriesMissingIssues_1" xml:space="preserve"><value>{0} issues</value></data>
@@ -2811,4 +2808,18 @@ The link works once, until {1}.</value></data>
   <data name="SeriesMissingAutomatic" xml:space="preserve"><value>Found by the series' name. Is it another series?</value></data>
   <data name="SeriesMissingNoList" xml:space="preserve"><value>No list of all numbers yet.</value></data>
   <data name="SeriesMissingCatalogue" xml:space="preserve"><value>Catalogue</value></data>
+  <data name="SeriesMissingListChecked_1" xml:space="preserve"><value>List checked {0}</value></data>
+  <data name="SeriesMissingCount_1" xml:space="preserve"><value>{0} missing</value></data>
+  <data name="SeriesMissingNothing" xml:space="preserve"><value>Nothing missing</value></data>
+  <data name="SeriesMissingUnchecked" xml:space="preserve"><value>Not checked yet</value></data>
+  <data name="SeriesMissingGapsOnly" xml:space="preserve"><value>only gaps, not checked in a catalogue</value></data>
+  <data name="SeriesMissingRemoteNone" xml:space="preserve"><value>Nothing to retrieve</value></data>
+  <data name="SeriesMissingRemoteDown_1" xml:space="preserve"><value>Does not answer: {0}</value></data>
+  <data name="SeriesMissingUndoHint" xml:space="preserve"><value>Marked as complete: missing numbers are not shown and not looked for.</value></data>
+  <data name="MissingYourLibrary" xml:space="preserve"><value>Your library</value></data>
+  <data name="MissingOnServer_1" xml:space="preserve"><value>Server {0}</value></data>
+  <data name="MissingRemoteLibrary_1" xml:space="preserve"><value>Library there: {0}</value></data>
+  <data name="MissingFrom_2" xml:space="preserve"><value>From server {0}, library {1}</value></data>
+  <data name="MissingFrom_1" xml:space="preserve"><value>From server {0}</value></data>
+  <data name="SeriesMissingCountOne" xml:space="preserve"><value>1 missing</value></data>
 </root>

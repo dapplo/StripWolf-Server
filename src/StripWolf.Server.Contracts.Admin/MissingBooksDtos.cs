@@ -6,8 +6,11 @@ namespace StripWolf.Server.Contracts.Admin;
 /// <param name="ToCheck">How many of the series still wait for their look-up on the remote servers</param>
 public sealed record MissingBooksDto(List<MissingSeriesDto> Series, List<MissingRemoteDto> Remotes, int ToCheck);
 
-/// <summary>A remote server; <paramref name="Problem"/>: why it did not answer the last time, null when it did</summary>
-public sealed record MissingRemoteDto(string Id, string Name, string? Problem);
+/// <summary>
+/// A remote server; <paramref name="Problem"/>: why it did not answer the last time, null when it did; <paramref name="CheckedDate"/>: in the answer for
+/// one series, when it was looked up there, null: not yet
+/// </summary>
+public sealed record MissingRemoteDto(string Id, string Name, string? Problem, DateTime? CheckedDate = null);
 
 /// <summary>A series with missing numbers</summary>
 /// <param name="Books">How many books it has here</param>
@@ -32,7 +35,9 @@ public sealed record MissingSeriesDto(string SeriesId, string LibraryId, string 
 /// <param name="Size">Its size in bytes</param>
 /// <param name="ImportState">QUEUED, DOWNLOADING, DOWNLOADED (it is in the import folder) or FAILED once it was retrieved, else null</param>
 /// <param name="ImportError">Why that failed</param>
-public sealed record MissingFoundDto(string RemoteId, string BookId, int Number, string Title, string FileName, long Size, string? ImportState, string? ImportError);
+/// <param name="RemoteLibrary">The name of its library on the remote server, "" while unknown</param>
+public sealed record MissingFoundDto(string RemoteId, string BookId, int Number, string Title, string FileName, long Size, string? ImportState, string? ImportError,
+    string RemoteLibrary = "");
 
 /// <summary><c>GET missing-books/{seriesId}</c>: what is known to be missing of one series, for its page; nothing is asked for it</summary>
 /// <param name="Complete">An admin marked the series complete</param>

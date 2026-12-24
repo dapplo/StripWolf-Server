@@ -35,8 +35,9 @@ public sealed record MissingRemoteCheck(string SeriesId, string RemoteId, DateTi
 /// <param name="Size">Its size in bytes</param>
 /// <param name="ImportState">How far its newest retrieval got (<see cref="RemoteImportStates"/>), null when it was never retrieved</param>
 /// <param name="ImportError">Why that failed</param>
+/// <param name="RemoteLibrary">The name of its library on the remote, "" when it was found before the names were kept</param>
 public sealed record MissingRemoteBook(string SeriesId, string RemoteId, string BookId, string RemoteSeriesId, int Number, string Title, string FileName, long Size,
-    string? ImportState = null, string? ImportError = null);
+    string? ImportState = null, string? ImportError = null, string RemoteLibrary = "");
 
 /// <summary>The gaps in the numbers of a series</summary>
 /// <param name="First">Where the series is taken to begin: 1, or its first owned number when it holds only a later part</param>
