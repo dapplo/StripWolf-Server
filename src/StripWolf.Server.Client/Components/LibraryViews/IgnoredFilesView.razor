@@ -324,7 +324,7 @@ else
     }
 
     private static bool Failed(string reason) =>
-        reason is IgnoredReasons.Unreadable or IgnoredReasons.Encrypted or IgnoredReasons.Unsupported;
+        reason is IgnoredReasons.Unreadable or IgnoredReasons.DamagedPages or IgnoredReasons.Encrypted or IgnoredReasons.Unsupported;
 
     /// <summary>
     /// True for the files the server sorted by itself (needs a look, text book, unreadable, ...): reading them again with today's
@@ -516,7 +516,7 @@ else
     {
         IgnoredReasons.Included => "tag-ok",
         IgnoredReasons.NeedsALook => "accent",
-        IgnoredReasons.Unreadable or IgnoredReasons.Encrypted or IgnoredReasons.Unsupported => "tag-warn",
+        IgnoredReasons.Unreadable or IgnoredReasons.DamagedPages or IgnoredReasons.Encrypted or IgnoredReasons.Unsupported => "tag-warn",
         _ => "",
     };
 

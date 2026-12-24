@@ -1081,6 +1081,7 @@
   <data name="IgnoredReasonName_IGNORED_BY_ADMIN" xml:space="preserve"><value>Ignored by an admin</value></data>
   <data name="IgnoredReasonName_NEEDS_A_LOOK" xml:space="preserve"><value>Needs a look</value></data>
   <data name="IgnoredReasonName_UNREADABLE" xml:space="preserve"><value>Unreadable</value></data>
+  <data name="IgnoredReasonName_DAMAGED_PAGES" xml:space="preserve"><value>Damaged pages</value></data>
   <data name="IgnoredReasonName_ENCRYPTED" xml:space="preserve"><value>Encrypted</value></data>
   <data name="IgnoredReasonName_UNSUPPORTED" xml:space="preserve"><value>Unsupported</value></data>
   <data name="IgnoredReasonName_INCLUDED" xml:space="preserve"><value>Treated as comic</value></data>

@@ -18,7 +18,8 @@ public sealed class IgnoredFileRepository(Database database) : IIgnoredFileRepos
              WHEN md.status IN ('ERROR', 'UNSUPPORTED') AND md.comment LIKE 'ERR_1002%' THEN '{IgnoredReasons.Encrypted}'
              WHEN md.status = 'ERROR' THEN '{IgnoredReasons.Unreadable}'
              WHEN md.status = 'UNSUPPORTED' THEN '{IgnoredReasons.Unsupported}'
-             ELSE '{IgnoredReasons.NeedsALook}' END
+             WHEN md.content_kind = 'UNKNOWN' THEN '{IgnoredReasons.NeedsALook}'
+             ELSE '{IgnoredReasons.DamagedPages}' END
         """;
 
     private static readonly string Rows = $"""
@@ -26,14 +27,17 @@ public sealed class IgnoredFileRepository(Database database) : IIgnoredFileRepos
             md.status, {Reason} AS reason, md.comment, md.content_kind, fo.action, b.created_date,
             CASE WHEN l.last_scan_date > b.created_date THEN l.last_scan_date ELSE b.created_date END AS last_seen, md.comment_detail,
             md.last_modified_date AS last_read, md.page_count,
-            (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1) AS thumbnail_id, md.content_samples
+            (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1) AS thumbnail_id, md.content_samples,
+            (SELECT group_concat('page ' || dp.number || ' (' || dp.reason || ')', '; ' ORDER BY dp.number) FROM damaged_page dp WHERE dp.book_id = b.id) AS damaged
         FROM book b JOIN media md ON md.book_id = b.id JOIN library l ON l.id = b.library_id
         JOIN series_metadata sm ON sm.series_id = b.series_id
         LEFT JOIN file_override fo ON fo.library_id = b.library_id AND fo.path = {IgnoreSql.RelativePath("b", "l")}
         WHERE b.deleted_date IS NULL
           AND (b.ignored_reason IS NOT NULL OR fo.action = 'INCLUDE'
                OR (fo.action IS NULL AND (md.content_kind = 'UNKNOWN'
-                   OR (md.status IN ('ERROR', 'UNSUPPORTED') AND md.content_kind IS NOT 'TEXT'))))
+                   OR (md.status IN ('ERROR', 'UNSUPPORTED') AND md.content_kind IS NOT 'TEXT')
+                   OR (md.status = 'READY' AND (md.comment LIKE 'ERR_1007%' OR md.comment_detail IS NOT NULL
+                       OR EXISTS (SELECT 1 FROM damaged_page dp WHERE dp.book_id = b.id))))))
         """;
 
     /// <summary>
@@ -79,7 +83,7 @@ public sealed class IgnoredFileRepository(Database database) : IIgnoredFileRepos
                     content.Add(new IgnoredFile(
                         reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetInt64(5),
                         Format(reader.GetString(6), reader.GetString(7)), reader.GetString(8), reader.GetString(9),
-                        reader.GetString(9) == IgnoredReasons.TextBook ? null : IgnoredReasons.Describe(reader.Str(10), reader.StrOrNull(15)), reader.StrOrNull(11), reader.StrOrNull(12), reader.Time(13), reader.Time(14),
+                        reader.GetString(9) == IgnoredReasons.TextBook ? null : Detail(reader.Str(10), reader.StrOrNull(15), reader.StrOrNull(20)), reader.StrOrNull(11), reader.StrOrNull(12), reader.Time(13), reader.Time(14),
                         !IgnoredReasons.OutOfCatalogue(reader.GetString(9)), reader.Time(16), null, reader.GetInt32(17), reader.StrOrNull(18), Samples(reader.StrOrNull(19))));
                 }
             }
@@ -87,6 +91,18 @@ public sealed class IgnoredFileRepository(Database database) : IIgnoredFileRepos
                 ? ResultPage.Create<IgnoredFile>(content, 0, (int)Math.Max(total, 20), total, true)
                 : ResultPage.Create<IgnoredFile>(content, page.Page, page.Size, total, true);
         }, cancellationToken);
+    }
+
+    /// <summary>What the analysis found wrong, and the damaged pages found when they were read completely</summary>
+    private static string? Detail(string comment, string? commentDetail, string? damaged)
+    {
+        var found = IgnoredReasons.Describe(comment, commentDetail);
+        if (damaged is null)
+        {
+            return found;
+        }
+        var pages = "Damaged pages: " + damaged;
+        return found is null ? pages : $"{found}. {pages}";
     }
 
     /// <summary>The sampled pages of a PDF stored by the analysis; null when there are none or they cannot be read</summary>
@@ -150,7 +166,7 @@ public sealed class IgnoredFileRepository(Database database) : IIgnoredFileRepos
     private static IgnoredSummary Summary(Dictionary<string, int> counts)
     {
         var ignored = counts.Where(pair => IgnoredReasons.OutOfCatalogue(pair.Key)).Sum(pair => pair.Value);
-        var failed = counts[IgnoredReasons.Unreadable] + counts[IgnoredReasons.Encrypted] + counts[IgnoredReasons.Unsupported];
+        var failed = counts[IgnoredReasons.Unreadable] + counts[IgnoredReasons.DamagedPages] + counts[IgnoredReasons.Encrypted] + counts[IgnoredReasons.Unsupported];
         return new IgnoredSummary(ignored, counts[IgnoredReasons.NeedsALook], failed, counts);
     }
 

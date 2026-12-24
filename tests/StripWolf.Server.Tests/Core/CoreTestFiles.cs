@@ -81,6 +81,48 @@ public static class CoreTestFiles
         }
     }
 
+    /// <summary>
+    /// A RAR 5 archive with stored entries. The bytes of <paramref name="damaged"/> have their last one changed after the checksum was
+    /// taken: the start of the entry is fine, and reading it to its end fails.
+    /// </summary>
+    public static void WriteRar(string path, IEnumerable<(string Name, byte[] Data)> entries, string? damaged = null)
+    {
+        using var file = File.Create(path);
+        file.Write([0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00]);
+        Header([1, 0, 0]);
+        foreach (var (name, data) in entries)
+        {
+            var nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+            // file header with data, its checksum present, stored, made on Unix
+            Header([2, 2, .. Number(data.Length), 4, .. Number(data.Length), 0, .. System.IO.Hashing.Crc32.Hash(data), 0, 1, .. Number(nameBytes.Length), .. nameBytes]);
+            var stored = data.ToArray();
+            if (name == damaged)
+            {
+                stored[^1] ^= 0xFF;
+            }
+            file.Write(stored);
+        }
+        Header([5, 0, 0]);
+
+        void Header(byte[] fields)
+        {
+            byte[] header = [.. Number(fields.Length), .. fields];
+            file.Write(System.IO.Hashing.Crc32.Hash(header));
+            file.Write(header);
+        }
+
+        static byte[] Number(int value)
+        {
+            var bytes = new List<byte>();
+            for (; value >= 0x80; value >>= 7)
+            {
+                bytes.Add((byte)(value | 0x80));
+            }
+            bytes.Add((byte)value);
+            return [.. bytes];
+        }
+    }
+
     public static void WriteTar(string path, IEnumerable<(string Name, byte[] Data)> entries)
     {
         using var file = File.Create(path);

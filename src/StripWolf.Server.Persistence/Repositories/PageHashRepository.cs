@@ -105,6 +105,15 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
                 WHERE crc32 IS NOT NULL AND file_size IS NOT NULL AND {Checksum} IN (SELECT value FROM json_each($checksums))
                 """);
             pages.P("$checksums", "[" + string.Join(',', repeated) + "]");
+            // a damaged page cannot be hashed: it is not tried again in every run, only once a new analysis found it repaired
+            var damaged = new HashSet<(string BookId, int Number)>();
+            using (var reader = session.Command("SELECT book_id, number FROM damaged_page").ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    damaged.Add((reader.GetString(0), reader.GetInt32(1)));
+                }
+            }
             using (var reader = pages.ExecuteReader())
             {
                 while (reader.Read())
@@ -113,7 +122,7 @@ public sealed class PageHashRepository(Database database) : IPageHashRepository
                     {
                         var checksum = reader.GetInt64(2);
                         files[checksum].Add(book.FileKey);
-                        if (book.Listed && !reader.Bool(3))
+                        if (book.Listed && !reader.Bool(3) && !damaged.Contains((book.Id, reader.GetInt32(1))))
                         {
                             found.Add((checksum, new PageToHash(book.Id, reader.GetInt32(1))));
                         }

@@ -746,10 +746,25 @@ refreshes the series aggregates and the series' `ignored` flag. Only admins reac
 (`LibraryAccess.WithIgnored()`: its page, file and cover, for the download link of the list); everyone else gets 404.
 Internal work (scanner, conversions, uploads) uses `LibraryAccess.System`.
 
-Unreadable (`ERROR`), encrypted and `UNSUPPORTED` files and PDFs/EPUBs of kind `UNKNOWN` **stay in the catalogue** (Komga shows
+Unreadable (`ERROR`), encrypted and `UNSUPPORTED` files, books with damaged pages (see "Damaged pages") and PDFs/EPUBs of kind `UNKNOWN` **stay in the catalogue** (Komga shows
 them too, with their media status) but are **listed** for a look, until an admin decides. The admin page "Ignored files" and
 `/api/stripwolf/v1/admin/ignored` (`docs/stripwolf-api.md`, "Ignored files") show the list with library, path, size, format, reason, first
 and last seen; the admin navigation shows the number of entries that need a decision.
+
+### Damaged pages
+
+The analysis reads only the start of each page (type and size), so damage behind it shows only when a page is read completely: by a
+reader, for the cover, or by a background search (repeated pages, barcodes, OCR). Such a page costs only itself: the archive readers
+turn whatever their decompressor throws while an entry is read into an `ArchiveException`, and the search goes on with the next page.
+
+- **Recorded**: `PageFiles` (every page read), the raw page answer of `PageService` and the cover write the page and the reason to
+  `damaged_page` when the bytes are damaged (`PageDamage.Is`: not for an encrypted archive, an exceeded limit or a failed disk or
+  network). A damaged converted CBZ says nothing about the book's file and is not recorded, nor is what a helper reads from its own folder.
+- **Listed**: a readable book with a `damaged_page` row, with pages the analysis could not read (`ERR_1007`) or whose archive ends too
+  early (`media.comment_detail`) is on the ignored files list with the reason `DAMAGED_PAGES`. It stays in the catalogue.
+- **Checked again**: the analysis of a book with a known damaged page reads all its pages completely in one pass afterwards and
+  replaces the book's rows by what it finds, so a repaired file leaves the list and one that is still damaged does not.
+- The repeated-pages search leaves recorded pages out (`ListPagesToHashAsync`), so it does not try them in every run.
 
 ### Barcodes
 

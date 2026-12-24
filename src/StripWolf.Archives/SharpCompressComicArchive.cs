@@ -124,7 +124,7 @@ internal sealed class SharpCompressComicArchive : IComicArchive
             if (!IsSolid)
             {
                 // RAR decompresses the whole entry here (SharpCompress' RarStream), so its decoder crashes surface here
-                return Map(() => new LimitedReadStream(archiveEntry.OpenEntryStream(), _limits.MaxEntrySize, entry.Size), onlySharpCompress: true);
+                return Map(() => new LimitedReadStream(new SharpCompressEntryStream(archiveEntry.OpenEntryStream()), _limits.MaxEntrySize, entry.Size), onlySharpCompress: true);
             }
 
             // Solid: decompress sequentially up to the entry; the reader lives as long as the returned stream
@@ -132,7 +132,7 @@ internal sealed class SharpCompressComicArchive : IComicArchive
             try
             {
                 var position = -1;
-                while (reader.MoveToNextEntry())
+                while (MoveToNextEntry(reader))
                 {
                     if (reader.Entry.IsDirectory || string.IsNullOrEmpty(reader.Entry.Key) || reader.Entry.Key.Length > _limits.MaxEntryNameLength)
                     {
@@ -142,7 +142,7 @@ internal sealed class SharpCompressComicArchive : IComicArchive
                     position++;
                     if (position == entry.Index && reader.Entry.Key == entry.Name)
                     {
-                        return new LimitedReadStream(reader.OpenEntryStream(), _limits.MaxEntrySize, entry.Size, reader);
+                        return new LimitedReadStream(new SharpCompressEntryStream(reader.OpenEntryStream()), _limits.MaxEntrySize, entry.Size, reader);
                     }
                 }
 
@@ -196,7 +196,7 @@ internal sealed class SharpCompressComicArchive : IComicArchive
             using var reader = _archive.ExtractAllEntries();
             var position = -1;
             // past the last listed entry a cut-off archive has only the broken tail left
-            while (position < _entries.Count - 1 && reader.MoveToNextEntry())
+            while (position < _entries.Count - 1 && MoveToNextEntry(reader))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (reader.Entry.IsDirectory || string.IsNullOrEmpty(reader.Entry.Key) || reader.Entry.Key.Length > _limits.MaxEntryNameLength)
@@ -222,7 +222,7 @@ internal sealed class SharpCompressComicArchive : IComicArchive
                 }
 
                 CheckDeclared(entry, _archiveEntries[position]);
-                using var stream = new LimitedReadStream(reader.OpenEntryStream(), _limits.MaxEntrySize, entry.Size);
+                using var stream = new LimitedReadStream(new SharpCompressEntryStream(reader.OpenEntryStream()), _limits.MaxEntrySize, entry.Size);
                 if (!visitor(entry, stream))
                 {
                     break;
@@ -265,6 +265,9 @@ internal sealed class SharpCompressComicArchive : IComicArchive
         return _archiveEntries[entry.Index];
     }
 
+    // decompresses what was not read of the entry before
+    private static bool MoveToNextEntry(IReader reader) => Map(reader.MoveToNextEntry, onlySharpCompress: true);
+
     /// <summary>
     /// True for the reader errors of an archive whose file ends too early (SharpCompress seeks to the next header past the end), not
     /// for encryption or multi-volume archives, which stay errors of the whole archive
@@ -296,23 +299,27 @@ internal sealed class SharpCompressComicArchive : IComicArchive
         {
             return operation();
         }
-        catch (CryptographicException exception)
+        catch (Exception exception) when (Translate(exception, onlySharpCompress) is { } translated)
         {
-            throw new ArchiveEncryptedException("The archive is encrypted.", exception);
-        }
-        catch (Exception exception) when (exception is MultiVolumeExtractionException or MultipartStreamRequiredException)
-        {
-            throw new ArchiveMultiVolumeException("Multi-volume archives are not supported.");
-        }
-        catch (SharpCompressException exception)
-        {
-            throw new ArchiveException("The archive could not be read: " + exception.Message, exception);
-        }
-        catch (Exception exception) when (onlySharpCompress && exception is IndexOutOfRangeException or ArgumentOutOfRangeException or NullReferenceException)
-        {
-            // A decompressor crash inside SharpCompress on bytes it does not expect (seen: RAR 2.9 filter code at the end of its
-            // 32 KiB input buffer, in files unrar reads fine, https://github.com/adamhathcock/sharpcompress/issues/1536). The entry cannot be read by this server
-            throw new ArchiveException($"SharpCompress failed to decompress the entry ({exception.GetType().Name}: {exception.Message})", exception);
+            throw translated;
         }
     }
+
+    /// <summary>
+    /// The <see cref="ArchiveException"/> a SharpCompress exception stands for, also one thrown while an entry is read
+    /// (<see cref="SharpCompressEntryStream"/>); null for any other exception. <paramref name="onlySharpCompress"/>: see <see cref="Map"/>.
+    /// </summary>
+    internal static ArchiveException? Translate(Exception exception, bool onlySharpCompress) => exception switch
+    {
+        CryptographicException => new ArchiveEncryptedException("The archive is encrypted.", exception),
+        MultiVolumeExtractionException or MultipartStreamRequiredException => new ArchiveMultiVolumeException("Multi-volume archives are not supported."),
+        SharpCompressException => new ArchiveException("The archive could not be read: " + exception.Message, exception),
+        // A decompressor crash inside SharpCompress on bytes it does not expect (seen: RAR 2.9 filter code at the end of its
+        // 32 KiB input buffer, in files unrar reads fine, https://github.com/adamhathcock/sharpcompress/issues/1536). The entry cannot be read by this server
+        IndexOutOfRangeException or ArgumentOutOfRangeException or NullReferenceException when onlySharpCompress =>
+            new ArchiveException($"SharpCompress failed to decompress the entry ({exception.GetType().Name}: {exception.Message})", exception),
+        // an entry that ends too early is damage too, unlike the other I/O errors (the disk, the network), which stay what they are
+        EndOfStreamException when onlySharpCompress => new ArchiveException("The archive could not be read: " + exception.Message, exception),
+        _ => null,
+    };
 }

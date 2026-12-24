@@ -123,11 +123,13 @@ public sealed class PageService(
             }
         }
 
+        string? entryName = null;
         try
         {
             var (lease, entry) = await files.OpenPageAsync(book, page, cancellationToken);
             using (lease)
             {
+                entryName = entry.Name;
                 await using var source = lease.Archive.OpenEntry(entry);
                 SetHeaders(context, book, page.Number, page.MediaType, etag);
                 await CopyAsync(source, response.Body, cancellationToken);
@@ -141,6 +143,7 @@ public sealed class PageService(
         catch (Exception exception) when (exception is ArchiveException or InvalidDataException or NotSupportedException or FileNotFoundException)
         {
             logger.LogWarning("Page {Page} of book {BookId} could not be read: {Reason}", page.Number, book.Info.Id, exception.Message);
+            await files.RecordDamageAsync(book, page, entryName, exception);
             if (response.HasStarted)
             {
                 context.Abort();

@@ -1959,6 +1959,7 @@ public static class Text
         "IGNORED_BY_ADMIN" => L("IgnoredReasonName_IGNORED_BY_ADMIN"),
         "NEEDS_A_LOOK" => L("IgnoredReasonName_NEEDS_A_LOOK"),
         "UNREADABLE" => L("IgnoredReasonName_UNREADABLE"),
+        "DAMAGED_PAGES" => L("IgnoredReasonName_DAMAGED_PAGES"),
         "ENCRYPTED" => L("IgnoredReasonName_ENCRYPTED"),
         "UNSUPPORTED" => L("IgnoredReasonName_UNSUPPORTED"),
         "INCLUDED" => L("IgnoredReasonName_INCLUDED"),

@@ -19,6 +19,12 @@ public static class IgnoredReasons
     /// <summary>Listed only: media status UNSUPPORTED (a format or variant the server cannot read)</summary>
     public const string Unsupported = "UNSUPPORTED";
 
+    /// <summary>
+    /// Listed only: the book can be read, but some of its pages are damaged (found by the analysis, or when a page was read
+    /// completely) or its archive ends too early
+    /// </summary>
+    public const string DamagedPages = "DAMAGED_PAGES";
+
     /// <summary>An admin put the file on the list (<c>POST /api/stripwolf/v1/books/{id}/ignore</c>)</summary>
     public const string IgnoredByAdmin = "IGNORED_BY_ADMIN";
 
@@ -28,16 +34,16 @@ public static class IgnoredReasons
     /// <summary>Listed only: an admin decided to treat the file as a comic (<c>POST .../include</c>); it is in the catalogue</summary>
     public const string Included = "INCLUDED";
 
-    public static readonly IReadOnlyList<string> All = [TextBook, IgnoredByAdmin, NeedsALook, Unreadable, Encrypted, Unsupported, Included];
+    public static readonly IReadOnlyList<string> All = [TextBook, IgnoredByAdmin, NeedsALook, Unreadable, DamagedPages, Encrypted, Unsupported, Included];
 
     /// <summary>True for the reasons that keep a file out of the catalogue</summary>
     public static bool OutOfCatalogue(string reason) => reason is TextBook or IgnoredByAdmin;
 
     /// <summary>
     /// True for the reasons the server decided by itself when it read the file, so reading it again (with today's rules) can change
-    /// them: needs a look, text book, unreadable, encrypted, unsupported. An admin's decision (ignored, included) stays.
+    /// them: needs a look, text book, unreadable, damaged pages, encrypted, unsupported. An admin's decision (ignored, included) stays.
     /// </summary>
-    public static bool CanCheckAgain(string reason) => reason is NeedsALook or TextBook or Unreadable or Encrypted or Unsupported;
+    public static bool CanCheckAgain(string reason) => reason is NeedsALook or TextBook or Unreadable or DamagedPages or Encrypted or Unsupported;
 
     /// <summary>A readable text for Komga's media comment codes (<c>ERR_1002</c> ...); null for an empty comment</summary>
     public static string? Describe(string? comment)
@@ -139,7 +145,7 @@ public static class IgnoredFileChecks
 /// <summary>Counts for the admin navigation (<c>GET /api/stripwolf/v1/ignored/summary</c>)</summary>
 /// <param name="Ignored">Files kept out of the catalogue</param>
 /// <param name="NeedsALook">Unclassified PDFs/EPUBs nobody decided about yet</param>
-/// <param name="Failed">Unreadable, encrypted and unsupported files nobody decided about yet</param>
+/// <param name="Failed">Unreadable, damaged, encrypted and unsupported files nobody decided about yet</param>
 /// <param name="Reasons">Number of files per reason (every reason, 0 included)</param>
 public sealed record IgnoredSummaryDto(int Ignored, int NeedsALook, int Failed, IReadOnlyDictionary<string, int> Reasons);
 

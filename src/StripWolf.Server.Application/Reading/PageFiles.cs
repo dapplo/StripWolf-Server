@@ -3,14 +3,16 @@ namespace StripWolf.Server.Application.Reading;
 /// <summary>
 /// Reads the pages of a book from its file (archive entries, comic EPUB entries), whoever knows where the file is: the server from
 /// its catalogue (<see cref="PageReader"/>), a helper from the folder mounted on its machine (docs/helpers.md). A solid archive's page
-/// comes from its converted CBZ when there is one.
+/// comes from its converted CBZ when there is one. A page that turns out to be damaged is recorded (docs/architecture.md, "Damaged
+/// pages"), by the server only: a helper has no <paramref name="damagedPages"/>.
 /// </summary>
 public sealed class PageFiles(
     ArchiveCache archives,
     IImageProcessor images,
     PdfPages pdfPages,
     BackgroundThreads background,
-    ILogger<PageFiles> logger)
+    ILogger<PageFiles> logger,
+    IDamagedPageRepository? damagedPages = null)
 {
     /// <summary>
     /// The bytes of a page of an archive or comic EPUB in a pooled buffer (positioned at the start; the caller disposes it), for
@@ -90,22 +92,38 @@ public sealed class PageFiles(
     /// <summary>The page's bytes in a pooled buffer (positioned at the start; the caller disposes it)</summary>
     public async Task<PooledBufferStream> ReadEntryAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
     {
+        string? entryName = null;
         try
         {
             var (lease, entry) = await OpenPageAsync(book, page, cancellationToken);
             using var _ = lease;
+            entryName = entry.Name;
             if (entry.Size > images.MaxSourceBytes)
             {
                 throw ServiceException.NotFound("The page is too large to convert");
             }
             await using var source = lease.Archive.OpenEntry(entry);
             return await PooledBufferStream.CopyFromAsync(source, images.MaxSourceBytes,
-                () => new InvalidDataException("The entry is larger than the limit"), cancellationToken);
+                () => new ArchiveLimitExceededException("The entry is larger than the limit"), cancellationToken);
         }
         catch (Exception exception) when (exception is ArchiveException or InvalidDataException or NotSupportedException)
         {
             logger.LogWarning("Page {Page} of book {BookId} could not be read: {Reason}", page.Number, book.Info.Id, exception.Message);
+            await RecordDamageAsync(book, page, entryName, exception);
             throw ServiceException.NotFound("Book analysis failed");
+        }
+    }
+
+    /// <summary>
+    /// Records that a page of the book's file is damaged when that is what <paramref name="exception"/> means, so an admin finds the
+    /// book in the ignored files list; also when the request that read it was cancelled meanwhile
+    /// </summary>
+    public async Task RecordDamageAsync(ReadableBook book, BookPageInfo page, string? entryName, Exception exception)
+    {
+        // a page read from the converted CBZ says nothing about the book's own file
+        if (damagedPages is not null && PageDamage.Is(exception) && !(ConversionService.IsSequential(book.Info) && pdfPages.ConvertedFile(book.Info) is not null))
+        {
+            await damagedPages.RecordAsync(book.Info.Id, PageDamage.Describe(page.Number, entryName, exception), CancellationToken.None);
         }
     }
 

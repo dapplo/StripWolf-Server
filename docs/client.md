@@ -121,7 +121,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   a view there. `Components/TabBar.razor` draws the tabs of this page and of Settings. The views' earlier addresses (`/admin/duplicates`, ...)
   lead to them (`Pages/Admin/LibraryPageMoved.razor`).
 - The ignored files list (`docs/stripwolf-api.md`, "Ignored files"): the view `ignored` of the Libraries page (`IgnoredFilesView.razor`; reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; "Check again" for every file the server sorted by itself
-  (needs a look, text book, unreadable, encrypted, unsupported; `ignored/{id}/check-again`); for a PDF that needs a look or is a
+  (needs a look, text book, unreadable, damaged pages, encrypted, unsupported; `ignored/{id}/check-again`); for a PDF that needs a look or is a
   text book, why (from `samples`, `Logic/ContentSamplesView`): the sampled pages counted as comic, text and unclear, what a comic
   (or text book) needs, a "Pages looked at" list with a reader link per page, the pictures' share and the text on it (lettering in
   short lines, or lines of running text); "Check again to see …" for PDFs analyzed
