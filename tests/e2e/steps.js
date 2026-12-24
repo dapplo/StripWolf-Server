@@ -1383,7 +1383,14 @@ step('metadata-edit', async (state) => {
   await page.goto(`/book/${book.id}`);
   await page.getByRole('button', { name: 'Edit details' }).click();
   await page.fill('#be-title', 'Harbor Lights');
-  await page.fill('#be-authors', 'Mira Writer | writer\nOtto Inker | inker');
+  const credits = page.getByRole('group', { name: 'Authors' });
+  while (await credits.getByRole('button', { name: /^Remove/ }).count()) await credits.getByRole('button', { name: /^Remove/ }).first().click();
+  for (const [name, role] of [['Mira Writer', 'writer'], ['Otto Inker', 'inker']]) {
+    await credits.getByTestId('credit-add').click();
+    await credits.getByTestId('credit-name').last().fill(name);
+    await credits.getByLabel('Role', { exact: true }).last().selectOption(role);
+  }
+  await page.fill('#be-publisher', 'Lantern Press');
   await page.locator('#be-tags').pressSequentially('signed edition');
   await page.locator('#be-tags').press('Enter');
   await page.getByRole('dialog').getByRole('button', { name: 'Remove signed edition' }).waitFor();
@@ -1396,6 +1403,19 @@ step('metadata-edit', async (state) => {
   assert.deepEqual(meta.authors.map((a) => `${a.name}/${a.role}`).sort(), ['Mira Writer/writer', 'Otto Inker/inker']);
   assert.ok(meta.tags.includes('signed edition'), `book tags: ${meta.tags}`);
   assert.equal(meta.tagsLock, true);
+  assert.equal(meta.publisher, 'Lantern Press');
+
+  // every name links to all books of that person, the publisher to all of its books
+  await page.getByTestId('book-publisher').getByRole('link', { name: 'Lantern Press' }).waitFor();
+  await shot(page, 'book-credits');
+  await page.getByTestId('credit-inker').getByRole('link', { name: 'Otto Inker' }).click();
+  await page.getByTestId('active-person').waitFor();
+  await page.getByTestId('person-roles').getByText('Inker').waitFor();
+  assert.equal(await page.getByTestId('book-search-table').locator('tbody tr').count(), 1);
+  await shot(page, 'person-books');
+  await page.goto('/books/search?publisher=lantern%20press');
+  await page.getByTestId('book-search-table').getByRole('link', { name: 'Harbor Lights' }).waitFor();
+  assert.equal(await page.getByTestId('book-search-table').locator('tbody tr').count(), 1);
 });
 
 step('account', async (state) => {

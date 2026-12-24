@@ -129,6 +129,7 @@ that a PDF's document information filled (docs/architecture.md, "PDF metadata") 
 | Number (and sort number) | it is the book's position in its series (not from ComicInfo, not edited, no number in the file name) **and** the catalogue's series is the book's series: their titles are equal, or the catalogue's ends with the folder's ("Die Legende der Drachenritter" for the folder "Drachenritter"); a publisher's collection ("Die große Asterix-Comic-Kollektion") or a spin-off numbers its volumes on its own and is not used |
 | Authors | the book has none |
 | Links | the catalogue pages ("Deutsche Nationalbibliothek", "Bibliothèque nationale de France", "KB, nationale bibliotheek", "Library of Congress", "Open Library", "Google Books") are added when not there |
+| Publisher (the book's own) | empty |
 | Series publisher, language | empty |
 
 Filled values are not locked: a ComicInfo.xml added to the file later still replaces them, and an edit locks them as usual. The

@@ -29,7 +29,7 @@ public class CatalogueFillTests
         var rows = CatalogueFill.Rows(Current(), Candidate, new CatalogueDetailsDto("9789002242052", false, null, null, null, null, null, null, null, [], [],
             new Dictionary<string, string>()), titleIsPlaceholder: true);
         // the number is the same: not offered
-        Assert.Equal(["isbn", "title", "releaseDate", "authors"], rows.Select(r => r.Field));
+        Assert.Equal(["isbn", "title", "releaseDate", "publisher", "authors"], rows.Select(r => r.Field));
         Assert.All(rows, r => Assert.True(r.Take));
         Assert.Equal("2010-01-01", rows.Single(r => r.Field == "releaseDate").Found);
         Assert.Equal("Willy Vandersteen | writer", rows.Single(r => r.Field == "authors").Found);
@@ -77,7 +77,7 @@ public class CatalogueFillTests
         var current = Current(series: "Moon Knight", title: "Moon Knight 001", number: "1");
 
         var rows = CatalogueFill.Rows(current, issue, Details(""), titleIsPlaceholder: true);
-        Assert.Equal(["title", "releaseDate", "summary", "authors", "links"], rows.Select(r => r.Field));
+        Assert.Equal(["title", "releaseDate", "publisher", "summary", "authors", "links"], rows.Select(r => r.Field));
         Assert.Equal("The Midnight Mission", rows.Single(r => r.Field == "title").Found);
         Assert.Equal("Metron | https://metron.cloud/issue/moon-knight-2021-1/", rows.Single(r => r.Field == "links").Found);
 

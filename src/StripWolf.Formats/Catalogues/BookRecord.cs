@@ -229,11 +229,10 @@ public static class BookRecords
         return number.Length > 12 ? null : number;
     }
 
-    /// <summary>"Last, First" (catalogue order) as "First Last"; other forms unchanged</summary>
+    /// <summary>"Last, First" (catalogue order) as "First Last", without the catalogue's notes (<see cref="CreatorNames"/>)</summary>
     public static string? DisplayName(string? name)
     {
-        var clean = Clean(name);
-        if (clean is null)
+        if (Clean(name) is not { } written || Clean(CreatorNames.Clean(written)) is not { } clean)
         {
             return null;
         }

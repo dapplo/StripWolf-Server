@@ -1,0 +1,10 @@
+@* The people who made a comic, one line per role in a dl.meta, each name a link to everything that person worked on *@
+@foreach (var (role, names) in Credits.ByRole(Authors))
+{
+    <dt>@Text.Role(role)</dt>
+    <dd data-testid="@($"credit-{role}")">@for (var i = 0; i < names.Count; i++) { var name = names[i]; @(i > 0 ? ", " : "")<a href="@Credits.PersonHref(name)" title="@Text.AllBooksOf(name)">@name</a> }</dd>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AuthorDto> Authors { get; set; } = [];
+}

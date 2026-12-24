@@ -84,7 +84,7 @@ public class BookSearchQueryTests
     [Fact]
     public void Everyday_filters_are_not_expert_filters()
     {
-        Assert.Equal(["q", "library", "added", "addedFrom", "addedTo", "title", "author", "publisher", "manga", "read"],
+        Assert.Equal(["q", "library", "added", "addedFrom", "addedTo", "title", "author", "person", "publisher", "manga", "read"],
             BookSearchQuery.Filters.Where(f => !f.Expert).Select(f => f.Key));
         Assert.False(BookSearchQuery.Parse("q=wolf&added=7&read=UNREAD").HasExpert);
         Assert.True(BookSearchQuery.Parse("q=wolf&format=CBR").HasExpert);

@@ -54,6 +54,8 @@ public sealed class BookSearchQuery
         new("file", Kind.Contains, "fileName", Expert: true),
         new("path", Kind.Contains, "filePath", Expert: true),
         new("author", Kind.Contains, "authorName"),
+        // one person in any role: the whole name, as the links on the book and series pages give it
+        new("person", Kind.Is, "authorName"),
         new("publisher", Kind.Is, "publisher"),
         new("isbn", Kind.YesNo, "isbn", YesNo, Expert: true),
         new("isbnSource", Kind.Is, "isbnSource", ["COMICINFO", "BARCODE", "OCR", "USER", "MATCHED"], Expert: true),

@@ -41,8 +41,8 @@ Rules:
 | `Summary` | `book_metadata.summary` | `metadata.summary` | book page |
 | `Notes` | `book_comicinfo.notes` | `metadata.comicInfo.notes` | book details |
 | `Year`, `Month`, `Day` | `book_metadata.release_date` | `metadata.releaseDate` | release date conditions and sorts |
-| `Writer`, `Penciller`, `Inker`, `Colorist`, `Letterer`, `CoverArtist`, `Editor`, `Translator` | `book_author` (roles writer, penciller, inker, colorist, letterer, cover, editor, translator) | `metadata.authors` | author condition, full-text search |
-| `Publisher` | `series_metadata.publisher` (most frequent) | `series.metadata.publisher` | publisher filter |
+| `Writer`, `Penciller`, `Inker`, `Colorist`, `Letterer`, `CoverArtist`, `Editor`, `Translator` | `book_author` (roles writer, penciller, inker, colorist, letterer, cover, editor, translator) | `metadata.authors` | author condition, full-text search, book and series page (each name links to all books of that person). Notes catalogues put into names are left out: `... Franquin`, `Adam Kubert [10434]`, `Bruno (strips) Marchand` (`CreatorNames`, Formats) |
+| `Publisher` | `book_metadata.publisher` (the book's own, lockable) and `series_metadata.publisher` (most frequent) | `metadata.publisher` (StripWolf API), `series.metadata.publisher` | publisher filters, book page (links to all books of the publisher); see "Publisher" below |
 | `Imprint` | `book_comicinfo.imprint` | `metadata.comicInfo.imprint` | book details |
 | `Genre` | `series_genre` (union, lower case) | `series.metadata.genres` | genre filter |
 | `Tags` | `book_tag` (lower case) | `metadata.tags` | tag condition, full-text search |
@@ -78,6 +78,14 @@ and is written into the file's ComicInfo.xml when the panels are saved into it.
 Page numbers are never changed by ComicInfo: a `Deleted` page stays in the page list, so page *n* is the same image for every
 client (StripWolf, Komga clients, the browser), and read progress stays comparable.
 
+## Publisher
+
+A long series can change its publisher (Storm: Oberon, later the Don Lawrence Collection), so a book keeps its own, from its
+ComicInfo.xml, a catalogue (docs/isbn-lookup.md) or an edit. The publisher that applies to a book, in the searches, on the book page and in
+files the server writes: the book's own; without one, or when a person edited the series' publisher but not the book's, the series'
+(`BookPublisher`, Domain). Books scanned before the server kept it got it from the catalogue answers the server had stored; those with a
+ComicInfo.xml get it with "Refresh metadata".
+
 ## Generated ComicInfo.xml
 
 A CBZ that the server makes from a solid RAR or 7z archive keeps the archive's own ComicInfo.xml byte for byte (its `Pages` indices
@@ -109,8 +117,8 @@ element it has stays as written (also unknown ones and `Pages`) unless the serve
 the value is locked (a person edited it). A locked empty value removes the file's element. Values are compared the way a scan reads
 them (tags and genres ignoring case, `Series` with `Volume`), so a scan of the download gives the same details again. The elements:
 `Title` (not a title the scanner made from the file name), `Summary`, `Number`, `Year`/`Month`/`Day`, the author roles (as a whole),
-`Tags`, `Web` (the links), `GTIN` (the ISBN; a `GTIN` that is no ISBN, such as a UPC, is never replaced or removed), and from the
-series `Series`, `Publisher`, `LanguageISO`, `Genre`, `Count`, and `Manga` from the book's own reading direction, else the series'
+`Tags`, `Web` (the links), `GTIN` (the ISBN; a `GTIN` that is no ISBN, such as a UPC, is never replaced or removed), `Publisher` (the one that applies to the book, see "Publisher"), and from the
+series `Series`, `LanguageISO`, `Genre`, `Count`, and `Manga` from the book's own reading direction, else the series'
 (only right to left, or a locked direction). Unlocked values
 that differ from what the file says come from a library that does not import ComicInfo: the file's own values are kept. A CBZ without
 a ComicInfo.xml gets one only when the server knows more than its file and folder names (number and series title). Element changes go

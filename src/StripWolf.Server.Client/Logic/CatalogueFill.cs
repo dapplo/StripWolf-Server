@@ -26,12 +26,13 @@ public static class CatalogueFill
     public const string Title = "title";
     public const string Number = "number";
     public const string ReleaseDate = "releaseDate";
+    public const string Publisher = "publisher";
     public const string Summary = "summary";
     public const string Authors = "authors";
     public const string Links = "links";
 
     /// <summary>The fields, in the editor's order</summary>
-    public static IReadOnlyList<string> Fields { get; } = [Isbn, Series, Title, Number, ReleaseDate, Summary, Authors, Links];
+    public static IReadOnlyList<string> Fields { get; } = [Isbn, Series, Title, Number, ReleaseDate, Publisher, Summary, Authors, Links];
 
     /// <param name="current">The editor's values by field</param>
     /// <param name="titleIsPlaceholder">The book's title is only its file name (the search had no title of its own to look for)</param>
@@ -49,6 +50,7 @@ public static class CatalogueFill
             // the number only from a record of the same series (the linked data of the KB has none: then the search's)
             [Number] = found?.Number ?? candidate.Number ?? "",
             [ReleaseDate] = (found?.ReleaseDate ?? candidate.ReleaseDate)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+            [Publisher] = found?.Publisher ?? candidate.Publisher ?? "",
             [Summary] = found?.Summary ?? "",
             [Authors] = EditField.JoinLines(authors.Select(a => $"{a.Name} | {a.Role}")),
             [Links] = "",

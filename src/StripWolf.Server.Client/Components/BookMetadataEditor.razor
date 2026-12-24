@@ -24,14 +24,15 @@
                 <div class="field"><label for="be-numbersort">@Text.Number (sort)</label><div class="field-row"><input id="be-numbersort" type="number" step="any" @bind="_numberSort.Value" @bind:event="oninput" /><LockToggle Field="_numberSort" /></div></div>
                 <div class="field"><label for="be-release">@Text.ReleaseDate</label><div class="field-row"><input id="be-release" type="date" value="@_release.Value" @onchange="@(e => _release.Value = e.Value as string ?? "")" /><LockToggle Field="_release" /></div></div>
                 <div class="field"><label for="be-isbn">@Text.Isbn</label><div class="field-row"><input id="be-isbn" @bind="_isbn.Value" @bind:event="oninput" maxlength="20" /><LockToggle Field="_isbn" /></div></div>
+                <div class="field"><label for="be-publisher">@Text.Publisher</label><div class="field-row"><input id="be-publisher" @bind="_publisher.Value" @bind:event="oninput" maxlength="300" placeholder="@(_seriesPublisher.Length > 0 ? $"{_seriesPublisher} ({Text.FromTheSeries})" : null)" list="be-publisher-list" autocomplete="off" /><LockToggle Field="_publisher" /></div><Suggestions Id="be-publisher-list" Values="_knownPublishers" /></div>
                 <div class="field"><label for="be-dir">@Text.ReadingDirection</label><div class="field-row">
                     <select id="be-dir" @bind="_direction.Value" data-testid="book-reading-direction">
                         @foreach (var d in new[] { "", "LEFT_TO_RIGHT", "RIGHT_TO_LEFT", "VERTICAL", "WEBTOON" }) { <option value="@d">@(d.Length == 0 ? Text.SameAsSeries : Text.Direction(d))</option> }
                     </select><LockToggle Field="_direction" /></div></div>
             </div>
             <div class="field"><label for="be-summary">@Text.Summary</label><textarea id="be-summary" @bind="_summary.Value" @bind:event="oninput" maxlength="20000"></textarea><LockToggle Field="_summary" /></div>
+            <div class="field"><span class="label">@Text.Authors</span><CreditsEditor @bind-Value="_authors.Value" /><LockToggle Field="_authors" /></div>
             <div class="grid-2">
-                <div class="field"><label for="be-authors">@Text.Authors</label><textarea id="be-authors" @bind="_authors.Value" @bind:event="oninput" aria-describedby="be-authors-hint"></textarea><span id="be-authors-hint" class="hint">@Text.AuthorsHint</span><LockToggle Field="_authors" /></div>
                 <div class="field"><label for="be-tags">@Text.Tags</label><PillInput Id="be-tags" Label="@Text.Tags" Values="_tags.Lines" ValuesChanged="v => _tags.Value = EditField.JoinLines(v)" Options="_knownTags" /><LockToggle Field="_tags" /></div>
                 <div class="field"><label for="be-links">@Text.Links</label><textarea id="be-links" @bind="_links.Value" @bind:event="oninput"></textarea><span class="hint">@Text.LinksHint</span><LockToggle Field="_links" /></div>
             </div>
@@ -59,7 +60,9 @@
     private EditField _series = default!;
     private int _seriesBooks;
     private EditField _title = default!, _number = default!, _numberSort = default!, _release = default!, _isbn = default!, _summary = default!,
-        _authors = default!, _tags = default!, _links = default!, _direction = default!;
+        _authors = default!, _tags = default!, _links = default!, _direction = default!, _publisher = default!;
+    private string _seriesPublisher = "";
+    private IReadOnlyList<string> _knownPublishers = [];
     private string? _error;
     private bool _busy;
     private bool _fetching;
@@ -79,15 +82,17 @@
             {
                 _series = new(series.Metadata.Title, series.Metadata.TitleLock);
                 _seriesBooks = series.BooksCount;
+                _seriesPublisher = series.Metadata.Publisher;
             }
         }
         catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
         {
         }
-        // the tags in use are offered for picking; the editor works without them
+        // the tags and publishers in use are offered for picking; the editor works without them
         try
         {
             _knownTags = await Api.ReferentialAsync("tags/book", null, Token);
+            _knownPublishers = await Api.ReferentialAsync("publishers/book", null, Token);
         }
         catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
         {
@@ -103,6 +108,7 @@
         _release = new(Text.Date(m.ReleaseDate), m.ReleaseDateLock);
         _isbn = new(m.Isbn, m.IsbnLock);
         _direction = new(m.ReadingDirection, m.ReadingDirectionLock);
+        _publisher = new(m.Publisher, m.PublisherLock);
         _summary = new(m.Summary, m.SummaryLock);
         _authors = new(EditField.JoinLines(m.Authors.Select(a => $"{a.Name} | {a.Role}")), m.AuthorsLock);
         _tags = new(EditField.JoinLines(m.Tags), m.TagsLock);
@@ -117,6 +123,7 @@
         [CatalogueFill.Title] = _title.Value,
         [CatalogueFill.Number] = _number.Value,
         [CatalogueFill.ReleaseDate] = _release.Value,
+        [CatalogueFill.Publisher] = _publisher.Value,
         [CatalogueFill.Summary] = _summary.Value,
         [CatalogueFill.Authors] = _authors.Value,
         [CatalogueFill.Links] = _links.Value,
@@ -134,6 +141,7 @@
                 CatalogueFill.Title => _title,
                 CatalogueFill.Number => _number,
                 CatalogueFill.ReleaseDate => _release,
+                CatalogueFill.Publisher => _publisher,
                 CatalogueFill.Summary => _summary,
                 CatalogueFill.Authors => _authors,
                 CatalogueFill.Links => _links,
@@ -196,6 +204,8 @@
             IsbnLock = _isbn.LockPatch,
             // picked from a catalogue search: an edition of the album, which a barcode or OCR read may still replace
             IsbnSource = _isbn.Changed && _matchedIsbn is not null && _isbn.Value.Trim() == _matchedIsbn ? "MATCHED" : null,
+            Publisher = _publisher.Changed ? new Optional<string?>(_publisher.Value.Trim().Length == 0 ? null : _publisher.Value.Trim()) : default,
+            PublisherLock = _publisher.LockPatch,
             Summary = _summary.Changed ? new Optional<string?>(_summary.Value.Trim().Length == 0 ? null : _summary.Value.Trim()) : default,
             SummaryLock = _summary.LockPatch,
             Authors = _authors.Changed ? new Optional<IReadOnlyList<AuthorUpdateDto>?>(_authors.Pairs.Select(p => new AuthorUpdateDto(p.Left.Length > 0 ? p.Left : p.Right, p.Left.Length > 0 ? p.Right.ToLowerInvariant() : "writer")).ToList()) : default,

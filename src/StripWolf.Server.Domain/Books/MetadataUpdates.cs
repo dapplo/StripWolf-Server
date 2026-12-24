@@ -163,6 +163,11 @@ public sealed record BookMetadataUpdate
     public Optional<IReadOnlyList<WebLinkUpdate>?> Links { get; init; }
 
     public bool? LinksLock { get; init; }
+
+    /// <summary>StripWolf addition (StripWolf API only): the book's own publisher; null or "" clears it, so the series' publisher applies</summary>
+    public Optional<string?> Publisher { get; init; }
+
+    public bool? PublisherLock { get; init; }
     /// <summary>
     /// StripWolf addition: where a changed <see cref="Isbn"/> came from, <see cref="IsbnSources.User"/> (null: the default) or
     /// <see cref="IsbnSources.Matched"/> (picked from a catalogue search, docs/isbn-lookup.md "Fetch details")

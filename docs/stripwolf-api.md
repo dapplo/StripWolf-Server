@@ -57,7 +57,7 @@ in the Komga API; `authors` here is Komga's v2 list. All paths below are relativ
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
 | Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
 | Thumbnails | for `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`: `GET .../thumbnail`, `GET`/`POST .../thumbnails`, `GET`/`DELETE .../thumbnails/{thumbnailId}`, `PUT .../thumbnails/{thumbnailId}/selected`; `GET readlists/{id}/thumbnail` and `collections/{id}/thumbnail` answer 404 when no poster is selected and no member has a cover (Komga sends an all-black mosaic) |
-| Referential values | `GET genres`, `tags`, `tags/series`, `tags/book`, `sharing-labels`, `publishers`, `languages`, `age-ratings`, `series/release-dates`, `authors`, `authors/names`, `authors/roles` |
+| Referential values | `GET genres`, `tags`, `tags/series`, `tags/book`, `sharing-labels`, `publishers` (of the series), `publishers/book` (of the books, spellings that differ only in case or accents once), `languages`, `age-ratings`, `series/release-dates`, `authors`, `authors/names`, `authors/roles` |
 | Events | `GET events`: Komga's server-sent events plus `StripWolfScanProgress` (`docs/komga-compatibility.md`, "Server-sent events") |
 
 What these endpoints add to Komga's:
@@ -67,7 +67,8 @@ What these endpoints add to Komga's:
   `docs/isbn-lookup.md`, "Several ISBNs"; `docs/comicinfo.md`, "ISBN lookup" and "Uploads" below), `metadata.readingDirection` and
   `metadata.readingDirectionLock` (the book's own reading direction in Komga's names, from its file's ComicInfo `Manga` or an EPUB's
   `page-progression-direction`, or edited; "" when the series' `readingDirection` applies; `PATCH books/{id}/metadata` takes both,
-  `"readingDirection": null` clears it); the page fields
+  `"readingDirection": null` clears it), `metadata.publisher` and `metadata.publisherLock` (the book's own publisher; "" when the
+  series' `publisher` applies; `docs/comicinfo.md`, "Publisher"; `PATCH books/{id}/metadata` takes both); the page fields
   `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable` and `acceptsUploads` (new books
   can be stored in it: it is writable or has a write folder, so it is a choice for uploads); in the admin API's `AdminLibraryDto`,
   after `writable`, the library settings `writePath`, `convertTextBooks`, `includeTextBooks`,

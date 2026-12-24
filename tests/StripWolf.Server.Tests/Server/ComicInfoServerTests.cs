@@ -106,9 +106,9 @@ public class ComicInfoServerTests
         // the cover is the FrontCover page (green), not the first image (red)
         AssertNear(Green, await CoverColorAsync(client, typedId));
 
-        // metadata.comicInfo, after Komga's fields (then isbnSource, otherIsbns, readingDirection); null for the book without ComicInfo.xml
+        // metadata.comicInfo, after Komga's fields (then isbnSource, otherIsbns, readingDirection, publisher); null for the book without ComicInfo.xml
         var metadata = typed["metadata"]!.AsObject();
-        Assert.Equal(["comicInfo", "isbnSource", "otherIsbns", "readingDirection", "readingDirectionLock"], metadata.Select(p => p.Key).TakeLast(5));
+        Assert.Equal(["comicInfo", "isbnSource", "otherIsbns", "readingDirection", "readingDirectionLock", "publisher", "publisherLock"], metadata.Select(p => p.Key).TakeLast(7));
         var comicInfo = metadata["comicInfo"]!;
         Assert.Equal("Wolf Imprint", comicInfo["imprint"]!.GetValue<string>());
         Assert.Equal("Trade Paperback", comicInfo["format"]!.GetValue<string>());

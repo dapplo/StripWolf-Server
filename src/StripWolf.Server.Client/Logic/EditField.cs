@@ -35,8 +35,10 @@ public sealed class EditField(string original, bool originalLock)
     public IReadOnlyList<string> Lines => SplitLines(Value);
 
     /// <summary>"label | value" lines</summary>
-    public IReadOnlyList<(string Left, string Right)> Pairs =>
-        SplitLines(Value).Select(line =>
+    public IReadOnlyList<(string Left, string Right)> Pairs => SplitPairs(Value);
+
+    public static IReadOnlyList<(string Left, string Right)> SplitPairs(string text) =>
+        SplitLines(text).Select(line =>
         {
             var bar = line.IndexOf('|');
             return bar < 0 ? ("", line.Trim()) : (line[..bar].Trim(), line[(bar + 1)..].Trim());

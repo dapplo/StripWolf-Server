@@ -59,6 +59,7 @@ public static partial class ComicInfoMapping
             Isbn = ValidateIsbn(info.GTIN),
             Links = links.Count > 0 ? links : null,
             ReadingDirection = DirectionOf(info),
+            Publisher = Short(info.Publisher),
         };
     }
 
@@ -293,7 +294,7 @@ public static partial class ComicInfoMapping
     {
         foreach (var name in BoundList(value))
         {
-            authors.Add(new Author(name, role));
+            authors.Add(new Author(CreatorNames.Clean(name), role));
         }
     }
 

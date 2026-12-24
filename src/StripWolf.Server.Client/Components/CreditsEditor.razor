@@ -1,0 +1,81 @@
+@inherits AppComponent
+@* Edits who made a book: a row per person and role. The value is EditField's "name | role" lines, as "Fetch details" fills them in *@
+
+<div class="credits-editor" role="group" aria-label="@Text.Authors">
+    @for (var i = 0; i < _rows.Count; i++)
+    {
+        var row = _rows[i];
+        <div class="field-row" @key="row">
+            <select aria-label="@Text.AuthorRole" value="@row.Role" @onchange="e => ChangeAsync(() => row.Role = e.Value as string ?? row.Role)">
+                @foreach (var role in BulkEditForm.Roles.Contains(row.Role) ? BulkEditForm.Roles : [.. BulkEditForm.Roles, row.Role])
+                {
+                    <option value="@role">@Text.Role(role)</option>
+                }
+            </select>
+            <input aria-label="@Text.AuthorName" placeholder="@Text.AuthorName" value="@row.Name" maxlength="300" autocomplete="off" list="@NamesId" data-testid="credit-name"
+                   @oninput="e => TypeAsync(row, e.Value as string ?? string.Empty)" />
+            <button type="button" class="icon-btn" aria-label="@Text.PillRemove(row.Name)" title="@Text.PillRemove(row.Name)" @onclick="() => ChangeAsync(() => _rows.Remove(row))"><Icon Name="close" /></button>
+        </div>
+    }
+    <button type="button" class="btn small" data-testid="credit-add" @onclick="Add"><Icon Name="plus" /> @Text.AddPerson</button>
+    <Suggestions Id="@NamesId" Values="_names" />
+</div>
+
+@code {
+    private const string NamesId = "credit-names";
+
+    private sealed class Row(string name, string role)
+    {
+        public string Name { get; set; } = name;
+        public string Role { get; set; } = role;
+    }
+
+    /// <summary>"name | role" lines</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private List<Row> _rows = [];
+    private string? _shown;
+    private IReadOnlyList<string> _names = [];
+
+    protected override void OnParametersSet()
+    {
+        // a value from outside (the book, "Fetch details"); the component's own changes keep the rows, also one without a name yet
+        if (Value == _shown)
+        {
+            return;
+        }
+        _shown = Value;
+        _rows = EditField.SplitPairs(Value).Select(p => p.Left.Length > 0 ? new Row(p.Left, p.Right.ToLowerInvariant()) : new Row(p.Right, "writer")).ToList();
+    }
+
+    private void Add() =>
+        // the next role nobody has yet: a new person is rarely another writer
+        _rows.Add(new Row("", BulkEditForm.Roles.FirstOrDefault(role => _rows.All(row => row.Role != role)) ?? "writer"));
+
+    private async Task TypeAsync(Row row, string name)
+    {
+        await ChangeAsync(() => row.Name = name);
+        if (name.Trim().Length < 2)
+        {
+            return;
+        }
+        var token = RestartToken();
+        try
+        {
+            await Task.Delay(200, token);
+            _names = await Api.AuthorNamesAsync(name.Trim(), token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            // the names in use are only offered; any name can be typed
+        }
+    }
+
+    private Task ChangeAsync(Action change)
+    {
+        change();
+        _shown = EditField.JoinLines(_rows.Where(row => row.Name.Trim().Length > 0).Select(row => $"{row.Name.Trim()} | {row.Role}"));
+        return ValueChanged.InvokeAsync(_shown);
+    }
+}

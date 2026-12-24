@@ -34,7 +34,8 @@ API (`POST /api/v1/books/list`) accepts only Komga's conditions and answers 400 
 | `added` | `createdDate` `isInTheLast` | `7`, `30`, `90`, `365` (days) |
 | `addedFrom`, `addedTo` | `createdDate` `after` the start of the day / `before` the start of the next day | `yyyy-MM-dd`, a day in the browser's time zone |
 | `title`, `file`, `path`, `author` | `title`, `fileName`, `filePath`, `authorName` `contains` | text |
-| `publisher` | `publisher` `is` | from `GET /api/stripwolf/v1/publishers` |
+| `person` | `authorName` `is` | a whole name, set by the links on the book and series pages; shown as a chip that removes it, and the results name the person's roles in each book |
+| `publisher` | `publisher` `is` | from `GET /api/stripwolf/v1/publishers/book`; also shown as a chip |
 | `isbn` | `isbn` `isNotNull` / `isNull` | `yes`, `no` |
 | `upc` | `upc` `isNotNull` / `isNull` | `yes`, `no` |
 | `isbnSource`, `barcode`, `isbnLookup`, `format`, `status`, `read` | `isbnSource`, `barcode`, `isbnLookup`, `fileFormat`, `mediaStatus`, `readStatus` `is` | see below |
@@ -71,7 +72,8 @@ Books only (400 for series, as Komga answers 400 for any of them). `greaterThan`
 | `uploaded` | `isTrue`, `isFalse` | stored through an upload |
 | `doublePage` | `isTrue`, `isFalse` | at least one page is a declared double page |
 
-Also for books (series only in Komga): `publisher` and `language` (`is`, `isNot`, case-insensitive) match the book's series.
+Also for books (series only in Komga): `publisher` (`is`, `isNot`, ignoring case and accents) matches the publisher that applies to the
+book, its own or its series' (`docs/comicinfo.md`, "Publisher"); `language` (`is`, `isNot`, case-insensitive) matches the book's series.
 
 ```json
 POST /api/stripwolf/v1/books/list?sort=series,asc&sort=metadata.numberSort,asc

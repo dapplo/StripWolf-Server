@@ -327,6 +327,10 @@ upload is active, leaving the site asks for confirmation (`beforeunload`). "Dete
 filing…" while the queue polls `GET uploads/{id}` every 2 seconds, then the series the book went to. Names the client checks before sending (extension,
 empty file, `maxFileBytes`) only save a pointless upload; the server checks everything again.
 
+Credits: the book and series pages list who made a comic by role (`Components/CreditRows.razor`, `Logic/Credits.cs`), each name a link
+to all books of that person in any role (`/books/search?person=`), the publisher a link to all of its books. The book editor has a row
+per person with a role to pick (`Components/CreditsEditor.razor`), and offers the names in use.
+
 The book page keeps two different things apart: "Edit details" (admins: the metadata editor) and "Replace with another file…"
 (`/upload?replace={id}`, one file, confirmed first), plus "Delete file" (confirmed) when `GET /api/stripwolf/v1/books/{id}/file-state`
 allows them. Replacing never overwrites or deletes a file: the confirm dialog and the upload page say in one message, for every

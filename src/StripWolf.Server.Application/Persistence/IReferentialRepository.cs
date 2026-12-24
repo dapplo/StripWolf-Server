@@ -18,6 +18,9 @@ public interface IReferentialRepository
 
     Task<List<string>> PublishersAsync(ReferentialScope scope, LibraryAccess access, CancellationToken cancellationToken = default);
 
+    /// <summary>The publishers of the books (each book's own, else its series'), spellings that differ only in case or accents once</summary>
+    Task<List<string>> BookPublishersAsync(ReferentialScope scope, LibraryAccess access, CancellationToken cancellationToken = default);
+
     Task<List<string>> LanguagesAsync(ReferentialScope scope, LibraryAccess access, CancellationToken cancellationToken = default);
 
     /// <summary>Age ratings as strings, "None" for series without one (as Komga)</summary>

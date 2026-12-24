@@ -208,7 +208,7 @@ public sealed class IsbnLookupService(
             ReleaseDate = merged.ReleaseDate,
             Summary = merged.Summary,
             Language = merged.Language,
-            Authors = merged.Authors.Select(a => new Author(a.Name, a.Role)).ToList(),
+            Authors = merged.Authors.Select(a => new Author(CreatorNames.Clean(a.Name), a.Role)).ToList(),
             Links = Links(records),
             FieldSources = BookRecordMerge.Origins(records),
         };

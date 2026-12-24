@@ -954,7 +954,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
         {
             var locks = session.Command("""
                 SELECT title_lock, summary_lock, number_lock, number_sort_lock, release_date_lock, authors_lock, tags_lock, isbn_lock, links_lock,
-                       reading_direction_lock
+                       reading_direction_lock, publisher_lock
                 FROM book_metadata WHERE book_id = $b
                 """);
             locks.P("$b", bookId);
@@ -966,7 +966,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                     return false;
                 }
                 l = [reader.Bool(0), reader.Bool(1), reader.Bool(2), reader.Bool(3), reader.Bool(4), reader.Bool(5), reader.Bool(6), reader.Bool(7), reader.Bool(8),
-                    reader.Bool(9)];
+                    reader.Bool(9), reader.Bool(10)];
             }
             var now = session.Now();
             var title = !l[0] && !string.IsNullOrWhiteSpace(input.Title) ? input.Title.Trim() : null;
@@ -981,6 +981,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                     isbn = COALESCE($isbn, isbn),
                     isbn_source = CASE WHEN $isbn IS NOT NULL THEN 'COMICINFO' ELSE isbn_source END,
                     reading_direction = COALESCE($direction, reading_direction),
+                    publisher = COALESCE($publisher, publisher),
                     last_modified_date = $now
                 WHERE book_id = $b
                 """);
@@ -991,6 +992,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 .P("$hasRelease", !l[4] && input.ReleaseDate is not null).P("$release", input.ReleaseDate)
                 .P("$isbn", l[7] ? null : input.Isbn)
                 .P("$direction", l[9] || input.ReadingDirection is null ? null : EnumNames.Of(input.ReadingDirection.Value))
+                .P("$publisher", l[10] || string.IsNullOrWhiteSpace(input.Publisher) ? null : input.Publisher.Trim())
                 .P("$now", now).P("$b", bookId);
             update.ExecuteNonQuery();
             if (!l[5] && input.Authors is { } authors)

@@ -100,11 +100,13 @@ public static class DownloadComicInfo
             changes.Add(new ComicInfoElement("Manga", manga));
         }
 
+        var (publisher, publisherLock) = BookPublisher.Of(book, series);
+        Single(changes, "Publisher", file?.Publisher, fileBook.Publisher, publisher, publisherLock);
+
         if (series is not null)
         {
             var fileSeries = file is null ? null : ComicInfoMapping.ToSeriesPatch(file, appendVolume);
             Single(changes, "Series", file?.Series, fileSeries?.Title, series.Title, series.TitleLock);
-            Single(changes, "Publisher", file?.Publisher, fileSeries?.Publisher, series.Publisher, series.PublisherLock);
             Single(changes, "LanguageISO", file?.LanguageISO, fileSeries?.Language, series.Language, series.LanguageLock);
             if (!SameSet(fileSeries?.Genres ?? [], series.Genres) && Applies(!string.IsNullOrWhiteSpace(file?.Genre), series.Genres.Count > 0, series.GenresLock))
             {

@@ -35,6 +35,7 @@ public static class IsbnLookupFields
     public const string ReleaseDate = "releaseDate";
     public const string Authors = "authors";
     public const string Links = "links";
+    public const string Publisher = "publisher";
     public const string SeriesPublisher = "seriesPublisher";
     public const string SeriesLanguage = "seriesLanguage";
 

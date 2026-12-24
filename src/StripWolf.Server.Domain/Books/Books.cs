@@ -132,6 +132,14 @@ public sealed record BookMetadata
     /// </summary>
     public string ReadingDirection { get; init; } = "";
     public bool ReadingDirectionLock { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: the publisher of this book, from its file (ComicInfo <c>Publisher</c>), a catalogue or edited; "" when the
+    /// book has none of its own. A series can change its publisher: the book's own applies, unless only the series' was edited
+    /// (<c>publisherLock</c>); without one the series' <c>publisher</c> applies (docs/comicinfo.md, "Publisher")
+    /// </summary>
+    public string Publisher { get; init; } = "";
+    public bool PublisherLock { get; init; }
 }
 
 /// <summary>Values of <see cref="BookMetadata.IsbnSource"/> (stored in <c>book_metadata.isbn_source</c>)</summary>
