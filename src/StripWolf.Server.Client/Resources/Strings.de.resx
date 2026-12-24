@@ -2625,6 +2625,29 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="MissingRetrieved_2" xml:space="preserve"><value>{0} Bücher werden heruntergeladen</value></data>
   <data name="MissingNoImportFolder_1" xml:space="preserve"><value>{0} hat noch keinen Importordner. Lege einen fest, um Bücher abzurufen:</value></data>
   <data name="MissingOnImportPage" xml:space="preserve"><value>siehe Importordner</value></data>
+  <data name="SeriesMissingNumbers" xml:space="preserve"><value>Lücken in den Nummern</value></data>
+  <data name="SeriesMissingNoGaps_1" xml:space="preserve"><value>Keine von {0} bis {1}</value></data>
+  <data name="SeriesMissingOn_1" xml:space="preserve"><value>Auf {0}</value></data>
+  <data name="SeriesMissingOnTheirWay" xml:space="preserve"><value>Abgerufen</value></data>
+  <data name="SeriesMissingIn_1" xml:space="preserve"><value>In {0}</value></data>
+  <data name="SeriesMissingAlsoGaps" xml:space="preserve"><value>Fehlt außerdem:</value></data>
+  <data name="SeriesMissingAlso" xml:space="preserve"><value>Fehlt:</value></data>
+  <data name="SeriesMissingHaveAll" xml:space="preserve"><value>Es fehlt sonst nichts</value></data>
+  <data name="SeriesMissingNoMore" xml:space="preserve"><value>Außer den Lücken fehlt nichts</value></data>
+  <data name="SeriesMissingAnnounced" xml:space="preserve"><value>Angekündigt:</value></data>
+  <data name="SeriesMissingNewer" xml:space="preserve"><value>Neuer als dein letztes:</value></data>
+  <data name="SeriesMissingFetching" xml:space="preserve"><value>Die Liste der Ausgaben wird geholt…</value></data>
+  <data name="SeriesMissingMore_1" xml:space="preserve"><value>{0} weitere</value></data>
+  <data name="SeriesMissingChoose" xml:space="preserve"><value>Auswählen und abrufen</value></data>
+  <data name="SeriesMissingCheck" xml:space="preserve"><value>Auf anderen Servern suchen</value></data>
+  <data name="SeriesMissingCheckHint" xml:space="preserve"><value>Sucht jetzt auf deinen anderen Servern nach fehlenden und neueren Büchern dieser Serie</value></data>
+  <data name="SeriesMissingCompleteHint" xml:space="preserve"><value>Von dieser Serie fehlt nichts: nicht mehr auflisten</value></data>
+  <data name="SeriesMissingChecked_1" xml:space="preserve"><value>Andere Server durchsucht: {0}</value></data>
+  <data name="SeriesMissingCheckedNone_1" xml:space="preserve"><value>Andere Server durchsucht: {0}, nichts abzurufen</value></data>
+  <data name="SeriesMissingNotChecked" xml:space="preserve"><value>Andere Server noch nicht durchsucht</value></data>
+  <data name="MissingShowAll" xml:space="preserve"><value>Alle Serien anzeigen</value></data>
+  <data name="MissingBackToSeries" xml:space="preserve"><value>Zurück zur Serie</value></data>
+  <data name="SeriesMissingIssues_1" xml:space="preserve"><value>{0} Ausgaben</value></data>
   <data name="KeyPage_GoogleBooksApi" xml:space="preserve"><value>Books API bei Google einschalten</value></data>
   <data name="KeyPage_GoogleCredentials" xml:space="preserve"><value>API-Schlüssel bei Google erstellen</value></data>
   <data name="KeyPage_MetronSignUp" xml:space="preserve"><value>Kostenloses Metron-Konto anlegen</value></data>

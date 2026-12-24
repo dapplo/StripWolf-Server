@@ -3313,6 +3313,30 @@ public static class Text
     public static string MissingRetrieve(int n) => n == 0 ? L("MissingRetrieve_0") : F("MissingRetrieve_1", N(n));
     public static string MissingRetrieveSeries(int n) => n == 0 ? L("MissingRetrieveSeries_0") : F("MissingRetrieveSeries_1", N(n));
     public static string MissingRetrieved(int n) => n == 1 ? L("MissingRetrieved_1") : F("MissingRetrieved_2", N(n));
+    public static string SeriesMissingNumbers => L("SeriesMissingNumbers");
+    public static string SeriesMissingNoGaps(int first, int last) => F("SeriesMissingNoGaps_1", first, last);
+    public static string SeriesMissingOn(string remote) => F("SeriesMissingOn_1", remote);
+    public static string SeriesMissingOnTheirWay => L("SeriesMissingOnTheirWay");
+    public static string SeriesMissingIn(string catalogue) => F("SeriesMissingIn_1", catalogue);
+    public static string SeriesMissingAlso(bool hasGaps) => hasGaps ? L("SeriesMissingAlsoGaps") : L("SeriesMissingAlso");
+    public static string SeriesMissingHaveAll => L("SeriesMissingHaveAll");
+    public static string SeriesMissingNoMore => L("SeriesMissingNoMore");
+    public static string SeriesMissingAnnounced => L("SeriesMissingAnnounced");
+    public static string SeriesMissingNewer => L("SeriesMissingNewer");
+    public static string SeriesMissingFetching => L("SeriesMissingFetching");
+    public static string SeriesMissingMore(int n) => F("SeriesMissingMore_1", N(n));
+    public static string SeriesMissingChoose => L("SeriesMissingChoose");
+    public static string SeriesMissingCheck => L("SeriesMissingCheck");
+    public static string SeriesMissingCheckHint => L("SeriesMissingCheckHint");
+    public static string SeriesMissingCompleteHint => L("SeriesMissingCompleteHint");
+    public static string SeriesMissingChecked(string date) => F("SeriesMissingChecked_1", date);
+    public static string SeriesMissingCheckedNone(string date) => F("SeriesMissingCheckedNone_1", date);
+    public static string SeriesMissingNotChecked => L("SeriesMissingNotChecked");
+    public static string MissingShowAll => L("MissingShowAll");
+    public static string MissingBackToSeries => L("MissingBackToSeries");
+    /// <summary>"Batman (2016), 157 issues"</summary>
+    public static string SeriesMissingVolume(string name, int? year, int? issues) =>
+        name + (year is { } began ? string.Create(CultureInfo.InvariantCulture, $" ({began})") : "") + (issues is { } n ? ", " + F("SeriesMissingIssues_1", N(n)) : "");
     public static string MissingNoImportFolder(string library) => F("MissingNoImportFolder_1", library);
 
     // ---------- loose books (admins) ----------

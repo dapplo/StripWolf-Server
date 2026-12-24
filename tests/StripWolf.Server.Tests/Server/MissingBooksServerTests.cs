@@ -97,6 +97,22 @@ public sealed class MissingBooksServerTests
         list = await ListAsync(admin);
         Assert.Equal([3, 4], Numbers(list["series"]![0]!["missing"]));
 
+        // the series page's part: one series, also one without gaps or whose numbers do not run on
+        var titles = (await TestServer.JsonAsync(await admin.GetAsync($"{Base}/series?unpaged=true", Ct)))["content"]!.AsArray()
+            .ToDictionary(item => item!["metadata"]!["title"]!.GetValue<string>(), item => item!["id"]!.GetValue<string>());
+        var one = await TestServer.JsonAsync(await admin.GetAsync($"{Missing}/{id}", Ct));
+        Assert.Equal([3, 4], Numbers(one["numbers"]!["missing"]));
+        Assert.False(one["complete"]!.GetValue<bool>());
+        Assert.Null(one["catalogue"]);
+        var whole = await TestServer.JsonAsync(await admin.GetAsync($"{Missing}/{titles["Whole"]}", Ct));
+        Assert.Empty(whole["numbers"]!["missing"]!.AsArray());
+        Assert.Equal(2, whole["numbers"]!["last"]!.GetValue<int>());
+        Assert.Null((await TestServer.JsonAsync(await admin.GetAsync($"{Missing}/{titles["Reading order"]}", Ct)))["numbers"]);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"{Missing}/{titles["Whole"]}", new { complete = true }, Ct)).StatusCode);
+        Assert.True((await TestServer.JsonAsync(await admin.GetAsync($"{Missing}/{titles["Whole"]}", Ct)))["complete"]!.GetValue<bool>());
+        Assert.Single((await ListAsync(admin))["series"]!.AsArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"{Missing}/nope", Ct)).StatusCode);
+
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"{Missing}/{id}", new { complete = false, ignored = new[] { 0 } }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsJsonAsync($"{Missing}/nope", new { complete = true }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync($"{Missing}/nope/check", null, Ct)).StatusCode);
@@ -176,9 +192,25 @@ public sealed class MissingBooksServerTests
         list = await LookedUpAsync(admin);
         Assert.Equal([4, 6], Numbers(list["series"]![0]!["found"], "number"));
 
+        // the series page's part says the same
+        var one = await TestServer.JsonAsync(await admin.GetAsync($"{Missing}/{id}", Ct));
+        Assert.Equal([4, 6], Numbers(one["numbers"]!["found"], "number"));
+        Assert.Equal("Friend", one["remotes"]![0]!["name"]!.GetValue<string>());
+
+        // with 4 here too nothing is missing: a look-up someone asks for still finds the newer book, and the list keeps the series for it
+        WriteSeries(local.LibraryPath, "Bakelandt, De", 600, "Bakelandt - 04 - Vier.cbz");
+        (await admin.PostAsync($"{Base}/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await local.WaitForIdleAsync();
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"{Missing}/{id}/check", null, Ct)).StatusCode);
+        await local.WaitForIdleAsync();
+        list = await LookedUpAsync(admin);
+        Assert.Empty(list["series"]![0]!["missing"]!.AsArray());
+        Assert.Equal([6], Numbers(list["series"]![0]!["found"], "number"));
+
         // the remote's books go with it
         (await admin.DeleteAsync($"{Base}/admin/remote-servers/{remoteId}", Ct)).EnsureSuccessStatusCode();
-        Assert.Empty((await ListAsync(admin))["series"]![0]!["found"]!.AsArray());
+        Assert.Empty((await ListAsync(admin))["series"]!.AsArray());
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync($"{Missing}/{id}", Ct)))["numbers"]!["found"]!.AsArray());
     }
 
     [Fact]

@@ -125,6 +125,11 @@ else
         </div>
     </div>
 
+    @if (Session.IsAdmin && !_series.Oneshot && _series.BooksCount > 0)
+    {
+        <SeriesMissing @ref="_missing" SeriesId="@_series.Id" LibraryId="@_series.LibraryId" />
+    }
+
     <section class="section" aria-labelledby="books-head">
         <div class="page-head">
             <h2 id="books-head">@Text.Books</h2>
@@ -193,7 +198,7 @@ else
     }
     @if (_matching)
     {
-        <SeriesMatchDialog SeriesId="@_series.Id" OnClose="() => _matching = false" OnChanged="ReloadAsync" />
+        <SeriesMatchDialog SeriesId="@_series.Id" OnClose="() => _matching = false" OnChanged="MatchedAsync" />
     }
     @if (_shelves)
     {
@@ -218,6 +223,7 @@ else
     private bool _shelves;
     private bool _confirmDetails;
     private bool _matching;
+    private SeriesMissing? _missing;
 
     private async Task WriteFileDetailsAsync()
     {
@@ -322,6 +328,16 @@ else
             }
         });
         await LoadCollectionsAsync();
+    }
+
+    /// <summary>The series was matched to another catalogue volume (or to none any more): other issues are missing</summary>
+    private async Task MatchedAsync()
+    {
+        await ReloadAsync();
+        if (_missing is not null)
+        {
+            await _missing.ReloadAsync();
+        }
     }
 
     private async Task LoadCollectionsAsync()

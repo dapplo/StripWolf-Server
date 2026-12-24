@@ -34,6 +34,11 @@ public sealed record BookCatalogueMatch(string BookId, string Source, string Vol
 /// <param name="Record">The details fetched before (JSON of a <c>BookRecord</c>), or null</param>
 public sealed record PendingCatalogueMatch(string BookId, string SeriesId, string Source, string IssueId, string? Record);
 
+/// <summary>The issues of a series' volume, as the catalogue listed them</summary>
+/// <param name="CheckedDate">When the catalogue was asked</param>
+/// <param name="Issues">In the catalogue's order; without cover images</param>
+public sealed record SeriesIssueList(DateTime CheckedDate, IReadOnlyList<CatalogueIssue> Issues);
+
 /// <summary>Port: series matched to catalogue volumes and their books' issues (docs/isbn-lookup.md, "Find in catalogue")</summary>
 public interface ICatalogueMatchRepository
 {
@@ -68,8 +73,17 @@ public interface ICatalogueMatchRepository
     Task<List<(SeriesCatalogueMatch Volume, List<(string BookId, string Number)> Books)>> ListNewBooksAsync(string libraryId, DateTime retryNoneBefore,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Whether <see cref="ListPendingAsync"/> or <see cref="ListNewBooksAsync"/> would find anything</summary>
-    Task<bool> HasWorkAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, CancellationToken cancellationToken = default);
+    /// <summary>The stored issues of the volume the series is matched to, or null when it is not matched or they were not fetched yet</summary>
+    Task<SeriesIssueList?> IssueListAsync(string seriesId, CancellationToken cancellationToken = default);
+
+    /// <summary>Stores the issues of a series' volume in place of the earlier ones; nothing when the series is matched to another volume meanwhile</summary>
+    Task SaveIssueListAsync(SeriesCatalogueMatch volume, IReadOnlyList<CatalogueIssue> issues, CancellationToken cancellationToken = default);
+
+    /// <summary>The library's matched series (or the one given) whose issues were never stored or before <paramref name="checkedBefore"/>, the oldest first</summary>
+    Task<List<SeriesCatalogueMatch>> ListDueIssueListsAsync(string libraryId, string? seriesId, DateTime checkedBefore, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether <see cref="ListPendingAsync"/>, <see cref="ListNewBooksAsync"/> or <see cref="ListDueIssueListsAsync"/> would find anything</summary>
+    Task<bool> HasWorkAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, DateTime listsCheckedBefore, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Records books lined up by themselves with the series' volume: an issue (<see cref="CatalogueMatchStates.Pending"/>) or none

@@ -12,10 +12,18 @@ namespace StripWolf.Server.Persistence.Repositories;
 public sealed class MissingBooksRepository(Database database) : IMissingBooksRepository
 {
     public Task<List<SeriesNumbers>> SeriesAsync(string? libraryId, LibraryAccess access, CancellationToken cancellationToken = default) =>
+        SeriesAsync(libraryId, null, access, cancellationToken);
+
+    public async Task<SeriesNumbers?> OneSeriesAsync(string seriesId, LibraryAccess access, CancellationToken cancellationToken = default) =>
+        (await SeriesAsync(null, seriesId, access, cancellationToken)).FirstOrDefault();
+
+    private Task<List<SeriesNumbers>> SeriesAsync(string? libraryId, string? seriesId, LibraryAccess access, CancellationToken cancellationToken) =>
         database.ReadAsync(session =>
         {
             var p = new SqlParams();
             var visible = AccessSql.Predicate(access, p, "s.library_id", "s.id", "sm");
+            // spelled out only when set, so one series is found by its key
+            var one = seriesId is null ? "" : "AND s.id = $series";
             // the metadata number is the position in the series unless it came from the file (ComicInfo) or an edit
             var command = session.Command($"""
                 SELECT s.id, s.library_id, sm.title, s.name, s.book_count, CASE WHEN m.number_source = 1 OR m.number_lock = 1 THEN m.number ELSE b.file_number END
@@ -24,10 +32,14 @@ public sealed class MissingBooksRepository(Database database) : IMissingBooksRep
                 JOIN book b ON b.series_id = s.id
                 JOIN book_metadata m ON m.book_id = b.id
                 WHERE s.oneshot = 0 AND s.deleted_date IS NULL AND b.deleted_date IS NULL AND {SupersedeSql.Counted("b")}
-                  AND ($library IS NULL OR s.library_id = $library) AND {visible}
+                  AND ($library IS NULL OR s.library_id = $library) {one} AND {visible}
                 ORDER BY sm.title_sort COLLATE NOCASE, s.id
                 """);
             command.P("$library", libraryId);
+            if (seriesId is not null)
+            {
+                command.P("$series", seriesId);
+            }
             p.ApplyTo(command);
             var list = new List<SeriesNumbers>();
             var numbers = new List<string>();
@@ -79,11 +91,16 @@ public sealed class MissingBooksRepository(Database database) : IMissingBooksRep
             return true;
         }, cancellationToken);
 
-    public Task<List<MissingRemoteCheck>> ChecksAsync(CancellationToken cancellationToken = default) =>
+    public Task<List<MissingRemoteCheck>> ChecksAsync(string? seriesId, CancellationToken cancellationToken = default) =>
         database.ReadAsync(session =>
         {
             var checks = new List<MissingRemoteCheck>();
-            using var reader = session.Command("SELECT series_id, remote_id, checked_date, numbers, error FROM missing_remote_check").ExecuteReader();
+            var command = session.Command("SELECT series_id, remote_id, checked_date, numbers, error FROM missing_remote_check" + (seriesId is null ? "" : " WHERE series_id = $s"));
+            if (seriesId is not null)
+            {
+                command.P("$s", seriesId);
+            }
+            using var reader = command.ExecuteReader();
             while (reader.Read())
             {
                 checks.Add(new MissingRemoteCheck(reader.GetString(0), reader.GetString(1), reader.Time(2), Numbers(reader.GetString(3)), reader.StrOrNull(4)));

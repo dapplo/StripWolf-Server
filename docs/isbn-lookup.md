@@ -334,7 +334,8 @@ else its library's naming languages):
 4. **New books**: after each scan or analysis and with the hourly retry check, the library's `FillMatchedIssuesTask` (network lane)
    lines up the numbered books of matched series that have no match yet with the volume's issue list (one or two requests per
    series) and fills in those with an issue; a book whose number the volume lacks (`NONE`) is looked at again after 30 days, or when
-   its number changes. **Forget match** drops the volume and the matches; what was filled stays.
+   its number changes. The same task keeps the volume's issue list (fetched again after 7 days), from which the series page names the
+   issues the series lacks (`missing-books.md`, "On the series page"). **Forget match** drops the volume and the matches; what was filled stays.
 
 **German, French and Dutch series: the title search's albums.** These have no numbered volumes in a catalogue; the background title
 search ("Matching by title") searches each album and takes only sure finds (score 14 or more). The overview lists the series'

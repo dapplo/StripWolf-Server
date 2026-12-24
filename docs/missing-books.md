@@ -37,6 +37,25 @@ library is not one of another language. Of its books, those count whose *file na
 that are not here already (the same file, or the same book in another file). A remote that does not answer is named on the page; its
 series stay due.
 
+"Look on remote servers" on a series page does the same for a series without a gap, whose newer books the background never looks for: a
+remote is only asked by itself about series that lack a number.
+
+## On the series page
+
+An admin sees the part "Missing books" on every series page whose numbers run on or that is matched to a catalogue volume
+(`Components/SeriesMissing.razor`, `GET admin/missing-books/{seriesId}`):
+
+- the **gaps** in its numbers, or that there are none;
+- per **remote server** the missing and the newer numbers it has, with "Choose and retrieve", which opens the Missing books view for this
+  series alone (`/admin/libraries?tab=missing-books&series=`); what was retrieved already is named apart;
+- for a series matched with "Find in catalogue" (`isbn-lookup.md`): the **issues of the Metron volume** no book is, apart from those the
+  gaps name already, and issues whose cover date is still to come as "Announced".
+
+It loads after the page and shows only what is stored: no remote and no catalogue is asked for it. The issues of a matched volume are
+kept in `series_catalogue_list` and `series_catalogue_issue`, fetched by `FillMatchedIssuesTask` when a series is matched and again
+after 7 days. German, French and Dutch series have no such list, as Metron has no European albums. "Mark as complete" there is the
+same decision as on the Missing books view and hides all of it.
+
 ## Retrieving
 
 Nothing is downloaded by itself. "Retrieve missing" downloads the ticked books as imports from a remote (`imports.md`): into the
@@ -51,4 +70,5 @@ them, and "Retrieve this series" downloads the ticked books of that series only;
 ## Code
 
 `GapFinder` (Domain), `MissingBooksService` (Application), `MissingBooksRepository` (Persistence; tables `missing_choice`,
-`missing_remote_check`, `missing_remote_book`), `MissingBooksEndpoints` (StripWolfApi), `Components/LibraryViews/MissingBooksView.razor` and `Logic/MissingPicks.cs` (Client).
+`missing_remote_check`, `missing_remote_book`), `MissingBooksEndpoints` (StripWolfApi), `Components/LibraryViews/MissingBooksView.razor`,
+`Components/SeriesMissing.razor`, `Logic/MissingPicks.cs`, `Logic/SeriesMissingView.cs` and `Logic/NumberRanges.cs` (Client).

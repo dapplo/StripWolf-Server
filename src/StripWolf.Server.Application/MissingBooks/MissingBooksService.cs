@@ -23,6 +23,23 @@ public sealed record MissingSeries(SeriesNumbers Series, NumberGaps Gaps, Missin
 /// <param name="Unreachable">The remotes that did not answer in the last look-up, with the reason</param>
 public sealed record MissingOverview(IReadOnlyList<MissingSeries> Series, IReadOnlyList<RemoteServer> Remotes, int ToCheck, IReadOnlyDictionary<string, string> Unreachable);
 
+/// <summary>What is known to be missing of one series, for its page</summary>
+/// <param name="Choice">What an admin decided about it</param>
+/// <param name="Numbers">Its gaps and what remotes have; null when its numbers do not run on (<see cref="GapFinder.Find"/>)</param>
+/// <param name="Catalogue">What the catalogue volume it is matched to has more; null when it is not matched</param>
+/// <param name="Remotes">The remote servers that are looked at</param>
+/// <param name="Unreachable">The remotes that did not answer in the last look-up, with the reason</param>
+public sealed record SeriesMissing(MissingChoice Choice, MissingSeries? Numbers, CatalogueMissing? Catalogue, IReadOnlyList<RemoteServer> Remotes,
+    IReadOnlyDictionary<string, string> Unreachable);
+
+/// <summary>The issues of a catalogue volume a series lacks, without the ignored ones; none when it is marked complete</summary>
+/// <param name="CheckedDate">When the catalogue was asked for the volume's issues; null: not yet</param>
+/// <param name="IssueCount">How many issues the volume has</param>
+/// <param name="Missing">Those that are out, by their cover date</param>
+/// <param name="Announced">Those whose cover date is still to come</param>
+public sealed record CatalogueMissing(SeriesCatalogueMatch Volume, DateTime? CheckedDate, int IssueCount, IReadOnlyList<CatalogueIssue> Missing,
+    IReadOnlyList<CatalogueIssue> Announced);
+
 /// <summary>
 /// Missing books (docs/missing-books.md): the numbers a series lacks, worked out from the books' numbers whenever they are asked for,
 /// and which remote servers (Remote servers page) have them. The look-up runs in the background (<see cref="FindMissingBooksTask"/>,
@@ -31,6 +48,7 @@ public sealed record MissingOverview(IReadOnlyList<MissingSeries> Series, IReadO
 /// </summary>
 public sealed partial class MissingBooksService(
     IMissingBooksRepository repository,
+    ICatalogueMatchRepository matches,
     ILibraryRepository libraries,
     RemoteServerService remoteServers,
     RemoteImportService remoteImports,
@@ -59,28 +77,88 @@ public sealed partial class MissingBooksService(
     public async Task<MissingOverview> ListAsync(string? libraryId, LibraryAccess access, CancellationToken cancellationToken)
     {
         var remotes = await remoteServers.ListAsync(cancellationToken);
-        var checks = (await repository.ChecksAsync(cancellationToken)).ToLookup(check => check.SeriesId, StringComparer.Ordinal);
+        var checks = (await repository.ChecksAsync(null, cancellationToken)).ToLookup(check => check.SeriesId, StringComparer.Ordinal);
         var books = (await repository.BooksAsync(null, cancellationToken)).ToLookup(book => book.SeriesId, StringComparer.Ordinal);
         var now = clock.GetUtcNow().UtcDateTime;
         var list = new List<MissingSeries>();
         var toCheck = 0;
-        foreach (var (series, gaps, choice) in await GapsAsync(libraryId, access, cancellationToken))
+        foreach (var (series, gaps, choice) in await NumberedAsync(libraryId, access, cancellationToken))
         {
             var done = checks[series.SeriesId].ToList();
-            var task = new FindMissingBooksTask(series.LibraryId, series.SeriesId);
-            var row = new MissingSeries(series, gaps, choice, [], done.Count > 0 && done.Count >= remotes.Count ? done.Min(check => check.CheckedDate) : null,
-                done.Select(check => check.Error).FirstOrDefault(error => error is not null), queue.IsImmediate(task.Key));
+            var row = Row(series, gaps, choice, remotes, done, books[series.SeriesId]);
+            if (gaps.Missing.Count == 0 && row.Books.Count == 0)
+            {
+                // nothing is missing, and no remote is known to have a newer book
+                continue;
+            }
+            list.Add(row);
             var missing = row.Missing;
-            var wanted = missing.ToHashSet();
-            var found = books[series.SeriesId].ToList();
-            wanted.UnionWith(GapFinder.Following(gaps.Last, found.Select(book => book.Number)).Except(choice.Ignored));
-            list.Add(choice.Complete ? row : row with { Books = [.. Ordered(found.Where(book => wanted.Contains(book.Number)))] });
             if (missing.Count > 0 && remotes.Any(remote => IsDue(done.FirstOrDefault(check => check.RemoteId == remote.Id), missing, now)))
             {
                 toCheck++;
             }
         }
-        return new MissingOverview(list, remotes, toCheck, _unreachable.Where(entry => remotes.Any(remote => remote.Id == entry.Key)).ToDictionary(StringComparer.Ordinal));
+        return new MissingOverview(list, remotes, toCheck, Unreachable(remotes));
+    }
+
+    /// <summary>
+    /// What is known to be missing of one series, for its page: only what is stored, no remote and no catalogue is asked. Null when
+    /// the caller cannot see the series, and for a one-shot.
+    /// </summary>
+    public async Task<SeriesMissing?> OfSeriesAsync(string seriesId, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (await repository.OneSeriesAsync(seriesId, access, cancellationToken) is not { } series)
+        {
+            return null;
+        }
+        var choice = (await repository.ChoicesAsync(cancellationToken)).GetValueOrDefault(seriesId, MissingChoice.None);
+        var remotes = await remoteServers.ListAsync(cancellationToken);
+        var numbers = GapFinder.Find(series.Numbers) is { } gaps
+            ? Row(series, gaps, choice, remotes, await repository.ChecksAsync(seriesId, cancellationToken), await repository.BooksAsync(seriesId, cancellationToken))
+            : null;
+        return new SeriesMissing(choice, numbers, await InCatalogueAsync(series, choice, cancellationToken), remotes, Unreachable(remotes));
+    }
+
+    /// <summary>The issues the series lacks of the catalogue volume an admin matched it to (docs/isbn-lookup.md, "Find in catalogue"); null when it is not matched</summary>
+    private async Task<CatalogueMissing?> InCatalogueAsync(SeriesNumbers series, MissingChoice choice, CancellationToken cancellationToken)
+    {
+        if (await matches.GetSeriesAsync(series.SeriesId, cancellationToken) is not { } volume)
+        {
+            return null;
+        }
+        if (await matches.IssueListAsync(series.SeriesId, cancellationToken) is not { } list)
+        {
+            return new CatalogueMissing(volume, null, 0, [], []);
+        }
+        // a book matched to an issue is that issue, whatever number it has here
+        var matched = (await matches.BooksAsync(series.SeriesId, cancellationToken)).Values
+            .Where(book => book.Source == volume.Source && book.VolumeId == volume.VolumeId).Select(book => book.IssueId).ToHashSet(StringComparer.Ordinal);
+        var missing = choice.Complete ? [] : IssueLineUp.Missing([.. series.Numbers.Select(number => new IssueLineUpBook("", number))], list.Issues)
+            .Where(issue => !matched.Contains(issue.Id) && !(GapFinder.Place(issue.Number) is { } place && choice.Ignored.Contains(place))).ToList();
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        return new CatalogueMissing(volume, list.CheckedDate, list.Issues.Count, [.. missing.Where(issue => !(issue.CoverDate > today))],
+            [.. missing.Where(issue => issue.CoverDate > today)]);
+    }
+
+    private Dictionary<string, string> Unreachable(IReadOnlyList<RemoteServer> remotes) =>
+        _unreachable.Where(entry => remotes.Any(remote => remote.Id == entry.Key)).ToDictionary(StringComparer.Ordinal);
+
+    /// <param name="done">The look-ups of the series</param>
+    /// <param name="found">The books those found; what is here meanwhile or ignored is left out</param>
+    private MissingSeries Row(SeriesNumbers series, NumberGaps gaps, MissingChoice choice, IReadOnlyList<RemoteServer> remotes, IReadOnlyList<MissingRemoteCheck> done,
+        IEnumerable<MissingRemoteBook> found)
+    {
+        var task = new FindMissingBooksTask(series.LibraryId, series.SeriesId);
+        var row = new MissingSeries(series, gaps, choice, [], done.Count > 0 && done.Count >= remotes.Count ? done.Min(check => check.CheckedDate) : null,
+            done.Select(check => check.Error).FirstOrDefault(error => error is not null), queue.IsImmediate(task.Key));
+        if (choice.Complete)
+        {
+            return row;
+        }
+        var books = found.ToList();
+        var wanted = row.Missing.ToHashSet();
+        wanted.UnionWith(GapFinder.Following(gaps.Last, books.Select(book => book.Number)).Except(choice.Ignored));
+        return row with { Books = [.. Ordered(books.Where(book => wanted.Contains(book.Number)))] };
     }
 
     /// <summary>By number, the copy to take first: one retrieved already, then a CBZ, then the larger file</summary>
@@ -88,29 +166,30 @@ public sealed partial class MissingBooksService(
         books.OrderBy(book => book.Number).ThenBy(book => book.ImportState is null)
             .ThenBy(book => !book.FileName.EndsWith(".cbz", StringComparison.OrdinalIgnoreCase)).ThenByDescending(book => book.Size).ThenBy(book => book.BookId, StringComparer.Ordinal);
 
-    private async Task<List<(SeriesNumbers Series, NumberGaps Gaps, MissingChoice Choice)>> GapsAsync(string? libraryId, LibraryAccess access, CancellationToken cancellationToken)
+    /// <summary>The series whose numbers run on (<see cref="GapFinder.Find"/>), those without a gap too</summary>
+    private async Task<List<(SeriesNumbers Series, NumberGaps Gaps, MissingChoice Choice)>> NumberedAsync(string? libraryId, LibraryAccess access, CancellationToken cancellationToken)
     {
         var choices = await repository.ChoicesAsync(cancellationToken);
         return (await repository.SeriesAsync(libraryId, access, cancellationToken))
             .Select(series => (Series: series, Gaps: GapFinder.Find(series.Numbers)))
-            .Where(entry => entry.Gaps is { Missing.Count: > 0 })
+            .Where(entry => entry.Gaps is not null)
             .Select(entry => (entry.Series, entry.Gaps!, choices.GetValueOrDefault(entry.Series.SeriesId, MissingChoice.None)))
             .ToList();
     }
 
-    /// <summary>Marks a series as complete (or not) and sets its ignored numbers; false when the caller cannot see a series with gaps of this id</summary>
+    /// <summary>Marks a series as complete (or not) and sets its ignored numbers; false when the caller cannot see the series</summary>
     public async Task<bool> ChooseAsync(string seriesId, MissingChoice choice, LibraryAccess access, CancellationToken cancellationToken)
     {
-        if (await FindAsync(seriesId, access, cancellationToken) is not { } found)
+        if (await repository.OneSeriesAsync(seriesId, access, cancellationToken) is null)
         {
             return false;
         }
         await repository.SaveChoiceAsync(seriesId, choice with { Ignored = [.. choice.Ignored.Distinct().Order()] }, cancellationToken);
-        logger.LogInformation("Missing books of series {Series}: complete {Complete}, {Ignored} numbers ignored", found.Series.SeriesId, choice.Complete, choice.Ignored.Count);
+        logger.LogInformation("Missing books of series {Series}: complete {Complete}, {Ignored} numbers ignored", seriesId, choice.Complete, choice.Ignored.Count);
         return true;
     }
 
-    /// <summary>Looks a series up on every remote at once; false when the caller cannot see a series with gaps of this id</summary>
+    /// <summary>Looks a series up on every remote at once, one without a gap for newer books; false when the caller cannot see the series or its numbers do not run on</summary>
     public async Task<bool> CheckNowAsync(string seriesId, LibraryAccess access, CancellationToken cancellationToken)
     {
         if (await FindAsync(seriesId, access, cancellationToken) is not { } found)
@@ -148,8 +227,9 @@ public sealed partial class MissingBooksService(
     }
 
     private async Task<(SeriesNumbers Series, NumberGaps Gaps, MissingChoice Choice)?> FindAsync(string seriesId, LibraryAccess access, CancellationToken cancellationToken) =>
-        (await GapsAsync(null, access, cancellationToken)).Where(entry => entry.Series.SeriesId == seriesId)
-            .Select(entry => ((SeriesNumbers, NumberGaps, MissingChoice)?)entry).FirstOrDefault();
+        await repository.OneSeriesAsync(seriesId, access, cancellationToken) is { } series && GapFinder.Find(series.Numbers) is { } gaps
+            ? (series, gaps, (await repository.ChoicesAsync(cancellationToken)).GetValueOrDefault(seriesId, MissingChoice.None))
+            : null;
 
     // ----- the look-up -----
 
@@ -166,10 +246,10 @@ public sealed partial class MissingBooksService(
     private async Task<List<(SeriesNumbers Series, NumberGaps Gaps, IReadOnlyList<int> Missing, List<RemoteServer> Remotes)>> DueAsync(string libraryId, List<RemoteServer> remotes,
         CancellationToken cancellationToken)
     {
-        var checks = (await repository.ChecksAsync(cancellationToken)).ToDictionary(check => (check.SeriesId, check.RemoteId));
+        var checks = (await repository.ChecksAsync(null, cancellationToken)).ToDictionary(check => (check.SeriesId, check.RemoteId));
         var now = clock.GetUtcNow().UtcDateTime;
         var due = new List<(SeriesNumbers Series, NumberGaps Gaps, IReadOnlyList<int> Missing, List<RemoteServer> Remotes)>();
-        foreach (var (series, gaps, choice) in await GapsAsync(libraryId, LibraryAccess.All, cancellationToken))
+        foreach (var (series, gaps, choice) in await NumberedAsync(libraryId, LibraryAccess.All, cancellationToken))
         {
             IReadOnlyList<int> missing = choice.Complete ? [] : [.. gaps.Missing.Except(choice.Ignored)];
             if (missing.Count == 0)

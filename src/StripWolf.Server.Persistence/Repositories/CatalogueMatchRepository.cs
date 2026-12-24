@@ -1,3 +1,4 @@
+using StripWolf.Formats.Catalogues;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
@@ -95,6 +96,9 @@ public sealed class CatalogueMatchRepository(Database database) : ICatalogueMatc
             var books = session.Command("DELETE FROM book_catalogue_match WHERE series_id = $s");
             books.P("$s", seriesId);
             books.ExecuteNonQuery();
+            var list = session.Command("DELETE FROM series_catalogue_list WHERE series_id = $s");
+            list.P("$s", seriesId);
+            list.ExecuteNonQuery();
             var series = session.Command("DELETE FROM series_catalogue_match WHERE series_id = $s");
             series.P("$s", seriesId);
             return series.ExecuteNonQuery() > 0;
@@ -154,7 +158,84 @@ public sealed class CatalogueMatchRepository(Database database) : ICatalogueMatc
             return list;
         }, cancellationToken);
 
-    public Task<bool> HasWorkAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, CancellationToken cancellationToken = default) =>
+    public Task<SeriesIssueList?> IssueListAsync(string seriesId, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var list = session.Command("""
+                SELECT l.checked_date FROM series_catalogue_list l
+                JOIN series_catalogue_match sc ON sc.series_id = l.series_id AND sc.source = l.source AND sc.volume_id = l.volume_id
+                WHERE l.series_id = $s
+                """);
+            list.P("$s", seriesId);
+            DateTime date;
+            using (var found = list.ExecuteReader())
+            {
+                if (!found.Read())
+                {
+                    return null;
+                }
+                date = found.Time(0);
+            }
+            var command = session.Command("SELECT issue_id, number, cover_date FROM series_catalogue_issue WHERE series_id = $s ORDER BY position");
+            command.P("$s", seriesId);
+            var issues = new List<CatalogueIssue>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                issues.Add(new CatalogueIssue(reader.GetString(0), reader.GetString(1), reader.DateOrNull(2), null));
+            }
+            return new SeriesIssueList(date, issues);
+        }, cancellationToken);
+
+    public Task SaveIssueListAsync(SeriesCatalogueMatch volume, IReadOnlyList<CatalogueIssue> issues, CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session =>
+        {
+            // its issues go with it
+            var delete = session.Command("DELETE FROM series_catalogue_list WHERE series_id = $s");
+            delete.P("$s", volume.SeriesId);
+            delete.ExecuteNonQuery();
+            var list = session.Command("""
+                INSERT INTO series_catalogue_list (series_id, source, volume_id, checked_date)
+                SELECT series_id, source, volume_id, $now FROM series_catalogue_match WHERE series_id = $s AND source = $source AND volume_id = $volume
+                """);
+            list.P("$now", session.Now()).P("$s", volume.SeriesId).P("$source", volume.Source).P("$volume", volume.VolumeId);
+            if (list.ExecuteNonQuery() == 0)
+            {
+                return true;
+            }
+            for (var i = 0; i < issues.Count; i++)
+            {
+                var insert = session.Command("INSERT INTO series_catalogue_issue (series_id, position, issue_id, number, cover_date) VALUES ($s, $p, $i, $n, $d)");
+                insert.P("$s", volume.SeriesId).P("$p", i).P("$i", issues[i].Id).P("$n", issues[i].Number).P("$d", issues[i].CoverDate);
+                insert.ExecuteNonQuery();
+            }
+            return true;
+        }, cancellationToken);
+
+    /// <summary>The stored issues of a matched series (aliases sc, s) are of its volume and recent enough (parameter $lists)</summary>
+    private const string HasIssueList = "EXISTS (SELECT 1 FROM series_catalogue_list l WHERE l.series_id = sc.series_id AND l.source = sc.source AND l.volume_id = sc.volume_id AND l.checked_date >= $lists)";
+
+    public Task<List<SeriesCatalogueMatch>> ListDueIssueListsAsync(string libraryId, string? seriesId, DateTime checkedBefore, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command($"""
+                SELECT sc.series_id, sc.source, sc.volume_id, sc.volume_name, sc.year_began, sc.matched_date
+                FROM series_catalogue_match sc JOIN series s ON s.id = sc.series_id
+                WHERE s.library_id = $l AND s.deleted_date IS NULL AND ($s IS NULL OR s.id = $s) AND NOT {HasIssueList}
+                ORDER BY (SELECT l.checked_date FROM series_catalogue_list l WHERE l.series_id = sc.series_id), sc.series_id
+                """);
+            command.P("$l", libraryId).P("$s", seriesId).P("$lists", checkedBefore);
+            var due = new List<SeriesCatalogueMatch>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                due.Add(ReadSeries(reader));
+            }
+            return due;
+        }, cancellationToken);
+
+    public Task<bool> HasWorkAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, DateTime listsCheckedBefore,
+        CancellationToken cancellationToken = default) =>
         database.ReadAsync(session =>
         {
             var command = session.Command($"""
@@ -166,8 +247,11 @@ public sealed class CatalogueMatchRepository(Database database) : ICatalogueMatc
                     SELECT 1 FROM series_catalogue_match sc JOIN series s ON s.id = sc.series_id
                     JOIN book b ON b.series_id = sc.series_id JOIN book_metadata bm ON bm.book_id = b.id
                     WHERE s.library_id = $l AND s.deleted_date IS NULL AND {NewBook})
+                OR EXISTS (
+                    SELECT 1 FROM series_catalogue_match sc JOIN series s ON s.id = sc.series_id
+                    WHERE s.library_id = $l AND s.deleted_date IS NULL AND NOT {HasIssueList})
                 """);
-            command.P("$l", libraryId).P("$failed", retryFailedBefore).P("$none", retryNoneBefore);
+            command.P("$l", libraryId).P("$failed", retryFailedBefore).P("$none", retryNoneBefore).P("$lists", listsCheckedBefore);
             return command.ScalarLong() != 0;
         }, cancellationToken);
 

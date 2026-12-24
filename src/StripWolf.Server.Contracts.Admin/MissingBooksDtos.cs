@@ -34,6 +34,25 @@ public sealed record MissingSeriesDto(string SeriesId, string LibraryId, string 
 /// <param name="ImportError">Why that failed</param>
 public sealed record MissingFoundDto(string RemoteId, string BookId, int Number, string Title, string FileName, long Size, string? ImportState, string? ImportError);
 
+/// <summary><c>GET missing-books/{seriesId}</c>: what is known to be missing of one series, for its page; nothing is asked for it</summary>
+/// <param name="Complete">An admin marked the series complete</param>
+/// <param name="Ignored">Numbers an admin said are not missing</param>
+/// <param name="Numbers">Its gaps and what remote servers have; null when its numbers do not run on, such as a reading order</param>
+/// <param name="Catalogue">What the catalogue volume it is matched to has more; null when it is not matched</param>
+/// <param name="Remotes">The remote servers that are looked at</param>
+public sealed record SeriesMissingDto(bool Complete, List<int> Ignored, MissingSeriesDto? Numbers, CatalogueMissingDto? Catalogue, List<MissingRemoteDto> Remotes);
+
+/// <summary>The issues of the catalogue volume a series is matched to ("Find in catalogue") that the series lacks</summary>
+/// <param name="Catalogue"><c>METRON</c></param>
+/// <param name="CheckedDate">When the catalogue was asked for the issues, null: not yet</param>
+/// <param name="IssueCount">How many issues the volume has</param>
+/// <param name="Missing">The issues no book is, without the ignored numbers; empty when the series is marked complete</param>
+/// <param name="Announced">Such issues whose cover date is still to come</param>
+public sealed record CatalogueMissingDto(string Catalogue, string VolumeId, string VolumeName, int? YearBegan, DateTime? CheckedDate, int IssueCount,
+    List<CatalogueMissingIssueDto> Missing, List<CatalogueMissingIssueDto> Announced);
+
+public sealed record CatalogueMissingIssueDto(string Number, DateOnly? CoverDate);
+
 /// <summary>Body of <c>PUT missing-books/{seriesId}</c>: what an admin decided about the series</summary>
 public sealed record MissingChoiceDto(bool Complete, List<int>? Ignored);
 

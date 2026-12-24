@@ -72,12 +72,17 @@ public sealed class SeriesMatchService(
     /// <summary>A volume without an issue for a book's number is asked again after this many days (new issues come out)</summary>
     public const int NoneRetryDays = 30;
 
+    /// <summary>The stored issue list of a matched volume is fetched again after this many days (new issues come out)</summary>
+    public const int ListRetryDays = 7;
+
     /// <summary>The size of a catalogue cover in the overview</summary>
     public const int CoverWidth = 150, CoverHeight = 225;
 
     private DateTime RetryFailedBefore => clock.GetUtcNow().UtcDateTime - TimeSpan.FromHours(Math.Max(0, options.IsbnLookup.FailedRetryHours));
 
     private DateTime RetryNoneBefore => clock.GetUtcNow().UtcDateTime - TimeSpan.FromDays(NoneRetryDays);
+
+    private DateTime ListsBefore => clock.GetUtcNow().UtcDateTime - TimeSpan.FromDays(ListRetryDays);
 
     /// <summary>Whether a catalogue to match series in is configured (a Metron account)</summary>
     public bool CanSearch => catalogues.CanSearch(Source);
@@ -158,7 +163,7 @@ public sealed class SeriesMatchService(
         var list = picks.Where(p => numbers.ContainsKey(p.BookId)).DistinctBy(p => p.BookId).Select(p => (p.BookId, numbers[p.BookId], p.IssueId)).ToList();
         var pending = await matches.SaveAsync(new SeriesCatalogueMatch(seriesId, Source, volume.Id, volume.Name, volume.YearBegan, clock.GetUtcNow().UtcDateTime),
             list, userId, cancellationToken);
-        if (pending > 0)
+        if (pending > 0 || await matches.IssueListAsync(seriesId, cancellationToken) is null)
         {
             // a person's action on one series: at once, not after the library's background work
             queue.Enqueue(new FillMatchedIssuesTask(found.LibraryId, seriesId));
@@ -252,11 +257,12 @@ public sealed class SeriesMatchService(
 
     /// <summary>Whether a run would find matches to fill in or new books of matched series (<see cref="Scanning.UnfinishedWork"/>)</summary>
     public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken) =>
-        CanSearch && await matches.HasWorkAsync(library.Id, RetryFailedBefore, RetryNoneBefore, cancellationToken);
+        CanSearch && await matches.HasWorkAsync(library.Id, RetryFailedBefore, RetryNoneBefore, ListsBefore, cancellationToken);
 
     /// <summary>
     /// A run (<see cref="FillMatchedIssuesTask"/>): lines up the new books of the library's matched series (or of one series) with their
-    /// volume's issues, then fetches the details of every matched issue still to fill in, one at a time at Metron's pace, and fills the
+    /// volume's issues, stores the issue lists that are missing or old (the series page shows which issues are missing,
+    /// docs/missing-books.md), then fetches the details of every matched issue still to fill in, one at a time at Metron's pace, and fills the
     /// books' empty fields. Stops when Metron asks to slow down (planned again for the end of the block) and, for the library's run,
     /// when an admin pauses the background work.
     /// </summary>
@@ -288,12 +294,33 @@ public sealed class SeriesMatchService(
                 }
                 continue;
             }
+            await matches.SaveIssueListAsync(volume, issues.Items, cancellationToken);
             var places = IssueLineUp.Place([.. newBooks.Select(b => new IssueLineUpBook(b.BookId, b.Number))], issues.Items);
             // two books with one number: neither is matched by itself (an admin decides in the overview)
             await matches.RecordLinedUpAsync(volume, [.. newBooks.Select((b, i) => (b.BookId, b.Number, places[i].Reason is null ? places[i].Issue?.Id : null))],
                 cancellationToken);
             logger.LogInformation("Find in catalogue: {Count} new books of series {Series} lined up with {Source} volume {Volume}, {Matched} matched",
                 newBooks.Count, volume.SeriesId, volume.Source, volume.VolumeId, places.Count(p => p.Reason is null && p.Issue is not null));
+        }
+        foreach (var volume in await matches.ListDueIssueListsAsync(task.LibraryId, task.SeriesId, ListsBefore, cancellationToken))
+        {
+            if (task.SeriesId is null && queue.IsPaused)
+            {
+                queue.GiveWay(task);
+                return;
+            }
+            if (Blocked(task))
+            {
+                return;
+            }
+            var issues = await catalogues.IssuesAsync(volume.Source, volume.VolumeId, cancellationToken);
+            if (issues.Outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
+            {
+                logger.LogInformation("Find in catalogue: the issues of {Source} volume {Volume} could not be read ({Problem}); tried again later",
+                    volume.Source, volume.VolumeId, issues.Problem ?? issues.Outcome.ToString());
+                continue;
+            }
+            await matches.SaveIssueListAsync(volume, issues.Items, cancellationToken);
         }
         var done = 0;
         var filled = 0;
