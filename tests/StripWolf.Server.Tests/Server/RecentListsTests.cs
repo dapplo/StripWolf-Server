@@ -18,7 +18,7 @@ public class RecentListsTests
     private static void WriteComic(TestServer server, string series, byte color)
     {
         var folder = Directory.CreateDirectory(Path.Combine(server.LibraryPath, series)).FullName;
-        CoreTestFiles.WriteZip(Path.Combine(folder, series + " 1.cbz"), [("01.jpg", CoreTestFiles.Jpeg(300, 450, new SixLabors.ImageSharp.PixelFormats.Rgba32(color, 90, 160)))]);
+        CoreTestFiles.WriteZip(Path.Combine(folder, Path.GetFileName(series) + " 1.cbz"), [("01.jpg", CoreTestFiles.Jpeg(300, 450, new SixLabors.ImageSharp.PixelFormats.Rgba32(color, 90, 160)))]);
     }
 
     [Fact]
@@ -57,6 +57,28 @@ public class RecentListsTests
         Assert.Null((await TestServer.JsonAsync(await admin.PostAsync(Admin + "/restore", null, Ct)))["cleared"]);
         var all = await JsonAsync(admin, "/api/stripwolf/v1/books/new");
         Assert.Equal(["New 1", "Old 1"], all["content"]!.AsArray().Select(book => book!["name"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task The_lists_of_the_home_page_can_be_narrowed_to_some_libraries()
+    {
+        using var server = new TestServer();
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var ids = new Dictionary<string, string>();
+        foreach (var name in new[] { "Dutch", "French", "German" })
+        {
+            WriteComic(server, Path.Combine(name, name + " series"), 10);
+            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name, root = Path.Combine(server.LibraryPath, name) }, Ct));
+            ids[name] = created["id"]!.GetValue<string>();
+        }
+        await DocumentTests.SettleAsync(server);
+
+        foreach (var list in new[] { "books/new", "series/new" })
+        {
+            Assert.Equal(3, await CountAsync(admin, "/api/stripwolf/v1/" + list));
+            Assert.Equal(1, await CountAsync(admin, $"/api/stripwolf/v1/{list}?library_id={ids["Dutch"]}"));
+            Assert.Equal(2, await CountAsync(admin, $"/api/stripwolf/v1/{list}?library_id={ids["Dutch"]}&library_id={ids["German"]}"));
+        }
     }
 
     [Fact]

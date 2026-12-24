@@ -529,6 +529,10 @@ on they show how many comics and series are new since, on every device you sign 
 takes it back). An admin can also clear them for everyone under Customize (useful after the first scan) and undo that. No
 books are deleted, and the Komga API's lists stay as Komga's.
 
+The library button next to **Customize** (with more than one library) narrows the whole home page, every row, to the libraries you
+tick; **Only** keeps just one. The choice is saved per user in the browser, and a library added later is shown until you untick it.
+**Mark new as seen** still counts for every library, also those not shown.
+
 The UI is in **English, German (Deutsch) or Dutch (Nederlands)**: the first of the browser's languages that StripWolf has, else
 English. **Account › Language** overrides it for that browser. Numbers follow the language (1.234 in German and Dutch); dates stay
 `yyyy-MM-dd`. Your comics' own texts (titles, summaries) are never translated.

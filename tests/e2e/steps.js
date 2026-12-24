@@ -1732,6 +1732,48 @@ step('restricted-user', async (state) => {
   await kidPage.context().close();
 });
 
+step('home-libraries', async (state) => {
+  // the home page narrowed to some libraries, in every row, kept after a reload
+  const { page } = state;
+  const books = () => page.locator('.shelf').filter({ hasText: 'Recently added books' }).locator('.card').allTextContents();
+  const kidsOnly = async () => {
+    const cards = await books();
+    return cards.length === 2 && cards.every((card) => card.includes('Little Wolf'));
+  };
+  await page.goto('/');
+  await page.getByRole('heading', { name: 'Recently added books' }).waitFor();
+  assert.ok((await books()).length > 2, 'the books of every library at first');
+  const picker = page.getByTestId('home-libraries');
+  assert.equal((await picker.textContent()).trim(), 'All libraries');
+  await picker.click();
+  const list = page.getByTestId('home-libraries-list');
+  await list.getByRole('button', { name: 'Show only Kids' }).click();
+  await waitFor(kidsOnly, 'only the books of Kids');
+  assert.equal((await picker.textContent()).trim(), 'Kids');
+  assert.ok(await list.getByLabel('Kids', { exact: true }).isDisabled(), 'the last library stays ticked');
+  await waitFor(() => imagesLoaded(page, '.shelf .cover img'), 'covers of Kids');
+  await shot(page, 'home-libraries');
+  await page.keyboard.press('Escape');
+  await list.waitFor({ state: 'detached' });
+  await page.reload();
+  await waitFor(kidsOnly, 'only the books of Kids after a reload');
+
+  // the same browser on a phone's screen: the list stays inside it
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await picker.click();
+  const box = await list.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= 844, `the list runs off the screen: ${JSON.stringify(box)}`);
+  await assertNoOverflow(page, 'home libraries');
+  await shot(page, 'home-libraries');
+  await page.setViewportSize(size);
+
+  await page.getByTestId('home-libraries-all').click();
+  await waitFor(async () => (await books()).length > 2, 'the books of every library again');
+  assert.equal((await picker.textContent()).trim(), 'All libraries');
+  await page.keyboard.press('Escape');
+});
+
 step('shelves', async (state) => {
   const page = state.page;
   // put a series on a new shelf from its page: the shelf is made with its name as label

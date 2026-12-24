@@ -65,6 +65,14 @@
   <data name="CustomizeHome" xml:space="preserve"><value>Customize the home page</value></data>
   <data name="CustomizeHomeHint" xml:space="preserve"><value>Choose the rows you want to see and their order. A row without books or series stays hidden. Saved in this browser for your account.</value></data>
   <data name="HomeEmpty" xml:space="preserve"><value>Nothing to show here right now. New comics and comics you read appear here; "Customize" chooses the rows.</value></data>
+  <data name="HomeLibraries" xml:space="preserve"><value>Libraries on the home page</value></data>
+  <data name="HomeLibrariesHint" xml:space="preserve"><value>Every row shows only these libraries. A new library is shown until you untick it. Saved in this browser for your account.</value></data>
+  <data name="HomeLibrariesAll" xml:space="preserve"><value>Show all libraries</value></data>
+  <data name="HomeLibrariesEmpty" xml:space="preserve"><value>Nothing to show here right now from the chosen libraries.</value></data>
+  <data name="Only" xml:space="preserve"><value>Only</value></data>
+  <data name="HomeLibraryOnly_1" xml:space="preserve"><value>Show only {0}</value></data>
+  <data name="HomeLibrariesSome_2" xml:space="preserve"><value>{0} of {1} libraries</value></data>
+  <data name="MarkSeenAllHint" xml:space="preserve"><value>The recently added and updated rows then only show what comes later, in every library, also those not shown here</value></data>
   <data name="HomeLayoutReset" xml:space="preserve"><value>Reset to default</value></data>
   <data name="KeepReadingHint" xml:space="preserve"><value>Books you have started</value></data>
   <data name="OnDeckHint" xml:space="preserve"><value>The next unread book of each series you are reading</value></data>
