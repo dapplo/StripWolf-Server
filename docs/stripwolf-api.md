@@ -2102,9 +2102,9 @@ false.
 ```json
 {
   "settings": [{
-    "key": "ScanWorkers", "group": "scanning", "kind": "integer", "apply": "restart", "min": 0, "max": 16,
+    "key": "ScanWorkers", "group": "scanning", "kind": "integer", "apply": "restart", "min": 1, "max": 16,
     "value": "3", "source": "override", "containerValue": "0", "containerSet": false,
-    "runningValue": "0", "valueSet": true, "restartNeeded": true
+    "runningValue": "0", "valueSet": true, "restartNeeded": true, "off": "0", "suggested": "2"
   }, {
     "key": "IsbnLookup:GoogleBooksApiKey", "group": "isbnLookup", "kind": "secret", "apply": "live", "min": 0, "max": 200,
     "value": "", "source": "container", "containerValue": "", "containerSet": true,
@@ -2122,6 +2122,10 @@ false.
   `OPENLIBRARY`, `GOOGLEBOOKS`), `sourceMap` (lines `978-90: KB, OPENLIBRARY`; `NONE` asks nobody), `choice` (one of the setting's `choices`, any case;
   `choices` is left out for every other kind), `timeRange` (a stretch of every day, `HH:mm-HH:mm` in the server's time zone, over
   midnight when it ends before it starts; empty: none). `max` is the longest text for texts.
+- `off`: the value that switches the setting off or leaves it to the server (`0`, `100` for `CpuLimitPercent`, empty for a time slot),
+  allowed besides `min` to `max`, with `suggested`, the value to propose when it is switched on. `needs`: the key of the setting that must
+  be on for this one to count. `notAbove`: the key of the setting whose number this one must not exceed while both are on. Each is null
+  when there is none.
 - `apply`: `live` (in effect at once) or `restart` (at the next start).
 - `value`: the value now, as text; `source`: `default` (built in), `container` (the container's configuration) or `override`
   (saved here); `containerValue`: the value without an override.
@@ -2630,7 +2634,8 @@ file (`SAME_NAME`, `localBookId` is that book; at most 10,000 per run). The newe
 
 ### GET / PUT admin/remotes/settings
 
-`{"downloadBytesPerSecond": 0, "uploadBytesPerSecond": 0, "sharedLibraryIds": []}`. The speed limits (bytes per second, 0: none)
+`{"downloadBytesPerSecond": 0, "uploadBytesPerSecond": 0, "sharedLibraryIds": []}`. The speed limits (bytes per second, 16384 to
+10737418240, or 0: none)
 hold server-wide: downloads for all syncs of this server together, uploads for every book file this server sends through
 `sync-source` to other servers. `sharedLibraryIds` are the local libraries other StripWolf Servers may copy from (none by default).
 

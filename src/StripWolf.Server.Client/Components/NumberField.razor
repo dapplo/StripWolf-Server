@@ -1,0 +1,77 @@
+@* A number with its unit and allowed range. One that can be switched off is a checkbox, and shows the number only while it is ticked;
+   nobody has to know which number means "off". A wrong number says while it is typed what is allowed and why (only when the box is
+   left, the message would push the button away that the same click was meant for). No min and max attributes on
+   purpose: the browser's own message would hide ours and does not know the reason. *@
+@if (Edit.Optional)
+{
+    <label class="check" for="@OnId">
+        <input id="@OnId" type="checkbox" checked="@Edit.On" disabled="@Disabled" aria-describedby="@HintId" data-testid="@($"{TestId ?? Id}-on")" @onchange="SwitchAsync" />
+        @Label
+    </label>
+}
+else
+{
+    <label for="@Id">@Label</label>
+}
+@if (Edit.On)
+{
+    <div class="number-value">
+        <input id="@Id" type="number" step="any" inputmode="@(Edit.Whole ? "numeric" : "decimal")" value="@Edit.Text" disabled="@Disabled" aria-label="@(Edit.Optional ? Label : null)"
+               aria-invalid="@(Shown.Length > 0 ? "true" : null)" aria-describedby="@($"{Id}-unit {Id}-range {ProblemId} {HintId}")" data-testid="@TestId" @oninput="TypedAsync" />
+        @if (Text.UnitName(Unit) is { Length: > 0 } unit)
+        {
+            <span id="@($"{Id}-unit")">@unit</span>
+        }
+        <span id="@($"{Id}-range")" class="hint">(@Text.NumberRange(Edit.Min, Edit.Max))</span>
+    </div>
+}
+else
+{
+    <span class="hint" data-testid="@($"{TestId ?? Id}-off")">@OffText</span>
+}
+<span id="@ProblemId" class="field-problem" role="status" data-testid="@($"{TestId ?? Id}-problem")">@Shown</span>
+@if (Hint.Length > 0)
+{
+    <span id="@HintId" class="hint">@Hint</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public NumberEdit Edit { get; set; } = null!;
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public SettingUnit Unit { get; set; }
+
+    /// <summary>What happens while it is switched off</summary>
+    [Parameter] public string OffText { get; set; } = "";
+
+    /// <summary>Why the number must be within its range, for the error message</summary>
+    [Parameter] public string Why { get; set; } = "";
+    [Parameter] public string Hint { get; set; } = "";
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>A problem only the page knows (a number that does not fit another one); empty: none</summary>
+    [Parameter] public string Problem { get; set; } = "";
+    [Parameter] public string? TestId { get; set; }
+
+    /// <summary>It was switched on or off, or another number was typed</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string OnId => Id + "-on";
+    private string HintId => Id + "-hint";
+    private string ProblemId => Id + "-problem";
+
+    // a saved number is not reported before somebody touches it: the server runs with it
+    private string Shown => Disabled ? "" : Edit.Changed && Text.NumberProblem(Edit, Unit, Why) is { Length: > 0 } problem ? problem : Problem;
+
+    private Task SwitchAsync(ChangeEventArgs e)
+    {
+        Edit.On = e.Value is true;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task TypedAsync(ChangeEventArgs e)
+    {
+        Edit.Text = e.Value?.ToString() ?? "";
+        return OnChanged.InvokeAsync();
+    }
+}

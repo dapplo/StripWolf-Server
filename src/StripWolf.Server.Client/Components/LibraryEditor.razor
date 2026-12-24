@@ -137,9 +137,9 @@
                     <div id="lib-section-scanning" class="library-section-body">
                         @if (_watch)
                         {
-                            <div class="field settle-field"><label for="lib-settle">@Text.WatchSettleSeconds</label>
-                                <input id="lib-settle" type="number" min="2" max="3600" step="1" @bind="_settle" aria-describedby="lib-settle-hint" data-testid="watch-settle" />
-                                <span id="lib-settle-hint" class="hint">@Text.WatchSettleSecondsHint</span></div>
+                            <div class="field settle-field">
+                                <NumberField Id="lib-settle" Edit="_settle" Label="@Text.WatchSettleSeconds" Unit="SettingUnit.Seconds" Why="@Text.WatchSettleWhy"
+                                             Hint="@Text.WatchSettleSecondsHint" TestId="watch-settle" OnChanged="StateHasChanged" /></div>
                         }
                         <div class="option"><label class="check"><input type="checkbox" @bind="_scanOnStartup" aria-describedby="lib-startup-hint" /> @Text.ScanOnStartup</label><span id="lib-startup-hint" class="hint">@Text.ScanOnStartupHint</span></div>
                         <div class="option"><label class="check"><input type="checkbox" @bind="_emptyTrash" aria-describedby="lib-trash-hint" /> @Text.EmptyTrashAfterScan</label><span id="lib-trash-hint" class="hint">@Text.EmptyTrashAfterScanHint</span></div>
@@ -167,15 +167,15 @@
                             </select>
                             <span id="lib-priority-hint" class="hint">@Text.BackgroundPriorityHint</span></div>
                         <div class="grid-3">
-                            <div class="field"><label for="lib-disk-reads">@Text.ScanDiskReads</label>
-                                <input id="lib-disk-reads" type="number" min="0" max="16" step="1" @bind="_diskReads" aria-describedby="lib-disk-reads-hint" data-testid="scan-disk-reads" />
-                                <span id="lib-disk-reads-hint" class="hint">@Text.ScanDiskReadsHint</span></div>
-                            <div class="field"><label for="lib-scan-workers">@Text.ScanWorkersLabel</label>
-                                <input id="lib-scan-workers" type="number" min="0" max="16" step="1" @bind="_scanWorkers" aria-describedby="lib-scan-workers-hint" data-testid="scan-workers" />
-                                <span id="lib-scan-workers-hint" class="hint">@Text.ScanWorkersHint</span></div>
-                            <div class="field"><label for="lib-read-kb">@Text.ScanReadKilobytesLabel</label>
-                                <input id="lib-read-kb" type="number" min="0" max="16384" step="64" @bind="_readKb" aria-describedby="lib-read-kb-hint" data-testid="scan-read-kb" />
-                                <span id="lib-read-kb-hint" class="hint">@Text.ScanReadKilobytesHint</span></div>
+                            <div class="field">
+                                <NumberField Id="lib-disk-reads" Edit="_diskReads" Label="@Text.ScanDiskReads" OffText="@Text.UsesServerSetting" Why="@Text.SettingWhy("ScanDiskReads")"
+                                             Hint="@Text.ScanDiskReadsHint" TestId="scan-disk-reads" OnChanged="StateHasChanged" /></div>
+                            <div class="field">
+                                <NumberField Id="lib-scan-workers" Edit="_scanWorkers" Label="@Text.ScanWorkersLabel" OffText="@Text.UsesServerSetting" Why="@Text.SettingWhy("ScanWorkers")"
+                                             Hint="@Text.ScanWorkersHint" TestId="scan-workers" OnChanged="StateHasChanged" /></div>
+                            <div class="field">
+                                <NumberField Id="lib-read-kb" Edit="_readKb" Label="@Text.ScanReadKilobytesLabel" Unit="SettingUnit.Kilobytes" OffText="@Text.UsesServerSetting"
+                                             Why="@Text.SettingWhy("ScanReadKilobytes")" Hint="@Text.ScanReadKilobytesHint" TestId="scan-read-kb" OnChanged="StateHasChanged" /></div>
                         </div>
                         <fieldset class="scan-test-fields" data-testid="library-scan-test">
                             <legend>@Text.ScanTest</legend>
@@ -212,10 +212,11 @@
     private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _hashPages, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
         _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _barcode = true, _ocr, _isbnLookup, _titleMatch, _writable, _writeDetails, _convert, _convertText, _includeText, _convertSolid = true,
         _watch = true;
-    private int _settle = 60;
-    private int _diskReads;
-    private int _scanWorkers;
-    private int _readKb;
+    private readonly NumberEdit _settle = Number(2, 3600, null, 60);
+    // 0 of the API: the server setting
+    private readonly NumberEdit _diskReads = Number(1, 16, 0, 2);
+    private readonly NumberEdit _scanWorkers = Number(1, 16, 0, 2);
+    private readonly NumberEdit _readKb = Number(64, 16 * 1024, 0, 1024);
     private int _priority;
     private readonly HashSet<string> _languages = new(StringComparer.Ordinal);
 
@@ -274,6 +275,26 @@
     }
 
     /// <summary>Shows a failed check and opens the section with its field</summary>
+    private static NumberEdit Number(long min, long max, long? off, long suggested)
+    {
+        var edit = new NumberEdit(min, max, off, suggested);
+        edit.Load(off ?? suggested);
+        return edit;
+    }
+
+    /// <summary>The number for the API; the form is only sent with valid ones, a scan test may be started before</summary>
+    private static int Value(NumberEdit edit) => (int)Math.Clamp(edit.Value ?? 0, int.MinValue, int.MaxValue);
+
+    private bool Check(NumberEdit edit, string label, SettingUnit unit, string why, string section)
+    {
+        if (Text.NumberProblem(edit, unit, why) is { Length: > 0 } problem)
+        {
+            Fail(label + ": " + problem, section);
+            return false;
+        }
+        return true;
+    }
+
     private void Fail(string message, string? section = null)
     {
         _error = message;
@@ -293,7 +314,7 @@
         ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
         ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, MatchIsbnByTitle = _titleMatch, Writable = _writable,
         ConvertToCbz = _convert, WritePath = string.IsNullOrWhiteSpace(_writePath) ? null : _writePath.Trim(), ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
-        ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb, BackgroundPriority = _priority, WriteDetailsToFiles = _writeDetails, NamingLanguages = Languages(),
+        ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = Value(_settle), ScanDiskReads = Value(_diskReads), ScanWorkers = Value(_scanWorkers), ScanReadKilobytes = Value(_readKb), BackgroundPriority = _priority, WriteDetailsToFiles = _writeDetails, NamingLanguages = Languages(),
     };
 
     // the scan test of the new library (docs/scan-speed.md): measured on its folders before it exists, the recommendation fills the fields
@@ -333,9 +354,9 @@
     /// <summary>The recommendation goes into the form's scan fields; the library keeps them once it is created</summary>
     private void ApplyTest(ScanSettingValuesDto recommended)
     {
-        _scanWorkers = recommended.Workers;
-        _diskReads = recommended.DiskReads;
-        _readKb = recommended.ReadKilobytes;
+        _scanWorkers.Load(recommended.Workers);
+        _diskReads.Load(recommended.DiskReads);
+        _readKb.Load(recommended.ReadKilobytes);
         _testApplied = true;
     }
 
@@ -453,10 +474,10 @@
         _includeText = l.IncludeTextBooks;
         _convertSolid = l.ConvertSolidArchives;
         _watch = l.WatchForChanges;
-        _settle = l.WatchSettleSeconds;
-        _diskReads = l.ScanDiskReads;
-        _scanWorkers = l.ScanWorkers;
-        _readKb = l.ScanReadKilobytes;
+        _settle.Load(l.WatchSettleSeconds);
+        _diskReads.Load(l.ScanDiskReads);
+        _scanWorkers.Load(l.ScanWorkers);
+        _readKb.Load(l.ScanReadKilobytes);
         _priority = l.BackgroundPriority;
         _languages.Clear();
         _languages.UnionWith(l.NamingLanguages);
@@ -470,24 +491,11 @@
             _error = Text.Name + " / " + Text.Root + ": required";
             return;
         }
-        if (_diskReads is < 0 or > 16)
+        if (!Check(_diskReads, Text.ScanDiskReads, SettingUnit.None, Text.SettingWhy("ScanDiskReads"), SectionSpeed)
+            || !Check(_scanWorkers, Text.ScanWorkersLabel, SettingUnit.None, Text.SettingWhy("ScanWorkers"), SectionSpeed)
+            || !Check(_readKb, Text.ScanReadKilobytesLabel, SettingUnit.Kilobytes, Text.SettingWhy("ScanReadKilobytes"), SectionSpeed)
+            || (_watch && !Check(_settle, Text.WatchSettleSeconds, SettingUnit.Seconds, Text.WatchSettleWhy, SectionScanning)))
         {
-            Fail(Text.ScanDiskReadsRange, SectionSpeed);
-            return;
-        }
-        if (_scanWorkers is < 0 or > 16)
-        {
-            Fail(Text.ScanWorkersRange, SectionSpeed);
-            return;
-        }
-        if (_readKb != 0 && _readKb is < 64 or > 16384)
-        {
-            Fail(Text.ScanReadKilobytesRange, SectionSpeed);
-            return;
-        }
-        if (_watch && _settle is < 2 or > 3600)
-        {
-            Fail(Text.WatchSettleSecondsRange, SectionScanning);
             return;
         }
         if (_convert && !HasPlace)
@@ -515,7 +523,7 @@
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
                 ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, MatchIsbnByTitle = _titleMatch, Writable = _writable, ConvertToCbz = _convert, WritePath = new Optional<string?>(writePath), ConvertTextBooks = _convertText,
-                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb,
+                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? Value(_settle) : null, ScanDiskReads = Value(_diskReads), ScanWorkers = Value(_scanWorkers), ScanReadKilobytes = Value(_readKb),
                 BackgroundPriority = _priority, WriteDetailsToFiles = _writeDetails, NamingLanguages = Languages(),
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);

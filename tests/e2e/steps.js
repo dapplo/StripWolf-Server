@@ -3288,6 +3288,48 @@ step('backups', async (state) => {
   assert.ok(overview.backups.some((b) => b.reason === 'before-restore'));
 });
 
+// a number that means "off" is a checkbox; a wrong number says what is allowed and why, and nothing is sent until it is right
+step('settings', async (state) => {
+  const page = state.page;
+  await page.goto('/admin/settings?tab=server');
+  const setting = (key) => page.locator(`[data-testid="setting"][data-key="${key}"]`);
+  const saved = async (key) => (await api(page, 'GET', '/api/stripwolf/v1/admin/settings')).json.settings.find((s) => s.key === key);
+  const cpu = setting('CpuLimitPercent');
+  await cpu.getByTestId('setting-value-off').waitFor();
+  assert.equal(await cpu.getByTestId('setting-value').count(), 0);
+  await cpu.getByTestId('setting-value-on').check();
+  assert.equal(await cpu.getByTestId('setting-value').inputValue(), '80');
+  await cpu.getByTestId('setting-value').fill('5');
+  await cpu.getByTestId('setting-value-problem').getByText('Allowed is 10 to 99 %. Below 10 % background work would hardly get anywhere').waitFor();
+  // slowing down from a higher temperature on than pausing makes no sense
+  await setting('HeatSlowCelsius').getByTestId('setting-value-on').check();
+  await setting('HeatSlowCelsius').getByTestId('setting-value').fill('90');
+  await setting('HeatPauseCelsius').getByTestId('setting-value-on').check();
+  await setting('HeatSlowCelsius').getByTestId('setting-value-problem').getByText('Must not be higher than').waitFor();
+  await page.getByTestId('settings-to-correct').getByText('2 values').waitFor();
+  await shot(page, 'settings-wrong-values');
+  // saving from another tab leads to the first wrong value
+  await page.getByRole('tab', { name: 'Accounts and apps' }).click();
+  await page.getByTestId('settings-save').click();
+  await page.waitForFunction(() => document.activeElement?.id === 'setting-CpuLimitPercent');
+  assert.equal((await saved('CpuLimitPercent')).source, 'default');
+  await cpu.getByTestId('setting-value').fill('70');
+  await setting('HeatSlowCelsius').getByTestId('setting-value').fill('70');
+  await page.getByTestId('settings-save').click();
+  await cpu.getByTestId('setting-reset').waitFor();
+  assert.deepEqual([(await saved('CpuLimitPercent')).value, (await saved('HeatSlowCelsius')).value, (await saved('HeatPauseCelsius')).value], ['70', '70', '85']);
+  await shot(page, 'settings-saved');
+  // what needs the temperature guard cannot be changed without it
+  await setting('HeatGuard').getByRole('checkbox').uncheck();
+  assert.ok(await setting('HeatPauseCelsius').getByTestId('setting-value').isDisabled());
+  await setting('HeatGuard').getByRole('checkbox').check();
+  for (const key of ['CpuLimitPercent', 'HeatSlowCelsius', 'HeatPauseCelsius']) {
+    await setting(key).getByTestId('setting-reset').click();
+    await setting(key).getByTestId('setting-value-off').waitFor();
+  }
+  assert.equal((await saved('CpuLimitPercent')).value, '100');
+});
+
 step('sign-out', async (state) => {
   const page = state.page;
   await page.goto('/');

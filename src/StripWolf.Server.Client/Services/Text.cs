@@ -1019,10 +1019,8 @@ public static class Text
     public static string WatchForChangesHint => L("WatchForChangesHint");
     public static string WatchSettleSeconds => L("WatchSettleSeconds");
     public static string WatchSettleSecondsHint => L("WatchSettleSecondsHint");
-    public static string WatchSettleSecondsRange => L("WatchSettleSecondsRange");
     public static string ScanDiskReads => L("ScanDiskReads");
     public static string ScanDiskReadsHint => L("ScanDiskReadsHint");
-    public static string ScanDiskReadsRange => L("ScanDiskReadsRange");
     public static string ScanForceModifiedTime => L("ScanForceModifiedTime");
     public static string SeriesCover => L("SeriesCover");
     public static string HashFiles => L("HashFiles");
@@ -2437,10 +2435,8 @@ public static class Text
     public static string SettingsSecretSet => L("SettingsSecretSet");
     public static string SettingsSecretUnset => L("SettingsSecretUnset");
     public static string SettingsSecretClear => L("SettingsSecretClear");
-    public static string SettingsMiB => L("SettingsMiB");
     public static string SettingsTimeFrom => L("SettingsTimeFrom");
     public static string SettingsTimeTo => L("SettingsTimeTo");
-    public static string SettingsTimeClear => L("SettingsTimeClear");
     public static string SettingsServerTime(string time, string zone) => F("SettingsServerTime_2", time, zone);
     public static string SettingsContainerValue(string value) => F("SettingsContainerValue", OrNone(value));
     public static string SettingsRunning(string running, string saved) => F("SettingsRunning", OrNone(running), OrNone(saved));
@@ -2902,7 +2898,6 @@ public static class Text
         "ScanReadKilobytes" => L("SettingHint_ScanReadKilobytes"),
         "IdentificationSpeed" => L("SettingHint_IdentificationSpeed"),
         "IdentificationSlot" => L("SettingHint_IdentificationSlot"),
-        "IdentificationSlotSpeed" => L("SettingHint_IdentificationSlotSpeed"),
         "IdentificationReadAhead" => L("SettingHint_IdentificationReadAhead"),
         "HelpersReplaceServer" => L("SettingHint_HelpersReplaceServer"),
         "ImageWorkers" => L("SettingHint_ImageWorkers"),
@@ -2911,14 +2906,12 @@ public static class Text
         "CpuLimitPercent" => L("SettingHint_CpuLimitPercent"),
         "HeatGuard" => L("SettingHint_HeatGuard"),
         "HeatSlowCelsius" => L("SettingHint_HeatSlowCelsius"),
-        "HeatPauseCelsius" => L("SettingHint_HeatPauseCelsius"),
         "HeatCoolDownCelsius" => L("SettingHint_HeatCoolDownCelsius"),
         "HeatSensor" => L("SettingHint_HeatSensor"),
         "ConvertOnScan" => L("SettingHint_ConvertOnScan"),
         "ConversionReserveBytes" => L("SettingHint_ConversionReserveBytes"),
         "ConversionQueueMax" => L("SettingHint_ConversionQueueMax"),
         "OpenArchives" => L("SettingHint_OpenArchives"),
-        "PdfJpegQuality" => L("SettingHint_PdfJpegQuality"),
         "UploadReserveBytes" => L("SettingHint_UploadReserveBytes"),
         "SessionHours" => L("SettingHint_SessionHours"),
         "MinPasswordLength" => L("SettingHint_MinPasswordLength"),
@@ -2949,6 +2942,146 @@ public static class Text
         "Backup:KeepUpgrades" => L("SettingHint_Backup_KeepUpgrades"),
         _ => "",
     };
+
+    /// <summary>What the server does while a setting that can be switched off is off</summary>
+    public static string SettingOff(string key) => key switch
+    {
+        "ScanWorkers" => L("SettingOff_ScanWorkers"),
+        "ScanDiskReads" => L("SettingOff_ScanDiskReads"),
+        "AnalysisTimeoutMinutes" => L("SettingOff_AnalysisTimeoutMinutes"),
+        "InteractiveQuietMilliseconds" => L("SettingOff_InteractiveQuietMilliseconds"),
+        "CpuLimitPercent" => L("SettingOff_CpuLimitPercent"),
+        "HeatSlowCelsius" => L("SettingOff_HeatSlowCelsius"),
+        "HeatPauseCelsius" => L("SettingOff_HeatPauseCelsius"),
+        "ConversionReserveBytes" => L("SettingOff_ConversionReserveBytes"),
+        "ConvertedCacheMaxBytes" => L("SettingOff_ConvertedCacheMaxBytes"),
+        "PageCacheMaxBytes" => L("SettingOff_PageCacheMaxBytes"),
+        "UploadReserveBytes" => L("SettingOff_UploadReserveBytes"),
+        "IdleTrimSeconds" => L("SettingOff_IdleTrimSeconds"),
+        "IdentificationSlot" => L("SettingOff_IdentificationSlot"),
+        "Backup:KeepHours" => L("SettingOff_Backup_KeepHours"),
+        "Backup:KeepDays" => L("SettingOff_Backup_KeepDays"),
+        "Backup:KeepWeeks" => L("SettingOff_Backup_KeepWeeks"),
+        "Backup:KeepMonths" => L("SettingOff_Backup_KeepMonths"),
+        "Backup:KeepUpgrades" => L("SettingOff_Backup_KeepUpgrades"),
+        _ => "",
+    };
+
+    /// <summary>Why the number of a setting must be within its range</summary>
+    public static string SettingWhy(string key) => key switch
+    {
+        "ScanWorkers" => L("SettingWhy_ScanWorkers"),
+        "ScanDiskReads" => L("SettingWhy_ScanDiskReads"),
+        "ScanReadKilobytes" => L("SettingWhy_ScanReadKilobytes"),
+        "ImageWorkers" => L("SettingWhy_ImageWorkers"),
+        "AnalysisTimeoutMinutes" => L("SettingWhy_AnalysisTimeoutMinutes"),
+        "InteractiveQuietMilliseconds" => L("SettingWhy_InteractiveQuietMilliseconds"),
+        "CpuLimitPercent" => L("SettingWhy_CpuLimitPercent"),
+        "HeatSlowCelsius" => L("SettingWhy_HeatSlowCelsius"),
+        "HeatPauseCelsius" => L("SettingWhy_HeatPauseCelsius"),
+        "HeatCoolDownCelsius" => L("SettingWhy_HeatCoolDownCelsius"),
+        "ConversionReserveBytes" => L("SettingWhy_ConversionReserveBytes"),
+        "ConversionQueueMax" => L("SettingWhy_ConversionQueueMax"),
+        "ConvertedCacheMaxBytes" => L("SettingWhy_ConvertedCacheMaxBytes"),
+        "OpenArchives" => L("SettingWhy_OpenArchives"),
+        "ArchiveIdleSeconds" => L("SettingWhy_ArchiveIdleSeconds"),
+        "PdfRenderLongEdge" => L("SettingWhy_PdfRenderLongEdge"),
+        "PdfJpegQuality" => L("SettingWhy_PdfJpegQuality"),
+        "PdfMaxPages" => L("SettingWhy_PdfMaxPages"),
+        "PdfRenderTimeoutSeconds" => L("SettingWhy_PdfRenderTimeoutSeconds"),
+        "PdfConversionRenderTimeoutSeconds" => L("SettingWhy_PdfConversionRenderTimeoutSeconds"),
+        "PageCacheMaxBytes" => L("SettingWhy_PageCacheMaxBytes"),
+        "UploadMaxBytes" => L("SettingWhy_UploadMaxBytes"),
+        "UploadReserveBytes" => L("SettingWhy_UploadReserveBytes"),
+        "UploadSessionsPerUser" => L("SettingWhy_UploadSessionsPerUser"),
+        "UploadSessionsTotal" => L("SettingWhy_UploadSessionsTotal"),
+        "UploadWorkers" => L("SettingWhy_UploadWorkers"),
+        "SessionHours" => L("SettingWhy_SessionHours"),
+        "RememberMeDays" => L("SettingWhy_RememberMeDays"),
+        "MinPasswordLength" => L("SettingWhy_MinPasswordLength"),
+        "SetupLinkDays" => L("SettingWhy_SetupLinkDays"),
+        "AccessLog:RetentionDays" => L("SettingWhy_AccessLog_RetentionDays"),
+        "PairingMinutes" => L("SettingWhy_PairingMinutes"),
+        "IdleTrimSeconds" => L("SettingWhy_IdleTrimSeconds"),
+        "IsbnLookup:RequestIntervalMilliseconds" => L("SettingWhy_IsbnLookup_RequestIntervalMilliseconds"),
+        "IsbnLookup:TimeoutSeconds" => L("SettingWhy_IsbnLookup_TimeoutSeconds"),
+        "IsbnLookup:NotFoundRetryDays" => L("SettingWhy_IsbnLookup_NotFoundRetryDays"),
+        "IsbnLookup:FailedRetryHours" => L("SettingWhy_IsbnLookup_FailedRetryHours"),
+        "IsbnLookup:TitleMatchIntervalSeconds" => L("SettingWhy_IsbnLookup_TitleMatchIntervalSeconds"),
+        "IsbnLookup:TitleMatchRetryDays" => L("SettingWhy_IsbnLookup_TitleMatchRetryDays"),
+        "Ocr:MaxTextPages" => L("SettingWhy_Ocr_MaxTextPages"),
+        "Ocr:Threads" => L("SettingWhy_Ocr_Threads"),
+        "Ocr:DetectionSide" => L("SettingWhy_Ocr_DetectionSide"),
+        "Backup:IntervalHours" => L("SettingWhy_Backup_IntervalHours"),
+        "Backup:KeepHours" => L("SettingWhy_Backup_KeepHours"),
+        "Backup:KeepDays" => L("SettingWhy_Backup_KeepDays"),
+        "Backup:KeepWeeks" => L("SettingWhy_Backup_KeepWeeks"),
+        "Backup:KeepMonths" => L("SettingWhy_Backup_KeepMonths"),
+        "Backup:KeepUpgrades" => L("SettingWhy_Backup_KeepUpgrades"),
+        _ => "",
+    };
+
+    /// <summary>What goes wrong when a setting is higher than the one it must not exceed</summary>
+    private static string SettingNotAboveWhy(string key) => key switch
+    {
+        "HeatSlowCelsius" => L("SettingNotAboveWhy_HeatSlowCelsius"),
+        "UploadSessionsPerUser" => L("SettingNotAboveWhy_UploadSessionsPerUser"),
+        _ => "",
+    };
+
+    public static string SettingNotAbove(string key, string other, string value) => F("SettingsNotAbove_3", other, value, SettingNotAboveWhy(key)).TrimEnd(' ', ':');
+    public static string SettingsNeeds(string other) => F("SettingsNeeds_1", other);
+    public static string SettingsOnOff(bool on) => on ? L("SettingsOn") : L("SettingsOff");
+
+    /// <summary>The short word for a setting that is switched off: some leave the choice to the server then</summary>
+    public static string SettingsOffWord(string key) => key is "ScanWorkers" or "HeatSlowCelsius" or "HeatPauseCelsius" ? L("SettingsAutomatic") : L("SettingsOff");
+    public static string SettingsBadTimeRange => L("SettingsBadTimeRange");
+    public static string SettingsBadUrl => L("SettingsBadUrl");
+    public static string SettingsUnknownSource(string name, IEnumerable<string> known) => F("SettingsUnknownSource_2", name, string.Join(", ", known));
+    public static string SettingsUnknownSourceLine(string line, IEnumerable<string> known) => F("SettingsUnknownSourceLine_2", line, string.Join(", ", known));
+    public static string SettingsToCorrect(int n) => n == 1 ? L("SettingsToCorrect_1") : F("SettingsToCorrect_2", N(n));
+
+    // numbers with a unit and a range (Components/NumberField.razor)
+    public static string UnitName(SettingUnit unit) => unit switch
+    {
+        SettingUnit.Seconds => L("SettingUnit_Seconds"),
+        SettingUnit.Minutes => L("SettingUnit_Minutes"),
+        SettingUnit.Hours => L("SettingUnit_Hours"),
+        SettingUnit.Days => L("SettingUnit_Days"),
+        SettingUnit.Weeks => L("SettingUnit_Weeks"),
+        SettingUnit.Months => L("SettingUnit_Months"),
+        SettingUnit.Pixels => L("SettingUnit_Pixels"),
+        SettingUnit.Celsius => "°C",
+        SettingUnit.Percent => "%",
+        SettingUnit.Gigabytes => "GB",
+        SettingUnit.Kilobytes => "KB",
+        SettingUnit.KilobytesPerSecond => "KB/s",
+        _ => "",
+    };
+
+    private static string Amount(decimal value) => value.ToString("#,##0.##", CultureInfo.CurrentCulture);
+    public static string NumberRange(decimal min, decimal max) => F("NumberRange_2", Amount(min), Amount(max));
+    public static string WithUnit(decimal value, SettingUnit unit) => WithUnit(Amount(value), unit);
+    private static string WithUnit(string text, SettingUnit unit) => UnitName(unit) is { Length: > 0 } name ? text + " " + name : text;
+
+    /// <summary>What is wrong with a number, what is allowed and why; empty when nothing is</summary>
+    public static string NumberProblem(NumberEdit edit, SettingUnit unit, string why)
+    {
+        var range = WithUnit(NumberRange(edit.Min, edit.Max), unit);
+        var problem = edit.Problem switch
+        {
+            Logic.NumberProblem.None => "",
+            Logic.NumberProblem.NotANumber => edit.Whole && edit.Text.Trim().Length > 0 ? F("NumberProblem_Whole", range) : F("NumberProblem_Missing", range),
+            Logic.NumberProblem.MeansOff => F("NumberProblem_Off", range),
+            _ => F("NumberProblem_Range", range),
+        };
+        return problem.Length == 0 || why.Length == 0 ? problem : problem + " " + why;
+    }
+
+    public static string UsesServerSetting => L("UsesServerSetting");
+    public static string WatchSettleWhy => L("WatchSettleWhy");
+    public static string SyncNoLimit => L("SyncNoLimit");
+    public static string SyncLimitWhy => L("SyncLimitWhy");
 
     // import folders (docs/imports.md)
     public static string Import => L("Import");
@@ -3303,10 +3436,8 @@ public static class Text
     public static string ScanAnalysisTook(double seconds) => F("ScanAnalysisTook_1", Duration(seconds));
     public static string ScanWorkersLabel => L("ScanWorkersLabel");
     public static string ScanWorkersHint => L("ScanWorkersHint");
-    public static string ScanWorkersRange => L("ScanWorkersRange");
     public static string ScanReadKilobytesLabel => L("ScanReadKilobytesLabel");
     public static string ScanReadKilobytesHint => L("ScanReadKilobytesHint");
-    public static string ScanReadKilobytesRange => L("ScanReadKilobytesRange");
     public static string BackgroundPriority => L("BackgroundPriority");
     public static string BackgroundPriorityHint => L("BackgroundPriorityHint");
     public static string BackgroundPriorityName(int priority) => priority switch

@@ -445,15 +445,24 @@ public sealed class RemoteSyncService(
 
     public async Task<SyncSettings> SaveSettingsAsync(SyncSettings settings, CancellationToken cancellationToken)
     {
-        if (settings.DownloadBytesPerSecond < 0 || settings.UploadBytesPerSecond < 0)
+        if (!IsSpeedLimit(settings.DownloadBytesPerSecond) || !IsSpeedLimit(settings.UploadBytesPerSecond))
         {
-            throw ServiceException.BadRequest("Speed limits must be 0 (none) or more");
+            throw ServiceException.BadRequest($"Speed limits must be from {MinBytesPerSecond} to {MaxBytesPerSecond} bytes per second, or 0 for no limit. "
+                + "At less than 16 KB/s a comic of 100 MB takes almost two hours.");
         }
         await repository.SaveSettingsAsync(settings with { SharedLibraryIds = settings.SharedLibraryIds.Distinct(StringComparer.Ordinal).ToList() }, cancellationToken);
         var saved = await repository.GetSettingsAsync(cancellationToken);
         bandwidth.Apply(saved);
         return saved;
     }
+
+    /// <summary>The slowest speed limit: below 16 KB/s a sync would hardly get anywhere</summary>
+    public const long MinBytesPerSecond = 16 * 1024;
+
+    /// <summary>The fastest speed limit, 10 GB/s: more than any connection a server has</summary>
+    public const long MaxBytesPerSecond = 10L * 1024 * 1024 * 1024;
+
+    private static bool IsSpeedLimit(long bytesPerSecond) => bytesPerSecond == 0 || bytesPerSecond is >= MinBytesPerSecond and <= MaxBytesPerSecond;
 
     // ----- the worker -----
 

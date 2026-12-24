@@ -178,8 +178,17 @@ the server needs before it can read its database.
 before any other service is made, so the rest of the server sees them as if the container had set them. A change of a **live** setting
 is written into the options at once: the services read those values every time (the catalogue client notices a replaced catalogue list
 by its reference). A change of a **restart** setting (one that sizes something made once: worker pools, caches, the idle timer, the
-OCR engine, the PDF renderer) is only saved, and the page says it waits for a restart; it is never half applied. A saved value that a
-newer server no longer accepts is logged and left out. The Google Books API key is never sent back, only whether one is set.
+OCR engine, the PDF renderer) is only saved, and the page says it waits for a restart; it is never half applied. A saved number that a
+newer server no longer accepts is moved to the nearest allowed one, any other value it does not accept is left out; both are logged. The Google Books API key is never sent back, only whether one is set.
+
+Nobody has to know which number means "off". A definition has a range (`Min` to `Max`) for a value that is switched on, the reason for it
+(`Why`), and where it applies the value that switches it off or leaves it to the server (`Off`: `0`, `100` for `CpuLimitPercent`, empty for
+`IdentificationSlot`) with the value to propose (`Suggested`). The page shows such a setting as a checkbox with the number behind it
+(`NumberField`, also used for a library's scan speed and the sync speed limits), in GB and seconds instead of bytes and milliseconds, and
+checks it while it is typed (`SettingEdit`): the message says what is allowed and why. `Needs` names a setting that must be on for this one
+to count (its field is disabled until then), `NotAbove` one whose number it must not exceed (slowing down from a higher temperature than
+pausing). The server checks the same and answers with the same reason in English; a test keeps the two texts equal. The container's own
+values are taken as they are. A new number setting needs a range, a `Why` and its translations `SettingWhy_*` (and `SettingOff_*`).
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
 

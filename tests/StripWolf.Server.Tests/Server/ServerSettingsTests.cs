@@ -98,13 +98,76 @@ public sealed class ServerSettingsTests
     }
 
     [Fact]
-    public async Task A_stored_value_that_is_no_longer_valid_is_left_out()
+    public async Task A_stored_number_outside_the_limits_becomes_the_nearest_allowed_one_and_anything_else_is_left_out()
     {
         var store = new MemorySettings();
-        store.Values["option:PairingMinutes"] = "999";
+        store.Values["option:SessionHours"] = "999999";
+        store.Values["option:PdfJpegQuality"] = "1";
+        store.Values["option:IdleTrimSeconds"] = "0";
+        store.Values["option:PairingMinutes"] = "soon";
         var options = new StripWolfOptions();
         await new ServerSettings(options, store, NullLogger<ServerSettings>.Instance).LoadAsync(Ct);
+        Assert.Equal(24 * 30, options.SessionHours);
+        Assert.Equal(40, options.PdfJpegQuality);
+        // off stays off
+        Assert.Equal(0, options.IdleTrimSeconds);
         Assert.Equal(5, options.PairingMinutes);
+    }
+
+    [Fact]
+    public void Every_number_has_a_range_that_holds_its_default_and_says_why()
+    {
+        var defaults = new StripWolfOptions();
+        foreach (var definition in ServerSettingDefinitions.All)
+        {
+            if (definition.Kind is ServerSettingKind.Integer or ServerSettingKind.Bytes)
+            {
+                Assert.True(definition.Min < definition.Max && definition.Why.EndsWith('.'), definition.Key);
+                // 0 never hides in a range: a number that means "off" is the setting's Off
+                Assert.True(definition.Min > 0, definition.Key);
+            }
+            Assert.True(definition.Normalize(definition.Read(defaults), out var error) is not null, error);
+            Assert.True((definition.Off is null) == (definition.Proposal is null), definition.Key);
+            if (definition.Off is { } off)
+            {
+                Assert.Equal(off, definition.Normalize(off, out _));
+                Assert.NotEqual(off, definition.Proposal);
+                Assert.Equal(definition.Proposal, definition.Normalize(definition.Proposal, out _));
+            }
+            foreach (var other in new[] { definition.Needs, definition.NotAbove })
+            {
+                Assert.True(other is null || ServerSettingDefinitions.Find(other) is not null, definition.Key);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("CpuLimitPercent", "5", "CpuLimitPercent must be from 10 to 99, or 100 to switch it off. Below 10 % background work would hardly get anywhere, and 100 % is no limit.")]
+    [InlineData("CpuLimitPercent", "0", "CpuLimitPercent must be from 10 to 99, or 100 to switch it off. Below 10 %")]
+    [InlineData("AnalysisTimeoutMinutes", "1", "AnalysisTimeoutMinutes must be from 5 to 1440, or 0 to switch it off. A large book")]
+    [InlineData("SessionHours", "0", "SessionHours must be from 1 to 720. Less than an hour")]
+    [InlineData("SessionHours", "1.5", "SessionHours must be a whole number from 1 to 720. Less than an hour")]
+    public void An_error_says_what_is_allowed_and_why(string key, string value, string expected)
+    {
+        Assert.Null(ServerSettingDefinitions.Find(key)!.Normalize(value, out var error));
+        Assert.StartsWith(expected, error);
+    }
+
+    [Fact]
+    public async Task Settings_that_belong_together_must_fit()
+    {
+        var options = new StripWolfOptions();
+        var settings = new ServerSettings(options, new MemorySettings(), NullLogger<ServerSettings>.Instance);
+        // only one of them is set: the other is automatic, so there is nothing to compare
+        await settings.UpdateAsync(new Dictionary<string, string?> { ["HeatSlowCelsius"] = "80" }, [], Ct);
+        var error = await Assert.ThrowsAsync<ServiceException>(() => settings.UpdateAsync(new Dictionary<string, string?> { ["HeatPauseCelsius"] = "70" }, [], Ct));
+        Assert.Equal("HeatSlowCelsius (80) must not be higher than HeatPauseCelsius (70): background work would pause before it ever slowed down", error.Message);
+        Assert.Equal(0, options.HeatPauseCelsius);
+        // both at once, and a reset on one side
+        await settings.UpdateAsync(new Dictionary<string, string?> { ["HeatSlowCelsius"] = "60", ["HeatPauseCelsius"] = "70" }, [], Ct);
+        await settings.UpdateAsync(new Dictionary<string, string?> { ["HeatSlowCelsius"] = "90" }, ["HeatPauseCelsius"], Ct);
+        Assert.Equal((90, 0), (options.HeatSlowCelsius, options.HeatPauseCelsius));
+        await Assert.ThrowsAsync<ServiceException>(() => settings.UpdateAsync(new Dictionary<string, string?> { ["UploadSessionsTotal"] = "2" }, [], Ct));
     }
 
     [Theory]
@@ -117,7 +180,9 @@ public sealed class ServerSettingsTests
     [InlineData("IdentificationSlotSpeed", "quiet", "QUIET")]
     [InlineData("PublicUrl", "", "")]
     [InlineData("ConvertOnScan", "TRUE", "true")]
-    [InlineData("UploadMaxBytes", "1048576", "1048576")]
+    [InlineData("UploadMaxBytes", "268435456", "268435456")]
+    [InlineData("CpuLimitPercent", "100", "100")]
+    [InlineData("HeatSlowCelsius", "0", "0")]
     public void Values_are_normalized(string key, string value, string expected)
     {
         var definition = ServerSettingDefinitions.Find(key)!;
@@ -179,6 +244,11 @@ public sealed class ServerSettingsTests
                     speed["apply"]!.GetValue<string>(), speed["source"]!.GetValue<string>()));
                 Assert.Equal(["QUIET", "BALANCED", "FAST"], speed["choices"]!.AsArray().Select(choice => choice!.GetValue<string>()));
                 Assert.Null(workers["choices"]);
+                Assert.Null(workers["off"]);
+                // a number that means "off" is told apart from the range, with what to propose and what must fit
+                var slow = await SettingAsync(admin, "HeatSlowCelsius");
+                Assert.Equal(("0", "75", "HeatGuard", "HeatPauseCelsius"), (slow["off"]!.GetValue<string>(), slow["suggested"]!.GetValue<string>(),
+                    slow["needs"]!.GetValue<string>(), slow["notAbove"]!.GetValue<string>()));
                 (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new { values = new Dictionary<string, string> { ["IdentificationSpeed"] = "balanced" } }, Ct)).EnsureSuccessStatusCode();
                 Assert.Equal("BALANCED", (await SettingAsync(admin, "IdentificationSpeed"))["value"]!.GetValue<string>());
                 (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new { values = new Dictionary<string, string> { ["IdentificationSpeed"] = "quiet" } }, Ct)).EnsureSuccessStatusCode();

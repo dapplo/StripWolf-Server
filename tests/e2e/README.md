@@ -37,7 +37,8 @@ queued", every row "Queued" while paused and "Checked again …: no change" afte
 `/tmp/e2e-lib/panels`: its panels from `GET books/{id}/panels` and the `panels` search, key P zooming to each panel with the
 rest dimmed, a page without panels shown whole, back to the last panel of the previous page, a click zone, the button turning it off), the panel editor (opened from the book page, two panels drawn with the mouse on a page without
 panels, O sorting them, the page saved as EDITED and Enter checking it, S and Ctrl+Z on the slanted ACBF panel, the drawn panels read
-panel by panel), with
+panel by panel), the Settings page (a setting that can be off is a checkbox with its number
+behind it, wrong numbers say what is allowed and why and keep "Save changes" from sending anything, a value saved and reset), with
 screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on

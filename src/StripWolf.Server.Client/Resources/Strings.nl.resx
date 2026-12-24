@@ -567,9 +567,8 @@
   <data name="EmptyTrashAfterScan" xml:space="preserve"><value>Prullenbak legen na scan</value></data>
   <data name="WatchForChanges" xml:space="preserve"><value>Op wijzigingen letten</value></data>
   <data name="WatchForChangesHint" xml:space="preserve"><value>Nieuwe, gewijzigde, verplaatste en verwijderde bestanden worden vanzelf opgepikt, zonder volledige scan. Wijzigingen wachten tot het in de map de rusttijd lang stil is geweest, zodat lopende kopieer- en hernoemacties niet half geïmporteerd worden. Houd een scaninterval aan als vangnet: wijzigingen die een andere computer via een netwerkshare maakt, worden mogelijk niet opgemerkt.</value></data>
-  <data name="WatchSettleSeconds" xml:space="preserve"><value>Rusttijd (seconden)</value></data>
-  <data name="WatchSettleSecondsHint" xml:space="preserve"><value>Hoe lang er in een map niets mag veranderen voordat de wijzigingen geïmporteerd worden (2 tot 3600).</value></data>
-  <data name="WatchSettleSecondsRange" xml:space="preserve"><value>De rusttijd moet 2 tot 3600 seconden zijn.</value></data>
+  <data name="WatchSettleSeconds" xml:space="preserve"><value>Rusttijd</value></data>
+  <data name="WatchSettleSecondsHint" xml:space="preserve"><value>Hoe lang er in een map niets mag veranderen voordat de wijzigingen geïmporteerd worden.</value></data>
   <data name="ScanForceModifiedTime" xml:space="preserve"><value>Serietijd van het nieuwste bestand</value></data>
   <data name="SeriesCover" xml:space="preserve"><value>Omslag van de serie</value></data>
   <data name="HashFiles" xml:space="preserve"><value>Bestanden hashen</value></data>
@@ -1310,10 +1309,10 @@
   <data name="SyncResult" xml:space="preserve"><value>Resultaat</value></data>
   <data name="SyncTook" xml:space="preserve"><value>Duur</value></data>
   <data name="SyncSettings" xml:space="preserve"><value>Instellingen</value></data>
-  <data name="SyncDownloadLimit" xml:space="preserve"><value>Downloadlimiet (KB/s)</value></data>
-  <data name="SyncDownloadLimitHint" xml:space="preserve"><value>Hoe snel synchronisaties van deze server samen mogen downloaden. 0: geen limiet. Voorkomt dat een synchronisatie je internetverbinding volledig gebruikt.</value></data>
-  <data name="SyncUploadLimit" xml:space="preserve"><value>Uploadlimiet (KB/s)</value></data>
-  <data name="SyncUploadLimitHint" xml:space="preserve"><value>Hoe snel andere servers samen van deze mogen kopiëren. 0: geen limiet.</value></data>
+  <data name="SyncDownloadLimit" xml:space="preserve"><value>Downloadsnelheid beperken</value></data>
+  <data name="SyncDownloadLimitHint" xml:space="preserve"><value>Hoe snel synchronisaties van deze server samen mogen downloaden. Voorkomt dat een synchronisatie je internetverbinding volledig gebruikt.</value></data>
+  <data name="SyncUploadLimit" xml:space="preserve"><value>Uploadsnelheid beperken</value></data>
+  <data name="SyncUploadLimitHint" xml:space="preserve"><value>Hoe snel andere servers samen van deze mogen kopiëren.</value></data>
   <data name="SyncShared" xml:space="preserve"><value>Bibliotheken waaruit andere servers mogen kopiëren</value></data>
   <data name="SyncSharedHint" xml:space="preserve"><value>Een andere StripWolf Server kopieert met de API-sleutel van een gebruiker met de rol ‘Synchroniseren naar andere servers’, en alleen uit deze bibliotheken, voor zover die gebruiker ze ziet. Standaard geen.</value></data>
   <data name="SyncSettingsSaved" xml:space="preserve"><value>Synchronisatie-instellingen opgeslagen.</value></data>
@@ -1414,9 +1413,8 @@
   <data name="Role_editor" xml:space="preserve"><value>Redacteur</value></data>
   <data name="Role_translator" xml:space="preserve"><value>Vertaler</value></data>
   <data name="AdminSettings" xml:space="preserve"><value>Instellingen</value></data>
-  <data name="ScanDiskReads" xml:space="preserve"><value>Boeken tegelijk van schijf gelezen</value></data>
-  <data name="ScanDiskReadsHint" xml:space="preserve"><value>Hoeveel boeken een scan tegelijk van de schijf leest (0 tot 16). 0 gebruikt de serverinstelling, die er zoveel leest als de scan onderzoekt. Draaiende schijven zijn met minder vaak sneller: probeer 2 of 1 voor een spiegel van twee schijven en vergelijk de MB/s tijdens een scan.</value></data>
-  <data name="ScanDiskReadsRange" xml:space="preserve"><value>Boeken tegelijk van schijf gelezen moet tussen 0 en 16 liggen.</value></data>
+  <data name="ScanDiskReads" xml:space="preserve"><value>Eigen limiet voor boeken die tegelijk van schijf worden gelezen</value></data>
+  <data name="ScanDiskReadsHint" xml:space="preserve"><value>Hoeveel boeken een scan tegelijk van de schijf leest. Draaiende schijven zijn met minder vaak sneller: probeer 2 of 1 voor een spiegel van twee schijven en vergelijk de MB/s tijdens een scan.</value></data>
   <data name="HashPages" xml:space="preserve"><value>Herhaalde pagina's vinden</value></data>
   <data name="HashPagesHint" xml:space="preserve"><value>Vindt pagina's die in veel boeken terugkomen, zoals de creditpagina van een scanner of een advertentie van een uitgever, aan de hand van de controlesommen die de archieven opslaan (zonder extra lezen). Onder Bibliotheken, Herhaalde pagina's markeer je er één eenmalig en lezers slaan hem in elk boek over. Bestanden worden nooit gewijzigd.</value></data>
   <data name="RepeatedPages" xml:space="preserve"><value>Herhaalde pagina's</value></data>
@@ -1452,7 +1450,6 @@
   <data name="SettingsSecretSet" xml:space="preserve"><value>Er is een sleutel opgeslagen (die wordt nooit meer getoond). Typ een nieuwe om hem te vervangen.</value></data>
   <data name="SettingsSecretUnset" xml:space="preserve"><value>Geen sleutel opgeslagen.</value></data>
   <data name="SettingsSecretClear" xml:space="preserve"><value>Sleutel verwijderen</value></data>
-  <data name="SettingsMiB" xml:space="preserve"><value>MiB</value></data>
   <data name="Import" xml:space="preserve"><value>Importeren</value></data>
   <data name="ImportTitle" xml:space="preserve"><value>Importmappen</value></data>
   <data name="ImportIntro" xml:space="preserve"><value>Zet nieuwe strips (een Humble Bundle-download, een nieuw album) in de importmap van een bibliotheek. De server controleert elk bestand, zoekt uit bij welke serie het hoort (ComicInfo.xml, bestands- en mapnaam, het ISBN van de streepjescode en de online catalogi, als de bibliotheek die toestaat) en zet het in de schrijfmap van de bibliotheek, volgens de naamgeving van de serie. Is hij niet zeker, dan wacht het bestand hier op jou. Het origineel blijft een tijdje in de verborgen map .imported van de importmap, zodat een plaatsing ongedaan kan worden gemaakt.</value></data>
@@ -1563,8 +1560,8 @@
   <data name="SettingsGroup_isbnLookup" xml:space="preserve"><value>ISBN-zoeken</value></data>
   <data name="SettingsGroup_ocr" xml:space="preserve"><value>Tekstherkenning (OCR)</value></data>
   <data name="SettingLabel_ScanOnStartup" xml:space="preserve"><value>Alle bibliotheken scannen bij het starten van de server</value></data>
-  <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Boeken tegelijk onderzocht</value></data>
-  <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Boeken tegelijk van schijf gelezen</value></data>
+  <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Zelf kiezen hoeveel boeken tegelijk worden onderzocht</value></data>
+  <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Beperken hoeveel boeken tegelijk van schijf worden gelezen</value></data>
   <data name="SettingLabel_IdentificationSpeed" xml:space="preserve"><value>Snelheid van het zoeken naar barcodes en OCR</value></data>
   <data name="TaskType_IdentificationTest" xml:space="preserve"><value>Barcode- en OCR-test</value></data>
   <data name="SettingLabel_IdentificationReadAhead" xml:space="preserve"><value>Het volgende boek vooruit lezen voor het zoeken naar barcodes en OCR</value></data>
@@ -1594,63 +1591,62 @@
   <data name="IdentificationWorkersOcr_2" xml:space="preserve"><value>{0} (OCR {1})</value></data>
   <data name="BooksPerMinute_1" xml:space="preserve"><value>{0} boeken/min</value></data>
   <data name="SettingLabel_ImageWorkers" xml:space="preserve"><value>Afbeeldingen tegelijk gedecodeerd</value></data>
-  <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Langste onderzoek van één boek (minuten)</value></data>
-  <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Lezers voorrang geven (milliseconden)</value></data>
+  <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Het onderzoek van een boek stoppen als het te lang duurt</value></data>
+  <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Scans afremmen nadat iemand een pagina heeft gelezen</value></data>
   <data name="SettingLabel_ConvertOnScan" xml:space="preserve"><value>PDF's en EPUB's direct na een scan omzetten</value></data>
-  <data name="SettingLabel_ConversionReserveBytes" xml:space="preserve"><value>Vrije ruimte die bij het omzetten moet blijven</value></data>
+  <data name="SettingLabel_ConversionReserveBytes" xml:space="preserve"><value>Schijfruimte vrijhouden bij het omzetten</value></data>
   <data name="SettingLabel_ConversionQueueMax" xml:space="preserve"><value>Omzettingen waarop lezers mogen wachten</value></data>
-  <data name="SettingLabel_ConvertedCacheMaxBytes" xml:space="preserve"><value>Grootte van de cache met omgezette boeken</value></data>
+  <data name="SettingLabel_ConvertedCacheMaxBytes" xml:space="preserve"><value>Omgezette boeken in een cache bewaren</value></data>
   <data name="SettingLabel_OpenArchives" xml:space="preserve"><value>Archieven die open blijven</value></data>
-  <data name="SettingLabel_ArchiveIdleSeconds" xml:space="preserve"><value>Ongebruikt archief sluiten na (seconden)</value></data>
-  <data name="SettingLabel_PdfRenderLongEdge" xml:space="preserve"><value>Lange zijde van een gerenderde PDF-pagina (pixels)</value></data>
+  <data name="SettingLabel_ArchiveIdleSeconds" xml:space="preserve"><value>Ongebruikt archief sluiten na</value></data>
+  <data name="SettingLabel_PdfRenderLongEdge" xml:space="preserve"><value>Lange zijde van een gerenderde PDF-pagina</value></data>
   <data name="SettingLabel_PdfJpegQuality" xml:space="preserve"><value>JPEG-kwaliteit van PDF-pagina's</value></data>
   <data name="SettingLabel_PdfMaxPages" xml:space="preserve"><value>Hoogstens zoveel pagina's per PDF</value></data>
-  <data name="SettingLabel_PdfRenderTimeoutSeconds" xml:space="preserve"><value>Langste rendering van een PDF-pagina (seconden)</value></data>
-  <data name="SettingLabel_PdfConversionRenderTimeoutSeconds" xml:space="preserve"><value>Langste rendering van een PDF-pagina bij het omzetten (seconden)</value></data>
-  <data name="SettingLabel_PageCacheMaxBytes" xml:space="preserve"><value>Grootte van de PDF-paginacache</value></data>
+  <data name="SettingLabel_PdfRenderTimeoutSeconds" xml:space="preserve"><value>Langste rendering van een PDF-pagina</value></data>
+  <data name="SettingLabel_PdfConversionRenderTimeoutSeconds" xml:space="preserve"><value>Langste rendering van een PDF-pagina bij het omzetten</value></data>
+  <data name="SettingLabel_PageCacheMaxBytes" xml:space="preserve"><value>Gerenderde PDF-pagina’s in een cache bewaren</value></data>
   <data name="SettingLabel_UploadMaxBytes" xml:space="preserve"><value>Grootste geüploade bestand</value></data>
-  <data name="SettingLabel_UploadReserveBytes" xml:space="preserve"><value>Vrije ruimte die na een upload moet blijven</value></data>
+  <data name="SettingLabel_UploadReserveBytes" xml:space="preserve"><value>Schijfruimte vrijhouden na een upload</value></data>
   <data name="SettingLabel_UploadSessionsPerUser" xml:space="preserve"><value>Uploads per gebruiker tegelijk</value></data>
   <data name="SettingLabel_UploadSessionsTotal" xml:space="preserve"><value>Uploads op de server tegelijk</value></data>
   <data name="SettingLabel_UploadWorkers" xml:space="preserve"><value>Uploads tegelijk gecontroleerd</value></data>
-  <data name="SettingLabel_SessionHours" xml:space="preserve"><value>Aanmelding in de browser geldt (uren)</value></data>
-  <data name="SettingLabel_RememberMeDays" xml:space="preserve"><value>"Onthoud mij" geldt (dagen)</value></data>
+  <data name="SettingLabel_SessionHours" xml:space="preserve"><value>Aanmelding in de browser geldt</value></data>
+  <data name="SettingLabel_RememberMeDays" xml:space="preserve"><value>"Onthoud mij" geldt</value></data>
   <data name="SettingLabel_MinPasswordLength" xml:space="preserve"><value>Kortste nieuwe wachtwoord</value></data>
   <data name="SettingLabel_PublicUrl" xml:space="preserve"><value>Openbaar adres van de server</value></data>
   <data name="SettingLabel_ServerName" xml:space="preserve"><value>Servernaam in apps</value></data>
-  <data name="SettingLabel_PairingMinutes" xml:space="preserve"><value>Koppelcodes gelden (minuten)</value></data>
-  <data name="SettingLabel_IdleTrimSeconds" xml:space="preserve"><value>Geheugen vrijgeven na inactiviteit (seconden)</value></data>
+  <data name="SettingLabel_PairingMinutes" xml:space="preserve"><value>Koppelcodes gelden</value></data>
+  <data name="SettingLabel_IdleTrimSeconds" xml:space="preserve"><value>Geheugen vrijgeven als er niets gebeurt</value></data>
   <data name="SettingLabel_KeepDatabaseCached" xml:space="preserve"><value>Database in het geheugen houden</value></data>
   <data name="SettingLabel_IsbnLookup_Sources" xml:space="preserve"><value>Catalogi voor andere ISBN's</value></data>
   <data name="SettingLabel_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Catalogi per ISBN-groep</value></data>
   <data name="SettingLabel_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Google Books-API-sleutel</value></data>
   <data name="SettingLabel_IsbnLookup_ContactEmail" xml:space="preserve"><value>Contactadres voor catalogi</value></data>
-  <data name="SettingLabel_IsbnLookup_RequestIntervalMilliseconds" xml:space="preserve"><value>Pauze tussen verzoeken aan één catalogus (milliseconden)</value></data>
-  <data name="SettingLabel_IsbnLookup_TimeoutSeconds" xml:space="preserve"><value>Langste verzoek (seconden)</value></data>
-  <data name="SettingLabel_IsbnLookup_NotFoundRetryDays" xml:space="preserve"><value>Onbekende ISBN's opnieuw vragen na (dagen)</value></data>
-  <data name="SettingLabel_IsbnLookup_FailedRetryHours" xml:space="preserve"><value>Mislukte zoekacties opnieuw proberen na (uren)</value></data>
+  <data name="SettingLabel_IsbnLookup_RequestIntervalMilliseconds" xml:space="preserve"><value>Pauze tussen verzoeken aan één catalogus</value></data>
+  <data name="SettingLabel_IsbnLookup_TimeoutSeconds" xml:space="preserve"><value>Langste verzoek</value></data>
+  <data name="SettingLabel_IsbnLookup_NotFoundRetryDays" xml:space="preserve"><value>Onbekende ISBN's opnieuw vragen na</value></data>
+  <data name="SettingLabel_IsbnLookup_FailedRetryHours" xml:space="preserve"><value>Mislukte zoekacties opnieuw proberen na</value></data>
   <data name="SettingLabel_Ocr_MaxTextPages" xml:space="preserve"><value>Gelezen tekstpagina's per boek</value></data>
   <data name="SettingLabel_Ocr_Threads" xml:space="preserve"><value>Threads per pagina</value></data>
-  <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Paginagrootte om regels te vinden (pixels)</value></data>
-  <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>0: het aantal processors, hoogstens 4. Minder houdt een kleine NAS responsief tijdens een scan.</value></data>
-  <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>0: geen limiet. 1 of 2 kan draaiende schijven helpen; op SSD's en de meeste NAS-volumes maakt een limiet scans trager.</value></data>
+  <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Paginagrootte om regels te vinden</value></data>
+  <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>Minder houdt een kleine NAS responsief tijdens een scan.</value></data>
+  <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>1 of 2 kan draaiende schijven helpen; op SSD’s en de meeste NAS-volumes maakt een limiet scans trager.</value></data>
   <data name="SettingHint_IdentificationSpeed" xml:space="preserve"><value>Hoeveel boeken tegelijk op een barcode worden doorzocht of met OCR worden gelezen. Elk boek dat tegelijk met OCR wordt gelezen heeft ongeveer 200 MB geheugen nodig; een server met weinig geheugen leest er daarom minder. Wie leest, gaat altijd voor.</value></data>
   <data name="SettingChoice_IdentificationSpeed_QUIET" xml:space="preserve"><value>Rustig: één boek tegelijk</value></data>
   <data name="SettingChoice_IdentificationSpeed_BALANCED" xml:space="preserve"><value>Gebalanceerd: de helft van de processors</value></data>
   <data name="SettingChoice_IdentificationSpeed_FAST" xml:space="preserve"><value>Snel: alle processors op één na</value></data>
   <data name="SettingHint_ImageWorkers" xml:space="preserve"><value>Covers, miniaturen en pagina-omzettingen. Elk heeft geheugen nodig voor een hele pagina.</value></data>
-  <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Beschermt tegen een vastgelopen netwerkshare. 0: geen limiet.</value></data>
-  <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>Nadat een pagina is gelezen, gaan scans zo lang langzamer zodat lezen snel blijft. 0: uit.</value></data>
+  <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Beschermt tegen een vastgelopen netwerkshare.</value></data>
+  <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>Zo lang gaan scans na elke pagina langzamer, zodat lezen snel blijft.</value></data>
   <data name="SettingHint_ConvertOnScan" xml:space="preserve"><value>Uit: PDF's en EPUB's worden pas bij de eerste keer lezen omgezet, en nieuwe bibliotheken zetten standaard niet om.</value></data>
   <data name="SettingHint_ConversionReserveBytes" xml:space="preserve"><value>Daaronder pauzeren omzettingen in plaats van te mislukken.</value></data>
   <data name="SettingHint_ConversionQueueMax" xml:space="preserve"><value>Meer verzoeken worden geweigerd tot er een paar klaar zijn (omzettingen op de achtergrond tellen niet mee).</value></data>
   <data name="SettingHint_OpenArchives" xml:space="preserve"><value>Stripbestanden die open blijven zodat bladeren snel gaat.</value></data>
-  <data name="SettingHint_PdfJpegQuality" xml:space="preserve"><value>1 tot 100.</value></data>
   <data name="SettingHint_UploadReserveBytes" xml:space="preserve"><value>Uploads worden geweigerd als er minder ruimte over zou blijven.</value></data>
   <data name="SettingHint_SessionHours" xml:space="preserve"><value>Zonder "onthoud mij".</value></data>
   <data name="SettingHint_MinPasswordLength" xml:space="preserve"><value>Alleen voor nieuwe wachtwoorden.</value></data>
   <data name="SettingHint_PublicUrl" xml:space="preserve"><value>Het adres dat apps moeten gebruiken, bijv. https://comics.example.org. Leeg: het adres dat de browser gebruikte.</value></data>
-  <data name="SettingHint_IdleTrimSeconds" xml:space="preserve"><value>Zonder verzoeken of achtergrondwerk gedurende deze tijd geeft de server caches en geheugen vrij. 0: uit.</value></data>
+  <data name="SettingHint_IdleTrimSeconds" xml:space="preserve"><value>Zonder verzoeken of achtergrondwerk gedurende deze tijd geeft de server caches en geheugen vrij.</value></data>
   <data name="SettingHint_KeepDatabaseCached" xml:space="preserve"><value>Houdt de database in de bestandscache wanneer geheugen wordt vrijgegeven, zodat beheerpagina's en zoekopdrachten snel blijven. Uit: minder geheugen in gebruik, maar de eerste pagina's na een inactieve periode lezen de database opnieuw van de schijf (traag op NAS-schijven).</value></data>
   <data name="SettingHint_IsbnLookup_Sources" xml:space="preserve"><value>Gescheiden door komma's, op volgorde: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS, METRON (met een Metron-account). Leeg: OPENLIBRARY, GOOGLEBOOKS.</value></data>
   <data name="SettingHint_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Eén regel per ISBN-voorvoegsel, bijv. 978-90: KB, OPENLIBRARY. Vervangt de ingebouwde lijst van dat voorvoegsel; NONE vraagt niemand.</value></data>
@@ -1780,18 +1776,16 @@
   <data name="ScanHistoryBooks_1" xml:space="preserve"><value>{0} · {1}</value></data>
   <data name="ScanHistoryErrors_1" xml:space="preserve"><value>{0} fouten</value></data>
   <data name="ScanAnalysisTook_1" xml:space="preserve"><value>lezen {0}</value></data>
-  <data name="ScanWorkersLabel" xml:space="preserve"><value>Boeken tegelijk onderzocht</value></data>
-  <data name="ScanWorkersHint" xml:space="preserve"><value>Hoeveel boeken een scan van deze bibliotheek tegelijk onderzoekt (0 tot 16). 0 gebruikt de serverinstelling. Een testrun op de pagina Scansnelheid meet de beste waarde.</value></data>
-  <data name="ScanWorkersRange" xml:space="preserve"><value>Boeken tegelijk onderzocht moet tussen 0 en 16 liggen.</value></data>
-  <data name="ScanReadKilobytesLabel" xml:space="preserve"><value>Leesgrootte (KiB)</value></data>
-  <data name="ScanReadKilobytesHint" xml:space="preserve"><value>Hoeveel een scan in één leesopdracht van de schijf vraagt als hij een boek leest, 64 tot 16384 KiB. 0 gebruikt de serverinstelling (1024).</value></data>
-  <data name="ScanReadKilobytesRange" xml:space="preserve"><value>De leesgrootte moet 0 of 64 tot 16384 KiB zijn.</value></data>
+  <data name="ScanWorkersLabel" xml:space="preserve"><value>Eigen aantal boeken dat tegelijk wordt onderzocht</value></data>
+  <data name="ScanWorkersHint" xml:space="preserve"><value>Hoeveel boeken een scan van deze bibliotheek tegelijk onderzoekt. Een testrun op de pagina Scansnelheid meet de beste waarde.</value></data>
+  <data name="ScanReadKilobytesLabel" xml:space="preserve"><value>Eigen leesgrootte</value></data>
+  <data name="ScanReadKilobytesHint" xml:space="preserve"><value>Hoeveel een scan in één leesopdracht van de schijf vraagt als hij een boek leest.</value></data>
   <data name="BackgroundPriority" xml:space="preserve"><value>Prioriteit op de achtergrond</value></data>
   <data name="BackgroundPriorityHint" xml:space="preserve"><value>Welke bibliotheek als eerste haar achtergrondwerk krijgt (bestandscontrolesommen, omzetten naar CBZ, zoeken naar barcodes en met OCR, herhaalde pagina's, panelen). Laag wacht tot alle andere bibliotheken klaar zijn; scans en lezen worden nooit opgehouden.</value></data>
   <data name="BackgroundPriority_High" xml:space="preserve"><value>Hoog</value></data>
   <data name="BackgroundPriority_Normal" xml:space="preserve"><value>Normaal</value></data>
   <data name="BackgroundPriority_Low" xml:space="preserve"><value>Laag</value></data>
-  <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Leesgrootte bij scans (KiB)</value></data>
+  <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Leesgrootte bij scans</value></data>
   <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>Hoeveel een scan in één verzoek uit een boek leest. Grotere leesopdrachten betekenen minder verzoeken aan de schijf. Een bibliotheek kan haar eigen waarde hebben; een testrun meet die.</value></data>
   <data name="AccessAttempts" xml:space="preserve"><value>Toegangspogingen</value></data>
   <data name="AccessIntro" xml:space="preserve"><value>Wie de server gebruikte zonder aangemeld te zijn: de aanmeldpagina, verkeerde wachtwoorden of API-sleutels, en scanners die paden als /wp-login.php proberen. Eén regel per adres en dag, met een teller in plaats van elk verzoek. Aangemelde lezers staan er nooit in.</value></data>
@@ -1838,7 +1832,7 @@
   <data name="AccessClearConfirm" xml:space="preserve"><value>Alle genoteerde adressen en verzoeken verwijderen? Zolang het toegangslogboek aan staat, worden nieuwe weer genoteerd.</value></data>
   <data name="AccessCleared" xml:space="preserve"><value>Het toegangslogboek is leeg.</value></data>
   <data name="SettingLabel_AccessLog_Enabled" xml:space="preserve"><value>Toegangspogingen noteren</value></data>
-  <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Toegangspogingen bewaren (dagen)</value></data>
+  <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Toegangspogingen bewaren</value></data>
   <data name="SettingHint_AccessLog_Enabled" xml:space="preserve"><value>Verzoeken zonder aanmelding, één regel per adres en dag (pagina Toegangspogingen).</value></data>
   <data name="SettingHint_AccessLog_RetentionDays" xml:space="preserve"><value>Oudere dagen worden verwijderd.</value></data>
   <data name="PillPlaceholder" xml:space="preserve"><value>Kies of typ…</value></data>
@@ -1950,12 +1944,12 @@
   <data name="IdentificationFileForgetConfirm" xml:space="preserve"><value>De opgeslagen herkenningsresultaten vergeten? Boeken houden de overgenomen resultaten; later gescande boeken worden zoals gewoonlijk gelezen.</value></data>
   <data name="SettingsGroup_backups" xml:space="preserve"><value>Back-ups</value></data>
   <data name="SettingLabel_Backup_Enabled" xml:space="preserve"><value>Volgens planning back-ups maken</value></data>
-  <data name="SettingLabel_Backup_IntervalHours" xml:space="preserve"><value>Uren tussen back-ups</value></data>
-  <data name="SettingLabel_Backup_KeepHours" xml:space="preserve"><value>Elke back-up van de laatste uren bewaren</value></data>
-  <data name="SettingLabel_Backup_KeepDays" xml:space="preserve"><value>Daarna één per dag, voor dagen</value></data>
-  <data name="SettingLabel_Backup_KeepWeeks" xml:space="preserve"><value>Daarna één per week, voor weken</value></data>
-  <data name="SettingLabel_Backup_KeepMonths" xml:space="preserve"><value>Daarna één per maand, voor maanden</value></data>
-  <data name="SettingLabel_Backup_KeepUpgrades" xml:space="preserve"><value>Te bewaren back-ups voor updates</value></data>
+  <data name="SettingLabel_Backup_IntervalHours" xml:space="preserve"><value>Tijd tussen back-ups</value></data>
+  <data name="SettingLabel_Backup_KeepHours" xml:space="preserve"><value>Alle recente back-ups bewaren</value></data>
+  <data name="SettingLabel_Backup_KeepDays" xml:space="preserve"><value>Daarna één back-up per dag bewaren</value></data>
+  <data name="SettingLabel_Backup_KeepWeeks" xml:space="preserve"><value>Daarna één back-up per week bewaren</value></data>
+  <data name="SettingLabel_Backup_KeepMonths" xml:space="preserve"><value>Daarna één back-up per maand bewaren</value></data>
+  <data name="SettingLabel_Backup_KeepUpgrades" xml:space="preserve"><value>Back-ups van voor updates bewaren</value></data>
   <data name="SettingHint_Backup_Enabled" xml:space="preserve"><value>Back-ups voor updates, verwijderingen en herstel worden hoe dan ook gemaakt.</value></data>
   <data name="SettingHint_Backup_IntervalHours" xml:space="preserve"><value>Overgeslagen zolang er niets verandert, maar minstens één back-up per dag.</value></data>
   <data name="SettingHint_Backup_KeepHours" xml:space="preserve"><value>De map en het terugzetten zonder te vragen stel je in de container in (StripWolf__Backup__Path, StripWolf__Backup__RestoreFrom).</value></data>
@@ -2458,26 +2452,23 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="ResetBySetting" xml:space="preserve"><value>Zelf een wachtwoord instellen</value></data>
   <data name="CancelSetupLink" xml:space="preserve"><value>Link intrekken</value></data>
   <data name="MakeSetupLink" xml:space="preserve"><value>Link maken</value></data>
-  <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Instellinks werken (dagen)</value></data>
+  <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Instellinks werken</value></data>
   <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>Hoe lang een nieuwe gebruiker met de link van een beheerder een wachtwoord kan kiezen.</value></data>
   <data name="SettingsTimeFrom" xml:space="preserve"><value>Van</value></data>
   <data name="SettingsTimeTo" xml:space="preserve"><value>Tot</value></data>
-  <data name="SettingsTimeClear" xml:space="preserve"><value>Geen tijdvak</value></data>
   <data name="SettingsServerTime_2" xml:space="preserve"><value>De klok van de server telt: daar is het nu {0} (UTC{1}). In een container bepaalt de variabele TZ de tijdzone.</value></data>
-  <data name="SettingLabel_IdentificationSlot" xml:space="preserve"><value>Tijdvak met een andere snelheid</value></data>
+  <data name="SettingLabel_IdentificationSlot" xml:space="preserve"><value>Op bepaalde tijden een andere snelheid gebruiken</value></data>
   <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Tussen deze twee tijdstippen loopt het zoeken naar barcodes en met OCR elke dag op de hieronder gekozen snelheid, bijvoorbeeld ’s nachts snel en overdag rustig. Een tijdvak mag over middernacht lopen. Een lopende zoektocht schakelt bij het volgende boek om.</value></data>
   <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Snelheid binnen het tijdvak</value></data>
-  <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Telt alleen zolang er een tijdvak is ingesteld.</value></data>
   <data name="SettingsGroup_temperature" xml:space="preserve"><value>Processor en temperatuur</value></data>
-  <data name="SettingLabel_CpuLimitPercent" xml:space="preserve"><value>Hoogstens zoveel van de processor gebruiken (%)</value></data>
-  <data name="SettingHint_CpuLimitPercent" xml:space="preserve"><value>Het achtergrondwerk (scans, omzettingen, barcodes, OCR) neemt korte pauzes, zodat de server gemiddeld rond dit deel van alle processorkernen blijft. Hij blijft koeler en doet er langer over: bij 80 ongeveer een kwart. Lezen en wat je zelf voor één boek start, worden niet afgeremd. 100: geen grens.</value></data>
+  <data name="SettingLabel_CpuLimitPercent" xml:space="preserve"><value>Beperken hoeveel van de processor wordt gebruikt</value></data>
+  <data name="SettingHint_CpuLimitPercent" xml:space="preserve"><value>Het achtergrondwerk (scans, omzettingen, barcodes, OCR) neemt korte pauzes, zodat de server gemiddeld rond dit deel van alle processorkernen blijft. Hij blijft koeler en doet er langer over: bij 80 ongeveer een kwart. Lezen en wat je zelf voor één boek start, worden niet afgeremd.</value></data>
   <data name="SettingLabel_HeatGuard" xml:space="preserve"><value>Afremmen of pauzeren als de server heet wordt</value></data>
   <data name="SettingHint_HeatGuard" xml:space="preserve"><value>Leest elke 10 seconden de processortemperatuur. Wordt het warm, dan loopt het achtergrondwerk één boek tegelijk met pauzes; wordt het heet, dan pauzeert het en gaat het vanzelf verder zodra de server is afgekoeld. Lezen wordt nooit afgeremd. Zonder leesbare temperatuur gebeurt er niets (zie de pagina Server).</value></data>
-  <data name="SettingLabel_HeatSlowCelsius" xml:space="preserve"><value>Afremmen vanaf (°C)</value></data>
-  <data name="SettingHint_HeatSlowCelsius" xml:space="preserve"><value>0: 20 °C onder de grens, 75 °C op een Synology. De pagina Server toont de grens en waar die vandaan komt.</value></data>
-  <data name="SettingLabel_HeatPauseCelsius" xml:space="preserve"><value>Pauzeren vanaf (°C)</value></data>
-  <data name="SettingHint_HeatPauseCelsius" xml:space="preserve"><value>0: 10 °C onder de grens, 85 °C op een Synology, die zichzelf bij 95 °C uitschakelt.</value></data>
-  <data name="SettingLabel_HeatCoolDownCelsius" xml:space="preserve"><value>Afkoelen met (°C)</value></data>
+  <data name="SettingLabel_HeatSlowCelsius" xml:space="preserve"><value>Eigen temperatuur voor afremmen</value></data>
+  <data name="SettingHint_HeatSlowCelsius" xml:space="preserve"><value>De pagina Server toont de grens en waar die vandaan komt.</value></data>
+  <data name="SettingLabel_HeatPauseCelsius" xml:space="preserve"><value>Eigen temperatuur voor pauzeren</value></data>
+  <data name="SettingLabel_HeatCoolDownCelsius" xml:space="preserve"><value>Afkoelen met</value></data>
   <data name="SettingHint_HeatCoolDownCelsius" xml:space="preserve"><value>Hoe ver de temperatuur 30 seconden lang onder een drempel moet liggen voordat het werk weer sneller gaat, zodat het niet heen en weer schakelt.</value></data>
   <data name="SettingLabel_HeatSensor" xml:space="preserve"><value>Sensor</value></data>
   <data name="SettingHint_HeatSensor" xml:space="preserve"><value>Leeg: de heetste processorsensor. Anders een sensor zoals de pagina Server die toont, bijvoorbeeld hwmon:coretemp/temp1.</value></data>
@@ -2507,8 +2498,8 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="MatchIsbnByTitle" xml:space="preserve"><value>ISBN zoeken via de titel (online, langzaam)</value></data>
   <data name="MatchIsbnByTitleHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes en met OCR nog geen ISBN of UPC hebben, worden op hun titel gezocht in de nationale bibliotheek van hun taal (Duits: DNB, Frans: BnF, Nederlands: KB), hoogstens één zoekactie per minuut. Alleen een zekere treffer wordt het ISBN van het boek: de volledige titel, en daarbij de serie en het nummer of de uitgever. Het kan een andere uitgave van hetzelfde album zijn; een latere vondst via streepjescode of OCR vervangt het, en als je het verwijdert, wordt het niet opnieuw gezet. Heeft de taal van de bibliotheek of de serie nodig; Engelse strips worden niet gezocht. Stuurt de titels naar deze catalogi.</value></data>
   <data name="TaskType_MatchIsbnByTitle" xml:space="preserve"><value>ISBN's zoeken via de titel</value></data>
-  <data name="SettingLabel_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Minimale tijd tussen twee titelzoekacties in één catalogus (seconden)</value></data>
-  <data name="SettingLabel_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Titels zonder zekere treffer opnieuw zoeken na (dagen)</value></data>
+  <data name="SettingLabel_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Minimale tijd tussen twee titelzoekacties in één catalogus</value></data>
+  <data name="SettingLabel_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Titels zonder zekere treffer opnieuw zoeken na</value></data>
   <data name="SettingHint_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Voor de bibliotheekoptie ‘ISBN zoeken via de titel’. Verdubbelt na elke weigering door de catalogus, tot 64 keer. De DNB weigerde titelzoekacties al bij 20 seconden tussenruimte; de limiet van de catalogus geldt ook voor de ISBN-opvragingen.</value></data>
   <data name="FindInCatalogue" xml:space="preserve"><value>Zoeken in catalogus</value></data>
   <data name="FindInCatalogueHint" xml:space="preserve"><value>Zoekt deze reeks in Metron of de Grand Comics Database, toont welke nummers ontbreken en vult lege gegevens van de boeken aan, na een voorbeeld</value></data>
@@ -2825,4 +2816,99 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="MissingFrom_2" xml:space="preserve"><value>Van server {0}, bibliotheek {1}</value></data>
   <data name="MissingFrom_1" xml:space="preserve"><value>Van server {0}</value></data>
   <data name="SeriesMissingCountOne" xml:space="preserve"><value>1 ontbreekt</value></data>
+  <data name="NumberRange_2" xml:space="preserve"><value>{0} tot {1}</value></data>
+  <data name="NumberProblem_Missing" xml:space="preserve"><value>Vul een getal in: toegestaan is {0}.</value></data>
+  <data name="NumberProblem_Whole" xml:space="preserve"><value>Vul een heel getal in: toegestaan is {0}.</value></data>
+  <data name="NumberProblem_Range" xml:space="preserve"><value>Toegestaan is {0}.</value></data>
+  <data name="NumberProblem_Off" xml:space="preserve"><value>Haal het vinkje weg om dit uit te zetten. Anders is {0} toegestaan.</value></data>
+  <data name="SettingUnit_Seconds" xml:space="preserve"><value>seconden</value></data>
+  <data name="SettingUnit_Minutes" xml:space="preserve"><value>minuten</value></data>
+  <data name="SettingUnit_Hours" xml:space="preserve"><value>uur</value></data>
+  <data name="SettingUnit_Days" xml:space="preserve"><value>dagen</value></data>
+  <data name="SettingUnit_Weeks" xml:space="preserve"><value>weken</value></data>
+  <data name="SettingUnit_Months" xml:space="preserve"><value>maanden</value></data>
+  <data name="SettingUnit_Pixels" xml:space="preserve"><value>pixels</value></data>
+  <data name="SettingsOn" xml:space="preserve"><value>aan</value></data>
+  <data name="SettingsOff" xml:space="preserve"><value>uit</value></data>
+  <data name="SettingsAutomatic" xml:space="preserve"><value>automatisch</value></data>
+  <data name="SettingsNeeds_1" xml:space="preserve"><value>Telt alleen zolang ‘{0}’ aanstaat.</value></data>
+  <data name="SettingsNotAbove_3" xml:space="preserve"><value>Mag niet hoger zijn dan ‘{0}’ ({1}): {2}</value></data>
+  <data name="SettingNotAboveWhy_HeatSlowCelsius" xml:space="preserve"><value>het achtergrondwerk zou pauzeren voordat het ooit werd afgeremd.</value></data>
+  <data name="SettingNotAboveWhy_UploadSessionsPerUser" xml:space="preserve"><value>één gebruiker kan niet meer bestanden uploaden dan de hele server aanneemt.</value></data>
+  <data name="SettingsBadTimeRange" xml:space="preserve"><value>Vul twee verschillende tijden in. Een tijdvak met hetzelfde begin en einde zou nooit beginnen of nooit eindigen.</value></data>
+  <data name="SettingsBadUrl" xml:space="preserve"><value>Vul een adres in dat met http:// of https:// begint, zonder gebruikersnaam, ‘?’ of ‘#’, bijvoorbeeld https://comics.example.org. Apps plakken er hun eigen paden achter.</value></data>
+  <data name="SettingsUnknownSource_2" xml:space="preserve"><value>‘{0}’ is geen catalogus die de server kan vragen. Toegestaan zijn {1}.</value></data>
+  <data name="SettingsUnknownSourceLine_2" xml:space="preserve"><value>‘{0}’ is niet duidelijk. Schrijf per regel één ISBN-begin, een dubbele punt en de catalogi, bijvoorbeeld 978-90: KB, OPENLIBRARY. Toegestaan zijn {1} en NONE.</value></data>
+  <data name="SettingsToCorrect_1" xml:space="preserve"><value>1 waarde moet voor het opslaan worden gecorrigeerd</value></data>
+  <data name="SettingsToCorrect_2" xml:space="preserve"><value>{0} waarden moeten voor het opslaan worden gecorrigeerd</value></data>
+  <data name="UsesServerSetting" xml:space="preserve"><value>Gebruikt de serverinstelling.</value></data>
+  <data name="WatchSettleWhy" xml:space="preserve"><value>Een kortere tijd zou bestanden importeren die nog gekopieerd worden; met meer dan een uur lijken nieuwe strips te ontbreken.</value></data>
+  <data name="SyncNoLimit" xml:space="preserve"><value>Geen limiet: zo snel als de verbinding toelaat.</value></data>
+  <data name="SyncLimitWhy" xml:space="preserve"><value>Met minder dan 16 KB/s duurt een strip van 100 MB bijna twee uur; sneller dan 10 GB/s is geen verbinding.</value></data>
+  <data name="SettingOff_ScanWorkers" xml:space="preserve"><value>Automatisch: zoveel als de server processors heeft, hoogstens 4.</value></data>
+  <data name="SettingOff_ScanDiskReads" xml:space="preserve"><value>Geen limiet: elk boek dat wordt onderzocht wordt meteen gelezen.</value></data>
+  <data name="SettingOff_AnalysisTimeoutMinutes" xml:space="preserve"><value>Geen limiet: een vastgelopen netwerkshare kan een scan voorgoed ophouden.</value></data>
+  <data name="SettingOff_InteractiveQuietMilliseconds" xml:space="preserve"><value>Scans gaan alleen langzamer terwijl er een pagina wordt geladen.</value></data>
+  <data name="SettingOff_CpuLimitPercent" xml:space="preserve"><value>Geen limiet: het achtergrondwerk mag de hele processor gebruiken.</value></data>
+  <data name="SettingOff_HeatSlowCelsius" xml:space="preserve"><value>Automatisch: 20 °C onder de grens, 75 °C op een Synology.</value></data>
+  <data name="SettingOff_HeatPauseCelsius" xml:space="preserve"><value>Automatisch: 10 °C onder de grens, 85 °C op een Synology, die zichzelf bij 95 °C uitschakelt.</value></data>
+  <data name="SettingOff_ConversionReserveBytes" xml:space="preserve"><value>Er wordt geen ruimte vrijgehouden: omzettingen mogen de schijf vullen.</value></data>
+  <data name="SettingOff_ConvertedCacheMaxBytes" xml:space="preserve"><value>Er wordt niets bewaard: een boek dat eerst omgezet moet worden kan alleen open als zijn bibliotheek een schrijfmap heeft.</value></data>
+  <data name="SettingOff_PageCacheMaxBytes" xml:space="preserve"><value>Er wordt niets bewaard: een PDF-pagina wordt elke keer opnieuw gerenderd.</value></data>
+  <data name="SettingOff_UploadReserveBytes" xml:space="preserve"><value>Er wordt geen ruimte vrijgehouden: uploads mogen de schijf vullen.</value></data>
+  <data name="SettingOff_IdleTrimSeconds" xml:space="preserve"><value>De server houdt zijn caches in het geheugen.</value></data>
+  <data name="SettingOff_IdentificationSlot" xml:space="preserve"><value>De hele dag dezelfde snelheid.</value></data>
+  <data name="SettingOff_Backup_KeepHours" xml:space="preserve"><value>Recente back-ups worden uitgedund zoals oudere; de nieuwste blijft altijd.</value></data>
+  <data name="SettingOff_Backup_KeepDays" xml:space="preserve"><value>Er worden geen dagelijkse back-ups bewaard.</value></data>
+  <data name="SettingOff_Backup_KeepWeeks" xml:space="preserve"><value>Er worden geen wekelijkse back-ups bewaard.</value></data>
+  <data name="SettingOff_Backup_KeepMonths" xml:space="preserve"><value>Er worden geen maandelijkse back-ups bewaard.</value></data>
+  <data name="SettingOff_Backup_KeepUpgrades" xml:space="preserve"><value>Back-ups van voor updates worden verwijderd zodra er een nieuwere back-up is.</value></data>
+  <data name="SettingWhy_ScanWorkers" xml:space="preserve"><value>Elk boek dat tegelijk wordt onderzocht kost geheugen en schijftijd; meer dan 16 houden elkaar alleen maar op.</value></data>
+  <data name="SettingWhy_ScanDiskReads" xml:space="preserve"><value>Een scan onderzoekt nooit meer dan 16 boeken tegelijk, dus een hogere limiet zou niets veranderen.</value></data>
+  <data name="SettingWhy_ScanReadKilobytes" xml:space="preserve"><value>Kleinere leesopdrachten overladen de schijf met verzoeken; grotere kosten alleen meer geheugen.</value></data>
+  <data name="SettingWhy_ImageWorkers" xml:space="preserve"><value>Zonder zouden er geen covers zijn; elke afbeelding heeft geheugen nodig voor een hele pagina.</value></data>
+  <data name="SettingWhy_AnalysisTimeoutMinutes" xml:space="preserve"><value>Een groot boek op een trage schijf duurt een paar minuten, dus een kortere limiet zou goede boeken als defect melden; meer dan een dag heeft geen boek nodig.</value></data>
+  <data name="SettingWhy_InteractiveQuietMilliseconds" xml:space="preserve"><value>Minder dan een halve seconde is voorbij voordat iemand omslaat; meer dan een minuut remt scans af terwijl niemand leest.</value></data>
+  <data name="SettingWhy_CpuLimitPercent" xml:space="preserve"><value>Onder 10 % zou het achtergrondwerk nauwelijks vooruitkomen, en 100 % is geen limiet.</value></data>
+  <data name="SettingWhy_HeatSlowCelsius" xml:space="preserve"><value>Veel processors zijn zonder werk al bijna 40 °C, dus een lagere waarde zou het werk voortdurend afremmen; bij 95 °C staat een server op het punt zichzelf uit te schakelen.</value></data>
+  <data name="SettingWhy_HeatPauseCelsius" xml:space="preserve"><value>Veel processors zijn bij weinig werk al warmer dan 40 °C, dus een lagere waarde zou het werk voorgoed stilleggen; bij 100 °C komt een pauze te laat.</value></data>
+  <data name="SettingWhy_HeatCoolDownCelsius" xml:space="preserve"><value>Zonder marge zou het werk steeds aan- en uitgaan; meer dan 30 °C koeler wordt een server misschien nooit.</value></data>
+  <data name="SettingWhy_ConversionReserveBytes" xml:space="preserve"><value>Minder dan 0,25 GB is met één groot boek al op.</value></data>
+  <data name="SettingWhy_ConversionQueueMax" xml:space="preserve"><value>Minstens één, anders kan niemand een boek openen dat eerst omgezet moet worden; bij een langere wachtrij zouden lezers dagen wachten.</value></data>
+  <data name="SettingWhy_ConvertedCacheMaxBytes" xml:space="preserve"><value>In een cache onder 1 GB passen maar een paar boeken, dus ze zouden steeds opnieuw worden omgezet.</value></data>
+  <data name="SettingWhy_OpenArchives" xml:space="preserve"><value>Het boek dat gelezen wordt moet open blijven; elk open boek kost geheugen.</value></data>
+  <data name="SettingWhy_ArchiveIdleSeconds" xml:space="preserve"><value>Een kortere tijd sluit het boek tussen twee pagina’s; na een dag leest niemand het meer.</value></data>
+  <data name="SettingWhy_PdfRenderLongEdge" xml:space="preserve"><value>Onder 600 pixels is de tekst in een strip niet leesbaar; boven 8.000 kost één pagina honderden megabytes geheugen.</value></data>
+  <data name="SettingWhy_PdfJpegQuality" xml:space="preserve"><value>Onder 40 tonen de pagina’s zichtbare blokjes; 100 is het beste wat JPEG kan.</value></data>
+  <data name="SettingWhy_PdfMaxPages" xml:space="preserve"><value>Verzamelbundels hebben al snel meer dan 100 pagina’s, en PDF’s boven de limiet worden niet getoond; meer dan 100.000 pagina’s heeft geen strip.</value></data>
+  <data name="SettingWhy_PdfRenderTimeoutSeconds" xml:space="preserve"><value>Een grote scan duurt op een kleine server een paar seconden, dus bij een kortere limiet zouden pagina’s ontbreken; langer dan tien minuten wacht niemand op een pagina.</value></data>
+  <data name="SettingWhy_PdfConversionRenderTimeoutSeconds" xml:space="preserve"><value>Een grote scan duurt op een kleine server vele seconden, dus bij een kortere limiet zouden omzettingen mislukken; een pagina die langer dan een uur duurt is defect.</value></data>
+  <data name="SettingWhy_PageCacheMaxBytes" xml:space="preserve"><value>In minder dan 0,25 GB passen niet eens de pagina’s van één boek.</value></data>
+  <data name="SettingWhy_UploadMaxBytes" xml:space="preserve"><value>Eén strip is al snel 0,2 GB, dus een lagere limiet zou gewone boeken weigeren.</value></data>
+  <data name="SettingWhy_UploadReserveBytes" xml:space="preserve"><value>Minder dan 0,25 GB is met één groot boek al op.</value></data>
+  <data name="SettingWhy_UploadSessionsPerUser" xml:space="preserve"><value>Minstens één, anders kan niemand uploaden; elke upload kost schijfruimte tot hij klaar is.</value></data>
+  <data name="SettingWhy_UploadSessionsTotal" xml:space="preserve"><value>Minstens één, anders kan niemand uploaden; elke upload kost schijfruimte tot hij klaar is.</value></data>
+  <data name="SettingWhy_UploadWorkers" xml:space="preserve"><value>Minstens één, anders komen uploads nooit klaar; meer dan 8 houden elkaar op de schijf alleen maar op.</value></data>
+  <data name="SettingWhy_SessionHours" xml:space="preserve"><value>Minder dan een uur zou mensen tijdens het lezen afmelden; na 30 dagen moet iedereen het wachtwoord weer invoeren.</value></data>
+  <data name="SettingWhy_RememberMeDays" xml:space="preserve"><value>Een verloren apparaat blijft zo lang aangemeld, dus hoogstens een jaar.</value></data>
+  <data name="SettingWhy_MinPasswordLength" xml:space="preserve"><value>Wachtwoorden met minder dan 8 tekens zijn snel geraden; meer dan 128 kan niemand intypen.</value></data>
+  <data name="SettingWhy_SetupLinkDays" xml:space="preserve"><value>Wie de link heeft kan het wachtwoord kiezen, dus hij mag hoogstens een maand werken.</value></data>
+  <data name="SettingWhy_AccessLog_RetentionDays" xml:space="preserve"><value>De lijst bevat adressen van bezoekers, die je niet langer dan een jaar moet bewaren.</value></data>
+  <data name="SettingWhy_PairingMinutes" xml:space="preserve"><value>Wie de code ziet kan zich ermee aanmelden, dus hij mag hoogstens een uur werken.</value></data>
+  <data name="SettingWhy_IdleTrimSeconds" xml:space="preserve"><value>In minder dan 10 seconden heeft een lezer nog niet eens omgeslagen, en de volgende pagina zou traag laden.</value></data>
+  <data name="SettingWhy_IsbnLookup_RequestIntervalMilliseconds" xml:space="preserve"><value>Catalogi blokkeren servers die sneller vragen; met meer dan een minuut zou een verzameling weken duren.</value></data>
+  <data name="SettingWhy_IsbnLookup_TimeoutSeconds" xml:space="preserve"><value>Sommige catalogi hebben een paar seconden nodig voor een antwoord; na vijf minuten komt er geen meer.</value></data>
+  <data name="SettingWhy_IsbnLookup_NotFoundRetryDays" xml:space="preserve"><value>Catalogi leren nieuwe boeken niet binnen een paar uur kennen, en steeds vragen verbruikt hun daglimiet.</value></data>
+  <data name="SettingWhy_IsbnLookup_FailedRetryHours" xml:space="preserve"><value>Een catalogus die weigerde heeft eerst rust nodig, anders blijft hij weigeren; uiterlijk na een jaar is een nieuwe poging de moeite waard.</value></data>
+  <data name="SettingWhy_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Catalogi blokkeren servers die sneller zoeken; met meer dan een dag komt het zoeken nooit door een verzameling heen.</value></data>
+  <data name="SettingWhy_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Catalogi leren nieuwe boeken niet binnen een paar uur kennen, en steeds zoeken verbruikt hun daglimiet.</value></data>
+  <data name="SettingWhy_Ocr_MaxTextPages" xml:space="preserve"><value>Zonder pagina valt er niets te vinden; elke pagina kost seconden, en het ISBN staat altijd dicht bij het begin of het einde.</value></data>
+  <data name="SettingWhy_Ocr_Threads" xml:space="preserve"><value>Het zoeken heeft er minstens één nodig; meer dan 16 maken een pagina niet sneller.</value></data>
+  <data name="SettingWhy_Ocr_DetectionSide" xml:space="preserve"><value>Onder 320 pixels zijn kleine letters niet te onderscheiden; boven 2.560 kost één pagina gigabytes aan geheugen.</value></data>
+  <data name="SettingWhy_Backup_IntervalHours" xml:space="preserve"><value>Eén back-up per uur is ruim voldoende, en er hoort er minstens één per dag te zijn.</value></data>
+  <data name="SettingWhy_Backup_KeepHours" xml:space="preserve"><value>Back-ups worden hoogstens één keer per uur gemaakt; na 30 dagen is één per dag, week of maand genoeg.</value></data>
+  <data name="SettingWhy_Backup_KeepDays" xml:space="preserve"><value>Elke back-up kost schijfruimte; na een jaar is één per maand genoeg.</value></data>
+  <data name="SettingWhy_Backup_KeepWeeks" xml:space="preserve"><value>Elke back-up kost schijfruimte; tien jaar is genoeg.</value></data>
+  <data name="SettingWhy_Backup_KeepMonths" xml:space="preserve"><value>Elke back-up kost schijfruimte; twintig jaar is genoeg.</value></data>
+  <data name="SettingWhy_Backup_KeepUpgrades" xml:space="preserve"><value>Elke back-up kost evenveel schijfruimte als de database.</value></data>
 </root>
