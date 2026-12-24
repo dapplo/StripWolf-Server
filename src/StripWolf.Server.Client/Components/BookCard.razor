@@ -15,7 +15,14 @@
         </span></span>
         <span class="card-title">@if (BookNumber.Shown(Book.Metadata.Number, Book.Metadata.Title) is { } number) { <span class="card-number">@number</span> }@Book.Metadata.Title</span>
     </a>
-    <div class="card-sub">@(ShowSeries ? Book.SeriesTitle : Text.PagesCount(Book.Media.PagesCount))</div>
+    @if (ShowSeries)
+    {
+        <a class="card-sub" href="@($"series/{Uri.EscapeDataString(Book.SeriesId)}")" title="@Text.SeriesOf(Book.SeriesTitle)" @onclick="Click" @onclick:preventDefault="@(Selection?.Active == true)">@Book.SeriesTitle</a>
+    }
+    else
+    {
+        <div class="card-sub">@Text.PagesCount(Book.Media.PagesCount)</div>
+    }
     @if (Selection is not null)
     {
         <SelectTick Selection="Selection" Id="@Book.Id" Title="@Book.Metadata.Title" />
@@ -24,6 +31,7 @@
 
 @code {
     [Parameter, EditorRequired] public BookDto Book { get; set; } = default!;
+    /// <summary>The line below the title: a link to the book's series instead of the number of pages</summary>
     [Parameter] public bool ShowSeries { get; set; }
     /// <summary>Open the reader directly instead of the book page</summary>
     [Parameter] public bool OpenReader { get; set; }
