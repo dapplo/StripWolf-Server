@@ -200,7 +200,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
 - A click on the book page's cover (or Enter on it) shows the cover over the whole screen (`ImageViewer`, closed by a click, the
   close button or Escape) without opening the reader. `CoverPreview` asks `GET books/{id}/thumbnails`: a selected uploaded or
   local poster is shown as stored (`.../thumbnails/{thumbnailId}`); a generated cover is shown as the full page it was made from
-  (the first `FrontCover` page, else page 1, from `GET books/{id}/pages`, with the reader's page URL) for users with
+  (the first `FrontCover` page, else the first page the reader does not skip, from `GET books/{id}/pages`, with the reader's page URL) for users with
   `PAGE_STREAMING`; otherwise, or when a request fails, the cover thumbnail itself. It opens at once, before those requests are
   answered (the page list of a large archive can take seconds): the cover thumbnail shows as large as the full page will
   (`--aspect` from `app.js`) until the page is loaded. The 3D book below turns from the start too, with a plain back in the

@@ -187,6 +187,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case AutomaticCoversTask automaticCovers:
                 await services.GetRequiredService<Covers.CoverService>().MakeAutomaticCoversAsync(automaticCovers, cancellationToken);
                 break;
+            case RemakeCoversTask remakeCovers:
+                await services.GetRequiredService<Covers.CoverService>().RemakeOutdatedCoversAsync(remakeCovers, cancellationToken);
+                break;
             case CropWideCoversTask cropCovers:
                 await services.GetRequiredService<Covers.CoverService>().CropWideCoversAsync(cropCovers.LibraryId, cropCovers.AfterBookId, cancellationToken);
                 break;

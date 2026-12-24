@@ -1,4 +1,5 @@
 using StripWolf.Formats.Images;
+using StripWolf.Formats.Metadata;
 using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.Client.Logic;
@@ -6,7 +7,7 @@ namespace StripWolf.Server.Client.Logic;
 /// <summary>
 /// Which picture the book page shows full size when a person clicks its cover. The cover thumbnail is small (the server's thumbnail
 /// box), so a generated cover is shown as the page it was made from, at full size, the way the reader would show it: the first page
-/// whose ComicInfo type holds FrontCover, else page 1 (the server's <c>ComicInfoPages.CoverPage</c>). A poster a person uploaded or
+/// whose ComicInfo type holds FrontCover, else the first page the reader does not skip (the server's rule, <c>ComicInfoPages.CoverPage</c>). A poster a person uploaded or
 /// one found next to the file is not a page of the book, so it is shown itself.
 /// </summary>
 public static class CoverPreview
@@ -28,14 +29,16 @@ public static class CoverPreview
     public static ThumbnailBookDto? Poster(IReadOnlyList<ThumbnailBookDto> thumbnails) =>
         IsPage(thumbnails) ? null : thumbnails.First(thumbnail => thumbnail.Selected);
 
-    /// <summary>The front cover among <paramref name="pages"/>: the first FrontCover page, else the first page; null without pages</summary>
+    /// <summary>The front cover among <paramref name="pages"/>: the first FrontCover page, else the first page a reader shows; null without pages</summary>
     public static PageDto? CoverPage(IReadOnlyList<PageDto> pages)
     {
         if (pages.Count == 0)
         {
             return null;
         }
-        return pages.FirstOrDefault(page => HasType(page, "FrontCover")) ?? pages.MinBy(page => page.Number);
+        var ordered = pages.OrderBy(page => page.Number).ToList();
+        var hidden = ordered.Index().Where(page => page.Item.Skip).Select(page => page.Index + 1).ToHashSet();
+        return ordered[ComicInfoPages.CoverPage(ordered.ConvertAll(page => page.Type), hidden) - 1];
     }
 
     /// <summary>
@@ -58,9 +61,6 @@ public static class CoverPreview
         var shapes = ordered.ConvertAll(page => new BookPageShape(page.Width, page.Height, page.Type, page.Skip));
         return BookCovers.BackCoverCandidates(shapes, skipAds) is [var number, ..] ? ordered[number - 1] : null;
     }
-
-    private static bool HasType(PageDto page, string type) =>
-        page.Type is { } types && types.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(type, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The URL of a poster that is not a page (<c>GET books/{id}/thumbnails/{thumbnailId}</c>, the stored file as it was uploaded)</summary>
     public static string PosterUrl(string bookId, string thumbnailId) =>

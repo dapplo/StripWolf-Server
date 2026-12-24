@@ -49,10 +49,10 @@ public static class PageHashEndpoints
         group.MapGet("/unknown/{pageHash}/thumbnail", (string pageHash, HttpContext context, IPageHashRepository pageHashes, PageService pages) =>
             WriteImageAsync(context, PageHashService.ParseHash(pageHash), thumbnail: context.Request.Query.ContainsKey("resize"), pageHashes, pages));
 
-        group.MapPut("", async (HttpContext context, IPageHashRepository pageHashes) =>
+        group.MapPut("", async (HttpContext context, PageHashService service) =>
         {
             var body = await Http.ReadJsonAsync<PageHashCreationDto>(context);
-            await pageHashes.SetKnownAsync(PageHashService.ParseHash(body.Hash), body.Size, PageHashService.ParseAction(body.Action), context.RequestAborted);
+            await service.DecideAsync(PageHashService.ParseHash(body.Hash), body.Size, PageHashService.ParseAction(body.Action), context.RequestAborted);
             return Results.StatusCode(StatusCodes.Status202Accepted);
         });
 

@@ -856,7 +856,7 @@ series); these endpoints choose what the generated cover is made from. Design: `
 { "page": 1, "mode": "AUTOMATIC", "crop": { "left": 0.543, "top": 0, "width": 0.457, "height": 1 }, "automaticCrop": { "left": 0.543, "top": 0, "width": 0.457, "height": 1 } }
 ```
 
-- `page`: the cover page (1-based; the first page typed `FrontCover`, else 1).
+- `page`: the cover page (1-based; the first page typed `FrontCover`, else the first page readers do not skip).
 - `mode`: `AUTOMATIC` (a wrap-around scan shows its front cover, any other page all of it), `WHOLE_PAGE` or `CROP` (a person chose).
 - `crop`: the part of the page the cover is made from now, as fractions of the page as shown (EXIF orientation applied); null: the
   whole page. Also set in `AUTOMATIC` mode when the server crops.
@@ -2257,7 +2257,7 @@ search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when
   its first 10 seconds or 3 books.
 - `maintenance`, `maintenanceDone`, `maintenanceTotal` (after `ocrFound`): the catch-up task of the library that runs now,
   `PAGE_CHECKSUMS` (page checksums from the archives' entry lists, for the repeated pages), `PAGE_HASHES` (hashing the repeated
-  pages, counted in books), `PANELS` (ACBF panels) `FILE_DETAILS` (writing details into the files), `WIDE_COVERS` (cropping wide covers), `PLAIN_NAMES` (renaming stored CBZs of older versions to `Book.cbz`) or `CHECK_AGAIN` (the files of
+  pages, counted in books), `PANELS` (ACBF panels) `FILE_DETAILS` (writing details into the files), `WIDE_COVERS` (cropping wide covers), `OUTDATED_COVERS` (making covers again whose first page is skipped now, or no longer), `PLAIN_NAMES` (renaming stored CBZs of older versions to `Book.cbz`) or `CHECK_AGAIN` (the files of
   `POST admin/ignored/check-again`; an admin asked for these, so not at the lowest priority), with the books it has to go through and has done; `null`, 0, `null` when
   none runs. They read books analyzed before the server stored this (a scan stores it for new books) and can take hours on a
   large library, so they are shown. A task of its own has `kind` `MAINTENANCE`. They run after the barcode search and before the

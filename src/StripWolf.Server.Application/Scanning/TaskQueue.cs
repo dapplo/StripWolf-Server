@@ -360,6 +360,23 @@ public sealed record CropWideCoversTask(string LibraryId, string? AfterBookId = 
 }
 
 /// <summary>
+/// Make the covers of a library again whose book has another cover page than the one they were made from: a scanner's page in front of
+/// the cover was marked as a repeated page to skip, or no longer is (docs/architecture.md, "Covers"; see
+/// <see cref="Covers.CoverService.RemakeOutdatedCoversAsync"/>). <see cref="Asked"/>: an admin decided on a page just now, so it runs at
+/// once (<see cref="ServerTask.Immediate"/>); else after the scans, giving way as <see cref="CropWideCoversTask"/> does.
+/// </summary>
+public sealed record RemakeCoversTask(string LibraryId, string? AfterBookId = null, bool Asked = false) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => "remake-covers:" + LibraryId + (Asked ? ":asked" : "");
+
+    public override bool LowPriority => !Asked;
+
+    public override bool Immediate => Asked;
+}
+
+/// <summary>
 /// Make the covers of books a person selected again from the automatic choice (docs/architecture.md, "Covers"; <c>POST covers/automatic</c>):
 /// at once (<see cref="ServerTask.Immediate"/>), one task per library and request. Not kept over a restart: the person sees the covers
 /// unchanged and asks again.

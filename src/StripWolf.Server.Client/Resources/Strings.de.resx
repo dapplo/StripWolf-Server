@@ -2042,6 +2042,7 @@
   <data name="Maintenance_PAGE_HASHES" xml:space="preserve"><value>Wiederholte Seiten hashen: noch {0} von {1} Büchern</value></data>
   <data name="Maintenance_PANELS" xml:space="preserve"><value>ACBF-Panels lesen: noch {0} von {1} Büchern</value></data>
   <data name="Maintenance_WIDE_COVERS" xml:space="preserve"><value>Breite Cover zuschneiden: noch {0} von {1} Büchern</value></data>
+  <data name="Maintenance_OUTDATED_COVERS" xml:space="preserve"><value>Cover neu machen: noch {0} von {1} Büchern</value></data>
   <data name="Maintenance_CHECK_AGAIN" xml:space="preserve"><value>Dateien erneut prüfen: noch {0} von {1}</value></data>
   <data name="Maintenance_Other" xml:space="preserve"><value>Nachholen: noch {0} von {1} Büchern</value></data>
   <data name="MaintenanceHint" xml:space="preserve"><value>Bücher, die analysiert wurden, bevor der Server dies speicherte, werden einmal im Hintergrund gelesen, mit niedrigster Priorität, nach den Strichcodes und vor der OCR. Neue Bücher bekommen es beim Scan.</value></data>
@@ -2111,6 +2112,7 @@
   <data name="TaskType_LookupIsbn" xml:space="preserve"><value>Online-Katalogabfrage</value></data>
   <data name="TaskType_AutomaticCovers" xml:space="preserve"><value>Gewählte Titelbilder automatisch machen</value></data>
   <data name="TaskType_CropWideCovers" xml:space="preserve"><value>Breite Cover zuschneiden</value></data>
+  <data name="TaskType_RemakeCovers" xml:space="preserve"><value>Cover neu machen</value></data>
   <data name="TaskType_CheckFilesAgain" xml:space="preserve"><value>Dateien erneut prüfen</value></data>
   <data name="TaskType_Maintenance" xml:space="preserve"><value>Datenbankwartung</value></data>
   <data name="TaskType_Other" xml:space="preserve"><value>Andere Aufgabe</value></data>
@@ -2751,6 +2753,7 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="TaskHint_WriteDetails" xml:space="preserve"><value>Schreibt geänderte Details in die CBZ-Dateien, damit auch andere Apps sie sehen.</value></data>
   <data name="TaskHint_AutomaticCovers" xml:space="preserve"><value>Lässt den Server die Cover der ausgewählten Bücher wieder selbst wählen.</value></data>
   <data name="TaskHint_CropWideCovers" xml:space="preserve"><value>Schneidet Cover, die zusammen mit der Rückseite gescannt wurden, auf die Vorderseite zu.</value></data>
+  <data name="TaskHint_RemakeCovers" xml:space="preserve"><value>Macht Cover neu, die eine Seite zeigen, die beim Lesen übersprungen wird, zum Beispiel die Seite eines Scanners.</value></data>
   <data name="TaskHint_CheckFilesAgain" xml:space="preserve"><value>Liest Dateien erneut, die vorher nicht gelesen werden konnten.</value></data>
   <data name="TaskHint_Maintenance" xml:space="preserve"><value>Räumt die Datenbank auf und verkleinert ihre Datei.</value></data>
   <data name="Maintenance_PLAIN_NAMES" xml:space="preserve"><value>Umgewandelten Dateien ihren einfachen Namen geben: noch {0} von {1}</value></data>

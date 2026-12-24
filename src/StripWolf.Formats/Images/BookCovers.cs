@@ -67,7 +67,7 @@ public static class BookCovers
     /// <summary>
     /// The 1-based number of the back cover: the last page ComicInfo calls BackCover, else the last page a reader shows (not Deleted,
     /// not one of <paramref name="hiddenPages"/>, such as a scanner's credit page a server marks as skipped). Null when there is no such
-    /// page apart from the front cover (<see cref="ComicInfoPages.CoverPage"/>).
+    /// page apart from the front cover (<see cref="ComicInfoPages.CoverPage(IReadOnlyList{string?}, IReadOnlySet{int}?)"/>).
     /// </summary>
     /// <param name="pageTypes">The ComicInfo types of each page in order (null where none is stated)</param>
     /// <param name="hiddenPages">1-based numbers of further pages a reader skips</param>
@@ -89,7 +89,7 @@ public static class BookCovers
         {
             return null;
         }
-        var front = ComicInfoPages.CoverPage(pageTypes);
+        var front = ComicInfoPages.CoverPage(pageTypes, hiddenPages);
         bool Shown(int number) =>
             hiddenPages?.Contains(number) != true && !ComicPageTypes.Contains(pageTypes[number - 1], ComicPageTypes.Deleted);
         int? back = null;
@@ -164,7 +164,7 @@ public static class BookCovers
         {
             return [];
         }
-        var front = ComicInfoPages.CoverPage(types);
+        var front = ComicInfoPages.CoverPage(types, hidden);
         if (ComicPageTypes.Contains(types[last - 1], ComicPageTypes.BackCover) || HasShapeOf(pages[last - 1], pages[front - 1]))
         {
             return [last];

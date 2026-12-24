@@ -128,6 +128,11 @@ public sealed class PageHashService(
                     progress.End(cancellationToken.IsCancellationRequested ? ScanPhases.Cancelled : ScanPhases.Done);
                 }
             }
+            if (hashed > 0)
+            {
+                // a page hashed now can be one an admin decided to skip already: a cover made from it is made again
+                queue.Enqueue(new RemakeCoversTask(libraryId));
+            }
             if (crcBooks > 0 || hashed > 0)
             {
                 logger.LogInformation("Repeated pages of library {Library}: read the page checksums of {Books} books and hashed {Pages} pages in {Seconds:0.0} s",
@@ -246,7 +251,51 @@ public sealed class PageHashService(
         {
             return;
         }
-        await pageHashes.SetKnownAsync(hash, null, PageHashActions.DeleteManual, cancellationToken);
+        await DecideAsync(hash, null, PageHashActions.DeleteManual, cancellationToken);
+    }
+
+    /// <summary>
+    /// Records or changes the decision on an image (the size is kept from the pages when not given); when readers skip it from now on,
+    /// or no longer, the covers follow at once
+    /// </summary>
+    public async Task DecideAsync(string hash, long? size, string action, CancellationToken cancellationToken)
+    {
+        var skippedBefore = await IsSkippedAsync(hash, cancellationToken);
+        await pageHashes.SetKnownAsync(hash, size, action, cancellationToken);
+        if (skippedBefore != PageHashActions.Skips(action))
+        {
+            await QueueCoversAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>Forgets the decision on an image (it is a repeated page again); false when there was none</summary>
+    public async Task<bool> ForgetAsync(string hash, CancellationToken cancellationToken)
+    {
+        var skippedBefore = await IsSkippedAsync(hash, cancellationToken);
+        if (!await pageHashes.DeleteKnownAsync(hash, cancellationToken))
+        {
+            return false;
+        }
+        if (skippedBefore)
+        {
+            await QueueCoversAsync(cancellationToken);
+        }
+        return true;
+    }
+
+    private async Task<bool> IsSkippedAsync(string hash, CancellationToken cancellationToken) =>
+        await pageHashes.GetKnownAsync(hash, cancellationToken) is { } known && PageHashActions.Skips(known.Action);
+
+    /// <summary>The covers made from a page that is skipped now (or was until now) are made again, in every library that skips pages</summary>
+    private async Task QueueCoversAsync(CancellationToken cancellationToken)
+    {
+        foreach (var library in await libraries.ListAsync(LibraryAccess.All, cancellationToken))
+        {
+            if (library is { Unavailable: false, HashPages: true })
+            {
+                queue.Enqueue(new RemakeCoversTask(library.Id, Asked: true));
+            }
+        }
     }
 
     /// <summary>XXH3-128 (seed 0) of a stream's remaining bytes as lowercase hex, as Komga's page and file hashes</summary>

@@ -48,11 +48,12 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
             var id = Tsid.New();
             var now = session.Now();
             var insert = session.Command("""
-                INSERT INTO thumbnail (id, owner_kind, owner_id, type, selected, file_name, media_type, file_size, width, height, created_date, last_modified_date)
-                VALUES ($id, $k, $o, $t, $s, $f, $m, $size, $w, $h, $now, $now)
+                INSERT INTO thumbnail (id, owner_kind, owner_id, type, selected, file_name, media_type, file_size, width, height, page, created_date, last_modified_date)
+                VALUES ($id, $k, $o, $t, $s, $f, $m, $size, $w, $h, $page, $now, $now)
                 """);
             insert.P("$id", id).P("$k", kind).P("$o", ownerId).P("$t", thumbnail.Type).P("$s", selected).P("$f", thumbnail.FileName)
-                .P("$m", thumbnail.MediaType).P("$size", thumbnail.FileSize).P("$w", thumbnail.Width).P("$h", thumbnail.Height).P("$now", now);
+                .P("$m", thumbnail.MediaType).P("$size", thumbnail.FileSize).P("$w", thumbnail.Width).P("$h", thumbnail.Height).P("$page", thumbnail.Page)
+                .P("$now", now);
             insert.ExecuteNonQuery();
             LogOwner(session, owner, ownerId);
             return new ThumbnailAdded(new ThumbnailRecord(id, owner, ownerId, thumbnail.Type, selected, thumbnail.FileName, thumbnail.MediaType,
@@ -401,7 +402,7 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
 
     /// <summary>
     /// Books of a library (ids after <paramref name="afterBookId"/>, in id order, at most <paramref name="limit"/>) whose cover may still
-    /// show a whole wrap-around scan: no crop chosen, the cover page (the first FrontCover, else page 1) at least
+    /// show a whole wrap-around scan: no crop chosen, the cover page (<see cref="CoverPageSql.CoverPage"/>) at least
     /// <see cref="CoverCrop.WideRatio"/> times wider than high and the generated cover wider than high too, or cropped before the crop
     /// moved to the spine's fold (no <c>book_cover_fold</c> row yet)
     /// </summary>
@@ -433,17 +434,59 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
     }
 
     /// <summary>The books of <see cref="ListWideCoversAsync"/> (parameters <c>$l</c>, <c>$after</c>, <c>$ratio</c>)</summary>
-    private const string WideCovers = """
+    private static readonly string WideCovers = $"""
         FROM book b
         CROSS JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = b.id AND t.type = 'GENERATED'
-        CROSS JOIN media_page p ON p.book_key = b.book_key AND p.number = COALESCE(
-            (SELECT MIN(fp.number) FROM media_page fp WHERE fp.book_key = b.book_key AND fp.page_type IS NOT NULL
-                AND instr(' ' || fp.page_type || ' ', ' FrontCover ') > 0), 1)
+        CROSS JOIN media_page p ON p.book_key = b.book_key AND p.number = {CoverPageSql.CoverPage("b.book_key")}
         WHERE b.library_id = $l AND b.id > $after AND b.deleted_date IS NULL
           AND p.width >= p.height * $ratio
           AND NOT EXISTS (SELECT 1 FROM book_cover bc WHERE bc.book_id = b.id)
           -- a wide cover made before the automatic crop, or a cropped one made before the crop moved to the spine's fold
           AND (t.width > t.height OR NOT EXISTS (SELECT 1 FROM book_cover_fold f WHERE f.book_id = b.id))
+        """;
+
+    /// <summary>
+    /// Books of a library (ids after <paramref name="afterBookId"/>, in id order, at most <paramref name="limit"/>) whose generated cover
+    /// was made from another page than their cover page of now (<see cref="CoverPageSql.CoverPage"/>), without those whose cover a person
+    /// chose
+    /// </summary>
+    public Task<List<string>> ListOutdatedCoversAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("SELECT b.id " + OutdatedCovers + " ORDER BY b.id LIMIT $limit");
+            command.P("$l", libraryId).P("$after", afterBookId ?? "").P("$limit", limit);
+            var list = new List<string>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(reader.GetString(0));
+            }
+            return list;
+        }, cancellationToken);
+    }
+
+    /// <summary>How many books <see cref="ListOutdatedCoversAsync"/> would list after <paramref name="afterBookId"/> (without a limit)</summary>
+    public Task<int> CountOutdatedCoversAsync(string libraryId, string? afterBookId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("SELECT COUNT(*) " + OutdatedCovers);
+            command.P("$l", libraryId).P("$after", afterBookId ?? "");
+            return Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The books of <see cref="ListOutdatedCoversAsync"/> (parameters <c>$l</c>, <c>$after</c>). A cover without a page was made before
+    /// the page was kept: from the first page typed FrontCover, else page 1.
+    /// </summary>
+    private static readonly string OutdatedCovers = $"""
+        FROM book b
+        CROSS JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = b.id AND t.type = 'GENERATED'
+        WHERE b.library_id = $l AND b.id > $after AND b.deleted_date IS NULL
+          AND NOT EXISTS (SELECT 1 FROM book_cover bc WHERE bc.book_id = b.id)
+          AND COALESCE(t.page, {CoverPageSql.TypedFrontCover("b.book_key")}, 1) <> {CoverPageSql.CoverPage("b.book_key")}
         """;
 
     /// <summary>The book a person chose for a series' cover (null: none)</summary>

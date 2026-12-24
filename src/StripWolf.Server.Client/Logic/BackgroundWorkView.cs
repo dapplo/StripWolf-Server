@@ -110,6 +110,7 @@ public static class BackgroundWorkView
         MaintenanceTasks.Panels => "ReadPanels",
         MaintenanceTasks.FileDetails => "WriteDetails",
         MaintenanceTasks.WideCovers => "CropWideCovers",
+        MaintenanceTasks.OutdatedCovers => "RemakeCovers",
         MaintenanceTasks.CheckAgain => "CheckFilesAgain",
         _ => null,
     };

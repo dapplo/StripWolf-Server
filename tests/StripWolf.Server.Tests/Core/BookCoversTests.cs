@@ -23,6 +23,20 @@ public class BookCoversTests
         Assert.Empty(BookCovers.BackCoverCandidates([]));
     }
 
+    [Fact]
+    public void The_front_cover_is_the_first_page_a_reader_shows()
+    {
+        Assert.Equal(1, ComicInfoPages.CoverPage([null, null]));
+        Assert.Equal(2, ComicInfoPages.CoverPage([null, null, null], new HashSet<int> { 1 }));
+        Assert.Equal(4, ComicInfoPages.CoverPage(["Deleted", null, "Advertisement", "Story"], new HashSet<int> { 2 }));
+        // somebody said which page is the front cover; nothing is shown at all
+        Assert.Equal(1, ComicInfoPages.CoverPage(["FrontCover", null], new HashSet<int> { 1 }));
+        Assert.Equal(1, ComicInfoPages.CoverPage([null, null], new HashSet<int> { 1, 2 }));
+        // the back cover is compared with the real front cover (100 Bullets 6: a square scanner's page first)
+        Assert.Equal([4], BookCovers.BackCoverCandidates([new(777, 777, Hidden: true), Upright, Upright, Upright]));
+        Assert.Empty(BookCovers.BackCoverCandidates([new(777, 777, Hidden: true), Upright]));
+    }
+
     [Theory] // sizes of real last pages, relative to a front cover of 2000 x 3000
     [InlineData(2200, 3000, true)] // a back cover scanned with its spine (F.C. De Kampioenen 31, Bakelandt 50)
     [InlineData(1780, 3000, true)] // a front cover scanned with its spine, the back without (LTB 61 and 139)

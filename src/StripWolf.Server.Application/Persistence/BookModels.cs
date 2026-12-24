@@ -35,6 +35,13 @@ public sealed record BookPageInfo(int Number, string FileName, string MediaType,
 {
     /// <summary>What finds the back cover among the book's pages (<see cref="StripWolf.Formats.Images.BookCovers.BackCoverCandidates"/>)</summary>
     public StripWolf.Formats.Images.BookPageShape Shape => new(Width, Height, PageType, Skip);
+
+    /// <summary>
+    /// The page a book's cover is made from (1-based), of all its pages in order: the first page typed FrontCover, else the first one a
+    /// reader shows (<see cref="ComicInfoPages.CoverPage(IReadOnlyList{string?}, IReadOnlySet{int}?)"/>; in SQL <c>CoverPageSql</c>)
+    /// </summary>
+    public static int CoverPageOf(IReadOnlyList<BookPageInfo> pages) =>
+        ComicInfoPages.CoverPage(pages.Select(page => page.PageType).ToList(), pages.Where(page => page.Skip).Select(page => page.Number).ToHashSet());
 }
 
 

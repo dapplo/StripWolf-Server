@@ -55,7 +55,7 @@ Behaviour that differs from Komga although the Komga API sends no field Komga do
   its size and dimensions; this server stores a JPEG cover made from it at the cover box (300 × 300) and serves and reports that,
   so a multi-megabyte poster is not sent to list views. The file rules and selection are Komga's; a removed file is noticed by the
   next scan (Komga: when the cover is next requested). Details: `docs/architecture.md`, "Local artwork".
-- The book cover is generated from the first page typed `FrontCover` in ComicInfo.xml (else the first image, as Komga).
+- The book cover is generated from the first page typed `FrontCover` in ComicInfo.xml (else the first image, as Komga, but not a page readers skip: a repeated page marked to skip, or one typed `Deleted` or `Advertisement`).
 - A wrap-around scan (back cover, spine and front cover on one wide first page of an otherwise upright book) gets a cover of its
   front cover only (Komga: the whole page), and a series can show the cover of a book an admin chose before the library's
   `seriesCover` rule (Komga: only uploaded posters). Both come through the Komga API as the usual thumbnails; choosing them is

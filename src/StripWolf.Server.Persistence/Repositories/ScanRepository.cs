@@ -681,7 +681,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
     /// <summary>
     /// Applies ComicInfo's page information to the stored pages of a book (metadata refresh without a new analysis): every page's
     /// type, double page and bookmark are replaced (pages not listed are cleared); declared dimensions only fill unknown ones.
-    /// Returns the cover page (first FrontCover, else 1) before and after, so the host can regenerate the cover.
+    /// Returns the cover page (<see cref="CoverPageSql.CoverPage"/>) before and after, so the host can regenerate the cover.
     /// </summary>
     public Task<PageMetadataResult> ApplyPageMetadataAsync(string bookId, IReadOnlyList<PageMetadataInput> pages, CancellationToken cancellationToken = default)
     {
@@ -800,9 +800,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
 
     internal static int CoverPage(DbSession session, string bookId)
     {
-        var command = session.Command($"""
-            SELECT MIN(number) FROM media_page WHERE book_key = {PageSql.BookKey("$b")} AND page_type IS NOT NULL AND instr(' ' || page_type || ' ', ' FrontCover ') > 0
-            """);
+        var command = session.Command($"SELECT {CoverPageSql.CoverPage(PageSql.BookKey("$b"))}");
         command.P("$b", bookId);
         return command.ExecuteScalar() is long number ? (int)number : 1;
     }

@@ -604,6 +604,9 @@ internal static class M0001Initial
             source_path TEXT NULL,
             source_size INTEGER NULL,
             source_modified TEXT NULL,
+            -- GENERATED cover of a book: the page (1-based) it was made from, so it is made again once another page is the cover page
+            -- (docs/architecture.md, "Covers"); NULL for covers made before this was kept and for a text EPUB's cover image
+            page INTEGER NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
@@ -817,6 +820,11 @@ internal static class M0001Initial
         {
             // a book's own reading direction; a metadata refresh fills it for the books scanned before (docs/comicinfo.md, "Manga")
             session.Exec("ALTER TABLE book_metadata ADD COLUMN reading_direction TEXT NULL; ALTER TABLE book_metadata ADD COLUMN reading_direction_lock INTEGER NOT NULL DEFAULT 0;");
+        }
+        if (!HasColumn(session, "thumbnail", "page"))
+        {
+            // the page a generated cover was made from (docs/architecture.md, "Covers")
+            session.Exec("ALTER TABLE thumbnail ADD COLUMN page INTEGER NULL;");
         }
         if (!HasColumn(session, "media", "panels_read"))
         {
