@@ -74,7 +74,8 @@ A volume is taken only when it is sure (`IssueLineUp.Sure`, `Covers`):
 Such a volume is used **for the issue list only** (`series_catalogue_match.list_only`): no detail of a book is fetched or changed. That
 still takes "Find in catalogue". The series page says that the server found it; "Forget match" there drops it for
 good. A series without a sure volume is searched again after 90 days or when its title changes (`series_volume_search`), after a
-failure after `FailedRetryHours`. Without an account nothing is searched in the background.
+failure after `FailedRetryHours`. Without an account nothing is searched in the background; saving
+one in the Settings starts the search at once.
 
 ## Retrieving
 

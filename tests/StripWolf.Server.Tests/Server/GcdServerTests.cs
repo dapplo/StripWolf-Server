@@ -150,6 +150,22 @@ public class GcdServerTests
         Assert.Equal(2, fake.Requests.Count);
     }
 
+    [Fact]
+    public async Task Saving_the_account_in_the_settings_starts_the_search_at_once()
+    {
+        var fake = new FakeGcd();
+        var (server, admin, seriesId) = await StartAsync(fake, account: false);
+        using var _ = server;
+        using var __ = admin;
+        Assert.Empty(fake.Requests);
+        (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new Dictionary<string, object>
+        {
+            ["values"] = new Dictionary<string, string> { ["IsbnLookup:GcdUsername"] = "reader", ["IsbnLookup:GcdPassword"] = "secret" },
+        }, Ct)).EnsureSuccessStatusCode();
+        var catalogue = await UntilAsync(async () => (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/missing-books/{seriesId}", Ct)))["catalogue"], "the issue list");
+        Assert.True(catalogue["automatic"]!.GetValue<bool>());
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, true, "sign-in refused: check the comics.org account")]
     [InlineData(HttpStatusCode.TooManyRequests, false, "hourly limit without an account used up")]
