@@ -772,6 +772,11 @@ internal static class M0001Initial
             // the files an import folder cleans up (docs/imports.md, "Files that are no comics"); null: the default list
             session.Exec("ALTER TABLE import_folder ADD COLUMN clean_up TEXT NULL;");
         }
+        if (!HasColumn(session, "series_catalogue_match", "list_only"))
+        {
+            // volumes the server found by itself, for their issue lists only (docs/missing-books.md)
+            session.Exec("ALTER TABLE series_catalogue_match ADD COLUMN list_only INTEGER NOT NULL DEFAULT 0;");
+        }
         if (!HasColumn(session, "upload", "placement"))
         {
             // where an upload goes: AUTO, SERIES or ONESHOT (UploadPlacements); null for the sessions started before
@@ -1710,8 +1715,9 @@ internal static class M0001Initial
     /// the first release and run on every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent
     /// </summary>
     internal const string CatalogueMatchSql = """
-        -- the catalogue volume (a Metron series) an admin matched a series to: the series' books are lined up with its issues by number,
-        -- also books that come later
+        -- the catalogue volume (a series of Metron or the Grand Comics Database) an admin matched a series to: the series' books are
+        -- lined up with its issues by number, also books that come later. list_only: the server found the volume by itself, only its
+        -- issue list is used (what is missing); no book is matched
         CREATE TABLE IF NOT EXISTS series_catalogue_match (
             series_id TEXT PRIMARY KEY NOT NULL REFERENCES series (id) ON DELETE CASCADE,
             source TEXT NOT NULL,
@@ -1719,10 +1725,19 @@ internal static class M0001Initial
             volume_name TEXT NOT NULL,
             year_began INTEGER NULL,
             matched_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
-            matched_date TEXT NOT NULL
+            matched_date TEXT NOT NULL,
+            list_only INTEGER NOT NULL DEFAULT 0
+        ) WITHOUT ROWID;
+        -- the background search for a series' volume by its title (docs/missing-books.md): FOUND, NONE (no sure one: searched again later
+        -- or under a new title), FAILED (tried again), DISMISSED (an admin forgot the volume: not searched again)
+        CREATE TABLE IF NOT EXISTS series_volume_search (
+            series_id TEXT PRIMARY KEY NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            result TEXT NOT NULL,
+            searched_date TEXT NOT NULL
         ) WITHOUT ROWID;
         -- a book of such a series and its issue. state: PENDING (the issue's details are still to be fetched and filled in), APPLIED
-        -- (fields: what was filled), FAILED (Metron could not be asked: tried again), NONE (the volume had no issue with the book's
+        -- (fields: what was filled), FAILED (the catalogue could not be asked: tried again), NONE (the volume had no issue with the book's
         -- number when it was checked: checked again later or when the number changes), SKIPPED (an admin left it unticked: never
         -- matched by itself). number: the book's number when it was matched; by_person: an admin ticked it (else matched by number
         -- when the book came); record: the issue's details as fetched (JSON), so a failed fill does not ask again

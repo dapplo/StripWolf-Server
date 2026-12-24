@@ -72,7 +72,13 @@ public static class LookupSources
     /// </summary>
     public const string Metron = "METRON";
 
-    /// <summary>Every known catalogue</summary>
+    /// <summary>
+    /// The Grand Comics Database (comics.org), a comic database with the issue lists of series of every country: asked for a series'
+    /// volumes and issues ("Find in catalogue"), never about ISBNs or UPCs. Its data is CC BY-SA 4.0: name it where the data is shown
+    /// </summary>
+    public const string Gcd = "GCD";
+
+    /// <summary>The catalogues that can be asked about an ISBN or UPC: the names a configured source list may hold</summary>
     public static IReadOnlyList<string> All { get; } = [Dnb, Bnf, Kb, Loc, OpenLibrary, GoogleBooks, Metron];
 
     /// <summary>The sources for an ISBN of a registration group without a list of its own (<see cref="IsbnSourceGroups"/>)</summary>
@@ -88,6 +94,7 @@ public static class LookupSources
         OpenLibrary => "Open Library",
         GoogleBooks => "Google Books",
         Metron => "Metron",
+        Gcd => "Grand Comics Database",
         _ => source,
     };
 
@@ -101,8 +108,13 @@ public static class LookupSources
         OpenLibrary or "OPEN_LIBRARY" => OpenLibrary,
         GoogleBooks or "GOOGLE_BOOKS" or "GOOGLE" => GoogleBooks,
         Metron => Metron,
+        Gcd => Gcd,
         _ => null,
     };
+
+    /// <summary>The page of a volume in the catalogue (https), or null when its address does not follow from the id</summary>
+    public static string? VolumeUrl(string source, string volumeId) =>
+        source == Gcd && volumeId.Length > 0 && volumeId.All(char.IsAsciiDigit) ? $"https://www.comics.org/series/{volumeId}/" : null;
 }
 
 /// <summary>Helpers shared by the parsers and the merge</summary>

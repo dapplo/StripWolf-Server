@@ -90,6 +90,7 @@ public sealed class UnfinishedWork(TaskQueue queue, ILibraryRepository libraries
         yield return (new LookupIsbnTask(library.Id), token => services.GetRequiredService<IsbnLookup.IsbnLookupService>().HasWorkAsync(library, token));
         yield return (new MatchIsbnByTitleTask(library.Id), token => services.GetRequiredService<IsbnLookup.TitleMatchService>().HasWorkAsync(library, token));
         yield return (new FillMatchedIssuesTask(library.Id), token => services.GetRequiredService<IsbnLookup.SeriesMatchService>().HasWorkAsync(library, token));
+        yield return (new FindIssueListsTask(library.Id), token => services.GetRequiredService<IsbnLookup.VolumeSearchService>().HasWorkAsync(library, token));
         yield return (new FindMissingBooksTask(library.Id), token => services.GetRequiredService<MissingBooks.MissingBooksService>().HasWorkAsync(library, token));
         yield return (new WriteDetailsTask(library.Id), token => services.GetRequiredService<FileDetails.FileDetailsService>().HasWorkAsync(library, token));
     }

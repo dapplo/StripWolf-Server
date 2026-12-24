@@ -2769,16 +2769,19 @@ otherwise); an unknown or hidden series answers **404**.
 
 ### GET admin/series/{id}/catalogue-match/volumes
 
-`?name=` (optional; else the series title without its year) answers `{"name", "year", "canSearch", "volumes": [CatalogueVolumeDto],
-"suggestedId", "matched", "unavailable"}`: Metron's volumes of that name, best first (at most 50). A volume: `{"catalogue": "METRON",
-"id", "name", "yearBegan", "yearEnd", "issueCount", "publisher", "type"}`. `year` is the year in the title or folder name ("(2016)")
+`?name=` (optional; else the series title without its year) and `?catalogue=` (`METRON` or `GCD`, the Grand Comics Database;
+optional, else the one that suits the series; **400** for another) answer `{"catalogue", "catalogues", "name", "year", "canSearch",
+"volumes": [CatalogueVolumeDto], "suggestedId", "matched", "unavailable"}`: that catalogue's volumes of the name, best first (at most
+50); `catalogues` are those that can be asked now. A volume: `{"catalogue", "id", "name", "yearBegan", "yearEnd", "issueCount",
+"publisher", "type", "binding", "language", "url"}` (the last three `null` for Metron). `year` is the year in the title or folder name ("(2016)")
 or in `name`; `suggestedId` the volume that fits, or `null`; `matched` (`{"catalogue", "volumeId", "volumeName", "yearBegan",
-"matchedDate"}`) the series' volume now, or `null`. Without a Metron account `canSearch` is `false` and nothing is asked;
-`unavailable` lists Metron when it could not be asked (as in "ISBN lookup").
+"matchedDate", "automatic"}`) the series' volume now, or `null`; `automatic`: the server found it by itself and uses only its issue
+list. For Metron without an account `canSearch` is `false` and nothing is asked;
+`unavailable` lists the catalogue when it could not be asked (as in "ISBN lookup").
 
 ### GET admin/series/{id}/catalogue-match/issues
 
-`?volume_id=` (digits, **400** otherwise) answers `{"catalogue", "volumeId", "issueCount", "books": [SeriesMatchRowDto], "missing":
+`?catalogue=` (`METRON` or `GCD`) and `?volume_id=` (digits; both required, **400** otherwise) answer `{"catalogue", "volumeId", "issueCount", "books": [SeriesMatchRowDto], "missing":
 [CatalogueIssueDto], "matched", "unavailable"}` and changes nothing. A row, in the series' order: `{"bookId", "name", "number",
 "title", "releaseDate", "thumbnailId", "issue", "reason", "fills", "ticked", "current"}`; `issue` (`{"id", "number", "coverDate",
 "imageUrl"}`) is the volume's issue with the book's number or `null`, `reason` `NO_NUMBER`, `NO_ISSUE`, `SAME_NUMBER` or `null`,
@@ -2790,7 +2793,7 @@ the book's match (`{"catalogue", "volumeId", "issueId", "state", "fields", "byPe
 
 `POST` with `{"volume": CatalogueVolumeDto, "books": [{"bookId", "issueId"}]}` (1 to 2000 books; `issueId` `null` leaves a book out:
 it is then never matched by itself) matches the series and answers `{"matched", "pending", "skipped"}`; `pending` books get their
-issue's details now (about 3 s each). **400** for another catalogue than `METRON` or a malformed id. `DELETE` forgets the series'
+issue's details now (a few seconds each). **400** for another catalogue than `METRON` or `GCD` or a malformed id. `DELETE` forgets the series'
 volume and matches (**204**, **404** when it had none); filled details stay.
 
 ### GET admin/catalogue-covers
@@ -2830,8 +2833,9 @@ A series without gaps is listed only while a remote is known to have a newer boo
 
 What is known to be missing of one series, from what is stored (no remote and no catalogue is asked): `{"complete", "ignored",
 "numbers", "catalogue", "remotes"}`. `numbers` is the series as in the list above, also without gaps; `null` when its numbers do not
-run on. `catalogue` is `null` unless the series is matched to a volume ("Find in catalogue"): `{"catalogue": "METRON", "volumeId",
-"volumeName", "yearBegan", "checkedDate" (null until its issues were fetched), "issueCount", "missing", "announced"}`, the last two
+run on. `catalogue` is `null` unless the series has a volume ("Find in catalogue", or found by the server: `automatic`): `{"catalogue": "METRON" or "GCD", "volumeId",
+"volumeName", "yearBegan", "checkedDate" (null until its issues were fetched), "issueCount", "missing", "announced", "automatic", "url" (the volume's page or
+null)}`; `missing` and `announced`
 as `[{"number", "coverDate"}]`: issues no book is, and those of them whose cover date is still to come.
 
 ### PUT admin/missing-books/{seriesId}

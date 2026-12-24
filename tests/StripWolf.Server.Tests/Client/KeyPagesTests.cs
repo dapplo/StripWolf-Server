@@ -21,6 +21,10 @@ public class KeyPagesTests
         });
     }
 
+    [Fact]
+    public void The_grand_comics_database_password_links_to_making_an_account() =>
+        Assert.Equal("https://www.comics.org/accounts/register/", Assert.Single(KeyPages.ForSetting("IsbnLookup:GcdPassword")).Url);
+
     [Theory]
     [InlineData(RemoteKinds.Komga, "https://komga.example", "https://komga.example/account/api-keys")]
     [InlineData(RemoteKinds.Komga, " http://nas:25600/komga/ ", "http://nas:25600/komga/account/api-keys")]

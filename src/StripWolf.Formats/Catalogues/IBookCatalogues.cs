@@ -41,6 +41,12 @@ public interface IBookCatalogues
     bool CanSearch(string source);
 
     /// <summary>
+    /// Whether <paramref name="source"/> may be asked often, by work nobody waits for: the Grand Comics Database only with an account
+    /// (without one it answers a few requests an hour, which are left to people), the others as <see cref="CanSearch"/>
+    /// </summary>
+    bool CanSearchInBackground(string source) => CanSearch(source);
+
+    /// <summary>
     /// The full record of a search hit known by the catalogue's own id (<see cref="CatalogueHit.RecordId"/>: a Metron issue), as one
     /// hit with the edition's ISBNs (empty for a single issue); <see cref="CatalogueOutcome.NotFound"/> for an unknown id or catalogue
     /// </summary>
@@ -51,6 +57,13 @@ public interface IBookCatalogues
     /// (docs/isbn-lookup.md, "Find in catalogue"), unranked; nothing without a Metron account. Paced like the lookups.
     /// </summary>
     Task<CatalogueListAnswer<CatalogueVolume>> SearchVolumesAsync(string source, string name, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The volumes as <see cref="SearchVolumesAsync(string, string, CancellationToken)"/> finds them, only those of
+    /// <paramref name="filter"/> where the catalogue can tell (the Grand Comics Database; Metron has English volumes only)
+    /// </summary>
+    Task<CatalogueListAnswer<CatalogueVolume>> SearchVolumesAsync(string source, string name, CatalogueVolumeFilter filter, CancellationToken cancellationToken) =>
+        SearchVolumesAsync(source, name, cancellationToken);
 
     /// <summary>Every issue of a volume (a Metron series), in a few paced requests; all or nothing</summary>
     Task<CatalogueListAnswer<CatalogueIssue>> IssuesAsync(string source, string volumeId, CancellationToken cancellationToken);

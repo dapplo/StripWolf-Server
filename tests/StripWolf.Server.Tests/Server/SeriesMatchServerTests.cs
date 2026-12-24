@@ -118,7 +118,7 @@ public class SeriesMatchServerTests
         Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync(prefix + "/titles", Ct)))["catalogues"]!.AsArray());
 
         // the overview: the volume's issues in two requests, each book beside its issue; nothing changes
-        var preview = await TestServer.JsonAsync(await admin.GetAsync(prefix + "/issues?volume_id=2894", Ct));
+        var preview = await TestServer.JsonAsync(await admin.GetAsync(prefix + "/issues?catalogue=METRON&volume_id=2894", Ct));
         Assert.Equal(3, preview["issueCount"]!.GetValue<int>());
         var rows = preview["books"]!.AsArray();
         Assert.Equal(3, rows.Count);
@@ -169,9 +169,9 @@ public class SeriesMatchServerTests
 
         // the series remembers its volume; the overview shows the states, the skipped book unticked
         Assert.Equal("2894", (await TestServer.JsonAsync(await admin.GetAsync(prefix + "/volumes", Ct)))["matched"]!["volumeId"]!.GetValue<string>());
-        await WaitUntilAsync(async () => (await TestServer.JsonAsync(await admin.GetAsync(prefix + "/issues?volume_id=2894", Ct)))["books"]!.AsArray()
+        await WaitUntilAsync(async () => (await TestServer.JsonAsync(await admin.GetAsync(prefix + "/issues?catalogue=METRON&volume_id=2894", Ct)))["books"]!.AsArray()
             .Single(r => r!["bookId"]!.GetValue<string>() == firstId)!["current"]!["state"]!.GetValue<string>() == "APPLIED", "the applied state");
-        var again = (await TestServer.JsonAsync(await admin.GetAsync(prefix + "/issues?volume_id=2894", Ct)))["books"]!.AsArray();
+        var again = (await TestServer.JsonAsync(await admin.GetAsync(prefix + "/issues?catalogue=METRON&volume_id=2894", Ct)))["books"]!.AsArray();
         Assert.False(again.Single(r => r!["bookId"]!.GetValue<string>() == second["bookId"]!.GetValue<string>())!["ticked"]!.GetValue<bool>());
 
         // the volume's issues are kept: the series page names the missing ones without asking Metron
@@ -217,11 +217,15 @@ public class SeriesMatchServerTests
         using var _a = admin;
         var prefix = $"/api/stripwolf/v1/admin/series/{seriesId}/catalogue-match";
 
-        var volumes = await TestServer.JsonAsync(await admin.GetAsync(prefix + "/volumes", Ct));
+        var volumes = await TestServer.JsonAsync(await admin.GetAsync(prefix + "/volumes?catalogue=METRON", Ct));
         Assert.False(volumes["canSearch"]!.GetValue<bool>());
         Assert.Empty(volumes["volumes"]!.AsArray());
         Assert.Empty(fake.Requests);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(prefix + "/issues?volume_id=12x", Ct)).StatusCode);
+        // the Grand Comics Database answers without an account too
+        Assert.Equal(["GCD"], volumes["catalogues"]!.AsArray().Select(c => c!.GetValue<string>()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(prefix + "/volumes?catalogue=DNB", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(prefix + "/issues?volume_id=12", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(prefix + "/issues?catalogue=METRON&volume_id=12x", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/stripwolf/v1/admin/series/nope/catalogue-match/volumes", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(prefix, new
         {

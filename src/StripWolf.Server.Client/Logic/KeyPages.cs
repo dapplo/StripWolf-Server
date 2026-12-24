@@ -7,6 +7,7 @@ public enum KeyPage
     GoogleCredentials,
     MetronSignUp,
     MetronTokens,
+    GcdRegister,
     RemoteApiKeys,
 }
 
@@ -30,6 +31,8 @@ public static class KeyPages
             new(KeyPage.MetronSignUp, "https://metron.cloud/accounts/signup/"),
             new(KeyPage.MetronTokens, "https://metron.cloud/accounts/tokens/"),
         ],
+        // no key: the account's own user name and password
+        "IsbnLookup:GcdPassword" => [new(KeyPage.GcdRegister, "https://www.comics.org/accounts/register/")],
         _ => [],
     };
 

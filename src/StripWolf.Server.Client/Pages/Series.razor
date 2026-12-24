@@ -127,7 +127,7 @@ else
 
     @if (Session.IsAdmin && !_series.Oneshot && _series.BooksCount > 0)
     {
-        <SeriesMissing @ref="_missing" SeriesId="@_series.Id" LibraryId="@_series.LibraryId" />
+        <SeriesMissing @ref="_missing" SeriesId="@_series.Id" LibraryId="@_series.LibraryId" OnFind="() => _matching = true" />
     }
 
     <section class="section" aria-labelledby="books-head">

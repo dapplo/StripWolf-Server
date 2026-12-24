@@ -48,13 +48,33 @@ An admin sees the part "Missing books" on every series page whose numbers run on
 - the **gaps** in its numbers, or that there are none;
 - per **remote server** the missing and the newer numbers it has, with "Choose and retrieve", which opens the Missing books view for this
   series alone (`/admin/libraries?tab=missing-books&series=`); what was retrieved already is named apart;
-- for a series matched with "Find in catalogue" (`isbn-lookup.md`): the **issues of the Metron volume** no book is, apart from those the
-  gaps name already, and issues whose cover date is still to come as "Announced".
+- for a series matched with "Find in catalogue" (`isbn-lookup.md`): the **issues of the catalogue volume** no book is, apart from those the
+  gaps name already, and issues whose cover date is still to come as "Announced". What the Grand Comics Database lists is credited
+  to it (CC BY-SA 4.0) and links to its page. A series without a list has a button to find one.
 
 It loads after the page and shows only what is stored: no remote and no catalogue is asked for it. The issues of a matched volume are
 kept in `series_catalogue_list` and `series_catalogue_issue`, fetched by `FillMatchedIssuesTask` when a series is matched and again
-after 7 days. German, French and Dutch series have no such list, as Metron has no European albums. "Mark as complete" there is the
+after 7 days (30 for a list the server found by itself). European albums are in the Grand Comics Database, not in Metron. "Mark as complete" there is the
 same decision as on the Missing books view and hides all of it.
+
+## Issue lists found by themselves
+
+With a comics.org account (`isbn-lookup.md`, "The Grand Comics Database") and the setting `FindIssueLists` (on by default),
+`FindIssueListsTask` (`VolumeSearchService`, network lane) searches the Grand Comics Database for every series whose numbers run on
+and that has no volume yet, by its name, language and year. At most 25 series an hour are searched, all libraries together, so most
+of the 2,000 requests a day are left to people.
+
+A volume is taken only when it is sure (`IssueLineUp.Sure`, `Covers`):
+
+- it is named like the series (case, accents, punctuation and articles aside) and began in the year of the title, if it has one;
+- it has room for the highest number here, and at least nine in ten of the numbers here are among its issues;
+- several such volumes are taken for one series only when publisher and language are the same (its softcover and hardcover editions);
+  then it is the one with the most issues.
+
+Such a volume is used **for the issue list only** (`series_catalogue_match.list_only`): no detail of a book is fetched or changed. That
+still takes "Find in catalogue". The series page says that the server found it; "Forget match" there drops it for
+good. A series without a sure volume is searched again after 90 days or when its title changes (`series_volume_search`), after a
+failure after `FailedRetryHours`. Without an account nothing is searched in the background.
 
 ## Retrieving
 

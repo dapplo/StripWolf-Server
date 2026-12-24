@@ -2508,16 +2508,16 @@ The link works once, until {1}.</value></data>
   <data name="SettingLabel_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Search titles without a sure match again after (days)</value></data>
   <data name="SettingHint_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>For the library option "Find the ISBN by title". Doubles after every refusal of the catalogue, up to 64 times. The DNB refused title searches already at 20 seconds apart; the catalogue's limit is shared with the ISBN lookups.</value></data>
   <data name="FindInCatalogue" xml:space="preserve"><value>Find in catalogue</value></data>
-  <data name="FindInCatalogueHint" xml:space="preserve"><value>Finds this series' volume in Metron and fills in the books' empty details from their issues, after a preview</value></data>
+  <data name="FindInCatalogueHint" xml:space="preserve"><value>Finds this series in Metron or the Grand Comics Database, shows which numbers are missing and fills in the books' empty details, after a preview</value></data>
   <data name="FindInCatalogueName" xml:space="preserve"><value>Series name</value></data>
   <data name="FindInCatalogueNameHint" xml:space="preserve"><value>Without the year; the year in the series title picks the volume that began then. Change the name when the folder is named after a storyline.</value></data>
-  <data name="FindInCatalogueNoMetron" xml:space="preserve"><value>Series are found in Metron. Enter a Metron API token in Settings (online catalogues) to use it.</value></data>
+  <data name="FindInCatalogueNoMetron" xml:space="preserve"><value>Enter a Metron API token in Settings (ISBN lookup) to find series in Metron.</value></data>
   <data name="FindInCatalogueMatchedTo" xml:space="preserve"><value>This series is matched to {0}: new books are matched to its issues by their number.</value></data>
-  <data name="FindInCatalogueNoVolumes" xml:space="preserve"><value>Metron knows no series by this name. Try another name, for example without a subtitle.</value></data>
+  <data name="FindInCatalogueNoVolumes" xml:space="preserve"><value>{0} knows no series by this name. Try another name, for example without a subtitle.</value></data>
   <data name="FindInCataloguePickVolume" xml:space="preserve"><value>Pick the volume this series is. Several volumes share a name; the year is when it began.</value></data>
   <data name="FindInCatalogueSuggested" xml:space="preserve"><value>fits</value></data>
   <data name="FindInCatalogueCurrent" xml:space="preserve"><value>matched now</value></data>
-  <data name="FindInCatalogueLoadingIssues" xml:space="preserve"><value>Loading the volume's issues (100 per request, a few seconds each)…</value></data>
+  <data name="FindInCatalogueLoadingIssues" xml:space="preserve"><value>Loading the volume's issues (a few seconds)…</value></data>
   <data name="FindInCatalogueSummary" xml:space="preserve"><value>{0} of {1} books have an issue with their number; the volume has {2} issues.</value></data>
   <data name="FindInCatalogueTick" xml:space="preserve"><value>Match {0}</value></data>
   <data name="FindInCatalogueIssueCover" xml:space="preserve"><value>Cover of issue #{0}</value></data>
@@ -2531,17 +2531,17 @@ The link works once, until {1}.</value></data>
   <data name="FindInCatalogueState_PENDING" xml:space="preserve"><value>Matched; details are being fetched</value></data>
   <data name="FindInCatalogueState_APPLIED" xml:space="preserve"><value>Matched; filled in: {0}</value></data>
   <data name="FindInCatalogueState_APPLIED_NONE" xml:space="preserve"><value>Matched; nothing was empty</value></data>
-  <data name="FindInCatalogueState_FAILED" xml:space="preserve"><value>Matched; Metron could not be asked, tried again later</value></data>
+  <data name="FindInCatalogueState_FAILED" xml:space="preserve"><value>Matched; the catalogue could not be asked, tried again later</value></data>
   <data name="FindInCatalogueState_NONE" xml:space="preserve"><value>No issue with its number when last checked</value></data>
   <data name="FindInCatalogueState_SKIPPED" xml:space="preserve"><value>Left out before</value></data>
   <data name="FindInCatalogueMissing" xml:space="preserve"><value>{0} issues of this volume are not in the series</value></data>
-  <data name="FindInCatalogueApplyHint" xml:space="preserve"><value>Apply matches the ticked books and remembers the volume, so new books match by themselves. Each book's details are then fetched from Metron, about 3 seconds per book, and fill only what is empty; a barcode, the OCR or your edits still win. Unticked books are never matched by themselves.</value></data>
+  <data name="FindInCatalogueApplyHint" xml:space="preserve"><value>Apply matches the ticked books and remembers the volume, so new books match by themselves. Each book's details are then fetched from the catalogue, a few seconds per book, and fill only what is empty; a barcode, the OCR or your edits still win. Unticked books are never matched by themselves.</value></data>
   <data name="FindInCatalogueForget" xml:space="preserve"><value>Forget match</value></data>
   <data name="FindInCatalogueForgetHint" xml:space="preserve"><value>The series forgets its volume and new books are no longer matched; details filled in stay</value></data>
   <data name="FindInCatalogueForgotten" xml:space="preserve"><value>The series no longer has a catalogue match.</value></data>
   <data name="FindInCatalogueApply_1" xml:space="preserve"><value>Apply (1 book)</value></data>
   <data name="FindInCatalogueApply_2" xml:space="preserve"><value>Apply ({0} books)</value></data>
-  <data name="FindInCatalogueApplied" xml:space="preserve"><value>Matched {0} books. The details of {1} are being fetched from Metron now, about 3 seconds each.</value></data>
+  <data name="FindInCatalogueApplied" xml:space="preserve"><value>Matched {0} books. The details of {1} are being fetched from the catalogue now, a few seconds each.</value></data>
   <data name="FindInCatalogueIssueCount_1" xml:space="preserve"><value>1 issue</value></data>
   <data name="FindInCatalogueIssueCount_2" xml:space="preserve"><value>{0} issues</value></data>
   <data name="IsbnLookupField_isbn" xml:space="preserve"><value>ISBN</value></data>
@@ -2791,4 +2791,24 @@ The link works once, until {1}.</value></data>
   <data name="BooksLeft_1" xml:space="preserve"><value>1 book left</value></data>
   <data name="BooksLeft_2" xml:space="preserve"><value>{0} books left</value></data>
   <data name="BackgroundWorkHelperHint" xml:space="preserve"><value>Searches books for barcodes and ISBNs on another computer. This server hands out the books and stores the results, which keeps its processor busy too.</value></data>
+  <data name="IsbnUnavailable_7" xml:space="preserve"><value> refused the sign-in (check the comics.org user name and password under Settings); asked again</value></data>
+  <data name="IsbnUnavailable_8" xml:space="preserve"><value> allows only a few requests an hour without an account (enter your comics.org account under Settings); asked again</value></data>
+  <data name="CatalogueName_GCD" xml:space="preserve"><value>Grand Comics Database</value></data>
+  <data name="FindInCatalogueMatchedAuto" xml:space="preserve"><value>The server found {0} by the series' name and uses its issue list to show what is missing. Apply a match to fill in the books' details too, or forget it when it is another series.</value></data>
+  <data name="FindInCatalogueWhere" xml:space="preserve"><value>Where to look</value></data>
+  <data name="FindInCatalogueByTitle" xml:space="preserve"><value>By album title ({0})</value></data>
+  <data name="FindInCatalogueOpenPage" xml:space="preserve"><value>Open in {0}</value></data>
+  <data name="GcdCredit" xml:space="preserve"><value>Data: Grand Comics Database, CC BY-SA 4.0</value></data>
+  <data name="KeyPage_GcdRegister" xml:space="preserve"><value>Create a free comics.org account</value></data>
+  <data name="SettingLabel_IsbnLookup_GcdUsername" xml:space="preserve"><value>Grand Comics Database user name</value></data>
+  <data name="SettingLabel_IsbnLookup_GcdPassword" xml:space="preserve"><value>Grand Comics Database password</value></data>
+  <data name="SettingLabel_IsbnLookup_FindIssueLists" xml:space="preserve"><value>Find issue lists in the background</value></data>
+  <data name="SettingHint_IsbnLookup_GcdUsername" xml:space="preserve"><value>Of your free comics.org account. Its issue lists show which numbers of a series exist, European albums included. Without an account it allows 30 requests an hour, with one 2,000 a day.</value></data>
+  <data name="SettingHint_IsbnLookup_GcdPassword" xml:space="preserve"><value>Used with the user name. Sent only to www.comics.org (HTTPS).</value></data>
+  <data name="SettingHint_IsbnLookup_FindIssueLists" xml:space="preserve"><value>With a Grand Comics Database account: searches your numbered series there by name in the background, 25 an hour, so their pages show which numbers are missing. The books themselves are not changed.</value></data>
+  <data name="TaskType_FindIssueLists" xml:space="preserve"><value>Finding issue lists</value></data>
+  <data name="TaskHint_FindIssueLists" xml:space="preserve"><value>Searches your series in the Grand Comics Database, to know which numbers exist.</value></data>
+  <data name="SeriesMissingAutomatic" xml:space="preserve"><value>Found by the series' name. Is it another series?</value></data>
+  <data name="SeriesMissingNoList" xml:space="preserve"><value>No list of all numbers yet.</value></data>
+  <data name="SeriesMissingCatalogue" xml:space="preserve"><value>Catalogue</value></data>
 </root>

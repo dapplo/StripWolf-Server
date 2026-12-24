@@ -168,11 +168,45 @@ public static partial class IssueLineUp
         type is not null && (type.Contains("Trade", StringComparison.OrdinalIgnoreCase) || type.Contains("Hardcover", StringComparison.OrdinalIgnoreCase)
             || type.Contains("Omnibus", StringComparison.OrdinalIgnoreCase) || type.Contains("Graphic Novel", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>A name to compare: folded, without a leading "the" and without punctuation ("The Amazing Spider-Man" → "amazingspiderman")</summary>
+    /// <summary>
+    /// The volume a series surely is, for work nobody looks at (docs/missing-books.md, "Issue lists found by themselves"), or null: one
+    /// named like the series, from its year when the title has one, with room for its highest number. Several such volumes are
+    /// taken for one series only when they have the same publisher and language: its softcover and hardcover editions, which number
+    /// alike; the one with the most issues, then the older. A volume with fewer issues than the highest number is sure only when it is
+    /// the only one of that name (it may begin later than 1). Whether its issues have the series' numbers is still to be checked (<see cref="Covers"/>).
+    /// </summary>
+    public static CatalogueVolume? Sure(IReadOnlyList<CatalogueVolume> volumes, string seriesName, int? year, IReadOnlyCollection<int> numbers)
+    {
+        var wanted = NameKey(seriesName);
+        var same = volumes.Where(v => NameKey(v.Name) == wanted && !IsCollected(v.Type) && (year is null || v.YearBegan == year)).DistinctBy(v => v.Id).ToList();
+        if (same.Count == 0 || numbers.Count == 0)
+        {
+            return null;
+        }
+        var fitting = same.Where(v => v.IssueCount >= numbers.Max()).ToList();
+        if (fitting.Count == 0)
+        {
+            return same.Count == 1 ? same[0] : null;
+        }
+        return fitting.Select(v => (v.Publisher, v.Language)).Distinct().Count() > 1 ? null
+            : fitting.OrderByDescending(v => v.IssueCount).ThenBy(v => v.YearBegan ?? int.MaxValue).ThenBy(v => v.Id, StringComparer.Ordinal).First();
+    }
+
+    /// <summary>Whether the issues are those of a series with these numbers: they have at least nine in ten of them</summary>
+    public static bool Covers(IReadOnlyList<CatalogueIssue> issues, IReadOnlyCollection<int> numbers)
+    {
+        var known = issues.Select(i => NumberKey(i.Number)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return numbers.Count > 0 && numbers.Count(n => known.Contains(n.ToString(CultureInfo.InvariantCulture))) * 10 >= numbers.Count * 9;
+    }
+
+    /// <summary>
+    /// A name to compare: folded, without punctuation and without an article at its start or, behind a comma, at its end ("The Amazing
+    /// Spider-Man" → "amazingspiderman"; "De Rode Ridder" and "Rode Ridder, De" → "roderidder")
+    /// </summary>
     public static string NameKey(string name)
     {
-        var trimmed = name.Trim();
-        return SearchText.Fold(TheWord().IsMatch(trimmed) ? trimmed[4..] : trimmed);
+        var trimmed = LeadingArticle().Replace(name.Trim(), "");
+        return SearchText.Fold(TrailingArticle().Replace(trimmed, ""));
     }
 
     [GeneratedRegex(@"\s*[\(\[](?<inner>[^\(\)\[\]]*)[\)\]]\s*$")]
@@ -181,6 +215,9 @@ public static partial class IssueLineUp
     [GeneratedRegex(@"^\s*(?<year>(?:19|20)\d\d)\s*(?:-\s*(?:(?:19|20)\d\d)?\s*)?$")]
     private static partial Regex YearOnly();
 
-    [GeneratedRegex(@"^the\s", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex TheWord();
+    [GeneratedRegex(@"^(?:the|de|het|der|die|das|le|la|les)\s+(?=\S)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LeadingArticle();
+
+    [GeneratedRegex(@"(?<=\S),\s*(?:the|de|het|der|die|das|le|la|les)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TrailingArticle();
 }

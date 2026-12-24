@@ -801,6 +801,10 @@ public static class Text
                 CatalogueName(u.Source) + L("IsbnUnavailable_5") + After(u.Until),
             "RATE_LIMITED" when u.Problem == "sign-in refused: check the Metron API token" =>
                 CatalogueName(u.Source) + L("IsbnUnavailable_6") + After(u.Until),
+            "RATE_LIMITED" when u.Problem == "sign-in refused: check the comics.org account" =>
+                CatalogueName(u.Source) + L("IsbnUnavailable_7") + After(u.Until),
+            "RATE_LIMITED" when u.Problem == "hourly limit without an account used up" =>
+                CatalogueName(u.Source) + L("IsbnUnavailable_8") + After(u.Until),
             "RATE_LIMITED" => CatalogueName(u.Source) + L("IsbnUnavailable_2") + After(u.Until),
             _ => CatalogueName(u.Source) + L("IsbnUnavailable_3") + (string.IsNullOrWhiteSpace(u.Problem) ? "" : " (" + u.Problem + ")") + L("IsbnUnavailable_4"),
         }));
@@ -820,6 +824,7 @@ public static class Text
         "OPENLIBRARY" => L("CatalogueName_OPENLIBRARY"),
         "GOOGLEBOOKS" => L("CatalogueName_GOOGLEBOOKS"),
         "METRON" => L("CatalogueName_METRON"),
+        "GCD" => L("CatalogueName_GCD"),
         _ => source,
     };
 
@@ -924,8 +929,13 @@ public static class Text
     public static string FindInCatalogueName => L("FindInCatalogueName");
     public static string FindInCatalogueNameHint => L("FindInCatalogueNameHint");
     public static string FindInCatalogueNoMetron => L("FindInCatalogueNoMetron");
-    public static string FindInCatalogueMatchedTo(string volume) => F("FindInCatalogueMatchedTo", volume);
-    public static string FindInCatalogueNoVolumes => L("FindInCatalogueNoVolumes");
+    public static string FindInCatalogueMatchedTo(string volume, bool automatic) => automatic
+        ? F("FindInCatalogueMatchedAuto", volume) : F("FindInCatalogueMatchedTo", volume);
+    public static string FindInCatalogueWhere => L("FindInCatalogueWhere");
+    public static string FindInCatalogueByTitle(IReadOnlyList<string> catalogues) => F("FindInCatalogueByTitle", string.Join(", ", catalogues));
+    public static string FindInCatalogueOpenPage(string catalogue) => F("FindInCatalogueOpenPage", CatalogueName(catalogue));
+    public static string GcdCredit => L("GcdCredit");
+    public static string FindInCatalogueNoVolumes(string catalogue) => F("FindInCatalogueNoVolumes", CatalogueName(catalogue));
     public static string FindInCataloguePickVolume => L("FindInCataloguePickVolume");
     public static string FindInCatalogueSuggested => L("FindInCatalogueSuggested");
     public static string FindInCatalogueCurrent => L("FindInCatalogueCurrent");
@@ -1797,6 +1807,7 @@ public static class Text
         "LookupIsbn" => L("TaskType_LookupIsbn"),
         "MatchIsbnByTitle" => L("TaskType_MatchIsbnByTitle"),
         "FillMatchedIssues" => L("TaskType_FillMatchedIssues"),
+        "FindIssueLists" => L("TaskType_FindIssueLists"),
         "FindMissingBooks" => L("TaskType_FindMissingBooks"),
         "WriteDetails" => L("TaskType_WriteDetails"),
         "AutomaticCovers" => L("TaskType_AutomaticCovers"),
@@ -1832,6 +1843,7 @@ public static class Text
         "LookupIsbn" => L("TaskHint_LookupIsbn"),
         "MatchIsbnByTitle" => L("TaskHint_MatchIsbnByTitle"),
         "FillMatchedIssues" => L("TaskHint_FillMatchedIssues"),
+        "FindIssueLists" => L("TaskHint_FindIssueLists"),
         "FindMissingBooks" => L("TaskHint_FindMissingBooks"),
         "WriteDetails" => L("TaskHint_WriteDetails"),
         "AutomaticCovers" => L("TaskHint_AutomaticCovers"),
@@ -2234,6 +2246,7 @@ public static class Text
         Logic.KeyPage.GoogleCredentials => L("KeyPage_GoogleCredentials"),
         Logic.KeyPage.MetronSignUp => L("KeyPage_MetronSignUp"),
         Logic.KeyPage.MetronTokens => L("KeyPage_MetronTokens"),
+        Logic.KeyPage.GcdRegister => L("KeyPage_GcdRegister"),
         _ => L("KeyPage_RemoteApiKeys"),
     };
     public static string SyncApiKeyKeep(string hint) => hint.Length > 0 ? F("SyncApiKeyKeep_1", hint) : L("SyncApiKeyKeep_2");
@@ -2851,6 +2864,9 @@ public static class Text
         "IsbnLookup:MetronApiToken" => L("SettingLabel_IsbnLookup_MetronApiToken"),
         "IsbnLookup:MetronUsername" => L("SettingLabel_IsbnLookup_MetronUsername"),
         "IsbnLookup:MetronPassword" => L("SettingLabel_IsbnLookup_MetronPassword"),
+        "IsbnLookup:GcdUsername" => L("SettingLabel_IsbnLookup_GcdUsername"),
+        "IsbnLookup:GcdPassword" => L("SettingLabel_IsbnLookup_GcdPassword"),
+        "IsbnLookup:FindIssueLists" => L("SettingLabel_IsbnLookup_FindIssueLists"),
         "IsbnLookup:RequestIntervalMilliseconds" => L("SettingLabel_IsbnLookup_RequestIntervalMilliseconds"),
         "IsbnLookup:TimeoutSeconds" => L("SettingLabel_IsbnLookup_TimeoutSeconds"),
         "IsbnLookup:NotFoundRetryDays" => L("SettingLabel_IsbnLookup_NotFoundRetryDays"),
@@ -2912,6 +2928,9 @@ public static class Text
         "IsbnLookup:MetronApiToken" => L("SettingHint_IsbnLookup_MetronApiToken"),
         "IsbnLookup:MetronUsername" => L("SettingHint_IsbnLookup_MetronUsername"),
         "IsbnLookup:MetronPassword" => L("SettingHint_IsbnLookup_MetronPassword"),
+        "IsbnLookup:GcdUsername" => L("SettingHint_IsbnLookup_GcdUsername"),
+        "IsbnLookup:GcdPassword" => L("SettingHint_IsbnLookup_GcdPassword"),
+        "IsbnLookup:FindIssueLists" => L("SettingHint_IsbnLookup_FindIssueLists"),
         "IsbnLookup:TitleMatchIntervalSeconds" => L("SettingHint_IsbnLookup_TitleMatchIntervalSeconds"),
         "Ocr:Threads" => L("SettingHint_Ocr_Threads"),
         "Ocr:DetectionSide" => L("SettingHint_Ocr_DetectionSide"),
@@ -3334,6 +3353,9 @@ public static class Text
     public static string SeriesMissingNoMore => L("SeriesMissingNoMore");
     public static string SeriesMissingAnnounced => L("SeriesMissingAnnounced");
     public static string SeriesMissingNewer => L("SeriesMissingNewer");
+    public static string SeriesMissingAutomatic => L("SeriesMissingAutomatic");
+    public static string SeriesMissingCatalogue => L("SeriesMissingCatalogue");
+    public static string SeriesMissingNoList => L("SeriesMissingNoList");
     public static string SeriesMissingFetching => L("SeriesMissingFetching");
     public static string SeriesMissingMore(int n) => F("SeriesMissingMore_1", N(n));
     public static string SeriesMissingChoose => L("SeriesMissingChoose");

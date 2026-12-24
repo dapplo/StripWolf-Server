@@ -20,7 +20,29 @@ public static class CatalogueMatchStates
 }
 
 /// <summary>The volume a series is matched to</summary>
-public sealed record SeriesCatalogueMatch(string SeriesId, string Source, string VolumeId, string VolumeName, int? YearBegan, DateTime MatchedDate);
+/// <param name="ListOnly">The server found the volume by itself: only its issue list is used, to name what is missing; its books are not
+/// matched to the issues, until an admin applies a match</param>
+public sealed record SeriesCatalogueMatch(string SeriesId, string Source, string VolumeId, string VolumeName, int? YearBegan, DateTime MatchedDate, bool ListOnly = false);
+
+/// <summary>What a background search for a series' volume came to (<c>series_volume_search.result</c>, docs/missing-books.md)</summary>
+public static class VolumeSearchResults
+{
+    /// <summary>A volume was found (<see cref="SeriesCatalogueMatch.ListOnly"/>)</summary>
+    public const string Found = "FOUND";
+
+    /// <summary>No sure volume: searched again after a while or when the title changes</summary>
+    public const string None = "NONE";
+
+    /// <summary>The catalogue could not be asked: tried again later</summary>
+    public const string Failed = "FAILED";
+
+    /// <summary>An admin forgot the series' volume: never searched by itself again</summary>
+    public const string Dismissed = "DISMISSED";
+}
+
+/// <summary>A series whose volume is to be searched for</summary>
+/// <param name="Language">Its own language, empty when it has none</param>
+public sealed record VolumeSearchSeries(string SeriesId, string Title, string Folder, string Language);
 
 /// <summary>A book's match to an issue of its series' volume</summary>
 /// <param name="IssueId">The issue, empty for <see cref="CatalogueMatchStates.None"/> and <see cref="CatalogueMatchStates.Skipped"/></param>
@@ -57,20 +79,21 @@ public interface ICatalogueMatchRepository
     Task<int> SaveAsync(SeriesCatalogueMatch volume, IReadOnlyList<(string BookId, string Number, string? IssueId)> books, string? userId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Forgets the series' volume and its books' matches (what was filled stays); false when it had none</summary>
+    /// <summary>Forgets the series' volume and its books' matches (what was filled stays), and never searches one by itself again; false when it had none</summary>
     Task<bool> ForgetAsync(string seriesId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The library's matches whose details are to be fetched, of one series or of every series: pending ones, and failed ones
-    /// checked before <paramref name="retryFailedBefore"/>; books not deleted, at most <paramref name="max"/>
+    /// checked before <paramref name="retryFailedBefore"/>; books not deleted, at most <paramref name="max"/>, of the catalogues
+    /// <paramref name="sources"/>
     /// </summary>
-    Task<List<PendingCatalogueMatch>> ListPendingAsync(string libraryId, string? seriesId, DateTime retryFailedBefore, int max, CancellationToken cancellationToken = default);
+    Task<List<PendingCatalogueMatch>> ListPendingAsync(string libraryId, string? seriesId, IReadOnlyCollection<string> sources, DateTime retryFailedBefore, int max, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The library's matched series with books to line up by themselves: books with a number and no match yet, or a
     /// <see cref="CatalogueMatchStates.None"/> checked before <paramref name="retryNoneBefore"/> or for another number; with those books
     /// </summary>
-    Task<List<(SeriesCatalogueMatch Volume, List<(string BookId, string Number)> Books)>> ListNewBooksAsync(string libraryId, DateTime retryNoneBefore,
+    Task<List<(SeriesCatalogueMatch Volume, List<(string BookId, string Number)> Books)>> ListNewBooksAsync(string libraryId, IReadOnlyCollection<string> sources, DateTime retryNoneBefore,
         CancellationToken cancellationToken = default);
 
     /// <summary>The stored issues of the volume the series is matched to, or null when it is not matched or they were not fetched yet</summary>
@@ -79,17 +102,36 @@ public interface ICatalogueMatchRepository
     /// <summary>Stores the issues of a series' volume in place of the earlier ones; nothing when the series is matched to another volume meanwhile</summary>
     Task SaveIssueListAsync(SeriesCatalogueMatch volume, IReadOnlyList<CatalogueIssue> issues, CancellationToken cancellationToken = default);
 
-    /// <summary>The library's matched series (or the one given) whose issues were never stored or before <paramref name="checkedBefore"/>, the oldest first</summary>
-    Task<List<SeriesCatalogueMatch>> ListDueIssueListsAsync(string libraryId, string? seriesId, DateTime checkedBefore, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// The library's matched series (or the one given) of <paramref name="sources"/> whose issues were never stored or before
+    /// <paramref name="checkedBefore"/> (<paramref name="listOnlyBefore"/> for a volume the server found by itself), the oldest first
+    /// </summary>
+    Task<List<SeriesCatalogueMatch>> ListDueIssueListsAsync(string libraryId, string? seriesId, IReadOnlyCollection<string> sources, DateTime checkedBefore, DateTime listOnlyBefore, CancellationToken cancellationToken = default);
 
     /// <summary>Whether <see cref="ListPendingAsync"/>, <see cref="ListNewBooksAsync"/> or <see cref="ListDueIssueListsAsync"/> would find anything</summary>
-    Task<bool> HasWorkAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, DateTime listsCheckedBefore, CancellationToken cancellationToken = default);
+    Task<bool> HasWorkAsync(string libraryId, IReadOnlyCollection<string> sources, DateTime retryFailedBefore, DateTime retryNoneBefore, DateTime listsCheckedBefore,
+        DateTime listOnlyBefore, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Records books lined up by themselves with the series' volume: an issue (<see cref="CatalogueMatchStates.Pending"/>) or none
     /// (<see cref="CatalogueMatchStates.None"/>); a book an admin matched or skipped meanwhile is left as it is
     /// </summary>
     Task RecordLinedUpAsync(SeriesCatalogueMatch volume, IReadOnlyList<(string BookId, string Number, string? IssueId)> books, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The library's series without a volume, by title, that a background search is due for: never searched, without a sure volume
+    /// before <paramref name="retryNoneBefore"/> or under another title, or failed before <paramref name="retryFailedBefore"/>; no
+    /// one-shots, none marked complete, none whose volume an admin forgot
+    /// </summary>
+    Task<List<VolumeSearchSeries>> ListVolumeSearchesAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Records a background search for the volume of a series (<see cref="VolumeSearchResults"/>) under its title, and with a
+    /// <paramref name="volume"/> matches the series to it (<see cref="SeriesCatalogueMatch.ListOnly"/>) with its issues; nothing is
+    /// matched when the series got a volume meanwhile
+    /// </summary>
+    Task SaveVolumeSearchAsync(string seriesId, string title, string result, SeriesCatalogueMatch? volume, IReadOnlyList<CatalogueIssue> issues,
+        CancellationToken cancellationToken = default);
 
     /// <summary>A fetch that failed (<see cref="CatalogueMatchStates.Failed"/>), when the book still has that issue</summary>
     Task MarkFailedAsync(string bookId, string issueId, CancellationToken cancellationToken = default);
