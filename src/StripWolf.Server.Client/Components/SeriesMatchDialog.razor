@@ -145,7 +145,10 @@
                 {
                     <p class="notice warn" role="alert">@Text.IsbnUnavailable(_preview.Unavailable)</p>
                 }
-                <p class="hint" data-testid="series-match-summary">@Text.FindInCatalogueSummary(_preview.Books.Count(b => b.Issue is not null), _preview.Books.Count, _preview.IssueCount)</p>
+                @if (_preview.IssueCount > 0 || _preview.Unavailable.Count == 0)
+                {
+                    <p class="hint" data-testid="series-match-summary">@Text.FindInCatalogueSummary(_preview.Books.Count(b => b.Issue is not null), _preview.Books.Count, _preview.IssueCount, _preview.Missing.Count, _preview.Unavailable.Count == 0)</p>
+                }
                 <ul class="match-list" data-testid="series-match-books">
                     @{ var covers = _preview.Books.Any(b => b.Issue?.ImageUrl is not null); }
                     @foreach (var row in _preview.Books)

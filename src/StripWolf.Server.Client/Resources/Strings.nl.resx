@@ -2521,13 +2521,18 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="FindInCatalogueSuggested" xml:space="preserve"><value>past</value></data>
   <data name="FindInCatalogueCurrent" xml:space="preserve"><value>nu gekoppeld</value></data>
   <data name="FindInCatalogueLoadingIssues" xml:space="preserve"><value>De nummers van het volume worden geladen (enkele seconden)…</value></data>
-  <data name="FindInCatalogueSummary" xml:space="preserve"><value>{0} van {1} boeken hebben een nummer met hun nummer; het volume heeft {2} nummers.</value></data>
+  <data name="FindInCatalogueSummary_FoundAll_1" xml:space="preserve"><value>Uw boek is gevonden in de catalogus.</value></data>
+  <data name="FindInCatalogueSummary_FoundAll_2" xml:space="preserve"><value>Alle {0} boeken zijn gevonden in de catalogus.</value></data>
+  <data name="FindInCatalogueSummary_FoundNone" xml:space="preserve"><value>Geen van uw boeken is gevonden in de catalogus.</value></data>
+  <data name="FindInCatalogueSummary_FoundSome" xml:space="preserve"><value>Gevonden in de catalogus: {0} van uw {1} boeken.</value></data>
+  <data name="FindInCatalogueSummary_Complete" xml:space="preserve"><value>De reeks heeft {0}, er ontbreekt er dus geen.</value></data>
+  <data name="FindInCatalogueSummary_Incomplete" xml:space="preserve"><value>De reeks heeft {0}; u mist er {1}.</value></data>
   <data name="FindInCatalogueTick" xml:space="preserve"><value>{0} koppelen</value></data>
   <data name="FindInCatalogueIssueCover" xml:space="preserve"><value>Omslag van nummer #{0}</value></data>
   <data name="FindInCatalogueIssue_1" xml:space="preserve"><value>Nummer #{0}</value></data>
   <data name="FindInCatalogueIssue_2" xml:space="preserve"><value>Nummer #{0}, {1}</value></data>
   <data name="FindInCatalogueReason_NO_NUMBER" xml:space="preserve"><value>Het boek heeft geen nummer</value></data>
-  <data name="FindInCatalogueReason_NO_ISSUE" xml:space="preserve"><value>Het volume heeft geen nummer met dit nummer</value></data>
+  <data name="FindInCatalogueReason_NO_ISSUE" xml:space="preserve"><value>Niet gevonden: de catalogus kent geen boek met dit nummer</value></data>
   <data name="FindInCatalogueReason_SAME_NUMBER" xml:space="preserve"><value>een ander boek heeft hetzelfde nummer: controleer dit voor u het aanvinkt</value></data>
   <data name="FindInCatalogueFills" xml:space="preserve"><value>Vult aan: {0}</value></data>
   <data name="FindInCatalogueFillsNothing" xml:space="preserve"><value>Niets leegs aan te vullen (de link en ontbrekende reeksgegevens komen erbij)</value></data>
@@ -2535,9 +2540,9 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="FindInCatalogueState_APPLIED" xml:space="preserve"><value>Gekoppeld; aangevuld: {0}</value></data>
   <data name="FindInCatalogueState_APPLIED_NONE" xml:space="preserve"><value>Gekoppeld; niets was leeg</value></data>
   <data name="FindInCatalogueState_FAILED" xml:space="preserve"><value>Gekoppeld; de catalogus was niet bereikbaar, later opnieuw geprobeerd</value></data>
-  <data name="FindInCatalogueState_NONE" xml:space="preserve"><value>Geen nummer met zijn nummer bij de laatste controle</value></data>
+  <data name="FindInCatalogueState_NONE" xml:space="preserve"><value>Bij de laatste controle niet gevonden in de catalogus</value></data>
   <data name="FindInCatalogueState_SKIPPED" xml:space="preserve"><value>Eerder weggelaten</value></data>
-  <data name="FindInCatalogueMissing" xml:space="preserve"><value>{0} nummers van dit volume ontbreken in de reeks</value></data>
+  <data name="FindInCatalogueMissing" xml:space="preserve"><value>Ontbreekt in uw reeks: {0}</value></data>
   <data name="FindInCatalogueApplyHint" xml:space="preserve"><value>Toepassen koppelt de aangevinkte boeken en onthoudt het volume, zodat nieuwe boeken vanzelf gekoppeld worden. Daarna worden de gegevens van elk boek uit de catalogus gehaald, enkele seconden per boek, en vullen alleen wat leeg is; een barcode, de OCR of uw wijzigingen winnen nog steeds. Niet aangevinkte boeken worden nooit vanzelf gekoppeld.</value></data>
   <data name="FindInCatalogueForget" xml:space="preserve"><value>Koppeling vergeten</value></data>
   <data name="FindInCatalogueForgetHint" xml:space="preserve"><value>De reeks vergeet haar volume en nieuwe boeken worden niet meer gekoppeld; aangevulde gegevens blijven</value></data>

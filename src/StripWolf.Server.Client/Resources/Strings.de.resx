@@ -2521,13 +2521,18 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="FindInCatalogueSuggested" xml:space="preserve"><value>passt</value></data>
   <data name="FindInCatalogueCurrent" xml:space="preserve"><value>jetzt zugeordnet</value></data>
   <data name="FindInCatalogueLoadingIssues" xml:space="preserve"><value>Die Hefte des Bandes werden geladen (einige Sekunden)…</value></data>
-  <data name="FindInCatalogueSummary" xml:space="preserve"><value>{0} von {1} Büchern haben ein Heft mit ihrer Nummer; der Band hat {2} Hefte.</value></data>
+  <data name="FindInCatalogueSummary_FoundAll_1" xml:space="preserve"><value>Ihr Buch wurde im Katalog gefunden.</value></data>
+  <data name="FindInCatalogueSummary_FoundAll_2" xml:space="preserve"><value>Alle {0} Bücher wurden im Katalog gefunden.</value></data>
+  <data name="FindInCatalogueSummary_FoundNone" xml:space="preserve"><value>Keines Ihrer Bücher wurde im Katalog gefunden.</value></data>
+  <data name="FindInCatalogueSummary_FoundSome" xml:space="preserve"><value>Im Katalog gefunden: {0} Ihrer {1} Bücher.</value></data>
+  <data name="FindInCatalogueSummary_Complete" xml:space="preserve"><value>Die Reihe hat {0}, es fehlt also keines.</value></data>
+  <data name="FindInCatalogueSummary_Incomplete" xml:space="preserve"><value>Die Reihe hat {0}; Ihnen fehlen {1}.</value></data>
   <data name="FindInCatalogueTick" xml:space="preserve"><value>{0} zuordnen</value></data>
   <data name="FindInCatalogueIssueCover" xml:space="preserve"><value>Cover von Heft #{0}</value></data>
   <data name="FindInCatalogueIssue_1" xml:space="preserve"><value>Heft #{0}</value></data>
   <data name="FindInCatalogueIssue_2" xml:space="preserve"><value>Heft #{0}, {1}</value></data>
   <data name="FindInCatalogueReason_NO_NUMBER" xml:space="preserve"><value>Das Buch hat keine Nummer</value></data>
-  <data name="FindInCatalogueReason_NO_ISSUE" xml:space="preserve"><value>Der Band hat kein Heft mit dieser Nummer</value></data>
+  <data name="FindInCatalogueReason_NO_ISSUE" xml:space="preserve"><value>Nicht gefunden: Der Katalog führt kein Buch mit dieser Nummer</value></data>
   <data name="FindInCatalogueReason_SAME_NUMBER" xml:space="preserve"><value>ein anderes Buch hat dieselbe Nummer: vor dem Ankreuzen prüfen</value></data>
   <data name="FindInCatalogueFills" xml:space="preserve"><value>Füllt aus: {0}</value></data>
   <data name="FindInCatalogueFillsNothing" xml:space="preserve"><value>Nichts Leeres auszufüllen (der Link und fehlende Reihenangaben kommen dazu)</value></data>
@@ -2535,9 +2540,9 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="FindInCatalogueState_APPLIED" xml:space="preserve"><value>Zugeordnet; ausgefüllt: {0}</value></data>
   <data name="FindInCatalogueState_APPLIED_NONE" xml:space="preserve"><value>Zugeordnet; nichts war leer</value></data>
   <data name="FindInCatalogueState_FAILED" xml:space="preserve"><value>Zugeordnet; der Katalog war nicht erreichbar, später neu versucht</value></data>
-  <data name="FindInCatalogueState_NONE" xml:space="preserve"><value>Bei der letzten Prüfung kein Heft mit seiner Nummer</value></data>
+  <data name="FindInCatalogueState_NONE" xml:space="preserve"><value>Bei der letzten Prüfung nicht im Katalog gefunden</value></data>
   <data name="FindInCatalogueState_SKIPPED" xml:space="preserve"><value>Zuvor ausgelassen</value></data>
-  <data name="FindInCatalogueMissing" xml:space="preserve"><value>{0} Hefte dieses Bandes fehlen in der Reihe</value></data>
+  <data name="FindInCatalogueMissing" xml:space="preserve"><value>In Ihrer Reihe fehlen: {0}</value></data>
   <data name="FindInCatalogueApplyHint" xml:space="preserve"><value>Übernehmen ordnet die angekreuzten Bücher zu und merkt sich den Band, damit neue Bücher sich selbst zuordnen. Danach werden die Angaben jedes Buchs aus dem Katalog geholt, einige Sekunden pro Buch, und füllen nur Leeres aus; ein Barcode, die OCR oder Ihre Änderungen gewinnen weiterhin. Nicht angekreuzte Bücher werden nie von selbst zugeordnet.</value></data>
   <data name="FindInCatalogueForget" xml:space="preserve"><value>Zuordnung vergessen</value></data>
   <data name="FindInCatalogueForgetHint" xml:space="preserve"><value>Die Reihe vergisst ihren Band und neue Bücher werden nicht mehr zugeordnet; ausgefüllte Angaben bleiben</value></data>

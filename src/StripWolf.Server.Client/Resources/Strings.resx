@@ -2521,13 +2521,18 @@ The link works once, until {1}.</value></data>
   <data name="FindInCatalogueSuggested" xml:space="preserve"><value>fits</value></data>
   <data name="FindInCatalogueCurrent" xml:space="preserve"><value>matched now</value></data>
   <data name="FindInCatalogueLoadingIssues" xml:space="preserve"><value>Loading the volume's issues (a few seconds)…</value></data>
-  <data name="FindInCatalogueSummary" xml:space="preserve"><value>{0} of {1} books have an issue with their number; the volume has {2} issues.</value></data>
+  <data name="FindInCatalogueSummary_FoundAll_1" xml:space="preserve"><value>Your book was found in the catalogue.</value></data>
+  <data name="FindInCatalogueSummary_FoundAll_2" xml:space="preserve"><value>All {0} of your books were found in the catalogue.</value></data>
+  <data name="FindInCatalogueSummary_FoundNone" xml:space="preserve"><value>None of your books were found in the catalogue.</value></data>
+  <data name="FindInCatalogueSummary_FoundSome" xml:space="preserve"><value>Found in the catalogue: {0} of your {1} books.</value></data>
+  <data name="FindInCatalogueSummary_Complete" xml:space="preserve"><value>The series has {0}, so none are missing.</value></data>
+  <data name="FindInCatalogueSummary_Incomplete" xml:space="preserve"><value>The series has {0}; you are missing {1}.</value></data>
   <data name="FindInCatalogueTick" xml:space="preserve"><value>Match {0}</value></data>
   <data name="FindInCatalogueIssueCover" xml:space="preserve"><value>Cover of issue #{0}</value></data>
   <data name="FindInCatalogueIssue_1" xml:space="preserve"><value>Issue #{0}</value></data>
   <data name="FindInCatalogueIssue_2" xml:space="preserve"><value>Issue #{0}, {1}</value></data>
   <data name="FindInCatalogueReason_NO_NUMBER" xml:space="preserve"><value>The book has no number</value></data>
-  <data name="FindInCatalogueReason_NO_ISSUE" xml:space="preserve"><value>The volume has no issue with this number</value></data>
+  <data name="FindInCatalogueReason_NO_ISSUE" xml:space="preserve"><value>Not found: the catalogue lists no book with this number</value></data>
   <data name="FindInCatalogueReason_SAME_NUMBER" xml:space="preserve"><value>another book has this number too: check before you tick it</value></data>
   <data name="FindInCatalogueFills" xml:space="preserve"><value>Fills in: {0}</value></data>
   <data name="FindInCatalogueFillsNothing" xml:space="preserve"><value>Nothing empty to fill in (the link and missing series details are added)</value></data>
@@ -2535,9 +2540,9 @@ The link works once, until {1}.</value></data>
   <data name="FindInCatalogueState_APPLIED" xml:space="preserve"><value>Matched; filled in: {0}</value></data>
   <data name="FindInCatalogueState_APPLIED_NONE" xml:space="preserve"><value>Matched; nothing was empty</value></data>
   <data name="FindInCatalogueState_FAILED" xml:space="preserve"><value>Matched; the catalogue could not be asked, tried again later</value></data>
-  <data name="FindInCatalogueState_NONE" xml:space="preserve"><value>No issue with its number when last checked</value></data>
+  <data name="FindInCatalogueState_NONE" xml:space="preserve"><value>Not found in the catalogue when last checked</value></data>
   <data name="FindInCatalogueState_SKIPPED" xml:space="preserve"><value>Left out before</value></data>
-  <data name="FindInCatalogueMissing" xml:space="preserve"><value>{0} issues of this volume are not in the series</value></data>
+  <data name="FindInCatalogueMissing" xml:space="preserve"><value>Missing from your series: {0}</value></data>
   <data name="FindInCatalogueApplyHint" xml:space="preserve"><value>Apply matches the ticked books and remembers the volume, so new books match by themselves. Each book's details are then fetched from the catalogue, a few seconds per book, and fill only what is empty; a barcode, the OCR or your edits still win. Unticked books are never matched by themselves.</value></data>
   <data name="FindInCatalogueForget" xml:space="preserve"><value>Forget match</value></data>
   <data name="FindInCatalogueForgetHint" xml:space="preserve"><value>The series forgets its volume and new books are no longer matched; details filled in stay</value></data>

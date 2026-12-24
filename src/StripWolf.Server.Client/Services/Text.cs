@@ -946,7 +946,23 @@ public static class Text
     public static string FindInCatalogueSuggested => L("FindInCatalogueSuggested");
     public static string FindInCatalogueCurrent => L("FindInCatalogueCurrent");
     public static string FindInCatalogueLoadingIssues => L("FindInCatalogueLoadingIssues");
-    public static string FindInCatalogueSummary(int placed, int books, int issues) => F("FindInCatalogueSummary", N(placed), N(books), N(issues));
+    /// <summary>
+    /// How many of the series' books the catalogue has (matched by number), and whether the series is complete. That second part is left
+    /// out without the catalogue's whole list (<paramref name="complete"/> false), as nothing can be said about missing books then.
+    /// </summary>
+    public static string FindInCatalogueSummary(int found, int books, int inSeries, int missing, bool complete)
+    {
+        var summary = found == 0 ? L("FindInCatalogueSummary_FoundNone")
+            : found < books ? F("FindInCatalogueSummary_FoundSome", N(found), N(books))
+            : books == 1 ? L("FindInCatalogueSummary_FoundAll_1")
+            : F("FindInCatalogueSummary_FoundAll_2", N(books));
+        if (!complete || inSeries == 0)
+        {
+            return summary;
+        }
+        return summary + " " + (missing == 0 ? F("FindInCatalogueSummary_Complete", BooksCount(inSeries))
+            : F("FindInCatalogueSummary_Incomplete", BooksCount(inSeries), N(missing)));
+    }
     public static string FindInCatalogueTick(string name) => F("FindInCatalogueTick", name);
     public static string FindInCatalogueIssueCover(string number) => F("FindInCatalogueIssueCover", number);
     public static string FindInCatalogueIssue(string number, string? month) => month is null ? F("FindInCatalogueIssue_1", number) : F("FindInCatalogueIssue_2", number, month);
