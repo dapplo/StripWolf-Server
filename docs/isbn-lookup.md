@@ -350,7 +350,8 @@ Its API, version 2 (`https://www.comics.org/api/v2/`, `GcdParser`), is read as f
   the title has one, and without it again when nothing began then. Editions of one series (softcover, hardcover) are series of their
   own, so the dialog shows the binding and links to the series' page.
 - **Issues** (`issues/?series=&variant_of=false`, 200 per page, at most 25 pages): number and date. Variants (reprints, other
-  covers) are left out, as are issues without a number (`[nn]`); a number in brackets is one that is not printed on the issue. The
+  covers) are left out, as are issues without a number (`[nn]`); a number in brackets is one that is not printed on the issue, and brackets behind a number
+  name a special edition of that issue (`9 [Jubiläumsausgabe]`), which counts as the same number (`IssueLineUp.NumberKey`). The
   covers are not used: their addresses expire.
 - **Details** (`issues/{id}/`, one request per matched book): title, date, publisher, credits of the comic stories and the cover, the
   synopsis when there is a single story, the ISBN, and the issue's page as a link.

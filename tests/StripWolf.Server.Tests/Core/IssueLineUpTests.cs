@@ -85,9 +85,28 @@ public class IssueLineUpTests
     [InlineData("1a", "1a")]
     [InlineData("1.MU", "1.mu")]
     [InlineData("12.5", "12.5")]
+    [InlineData("9 [Jubiläumsausgabe]", "9")]
+    [InlineData("[4]", "[4]")]
     [InlineData("", null)]
     [InlineData(null, null)]
     public void Numbers_are_compared_without_leading_zeros(string? number, string? key) => Assert.Equal(key, IssueLineUp.NumberKey(number));
+
+    /// <summary>As comics.org lists "Die Schiffbrüchigen von Ythaq": #9 also as a limited anniversary edition</summary>
+    [Fact]
+    public void A_special_edition_is_the_issue_of_its_number()
+    {
+        CatalogueIssue[] issues = [new("1", "8", null, null), new("2", "9 [Jubiläumsausgabe]", null, null), new("3", "9", null, null), new("4", "10 [Vorzugsausgabe]", null, null)];
+
+        // the regular #9 is here: its special edition is not missing
+        IssueLineUpBook[] books = [new("a", "8"), new("b", "9")];
+        Assert.Equal(["10 [Vorzugsausgabe]"], IssueLineUp.Missing(books, issues).Select(i => i.Number));
+        Assert.Equal(["1", "3"], IssueLineUp.Place(books, issues).Select(place => place.Issue!.Id));
+        // both are missing: one entry, the regular one
+        Assert.Equal(["9", "10 [Vorzugsausgabe]"], IssueLineUp.Missing([books[0]], issues).Select(i => i.Number));
+        // only the special edition is listed: a book with its number is that issue
+        Assert.Empty(IssueLineUp.Missing([.. books, new("c", "10")], issues));
+        Assert.True(IssueLineUp.Covers(issues, [8, 9, 10]));
+    }
 
     [Fact]
     public void Books_get_the_issue_of_their_number()
