@@ -758,3 +758,11 @@ export async function serverIsUp() {
         return false;
     }
 }
+
+// Brings a field into the middle of the page and puts the cursor in it (a value that has to be corrected)
+export function focusField(id) {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.scrollIntoView({ block: 'center' });
+    field.focus({ preventScroll: true });
+}

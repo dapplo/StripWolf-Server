@@ -567,9 +567,8 @@
   <data name="EmptyTrashAfterScan" xml:space="preserve"><value>Empty trash after scan</value></data>
   <data name="WatchForChanges" xml:space="preserve"><value>Watch for changes</value></data>
   <data name="WatchForChangesHint" xml:space="preserve"><value>New, changed, moved and deleted files are picked up by themselves, without a full scan. Changes wait until the folder has been quiet for the settle time, so copies and renames in progress are not imported half-way. Keep a scan interval as a safety net: changes made over a network share by another computer may not be noticed.</value></data>
-  <data name="WatchSettleSeconds" xml:space="preserve"><value>Settle time (seconds)</value></data>
-  <data name="WatchSettleSecondsHint" xml:space="preserve"><value>How long nothing may change in a folder before its changes are imported (2 to 3600).</value></data>
-  <data name="WatchSettleSecondsRange" xml:space="preserve"><value>The settle time must be 2 to 3600 seconds.</value></data>
+  <data name="WatchSettleSeconds" xml:space="preserve"><value>Settle time</value></data>
+  <data name="WatchSettleSecondsHint" xml:space="preserve"><value>How long nothing may change in a folder before its changes are imported.</value></data>
   <data name="ScanForceModifiedTime" xml:space="preserve"><value>Series time from its newest file</value></data>
   <data name="SeriesCover" xml:space="preserve"><value>Series cover</value></data>
   <data name="HashFiles" xml:space="preserve"><value>Hash files</value></data>
@@ -1310,10 +1309,10 @@
   <data name="SyncResult" xml:space="preserve"><value>Result</value></data>
   <data name="SyncTook" xml:space="preserve"><value>Took</value></data>
   <data name="SyncSettings" xml:space="preserve"><value>Settings</value></data>
-  <data name="SyncDownloadLimit" xml:space="preserve"><value>Download speed limit (KB/s)</value></data>
-  <data name="SyncDownloadLimitHint" xml:space="preserve"><value>How fast syncs of this server may download, all together. 0: no limit. Keeps a sync from filling your internet connection.</value></data>
-  <data name="SyncUploadLimit" xml:space="preserve"><value>Upload speed limit (KB/s)</value></data>
-  <data name="SyncUploadLimitHint" xml:space="preserve"><value>How fast other servers may copy from this one, all together. 0: no limit.</value></data>
+  <data name="SyncDownloadLimit" xml:space="preserve"><value>Limit the download speed</value></data>
+  <data name="SyncDownloadLimitHint" xml:space="preserve"><value>How fast syncs of this server may download, all together. Keeps a sync from filling your internet connection.</value></data>
+  <data name="SyncUploadLimit" xml:space="preserve"><value>Limit the upload speed</value></data>
+  <data name="SyncUploadLimitHint" xml:space="preserve"><value>How fast other servers may copy from this one, all together.</value></data>
   <data name="SyncShared" xml:space="preserve"><value>Libraries other servers may copy from</value></data>
   <data name="SyncSharedHint" xml:space="preserve"><value>Another StripWolf Server copies with the API key of a user who has the role "Sync to other servers", and only from these libraries, as far as that user can see them. None by default.</value></data>
   <data name="SyncSettingsSaved" xml:space="preserve"><value>Sync settings saved.</value></data>
@@ -1414,9 +1413,8 @@
   <data name="Role_editor" xml:space="preserve"><value>Editor</value></data>
   <data name="Role_translator" xml:space="preserve"><value>Translator</value></data>
   <data name="AdminSettings" xml:space="preserve"><value>Settings</value></data>
-  <data name="ScanDiskReads" xml:space="preserve"><value>Books read from disk at once</value></data>
-  <data name="ScanDiskReadsHint" xml:space="preserve"><value>How many books a scan reads from the disk at the same time (0 to 16). 0 uses the server setting, which reads as many as the scan analyzes. Spinning disks can be faster with fewer: try 2 or 1 for a two-disk mirror, and compare the MB/s while a scan runs.</value></data>
-  <data name="ScanDiskReadsRange" xml:space="preserve"><value>Books read from disk at once must be 0 to 16.</value></data>
+  <data name="ScanDiskReads" xml:space="preserve"><value>Own limit for books read from disk at once</value></data>
+  <data name="ScanDiskReadsHint" xml:space="preserve"><value>How many books a scan reads from the disk at the same time. Spinning disks can be faster with fewer: try 2 or 1 for a two-disk mirror, and compare the MB/s while a scan runs.</value></data>
   <data name="HashPages" xml:space="preserve"><value>Find repeated pages</value></data>
   <data name="HashPagesHint" xml:space="preserve"><value>Finds pages that recur in many books, such as a scanner's credit page or a publisher's advert, from the checksums the archives store (no extra reading). Under Libraries, Repeated pages you mark one once and readers skip it in every book. Files are never changed.</value></data>
   <data name="RepeatedPages" xml:space="preserve"><value>Repeated pages</value></data>
@@ -1452,7 +1450,6 @@
   <data name="SettingsSecretSet" xml:space="preserve"><value>A key is saved (it is never shown again). Type a new one to replace it.</value></data>
   <data name="SettingsSecretUnset" xml:space="preserve"><value>No key saved.</value></data>
   <data name="SettingsSecretClear" xml:space="preserve"><value>Remove the key</value></data>
-  <data name="SettingsMiB" xml:space="preserve"><value>MiB</value></data>
   <data name="Import" xml:space="preserve"><value>Import</value></data>
   <data name="ImportTitle" xml:space="preserve"><value>Import folders</value></data>
   <data name="ImportIntro" xml:space="preserve"><value>Put new comics (a Humble Bundle download, a new album) into a library's import folder. The server checks each file, finds out which series it belongs to (ComicInfo.xml, file and folder name, the ISBN of its barcode and the online catalogues, when the library allows them) and places it into the library's write folder, under the series' naming. When it is not sure, the file waits here for you. The original stays in the import folder's hidden .imported folder for a while, so a placement can be undone.</value></data>
@@ -1563,8 +1560,8 @@
   <data name="SettingsGroup_isbnLookup" xml:space="preserve"><value>ISBN lookup</value></data>
   <data name="SettingsGroup_ocr" xml:space="preserve"><value>Text recognition (OCR)</value></data>
   <data name="SettingLabel_ScanOnStartup" xml:space="preserve"><value>Scan all libraries when the server starts</value></data>
-  <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Books analyzed at the same time</value></data>
-  <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Books read from disk at the same time</value></data>
+  <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Choose how many books are analyzed at the same time</value></data>
+  <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Limit how many books are read from disk at the same time</value></data>
   <data name="SettingLabel_IdentificationSpeed" xml:space="preserve"><value>Speed of the barcode and OCR search</value></data>
   <data name="TaskType_IdentificationTest" xml:space="preserve"><value>Barcode and OCR test</value></data>
   <data name="SettingLabel_IdentificationReadAhead" xml:space="preserve"><value>Read the next book ahead for the barcode and OCR search</value></data>
@@ -1594,63 +1591,62 @@
   <data name="IdentificationWorkersOcr_2" xml:space="preserve"><value>{0} (OCR {1})</value></data>
   <data name="BooksPerMinute_1" xml:space="preserve"><value>{0} books/min</value></data>
   <data name="SettingLabel_ImageWorkers" xml:space="preserve"><value>Images decoded at the same time</value></data>
-  <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Longest analysis of one book (minutes)</value></data>
-  <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Make way for readers (milliseconds)</value></data>
+  <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Stop the analysis of a book that takes too long</value></data>
+  <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Slow scans down after somebody read a page</value></data>
   <data name="SettingLabel_ConvertOnScan" xml:space="preserve"><value>Convert PDFs and EPUBs right after a scan</value></data>
-  <data name="SettingLabel_ConversionReserveBytes" xml:space="preserve"><value>Free space to keep while converting</value></data>
+  <data name="SettingLabel_ConversionReserveBytes" xml:space="preserve"><value>Keep disk space free while converting</value></data>
   <data name="SettingLabel_ConversionQueueMax" xml:space="preserve"><value>Conversions readers may wait for</value></data>
-  <data name="SettingLabel_ConvertedCacheMaxBytes" xml:space="preserve"><value>Size of the converted-books cache</value></data>
+  <data name="SettingLabel_ConvertedCacheMaxBytes" xml:space="preserve"><value>Keep converted books in a cache</value></data>
   <data name="SettingLabel_OpenArchives" xml:space="preserve"><value>Archives kept open</value></data>
-  <data name="SettingLabel_ArchiveIdleSeconds" xml:space="preserve"><value>Close an unused archive after (seconds)</value></data>
-  <data name="SettingLabel_PdfRenderLongEdge" xml:space="preserve"><value>Long edge of a rendered PDF page (pixels)</value></data>
+  <data name="SettingLabel_ArchiveIdleSeconds" xml:space="preserve"><value>Close an unused archive after</value></data>
+  <data name="SettingLabel_PdfRenderLongEdge" xml:space="preserve"><value>Long edge of a rendered PDF page</value></data>
   <data name="SettingLabel_PdfJpegQuality" xml:space="preserve"><value>JPEG quality of PDF pages</value></data>
   <data name="SettingLabel_PdfMaxPages" xml:space="preserve"><value>Most pages of a PDF</value></data>
-  <data name="SettingLabel_PdfRenderTimeoutSeconds" xml:space="preserve"><value>Longest rendering of a PDF page (seconds)</value></data>
-  <data name="SettingLabel_PdfConversionRenderTimeoutSeconds" xml:space="preserve"><value>Longest rendering of a PDF page for a conversion (seconds)</value></data>
-  <data name="SettingLabel_PageCacheMaxBytes" xml:space="preserve"><value>Size of the PDF page cache</value></data>
+  <data name="SettingLabel_PdfRenderTimeoutSeconds" xml:space="preserve"><value>Longest rendering of a PDF page</value></data>
+  <data name="SettingLabel_PdfConversionRenderTimeoutSeconds" xml:space="preserve"><value>Longest rendering of a PDF page for a conversion</value></data>
+  <data name="SettingLabel_PageCacheMaxBytes" xml:space="preserve"><value>Keep rendered PDF pages in a cache</value></data>
   <data name="SettingLabel_UploadMaxBytes" xml:space="preserve"><value>Largest uploaded file</value></data>
-  <data name="SettingLabel_UploadReserveBytes" xml:space="preserve"><value>Free space to keep after an upload</value></data>
+  <data name="SettingLabel_UploadReserveBytes" xml:space="preserve"><value>Keep disk space free after an upload</value></data>
   <data name="SettingLabel_UploadSessionsPerUser" xml:space="preserve"><value>Uploads per user at a time</value></data>
   <data name="SettingLabel_UploadSessionsTotal" xml:space="preserve"><value>Uploads on the server at a time</value></data>
   <data name="SettingLabel_UploadWorkers" xml:space="preserve"><value>Uploads checked at the same time</value></data>
-  <data name="SettingLabel_SessionHours" xml:space="preserve"><value>Browser sign-in lasts (hours)</value></data>
-  <data name="SettingLabel_RememberMeDays" xml:space="preserve"><value>"Remember me" lasts (days)</value></data>
+  <data name="SettingLabel_SessionHours" xml:space="preserve"><value>Browser sign-in lasts</value></data>
+  <data name="SettingLabel_RememberMeDays" xml:space="preserve"><value>"Remember me" lasts</value></data>
   <data name="SettingLabel_MinPasswordLength" xml:space="preserve"><value>Shortest new password</value></data>
   <data name="SettingLabel_PublicUrl" xml:space="preserve"><value>Public address of the server</value></data>
   <data name="SettingLabel_ServerName" xml:space="preserve"><value>Server name shown in apps</value></data>
-  <data name="SettingLabel_PairingMinutes" xml:space="preserve"><value>Pairing codes work for (minutes)</value></data>
-  <data name="SettingLabel_IdleTrimSeconds" xml:space="preserve"><value>Give memory back after idle (seconds)</value></data>
+  <data name="SettingLabel_PairingMinutes" xml:space="preserve"><value>Pairing codes work for</value></data>
+  <data name="SettingLabel_IdleTrimSeconds" xml:space="preserve"><value>Give memory back when nothing happens</value></data>
   <data name="SettingLabel_KeepDatabaseCached" xml:space="preserve"><value>Keep the database in memory</value></data>
   <data name="SettingLabel_IsbnLookup_Sources" xml:space="preserve"><value>Catalogues for other ISBNs</value></data>
   <data name="SettingLabel_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Catalogues per ISBN group</value></data>
   <data name="SettingLabel_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Google Books API key</value></data>
   <data name="SettingLabel_IsbnLookup_ContactEmail" xml:space="preserve"><value>Contact address for catalogues</value></data>
-  <data name="SettingLabel_IsbnLookup_RequestIntervalMilliseconds" xml:space="preserve"><value>Pause between requests to one catalogue (milliseconds)</value></data>
-  <data name="SettingLabel_IsbnLookup_TimeoutSeconds" xml:space="preserve"><value>Longest request (seconds)</value></data>
-  <data name="SettingLabel_IsbnLookup_NotFoundRetryDays" xml:space="preserve"><value>Ask again about unknown ISBNs after (days)</value></data>
-  <data name="SettingLabel_IsbnLookup_FailedRetryHours" xml:space="preserve"><value>Retry failed lookups after (hours)</value></data>
+  <data name="SettingLabel_IsbnLookup_RequestIntervalMilliseconds" xml:space="preserve"><value>Pause between requests to one catalogue</value></data>
+  <data name="SettingLabel_IsbnLookup_TimeoutSeconds" xml:space="preserve"><value>Longest request</value></data>
+  <data name="SettingLabel_IsbnLookup_NotFoundRetryDays" xml:space="preserve"><value>Ask again about unknown ISBNs after</value></data>
+  <data name="SettingLabel_IsbnLookup_FailedRetryHours" xml:space="preserve"><value>Retry failed lookups after</value></data>
   <data name="SettingLabel_Ocr_MaxTextPages" xml:space="preserve"><value>Text pages read per book</value></data>
   <data name="SettingLabel_Ocr_Threads" xml:space="preserve"><value>Threads per page</value></data>
-  <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Page size for finding lines (pixels)</value></data>
-  <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>0: the number of processors, at most 4. Fewer keep a small NAS responsive during a scan.</value></data>
-  <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>0: no limit. 1 or 2 can help spinning disks; on SSDs and most NAS volumes a limit makes scans slower.</value></data>
+  <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Page size for finding lines</value></data>
+  <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>Fewer keep a small NAS responsive during a scan.</value></data>
+  <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>1 or 2 can help spinning disks; on SSDs and most NAS volumes a limit makes scans slower.</value></data>
   <data name="SettingHint_IdentificationSpeed" xml:space="preserve"><value>How many books are searched for a barcode or read by OCR at the same time. Each book read by OCR at the same time needs about 200 MB of memory, so a server with little memory reads fewer. Readers always come first.</value></data>
   <data name="SettingChoice_IdentificationSpeed_QUIET" xml:space="preserve"><value>Quiet: one book at a time</value></data>
   <data name="SettingChoice_IdentificationSpeed_BALANCED" xml:space="preserve"><value>Balanced: half the processors</value></data>
   <data name="SettingChoice_IdentificationSpeed_FAST" xml:space="preserve"><value>Fast: all processors but one</value></data>
   <data name="SettingHint_ImageWorkers" xml:space="preserve"><value>Covers, thumbnails and page conversions. Each one needs memory for a whole page.</value></data>
-  <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Guards against a stalled network share. 0: no limit.</value></data>
-  <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>After a page is read, scans slow down for this long so reading stays fast. 0: off.</value></data>
+  <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Guards against a stalled network share.</value></data>
+  <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>Scans slow down for this long after each page, so reading stays fast.</value></data>
   <data name="SettingHint_ConvertOnScan" xml:space="preserve"><value>Off: PDFs and EPUBs are converted only when first read, and new libraries do not convert by default.</value></data>
   <data name="SettingHint_ConversionReserveBytes" xml:space="preserve"><value>Below this, conversions pause instead of failing.</value></data>
   <data name="SettingHint_ConversionQueueMax" xml:space="preserve"><value>More requests are refused until some are done (background conversions do not count).</value></data>
   <data name="SettingHint_OpenArchives" xml:space="preserve"><value>Comic files kept open so turning pages is fast.</value></data>
-  <data name="SettingHint_PdfJpegQuality" xml:space="preserve"><value>1 to 100.</value></data>
   <data name="SettingHint_UploadReserveBytes" xml:space="preserve"><value>Uploads are refused when less space would be left.</value></data>
   <data name="SettingHint_SessionHours" xml:space="preserve"><value>Without "remember me".</value></data>
   <data name="SettingHint_MinPasswordLength" xml:space="preserve"><value>Only for new passwords.</value></data>
   <data name="SettingHint_PublicUrl" xml:space="preserve"><value>The address apps should use, e.g. https://comics.example.org. Empty: the address the browser used.</value></data>
-  <data name="SettingHint_IdleTrimSeconds" xml:space="preserve"><value>Without requests or background work for this long, the server frees caches and memory. 0: off.</value></data>
+  <data name="SettingHint_IdleTrimSeconds" xml:space="preserve"><value>Without requests or background work for this long, the server frees caches and memory.</value></data>
   <data name="SettingHint_KeepDatabaseCached" xml:space="preserve"><value>Keeps the database in the file cache when memory is given back, so admin pages and searches stay fast. Off: less memory in use, but the first pages after an idle time read the database from disk again (slow on NAS disks).</value></data>
   <data name="SettingHint_IsbnLookup_Sources" xml:space="preserve"><value>Comma separated, in order: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS, METRON (with a Metron account). Empty: OPENLIBRARY, GOOGLEBOOKS.</value></data>
   <data name="SettingHint_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>One line per ISBN prefix, e.g. 978-90: KB, OPENLIBRARY. Replaces the built-in list of that prefix; NONE asks nobody.</value></data>
@@ -1780,18 +1776,16 @@
   <data name="ScanHistoryBooks_1" xml:space="preserve"><value>{0} · {1}</value></data>
   <data name="ScanHistoryErrors_1" xml:space="preserve"><value>{0} errors</value></data>
   <data name="ScanAnalysisTook_1" xml:space="preserve"><value>reading {0}</value></data>
-  <data name="ScanWorkersLabel" xml:space="preserve"><value>Books analyzed at once</value></data>
-  <data name="ScanWorkersHint" xml:space="preserve"><value>How many books a scan of this library analyzes at the same time (0 to 16). 0 uses the server setting. A test run on the Scan speed page measures the best value.</value></data>
-  <data name="ScanWorkersRange" xml:space="preserve"><value>Books analyzed at once must be 0 to 16.</value></data>
-  <data name="ScanReadKilobytesLabel" xml:space="preserve"><value>Read size (KiB)</value></data>
-  <data name="ScanReadKilobytesHint" xml:space="preserve"><value>How much a scan asks the disk for in one read when it reads a book, 64 to 16384 KiB. 0 uses the server setting (1024).</value></data>
-  <data name="ScanReadKilobytesRange" xml:space="preserve"><value>The read size must be 0 or 64 to 16384 KiB.</value></data>
+  <data name="ScanWorkersLabel" xml:space="preserve"><value>Own number of books analyzed at once</value></data>
+  <data name="ScanWorkersHint" xml:space="preserve"><value>How many books a scan of this library analyzes at the same time. A test run on the Scan speed page measures the best value.</value></data>
+  <data name="ScanReadKilobytesLabel" xml:space="preserve"><value>Own read size</value></data>
+  <data name="ScanReadKilobytesHint" xml:space="preserve"><value>How much a scan asks the disk for in one read when it reads a book.</value></data>
   <data name="BackgroundPriority" xml:space="preserve"><value>Background priority</value></data>
   <data name="BackgroundPriorityHint" xml:space="preserve"><value>Which library gets its background work first (file hashing, conversions to CBZ, barcode and OCR searches, repeated pages, panels). Low waits until every other library is done; scans and reading are never held back.</value></data>
   <data name="BackgroundPriority_High" xml:space="preserve"><value>High</value></data>
   <data name="BackgroundPriority_Normal" xml:space="preserve"><value>Normal</value></data>
   <data name="BackgroundPriority_Low" xml:space="preserve"><value>Low</value></data>
-  <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Scan read size (KiB)</value></data>
+  <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Scan read size</value></data>
   <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>How much a scan reads from a book in one request. Larger reads mean fewer requests to the disk. A library can set its own; a test run measures it.</value></data>
   <data name="AccessAttempts" xml:space="preserve"><value>Access attempts</value></data>
   <data name="AccessIntro" xml:space="preserve"><value>Who used the server without being signed in: the sign-in page, wrong passwords or API keys, and scanners trying paths like /wp-login.php. One line per address and day, with a counter instead of every request. Signed-in readers are never listed.</value></data>
@@ -1838,7 +1832,7 @@
   <data name="AccessClearConfirm" xml:space="preserve"><value>Delete every noted address and request? New ones are noted again while the access log is on.</value></data>
   <data name="AccessCleared" xml:space="preserve"><value>The access log is empty.</value></data>
   <data name="SettingLabel_AccessLog_Enabled" xml:space="preserve"><value>Note access attempts</value></data>
-  <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Keep access attempts (days)</value></data>
+  <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Keep access attempts</value></data>
   <data name="SettingHint_AccessLog_Enabled" xml:space="preserve"><value>Requests without sign-in, one line per address and day (Access attempts page).</value></data>
   <data name="SettingHint_AccessLog_RetentionDays" xml:space="preserve"><value>Older days are deleted.</value></data>
   <data name="PillPlaceholder" xml:space="preserve"><value>Pick or type…</value></data>
@@ -1950,12 +1944,12 @@
   <data name="IdentificationFileForgetConfirm" xml:space="preserve"><value>Forget the stored identification results? Books keep the results they took over; books scanned later are read as usual.</value></data>
   <data name="SettingsGroup_backups" xml:space="preserve"><value>Backups</value></data>
   <data name="SettingLabel_Backup_Enabled" xml:space="preserve"><value>Back up on a schedule</value></data>
-  <data name="SettingLabel_Backup_IntervalHours" xml:space="preserve"><value>Hours between backups</value></data>
-  <data name="SettingLabel_Backup_KeepHours" xml:space="preserve"><value>Keep every backup of the last hours</value></data>
-  <data name="SettingLabel_Backup_KeepDays" xml:space="preserve"><value>Then one per day, for days</value></data>
-  <data name="SettingLabel_Backup_KeepWeeks" xml:space="preserve"><value>Then one per week, for weeks</value></data>
-  <data name="SettingLabel_Backup_KeepMonths" xml:space="preserve"><value>Then one per month, for months</value></data>
-  <data name="SettingLabel_Backup_KeepUpgrades" xml:space="preserve"><value>Backups before upgrades to keep</value></data>
+  <data name="SettingLabel_Backup_IntervalHours" xml:space="preserve"><value>Time between backups</value></data>
+  <data name="SettingLabel_Backup_KeepHours" xml:space="preserve"><value>Keep every recent backup</value></data>
+  <data name="SettingLabel_Backup_KeepDays" xml:space="preserve"><value>Then keep one backup per day</value></data>
+  <data name="SettingLabel_Backup_KeepWeeks" xml:space="preserve"><value>Then keep one backup per week</value></data>
+  <data name="SettingLabel_Backup_KeepMonths" xml:space="preserve"><value>Then keep one backup per month</value></data>
+  <data name="SettingLabel_Backup_KeepUpgrades" xml:space="preserve"><value>Keep backups made before upgrades</value></data>
   <data name="SettingHint_Backup_Enabled" xml:space="preserve"><value>Backups before upgrades, deletions and restores are made either way.</value></data>
   <data name="SettingHint_Backup_IntervalHours" xml:space="preserve"><value>Skipped while nothing changed, but at least one backup a day.</value></data>
   <data name="SettingHint_Backup_KeepHours" xml:space="preserve"><value>The folder and the restore without asking are set in the container (StripWolf__Backup__Path, StripWolf__Backup__RestoreFrom).</value></data>
@@ -2458,26 +2452,23 @@ The link works once, until {1}.</value></data>
   <data name="ResetBySetting" xml:space="preserve"><value>Set a password myself</value></data>
   <data name="CancelSetupLink" xml:space="preserve"><value>Cancel link</value></data>
   <data name="MakeSetupLink" xml:space="preserve"><value>Make link</value></data>
-  <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Setup links work for (days)</value></data>
+  <data name="SettingLabel_SetupLinkDays" xml:space="preserve"><value>Setup links work for</value></data>
   <data name="SettingHint_SetupLinkDays" xml:space="preserve"><value>How long a new user can choose a password with the link an admin made.</value></data>
   <data name="SettingsTimeFrom" xml:space="preserve"><value>From</value></data>
   <data name="SettingsTimeTo" xml:space="preserve"><value>Until</value></data>
-  <data name="SettingsTimeClear" xml:space="preserve"><value>No time slot</value></data>
   <data name="SettingsServerTime_2" xml:space="preserve"><value>The server’s clock decides: it is {0} there now (UTC{1}). In a container the TZ variable sets its time zone.</value></data>
-  <data name="SettingLabel_IdentificationSlot" xml:space="preserve"><value>Time slot with another speed</value></data>
+  <data name="SettingLabel_IdentificationSlot" xml:space="preserve"><value>Use another speed at certain times</value></data>
   <data name="SettingHint_IdentificationSlot" xml:space="preserve"><value>Between these two times of every day the barcode and OCR search runs at the speed chosen below, for example fast at night and quiet by day. A slot may run over midnight. A running search changes over at its next book.</value></data>
   <data name="SettingLabel_IdentificationSlotSpeed" xml:space="preserve"><value>Speed inside the time slot</value></data>
-  <data name="SettingHint_IdentificationSlotSpeed" xml:space="preserve"><value>Counts only while a time slot is set.</value></data>
   <data name="SettingsGroup_temperature" xml:space="preserve"><value>Processor and temperature</value></data>
-  <data name="SettingLabel_CpuLimitPercent" xml:space="preserve"><value>Use at most this much of the processor (%)</value></data>
-  <data name="SettingHint_CpuLimitPercent" xml:space="preserve"><value>Background work (scans, conversions, barcodes, OCR) takes short rests so the server stays at about this share of all processor cores on average. It runs cooler and takes longer: at 80 about a quarter. Reading and what you start yourself on one book are not slowed down. 100: no limit.</value></data>
+  <data name="SettingLabel_CpuLimitPercent" xml:space="preserve"><value>Limit how much of the processor is used</value></data>
+  <data name="SettingHint_CpuLimitPercent" xml:space="preserve"><value>Background work (scans, conversions, barcodes, OCR) takes short rests so the server stays at about this share of all processor cores on average. It runs cooler and takes longer: at 80 about a quarter. Reading and what you start yourself on one book are not slowed down.</value></data>
   <data name="SettingLabel_HeatGuard" xml:space="preserve"><value>Slow down or pause when the server runs hot</value></data>
   <data name="SettingHint_HeatGuard" xml:space="preserve"><value>Reads the processor temperature every 10 seconds. When it gets warm, background work runs one book at a time with rests; when it gets hot, it pauses and goes on by itself once the server has cooled down. Reading is never slowed down. Does nothing where no temperature can be read (see the Server page).</value></data>
-  <data name="SettingLabel_HeatSlowCelsius" xml:space="preserve"><value>Slow down from (°C)</value></data>
-  <data name="SettingHint_HeatSlowCelsius" xml:space="preserve"><value>0: 20 °C below the limit, 75 °C on a Synology. The Server page shows the limit and where it comes from.</value></data>
-  <data name="SettingLabel_HeatPauseCelsius" xml:space="preserve"><value>Pause from (°C)</value></data>
-  <data name="SettingHint_HeatPauseCelsius" xml:space="preserve"><value>0: 10 °C below the limit, 85 °C on a Synology, which shuts itself down at 95 °C.</value></data>
-  <data name="SettingLabel_HeatCoolDownCelsius" xml:space="preserve"><value>Cool down by (°C)</value></data>
+  <data name="SettingLabel_HeatSlowCelsius" xml:space="preserve"><value>Own temperature for slowing down</value></data>
+  <data name="SettingHint_HeatSlowCelsius" xml:space="preserve"><value>The Server page shows the limit and where it comes from.</value></data>
+  <data name="SettingLabel_HeatPauseCelsius" xml:space="preserve"><value>Own temperature for pausing</value></data>
+  <data name="SettingLabel_HeatCoolDownCelsius" xml:space="preserve"><value>Cool down by</value></data>
   <data name="SettingHint_HeatCoolDownCelsius" xml:space="preserve"><value>How far the temperature must fall below a threshold, for 30 seconds, before the work speeds up again, so it does not switch back and forth.</value></data>
   <data name="SettingLabel_HeatSensor" xml:space="preserve"><value>Sensor</value></data>
   <data name="SettingHint_HeatSensor" xml:space="preserve"><value>Empty: the hottest processor sensor. Otherwise a sensor as the Server page lists it, for example hwmon:coretemp/temp1.</value></data>
@@ -2507,8 +2498,8 @@ The link works once, until {1}.</value></data>
   <data name="MatchIsbnByTitle" xml:space="preserve"><value>Find the ISBN by title (online, slow)</value></data>
   <data name="MatchIsbnByTitleHint" xml:space="preserve"><value>Books still without an ISBN or UPC after the barcode and OCR searches are searched by their title in the national library of their language (German: DNB, French: BnF, Dutch: KB), one search a minute or slower. Only a sure match becomes the book's ISBN: its full title, and its series and number or publisher. It may be another edition of the same album; a later barcode or OCR find replaces it, and if you remove it, it is not set again. Needs the library's or series' language; English comics are not searched. Sends the titles to these catalogues.</value></data>
   <data name="TaskType_MatchIsbnByTitle" xml:space="preserve"><value>Finding ISBNs by title</value></data>
-  <data name="SettingLabel_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Least time between two title searches in one catalogue (seconds)</value></data>
-  <data name="SettingLabel_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Search titles without a sure match again after (days)</value></data>
+  <data name="SettingLabel_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Least time between two title searches in one catalogue</value></data>
+  <data name="SettingLabel_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Search titles without a sure match again after</value></data>
   <data name="SettingHint_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>For the library option "Find the ISBN by title". Doubles after every refusal of the catalogue, up to 64 times. The DNB refused title searches already at 20 seconds apart; the catalogue's limit is shared with the ISBN lookups.</value></data>
   <data name="FindInCatalogue" xml:space="preserve"><value>Find in catalogue</value></data>
   <data name="FindInCatalogueHint" xml:space="preserve"><value>Finds this series in Metron or the Grand Comics Database, shows which numbers are missing and fills in the books' empty details, after a preview</value></data>
@@ -2830,4 +2821,99 @@ The link works once, until {1}.</value></data>
   <data name="MissingFrom_2" xml:space="preserve"><value>From server {0}, library {1}</value></data>
   <data name="MissingFrom_1" xml:space="preserve"><value>From server {0}</value></data>
   <data name="SeriesMissingCountOne" xml:space="preserve"><value>1 missing</value></data>
+  <data name="NumberRange_2" xml:space="preserve"><value>{0} to {1}</value></data>
+  <data name="NumberProblem_Missing" xml:space="preserve"><value>Enter a number: allowed is {0}.</value></data>
+  <data name="NumberProblem_Whole" xml:space="preserve"><value>Enter a whole number: allowed is {0}.</value></data>
+  <data name="NumberProblem_Range" xml:space="preserve"><value>Allowed is {0}.</value></data>
+  <data name="NumberProblem_Off" xml:space="preserve"><value>Untick the box to switch this off. Otherwise allowed is {0}.</value></data>
+  <data name="SettingUnit_Seconds" xml:space="preserve"><value>seconds</value></data>
+  <data name="SettingUnit_Minutes" xml:space="preserve"><value>minutes</value></data>
+  <data name="SettingUnit_Hours" xml:space="preserve"><value>hours</value></data>
+  <data name="SettingUnit_Days" xml:space="preserve"><value>days</value></data>
+  <data name="SettingUnit_Weeks" xml:space="preserve"><value>weeks</value></data>
+  <data name="SettingUnit_Months" xml:space="preserve"><value>months</value></data>
+  <data name="SettingUnit_Pixels" xml:space="preserve"><value>pixels</value></data>
+  <data name="SettingsOn" xml:space="preserve"><value>on</value></data>
+  <data name="SettingsOff" xml:space="preserve"><value>off</value></data>
+  <data name="SettingsAutomatic" xml:space="preserve"><value>automatic</value></data>
+  <data name="SettingsNeeds_1" xml:space="preserve"><value>Counts only while “{0}” is switched on.</value></data>
+  <data name="SettingsNotAbove_3" xml:space="preserve"><value>Must not be higher than “{0}” ({1}): {2}</value></data>
+  <data name="SettingNotAboveWhy_HeatSlowCelsius" xml:space="preserve"><value>background work would pause before it ever slowed down.</value></data>
+  <data name="SettingNotAboveWhy_UploadSessionsPerUser" xml:space="preserve"><value>one user cannot upload more files than the whole server takes.</value></data>
+  <data name="SettingsBadTimeRange" xml:space="preserve"><value>Enter two different times. A slot from a time to the same time would never begin or never end.</value></data>
+  <data name="SettingsBadUrl" xml:space="preserve"><value>Enter an address that starts with http:// or https://, without a user name, “?” or “#”, for example https://comics.example.org. Apps add their own paths to it.</value></data>
+  <data name="SettingsUnknownSource_2" xml:space="preserve"><value>“{0}” is no catalogue the server can ask. Allowed are {1}.</value></data>
+  <data name="SettingsUnknownSourceLine_2" xml:space="preserve"><value>“{0}” is not understood. Write one ISBN prefix per line, a colon and its catalogues, for example 978-90: KB, OPENLIBRARY. Allowed are {1} and NONE.</value></data>
+  <data name="SettingsToCorrect_1" xml:space="preserve"><value>1 value has to be corrected before saving</value></data>
+  <data name="SettingsToCorrect_2" xml:space="preserve"><value>{0} values have to be corrected before saving</value></data>
+  <data name="UsesServerSetting" xml:space="preserve"><value>Uses the server setting.</value></data>
+  <data name="WatchSettleWhy" xml:space="preserve"><value>A shorter time would import files that are still being copied; with more than an hour, new comics would seem to be missing.</value></data>
+  <data name="SyncNoLimit" xml:space="preserve"><value>No limit: as fast as the connection allows.</value></data>
+  <data name="SyncLimitWhy" xml:space="preserve"><value>At less than 16 KB/s a comic of 100 MB takes almost two hours; no connection is faster than 10 GB/s.</value></data>
+  <data name="SettingOff_ScanWorkers" xml:space="preserve"><value>Automatic: as many as the server has processors, at most 4.</value></data>
+  <data name="SettingOff_ScanDiskReads" xml:space="preserve"><value>No limit: every book being analyzed is read right away.</value></data>
+  <data name="SettingOff_AnalysisTimeoutMinutes" xml:space="preserve"><value>No limit: a stalled network share can hold up a scan for good.</value></data>
+  <data name="SettingOff_InteractiveQuietMilliseconds" xml:space="preserve"><value>Scans slow down only while a page is being loaded.</value></data>
+  <data name="SettingOff_CpuLimitPercent" xml:space="preserve"><value>No limit: background work may use the whole processor.</value></data>
+  <data name="SettingOff_HeatSlowCelsius" xml:space="preserve"><value>Automatic: 20 °C below the limit, 75 °C on a Synology.</value></data>
+  <data name="SettingOff_HeatPauseCelsius" xml:space="preserve"><value>Automatic: 10 °C below the limit, 85 °C on a Synology, which shuts itself down at 95 °C.</value></data>
+  <data name="SettingOff_ConversionReserveBytes" xml:space="preserve"><value>No space is kept free: conversions may fill the disk.</value></data>
+  <data name="SettingOff_ConvertedCacheMaxBytes" xml:space="preserve"><value>Nothing is kept: a book that has to be converted first can be opened only when its library has a write folder.</value></data>
+  <data name="SettingOff_PageCacheMaxBytes" xml:space="preserve"><value>Nothing is kept: a PDF page is rendered again each time it is opened.</value></data>
+  <data name="SettingOff_UploadReserveBytes" xml:space="preserve"><value>No space is kept free: uploads may fill the disk.</value></data>
+  <data name="SettingOff_IdleTrimSeconds" xml:space="preserve"><value>The server keeps its caches in memory.</value></data>
+  <data name="SettingOff_IdentificationSlot" xml:space="preserve"><value>The same speed all day.</value></data>
+  <data name="SettingOff_Backup_KeepHours" xml:space="preserve"><value>Recent backups are thinned out like older ones; the newest is always kept.</value></data>
+  <data name="SettingOff_Backup_KeepDays" xml:space="preserve"><value>No daily backups are kept.</value></data>
+  <data name="SettingOff_Backup_KeepWeeks" xml:space="preserve"><value>No weekly backups are kept.</value></data>
+  <data name="SettingOff_Backup_KeepMonths" xml:space="preserve"><value>No monthly backups are kept.</value></data>
+  <data name="SettingOff_Backup_KeepUpgrades" xml:space="preserve"><value>Backups made before upgrades are deleted once a newer backup exists.</value></data>
+  <data name="SettingWhy_ScanWorkers" xml:space="preserve"><value>Every book analyzed at the same time takes memory and disk time; more than 16 only hold each other up.</value></data>
+  <data name="SettingWhy_ScanDiskReads" xml:space="preserve"><value>A scan never analyzes more than 16 books at the same time, so a higher limit would change nothing.</value></data>
+  <data name="SettingWhy_ScanReadKilobytes" xml:space="preserve"><value>Smaller reads flood the disk with requests; larger ones only take more memory.</value></data>
+  <data name="SettingWhy_ImageWorkers" xml:space="preserve"><value>Without any there would be no covers; each one needs memory for a whole page.</value></data>
+  <data name="SettingWhy_AnalysisTimeoutMinutes" xml:space="preserve"><value>A large book on a slow disk takes a few minutes, so a shorter limit would report good books as broken; no book needs more than a day.</value></data>
+  <data name="SettingWhy_InteractiveQuietMilliseconds" xml:space="preserve"><value>Less than half a second is over before the next page is turned; more than a minute slows scans down while nobody reads.</value></data>
+  <data name="SettingWhy_CpuLimitPercent" xml:space="preserve"><value>Below 10 % background work would hardly get anywhere, and 100 % is no limit.</value></data>
+  <data name="SettingWhy_HeatSlowCelsius" xml:space="preserve"><value>Many processors are close to 40 °C with nothing to do, so a lower value would slow the work down all the time; at 95 °C a server is about to switch itself off.</value></data>
+  <data name="SettingWhy_HeatPauseCelsius" xml:space="preserve"><value>Many processors are above 40 °C with little to do, so a lower value would stop the work for good; at 100 °C a pause comes too late.</value></data>
+  <data name="SettingWhy_HeatCoolDownCelsius" xml:space="preserve"><value>Without a gap the work would switch on and off all the time; a server may never get more than 30 °C cooler.</value></data>
+  <data name="SettingWhy_ConversionReserveBytes" xml:space="preserve"><value>Less than 0.25 GB is used up by a single large book.</value></data>
+  <data name="SettingWhy_ConversionQueueMax" xml:space="preserve"><value>At least one, or nobody could open a book that has to be converted first; a longer queue would keep readers waiting for days.</value></data>
+  <data name="SettingWhy_ConvertedCacheMaxBytes" xml:space="preserve"><value>A cache below 1 GB holds only a few books, so they would be converted again and again.</value></data>
+  <data name="SettingWhy_OpenArchives" xml:space="preserve"><value>The book being read has to stay open; each open one takes memory.</value></data>
+  <data name="SettingWhy_ArchiveIdleSeconds" xml:space="preserve"><value>A shorter time closes the book between two pages; after a day nobody is reading it any more.</value></data>
+  <data name="SettingWhy_PdfRenderLongEdge" xml:space="preserve"><value>Below 600 pixels the text in a comic cannot be read; above 8,000 a single page takes hundreds of megabytes of memory.</value></data>
+  <data name="SettingWhy_PdfJpegQuality" xml:space="preserve"><value>Below 40 the pages show visible blocks; 100 is the best JPEG can do.</value></data>
+  <data name="SettingWhy_PdfMaxPages" xml:space="preserve"><value>Collected editions easily have more than 100 pages, and PDFs above the limit are not shown; more than 100,000 pages is no comic.</value></data>
+  <data name="SettingWhy_PdfRenderTimeoutSeconds" xml:space="preserve"><value>A large scan takes a few seconds on a small server, so a shorter limit would leave pages out; nobody waits longer than ten minutes for a page.</value></data>
+  <data name="SettingWhy_PdfConversionRenderTimeoutSeconds" xml:space="preserve"><value>A large scan takes many seconds on a small server, so a shorter limit would make conversions fail; a page that takes more than an hour is broken.</value></data>
+  <data name="SettingWhy_PageCacheMaxBytes" xml:space="preserve"><value>Less than 0.25 GB does not even hold the pages of one book.</value></data>
+  <data name="SettingWhy_UploadMaxBytes" xml:space="preserve"><value>A single comic easily has 0.2 GB, so a lower limit would refuse normal books.</value></data>
+  <data name="SettingWhy_UploadReserveBytes" xml:space="preserve"><value>Less than 0.25 GB is used up by a single large book.</value></data>
+  <data name="SettingWhy_UploadSessionsPerUser" xml:space="preserve"><value>At least one, or nobody could upload; each one takes disk space until it is complete.</value></data>
+  <data name="SettingWhy_UploadSessionsTotal" xml:space="preserve"><value>At least one, or nobody could upload; each one takes disk space until it is complete.</value></data>
+  <data name="SettingWhy_UploadWorkers" xml:space="preserve"><value>At least one, or uploads would never be finished; more than 8 only hold each other up on the disk.</value></data>
+  <data name="SettingWhy_SessionHours" xml:space="preserve"><value>Less than an hour would sign people out while they read; after 30 days everybody should enter their password again.</value></data>
+  <data name="SettingWhy_RememberMeDays" xml:space="preserve"><value>A lost device stays signed in for this long, so a year is the most.</value></data>
+  <data name="SettingWhy_MinPasswordLength" xml:space="preserve"><value>Passwords with fewer than 8 characters are guessed quickly; more than 128 nobody can type.</value></data>
+  <data name="SettingWhy_SetupLinkDays" xml:space="preserve"><value>Whoever has the link can choose the password, so it should not work for longer than a month.</value></data>
+  <data name="SettingWhy_AccessLog_RetentionDays" xml:space="preserve"><value>The list holds addresses of visitors, which should not be kept for longer than a year.</value></data>
+  <data name="SettingWhy_PairingMinutes" xml:space="preserve"><value>Whoever sees the code can sign in with it, so it should not work for longer than an hour.</value></data>
+  <data name="SettingWhy_IdleTrimSeconds" xml:space="preserve"><value>In less than 10 seconds a reader has not even turned the page, and the next one would load slowly.</value></data>
+  <data name="SettingWhy_IsbnLookup_RequestIntervalMilliseconds" xml:space="preserve"><value>Catalogues block servers that ask faster; with more than a minute a collection would take weeks.</value></data>
+  <data name="SettingWhy_IsbnLookup_TimeoutSeconds" xml:space="preserve"><value>Some catalogues need a few seconds for an answer; after five minutes none comes any more.</value></data>
+  <data name="SettingWhy_IsbnLookup_NotFoundRetryDays" xml:space="preserve"><value>Catalogues do not learn new books within hours, and asking all the time uses up their daily limits.</value></data>
+  <data name="SettingWhy_IsbnLookup_FailedRetryHours" xml:space="preserve"><value>A catalogue that refused needs a rest first, or it keeps refusing; after a year at the latest it is worth another try.</value></data>
+  <data name="SettingWhy_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Catalogues block servers that search faster; with more than a day the search would never get through a collection.</value></data>
+  <data name="SettingWhy_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Catalogues do not learn new books within hours, and searching all the time uses up their daily limits.</value></data>
+  <data name="SettingWhy_Ocr_MaxTextPages" xml:space="preserve"><value>Without a page nothing can be found; each one takes seconds, and the ISBN is always close to the start or the end.</value></data>
+  <data name="SettingWhy_Ocr_Threads" xml:space="preserve"><value>The search needs at least one; more than 16 do not make a page faster.</value></data>
+  <data name="SettingWhy_Ocr_DetectionSide" xml:space="preserve"><value>Below 320 pixels small print cannot be told apart; above 2,560 one page takes gigabytes of memory.</value></data>
+  <data name="SettingWhy_Backup_IntervalHours" xml:space="preserve"><value>A backup every hour is plenty, and there should be at least one a day.</value></data>
+  <data name="SettingWhy_Backup_KeepHours" xml:space="preserve"><value>Backups are made at most once an hour; after 30 days one per day, week or month is enough.</value></data>
+  <data name="SettingWhy_Backup_KeepDays" xml:space="preserve"><value>Each backup takes disk space; beyond a year, one per month is enough.</value></data>
+  <data name="SettingWhy_Backup_KeepWeeks" xml:space="preserve"><value>Each backup takes disk space; ten years are enough.</value></data>
+  <data name="SettingWhy_Backup_KeepMonths" xml:space="preserve"><value>Each backup takes disk space; twenty years are enough.</value></data>
+  <data name="SettingWhy_Backup_KeepUpgrades" xml:space="preserve"><value>Each one takes as much disk space as the database.</value></data>
 </root>

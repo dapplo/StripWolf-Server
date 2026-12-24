@@ -1231,6 +1231,14 @@ section.gone { margin-top: 2rem; }
 
 /* server settings (/admin/settings) */
 .setting { max-width: 75ch; }
+.setting-dependent { margin-left: 26px; }
+/* a number with its unit and range (Components/NumberField.razor), and what is wrong with a value */
+.number-value { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.field .number-value input { width: 8.5em; }
+.setting > .check ~ *, .field > .check ~ .number-value, .field > .check ~ .hint, .field > .check ~ .field-problem { margin-left: 26px; }
+.field-problem { color: var(--danger); font-size: .875rem; font-weight: 500; }
+.field-problem:empty { display: none; }
+.field [aria-invalid="true"] { border-color: var(--danger); }
 .setting .setting-origin { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .setting .setting-origin code { font-size: .75rem; overflow-wrap: anywhere; }
 .setting .field-row .btn { flex: none; }

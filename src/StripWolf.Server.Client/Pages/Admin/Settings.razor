@@ -1,6 +1,7 @@
 @page "/admin/settings"
 @inherits AppComponent
 @using System.Globalization
+@using StripWolf.Formats.Catalogues
 @using StripWolf.Server.Contracts.Admin
 @using StripWolf.Server.Contracts.StripWolf
 
@@ -65,38 +66,48 @@
                 }
             </section>
         }
-        <form autocomplete="off" @onsubmit="SaveAsync" @onsubmit:preventDefault data-testid="settings-form">
+        <form autocomplete="off" novalidate @onsubmit="SaveAsync" @onsubmit:preventDefault data-testid="settings-form">
             @foreach (var group in VisibleGroups())
             {
                 <section class="panel" data-testid="@($"settings-{group.Key}")">
                     <h2>@Text.SettingsGroup(group.Key)</h2>
                     @foreach (var setting in group)
                     {
-                        var id = "setting-" + setting.Key.Replace(':', '-');
+                        var id = FieldId(setting.Key);
                         var hint = Text.SettingHint(setting.Key);
-                        <div class="field setting" data-testid="setting" data-key="@setting.Key">
-                            @if (setting.Kind == "boolean")
+                        var edit = _edits[setting.Key];
+                        var needs = NeedsFirst(setting);
+                        <div class="field setting @(setting.Needs is null ? "" : "setting-dependent")" data-testid="setting" data-key="@setting.Key">
+                            @if (edit.Number is { } number)
+                            {
+                                <NumberField Id="@id" Edit="number" Label="@Text.SettingLabel(setting.Key)" Unit="SettingEdit.UnitOf(setting)" OffText="@Text.SettingOff(setting.Key)"
+                                             Why="@Text.SettingWhy(setting.Key)" Hint="@hint" Disabled="@(needs is not null)" Problem="@Problem(edit)" TestId="setting-value" OnChanged="StateHasChanged" />
+                            }
+                            else if (setting.Kind == "boolean")
                             {
                                 <label class="check" for="@id">
-                                    <input id="@id" type="checkbox" checked="@(_edits[setting.Key] == "true")"
-                                           @onchange="e => SetFlag(setting.Key, e.Value)" />
+                                    <input id="@id" type="checkbox" checked="@edit.On" disabled="@(needs is not null)" @onchange="e => edit.On = e.Value is true" />
                                     @Text.SettingLabel(setting.Key)
                                 </label>
                             }
                             else
                             {
-                                <label for="@id">@Text.SettingLabel(setting.Key)@(setting.Kind == "bytes" ? $" ({Text.SettingsMiB})" : "")</label>
+                                @if (setting.Off is null)
+                                {
+                                    <label for="@id">@Text.SettingLabel(setting.Key)</label>
+                                }
+                                else
+                                {
+                                    <label class="check" for="@($"{id}-on")">
+                                        <input id="@($"{id}-on")" type="checkbox" checked="@edit.On" disabled="@(needs is not null)" data-testid="setting-value-on" @onchange="e => edit.On = e.Value is true" />
+                                        @Text.SettingLabel(setting.Key)
+                                    </label>
+                                }
                                 @switch (setting.Kind)
                                 {
-                                    case "integer":
-                                        <input id="@id" type="number" step="1" min="@setting.Min" max="@setting.Max" @bind="_edits[setting.Key]" />
-                                        break;
-                                    case "bytes":
-                                        <input id="@id" type="number" step="any" min="0" @bind="_edits[setting.Key]" />
-                                        break;
                                     case "secret":
                                         <div class="field-row">
-                                            <SecretInput id="@id" maxlength="@setting.Max" @bind-Value="_edits[setting.Key]"
+                                            <SecretInput id="@id" maxlength="@setting.Max" @bind-Value="edit.Text"
                                                    placeholder="@(setting.ValueSet ? "••••••••" : "")" />
                                             @if (setting.ValueSet)
                                             {
@@ -107,24 +118,23 @@
                                         <KeyLinks Links="KeyPages.ForSetting(setting.Key)" />
                                         break;
                                     case "choice":
-                                        <select id="@id" @bind="_edits[setting.Key]">
+                                        <select id="@id" @bind="edit.Text" disabled="@(needs is not null)">
                                             @foreach (var choice in setting.Choices ?? [])
                                             {
                                                 <option value="@choice">@Text.SettingChoice(setting.Key, choice)</option>
                                             }
                                         </select>
                                         break;
+                                    case "timeRange" when !edit.On:
+                                        <span class="hint" data-testid="setting-value-off">@Text.SettingOff(setting.Key)</span>
+                                        break;
                                     case "timeRange":
                                         <div class="field-row">
-                                            <input id="@id" type="time" value="@RangePart(setting.Key, 0)" aria-label="@Text.SettingsTimeFrom"
-                                                   @onchange="e => SetRangePart(setting.Key, 0, e.Value)" />
+                                            <input id="@id" type="time" value="@RangePart(edit, 0)" aria-label="@Text.SettingsTimeFrom"
+                                                   @onchange="e => SetRangePart(edit, 0, e.Value)" />
                                             <span>–</span>
-                                            <input type="time" value="@RangePart(setting.Key, 1)" aria-label="@Text.SettingsTimeTo" data-testid="setting-time-to"
-                                                   @onchange="e => SetRangePart(setting.Key, 1, e.Value)" />
-                                            @if (_edits[setting.Key].Length > 0)
-                                            {
-                                                <button type="button" class="btn small" disabled="@_busy" @onclick="() => _edits[setting.Key] = string.Empty">@Text.SettingsTimeClear</button>
-                                            }
+                                            <input type="time" value="@RangePart(edit, 1)" aria-label="@Text.SettingsTimeTo" data-testid="setting-time-to"
+                                                   @onchange="e => SetRangePart(edit, 1, e.Value)" />
                                         </div>
                                         @if (_settings.ServerTime is { } serverTime)
                                         {
@@ -132,16 +142,24 @@
                                         }
                                         break;
                                     case "sourceMap":
-                                        <textarea id="@id" rows="4" @bind="_edits[setting.Key]" spellcheck="false"></textarea>
+                                        <textarea id="@id" rows="4" @bind="edit.Text" disabled="@(needs is not null)" spellcheck="false"></textarea>
                                         break;
                                     default:
-                                        <input id="@id" type="@(setting.Kind == "url" ? "url" : "text")" maxlength="@setting.Max" @bind="_edits[setting.Key]" spellcheck="false" />
+                                        <input id="@id" type="@(setting.Kind == "url" ? "url" : "text")" maxlength="@setting.Max" @bind="edit.Text" disabled="@(needs is not null)" spellcheck="false" />
                                         break;
                                 }
                             }
-                            @if (hint.Length > 0)
+                            @if (edit.Number is null)
                             {
-                                <span class="hint">@hint</span>
+                                <span class="field-problem" role="status" data-testid="setting-value-problem">@Problem(edit)</span>
+                                @if (hint.Length > 0)
+                                {
+                                    <span class="hint">@hint</span>
+                                }
+                            }
+                            @if (needs is not null)
+                            {
+                                <span class="hint" data-testid="setting-needs">@Text.SettingsNeeds(needs)</span>
                             }
                             <span class="hint setting-origin">
                                 <span class="chip @(setting.Source == "override" ? "ok" : "")" data-testid="setting-source">@SourceName(setting.Source)</span>
@@ -173,7 +191,11 @@
             }
             <div class="settings-actions">
                 <button type="submit" class="btn primary" disabled="@_busy" data-testid="settings-save">@Text.SettingsSave</button>
-                @if (ChangedCount() is > 0 and var changed)
+                @if (ToCorrect().Count is > 0 and var wrong)
+                {
+                    <span class="field-problem" role="status" data-testid="settings-to-correct">@Text.SettingsToCorrect(wrong)</span>
+                }
+                else if (ChangedCount() is > 0 and var changed)
                 {
                     <span class="hint" data-testid="settings-unsaved">@Text.SettingsUnsavedCount(changed)</span>
                 }
@@ -184,14 +206,14 @@
 </AdminOnly>
 
 @code {
-    private const decimal MiB = 1024m * 1024m;
     private ServerSettingsDto? _settings;
-    private readonly Dictionary<string, string> _edits = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SettingEdit> _edits = new(StringComparer.Ordinal);
     private bool _busy;
     private string _tab = SettingsTabs.Scanning;
     private string _search = "";
     private DatabaseCleanupStatusDto? _cleanup;
     private bool _polling;
+    private string? _focus;
 
     /// <summary>The tab shown, in the address so a link or a reload opens it again</summary>
     [SupplyParameterFromQuery(Name = "tab")]
@@ -227,7 +249,50 @@
 
     /// <summary>A setting whose box differs from the saved value (an empty secret box keeps the saved key)</summary>
     private bool Changed(ServerSettingDto setting) =>
-        _edits.TryGetValue(setting.Key, out var edit) && (setting.Kind == "secret" ? edit.Length > 0 : edit != Display(setting, setting.Value));
+        _edits.TryGetValue(setting.Key, out var edit) && edit.Changed;
+
+    /// <summary>The label of the setting that must be switched on before this one counts, or null when it counts</summary>
+    private string? NeedsFirst(ServerSettingDto setting) =>
+        setting.Needs is { } key && _edits.TryGetValue(key, out var needed) && !needed.On ? Text.SettingLabel(key) : null;
+
+    /// <summary>What is wrong with a changed value, what is allowed and why; empty when nothing is (a saved value is not reported: the server runs with it)</summary>
+    private string Problem(SettingEdit edit)
+    {
+        var setting = edit.Setting;
+        var other = setting.NotAbove is { } key ? _edits.GetValueOrDefault(key) : null;
+        if (NeedsFirst(setting) is not null || (!edit.Changed && other?.Changed != true))
+        {
+            return "";
+        }
+        if (edit.Number is { } number)
+        {
+            var unit = SettingEdit.UnitOf(setting);
+            if (edit.Changed && number.Problem != NumberProblem.None)
+            {
+                return Text.NumberProblem(number, unit, Text.SettingWhy(setting.Key));
+            }
+            return other?.Number is { On: true, Problem: NumberProblem.None, Value: { } most } upper && number is { On: true, Value: { } value } && value > most
+                ? Text.SettingNotAbove(setting.Key, Text.SettingLabel(other.Setting.Key), Text.WithUnit(upper.Shown(most), unit))
+                : "";
+        }
+        return edit.BadTimeRange ? Text.SettingsBadTimeRange
+            : edit.BadUrl ? Text.SettingsBadUrl
+            : edit.UnknownSource() is not { } unknown ? ""
+            : setting.Kind == "sourceMap" ? Text.SettingsUnknownSourceLine(unknown, LookupSources.All) : Text.SettingsUnknownSource(unknown, LookupSources.All);
+    }
+
+    /// <summary>The settings that cannot be saved as they are, in the order of the page</summary>
+    private List<ServerSettingDto> ToCorrect() => _settings?.Settings.Where(setting => Problem(_edits[setting.Key]).Length > 0).ToList() ?? [];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_focus is { } id)
+        {
+            _focus = null;
+            await Interop.CallAsync("focusField", id);
+        }
+    }
 
     private bool TabChanged(string tab) => _settings?.Settings.Any(setting => SettingsTabs.Of(setting.Group) == tab && Changed(setting)) == true;
 
@@ -287,38 +352,27 @@
     /// <summary>Shows the server's settings; the unsaved edits of other settings than <paramref name="saved"/> stay when asked to</summary>
     private void Show(ServerSettingsDto settings, IReadOnlyCollection<string>? saved = null)
     {
-        var unsaved = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (saved is not null && _settings is not null)
-        {
-            foreach (var setting in _settings.Settings.Where(setting => !saved.Contains(setting.Key)))
-            {
-                if (_edits.TryGetValue(setting.Key, out var edit) && edit != (setting.Kind == "secret" ? "" : Display(setting, setting.Value)))
-                {
-                    unsaved[setting.Key] = edit;
-                }
-            }
-        }
+        var unsaved = saved is null ? [] : _edits.Values.Where(edit => edit.Changed && !saved.Contains(edit.Setting.Key)).ToList();
         _settings = settings;
         _edits.Clear();
         foreach (var setting in settings.Settings)
         {
-            _edits[setting.Key] = unsaved.TryGetValue(setting.Key, out var edit) ? edit : setting.Kind == "secret" ? "" : Display(setting, setting.Value);
+            _edits[setting.Key] = unsaved.FirstOrDefault(edit => edit.Setting.Key == setting.Key) ?? new SettingEdit(setting);
         }
     }
 
-    private void SetFlag(string key, object? value) => _edits[key] = value is true ? "true" : "false";
-
     /// <summary>The start (0) or end (1) of a time range being edited, <c>HH:mm</c> or empty</summary>
-    private string RangePart(string key, int part) => _edits[key].Split('-') is [var from, var to] ? (part == 0 ? from : to) : "";
+    private static string RangePart(SettingEdit edit, int part) => edit.Text.Split('-') is [var from, var to] ? (part == 0 ? from : to) : "";
 
-    /// <summary>Both times empty is no range; one empty is sent as it is and turned down by the server with its reason</summary>
-    private void SetRangePart(string key, int part, object? value)
+    private static void SetRangePart(SettingEdit edit, int part, object? value)
     {
         // the browser's time field gives hours and minutes, Blazor hands them on with seconds (22:00:00)
         var time = value?.ToString() is { Length: >= 5 } text ? text[..5] : "";
-        var (from, to) = part == 0 ? (time, RangePart(key, 1)) : (RangePart(key, 0), time);
-        _edits[key] = from.Length == 0 && to.Length == 0 ? "" : from + "-" + to;
+        var (from, to) = part == 0 ? (time, RangePart(edit, 1)) : (RangePart(edit, 0), time);
+        edit.Text = from + "-" + to;
     }
+
+    private static string FieldId(string key) => "setting-" + key.Replace(':', '-');
 
     private static string SourceName(string source) => source switch
     {
@@ -327,16 +381,13 @@
         _ => Text.SettingsSourceDefault,
     };
 
-    /// <summary>A value as the form shows it: sizes in MiB</summary>
+    /// <summary>A value in words, for the container's and the running value: "off", "30 minutes", "5 GB"</summary>
     private static string Display(ServerSettingDto setting, string value) =>
-        setting.Kind == "bytes" && long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var bytes)
-            ? (bytes / MiB).ToString("0.##", CultureInfo.InvariantCulture)
-            : value;
-
-    /// <summary>A value from the form as the server takes it: sizes in bytes</summary>
-    private static string Wire(ServerSettingDto setting, string value) =>
-        setting.Kind == "bytes" && decimal.TryParse(value.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var mib)
-            ? ((long)Math.Round(mib * MiB)).ToString(CultureInfo.InvariantCulture)
+        value == setting.Off ? Text.SettingsOffWord(setting.Key)
+        : setting.Kind == "boolean" ? Text.SettingsOnOff(value == "true")
+        : setting.Kind == "choice" ? Text.SettingChoice(setting.Key, value)
+        : new SettingEdit(setting).Number is { } number && long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var amount)
+            ? Text.WithUnit(number.Shown(amount), SettingEdit.UnitOf(setting))
             : value;
 
     private async Task SaveAsync()
@@ -345,10 +396,25 @@
         {
             return;
         }
+        if (ToCorrect() is [var first, ..])
+        {
+            // the first one may be in another tab, or not match the search
+            _search = "";
+            if (SettingsTabs.Of(first.Group) is var tab && tab != _tab)
+            {
+                ShowTab(tab);
+            }
+            _focus = FieldId(first.Key);
+            return;
+        }
         var changed = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var setting in _settings.Settings.Where(Changed))
         {
-            changed[setting.Key] = Wire(setting, _edits[setting.Key] ?? "");
+            // a number that is no number is left only where it does not count (its setting is switched off): the saved one stays
+            if (_edits[setting.Key].Wire is { } value)
+            {
+                changed[setting.Key] = value;
+            }
         }
         if (changed.Count == 0)
         {

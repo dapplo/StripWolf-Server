@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace StripWolf.Server.Application.Configuration;
 
 /// <summary>Where the value a setting has comes from</summary>
@@ -76,7 +78,7 @@ public sealed class ServerSettings
 
     /// <summary>
     /// Reads the stored overrides and puts them into the options (once; later calls do nothing). An override that is no longer valid
-    /// (a newer server with other limits) is logged and left out.
+    /// (a newer server with other limits) is logged; a number is moved to the nearest allowed one, anything else is left out.
     /// </summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -96,8 +98,13 @@ public sealed class ServerSettings
                 }
                 if (definition.Normalize(stored, out var error) is not { } value)
                 {
-                    _logger.LogWarning("Ignoring the saved setting {Key}: {Error}", definition.Key, error);
-                    continue;
+                    if (definition.Nearest(stored) is not { } nearest)
+                    {
+                        _logger.LogWarning("Ignoring the saved setting {Key}: {Error}", definition.Key, error);
+                        continue;
+                    }
+                    _logger.LogWarning("The saved setting {Key} is {Stored}, using {Value}: {Error}", definition.Key, stored, nearest, error);
+                    value = nearest;
                 }
                 _overrides[definition.Key] = value;
                 definition.Write(_options, value);
@@ -163,6 +170,7 @@ public sealed class ServerSettings
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            CheckTogether(changes);
             foreach (var (definition, value) in changes)
             {
                 await _store.SetAsync(StorePrefix + definition.Key, value, cancellationToken);
@@ -186,6 +194,34 @@ public sealed class ServerSettings
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Settings that must fit each other (<see cref="ServerSettingDefinition.NotAbove"/>) as they will be after <paramref name="changes"/>;
+    /// only pairs that are changed are checked, so a pair the container sets wrongly never keeps an admin from saving something else
+    /// </summary>
+    private void CheckTogether(IReadOnlyList<(ServerSettingDefinition Definition, string? Value)> changes)
+    {
+        foreach (var lower in ServerSettingDefinitions.All)
+        {
+            if (lower.NotAbove is not { } key || !changes.Any(change => change.Definition == lower || change.Definition.Key == key))
+            {
+                continue;
+            }
+            var upper = ServerSettingDefinitions.Find(key)!;
+            if (Number(lower) is { } low && Number(upper) is { } high && low > high)
+            {
+                throw ServiceException.BadRequest($"{lower.Key} ({low}) must not be higher than {upper.Key} ({high}): {lower.NotAboveWhy}");
+            }
+        }
+
+        // null: switched off, so there is nothing to compare
+        long? Number(ServerSettingDefinition definition)
+        {
+            var changed = changes.FirstOrDefault(change => change.Definition == definition);
+            var value = (changed.Definition is null ? _overrides.GetValueOrDefault(definition.Key) : changed.Value) ?? _container[definition.Key];
+            return value != definition.Off && long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
         }
     }
 

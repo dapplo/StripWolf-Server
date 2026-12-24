@@ -101,14 +101,12 @@ else
         <h2>@Text.SyncSettings</h2>
         <form autocomplete="off" @onsubmit="SaveSettingsAsync" @onsubmit:preventDefault>
             <div class="field">
-                <label for="sync-down">@Text.SyncDownloadLimit</label>
-                <input id="sync-down" type="number" min="0" step="1" @bind="_downloadKb" aria-describedby="sync-down-hint" />
-                <span id="sync-down-hint" class="hint">@Text.SyncDownloadLimitHint</span>
+                <NumberField Id="sync-down" Edit="_download" Label="@Text.SyncDownloadLimit" Unit="SettingUnit.KilobytesPerSecond" OffText="@Text.SyncNoLimit" Why="@Text.SyncLimitWhy"
+                             Hint="@Text.SyncDownloadLimitHint" OnChanged="StateHasChanged" />
             </div>
             <div class="field">
-                <label for="sync-up">@Text.SyncUploadLimit</label>
-                <input id="sync-up" type="number" min="0" step="1" @bind="_uploadKb" aria-describedby="sync-up-hint" />
-                <span id="sync-up-hint" class="hint">@Text.SyncUploadLimitHint</span>
+                <NumberField Id="sync-up" Edit="_upload" Label="@Text.SyncUploadLimit" Unit="SettingUnit.KilobytesPerSecond" OffText="@Text.SyncNoLimit" Why="@Text.SyncLimitWhy"
+                             Hint="@Text.SyncUploadLimitHint" OnChanged="StateHasChanged" />
             </div>
             <fieldset>
                 <legend>@Text.SyncShared</legend>
@@ -138,7 +136,9 @@ else
     private readonly List<SyncRunDto> _runs = [];
     private long? _runsNext;
     private SyncSettingsDto? _settings;
-    private long _downloadKb, _uploadKb;
+    // KB/s; 0 of the API: no limit
+    private readonly NumberEdit _download = new(16, 10 * 1024 * 1024, 0, 5 * 1024);
+    private readonly NumberEdit _upload = new(16, 10 * 1024 * 1024, 0, 5 * 1024);
     private HashSet<string> _shared = [];
     private SyncRemoteDto? _editing, _deleting;
     private bool _editorOpen, _busy;
@@ -149,8 +149,7 @@ else
         await TryAsync(async () =>
         {
             _settings = await Api.SyncSettingsAsync(Token);
-            _downloadKb = _settings.DownloadBytesPerSecond / 1024;
-            _uploadKb = _settings.UploadBytesPerSecond / 1024;
+            ShowLimits(_settings);
             _shared = [.. _settings.SharedLibraryIds];
         });
         _ = PollAsync(Token);
@@ -244,12 +243,28 @@ else
         }
     }
 
+    private void ShowLimits(SyncSettingsDto settings)
+    {
+        _download.Load(settings.DownloadBytesPerSecond / 1024);
+        _upload.Load(settings.UploadBytesPerSecond / 1024);
+    }
+
     private async Task SaveSettingsAsync()
     {
+        foreach (var (limit, id) in new[] { (_download, "sync-down"), (_upload, "sync-up") })
+        {
+            if (Text.NumberProblem(limit, SettingUnit.KilobytesPerSecond, Text.SyncLimitWhy) is { Length: > 0 } problem)
+            {
+                Toaster.Error(problem);
+                await Interop.CallAsync("focusField", id);
+                return;
+            }
+        }
         _busy = true;
         await TryAsync(async () =>
         {
-            _settings = await Api.SaveSyncSettingsAsync(new SyncSettingsDto(Math.Max(0, _downloadKb) * 1024, Math.Max(0, _uploadKb) * 1024, [.. _shared]));
+            _settings = await Api.SaveSyncSettingsAsync(new SyncSettingsDto((_download.Value ?? 0) * 1024, (_upload.Value ?? 0) * 1024, [.. _shared]));
+            ShowLimits(_settings);
             _shared = [.. _settings.SharedLibraryIds];
         }, Text.SyncSettingsSaved);
         _busy = false;
