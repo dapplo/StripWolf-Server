@@ -219,7 +219,9 @@
   <data name="Saved" xml:space="preserve"><value>Opgeslagen.</value></data>
   <data name="LinksHint" xml:space="preserve"><value>Eén per regel: label | https://…</value></data>
   <data name="AlternateTitlesHint" xml:space="preserve"><value>Eén per regel: label | titel</value></data>
-  <data name="AuthorsHint" xml:space="preserve"><value>Eén per regel: naam | rol (writer, penciller, inker, colorist, letterer, cover, editor, translator)</value></data>
+  <data name="AddPerson" xml:space="preserve"><value>Persoon toevoegen</value></data>
+  <data name="Person" xml:space="preserve"><value>Persoon</value></data>
+  <data name="AllBooksOf" xml:space="preserve"><value>Alle boeken van {0}</value></data>
   <data name="ConfirmDelete" xml:space="preserve"><value>Definitief verwijderen?</value></data>
   <data name="Ordered" xml:space="preserve"><value>Eigen volgorde</value></data>
   <data name="MoveUp" xml:space="preserve"><value>Omhoog</value></data>
@@ -557,6 +559,7 @@
   <data name="IsbnLookupField_releaseDate" xml:space="preserve"><value>verschijningsdatum</value></data>
   <data name="IsbnLookupField_authors" xml:space="preserve"><value>makers</value></data>
   <data name="IsbnLookupField_links" xml:space="preserve"><value>links</value></data>
+  <data name="IsbnLookupField_publisher" xml:space="preserve"><value>uitgever</value></data>
   <data name="IsbnLookupField_seriesPublisher" xml:space="preserve"><value>uitgever van de serie</value></data>
   <data name="IsbnLookupField_seriesLanguage" xml:space="preserve"><value>taal van de serie</value></data>
   <data name="ImportEpubBook" xml:space="preserve"><value>EPUB: boekmetadata</value></data>

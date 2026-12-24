@@ -94,10 +94,7 @@ else
                     <dt>@Text.Labels</dt>
                     <dd><ul class="chips">@foreach (var l in m.SharingLabels) { <li><a class="chip" href="@BrowseHref("label", l)">@l</a></li> }</ul></dd>
                 }
-                @foreach (var group in _series.BooksMetadata.Authors.GroupBy(a => a.Role))
-                {
-                    <dt>@Text.Role(group.Key)</dt><dd>@string.Join(", ", group.Select(a => a.Name).Distinct())</dd>
-                }
+                <CreditRows Authors="_series.BooksMetadata.Authors" />
                 @if (m.AlternateTitles.Count > 0)
                 {
                     <dt>@Text.AlternateTitles</dt>

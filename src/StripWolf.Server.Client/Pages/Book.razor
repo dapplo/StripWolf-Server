@@ -180,9 +180,10 @@ else
                 {
                     <dt>@Text.ReleaseDate</dt><dd>@Text.Date(release)</dd>
                 }
-                @foreach (var group in m.Authors.GroupBy(a => a.Role))
+                <CreditRows Authors="m.Authors" />
+                @if (Credits.PublisherOf(m, _seriesMetadata) is { Publisher.Length: > 0 } published)
                 {
-                    <dt>@Text.Role(group.Key)</dt><dd>@string.Join(", ", group.Select(a => a.Name))</dd>
+                    <dt>@Text.Publisher</dt><dd data-testid="book-publisher"><a href="@Credits.PublisherHref(published.Publisher)" title="@Text.AllBooksOf(published.Publisher)">@published.Publisher</a>@if (published.FromSeries) { <span class="muted small"> (@Text.FromTheSeries)</span> }</dd>
                 }
                 @if (EffectiveDirection is { Length: > 0 } direction)
                 {
@@ -433,6 +434,8 @@ else
     private bool _bookCover3D;
     /// <summary>The series' reading direction, shown when the book has none of its own</summary>
     private string _seriesDirection = "";
+    /// <summary>The series' details, for what the book has none of its own (the publisher)</summary>
+    private SeriesMetadataDto? _seriesMetadata;
 
     /// <summary>The direction the reader uses: the book's own, else its series'</summary>
     private string EffectiveDirection => _book is { Metadata.ReadingDirection: { Length: > 0 } own } ? own : _seriesDirection;
@@ -452,6 +455,7 @@ else
         _bookCover3D = await Prefs.ShowBookCover3DAsync(Session.User);
         _book = null;
         _seriesDirection = "";
+        _seriesMetadata = null;
         _notFound = false;
         RestartToken();
         await LoadAsync();
@@ -472,7 +476,8 @@ else
             _notFound = _book is null;
             if (_book is not null)
             {
-                _seriesDirection = (await Api.SeriesAsync(_book.SeriesId, token))?.Metadata.ReadingDirection ?? "";
+                _seriesMetadata = (await Api.SeriesAsync(_book.SeriesId, token))?.Metadata;
+                _seriesDirection = _seriesMetadata?.ReadingDirection ?? "";
                 History.SetParent($"book/{Esc(Id)}", SeriesHref);
             }
             _previous = await previous;

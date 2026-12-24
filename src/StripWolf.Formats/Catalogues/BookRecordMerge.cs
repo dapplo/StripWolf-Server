@@ -55,7 +55,7 @@ public static class BookRecordMerge
 
     /// <summary>
     /// Which catalogue gave each merged value (the same choice as <see cref="Merge"/>), by the field names of the lookup
-    /// (<c>title</c>, <c>summary</c>, <c>number</c>, <c>releaseDate</c>, <c>authors</c>, <c>seriesPublisher</c>, <c>seriesLanguage</c>)
+    /// (<c>title</c>, <c>summary</c>, <c>number</c>, <c>releaseDate</c>, <c>authors</c>, <c>publisher</c>, <c>seriesPublisher</c>, <c>seriesLanguage</c>)
     /// </summary>
     public static Dictionary<string, string> Origins(IReadOnlyList<BookRecord> records)
     {
@@ -70,6 +70,7 @@ public static class BookRecordMerge
         }
         Add("title", useful.FirstOrDefault(r => r.Title is not null));
         Add("number", useful.FirstOrDefault(r => r.Series is not null));
+        Add("publisher", useful.FirstOrDefault(r => r.Publisher is not null));
         Add("seriesPublisher", useful.FirstOrDefault(r => r.Publisher is not null));
         Add("releaseDate", useful.FirstOrDefault(r => r.ReleaseDate is not null));
         Add("summary", useful.FirstOrDefault(r => r.Summary is not null));

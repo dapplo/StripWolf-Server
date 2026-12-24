@@ -1,3 +1,4 @@
+using StripWolf.Formats.Catalogues;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
 
@@ -279,6 +280,9 @@ internal static class M0001Initial
             -- or edited; NULL: the series' direction applies
             reading_direction TEXT NULL,
             reading_direction_lock INTEGER NOT NULL DEFAULT 0,
+            -- StripWolf: the book's own publisher (ComicInfo Publisher, a catalogue, or edited); '': the series' publisher applies
+            publisher TEXT NOT NULL DEFAULT '',
+            publisher_lock INTEGER NOT NULL DEFAULT 0,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
@@ -899,6 +903,70 @@ internal static class M0001Initial
                 UPDATE book SET converted_from_book_id = NULL, converted_source_stamp = NULL WHERE converted_from_book_id IS NOT NULL;
                 """);
         }
+        AddBookPublisher(session);
+    }
+
+    /// <summary>
+    /// Gives the books of a pre-release database their own publisher, from the catalogue answers kept for their ISBN or UPC (a book
+    /// with a ComicInfo.xml gets its file's with the next metadata refresh), and takes the catalogues' notes out of the names of
+    /// authors (<see cref="CreatorNames"/>), once: with the column. Edited authors, and those a PDF filled, stay as they are.
+    /// </summary>
+    private static void AddBookPublisher(DbSession session)
+    {
+        if (HasColumn(session, "book_metadata", "publisher"))
+        {
+            return;
+        }
+        session.InTransaction(s =>
+        {
+            s.Exec("""
+                ALTER TABLE book_metadata ADD COLUMN publisher TEXT NOT NULL DEFAULT '';
+                ALTER TABLE book_metadata ADD COLUMN publisher_lock INTEGER NOT NULL DEFAULT 0;
+                -- the national libraries first, as the default source lists ask them
+                UPDATE book_metadata SET publisher = COALESCE((
+                    SELECT json_extract(l.record, '$.publisher') FROM book_isbn_lookup bl JOIN isbn_lookup l ON l.isbn = bl.isbn
+                    WHERE bl.book_id = book_metadata.book_id AND l.result = 'FOUND' AND json_extract(l.record, '$.publisher') IS NOT NULL
+                    ORDER BY CASE l.source WHEN 'OPENLIBRARY' THEN 1 WHEN 'GOOGLEBOOKS' THEN 2 ELSE 0 END, l.source LIMIT 1), '')
+                WHERE NOT EXISTS (SELECT 1 FROM book_comicinfo c WHERE c.book_id = book_metadata.book_id);
+                """);
+            var books = new Dictionary<string, List<Author>>(StringComparer.Ordinal);
+            using (var select = s.NewCommand("""
+                SELECT a.book_id, a.name, a.role FROM book_author a JOIN book_metadata bm ON bm.book_id = a.book_id
+                WHERE bm.authors_lock = 0 AND NOT EXISTS (SELECT 1 FROM book_pdf_metadata p WHERE p.book_id = a.book_id AND p.authors IS NOT NULL)
+                ORDER BY a.book_id, a.position
+                """))
+            using (var reader = select.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    if (!books.TryGetValue(reader.GetString(0), out var authors))
+                    {
+                        books[reader.GetString(0)] = authors = [];
+                    }
+                    authors.Add(new Author(reader.GetString(1), reader.GetString(2)));
+                }
+            }
+            var series = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (bookId, authors) in books)
+            {
+                var clean = authors.Select(a => a with { Name = CreatorNames.Clean(a.Name) }).ToList();
+                if (clean.SequenceEqual(authors))
+                {
+                    continue;
+                }
+                MetadataWrites.ReplaceBookAuthors(s, bookId, clean);
+                Writes.IndexBook(s, bookId);
+                if (Writes.SeriesOfBook(s, bookId) is { } seriesId)
+                {
+                    series.Add(seriesId);
+                }
+            }
+            foreach (var seriesId in series)
+            {
+                MetadataWrites.RefreshSeriesAggregates(s, seriesId);
+            }
+            return true;
+        });
     }
 
     /// <summary>

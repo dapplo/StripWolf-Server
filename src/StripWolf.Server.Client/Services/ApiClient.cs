@@ -476,6 +476,10 @@ public sealed class ApiClient(HttpClient http)
     public Task<List<string>> ReferentialAsync(string kind, string? libraryId, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/{kind}" + (libraryId is null ? "" : "?library_id=" + Esc(libraryId)), Json.ListString, ct);
 
+    /// <summary>Up to 20 names of people in use that contain <paramref name="search"/></summary>
+    public async Task<IReadOnlyList<string>> AuthorNamesAsync(string search, CancellationToken ct = default) =>
+        (await GetAsync($"api/stripwolf/v1/authors/names?size=20&search={Esc(search)}", Json.KomgaPageString, ct)).Content;
+
     // ---------- users, account, server ----------
 
     public Task<List<UserDto>> UsersAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/admin/users", Json.ListUserDto, ct);

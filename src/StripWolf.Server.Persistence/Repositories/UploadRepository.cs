@@ -232,7 +232,7 @@ public sealed class UploadRepository(Database database) : IUploadRepository
     /// <list type="bullet">
     /// <item>the number and sort number (locked, so neither renumbering nor the new file's ComicInfo moves the book);</item>
     /// <item>every metadata field a user edited on the original (locked fields: title, summary, release date, ISBN, authors, tags,
-    /// links), with its lock;</item>
+    /// links, publisher), with its lock;</item>
     /// <item>every user's read progress (the page clamped to <paramref name="pageCount"/>; when that is unknown, only a completed state);</item>
     /// <item>the original's read list memberships, at the same position.</item>
     /// </list>
@@ -256,6 +256,8 @@ public sealed class UploadRepository(Database database) : IUploadRepository
                 authors_lock = MAX(book_metadata.authors_lock, o.authors_lock),
                 tags_lock = MAX(book_metadata.tags_lock, o.tags_lock),
                 links_lock = MAX(book_metadata.links_lock, o.links_lock),
+                publisher = CASE WHEN o.publisher_lock THEN o.publisher ELSE book_metadata.publisher END,
+                publisher_lock = MAX(book_metadata.publisher_lock, o.publisher_lock),
                 last_modified_date = $now
             FROM (SELECT * FROM book_metadata WHERE book_id = $o) AS o
             WHERE book_metadata.book_id = $b

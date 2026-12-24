@@ -43,6 +43,14 @@
     }
     <label class="check" title="@Text.ExpertFiltersHint"><input type="checkbox" checked="@_expert" @onchange="ToggleExpertAsync" data-testid="book-search-expert" /> @Text.ExpertFilters</label>
 </div>
+@if (_query["person"].Length + _query["publisher"].Length > 0)
+{
+    @* what a link on a book or series page searched for, also with the form closed *@
+    <div class="chips preset-chips" role="group" aria-label="@Text.Filters">
+        @ActiveChip("person", Text.Person)
+        @ActiveChip("publisher", Text.Publisher)
+    </div>
+}
 @if (_panelOpen)
 {
 <div id="book-search-filters" class="panel book-search-panel">
@@ -55,6 +63,7 @@
             <div class="field"><label for="bs-publisher">@Text.Publisher</label>
                 <select id="bs-publisher" value="@Draft("publisher")" @onchange='e => SelectChanged("publisher", e)'>
                     <option value="">@Text.Any</option>
+                    @if (Draft("publisher") is { Length: > 0 } chosen && !_publishers.Contains(chosen)) { <option value="@chosen">@chosen</option> }
                     @foreach (var publisher in _publishers) { <option value="@publisher">@publisher</option> }
                 </select></div>
         </fieldset>
@@ -155,6 +164,10 @@ else
                         <td class="title-cell">
                             <a class="book-title" href="@href">@book.Metadata.Title</a>
                             <span class="muted small">@book.SeriesTitle@(book.Metadata.Number.Length > 0 ? $" · #{book.Metadata.Number}" : "")</span>
+                            @if (_query["person"] is { Length: > 0 } person)
+                            {
+                                <span class="muted small" data-testid="person-roles">@string.Join(", ", Credits.RolesOf(book.Metadata.Authors, person).Select(Text.Role))</span>
+                            }
                         </td>
                         <td class="file-cell">
                             <span class="file-name">@FileName(book.Url)</span>
@@ -193,6 +206,15 @@ else
 @code {
     private const int PageSize = 50;
 
+    /// <summary>A set filter as "Publisher: Dupuis ×"; pressing it takes the filter away</summary>
+    private RenderFragment ActiveChip(string key, string label) => __builder =>
+    {
+        if (_query[key] is { Length: > 0 } value)
+        {
+            <button type="button" class="chip accent" aria-label="@Text.PillRemove(value)" title="@Text.PillRemove(value)" data-testid="@($"active-{key}")" @onclick="() => Go(_query.With(key, null))">@label: @value <Icon Name="close" /></button>
+        }
+    };
+
     private static readonly (string, string?)[] AddedLastWeek = [("added", "7")];
     private static readonly (string, string?)[] AddedLastMonth = [("added", "30")];
     private static readonly (string, string?)[] NoIsbn = [("isbn", "no")];
@@ -226,7 +248,7 @@ else
         _panelOpen = _query.Count == 0;
         try
         {
-            _publishers = await Api.ReferentialAsync("publishers", null, Token);
+            _publishers = await Api.ReferentialAsync("publishers/book", null, Token);
         }
         catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
         {

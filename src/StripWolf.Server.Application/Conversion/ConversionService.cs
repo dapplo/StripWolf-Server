@@ -1999,7 +1999,7 @@ public sealed class ConversionService(
             CoverArtist = Authors("cover"),
             Editor = Authors("editor"),
             Translator = Authors("translator"),
-            Publisher = seriesDto?.Metadata.Publisher is { Length: > 0 } publisher ? publisher : null,
+            Publisher = (metadata is null ? seriesDto?.Metadata.Publisher : BookPublisher.Of(metadata, seriesDto?.Metadata).Publisher) is { Length: > 0 } publisher ? publisher : null,
             Genre = seriesDto?.Metadata.Genres is { Count: > 0 } genres ? string.Join(", ", genres) : null,
             Tags = metadata?.Tags is { Count: > 0 } tags ? string.Join(", ", tags) : pdfInfo?.Metadata.Keywords,
             Web = metadata?.Links is { Count: > 0 } links ? string.Join(' ', links.Select(link => link.Url)) : null,

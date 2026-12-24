@@ -224,7 +224,7 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
     /// <item>number: only while it is the position in the series (not imported, not locked, no number in the file name) and the
     /// catalogue's series matches the book's series title (a publisher's collection numbers its volumes differently)</item>
     /// <item>links: the catalogue pages are added when not there yet</item>
-    /// <item>the series' publisher and language: only while empty</item>
+    /// <item>the book's own publisher, and the series' publisher and language: only while empty</item>
     /// </list>
     /// Filled values are not locked, so a ComicInfo.xml added later still wins. Returns the names of the filled fields
     /// (<see cref="IsbnLookupFields"/>), or null when the book is gone or its ISBN changed.
@@ -257,7 +257,8 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
             SELECT b.name, b.series_id, {Code}, bm.title, bm.title_lock, bm.summary, bm.summary_lock, bm.number_lock, bm.number_sort_lock,
                    bm.number_source, bm.release_date, bm.release_date_lock, bm.authors_lock, bm.links_lock,
                    EXISTS (SELECT 1 FROM book_author a WHERE a.book_id = b.id),
-                   sm.title, sm.publisher, sm.publisher_lock, sm.language, sm.language_lock, b.file_number
+                   sm.title, sm.publisher, sm.publisher_lock, sm.language, sm.language_lock, b.file_number,
+                   bm.publisher, bm.publisher_lock
             FROM book b JOIN book_metadata bm ON bm.book_id = b.id JOIN series_metadata sm ON sm.series_id = b.series_id
             WHERE b.id = $b AND b.deleted_date IS NULL
             """);
@@ -265,7 +266,7 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
         current.P("$b", bookId).P("$upc", true);
         string name, seriesId, title, summary, seriesTitle, publisher, language;
         bool titleLock, summaryLock, numberLock, numberSortLock, numberImported, releaseSet, releaseLock, authorsLock, linksLock, hasAuthors,
-            publisherLock, languageLock;
+            publisherLock, languageLock, ownPublisherOpen;
         using (var reader = current.ExecuteReader())
         {
             if (!reader.Read() || (code is not null && reader.GetString(2) != code))
@@ -293,6 +294,7 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
             languageLock = reader.Bool(19);
             // the file name's number orders the series (docs/file-names.md): it stays
             numberImported |= !reader.IsDBNull(20);
+            ownPublisherOpen = reader.GetString(21).Length == 0 && !reader.Bool(22);
         }
 
         var now = session.Now();
@@ -317,9 +319,12 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
             filled.Add(IsbnLookupFields.Number);
         }
 
+        var ownPublisher = ownPublisherOpen && !string.IsNullOrWhiteSpace(input.Publisher) ? input.Publisher.Trim() : null;
+        if (ownPublisher is not null) filled.Add(IsbnLookupFields.Publisher);
+
         var update = session.Command("""
             UPDATE book_metadata SET
-                title = COALESCE($title, title), title_key = COALESCE($titleKey, title_key),
+                title = COALESCE($title, title), title_key = COALESCE($titleKey, title_key), publisher = COALESCE($publisher, publisher),
                 summary = COALESCE($summary, summary),
                 release_date = COALESCE($release, release_date),
                 number = COALESCE($number, number), number_sort = COALESCE($numberSort, number_sort),
@@ -328,7 +333,7 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
             WHERE book_id = $b
             """);
         update.P("$title", newTitle).P("$titleKey", newTitle is null ? null : TextKey.Fold(newTitle)).P("$summary", newSummary).P("$release", newRelease)
-            .P("$number", newNumber).P("$numberSort", newNumberSort).P("$now", now).P("$b", bookId);
+            .P("$number", newNumber).P("$numberSort", newNumberSort).P("$publisher", ownPublisher).P("$now", now).P("$b", bookId);
         if (filled.Count > 0)
         {
             update.ExecuteNonQuery();

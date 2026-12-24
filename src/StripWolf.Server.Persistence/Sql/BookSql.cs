@@ -20,7 +20,7 @@ internal static class BookSql
         bc.age_rating, bc.language_iso, bc.gtin, bc.main_character_or_team, bc.page_count, md.content_kind, md.solid,
         (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1), bm.isbn_source,
         CASE WHEN b.converted_source_stamp = b.file_size || ':' || b.file_last_modified THEN b.converted_file_size END,
-        bm.reading_direction, bm.reading_direction_lock
+        bm.reading_direction, bm.reading_direction_lock, bm.publisher, bm.publisher_lock
         """;
 
     /// <summary>
@@ -127,6 +127,8 @@ internal static class BookSql
                 IsbnSource = r.GetString(32).Length == 0 || r.GetString(70).Length == 0 ? null : r.GetString(70),
                 ReadingDirection = r.StrOrNull(72) ?? "",
                 ReadingDirectionLock = r.Bool(73),
+                Publisher = r.GetString(74),
+                PublisherLock = r.Bool(75),
             },
             ReadProgress = r.IsDBNull(37) ? null : new ReadProgress
             {

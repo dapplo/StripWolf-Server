@@ -219,7 +219,9 @@
   <data name="Saved" xml:space="preserve"><value>Saved.</value></data>
   <data name="LinksHint" xml:space="preserve"><value>One per line: label | https://…</value></data>
   <data name="AlternateTitlesHint" xml:space="preserve"><value>One per line: label | title</value></data>
-  <data name="AuthorsHint" xml:space="preserve"><value>One per line: name | role (writer, penciller, inker, colorist, letterer, cover, editor, translator)</value></data>
+  <data name="AddPerson" xml:space="preserve"><value>Add person</value></data>
+  <data name="Person" xml:space="preserve"><value>Person</value></data>
+  <data name="AllBooksOf" xml:space="preserve"><value>All books of {0}</value></data>
   <data name="ConfirmDelete" xml:space="preserve"><value>Delete for good?</value></data>
   <data name="Ordered" xml:space="preserve"><value>Manual order</value></data>
   <data name="MoveUp" xml:space="preserve"><value>Move up</value></data>
@@ -557,6 +559,7 @@
   <data name="IsbnLookupField_releaseDate" xml:space="preserve"><value>release date</value></data>
   <data name="IsbnLookupField_authors" xml:space="preserve"><value>authors</value></data>
   <data name="IsbnLookupField_links" xml:space="preserve"><value>links</value></data>
+  <data name="IsbnLookupField_publisher" xml:space="preserve"><value>publisher</value></data>
   <data name="IsbnLookupField_seriesPublisher" xml:space="preserve"><value>series publisher</value></data>
   <data name="IsbnLookupField_seriesLanguage" xml:space="preserve"><value>series language</value></data>
   <data name="ImportEpubBook" xml:space="preserve"><value>EPUB: book metadata</value></data>

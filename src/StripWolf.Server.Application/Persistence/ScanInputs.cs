@@ -143,6 +143,7 @@ public sealed record BookMetadataInput
     public IReadOnlyList<string>? Tags { get; init; }
     public string? Isbn { get; init; }
     public IReadOnlyList<WebLink>? Links { get; init; }
+    public string? Publisher { get; init; }
     /// <summary>The book's own reading direction (ComicInfo <c>Manga</c>, an EPUB's <c>page-progression-direction</c>)</summary>
     public ReadingDirection? ReadingDirection { get; init; }
 }

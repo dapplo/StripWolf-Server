@@ -139,7 +139,10 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
                 return Text(IsSeries ? "sm.title_key" : "bm.title_key", op, value!);
             case SearchField.TitleSort when IsSeries:
                 return Text("sm.title_sort_key", op, value!);
-            // for books: the publisher and language of the book's series (StripWolf extension)
+            // for books (StripWolf extension): the publisher that applies to the book, ignoring case and accents as people's names do
+            // (catalogues write "Glenat" and "Glénat"), and the language of its series
+            case SearchField.Publisher when !IsSeries:
+                return Text($"sw_fold({BookPublisherSql.Effective})", op, value!);
             case SearchField.Publisher:
                 return Equality("sm.publisher", op, value!, noCase: true);
             case SearchField.Language:

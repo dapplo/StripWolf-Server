@@ -17,6 +17,7 @@ public static class ReferentialEndpoints
         Strings(group, "/tags/series", (r, s, a, c) => r.SeriesTagsAsync(s, a, c));
         Strings(group, "/tags/book", (r, s, a, c) => r.BookTagsAsync(s, a, c));
         Strings(group, "/publishers", (r, s, a, c) => r.PublishersAsync(s, a, c));
+        Strings(group, "/publishers/book", (r, s, a, c) => r.BookPublishersAsync(s, a, c));
         Strings(group, "/languages", (r, s, a, c) => r.LanguagesAsync(s, a, c));
         Strings(group, "/age-ratings", (r, s, a, c) => r.AgeRatingsAsync(s, a, c));
         Strings(group, "/series/release-dates", (r, s, a, c) => r.ReleaseYearsAsync(s, a, c));

@@ -408,7 +408,7 @@ public sealed class SeriesMatchService(
             ReleaseDate = record.ReleaseDate,
             Summary = record.Summary,
             Language = record.Language,
-            Authors = record.Authors.Select(a => new Author(a.Name, a.Role)).ToList(),
+            Authors = record.Authors.Select(a => new Author(CreatorNames.Clean(a.Name), a.Role)).ToList(),
             Links = IsbnLookupService.Links(records),
             FieldSources = BookRecordMerge.Origins(records),
         };

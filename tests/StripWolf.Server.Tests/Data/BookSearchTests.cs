@@ -269,6 +269,39 @@ public sealed class BookSearchTests
     }
 
     [Fact]
+    public async Task A_books_own_publisher_wins_over_its_series()
+    {
+        var (db, ids) = await SeedAsync();
+        await using (db)
+        {
+            var seriesId = (await db.Books.GetAsync(ids[0], "u", LibraryAccess.All, Ct))!.SeriesId;
+            await db.Scan.ApplySeriesMetadataAsync(seriesId, new SeriesMetadataInput { Publisher = "Casterman" }, Ct);
+            await db.Scan.ApplyBookMetadataAsync(ids[1], new BookMetadataInput { Publisher = "Gl\u00e9nat" }, Ct);
+            await db.Scan.ApplyBookMetadataAsync(ids[2], new BookMetadataInput { Publisher = "Glenat" }, Ct);
+
+            // case and accents do not matter, and the list names such spellings once
+            Assert.Equal(["Asterix 02", "\u00d6lfass 03"], await NamesAsync(db, """{"publisher":{"operator":"is","value":"GLENAT"}}"""));
+            Assert.Equal(["Tintin 01 Kuifje", "Zorro 04"], await NamesAsync(db, """{"publisher":{"operator":"is","value":"Casterman"}}"""));
+            Assert.Equal(["Tintin 01 Kuifje", "Zorro 04"], await NamesAsync(db, """{"publisher":{"operator":"isNot","value":"Glenat"}}"""));
+            var publishers = await db.Referential.BookPublishersAsync(ReferentialScope.None, LibraryAccess.All, Ct);
+            Assert.Equal(2, publishers.Count);
+            Assert.Equal("Casterman", publishers[0]);
+
+            // a person's edit of the series wins over what a file or catalogue said about a book, but not over an edited book
+            await db.Metadata.PatchBookAsync(ids[1], new BookMetadataUpdate { Publisher = "Dargaud", PublisherLock = true }, LibraryAccess.All, Ct);
+            await db.Metadata.PatchSeriesAsync(seriesId, new SeriesMetadataUpdate { Publisher = "Standaard", PublisherLock = true }, LibraryAccess.All, Ct);
+            Assert.Equal(["Asterix 02"], await NamesAsync(db, """{"publisher":{"operator":"is","value":"Dargaud"}}"""));
+            Assert.Equal(3, (await NamesAsync(db, """{"publisher":{"operator":"is","value":"Standaard"}}""")).Count);
+
+            // a locked publisher is not replaced by the file's; cleared, the series' applies again
+            await db.Scan.ApplyBookMetadataAsync(ids[1], new BookMetadataInput { Publisher = "Other" }, Ct);
+            Assert.Equal("Dargaud", (await db.Books.GetAsync(ids[1], "u", LibraryAccess.All, Ct))!.Metadata.Publisher);
+            await db.Metadata.PatchBookAsync(ids[1], new BookMetadataUpdate { Publisher = new Optional<string?>(null) }, LibraryAccess.All, Ct);
+            Assert.Equal(4, (await NamesAsync(db, """{"publisher":{"operator":"is","value":"Standaard"}}""")).Count);
+        }
+    }
+
+    [Fact]
     public async Task Sorting_and_paging_work_with_the_new_conditions()
     {
         var (db, _) = await SeedAsync();

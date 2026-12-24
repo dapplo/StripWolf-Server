@@ -354,7 +354,12 @@ public static class Text
     public static string PillCreate(string value) => F("PillCreate_1", value);
     public static string LinksHint => L("LinksHint");
     public static string AlternateTitlesHint => L("AlternateTitlesHint");
-    public static string AuthorsHint => L("AuthorsHint");
+    /// <summary>The button that adds a row to who made a book</summary>
+    public static string AddPerson => L("AddPerson");
+    /// <summary>The filter for one person, in any role</summary>
+    public static string Person => L("Person");
+    /// <summary>The link behind a person's or publisher's name</summary>
+    public static string AllBooksOf(string name) => F("AllBooksOf", name);
     public static string ConfirmDelete => L("ConfirmDelete");
     public static string Ordered => L("Ordered");
     public static string MoveUp => L("MoveUp");
@@ -857,6 +862,7 @@ public static class Text
         Logic.CatalogueFill.Title => Title,
         Logic.CatalogueFill.Number => Number,
         Logic.CatalogueFill.ReleaseDate => ReleaseDate,
+        Logic.CatalogueFill.Publisher => Publisher,
         Logic.CatalogueFill.Summary => Summary,
         Logic.CatalogueFill.Authors => Authors,
         _ => Links,
@@ -999,6 +1005,7 @@ public static class Text
         "releaseDate" => L("IsbnLookupField_releaseDate"),
         "authors" => L("IsbnLookupField_authors"),
         "links" => L("IsbnLookupField_links"),
+        "publisher" => L("IsbnLookupField_publisher"),
         "seriesPublisher" => L("IsbnLookupField_seriesPublisher"),
         "seriesLanguage" => L("IsbnLookupField_seriesLanguage"),
         "isbn" => L("IsbnLookupField_isbn"),

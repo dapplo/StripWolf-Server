@@ -169,7 +169,8 @@ public sealed class MetadataRepository(Database database) : IMetadataRepository
                 number_source = CASE WHEN $numberPatched THEN 1 ELSE number_source END,
                 release_date = $release, release_date_lock = $releaseLock, authors_lock = $authorsLock, tags_lock = $tagsLock,
                 isbn = $isbn, isbn_lock = $isbnLock, isbn_source = $isbnSource, links_lock = $linksLock,
-                reading_direction = $direction, reading_direction_lock = $directionLock, last_modified_date = $now
+                reading_direction = $direction, reading_direction_lock = $directionLock,
+                publisher = $publisher, publisher_lock = $publisherLock, last_modified_date = $now
             WHERE book_id = $b
             """);
         var isbn = patch.Isbn.IsSet ? new string((patch.Isbn.Value ?? "").Where(char.IsAsciiDigit).ToArray()) : m.Isbn;
@@ -190,6 +191,8 @@ public sealed class MetadataRepository(Database database) : IMetadataRepository
                 ? patch.ReadingDirection.Value is { } direction ? EnumNames.Of(direction) : null
                 : m.ReadingDirection.Length > 0 ? m.ReadingDirection : null)
             .P("$directionLock", patch.ReadingDirectionLock ?? m.ReadingDirectionLock)
+            .P("$publisher", patch.Publisher.IsSet ? patch.Publisher.Value?.Trim() ?? "" : m.Publisher)
+            .P("$publisherLock", patch.PublisherLock ?? m.PublisherLock)
             .P("$now", session.Now()).P("$b", bookId);
         command.ExecuteNonQuery();
         if (patch.Authors.IsSet)
@@ -286,6 +289,24 @@ public sealed class ReferentialRepository(Database database) : IReferentialRepos
 
     public Task<List<string>> PublishersAsync(ReferentialScope scope, LibraryAccess access, CancellationToken cancellationToken = default) =>
         SeriesValues("SELECT DISTINCT sm.publisher FROM series_metadata x", "sm.publisher", scope, access, cancellationToken, "sm.publisher <> ''");
+
+    public Task<List<string>> BookPublishersAsync(ReferentialScope scope, LibraryAccess access, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            var where = ScopeWhere(scope, access, p);
+            where.Add("b.deleted_date IS NULL");
+            using var command = session.NewCommand($"""
+                SELECT {BookPublisherSql.Effective} AS publisher_name FROM book b JOIN book_metadata bm ON bm.book_id = b.id
+                JOIN series s ON s.id = b.series_id JOIN series_metadata sm ON sm.series_id = s.id
+                WHERE {string.Join(" AND ", where)} GROUP BY publisher_name HAVING publisher_name <> '' ORDER BY COUNT(*) DESC, publisher_name
+                """);
+            p.ApplyTo(command);
+            // spellings that the search takes for the same publisher are one entry: the most used one
+            return ReadStrings(command).DistinctBy(TextKey.Fold, StringComparer.Ordinal).OrderBy(TextKey.Fold, StringComparer.Ordinal).ToList();
+        }, cancellationToken);
+    }
 
     public Task<List<string>> LanguagesAsync(ReferentialScope scope, LibraryAccess access, CancellationToken cancellationToken = default) =>
         SeriesValues("SELECT DISTINCT sm.language FROM series_metadata x", "sm.language", scope, access, cancellationToken, "sm.language <> ''");
