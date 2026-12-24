@@ -269,6 +269,18 @@ step('home-shelves', async (state) => {
   await shot(page, 'home');
 });
 
+step('home-series-link', async (state) => {
+  const { page } = state;
+  await page.goto('/');
+  const card = page.locator('.shelf').filter({ hasText: 'Recently added books' }).locator('.card:not([aria-hidden])').first();
+  const link = card.locator('a.card-sub');
+  const series = (await link.textContent()).trim();
+  assert.ok(series, 'a book card on Home names its series');
+  await link.click();
+  await page.waitForURL(/\/series\/[^/]+$/);
+  await page.getByRole('heading', { name: series, exact: true }).first().waitFor();
+});
+
 step('home-customize', async (state) => {
   const { page } = state;
   const headings = () => page.locator('.shelf h2').allTextContents();
