@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using StripWolf.Helpers;
+using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Helpers;
 using StripWolf.Server.Application.Identification;
@@ -183,6 +184,8 @@ public static class Composition
 
         // Security
         services.AddSingleton<ServerSecret>();
+        var offersHomeTls = HomeTls.IsOffered(builder.Configuration);
+        services.AddSingleton(provider => new HomeCertificate(provider.GetRequiredService<ServerSecret>(), offersHomeTls, provider.GetRequiredService<ILogger<HomeCertificate>>()));
         services.AddSingleton<PasswordHasher>();
         services.AddSingleton<ApiKeyService>();
         services.AddSingleton<BasicAuthCache>();
@@ -334,6 +337,7 @@ public static class Composition
             kestrel.AddServerHeader = false;
             kestrel.Limits.MaxRequestBodySize = Math.Max(1024, options.MaxRequestBodyBytes);
             kestrel.Limits.MaxRequestHeadersTotalSize = 32 * 1024;
+            kestrel.ConfigureEndpointDefaults(address => address.AnswerTlsToo());
         });
         if (options.ForwardedHeaders.Enabled)
         {

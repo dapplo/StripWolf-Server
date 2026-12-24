@@ -240,6 +240,30 @@ A key still reads, tracks progress, uploads (with the role), lists the user's ke
 key do all of the above; this is a deliberate deviation (`docs/komga-compatibility.md`). The StripWolf app needs none of them: it
 gets its key by pairing. Code: `Web/Security/AccountChanges.cs`.
 
+## Home address
+
+An app that reaches the server through the internet (`https://comics.example`) can use the server's address in the home network
+(`192.168.1.20:8342`) while it is at home. It must not simply send its API key there: in another network the same address belongs to
+somebody else's device. So the server proves who it is first, with TLS:
+
+- Every plain HTTP address of the server **answers TLS too, on the same port**: a connection that starts with a TLS handshake gets
+  it, any other gets HTTP as before. There is no port to add and nothing to configure.
+- The certificate is self-signed, because no authority certifies a home address. What counts is its key: `homeKeyHash` of
+  `GET /api/stripwolf/v1/capabilities` is the SHA-256 of the public key (DER `SubjectPublicKeyInfo`, 64 lowercase hex characters).
+- The app reads `homeKeyHash` over the address it already trusts, keeps it, and accepts a connection to the home address only when
+  the certificate's key has that hash. TLS makes the server prove that it holds the private key, and encrypts what follows, so the
+  API key never reaches another device and cannot be read in the home network either. (A signed answer over plain HTTP would not
+  do: a stranger's device could fetch it from the real server.)
+- The key is derived from `secret.key`: it survives restarts, updates and restored backups. With a new `secret.key` it changes, and the app
+  reads the new hash from the public address.
+- When the server has an HTTPS address with a certificate of its own ([install.md](install.md#https)), it does not offer this
+  (`homeKeyHash` is `null`), and the app accepts that certificate for the home address as usual, when the device trusts it.
+
+```sh
+# the hash, as the app computes it
+openssl s_client -connect 192.168.1.20:8342 </dev/null 2>/dev/null | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der | sha256sum
+```
+
 ## Browser sign-in with a code
 
 A signed-in user can sign in a browser on another device (a tablet without the app) without typing the password there: the

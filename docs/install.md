@@ -666,6 +666,14 @@ what you type in the "Server address" field, else `StripWolf:PublicUrl`, else **
 
 The app can also be set up by hand, like a Komga server: address `http://my-pc:25600`, and your email and password or an API key.
 
+### Faster at home: the home address
+
+Through Tailscale Funnel every page travels to the internet and back, even when the phone is next to the NAS. Give the app the
+server's address in your home network as well: in the app's server settings, **Home address**, e.g. `192.168.1.20:8342` (the port on
+the left side of `ports:`, or 25600 without Docker). The app uses it while it reaches the server there and the public address
+everywhere else. The connection is encrypted and the app checks that it is really your server, so it is safe in other people's
+networks ([how](api-auth.md#home-address)). A device with Tailscale switched on usually connects directly already and gains little.
+
 ## Settings
 
 All settings of the Docker image work the same way, as command-line arguments, environment variables or `appsettings.json` (in

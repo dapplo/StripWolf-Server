@@ -12,8 +12,11 @@ namespace StripWolf.Server.Contracts.StripWolf;
 /// <param name="Limits">Bounds of the batch endpoints</param>
 /// <param name="Uploads">What the caller may upload (feature <c>uploads</c>)</param>
 /// <param name="PublicUrl">The server's public address (StripWolf:PublicUrl) when configured, else null</param>
+/// <param name="HomeKeyHash">SHA-256 of the public key (SubjectPublicKeyInfo, 64 lowercase hex characters) with which the server answers
+/// TLS on its plain HTTP addresses: a client that has it from the public address can check that a home address is this server before
+/// it sends its credentials there. Null when the server does not (an HTTPS address is configured), or is older</param>
 public sealed record CapabilitiesDto(string Server, string Version, int Api, IReadOnlyList<string> Features, CapabilitiesLimitsDto Limits, UploadCapabilitiesDto? Uploads = null,
-    string? PublicUrl = null);
+    string? PublicUrl = null, string? HomeKeyHash = null);
 
 /// <summary>Bounds of the StripWolf endpoints (requests beyond them are answered 400)</summary>
 /// <param name="SyncDefaultLimit">Entities per <c>sync</c> page when <c>limit</c> is absent</param>

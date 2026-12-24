@@ -307,6 +307,9 @@ that is killed in between finishes it the next time. Meanwhile the library's pro
   attempt limits. Browser codes are hashed under another HMAC label than app codes, so neither endpoint ever accepts the other's
   codes (no schema change). `sign-in` also needs `X-Requested-With: XMLHttpRequest` (no login CSRF). The session ends like any
   other: sign-out on that device, "Sign out everywhere" on the account page, or a password change.
+- **Home address** (`docs/api-auth.md`, "Home address"): the plain HTTP addresses answer TLS too (`HomeTls` in the host looks at the
+  first byte of a connection), with a self-signed certificate whose key is derived from `secret.key` (`HomeCertificate`). The app
+  compares the key with `homeKeyHash` of `capabilities`, read over the public address, before it sends its API key to a home address.
 - **Setup links** (`docs/api-auth.md`, "Setup links"): an admin may add a user without a password and give them a one-time link
   (`<address>/welcome#<code>`, 256 random bits, only an HMAC stored, `SetupLinkDays` days, at most one per user, bound to the
   user's security stamp) with which they choose it themselves and are signed in; the same link replaces a forgotten password. A
