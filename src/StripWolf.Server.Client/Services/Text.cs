@@ -3343,11 +3343,14 @@ public static class Text
     public static string MissingRetrieve(int n) => n == 0 ? L("MissingRetrieve_0") : F("MissingRetrieve_1", N(n));
     public static string MissingRetrieveSeries(int n) => n == 0 ? L("MissingRetrieveSeries_0") : F("MissingRetrieveSeries_1", N(n));
     public static string MissingRetrieved(int n) => n == 1 ? L("MissingRetrieved_1") : F("MissingRetrieved_2", N(n));
+    public static string MissingYourLibrary => L("MissingYourLibrary");
+    public static string MissingOnServer(string server) => F("MissingOnServer_1", server);
+    public static string MissingRemoteLibrary(string library) => F("MissingRemoteLibrary_1", library);
+    /// <summary>Where a book on a remote server is; without the library while its name is not known</summary>
+    public static string MissingFrom(string server, string library) => library.Length > 0 ? F("MissingFrom_2", server, library) : F("MissingFrom_1", server);
     public static string SeriesMissingNumbers => L("SeriesMissingNumbers");
     public static string SeriesMissingNoGaps(int first, int last) => F("SeriesMissingNoGaps_1", first, last);
-    public static string SeriesMissingOn(string remote) => F("SeriesMissingOn_1", remote);
     public static string SeriesMissingOnTheirWay => L("SeriesMissingOnTheirWay");
-    public static string SeriesMissingIn(string catalogue) => F("SeriesMissingIn_1", catalogue);
     public static string SeriesMissingAlso(bool hasGaps) => hasGaps ? L("SeriesMissingAlsoGaps") : L("SeriesMissingAlso");
     public static string SeriesMissingHaveAll => L("SeriesMissingHaveAll");
     public static string SeriesMissingNoMore => L("SeriesMissingNoMore");
@@ -3363,7 +3366,14 @@ public static class Text
     public static string SeriesMissingCheckHint => L("SeriesMissingCheckHint");
     public static string SeriesMissingCompleteHint => L("SeriesMissingCompleteHint");
     public static string SeriesMissingChecked(string date) => F("SeriesMissingChecked_1", date);
-    public static string SeriesMissingCheckedNone(string date) => F("SeriesMissingCheckedNone_1", date);
+    public static string SeriesMissingListChecked(string date) => F("SeriesMissingListChecked_1", date);
+    public static string SeriesMissingCount(int n) => n == 1 ? L("SeriesMissingCountOne") : F("SeriesMissingCount_1", N(n));
+    public static string SeriesMissingNothing => L("SeriesMissingNothing");
+    public static string SeriesMissingUnchecked => L("SeriesMissingUnchecked");
+    public static string SeriesMissingGapsOnly => L("SeriesMissingGapsOnly");
+    public static string SeriesMissingRemoteNone => L("SeriesMissingRemoteNone");
+    public static string SeriesMissingRemoteDown(string problem) => F("SeriesMissingRemoteDown_1", problem);
+    public static string SeriesMissingUndoHint => L("SeriesMissingUndoHint");
     public static string SeriesMissingNotChecked => L("SeriesMissingNotChecked");
     public static string MissingShowAll => L("MissingShowAll");
     public static string MissingBackToSeries => L("MissingBackToSeries");

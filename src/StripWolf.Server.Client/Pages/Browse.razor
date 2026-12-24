@@ -1,6 +1,7 @@
 @page "/series"
 @page "/libraries/{LibraryId}"
 @inherits AppComponent
+@inject LanguageChoice Languages
 @inject NavHistory History
 
 <PageTitle>@PageName · @Text.AppName</PageTitle>
@@ -362,7 +363,9 @@
             _genres = Pairs((await genres).Order(StringComparer.OrdinalIgnoreCase));
             _tags = Pairs((await tags).Order(StringComparer.OrdinalIgnoreCase));
             _publishers = Pairs((await publishers).Order(StringComparer.OrdinalIgnoreCase));
-            _languages = Pairs((await languages).Order(StringComparer.OrdinalIgnoreCase));
+            var codes = await languages;
+            await Languages.LoadNamesAsync(codes);
+            _languages = codes.Select(code => (code, Languages.Name(code))).OrderBy(language => language.Item2, StringComparer.OrdinalIgnoreCase).ToList();
             _labels = Pairs((await labels).Order(StringComparer.OrdinalIgnoreCase));
             _ages = (await ages)
                 .OrderBy(a => int.TryParse(a, out var n) ? n : -1)

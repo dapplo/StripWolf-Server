@@ -114,6 +114,19 @@ public sealed class Interop(IJSRuntime js) : IAsyncDisposable
         }
     }
 
+    /// <summary>The names of <paramref name="codes"/> in the language <paramref name="ui"/>; empty when the browser cannot tell</summary>
+    public async Task<string[]> LanguageNamesAsync(string ui, string[] codes)
+    {
+        try
+        {
+            return await (await ModuleAsync()).InvokeAsync<string[]>("languageNames", ui, codes);
+        }
+        catch (JSException)
+        {
+            return [];
+        }
+    }
+
     public Task SetItemAsync(string key, string value) => CallAsync("setItem", key, value);
 
     public async Task<string> GetThemeAsync()

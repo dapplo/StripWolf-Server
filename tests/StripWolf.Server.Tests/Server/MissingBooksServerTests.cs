@@ -157,6 +157,7 @@ public sealed class MissingBooksServerTests
         var id = series["seriesId"]!.GetValue<string>();
         var book = series["found"]![0]!;
         Assert.Equal((remoteId, "Bakelandt - 03 - Drie.cbz"), (book["remoteId"]!.GetValue<string>(), book["fileName"]!.GetValue<string>()));
+        Assert.Equal("Comics", book["remoteLibrary"]!.GetValue<string>());
         var body = new { books = new[] { new { remoteId, bookId = book["bookId"]!.GetValue<string>() } } };
 
         // retrieving needs an import folder

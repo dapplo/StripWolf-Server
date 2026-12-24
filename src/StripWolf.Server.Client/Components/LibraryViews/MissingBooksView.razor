@@ -59,7 +59,8 @@ else
             <div class="missing-head">
                 <div>
                     <h2><a href="@($"series/{Uri.EscapeDataString(series.SeriesId)}")">@series.Title</a> @if (series.Complete) { <span class="chip small-chip tag-ok">@Text.MissingIsComplete</span> }</h2>
-                    <p class="muted small">@Session.LibraryName(series.LibraryId) · @Text.MissingHave(series.Books, series.First, series.Last)</p>
+                    <p class="missing-where" data-testid="missing-library"><Icon Name="library" /> @Text.MissingYourLibrary: <strong>@Session.LibraryName(series.LibraryId)</strong></p>
+                    <p class="muted small">@Text.MissingHave(series.Books, series.First, series.Last)</p>
                 </div>
                 <div class="missing-actions">
                     @if (!series.Complete && _data.Remotes.Count > 0 && series.Missing.Count > 0)
@@ -76,7 +77,7 @@ else
                     @foreach (var number in _open.Contains(series.SeriesId) ? series.Missing : series.Missing.Take(MaxNumbers))
                     {
                         <button type="button" class="chip" disabled="@_busy" title="@Text.MissingIgnoreNumber(number)" aria-label="@Text.MissingIgnoreNumber(number)" data-testid="missing-number"
-                                @onclick="() => ChooseAsync(series, false, [.. series.Ignored, number])">@number <Icon Name="close" /></button>
+                                @onclick="() => ChooseAsync(series, false, [.. series.Ignored, number])">#@number <Icon Name="close" /></button>
                     }
                     @if (series.Missing.Count > MaxNumbers && !_open.Contains(series.SeriesId))
                     {
@@ -91,7 +92,7 @@ else
                     @foreach (var number in series.Ignored)
                     {
                         <button type="button" class="chip" disabled="@_busy" title="@Text.MissingRestoreNumber(number)" aria-label="@Text.MissingRestoreNumber(number)" data-testid="missing-ignored"
-                                @onclick="() => ChooseAsync(series, false, [.. series.Ignored.Where(other => other != number)])"><s>@number</s></button>
+                                @onclick="() => ChooseAsync(series, false, [.. series.Ignored.Where(other => other != number)])"><s>#@number</s></button>
                     }
                 </div>
             }
@@ -113,7 +114,8 @@ else
                                 <img src="@ApiClient.RemoteBookCoverUrl(book.RemoteId, book.BookId)" alt="" loading="lazy" width="40" height="60" />
                                 <span class="missing-book-text">
                                     <strong>@book.Number. @(book.Title.Length > 0 ? book.Title : book.FileName)</strong>
-                                    <span class="muted small">@RemoteName(book.RemoteId) · @Text.Bytes(book.Size)@(book.Title.Length > 0 && !book.FileName.StartsWith(book.Title, StringComparison.Ordinal) ? " · " + book.FileName : "")</span>
+                                    <span class="small" data-testid="missing-from">@Text.MissingFrom(RemoteName(book.RemoteId), book.RemoteLibrary)</span>
+                                    <span class="muted small">@Text.Bytes(book.Size)@(book.Title.Length > 0 && !book.FileName.StartsWith(book.Title, StringComparison.Ordinal) ? " · " + book.FileName : "")</span>
                                 </span>
                             </label>
                             @if (book.Number > series.Last) { <span class="chip small-chip accent" data-testid="missing-newer">@Text.MissingNewer</span> }

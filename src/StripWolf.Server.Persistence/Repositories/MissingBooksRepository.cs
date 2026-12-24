@@ -127,11 +127,11 @@ public sealed class MissingBooksRepository(Database database) : IMissingBooksRep
             foreach (var book in books)
             {
                 var insert = session.Command("""
-                    INSERT OR REPLACE INTO missing_remote_book (series_id, remote_id, remote_book_id, remote_series_id, number, title, file_name, size)
-                    VALUES ($s, $r, $b, $rs, $n, $t, $f, $size)
+                    INSERT OR REPLACE INTO missing_remote_book (series_id, remote_id, remote_book_id, remote_series_id, number, title, file_name, size, remote_library)
+                    VALUES ($s, $r, $b, $rs, $n, $t, $f, $size, $l)
                     """);
                 insert.P("$s", check.SeriesId).P("$r", check.RemoteId).P("$b", book.BookId).P("$rs", book.RemoteSeriesId).P("$n", book.Number)
-                    .P("$t", book.Title).P("$f", book.FileName).P("$size", book.Size);
+                    .P("$t", book.Title).P("$f", book.FileName).P("$size", book.Size).P("$l", book.RemoteLibrary);
                 insert.ExecuteNonQuery();
             }
             return true;
@@ -141,7 +141,7 @@ public sealed class MissingBooksRepository(Database database) : IMissingBooksRep
         database.ReadAsync(session =>
         {
             var command = session.Command("""
-                SELECT m.series_id, m.remote_id, m.remote_book_id, m.remote_series_id, m.number, m.title, m.file_name, m.size, i.state, i.error
+                SELECT m.series_id, m.remote_id, m.remote_book_id, m.remote_series_id, m.number, m.title, m.file_name, m.size, i.state, i.error, m.remote_library
                 FROM missing_remote_book m
                 LEFT JOIN remote_import i ON i.id = (SELECT max(x.id) FROM remote_import x WHERE x.remote_id = m.remote_id AND x.remote_book_id = m.remote_book_id)
                 WHERE ($s IS NULL OR m.series_id = $s)
@@ -153,7 +153,7 @@ public sealed class MissingBooksRepository(Database database) : IMissingBooksRep
             while (reader.Read())
             {
                 books.Add(new MissingRemoteBook(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetInt32(4), reader.GetString(5),
-                    reader.GetString(6), reader.GetInt64(7), reader.StrOrNull(8), reader.StrOrNull(9)));
+                    reader.GetString(6), reader.GetInt64(7), reader.StrOrNull(8), reader.StrOrNull(9), reader.GetString(10)));
             }
             return books;
         }, cancellationToken);

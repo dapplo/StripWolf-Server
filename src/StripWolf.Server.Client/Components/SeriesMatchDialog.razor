@@ -1,4 +1,5 @@
 @inherits AppComponent
+@inject LanguageChoice Languages
 @using System.Globalization
 @using StripWolf.Server.Contracts.Admin
 @* "Find in catalogue" on a series page (docs/isbn-lookup.md): finds the volumes named like the series in Metron or the Grand Comics Database, lines up the
@@ -322,6 +323,7 @@
         _loading = true;
         await TryAsync(async () => _volumes = await Api.SeriesVolumesAsync(SeriesId, _catalogue, name, Token));
         _catalogue = _volumes?.Catalogue ?? _catalogue;
+        await Languages.LoadNamesAsync((_volumes?.Volumes ?? []).Select(volume => volume.Language).OfType<string>());
         _loading = false;
     }
 
@@ -416,8 +418,8 @@
 
     private static string VolumeLabel(string name, int? year) => year is { } y ? $"{name} ({y.ToString(CultureInfo.InvariantCulture)})" : name;
 
-    private static string VolumeMeta(CatalogueVolumeDto volume) =>
-        string.Join(" · ", new[] { Text.FindInCatalogueIssueCount(volume.IssueCount), volume.Publisher, volume.Type, volume.Binding, volume.Language?.ToUpperInvariant(), Years(volume) }.Where(s => !string.IsNullOrEmpty(s)));
+    private string VolumeMeta(CatalogueVolumeDto volume) =>
+        string.Join(" · ", new[] { Text.FindInCatalogueIssueCount(volume.IssueCount), volume.Publisher, volume.Type, volume.Binding, volume.Language is { } language ? Languages.Name(language) : null, Years(volume) }.Where(s => !string.IsNullOrEmpty(s)));
 
     private static string? Years(CatalogueVolumeDto volume) => volume switch
     {

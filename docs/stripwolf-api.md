@@ -2823,7 +2823,7 @@ says why a remote did not answer (`null` when it did), `toCheck` counts the seri
 - `seriesId`, `libraryId`, `title`, `books` (how many are here), `first` and `last` (where it begins, its highest number);
 - `missing` (numbers), `ignored` (numbers an admin ignores), `complete` (marked complete; `missing` is then empty);
 - `found`: books on remotes by number, the best copy of a number first: `{"remoteId", "bookId", "number", "title", "fileName",
-  "size", "importState", "importError"}`; a `number` above `last` is a newer book; `importState` is that of
+  "size", "importState", "importError", "remoteLibrary"}` (the name of the library there, `""` while unknown); a `number` above `last` is a newer book; `importState` is that of
   `GET admin/imports/remote`, `null` when it was never retrieved;
 - `checkedDate` (`null` until every remote was asked), `error` (a failed look-up), `checking` (a "Check now" waits or runs).
 
@@ -2832,7 +2832,7 @@ A series without gaps is listed only while a remote is known to have a newer boo
 ### GET admin/missing-books/{seriesId}
 
 What is known to be missing of one series, from what is stored (no remote and no catalogue is asked): `{"complete", "ignored",
-"numbers", "catalogue", "remotes"}`. `numbers` is the series as in the list above, also without gaps; `null` when its numbers do not
+"numbers", "catalogue", "remotes"}`; a remote also has its `checkedDate` for this series (`null`: not looked at yet). `numbers` is the series as in the list above, also without gaps; `null` when its numbers do not
 run on. `catalogue` is `null` unless the series has a volume ("Find in catalogue", or found by the server: `automatic`): `{"catalogue": "METRON" or "GCD", "volumeId",
 "volumeName", "yearBegan", "checkedDate" (null until its issues were fetched), "issueCount", "missing", "announced", "automatic", "url" (the volume's page or
 null)}`; `missing` and `announced`

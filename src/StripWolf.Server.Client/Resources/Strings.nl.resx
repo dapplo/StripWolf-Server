@@ -2635,9 +2635,7 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="MissingOnImportPage" xml:space="preserve"><value>zie Importmappen</value></data>
   <data name="SeriesMissingNumbers" xml:space="preserve"><value>Gaten in de nummering</value></data>
   <data name="SeriesMissingNoGaps_1" xml:space="preserve"><value>Geen van {0} tot en met {1}</value></data>
-  <data name="SeriesMissingOn_1" xml:space="preserve"><value>Op {0}</value></data>
   <data name="SeriesMissingOnTheirWay" xml:space="preserve"><value>Opgehaald</value></data>
-  <data name="SeriesMissingIn_1" xml:space="preserve"><value>In {0}</value></data>
   <data name="SeriesMissingAlsoGaps" xml:space="preserve"><value>Ontbreekt ook:</value></data>
   <data name="SeriesMissingAlso" xml:space="preserve"><value>Ontbreekt:</value></data>
   <data name="SeriesMissingHaveAll" xml:space="preserve"><value>Er ontbreekt verder niets</value></data>
@@ -2649,10 +2647,9 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="SeriesMissingChoose" xml:space="preserve"><value>Kiezen en ophalen</value></data>
   <data name="SeriesMissingCheck" xml:space="preserve"><value>Op andere servers zoeken</value></data>
   <data name="SeriesMissingCheckHint" xml:space="preserve"><value>Zoekt nu op je andere servers naar ontbrekende en nieuwere boeken van deze serie</value></data>
-  <data name="SeriesMissingCompleteHint" xml:space="preserve"><value>Van deze serie ontbreekt niets: niet meer tonen</value></data>
-  <data name="SeriesMissingChecked_1" xml:space="preserve"><value>Andere servers doorzocht: {0}</value></data>
-  <data name="SeriesMissingCheckedNone_1" xml:space="preserve"><value>Andere servers doorzocht: {0}, niets op te halen</value></data>
-  <data name="SeriesMissingNotChecked" xml:space="preserve"><value>Andere servers nog niet doorzocht</value></data>
+  <data name="SeriesMissingCompleteHint" xml:space="preserve"><value>Je wilt niets meer voor deze serie: verbergt wat ontbreekt en zoekt er niet meer naar, ook niet naar boeken die later verschijnen. Je kunt dit ongedaan maken.</value></data>
+  <data name="SeriesMissingChecked_1" xml:space="preserve"><value>Doorzocht: {0}</value></data>
+  <data name="SeriesMissingNotChecked" xml:space="preserve"><value>Nog niet doorzocht</value></data>
   <data name="MissingShowAll" xml:space="preserve"><value>Alle series tonen</value></data>
   <data name="MissingBackToSeries" xml:space="preserve"><value>Terug naar de serie</value></data>
   <data name="SeriesMissingIssues_1" xml:space="preserve"><value>{0} nummers</value></data>
@@ -2811,4 +2808,18 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="SeriesMissingAutomatic" xml:space="preserve"><value>Gevonden op de naam van de reeks. Is het een andere reeks?</value></data>
   <data name="SeriesMissingNoList" xml:space="preserve"><value>Nog geen lijst met alle nummers.</value></data>
   <data name="SeriesMissingCatalogue" xml:space="preserve"><value>Catalogus</value></data>
+  <data name="SeriesMissingListChecked_1" xml:space="preserve"><value>Lijst gecontroleerd: {0}</value></data>
+  <data name="SeriesMissingCount_1" xml:space="preserve"><value>{0} ontbreken</value></data>
+  <data name="SeriesMissingNothing" xml:space="preserve"><value>Niets ontbreekt</value></data>
+  <data name="SeriesMissingUnchecked" xml:space="preserve"><value>Nog niet gecontroleerd</value></data>
+  <data name="SeriesMissingGapsOnly" xml:space="preserve"><value>alleen gaten, niet in een catalogus gecontroleerd</value></data>
+  <data name="SeriesMissingRemoteNone" xml:space="preserve"><value>Niets op te halen</value></data>
+  <data name="SeriesMissingRemoteDown_1" xml:space="preserve"><value>Antwoordt niet: {0}</value></data>
+  <data name="SeriesMissingUndoHint" xml:space="preserve"><value>Als compleet gemarkeerd: ontbrekende nummers worden niet getoond en niet gezocht.</value></data>
+  <data name="MissingYourLibrary" xml:space="preserve"><value>Jouw bibliotheek</value></data>
+  <data name="MissingOnServer_1" xml:space="preserve"><value>Server {0}</value></data>
+  <data name="MissingRemoteLibrary_1" xml:space="preserve"><value>Bibliotheek daar: {0}</value></data>
+  <data name="MissingFrom_2" xml:space="preserve"><value>Van server {0}, bibliotheek {1}</value></data>
+  <data name="MissingFrom_1" xml:space="preserve"><value>Van server {0}</value></data>
+  <data name="SeriesMissingCountOne" xml:space="preserve"><value>1 ontbreekt</value></data>
 </root>

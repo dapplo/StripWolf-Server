@@ -1407,6 +1407,7 @@ html:has(.selection-bar) { scroll-padding-top: calc(var(--appbar-h) + 120px); }
 .missing-head { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: flex-start; }
 .missing-head h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
 .missing-head p { margin: 2px 0 0; }
+.missing-where { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: .875rem; }
 .missing-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .missing-numbers { margin-top: 10px; align-items: center; }
 .missing-series-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
@@ -1416,7 +1417,10 @@ html:has(.selection-bar) { scroll-padding-top: calc(var(--appbar-h) + 120px); }
 .missing-found img { width: 40px; height: 60px; flex: none; object-fit: cover; border-radius: 4px; background: var(--bg-hover); }
 .missing-state { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .missing-one { display: flex; flex-wrap: wrap; gap: 8px; }
+.missing-summary { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
 .series-missing > p { margin: 10px 0 0; }
+.missing-decide { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.missing-decide .hint { flex: 1 1 220px; }
 .series-missing .meta { margin: 10px 0 0; }
 .series-missing dd { overflow-wrap: anywhere; }
 .missing-book-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }

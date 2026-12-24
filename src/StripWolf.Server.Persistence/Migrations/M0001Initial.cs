@@ -777,6 +777,15 @@ internal static class M0001Initial
             // volumes the server found by itself, for their issue lists only (docs/missing-books.md)
             session.Exec("ALTER TABLE series_catalogue_match ADD COLUMN list_only INTEGER NOT NULL DEFAULT 0;");
         }
+        if (!HasColumn(session, "missing_remote_book", "remote_library"))
+        {
+            // found before the library's name was kept: their series are looked up again soon (no numbers looked for = due)
+            session.Exec("""
+                ALTER TABLE missing_remote_book ADD COLUMN remote_library TEXT NOT NULL DEFAULT '';
+                UPDATE missing_remote_check SET numbers = '' WHERE EXISTS (SELECT 1 FROM missing_remote_book b
+                    WHERE b.series_id = missing_remote_check.series_id AND b.remote_id = missing_remote_check.remote_id);
+                """);
+        }
         if (!HasColumn(session, "upload", "placement"))
         {
             // where an upload goes: AUTO, SERIES or ONESHOT (UploadPlacements); null for the sessions started before
@@ -1807,6 +1816,7 @@ internal static class M0001Initial
             title TEXT NOT NULL,
             file_name TEXT NOT NULL,
             size INTEGER NOT NULL,
+            remote_library TEXT NOT NULL DEFAULT '', -- the name of its library there
             PRIMARY KEY (series_id, remote_id, remote_book_id)
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_missing_remote_book_remote ON missing_remote_book (remote_id);

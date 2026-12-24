@@ -55,6 +55,10 @@ else
             </div>
             <dl class="meta">
                 <dt>@Text.Status</dt><dd>@Text.SeriesStatus(m.Status)</dd>
+                @if (Session.IsAdmin && !_series.Oneshot && _series.BooksCount > 0)
+                {
+                    <SeriesMissing @ref="_missing" SeriesId="@_series.Id" LibraryId="@_series.LibraryId" OnFind="() => _matching = true" />
+                }
                 @if (m.Publisher.Length > 0)
                 {
                     <dt>@Text.Publisher</dt><dd><a href="@BrowseHref("publisher", m.Publisher)">@m.Publisher</a></dd>
@@ -65,7 +69,7 @@ else
                 }
                 @if (m.Language.Length > 0)
                 {
-                    <dt>@Text.Language</dt><dd>@m.Language</dd>
+                    <dt>@Text.Language</dt><dd data-testid="series-language"><LanguageName Code="@m.Language" /></dd>
                 }
                 @if (m.ReadingDirection.Length > 0)
                 {
@@ -124,11 +128,6 @@ else
             }
         </div>
     </div>
-
-    @if (Session.IsAdmin && !_series.Oneshot && _series.BooksCount > 0)
-    {
-        <SeriesMissing @ref="_missing" SeriesId="@_series.Id" LibraryId="@_series.LibraryId" OnFind="() => _matching = true" />
-    }
 
     <section class="section" aria-labelledby="books-head">
         <div class="page-head">

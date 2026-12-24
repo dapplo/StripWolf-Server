@@ -38,6 +38,15 @@ public class SeriesMissingViewTests
     }
 
     [Fact]
+    public void The_libraries_of_a_remote_are_named_apart()
+    {
+        var offers = SeriesMissingView.Offers(Data([3, 4], [Book("a", 3) with { RemoteLibrary = "Dutch" }, Book("a", 4) with { RemoteLibrary = "Albums" }, Book("a", 11) with { RemoteLibrary = "Dutch" }]));
+        Assert.Equal([("Friend", "Albums"), ("Friend", "Dutch")], offers.Select(offer => (offer.RemoteName, offer.Library)));
+        Assert.Equal([3], offers[1].Missing);
+        Assert.Equal([11], offers[1].Newer);
+    }
+
+    [Fact]
     public void The_catalogue_names_only_what_the_gaps_do_not()
     {
         var data = Data([3], [], Catalogue(DateTime.UnixEpoch, "3", "11", "12"));
@@ -45,6 +54,24 @@ public class SeriesMissingViewTests
         Assert.False(SeriesMissingView.IsChanging(data));
         Assert.True(SeriesMissingView.IsChanging(Data([3], [], Catalogue(null))));
         Assert.True(SeriesMissingView.IsChanging(Data([3], [], checking: true)));
+    }
+
+    [Fact]
+    public void The_line_of_the_series_says_whether_it_was_checked_and_what_is_missing()
+    {
+        // gaps, what the catalogue has more and a newer book on a remote server, each number once and in order
+        var data = Data([3], [Book("a", 3), Book("a", 13)], Catalogue(DateTime.UnixEpoch, "3", "11", "12", "11.5"));
+        var summary = SeriesMissingView.Summarize(data);
+        Assert.Equal((SeriesMissingState.Missing, true), (summary.State, summary.InCatalogue));
+        Assert.Equal(["3", "11", "12", "13", "11.5"], summary.Numbers);
+        Assert.Equal("#3, #11–13, #11.5", SeriesMissingView.Short(summary.Numbers));
+        Assert.Equal("#1, #3, #5, #7, #9, #11, …", SeriesMissingView.Short(["1", "3", "5", "7", "9", "11", "13"]));
+
+        Assert.False(SeriesMissingView.Summarize(Data([3], [])).InCatalogue);
+        Assert.Equal(SeriesMissingState.Unchecked, SeriesMissingView.Summarize(Data([], [])).State);
+        Assert.Equal(SeriesMissingState.Checking, SeriesMissingView.Summarize(Data([], [], Catalogue(null))).State);
+        Assert.Equal(SeriesMissingState.Nothing, SeriesMissingView.Summarize(Data([], [], Catalogue(DateTime.UnixEpoch))).State);
+        Assert.Equal(SeriesMissingState.Complete, SeriesMissingView.Summarize(Data([3], []) with { Complete = true }).State);
     }
 
     [Fact]
