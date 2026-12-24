@@ -30,11 +30,16 @@ public static partial class IssueLineUp
 
     /// <summary>
     /// The key a number is compared by: lower case, without spaces, leading zeros and a whole ".0" ("007" → "7", "1.0" → "1",
-    /// "½" and "1/2" → "0.5"); letters stay ("1a", "1.mu"). Null for an empty number.
+    /// "½" and "1/2" → "0.5"); letters stay ("1a", "1.mu"). What a catalogue adds in brackets names an edition of the same issue
+    /// ("9 [Jubiläumsausgabe]" → "9"). Null for an empty number.
     /// </summary>
     public static string? NumberKey(string? number)
     {
         var n = number?.Trim().ToLowerInvariant().Replace(" ", "", StringComparison.Ordinal);
+        if (n is not null && IsEdition(n))
+        {
+            n = n[..n.IndexOf('[', StringComparison.Ordinal)];
+        }
         if (string.IsNullOrEmpty(n))
         {
             return null;
@@ -61,20 +66,33 @@ public static partial class IssueLineUp
         return (whole.Length == 0 ? "0" : whole) + rest;
     }
 
+    /// <summary>A number with the name of an edition behind it: "9 [Jubiläumsausgabe]"</summary>
+    private static bool IsEdition(string number) => number is [not '[', .., ']'] && number.Contains('[', StringComparison.Ordinal);
+
     /// <summary>
-    /// Every book with the issue of its number: one issue per number (the first of the list when the catalogue lists a number twice);
-    /// books that share a number all get it, marked <see cref="SameNumber"/>
+    /// The issue of every number: the regular one before a special edition, else the first of the list when the catalogue lists a
+    /// number twice
     /// </summary>
-    public static List<IssuePlace> Place(IReadOnlyList<IssueLineUpBook> books, IReadOnlyList<CatalogueIssue> issues)
+    private static Dictionary<string, CatalogueIssue> ByNumber(IReadOnlyList<CatalogueIssue> issues)
     {
         var byNumber = new Dictionary<string, CatalogueIssue>(StringComparer.Ordinal);
-        foreach (var issue in issues)
+        foreach (var issue in issues.OrderBy(issue => IsEdition(issue.Number)))
         {
             if (NumberKey(issue.Number) is { } key)
             {
                 byNumber.TryAdd(key, issue);
             }
         }
+        return byNumber;
+    }
+
+    /// <summary>
+    /// Every book with the issue of its number: one issue per number (the regular one, not a special edition);
+    /// books that share a number all get it, marked <see cref="SameNumber"/>
+    /// </summary>
+    public static List<IssuePlace> Place(IReadOnlyList<IssueLineUpBook> books, IReadOnlyList<CatalogueIssue> issues)
+    {
+        var byNumber = ByNumber(issues);
         var counts = books.Select(b => NumberKey(b.Number)).OfType<string>().GroupBy(k => k, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         var places = new List<IssuePlace>(books.Count);
@@ -96,12 +114,15 @@ public static partial class IssueLineUp
         return places;
     }
 
-    /// <summary>The issues of the volume that no book has (by number), in the catalogue's order</summary>
+    /// <summary>
+    /// The issues of the volume that no book has, in the catalogue's order: one per number, so a special edition is not missing when the
+    /// regular one is here, and is not listed beside it when both are missing
+    /// </summary>
     public static List<CatalogueIssue> Missing(IReadOnlyList<IssueLineUpBook> books, IReadOnlyList<CatalogueIssue> issues)
     {
         var owned = books.Select(b => NumberKey(b.Number)).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        return [.. issues.Where(i => NumberKey(i.Number) is { } key && !owned.Contains(key) && seen.Add(key))];
+        var byNumber = ByNumber(issues);
+        return [.. issues.Where(i => NumberKey(i.Number) is { } key && !owned.Contains(key) && ReferenceEquals(byNumber[key], i))];
     }
 
     /// <summary>
