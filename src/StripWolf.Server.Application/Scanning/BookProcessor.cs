@@ -22,6 +22,7 @@ public sealed class BookProcessor(
     IBookRepository books,
     IThumbnailRepository thumbnails,
     IReadListRepository readLists,
+    IDamagedPageRepository damagedPages,
     ThumbnailFiles thumbnailFiles,
     IImageProcessor images,
     IPdfRenderer pdf,
@@ -156,7 +157,7 @@ public sealed class BookProcessor(
                     ? AcbfPanels.FromFrames(frames[i], page.Width ?? pageData[i].Width, page.Height ?? pageData[i].Height)
                     : null)).ToList(),
             EpubDivinaCompatible: analysis.Format == BookFormat.Epub && analysis.Status == MediaStatus.Ready,
-            ContentKind: analysis.ContentKind?.ToApiName(), Solid: analysis.IsSolid, Detail: analysis.Status == MediaStatus.Ready && analysis.Comment is null ? null : analysis.Detail,
+            ContentKind: analysis.ContentKind?.ToApiName(), Solid: analysis.IsSolid, Detail: analysis.Detail,
             ContentSamples: analysis.Pdf?.Samples),
             cancellationToken);
 
@@ -215,12 +216,75 @@ public sealed class BookProcessor(
             // a text EPUB keeps its cover image
             await GenerateCoverAsync(book.Id, path, BookFormat.Epub, Entry(coverEntry), 0, default, cancellationToken);
         }
+        await CheckDamagedPagesAsync(book.Id, path, analysis, cancellationToken);
         if (ready && (library.ConvertToCbz || options.ConvertOnScan) && (analysis.Format is BookFormat.Pdf or BookFormat.Epub || analysis.IsSolid))
         {
             queue.Enqueue(new ConvertLibraryTask(library.Id));
         }
         return new BookProcessResult(ready, seriesPatch, analysis.Status != MediaStatus.Ready && analysis.ContentKind != BookContentKind.Text,
             saved?.IgnoredReason is not null);
+    }
+
+    /// <summary>
+    /// The analysis reads only the start of each page, so it cannot tell that a damaged page was repaired: the pages of a book with a
+    /// known damaged page are read completely, and what is known about it is replaced by what that finds
+    /// </summary>
+    private async Task CheckDamagedPagesAsync(string bookId, string? path, BookAnalysis analysis, CancellationToken cancellationToken)
+    {
+        if (!await damagedPages.AnyAsync(bookId, cancellationToken))
+        {
+            return;
+        }
+        List<DamagedPage> found = [];
+        if (path is not null && analysis is { Status: MediaStatus.Ready, Format: { } format and not BookFormat.Pdf })
+        {
+            try
+            {
+                found = await background.Run(() => ReadCompletely(path, format, analysis.Pages, cancellationToken), cancellationToken);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                logger.LogWarning("The damaged pages of book {BookId} could not be checked again: {Reason}", bookId, exception.Message);
+                return;
+            }
+        }
+        await damagedPages.ReplaceAsync(bookId, found, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads every page in one pass and returns the damaged ones; when the pass ends at a damaged entry (a solid archive), the pages
+    /// behind it cannot be read either
+    /// </summary>
+    private List<DamagedPage> ReadCompletely(string path, BookFormat format, IReadOnlyList<BookPage> pages, CancellationToken cancellationToken)
+    {
+        var found = new List<DamagedPage>();
+        var left = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < pages.Count; i++)
+        {
+            left.TryAdd(pages[i].FileName, i + 1);
+        }
+        try
+        {
+            using var archive = comicFiles.Open(path, null, format);
+            archive.ReadEntriesUntil(entry => left.ContainsKey(entry.Name), (entry, stream) =>
+            {
+                try
+                {
+                    stream.CopyTo(Stream.Null);
+                }
+                catch (Exception exception) when (PageDamage.Is(exception))
+                {
+                    found.Add(PageDamage.Describe(left[entry.Name], entry.Name, exception));
+                }
+                left.Remove(entry.Name);
+                return left.Count > 0;
+            }, cancellationToken);
+        }
+        catch (Exception exception) when (PageDamage.Is(exception))
+        {
+            found.AddRange(left.Select(page => PageDamage.Describe(page.Value, page.Key, exception)));
+        }
+        return found;
     }
 
     /// <summary>
@@ -433,7 +497,7 @@ public sealed class BookProcessor(
         {
             CoverCrop? used = null;
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated,
-                async destination => { var details = await WriteCoverAsync(path, format, findEntry, crop, destination, cancellationToken); used = details.Crop; return details; },
+                async destination => { var details = await WriteCoverAsync(path, format, findEntry, crop, destination, cancellationToken, coverPage > 0 ? (bookId, coverPage) : null); used = details.Crop; return details; },
                 cancellationToken);
             var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail with { Page = coverPage > 0 ? coverPage : null }, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
@@ -470,25 +534,54 @@ public sealed class BookProcessor(
             alignCropToFold: part.AlignToFold);
     }
 
-    private async Task<ImageDetails> WriteCoverAsync(string path, BookFormat? format, Func<IComicArchive, ComicArchiveEntry?> findEntry, CoverPart crop, Stream destination, CancellationToken cancellationToken)
+    private async Task<ImageDetails> WriteCoverAsync(string path, BookFormat? format, Func<IComicArchive, ComicArchiveEntry?> findEntry, CoverPart crop, Stream destination, CancellationToken cancellationToken,
+        (string BookId, int Number)? recordAs = null)
     {
-        // opened and read on a background thread (the archive directory and the entry are file reads), decoded at background priority
-        await using var source = await background.Run(() =>
-        {
-            using var archive = comicFiles.Open(path, null, format);
-            var entry = findEntry(archive) ?? throw new InvalidDataException("The cover page is gone");
-            if (entry.Size > images.MaxSourceBytes)
-            {
-                throw new ImageTooLargeException($"The cover page is larger than the limit of {images.MaxSourceBytes} bytes.");
-            }
-            using var stream = archive.OpenEntry(entry);
-            var buffer = new PooledBufferStream();
-            stream.CopyTo(buffer);
-            buffer.Position = 0;
-            return buffer;
-        }, cancellationToken);
+        await using var source = await ReadCoverPageAsync(path, format, findEntry, recordAs, cancellationToken);
         return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background, crop.Crop,
             alignCropToFold: crop.AlignToFold);
+    }
+
+    /// <summary>
+    /// The bytes of a cover page, positioned at the start; the caller disposes them. A damaged one is recorded for the page
+    /// <paramref name="recordAs"/> names (docs/architecture.md, "Damaged pages").
+    /// </summary>
+    private async Task<PooledBufferStream> ReadCoverPageAsync(string path, BookFormat? format, Func<IComicArchive, ComicArchiveEntry?> findEntry,
+        (string BookId, int Number)? recordAs, CancellationToken cancellationToken)
+    {
+        string? reading = null;
+        try
+        {
+            // opened and read on a background thread (the archive directory and the entry are file reads)
+            return await background.Run(() =>
+            {
+                using var archive = comicFiles.Open(path, null, format);
+                var entry = findEntry(archive) ?? throw new InvalidDataException("The cover page is gone");
+                if (entry.Size > images.MaxSourceBytes)
+                {
+                    throw new ImageTooLargeException($"The cover page is larger than the limit of {images.MaxSourceBytes} bytes.");
+                }
+                reading = entry.Name;
+                var buffer = new PooledBufferStream();
+                try
+                {
+                    using var stream = archive.OpenEntry(entry);
+                    stream.CopyTo(buffer);
+                    buffer.Position = 0;
+                    return buffer;
+                }
+                catch
+                {
+                    buffer.Dispose();
+                    throw;
+                }
+            }, cancellationToken);
+        }
+        catch (Exception exception) when (recordAs is not null && reading is not null && PageDamage.Is(exception))
+        {
+            await damagedPages.RecordAsync(recordAs.Value.BookId, PageDamage.Describe(recordAs.Value.Number, reading, exception), cancellationToken);
+            throw;
+        }
     }
 
     /// <summary>

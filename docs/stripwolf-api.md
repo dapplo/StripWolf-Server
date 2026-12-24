@@ -2373,6 +2373,7 @@ Reasons (`reason`):
 | `IGNORED_BY_ADMIN` | no | an admin chose "Ignore" for the file |
 | `NEEDS_A_LOOK` | yes | a PDF or EPUB the classification could not decide (`UNKNOWN`) |
 | `UNREADABLE` | yes | analysis failed (`media.status` `ERROR`) |
+| `DAMAGED_PAGES` | yes | the book can be read, but some of its pages are damaged or its archive ends too early; `detail` names the pages (`docs/architecture.md`, "Damaged pages") |
 | `ENCRYPTED` | yes | a password-protected PDF |
 | `UNSUPPORTED` | yes | a file the server cannot show (`media.status` `UNSUPPORTED`) |
 | `INCLUDED` | yes | an admin chose "Treat as comic"; listed so it can be undone |
@@ -2420,7 +2421,7 @@ comic page). Stored in
 "Check again": reads files of the list again with today's rules, e.g. after an update improved how PDFs are classified (scans fitted to
 a page with margins, invisible OCR text) or after a repair. `POST admin/ignored/check-again` takes the filters of `GET admin/ignored`
 (`library_id`, `reason`, `search`; **400** for an unknown reason) and queues every listed file the server sorted by itself: reasons
-`NEEDS_A_LOOK`, `TEXT_BOOK`, `UNREADABLE`, `ENCRYPTED`, `UNSUPPORTED` without an admin's decision (`IGNORED_BY_ADMIN` and
+`NEEDS_A_LOOK`, `TEXT_BOOK`, `UNREADABLE`, `DAMAGED_PAGES`, `ENCRYPTED`, `UNSUPPORTED` without an admin's decision (`IGNORED_BY_ADMIN` and
 `INCLUDED` stay as they are). `POST admin/ignored/{id}/check-again` queues one file (**404** when the caller cannot see it); unlike
 `POST admin/books/{id}/analyze` it also reaches a text book kept out of the catalogue. A list is read by
 one background task per library (`CheckFilesAgain` in `admin/tasks/progress`, with the files left in the library's `maintenance`

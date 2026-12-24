@@ -287,7 +287,7 @@ public sealed record BackgroundTaskDto(string Type, string? LibraryId, bool Runn
 /// <param name="NotPreConverted">Books not converted ahead of time because the pinned share of the converted cache is full</param>
 /// <param name="Ignored">Files kept out of the catalogue (text books, ignored by an admin)</param>
 /// <param name="NeedsALook">Unclassified PDFs/EPUBs nobody decided about yet</param>
-/// <param name="Failed">Unreadable, encrypted and unsupported files nobody decided about yet</param>
+/// <param name="Failed">Unreadable, damaged, encrypted and unsupported files nobody decided about yet</param>
 /// <param name="ConversionsStartAfter">Set while the library's conversions are not queued yet because other work of the scan comes
 /// first: one of <see cref="ConversionStartsAfter"/>; null otherwise</param>
 public sealed record LibraryCountsDto(

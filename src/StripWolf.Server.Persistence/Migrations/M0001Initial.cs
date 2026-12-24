@@ -1901,4 +1901,19 @@ internal static class M0001Initial
             seen_date TEXT NOT NULL
         ) WITHOUT ROWID;
         """;
+
+    /// <summary>
+    /// The damaged pages (docs/architecture.md, "Damaged pages"); added in place before the first release and run on every open like
+    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string DamagedPageSql = """
+        -- a page whose bytes turned out to be damaged when it was read (the analysis reads only the start of each page)
+        CREATE TABLE IF NOT EXISTS damaged_page (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            number INTEGER NOT NULL,
+            reason TEXT NOT NULL,
+            found_date TEXT NOT NULL,
+            PRIMARY KEY (book_id, number)
+        ) WITHOUT ROWID;
+        """;
 }
