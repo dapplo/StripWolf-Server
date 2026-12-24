@@ -19,10 +19,15 @@ public static class SettingsEndpoints
             return TypedResults.Ok(ToDto(await settings.ListAsync(context.RequestAborted), clock));
         });
 
-        group.MapPut("", async (HttpContext context, ServerSettings settings, TimeProvider clock) =>
+        group.MapPut("", async (HttpContext context, ServerSettings settings, TaskQueue queue, TimeProvider clock) =>
         {
             var body = await Http.ReadJsonAsync<ServerSettingsUpdateDto>(context);
             var states = await settings.UpdateAsync(body.Values ?? [], body.Reset ?? [], context.RequestAborted);
+            if ((body.Values?.Keys ?? Enumerable.Empty<string>()).Concat(body.Reset ?? []).Any(key => key.StartsWith("IsbnLookup:", StringComparison.OrdinalIgnoreCase)))
+            {
+                // a new account or key opens a catalogue: what waited for it begins now, not with the next hourly check
+                queue.Enqueue(new FindUnfinishedWorkTask());
+            }
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(ToDto(states, clock));
         });
