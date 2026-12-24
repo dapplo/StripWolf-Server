@@ -307,10 +307,13 @@ of "Fetch details" by itself for the books that nothing else identified, and tak
 ## Find in catalogue (a series)
 
 An admin's **Find in catalogue** on a series page (`SeriesMatchService`, admin API "Find in catalogue" in `docs/stripwolf-api.md`)
-matches a whole series at once, after an overview of what would change. It works in two ways, by the series' language (its own,
-else its library's naming languages):
+matches a whole series at once, after an overview of what would change. It works in two ways: by volume, for every series, and by
+album title, for German, French and Dutch ones (the series' own language, else its library's naming languages).
 
-**English and other series: by volume, in Metron** (needs the Metron account of "UPC lookup"):
+**By volume, in Metron or the Grand Comics Database.** Metron (needs the account of "UPC lookup") has US comics and rich details;
+the [Grand Comics Database](https://www.comics.org) (GCD, below) has series of every country, European albums included. The dialog
+begins in the catalogue the series is matched in, else in Metron for English series and those of no known language when an account is configured,
+else in the GCD; the other one is a button away. The steps are the same, here as Metron does them:
 
 1. **Volumes**: Metron's series list by the series name (`/api/series/?name=`, at most 3 pages): every volume with its start year,
    issue count, publisher and type. Several volumes share a name ("Batman (2011)", "Batman (2016)"); the year in the series title
@@ -337,7 +340,32 @@ else its library's naming languages):
    its number changes. The same task keeps the volume's issue list (fetched again after 7 days), from which the series page names the
    issues the series lacks (`missing-books.md`, "On the series page"). **Forget match** drops the volume and the matches; what was filled stays.
 
-**German, French and Dutch series: the title search's albums.** These have no numbered volumes in a catalogue; the background title
+### The Grand Comics Database
+
+Its API, version 2 (`https://www.comics.org/api/v2/`, `GcdParser`), is read as follows:
+
+- **Series** (`series/?name=&language=&year_began=`, 200 per page, at most 3 pages per language): the name is found as a part of a
+  series' name, accents and case ignored, so articles are left out of it. Only series in the series' languages; the year only when
+  the title has one, and without it again when nothing began then. Editions of one series (softcover, hardcover) are series of their
+  own, so the dialog shows the binding and links to the series' page.
+- **Issues** (`issues/?series=&variant_of=false`, 200 per page, at most 25 pages): number and date. Variants (reprints, other
+  covers) are left out, as are issues without a number (`[nn]`); a number in brackets is one that is not printed on the issue. The
+  covers are not used: their addresses expire.
+- **Details** (`issues/{id}/`, one request per matched book): title, date, publisher, credits of the comic stories and the cover, the
+  synopsis when there is a single story, the ISBN, and the issue's page as a link.
+- **Account**: none is needed for a try: 30 requests an hour. With a free comics.org account it is 2,000 a day
+  ([sign up](https://www.comics.org/accounts/register/), then `GcdUsername` and `GcdPassword`; browser: Settings, ISBN lookup). They go
+  only to `www.comics.org`, over HTTPS, as HTTP Basic; the API's tokens can only be made by sending the same password, so they
+  would save nothing. A refused account is asked again after 6 hours or once other details are entered; a 429 waits as long as `Retry-After` says.
+- **Licence**: the data is [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The dialog and the series page name the Grand Comics Database
+  and the licence where they show it.
+- It is never asked about ISBNs or UPCs and cannot be named in `Sources`.
+
+With an account the server also finds issue lists by itself (`missing-books.md`, "Issue lists found by themselves").
+
+### German, French and Dutch series by album title
+
+The background title
 search ("Matching by title") searches each album and takes only sure finds (score 14 or more). The overview lists the series'
 books with the best album the search found for each, also the unsure ones it left (with their score), whether it was searched,
 and the ISBN a book has. The admin can show an album's details (`GET isbn-lookup/{isbn}`) and ticks the right ones; Apply makes
@@ -356,6 +384,8 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
 | `GoogleBooksApiKey` | unset | Google Books API key (else the anonymous quota): turn on the [Books API](https://console.cloud.google.com/apis/library/books.googleapis.com) in a Google Cloud project, then create an API key under [Credentials](https://console.cloud.google.com/apis/credentials); the Settings page links both |
 | `MetronApiToken` | unset | An [API token](https://metron.cloud/accounts/tokens/) of a metron.cloud account (Bearer): with it, comics without an ISBN are looked up by their UPC (see "UPC lookup") |
 | `MetronUsername`, `MetronPassword` | unset | The older Basic sign-in to Metron, used only while `MetronApiToken` is unset |
+| `GcdUsername`, `GcdPassword` | unset | A free [comics.org account](https://www.comics.org/accounts/register/) (Grand Comics Database): 2,000 requests a day instead of 30 an hour, and issue lists found in the background |
+| `FindIssueLists` | `true` | With that account: find the issue lists of numbered series by their names (`missing-books.md`) |
 | `ContactEmail` | unset | Added to the User-Agent; Open Library then allows 3 requests per second |
 | `RequestIntervalMilliseconds` | 1100 | Least time between two requests to one catalogue |
 | `TimeoutSeconds` | 15 | Longest request |

@@ -34,7 +34,8 @@ public static class MissingBooksEndpoints
             return TypedResults.Ok(new SeriesMissingDto(found.Choice.Complete, [.. found.Choice.Ignored], found.Numbers is { } numbers ? ToDto(numbers) : null,
                 found.Catalogue is { } catalogue
                     ? new CatalogueMissingDto(catalogue.Volume.Source, catalogue.Volume.VolumeId, catalogue.Volume.VolumeName, catalogue.Volume.YearBegan, catalogue.CheckedDate,
-                        catalogue.IssueCount, ToDto(catalogue.Missing), ToDto(catalogue.Announced))
+                        catalogue.IssueCount, ToDto(catalogue.Missing), ToDto(catalogue.Announced), catalogue.Volume.ListOnly,
+                        LookupSources.VolumeUrl(catalogue.Volume.Source, catalogue.Volume.VolumeId))
                     : null,
                 ToDto(found.Remotes, found.Unreachable)));
         });

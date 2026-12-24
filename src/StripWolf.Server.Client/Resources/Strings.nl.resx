@@ -2508,16 +2508,16 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="SettingLabel_IsbnLookup_TitleMatchRetryDays" xml:space="preserve"><value>Titels zonder zekere treffer opnieuw zoeken na (dagen)</value></data>
   <data name="SettingHint_IsbnLookup_TitleMatchIntervalSeconds" xml:space="preserve"><value>Voor de bibliotheekoptie ‘ISBN zoeken via de titel’. Verdubbelt na elke weigering door de catalogus, tot 64 keer. De DNB weigerde titelzoekacties al bij 20 seconden tussenruimte; de limiet van de catalogus geldt ook voor de ISBN-opvragingen.</value></data>
   <data name="FindInCatalogue" xml:space="preserve"><value>Zoeken in catalogus</value></data>
-  <data name="FindInCatalogueHint" xml:space="preserve"><value>Zoekt deze reeks in Metron en vult lege gegevens van de boeken aan uit hun nummers, na een voorbeeld</value></data>
+  <data name="FindInCatalogueHint" xml:space="preserve"><value>Zoekt deze reeks in Metron of de Grand Comics Database, toont welke nummers ontbreken en vult lege gegevens van de boeken aan, na een voorbeeld</value></data>
   <data name="FindInCatalogueName" xml:space="preserve"><value>Naam van de reeks</value></data>
   <data name="FindInCatalogueNameHint" xml:space="preserve"><value>Zonder jaar; het jaar in de reekstitel kiest het volume dat toen begon. Wijzig de naam als de map naar een verhaallijn heet.</value></data>
-  <data name="FindInCatalogueNoMetron" xml:space="preserve"><value>Reeksen worden in Metron gevonden. Vul bij Instellingen (online catalogi) een Metron-API-token in.</value></data>
+  <data name="FindInCatalogueNoMetron" xml:space="preserve"><value>Vul bij Instellingen (ISBN-zoeken) een Metron-API-token in om reeksen in Metron te vinden.</value></data>
   <data name="FindInCatalogueMatchedTo" xml:space="preserve"><value>Deze reeks is gekoppeld aan {0}: nieuwe boeken worden op hun nummer aan de nummers gekoppeld.</value></data>
-  <data name="FindInCatalogueNoVolumes" xml:space="preserve"><value>Metron kent geen reeks met deze naam. Probeer een andere naam, bijvoorbeeld zonder ondertitel.</value></data>
+  <data name="FindInCatalogueNoVolumes" xml:space="preserve"><value>{0} kent geen reeks met deze naam. Probeer een andere naam, bijvoorbeeld zonder ondertitel.</value></data>
   <data name="FindInCataloguePickVolume" xml:space="preserve"><value>Kies het volume dat deze reeks is. Meerdere volumes delen een naam; het jaar is wanneer het begon.</value></data>
   <data name="FindInCatalogueSuggested" xml:space="preserve"><value>past</value></data>
   <data name="FindInCatalogueCurrent" xml:space="preserve"><value>nu gekoppeld</value></data>
-  <data name="FindInCatalogueLoadingIssues" xml:space="preserve"><value>De nummers van het volume worden geladen (100 per verzoek, elk enkele seconden)…</value></data>
+  <data name="FindInCatalogueLoadingIssues" xml:space="preserve"><value>De nummers van het volume worden geladen (enkele seconden)…</value></data>
   <data name="FindInCatalogueSummary" xml:space="preserve"><value>{0} van {1} boeken hebben een nummer met hun nummer; het volume heeft {2} nummers.</value></data>
   <data name="FindInCatalogueTick" xml:space="preserve"><value>{0} koppelen</value></data>
   <data name="FindInCatalogueIssueCover" xml:space="preserve"><value>Omslag van nummer #{0}</value></data>
@@ -2531,17 +2531,17 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="FindInCatalogueState_PENDING" xml:space="preserve"><value>Gekoppeld; gegevens worden opgehaald</value></data>
   <data name="FindInCatalogueState_APPLIED" xml:space="preserve"><value>Gekoppeld; aangevuld: {0}</value></data>
   <data name="FindInCatalogueState_APPLIED_NONE" xml:space="preserve"><value>Gekoppeld; niets was leeg</value></data>
-  <data name="FindInCatalogueState_FAILED" xml:space="preserve"><value>Gekoppeld; Metron was niet bereikbaar, later opnieuw geprobeerd</value></data>
+  <data name="FindInCatalogueState_FAILED" xml:space="preserve"><value>Gekoppeld; de catalogus was niet bereikbaar, later opnieuw geprobeerd</value></data>
   <data name="FindInCatalogueState_NONE" xml:space="preserve"><value>Geen nummer met zijn nummer bij de laatste controle</value></data>
   <data name="FindInCatalogueState_SKIPPED" xml:space="preserve"><value>Eerder weggelaten</value></data>
   <data name="FindInCatalogueMissing" xml:space="preserve"><value>{0} nummers van dit volume ontbreken in de reeks</value></data>
-  <data name="FindInCatalogueApplyHint" xml:space="preserve"><value>Toepassen koppelt de aangevinkte boeken en onthoudt het volume, zodat nieuwe boeken vanzelf gekoppeld worden. Daarna worden de gegevens van elk boek uit Metron gehaald, ongeveer 3 seconden per boek, en vullen alleen wat leeg is; een barcode, de OCR of uw wijzigingen winnen nog steeds. Niet aangevinkte boeken worden nooit vanzelf gekoppeld.</value></data>
+  <data name="FindInCatalogueApplyHint" xml:space="preserve"><value>Toepassen koppelt de aangevinkte boeken en onthoudt het volume, zodat nieuwe boeken vanzelf gekoppeld worden. Daarna worden de gegevens van elk boek uit de catalogus gehaald, enkele seconden per boek, en vullen alleen wat leeg is; een barcode, de OCR of uw wijzigingen winnen nog steeds. Niet aangevinkte boeken worden nooit vanzelf gekoppeld.</value></data>
   <data name="FindInCatalogueForget" xml:space="preserve"><value>Koppeling vergeten</value></data>
   <data name="FindInCatalogueForgetHint" xml:space="preserve"><value>De reeks vergeet haar volume en nieuwe boeken worden niet meer gekoppeld; aangevulde gegevens blijven</value></data>
   <data name="FindInCatalogueForgotten" xml:space="preserve"><value>De reeks heeft geen cataloguskoppeling meer.</value></data>
   <data name="FindInCatalogueApply_1" xml:space="preserve"><value>Toepassen (1 boek)</value></data>
   <data name="FindInCatalogueApply_2" xml:space="preserve"><value>Toepassen ({0} boeken)</value></data>
-  <data name="FindInCatalogueApplied" xml:space="preserve"><value>{0} boeken gekoppeld. De gegevens van {1} worden nu uit Metron gehaald, elk ongeveer 3 seconden.</value></data>
+  <data name="FindInCatalogueApplied" xml:space="preserve"><value>{0} boeken gekoppeld. De gegevens van {1} worden nu uit de catalogus gehaald, elk enkele seconden.</value></data>
   <data name="FindInCatalogueIssueCount_1" xml:space="preserve"><value>1 nummer</value></data>
   <data name="FindInCatalogueIssueCount_2" xml:space="preserve"><value>{0} nummers</value></data>
   <data name="IsbnLookupField_isbn" xml:space="preserve"><value>ISBN</value></data>
@@ -2791,4 +2791,24 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="BooksLeft_1" xml:space="preserve"><value>nog 1 boek</value></data>
   <data name="BooksLeft_2" xml:space="preserve"><value>nog {0} boeken</value></data>
   <data name="BackgroundWorkHelperHint" xml:space="preserve"><value>Zoekt op een andere computer naar streepjescodes en ISBN's. Deze server deelt de boeken uit en bewaart de resultaten, dat houdt ook zijn processor bezig.</value></data>
+  <data name="IsbnUnavailable_7" xml:space="preserve"><value> weigerde de aanmelding (controleer de gebruikersnaam en het wachtwoord van comics.org onder Instellingen); opnieuw gevraagd</value></data>
+  <data name="IsbnUnavailable_8" xml:space="preserve"><value> staat zonder account maar een paar verzoeken per uur toe (vul het account van comics.org in onder Instellingen); opnieuw gevraagd</value></data>
+  <data name="CatalogueName_GCD" xml:space="preserve"><value>Grand Comics Database</value></data>
+  <data name="FindInCatalogueMatchedAuto" xml:space="preserve"><value>De server vond {0} op de naam van de reeks en gebruikt de lijst met nummers om te tonen wat ontbreekt. Pas een koppeling toe om ook de gegevens van de boeken aan te vullen, of vergeet haar als het een andere reeks is.</value></data>
+  <data name="FindInCatalogueWhere" xml:space="preserve"><value>Waar zoeken</value></data>
+  <data name="FindInCatalogueByTitle" xml:space="preserve"><value>Op albumtitel ({0})</value></data>
+  <data name="FindInCatalogueOpenPage" xml:space="preserve"><value>Openen in {0}</value></data>
+  <data name="GcdCredit" xml:space="preserve"><value>Gegevens: Grand Comics Database, CC BY-SA 4.0</value></data>
+  <data name="KeyPage_GcdRegister" xml:space="preserve"><value>Gratis account bij comics.org aanmaken</value></data>
+  <data name="SettingLabel_IsbnLookup_GcdUsername" xml:space="preserve"><value>Gebruikersnaam van de Grand Comics Database</value></data>
+  <data name="SettingLabel_IsbnLookup_GcdPassword" xml:space="preserve"><value>Wachtwoord van de Grand Comics Database</value></data>
+  <data name="SettingLabel_IsbnLookup_FindIssueLists" xml:space="preserve"><value>Lijsten met nummers op de achtergrond zoeken</value></data>
+  <data name="SettingHint_IsbnLookup_GcdUsername" xml:space="preserve"><value>Van je gratis account bij comics.org. De lijsten daar tonen welke nummers van een reeks bestaan, ook van Europese albums. Zonder account zijn 30 verzoeken per uur toegestaan, met een account 2.000 per dag.</value></data>
+  <data name="SettingHint_IsbnLookup_GcdPassword" xml:space="preserve"><value>Wordt met de gebruikersnaam gebruikt. Wordt alleen naar www.comics.org gestuurd (HTTPS).</value></data>
+  <data name="SettingHint_IsbnLookup_FindIssueLists" xml:space="preserve"><value>Met een account van de Grand Comics Database: zoekt je genummerde reeksen daar op de achtergrond op naam, 25 per uur, zodat hun pagina's tonen welke nummers ontbreken. De boeken zelf worden niet gewijzigd.</value></data>
+  <data name="TaskType_FindIssueLists" xml:space="preserve"><value>Lijsten met nummers zoeken</value></data>
+  <data name="TaskHint_FindIssueLists" xml:space="preserve"><value>Zoekt de reeksen in de Grand Comics Database, om te weten welke nummers er bestaan.</value></data>
+  <data name="SeriesMissingAutomatic" xml:space="preserve"><value>Gevonden op de naam van de reeks. Is het een andere reeks?</value></data>
+  <data name="SeriesMissingNoList" xml:space="preserve"><value>Nog geen lijst met alle nummers.</value></data>
+  <data name="SeriesMissingCatalogue" xml:space="preserve"><value>Catalogus</value></data>
 </root>

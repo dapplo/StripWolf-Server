@@ -230,7 +230,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, ICatalogueSett
             {
                 continue;
             }
-            if (LookupSources.Parse(value) is not { } source)
+            if (LookupSources.Parse(value) is not { } source || !LookupSources.All.Contains(source))
             {
                 Log(TraceLevel.Warning, $"Unknown ISBN lookup source {value} in the catalogue list {key} (known: {string.Join(", ", LookupSources.All)})");
             }
@@ -298,6 +298,12 @@ public sealed class CatalogueClient(CatalogueTransport transport, ICatalogueSett
     /// <summary>Least time a title search may take: the catalogues take several seconds to search titles (the BnF up to 15)</summary>
     public const int SearchTimeoutSeconds = 45;
 
+    /// <summary>Whether a Grand Comics Database (comics.org) account is configured</summary>
+    public static bool HasGcdAccount(ICatalogueSettings settings) => !string.IsNullOrWhiteSpace(settings.GcdUsername) && !string.IsNullOrEmpty(settings.GcdPassword);
+
+    /// <inheritdoc />
+    public bool CanSearchInBackground(string source) => source == LookupSources.Gcd ? HasGcdAccount(_settings) : CanSearch(source);
+
     /// <summary>Whether <paramref name="source"/> can be searched now: Metron only while an account is configured</summary>
     public bool CanSearch(string source) => source != LookupSources.Metron || HasMetronAccount(_settings);
 
@@ -319,14 +325,18 @@ public sealed class CatalogueClient(CatalogueTransport transport, ICatalogueSett
     }
 
     /// <summary>
-    /// The full record of a hit known by the catalogue's own id: a Metron issue (<c>/api/issue/{id}/</c>), one request paced and rate
-    /// limited with the UPC lookups. Not counted in the catalogue's health, like the searches.
+    /// The full record of a hit known by the catalogue's own id: a Metron issue (<c>/api/issue/{id}/</c>) or one of the Grand Comics
+    /// Database (<c>/api/v2/issues/{id}/</c>), one request paced and rate limited with the catalogue's others. Not counted in the catalogue's health, like the searches.
     /// </summary>
     public async Task<CatalogueSearchAnswer> RecordAsync(string source, string recordId, CancellationToken cancellationToken)
     {
-        if (source != LookupSources.Metron || !HasMetronAccount(_settings) || recordId.Length is 0 or > 12 || !recordId.All(char.IsAsciiDigit))
+        if (!IsId(recordId) || (source == LookupSources.Metron ? !HasMetronAccount(_settings) : source != LookupSources.Gcd))
         {
             return new CatalogueSearchAnswer(CatalogueOutcome.NotFound, []);
+        }
+        if (source == LookupSources.Gcd)
+        {
+            return await SearchOneAsync(source, source, GcdParser.Api + "issues/" + recordId + "/", "application/json", GcdParser.ParseIssueHit, cancellationToken);
         }
         return await SearchOneAsync(LookupSources.Metron, LookupSources.Metron, "https://metron.cloud/api/issue/" + recordId + "/", "application/json",
             MetronParser.ParseIssueHit, cancellationToken);
@@ -457,47 +467,109 @@ public sealed class CatalogueClient(CatalogueTransport transport, ICatalogueSett
     /// <summary>Most pages of a Metron list read for one answer (100 entries each)</summary>
     public const int MaxMetronPages = 10;
 
+    /// <summary>Most pages of a Grand Comics Database issue list read for one answer (<see cref="GcdParser.PageSize"/> entries each: a weekly has thousands)</summary>
+    public const int MaxGcdPages = 25;
+
+    /// <summary>The most languages one volume search asks for (one request each)</summary>
+    private const int MaxLanguages = 3;
+
+    private static bool IsId(string id) => id.Length is > 0 and <= 12 && id.All(char.IsAsciiDigit);
+
     /// <summary>
     /// Searches Metron's series by name (docs/isbn-lookup.md, "Find in catalogue"): <c>/api/series/?name=</c> with the name's words
     /// (<see cref="CatalogueSearchSources.MetronSeriesWords"/>), at most 3 pages (300 volumes; the list is sorted by name, so the
     /// volumes named exactly like the series come early); nothing without a Metron account or a word to search
     /// </summary>
-    public async Task<CatalogueListAnswer<CatalogueVolume>> SearchVolumesAsync(string source, string name, CancellationToken cancellationToken)
+    public Task<CatalogueListAnswer<CatalogueVolume>> SearchVolumesAsync(string source, string name, CancellationToken cancellationToken) =>
+        SearchVolumesAsync(source, name, CatalogueVolumeFilter.None, cancellationToken);
+
+    /// <inheritdoc cref="SearchVolumesAsync(string, string, CancellationToken)" />
+    /// <remarks>
+    /// The Grand Comics Database (<c>/api/v2/series/?name=</c>) finds the name as part of a series' name, accents and case ignored, so
+    /// it is asked for the name as written; one search per language of the filter, at most 3 pages each
+    /// </remarks>
+    public async Task<CatalogueListAnswer<CatalogueVolume>> SearchVolumesAsync(string source, string name, CatalogueVolumeFilter filter, CancellationToken cancellationToken)
     {
+        if (source == LookupSources.Gcd)
+        {
+            return await SearchGcdVolumesAsync(name, filter, cancellationToken);
+        }
         var words = CatalogueSearchSources.MetronSeriesWords(name);
         if (source != LookupSources.Metron || !HasMetronAccount(_settings) || words.Count == 0)
         {
             return new CatalogueListAnswer<CatalogueVolume>(CatalogueOutcome.NotFound, []);
         }
-        return await PagesAsync("https://metron.cloud/api/series/?name=" + Uri.EscapeDataString(string.Join(' ', words)), 3, MetronParser.ParseSeriesList, cancellationToken);
+        return await PagesAsync(LookupSources.Metron, "https://metron.cloud/api/series/?name=" + Uri.EscapeDataString(string.Join(' ', words)), 3, body =>
+        {
+            var page = MetronParser.ParseSeriesList(body);
+            return (page.Items, page.HasNext);
+        }, cancellationToken);
+    }
+
+    private async Task<CatalogueListAnswer<CatalogueVolume>> SearchGcdVolumesAsync(string name, CatalogueVolumeFilter filter, CancellationToken cancellationToken)
+    {
+        var searched = BookRecords.Clean(name, CatalogueSearchQuery.MaxLength);
+        if (searched is null || !searched.Any(char.IsLetterOrDigit))
+        {
+            return new CatalogueListAnswer<CatalogueVolume>(CatalogueOutcome.NotFound, []);
+        }
+        var url = $"{GcdParser.Api}series/?name={Uri.EscapeDataString(searched)}&page_size={GcdParser.PageSize}";
+        var languages = filter.Languages.Where(l => l.Length == 2 && l.All(char.IsAsciiLetterLower)).Distinct().Take(MaxLanguages).Select(l => "&language=" + l).ToList();
+        foreach (var year in filter.YearBegan is { } began ? new[] { "&year_began=" + began.ToString(CultureInfo.InvariantCulture), "" } : [""])
+        {
+            var volumes = new List<CatalogueVolume>();
+            foreach (var language in languages.Count == 0 ? [""] : languages)
+            {
+                var answer = await PagesAsync(LookupSources.Gcd, url + language + year, 3, GcdParser.ParseSeriesList, cancellationToken);
+                if (answer.Outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
+                {
+                    return answer;
+                }
+                volumes.AddRange(answer.Items);
+            }
+            if (volumes.Count > 0)
+            {
+                return new CatalogueListAnswer<CatalogueVolume>(CatalogueOutcome.Found, volumes);
+            }
+        }
+        return new CatalogueListAnswer<CatalogueVolume>(CatalogueOutcome.NotFound, []);
     }
 
     /// <summary>
     /// The issues of a Metron series (<c>/api/issue/?series_id=</c>, docs/isbn-lookup.md "Find in catalogue"): 100 per request, at
-    /// most <see cref="MaxMetronPages"/> requests
+    /// most <see cref="MaxMetronPages"/> requests; or of a Grand Comics Database series (<c>/api/v2/issues/?series=</c>), without its
+    /// variants (reprints and other covers), <see cref="GcdParser.PageSize"/> per request, at most <see cref="MaxGcdPages"/>
     /// </summary>
     public async Task<CatalogueListAnswer<CatalogueIssue>> IssuesAsync(string source, string volumeId, CancellationToken cancellationToken)
     {
-        if (source != LookupSources.Metron || !HasMetronAccount(_settings) || volumeId.Length is 0 or > 12 || !volumeId.All(char.IsAsciiDigit))
+        if (!IsId(volumeId) || (source == LookupSources.Metron ? !HasMetronAccount(_settings) : source != LookupSources.Gcd))
         {
             return new CatalogueListAnswer<CatalogueIssue>(CatalogueOutcome.NotFound, []);
         }
-        return await PagesAsync("https://metron.cloud/api/issue/?series_id=" + volumeId, MaxMetronPages, MetronParser.ParseIssueList, cancellationToken);
+        if (source == LookupSources.Gcd)
+        {
+            return await PagesAsync(source, $"{GcdParser.Api}issues/?series={volumeId}&variant_of=false&page_size={GcdParser.PageSize}", MaxGcdPages, GcdParser.ParseIssueList,
+                cancellationToken);
+        }
+        return await PagesAsync(source, "https://metron.cloud/api/issue/?series_id=" + volumeId, MaxMetronPages, body =>
+        {
+            var page = MetronParser.ParseIssueList(body);
+            return (page.Items, page.HasNext);
+        }, cancellationToken);
     }
 
-    /// <summary>The pages of a Metron list, one request each, while the answer says there is a next one (at most <paramref name="maxPages"/>)</summary>
-    private async Task<CatalogueListAnswer<T>> PagesAsync<T>(string url, int maxPages, Func<Stream, MetronPage<T>> parse, CancellationToken cancellationToken)
+    /// <summary>The pages of a list of <paramref name="source"/>, one request each, while the answer says there is a next one (at most <paramref name="maxPages"/>)</summary>
+    private async Task<CatalogueListAnswer<T>> PagesAsync<T>(string source, string url, int maxPages, Func<Stream, (List<T> Items, bool HasNext)> parse, CancellationToken cancellationToken)
     {
         var items = new List<T>();
         for (var page = 1; page <= maxPages; page++)
         {
             var more = false;
-            var answer = await ListOneAsync(LookupSources.Metron, LookupSources.Metron, page == 1 ? url : url + "&page=" + page.ToString(CultureInfo.InvariantCulture),
+            var answer = await ListOneAsync(source, source, page == 1 ? url : url + "&page=" + page.ToString(CultureInfo.InvariantCulture),
                 "application/json", body =>
                 {
-                    var read = parse(body);
-                    more = read.HasNext;
-                    return read.Items;
+                    (var read, more) = parse(body);
+                    return read;
                 }, cancellationToken);
             if (answer.Outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
             {
@@ -605,16 +677,23 @@ public sealed class CatalogueClient(CatalogueTransport transport, ICatalogueSett
     /// <summary>Why Metron is blocked when it refused the account (401, 403)</summary>
     public const string MetronSignInRefused = "sign-in refused: check the Metron API token";
 
+    /// <summary>Why the Grand Comics Database is blocked when it refused the account (401)</summary>
+    public const string GcdSignInRefused = "sign-in refused: check the comics.org account";
+
+    /// <summary>Why the Grand Comics Database asks to wait while no account is configured: its few requests an hour are used up</summary>
+    public const string GcdNeedsAccount = "hourly limit without an account used up";
+
     /// <summary>Why Google Books is blocked when it refused the configured API key (400 "API key not valid", 403 for a restricted key)</summary>
     public const string GoogleKeyRefused = "API key refused: check the Google Books API key";
 
     /// <summary>
     /// The account or key a catalogue is asked with, when a refusal of it blocks the catalogue until another one is entered
-    /// (Metron's account, the Google Books API key); null for the other catalogues
+    /// (Metron's and comics.org's account, the Google Books API key); null for the other catalogues
     /// </summary>
     private string? Credential(string source) => source switch
     {
         LookupSources.Metron => MetronAccount(),
+        LookupSources.Gcd => _settings.GcdUsername?.Trim() + "\n" + _settings.GcdPassword,
         LookupSources.GoogleBooks => "key\n" + (_settings.GoogleBooksApiKey?.Trim() ?? ""),
         _ => null,
     };
@@ -624,7 +703,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, ICatalogueSett
     {
         state.BlockedUntil = until ?? clock.GetUtcNow() + MinBackoff;
         state.BlockedProblem = problem;
-        state.BlockedFor = problem is MetronSignInRefused or GoogleKeyRefused ? Credential(source) : null;
+        state.BlockedFor = problem is MetronSignInRefused or GcdSignInRefused or GcdNeedsAccount or GoogleKeyRefused ? Credential(source) : null;
     }
 
     /// <summary>Ends the block of a refused account or key once an admin has entered another one (guarded by the catalogue's gate)</summary>
@@ -698,6 +777,12 @@ public sealed class CatalogueClient(CatalogueTransport transport, ICatalogueSett
                     : new AuthenticationHeaderValue("Basic",
                         Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(_settings.MetronUsername!.Trim() + ":" + _settings.MetronPassword)));
             }
+            else if (source == LookupSources.Gcd && HasGcdAccount(_settings))
+            {
+                // only to www.comics.org over HTTPS (redirects stay on the host); a token would have to be made with the password as well
+                request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
+                    Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(_settings.GcdUsername!.Trim() + ":" + _settings.GcdPassword)));
+            }
             using var response = await SendFollowingRedirectsAsync(request, timeout.Token);
             if (response is null)
             {
@@ -708,6 +793,10 @@ public sealed class CatalogueClient(CatalogueTransport transport, ICatalogueSett
             {
                 // every further request would be refused too: not asked again before another account is entered (or 6 hours pass)
                 return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: clock.GetUtcNow() + MaxBackoff, Problem: MetronSignInRefused);
+            }
+            if (source == LookupSources.Gcd && response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: clock.GetUtcNow() + MaxBackoff, Problem: GcdSignInRefused);
             }
             if (source == LookupSources.GoogleBooks && response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden
                 && !string.IsNullOrWhiteSpace(_settings.GoogleBooksApiKey) && RefusesKey(await ReadStartAsync(response, timeout.Token)))
@@ -724,7 +813,8 @@ public sealed class CatalogueClient(CatalogueTransport transport, ICatalogueSett
                 var daily = source == LookupSources.GoogleBooks
                     && (response.StatusCode == HttpStatusCode.Forbidden || SaysPerDay(await ReadStartAsync(response, timeout.Token)));
                 return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: RetryAfter(response, daily),
-                    Problem: daily ? "daily quota used up" : null);
+                    Problem: daily ? "daily quota used up"
+                        : source == LookupSources.Gcd && response.StatusCode == HttpStatusCode.TooManyRequests && !HasGcdAccount(_settings) ? GcdNeedsAccount : null);
             }
             if (response.StatusCode == HttpStatusCode.NotFound)
             {

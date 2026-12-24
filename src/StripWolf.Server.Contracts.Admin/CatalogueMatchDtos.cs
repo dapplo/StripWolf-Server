@@ -3,32 +3,39 @@ using StripWolf.Server.Contracts.StripWolf;
 namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>
-/// <c>GET /api/stripwolf/v1/admin/series/{id}/catalogue-match/volumes?name=</c> (docs/stripwolf-api.md, "Find in catalogue"): the
-/// volumes (Metron series) named like the series, best first, with the one that fits by name and year or issue numbers
+/// <c>GET /api/stripwolf/v1/admin/series/{id}/catalogue-match/volumes?catalogue=&amp;name=</c> (docs/stripwolf-api.md, "Find in catalogue"): the
+/// volumes (series of Metron or the Grand Comics Database) named like the series, best first, with the one that fits by name and year or issue numbers
 /// </summary>
+/// <param name="Catalogue">The catalogue searched: the request's, else the one that suits the series (<c>METRON</c> or <c>GCD</c>)</param>
+/// <param name="Catalogues">The catalogues that can be asked now</param>
 /// <param name="Name">The name searched for: the request's <c>name</c>, else the series title without its year</param>
 /// <param name="Year">The year in the series title or the name ("Batman (2016)"), which picks the volume that began then</param>
-/// <param name="CanSearch">A catalogue can be asked (the server has a Metron account); without one the list is empty</param>
+/// <param name="CanSearch">The catalogue can be asked (Metron: the server has an account); otherwise the list is empty</param>
 /// <param name="SuggestedId">The volume that fits, or null</param>
 /// <param name="Matched">The volume the series is matched to, or null</param>
-public sealed record SeriesVolumesDto(string Name, int? Year, bool CanSearch, List<CatalogueVolumeDto> Volumes, string? SuggestedId, SeriesCatalogueMatchDto? Matched,
+public sealed record SeriesVolumesDto(string Catalogue, List<string> Catalogues, string Name, int? Year, bool CanSearch, List<CatalogueVolumeDto> Volumes, string? SuggestedId, SeriesCatalogueMatchDto? Matched,
     List<IsbnUnavailableCatalogueDto> Unavailable);
 
-/// <summary>A volume of a catalogue (a Metron series)</summary>
-/// <param name="Catalogue"><c>METRON</c></param>
+/// <summary>A volume of a catalogue (a series of Metron or the Grand Comics Database)</summary>
+/// <param name="Catalogue"><c>METRON</c> or <c>GCD</c></param>
 /// <param name="Name">Its name without the year it began</param>
-/// <param name="Type">As the catalogue says ("Single Issue", "Limited Series", "Trade Paperback", "One-Shot"), or null</param>
-public sealed record CatalogueVolumeDto(string Catalogue, string Id, string Name, int? YearBegan, int? YearEnd, int IssueCount, string? Publisher, string? Type);
+/// <param name="Type">As the catalogue says ("Single Issue", "Limited Series", "Trade Paperback", "One-Shot", "album"), or null</param>
+/// <param name="Binding">How its issues are bound, which tells the editions of a series apart ("Softcover"), or null</param>
+/// <param name="Language">ISO 639-1, or null when the catalogue does not say</param>
+/// <param name="Url">Its page in the catalogue, or null</param>
+public sealed record CatalogueVolumeDto(string Catalogue, string Id, string Name, int? YearBegan, int? YearEnd, int IssueCount, string? Publisher, string? Type,
+    string? Binding = null, string? Language = null, string? Url = null);
 
 /// <summary>The volume a series is matched to: its books are lined up with its issues by number, also books that come later</summary>
-public sealed record SeriesCatalogueMatchDto(string Catalogue, string VolumeId, string VolumeName, int? YearBegan, DateTime MatchedDate);
+/// <param name="Automatic">The server found it by the series' name and uses only its issue list; its books are lined up once an admin applies a match</param>
+public sealed record SeriesCatalogueMatchDto(string Catalogue, string VolumeId, string VolumeName, int? YearBegan, DateTime MatchedDate, bool Automatic = false);
 
 /// <summary>An issue of a volume, as its issue list gives it</summary>
 /// <param name="ImageUrl">Its cover on the catalogue's image host; the browser shows it through <c>GET admin/catalogue-covers?url=</c></param>
 public sealed record CatalogueIssueDto(string Id, string Number, DateOnly? CoverDate, string? ImageUrl);
 
 /// <summary>
-/// <c>GET /api/stripwolf/v1/admin/series/{id}/catalogue-match/issues?volume_id=</c>: the series' books lined up with the volume's
+/// <c>GET /api/stripwolf/v1/admin/series/{id}/catalogue-match/issues?catalogue=&amp;volume_id=</c>: the series' books lined up with the volume's
 /// issues by number; changes nothing
 /// </summary>
 /// <param name="IssueCount">How many issues the volume has</param>
@@ -65,7 +72,7 @@ public sealed record SeriesMatchPickDto(string BookId, string? IssueId);
 
 /// <summary>What the match did</summary>
 /// <param name="Matched">Books matched to an issue</param>
-/// <param name="Pending">Of those, the books whose issue's details are fetched and filled in now, about 3 seconds each</param>
+/// <param name="Pending">Of those, the books whose issue's details are fetched and filled in now, a few seconds each</param>
 /// <param name="Skipped">Books left out</param>
 public sealed record SeriesMatchResultDto(int Matched, int Pending, int Skipped);
 

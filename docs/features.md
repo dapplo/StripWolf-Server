@@ -780,7 +780,9 @@ in the background and shows series with books found there on top. Tick the books
 downloaded into the library's import folder and imported like any other file. Newer books than your last one are offered too, but
 not ticked. "Check now" looks a series up at once; mark a series as complete or ignore a number that never existed to take it off
 the list. The series page shows an admin the same for its series: the gaps, which remote server has them (with a link to retrieve
-them) and, once the series is matched with "Find in catalogue", the issues Metron lists that you lack. Details:
+them) and the issues a catalogue lists that you lack: Metron or the Grand Comics Database, which also knows European albums. You
+pick the series there with "Find in catalogue", or, with a free [comics.org](https://www.comics.org) account in the Settings, the
+server finds the lists of your series by itself, little by little. Details:
 [missing-books.md](missing-books.md).
 
 ## For API clients
@@ -943,7 +945,7 @@ Settings page (docs/access-log.md).
 
 The admin page **Settings** changes server-wide settings without touching the container: how many books a scan analyzes and reads
 at once, converting PDFs and EPUBs after a scan, free space to keep, cache sizes, upload limits, how long a sign-in lasts, the public
-address and name apps see, when memory is given back, the ISBN catalogues (with the Google Books API key and the Metron API token) and OCR. Every setting shows
+address and name apps see, when memory is given back, the ISBN catalogues (with the Google Books API key, the Metron API token and the comics.org account) and OCR. Every setting shows
 where its value comes from (built-in default, the container, or saved here), the container's value next to a saved one, and a button
 to go back to the container's value. Most changes work at once; those that size something made at start-up (worker pools, caches)
 say "after a restart" and the page reminds you while one waits. The API key is never shown again once saved. Security and start-up

@@ -27,6 +27,15 @@ public interface ICatalogueSettings
     /// <inheritdoc cref="MetronUsername" />
     string? MetronPassword { get; }
 
+    /// <summary>
+    /// The user name of the user's comics.org account (Grand Comics Database), used with <see cref="GcdPassword"/>; without an account
+    /// it answers only a few requests an hour
+    /// </summary>
+    string? GcdUsername => null;
+
+    /// <inheritdoc cref="GcdUsername" />
+    string? GcdPassword => null;
+
     /// <summary>Least time between two requests to the same catalogue (Open Library allows one per second without a contact)</summary>
     int RequestIntervalMilliseconds { get; }
 

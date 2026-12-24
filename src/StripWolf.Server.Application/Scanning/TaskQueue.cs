@@ -294,6 +294,20 @@ public sealed record FillMatchedIssuesTask(string LibraryId, string? SeriesId = 
 }
 
 /// <summary>
+/// Find the issue lists of a library's numbered series in the Grand Comics Database by their names (docs/missing-books.md, "Issue
+/// lists found by themselves", see <see cref="IsbnLookup.VolumeSearchService"/>), on the network lane. A run searches a few series and
+/// plans the next run, so the lane is never held for long and the catalogue's daily limit is left to people too.
+/// </summary>
+public sealed record FindIssueListsTask(string LibraryId) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => "issue-lists:" + LibraryId;
+
+    public override bool NetworkOnly => true;
+}
+
+/// <summary>
 /// Look up on the remote servers which of them have the missing books of a library's series (docs/missing-books.md, see
 /// <see cref="MissingBooks.MissingBooksService"/>): on the network lane beside the scans, or for one series at once on the quick lane
 /// (<see cref="SeriesId"/> set: an admin pressed "Check now")
@@ -509,7 +523,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         }
     }
 
-    private static bool FindsFileFacts(ServerTask task) => task is not (LookupIsbnTask or MatchIsbnByTitleTask or FillMatchedIssuesTask or FindMissingBooksTask);
+    private static bool FindsFileFacts(ServerTask task) => task is not (LookupIsbnTask or MatchIsbnByTitleTask or FillMatchedIssuesTask or FindIssueListsTask or FindMissingBooksTask);
 
     /// <summary>
     /// For a task that gives way between steps (the crop of wide covers; the barcode, OCR, repeated pages and panel searches): the

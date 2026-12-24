@@ -449,6 +449,22 @@ public sealed class IsbnLookupSettings : ICatalogueSettings
     /// <summary>The password of the Metron account (sent only to metron.cloud, over HTTPS, as HTTP Basic authentication)</summary>
     public string? MetronPassword { get; set; }
 
+    /// <summary>
+    /// The user name of a (free) comics.org account, the Grand Comics Database, whose issue lists say which numbers of a series exist
+    /// (docs/isbn-lookup.md, "Find in catalogue"). Without an account it allows 30 requests an hour, with one 2,000 a day, and only
+    /// then the server looks for issue lists by itself (<see cref="FindIssueLists"/>)
+    /// </summary>
+    public string? GcdUsername { get; set; }
+
+    /// <summary>The password of the comics.org account (sent only to www.comics.org, over HTTPS, as HTTP Basic authentication)</summary>
+    public string? GcdPassword { get; set; }
+
+    /// <summary>
+    /// With a comics.org account: find the issue lists of numbered series there in the background, by the series' name
+    /// (docs/missing-books.md, "Issue lists found by themselves"); false: only when an admin uses "Find in catalogue"
+    /// </summary>
+    public bool FindIssueLists { get; set; } = true;
+
     /// <summary>Least time between two requests to the same catalogue (Open Library allows one per second without a contact)</summary>
     public int RequestIntervalMilliseconds { get; set; } = 1100;
 

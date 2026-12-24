@@ -4,13 +4,15 @@ using System.Text.Json;
 namespace StripWolf.Server.Application.IsbnLookup;
 
 /// <summary>The volumes a catalogue knows by a series' name (<see cref="SeriesMatchService.VolumesAsync"/>)</summary>
+/// <param name="Source">The catalogue searched</param>
+/// <param name="Sources">The catalogues a series can be matched in now</param>
 /// <param name="Name">The name searched for (the series title without its year, or the caller's)</param>
 /// <param name="Year">The year in the series title ("Batman (2016)"), which picks the volume that began then</param>
 /// <param name="Volumes">Best first (<see cref="IssueLineUp.Rank"/>)</param>
 /// <param name="Suggested">The volume that fits by name and year or issue numbers, or null</param>
 /// <param name="Matched">The volume the series is matched to, or null</param>
-/// <param name="CanSearch">A catalogue can be asked (a Metron account is configured)</param>
-public sealed record SeriesVolumes(string Name, int? Year, IReadOnlyList<CatalogueVolume> Volumes, CatalogueVolume? Suggested, SeriesCatalogueMatch? Matched,
+/// <param name="CanSearch">The catalogue can be asked (Metron: an account is configured)</param>
+public sealed record SeriesVolumes(string Source, IReadOnlyList<string> Sources, string Name, int? Year, IReadOnlyList<CatalogueVolume> Volumes, CatalogueVolume? Suggested, SeriesCatalogueMatch? Matched,
     bool CanSearch, IReadOnlyList<UnavailableCatalogue> Unavailable);
 
 /// <summary>A book of the overview: the issue it would get, and the fields that would be filled</summary>
@@ -43,10 +45,11 @@ public sealed record SeriesTitleReview(IReadOnlyList<string> Languages, IReadOnl
     IReadOnlyList<(Book Book, BookTitleMatch? Search)> Rows);
 
 /// <summary>
-/// "Find in catalogue" for a series (docs/isbn-lookup.md): finds the volumes of the series' name in Metron, lines up the series' books
+/// "Find in catalogue" for a series (docs/isbn-lookup.md): finds the volumes of the series' name in Metron or the
+/// Grand Comics Database, lines up the series' books
 /// with the issues of the volume an admin picks by number (an overview; changes nothing), and on the admin's word matches the ticked
 /// books. The series remembers its volume. The matched issues' details (title, date, summary, credits; an ISBN for a collected
-/// edition) fill the books' empty fields at Metron's pace (<see cref="FillMatchedIssuesTask"/>); books that come to the series later
+/// edition) fill the books' empty fields at the catalogue's pace (<see cref="FillMatchedIssuesTask"/>); books that come to the series later
 /// are lined up with the volume by their number by themselves. A barcode, the OCR or an edit still win: only empty fields are filled.
 /// </summary>
 public sealed class SeriesMatchService(
@@ -63,8 +66,8 @@ public sealed class SeriesMatchService(
     TimeProvider clock,
     ILogger<SeriesMatchService> logger)
 {
-    /// <summary>The catalogue a series is matched in (the only one with numbered volumes of single issues)</summary>
-    public const string Source = LookupSources.Metron;
+    /// <summary>The catalogues a series can be matched in: those that list a series' numbered issues</summary>
+    public static IReadOnlyList<string> Sources { get; } = [LookupSources.Metron, LookupSources.Gcd];
 
     /// <summary>The most books of a series lined up in one overview</summary>
     public const int MaxBooks = PageRequest.MaxSize;
@@ -75,6 +78,9 @@ public sealed class SeriesMatchService(
     /// <summary>The stored issue list of a matched volume is fetched again after this many days (new issues come out)</summary>
     public const int ListRetryDays = 7;
 
+    /// <summary>That of a volume the server found by itself: there can be thousands, and a catalogue allows only so many requests a day</summary>
+    public const int ListOnlyRetryDays = 30;
+
     /// <summary>The size of a catalogue cover in the overview</summary>
     public const int CoverWidth = 150, CoverHeight = 225;
 
@@ -84,11 +90,28 @@ public sealed class SeriesMatchService(
 
     private DateTime ListsBefore => clock.GetUtcNow().UtcDateTime - TimeSpan.FromDays(ListRetryDays);
 
-    /// <summary>Whether a catalogue to match series in is configured (a Metron account)</summary>
-    public bool CanSearch => catalogues.CanSearch(Source);
+    private DateTime ListOnlyBefore => clock.GetUtcNow().UtcDateTime - TimeSpan.FromDays(ListOnlyRetryDays);
 
-    /// <summary>The volumes of <paramref name="name"/> (else the series title without its year), ranked; null when the caller cannot see the series</summary>
-    public async Task<SeriesVolumes?> VolumesAsync(string seriesId, string? name, string userId, LibraryAccess access, CancellationToken cancellationToken)
+    /// <summary>The catalogues a series can be matched in now (Metron: with an account)</summary>
+    private List<string> Searchable() => [.. Sources.Where(catalogues.CanSearch)];
+
+    /// <summary>
+    /// The catalogue to look in first: the one the series is matched in, else Metron for English series and those of no known language
+    /// (its details are richer; it has no others), else, and without a Metron account, the Grand Comics Database
+    /// </summary>
+    private string FirstSource(SeriesCatalogueMatch? matched, IReadOnlyList<string> languages) =>
+        matched?.Source ?? (catalogues.CanSearch(LookupSources.Metron) && languages.All(l => l == "en") ? LookupSources.Metron : LookupSources.Gcd);
+
+    /// <summary>The languages of a series (ISO 639-1): its own, else its library's naming languages</summary>
+    internal static List<string> Languages(string? own, Library? library) => CatalogueSearchSources.Normalize(own) is { } language
+        ? [language]
+        : (library?.NamingLanguages ?? []).Select(CatalogueSearchSources.Normalize).OfType<string>().Distinct().ToList();
+
+    /// <summary>
+    /// The volumes of <paramref name="name"/> (else the series title without its year) in <paramref name="source"/> (one of
+    /// <see cref="Sources"/>, null: the one that suits the series), ranked; null when the caller cannot see the series
+    /// </summary>
+    public async Task<SeriesVolumes?> VolumesAsync(string seriesId, string? source, string? name, string userId, LibraryAccess access, CancellationToken cancellationToken)
     {
         if (await series.GetAsync(seriesId, userId, access, cancellationToken) is not { } found)
         {
@@ -101,33 +124,38 @@ public sealed class SeriesMatchService(
         var (searchedName, searchedYear) = IssueLineUp.SplitYear(searched);
         year = searchedYear ?? (string.IsNullOrWhiteSpace(name) ? year : null);
         var matched = await matches.GetSeriesAsync(seriesId, cancellationToken);
-        if (!CanSearch)
+        var languages = Languages(found.Metadata.Language, await libraries.GetAsync(found.LibraryId, LibraryAccess.All, cancellationToken));
+        source ??= FirstSource(matched, languages);
+        if (!catalogues.CanSearch(source))
         {
-            return new SeriesVolumes(searchedName, year, [], null, matched, false, []);
+            return new SeriesVolumes(source, Searchable(), searchedName, year, [], null, matched, false, []);
         }
-        var answer = await catalogues.SearchVolumesAsync(Source, searchedName, cancellationToken);
+        // the Grand Comics Database finds the name as it is written, so without the article that may stand elsewhere there
+        var answer = await catalogues.SearchVolumesAsync(source, source == LookupSources.Gcd ? MissingBooks.MissingBooksService.SearchName(searchedName) : searchedName,
+            new CatalogueVolumeFilter(languages, year), cancellationToken);
         var lineUp = await LineUpBooksAsync(seriesId, userId, access, cancellationToken);
         var (volumes, suggested) = IssueLineUp.Rank(answer.Items, searchedName, year, [.. lineUp.Select(b => new IssueLineUpBook(b.Id, b.Metadata.Number))]);
-        logger.LogInformation("Find in catalogue for series {Series}: {Count} volumes of {Source} named like \"{Name}\"", seriesId, volumes.Count, Source, searchedName);
-        return new SeriesVolumes(searchedName, year, volumes.Take(50).ToList(), suggested, matched, true, Unavailable(answer));
+        logger.LogInformation("Find in catalogue for series {Series}: {Count} volumes of {Source} named like \"{Name}\"", seriesId, volumes.Count, source, searchedName);
+        return new SeriesVolumes(source, Searchable(), searchedName, year, volumes.Take(50).ToList(), suggested, matched, true, Unavailable(source, answer));
     }
 
     /// <summary>
     /// The series' books lined up with the volume's issues (the volume's issue list: one request per 100 issues); changes nothing.
     /// Null when the caller cannot see the series.
     /// </summary>
-    public async Task<SeriesMatchPreview?> PreviewAsync(string seriesId, string volumeId, string userId, LibraryAccess access, CancellationToken cancellationToken)
+    public async Task<SeriesMatchPreview?> PreviewAsync(string seriesId, string source, string volumeId, string userId, LibraryAccess access,
+        CancellationToken cancellationToken)
     {
         if (await series.GetAsync(seriesId, userId, access, cancellationToken) is not { } found)
         {
             return null;
         }
         var matched = await matches.GetSeriesAsync(seriesId, cancellationToken);
-        if (!CanSearch)
+        if (!catalogues.CanSearch(source))
         {
-            return new SeriesMatchPreview(Source, volumeId, [], [], 0, matched, []);
+            return new SeriesMatchPreview(source, volumeId, [], [], 0, matched, []);
         }
-        var answer = await catalogues.IssuesAsync(Source, volumeId, cancellationToken);
+        var answer = await catalogues.IssuesAsync(source, volumeId, cancellationToken);
         var bookList = await LineUpBooksAsync(seriesId, userId, access, cancellationToken);
         var current = await matches.BooksAsync(seriesId, cancellationToken);
         var library = await libraries.GetAsync(found.LibraryId, LibraryAccess.All, cancellationToken);
@@ -139,17 +167,17 @@ public sealed class SeriesMatchService(
             var book = bookList[i];
             var place = places[i];
             var now = current.GetValueOrDefault(book.Id);
-            var sameVolume = now is not null && now.Source == Source && now.VolumeId == volumeId;
+            var sameVolume = now is not null && now.Source == source && now.VolumeId == volumeId;
             var ticked = place.Issue is not null && place.Reason is null
                 && !(sameVolume && now!.State == CatalogueMatchStates.Skipped && now.Number == book.Metadata.Number);
             rows.Add(new SeriesMatchRow(book, place.Issue, place.Reason, Fills(book, library, place.Issue), ticked, now));
         }
-        return new SeriesMatchPreview(Source, volumeId, rows, IssueLineUp.Missing(lineUp, answer.Items), answer.Items.Count, matched, Unavailable(answer));
+        return new SeriesMatchPreview(source, volumeId, rows, IssueLineUp.Missing(lineUp, answer.Items), answer.Items.Count, matched, Unavailable(source, answer));
     }
 
     /// <summary>
     /// Matches the series to the volume and the books to the issues given (null: the book is left out, and never matched by itself);
-    /// the details of the matched issues are fetched and filled in at once, at Metron's pace. Null when the caller cannot see the
+    /// the details of the matched issues are fetched and filled in at once, at the catalogue's pace. Null when the caller cannot see the
     /// series. Books of another series are ignored.
     /// </summary>
     public async Task<SeriesMatchResult?> ApplyAsync(string seriesId, CatalogueVolume volume, IReadOnlyList<(string BookId, string? IssueId)> picks, string userId,
@@ -161,7 +189,7 @@ public sealed class SeriesMatchService(
         }
         var numbers = (await LineUpBooksAsync(seriesId, userId, access, cancellationToken)).ToDictionary(b => b.Id, b => b.Metadata.Number, StringComparer.Ordinal);
         var list = picks.Where(p => numbers.ContainsKey(p.BookId)).DistinctBy(p => p.BookId).Select(p => (p.BookId, numbers[p.BookId], p.IssueId)).ToList();
-        var pending = await matches.SaveAsync(new SeriesCatalogueMatch(seriesId, Source, volume.Id, volume.Name, volume.YearBegan, clock.GetUtcNow().UtcDateTime),
+        var pending = await matches.SaveAsync(new SeriesCatalogueMatch(seriesId, volume.Source, volume.Id, volume.Name, volume.YearBegan, clock.GetUtcNow().UtcDateTime),
             list, userId, cancellationToken);
         if (pending > 0 || await matches.IssueListAsync(seriesId, cancellationToken) is null)
         {
@@ -170,7 +198,7 @@ public sealed class SeriesMatchService(
         }
         var matchedCount = list.Count(p => p.IssueId is not null);
         logger.LogInformation("Series {Series} matched to {Source} volume {Volume} ({Name}): {Matched} books, {Pending} to fill in, {Skipped} left out",
-            seriesId, Source, volume.Id, volume.Name, matchedCount, pending, list.Count - matchedCount);
+            seriesId, volume.Source, volume.Id, volume.Name, matchedCount, pending, list.Count - matchedCount);
         return new SeriesMatchResult(matchedCount, pending, list.Count - matchedCount);
     }
 
@@ -184,7 +212,7 @@ public sealed class SeriesMatchService(
     /// </summary>
     public async Task<bool> WriteCoverAsync(string url, Stream destination, CancellationToken cancellationToken)
     {
-        if (await catalogues.CoverImageAsync(Source, url, cancellationToken) is not { } bytes)
+        if (await catalogues.CoverImageAsync(LookupSources.Metron, url, cancellationToken) is not { } bytes)
         {
             return false;
         }
@@ -214,9 +242,7 @@ public sealed class SeriesMatchService(
             return null;
         }
         var library = await libraries.GetAsync(found.LibraryId, LibraryAccess.All, cancellationToken);
-        var languages = CatalogueSearchSources.Normalize(found.Metadata.Language) is { } language
-            ? [language]
-            : (library?.NamingLanguages ?? []).Select(CatalogueSearchSources.Normalize).OfType<string>().Distinct().ToList();
+        var languages = Languages(found.Metadata.Language, library);
         var sources = languages.Count == 0 || languages.Any(l => !TitleMatchService.Catalogues.Any(CatalogueSearchSources.For(l).Contains))
             ? [] : CatalogueSearchSources.ForLanguages(languages).Where(TitleMatchService.Catalogues.Contains).ToList();
         var searched = sources.Count == 0 ? [] : await titleMatches.SeriesResultsAsync(seriesId, cancellationToken);
@@ -257,41 +283,34 @@ public sealed class SeriesMatchService(
 
     /// <summary>Whether a run would find matches to fill in or new books of matched series (<see cref="Scanning.UnfinishedWork"/>)</summary>
     public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken) =>
-        CanSearch && await matches.HasWorkAsync(library.Id, RetryFailedBefore, RetryNoneBefore, ListsBefore, cancellationToken);
+        await matches.HasWorkAsync(library.Id, Searchable(), RetryFailedBefore, RetryNoneBefore, ListsBefore, ListOnlyBefore, cancellationToken);
 
     /// <summary>
     /// A run (<see cref="FillMatchedIssuesTask"/>): lines up the new books of the library's matched series (or of one series) with their
     /// volume's issues, stores the issue lists that are missing or old (the series page shows which issues are missing,
-    /// docs/missing-books.md), then fetches the details of every matched issue still to fill in, one at a time at Metron's pace, and fills the
-    /// books' empty fields. Stops when Metron asks to slow down (planned again for the end of the block) and, for the library's run,
+    /// docs/missing-books.md), then fetches the details of every matched issue still to fill in, one at a time at the catalogue's pace, and fills the
+    /// books' empty fields. A catalogue that asks to slow down is left out for the rest of the run (planned again for the end of the block) and, for the library's run,
     /// when an admin pauses the background work.
     /// </summary>
     public async Task RunAsync(FillMatchedIssuesTask task, CancellationToken cancellationToken)
     {
-        if (!CanSearch)
-        {
-            return;
-        }
         var watch = Stopwatch.StartNew();
-        foreach (var (volume, newBooks) in await matches.ListNewBooksAsync(task.LibraryId, RetryNoneBefore, cancellationToken))
+        foreach (var (volume, newBooks) in await matches.ListNewBooksAsync(task.LibraryId, Searchable(), RetryNoneBefore, cancellationToken))
         {
             if (task.SeriesId is not null && volume.SeriesId != task.SeriesId)
             {
                 continue;
             }
-            if (Blocked(task))
+            if (Blocked(task, volume.Source))
             {
-                return;
+                continue;
             }
             var issues = await catalogues.IssuesAsync(volume.Source, volume.VolumeId, cancellationToken);
             if (issues.Outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
             {
                 logger.LogInformation("Find in catalogue: the issues of {Source} volume {Volume} could not be read ({Problem}); tried again later",
                     volume.Source, volume.VolumeId, issues.Problem ?? issues.Outcome.ToString());
-                if (Blocked(task))
-                {
-                    return;
-                }
+                Blocked(task, volume.Source);
                 continue;
             }
             await matches.SaveIssueListAsync(volume, issues.Items, cancellationToken);
@@ -302,16 +321,16 @@ public sealed class SeriesMatchService(
             logger.LogInformation("Find in catalogue: {Count} new books of series {Series} lined up with {Source} volume {Volume}, {Matched} matched",
                 newBooks.Count, volume.SeriesId, volume.Source, volume.VolumeId, places.Count(p => p.Reason is null && p.Issue is not null));
         }
-        foreach (var volume in await matches.ListDueIssueListsAsync(task.LibraryId, task.SeriesId, ListsBefore, cancellationToken))
+        foreach (var volume in await matches.ListDueIssueListsAsync(task.LibraryId, task.SeriesId, Searchable(), ListsBefore, ListOnlyBefore, cancellationToken))
         {
             if (task.SeriesId is null && queue.IsPaused)
             {
                 queue.GiveWay(task);
                 return;
             }
-            if (Blocked(task))
+            if (Blocked(task, volume.Source))
             {
-                return;
+                continue;
             }
             var issues = await catalogues.IssuesAsync(volume.Source, volume.VolumeId, cancellationToken);
             if (issues.Outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
@@ -328,7 +347,9 @@ public sealed class SeriesMatchService(
         while (true)
         {
             // a book whose match changed meanwhile is listed again with its new issue; one that is not filled is not asked twice
-            var pending = (await matches.ListPendingAsync(task.LibraryId, task.SeriesId, RetryFailedBefore, 50, cancellationToken))
+            // after the first round a blocked catalogue is left to its planned run, so that the other one's matches come up
+            var open = Searchable().Where(source => catalogues.BlockedUntil(source) is null || seen.Count == 0).ToList();
+            var pending = (await matches.ListPendingAsync(task.LibraryId, task.SeriesId, open, RetryFailedBefore, 50, cancellationToken))
                 .Where(p => seen.Add(p.BookId + "\n" + p.IssueId)).ToList();
             if (pending.Count == 0)
             {
@@ -341,14 +362,16 @@ public sealed class SeriesMatchService(
                     queue.GiveWay(task);
                     return;
                 }
-                if (Blocked(task))
+                if (Blocked(task, match.Source))
                 {
-                    return;
+                    continue;
                 }
                 if (await FillAsync(match, cancellationToken) is { Count: > 0 })
                 {
                     filled++;
                 }
+                // plans the rest when this was the request that met the limit
+                Blocked(task, match.Source);
                 done++;
             }
         }
@@ -406,15 +429,15 @@ public sealed class SeriesMatchService(
         return parsed.Title is null ? parsed.CleanName : null;
     }
 
-    /// <summary>When Metron asks to slow down: plans the run for the end of the block and returns true</summary>
-    private bool Blocked(FillMatchedIssuesTask task)
+    /// <summary>When the catalogue asks to slow down: plans the run for the end of the block and returns true</summary>
+    private bool Blocked(FillMatchedIssuesTask task, string source)
     {
-        if (catalogues.BlockedUntil(Source) is not { } until)
+        if (catalogues.BlockedUntil(source) is not { } until)
         {
             return false;
         }
         planned.Plan(task, until);
-        logger.LogInformation("Find in catalogue: {Source} asked us to slow down; matched issues are filled in from {At:u}", Source, until);
+        logger.LogInformation("Find in catalogue: {Source} asked us to slow down; matched issues are filled in from {At:u}", source, until);
         return true;
     }
 
@@ -454,10 +477,10 @@ public sealed class SeriesMatchService(
     private async Task<List<Book>> LineUpBooksAsync(string seriesId, string userId, LibraryAccess access, CancellationToken cancellationToken) =>
         [.. (await books.OfSeriesAsync(seriesId, null, userId, access, PageRequest.Of(0, MaxBooks), cancellationToken)).Content];
 
-    private static List<UnavailableCatalogue> Unavailable<T>(CatalogueListAnswer<T> answer) => answer.Outcome switch
+    private static List<UnavailableCatalogue> Unavailable<T>(string source, CatalogueListAnswer<T> answer) => answer.Outcome switch
     {
-        CatalogueOutcome.RateLimited => [new UnavailableCatalogue(Source, UnavailableCatalogue.RateLimited, answer.Problem, answer.RetryAfter)],
-        CatalogueOutcome.Failed => [new UnavailableCatalogue(Source, UnavailableCatalogue.Failed, answer.Problem, null)],
+        CatalogueOutcome.RateLimited => [new UnavailableCatalogue(source, UnavailableCatalogue.RateLimited, answer.Problem, answer.RetryAfter)],
+        CatalogueOutcome.Failed => [new UnavailableCatalogue(source, UnavailableCatalogue.Failed, answer.Problem, null)],
         _ => [],
     };
 

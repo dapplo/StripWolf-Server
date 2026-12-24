@@ -759,13 +759,14 @@ public sealed class ApiClient(HttpClient http)
             AdminJsonContext.Default.ListRemoteImportDto);
 
     /// <summary>The catalogue volumes named like a series (<c>GET admin/series/{id}/catalogue-match/volumes</c>, "Find in catalogue")</summary>
-    public Task<SeriesVolumesDto> SeriesVolumesAsync(string seriesId, string? name, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/volumes" + (string.IsNullOrWhiteSpace(name) ? "" : "?name=" + Esc(name.Trim())),
+    public Task<SeriesVolumesDto> SeriesVolumesAsync(string seriesId, string? catalogue, string? name, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/volumes?catalogue={Esc(catalogue ?? "")}"
+            + (string.IsNullOrWhiteSpace(name) ? "" : "&name=" + Esc(name.Trim())),
             AdminJsonContext.Default.SeriesVolumesDto, ct);
 
     /// <summary>The series' books lined up with a volume's issues (<c>GET admin/series/{id}/catalogue-match/issues</c>); changes nothing</summary>
-    public Task<SeriesMatchPreviewDto> SeriesMatchPreviewAsync(string seriesId, string volumeId, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/issues?volume_id={Esc(volumeId)}", AdminJsonContext.Default.SeriesMatchPreviewDto, ct);
+    public Task<SeriesMatchPreviewDto> SeriesMatchPreviewAsync(string seriesId, string catalogue, string volumeId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/series/{Esc(seriesId)}/catalogue-match/issues?catalogue={Esc(catalogue)}&volume_id={Esc(volumeId)}", AdminJsonContext.Default.SeriesMatchPreviewDto, ct);
 
     /// <summary>Matches the series to a volume and the books to their issues (<c>POST admin/series/{id}/catalogue-match</c>)</summary>
     public Task<SeriesMatchResultDto> ApplySeriesMatchAsync(string seriesId, SeriesMatchApplyDto body) =>

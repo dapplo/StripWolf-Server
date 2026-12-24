@@ -29,6 +29,8 @@ var book = BookRecordMerge.Merge(records);                         // title, ser
 
 - German ISBNs ask the Deutsche Nationalbibliothek, French ones the Bibliothèque nationale de France, Dutch and Flemish ones the
   KB, English ones the Library of Congress; then Open Library and Google Books. The UPC of a single issue (`IssueCodes`) asks Metron.
+- The volumes of a series and their issues, to know which numbers exist: `SearchVolumesAsync` and `IssuesAsync` for Metron and the Grand
+  Comics Database (`GCD`; comics.org), which needs no account for a few requests an hour. Its data is CC BY-SA 4.0: name it where you show it.
 - No keys inside: Google Books and Metron use the key or account the user entered (`ICatalogueSettings`); without an account Metron
   is never asked.
 - One request at a time per catalogue, paced; a catalogue that asks to slow down is left alone until it may be asked again.

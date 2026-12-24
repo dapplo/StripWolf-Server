@@ -258,6 +258,7 @@ public static class Composition
         services.AddSingleton<TitleMatchPace>();
         services.AddSingleton<TitleMatchService>();
         services.AddSingleton<SeriesMatchService>();
+        services.AddSingleton<VolumeSearchService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
         services.AddSingleton<EventHub>();

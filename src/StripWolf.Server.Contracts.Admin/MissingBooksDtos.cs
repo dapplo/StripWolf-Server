@@ -43,13 +43,15 @@ public sealed record MissingFoundDto(string RemoteId, string BookId, int Number,
 public sealed record SeriesMissingDto(bool Complete, List<int> Ignored, MissingSeriesDto? Numbers, CatalogueMissingDto? Catalogue, List<MissingRemoteDto> Remotes);
 
 /// <summary>The issues of the catalogue volume a series is matched to ("Find in catalogue") that the series lacks</summary>
-/// <param name="Catalogue"><c>METRON</c></param>
+/// <param name="Catalogue"><c>METRON</c> or <c>GCD</c> (Grand Comics Database, CC BY-SA 4.0: name it where its data is shown)</param>
 /// <param name="CheckedDate">When the catalogue was asked for the issues, null: not yet</param>
 /// <param name="IssueCount">How many issues the volume has</param>
 /// <param name="Missing">The issues no book is, without the ignored numbers; empty when the series is marked complete</param>
 /// <param name="Announced">Such issues whose cover date is still to come</param>
+/// <param name="Automatic">The server found the volume by the series' name; no admin has confirmed it</param>
+/// <param name="Url">The volume's page in the catalogue, or null</param>
 public sealed record CatalogueMissingDto(string Catalogue, string VolumeId, string VolumeName, int? YearBegan, DateTime? CheckedDate, int IssueCount,
-    List<CatalogueMissingIssueDto> Missing, List<CatalogueMissingIssueDto> Announced);
+    List<CatalogueMissingIssueDto> Missing, List<CatalogueMissingIssueDto> Announced, bool Automatic = false, string? Url = null);
 
 public sealed record CatalogueMissingIssueDto(string Number, DateOnly? CoverDate);
 

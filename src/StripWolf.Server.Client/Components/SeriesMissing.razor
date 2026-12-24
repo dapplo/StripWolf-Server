@@ -44,13 +44,20 @@
                     var more = SeriesMissingView.OnlyInCatalogue(data);
                     <dt>@Text.SeriesMissingIn(Text.CatalogueName(catalogue.Catalogue))</dt>
                     <dd data-testid="series-missing-catalogue">
-                        <div>@Text.SeriesMissingVolume(catalogue.VolumeName, catalogue.YearBegan, catalogue.CheckedDate is null ? null : catalogue.IssueCount)</div>
+                        <div>@if (catalogue.Url is { } webPage) { <a href="@webPage" target="_blank" rel="noopener noreferrer">@Text.SeriesMissingVolume(catalogue.VolumeName, catalogue.YearBegan, catalogue.CheckedDate is null ? null : catalogue.IssueCount)</a> } else { @Text.SeriesMissingVolume(catalogue.VolumeName, catalogue.YearBegan, catalogue.CheckedDate is null ? null : catalogue.IssueCount) }</div>
                         @if (catalogue.CheckedDate is null) { <div class="muted">@Text.SeriesMissingFetching</div> }
                         else if (more.Count > 0) { <div>@Text.SeriesMissingAlso(data.Numbers?.Missing.Count > 0) <strong>@Shorten("catalogue", NumberRanges.Parts(more))</strong></div> }
                         else if (catalogue.Missing.Count == 0) { <div>@Text.SeriesMissingHaveAll</div> }
                         else { <div>@Text.SeriesMissingNoMore</div> }
                         @if (catalogue.Announced.Count > 0) { <div class="muted">@Text.SeriesMissingAnnounced @Shorten("announced", NumberRanges.Parts(catalogue.Announced.Select(issue => issue.Number)))</div> }
+                        @if (catalogue.Automatic) { <div class="muted small" data-testid="series-missing-automatic">@Text.SeriesMissingAutomatic <button type="button" class="link-btn" @onclick="OnFind">@Text.FindInCatalogue</button></div> }
+                        @if (catalogue.Catalogue == "GCD") { <div class="muted small">@Text.GcdCredit</div> }
                     </dd>
+                }
+                else
+                {
+                    <dt>@Text.SeriesMissingCatalogue</dt>
+                    <dd class="muted">@Text.SeriesMissingNoList <button type="button" class="link-btn" data-testid="series-missing-find" @onclick="OnFind">@Text.FindInCatalogue</button></dd>
                 }
             </dl>
             @if (offers.Count > 0)
@@ -84,6 +91,9 @@
 
     /// <summary>The series' library, for the link to its imports</summary>
     [Parameter] public string LibraryId { get; set; } = "";
+
+    /// <summary>Opens "Find in catalogue"</summary>
+    [Parameter] public EventCallback OnFind { get; set; }
 
     private SeriesMissingDto? _data;
     private string? _loadedId;

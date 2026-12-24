@@ -35,6 +35,12 @@ public class IsbnLookupTextTests
         // the server's reasons (CatalogueClient.GoogleKeyRefused, MetronSignInRefused), which the client cannot reference
         Assert.Equal(StripWolf.Catalogues.CatalogueClient.GoogleKeyRefused, "API key refused: check the Google Books API key");
         Assert.Equal(StripWolf.Catalogues.CatalogueClient.MetronSignInRefused, "sign-in refused: check the Metron API token");
+        Assert.Equal(StripWolf.Catalogues.CatalogueClient.GcdSignInRefused, "sign-in refused: check the comics.org account");
+        Assert.Equal(StripWolf.Catalogues.CatalogueClient.GcdNeedsAccount, "hourly limit without an account used up");
+        Assert.StartsWith("Grand Comics Database refused the sign-in (check the comics.org user name and password under Settings)",
+            Text.IsbnUnavailable([new IsbnUnavailableCatalogueDto("GCD", "RATE_LIMITED", StripWolf.Catalogues.CatalogueClient.GcdSignInRefused, null)]));
+        Assert.StartsWith("Grand Comics Database allows only a few requests an hour without an account",
+            Text.IsbnUnavailable([new IsbnUnavailableCatalogueDto("GCD", "RATE_LIMITED", StripWolf.Catalogues.CatalogueClient.GcdNeedsAccount, null)]));
         Assert.Equal("Google Books refused the API key (check it under Settings, ISBN lookup); asked again later",
             Text.IsbnUnavailable([new IsbnUnavailableCatalogueDto("GOOGLEBOOKS", "RATE_LIMITED", "API key refused: check the Google Books API key", null)]));
         Assert.Equal("Metron refused the sign-in (check the Metron API token under Settings); asked again later",

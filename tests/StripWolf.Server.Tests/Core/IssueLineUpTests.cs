@@ -151,6 +151,40 @@ public class IssueLineUpTests
     [InlineData("The Amazing Spider-Man", "Amazing Spider-Man")]
     [InlineData("Saga", "SAGA")]
     [InlineData("Astérix", "Asterix")]
-    public void Names_are_compared_without_case_accents_punctuation_and_a_leading_the(string a, string b) =>
+    [InlineData("De Rode Ridder", "Rode Ridder, De")]
+    [InlineData("Les Légendaires", "Legendaires")]
+    public void Names_are_compared_without_case_accents_punctuation_and_articles(string a, string b) =>
         Assert.Equal(IssueLineUp.NameKey(a), IssueLineUp.NameKey(b));
+
+    private static CatalogueVolume Album(string id, string name, int began, int issues, string publisher = "Le Lombard", string language = "nl") =>
+        new(LookupSources.Gcd, id, name, began, null, issues, publisher, "album") { Language = language };
+
+    [Fact]
+    public void A_volume_is_sure_only_when_nothing_else_could_be_meant()
+    {
+        int[] numbers = [1, 2, 40];
+        var soft = Album("44029", "Thorgal", 1980, 44);
+        var hard = Album("62111", "Thorgal", 1985, 44);
+        // two editions of one publisher number alike: the older; other names do not count
+        Assert.Equal("44029", IssueLineUp.Sure([hard, soft, Album("3", "Thorgal Saga", 2023, 50)], "Thorgal", null, numbers)?.Id);
+        Assert.Equal("62111", IssueLineUp.Sure([hard, soft], "Thorgal", 1985, numbers)?.Id);
+        Assert.Null(IssueLineUp.Sure([hard, soft], "Thorgal", 1999, numbers));
+        // another publisher or language: a person decides, unless it is too short for the numbers
+        Assert.Null(IssueLineUp.Sure([soft, Album("4", "Thorgal", 1990, 44, "Other")], "Thorgal", null, numbers));
+        Assert.Null(IssueLineUp.Sure([soft, Album("4", "Thorgal", 1990, 44, language: "fr")], "Thorgal", null, numbers));
+        Assert.Equal("44029", IssueLineUp.Sure([soft, Album("4", "Thorgal", 1990, 12, "Other")], "Thorgal", null, numbers)?.Id);
+        // too few issues: only when it is the only one of that name
+        Assert.Equal("4", IssueLineUp.Sure([Album("4", "Thorgal", 1990, 12)], "Thorgal", null, numbers)?.Id);
+        Assert.Null(IssueLineUp.Sure([Album("4", "Thorgal", 1990, 12), Album("5", "Thorgal", 1991, 12)], "Thorgal", null, numbers));
+        Assert.Null(IssueLineUp.Sure([soft], "Thorgal", null, []));
+    }
+
+    [Fact]
+    public void Issues_cover_a_series_when_they_have_nine_in_ten_of_its_numbers()
+    {
+        List<CatalogueIssue> issues = [.. Enumerable.Range(1, 9).Select(n => new CatalogueIssue($"{n}", $"{n}", null, null))];
+        Assert.True(IssueLineUp.Covers(issues, [.. Enumerable.Range(1, 10)]));
+        Assert.False(IssueLineUp.Covers(issues, [1, 2, 30]));
+        Assert.False(IssueLineUp.Covers(issues, []));
+    }
 }
