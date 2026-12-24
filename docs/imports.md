@@ -197,7 +197,8 @@ servers show; a number a server lists is not used, it can be just the position i
   collection status tags.
 - **Number**: never a different one.
 - **Title**: the same words but for small typing errors ("De Laguna Van Fortuna", "De Lagune Van Fortuna"), or with the same number
-  one is the other with something added ("(Andere scan)"). "Deel 1" and the series' own name count as no title. A title known on one
+  one is the other with something added ("(Andere scan)") or with other spaces ("Spider-Man", "Spiderman"). "En", "and", "und" and
+  "et" are the same as "&", in series names too. "Deel 1", "Episode 1", "1e Episode" and the series' own name count as no title. A title known on one
   side only is no match: "Azimut 1" is another book in Dutch than in German.
 - **No title in either file name** ("Secret Six v3 006"): the same number and series in the file names, years at most one apart, and
   not in a library whose name says another language than the remote's.

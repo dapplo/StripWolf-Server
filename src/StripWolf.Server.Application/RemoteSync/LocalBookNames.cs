@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace StripWolf.Server.Application.RemoteSync;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace StripWolf.Server.Application.RemoteSync;
 /// title decides between the languages of one series ("Azimut 1" is another book in Dutch than in German), so a book whose title
 /// is known only on one side is not matched, and one without a title only in a library that is not in another language.
 /// </summary>
-public sealed class LocalBookNames
+public sealed partial class LocalBookNames
 {
     private readonly Dictionary<string, List<(LocalBookName Book, BookName Name)>> _bySeries = new(StringComparer.Ordinal);
 
@@ -62,12 +64,32 @@ public sealed class LocalBookNames
         var keys = remotes.SelectMany(remote => NameOf(remote).SeriesKeys).ToHashSet(StringComparer.Ordinal);
         return book =>
         {
-            var names = $" {RemoteSyncMatching.Key(book.SeriesTitle)} | {RemoteSyncMatching.Key(book.SeriesFolder)} | {NamingRules.FitsMost.Fold(book.FileName)} ";
+            var names = $" {SeriesKey(book.SeriesTitle)} | {SeriesKey(book.SeriesFolder)} | {Fold(book.FileName)} ";
             return keys.Any(key => names.Contains($" {key} ", StringComparison.Ordinal));
         };
     }
 
     private static BookName NameOf(RemoteBook remote) => new(remote.FileName, remote.Title, remote.Oneshot ? [] : [remote.SeriesTitle, remote.Folder]);
+
+    /// <summary>A series name folded to compare, without collection status tags</summary>
+    private static string SeriesKey(string? name) => WithoutConjunctions(RemoteSyncMatching.Key(name));
+
+    /// <summary>A text folded to compare: <see cref="NamingRules.Fold"/> drops signs, so "Sam &amp; Twitch" must lose the "En" of "Sam En Twitch" too</summary>
+    private static string Fold(string text) => WithoutConjunctions(NamingRules.FitsMost.Fold(text));
+
+    private static string WithoutConjunctions(string folded)
+    {
+        var words = folded.Split(' ');
+        return words.Any(Conjunctions.Contains) && string.Join(' ', words.Where(word => !Conjunctions.Contains(word))) is { Length: > 0 } rest ? rest : folded;
+    }
+
+    private static readonly HashSet<string> Conjunctions = new(StringComparer.Ordinal) { "and", "en", "und", "et" };
+
+    /// <summary>Whether a folded word says a number or announces one: "1", "deel", or an ordinal ("1e", "2de", "3rd", "1er", "2eme")</summary>
+    private static bool IsNumbering(string word) => NamingRules.FitsMost.IsNumberWord(word) || Numbering().IsMatch(word);
+
+    [GeneratedRegex("^[0-9]+(e|de|ste|te|st|nd|rd|th|er|re|ere|eme|ieme)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex Numbering();
 
     private enum Match
     {
@@ -125,6 +147,12 @@ public sealed class LocalBookNames
         }
         var words = a.Split(' ');
         var others = b.Split(' ');
+        // the same letters with other spaces ("Spider-Man", "Spiderman"), but never other numbers ("1 1", "11")
+        if (a.Replace(" ", "", StringComparison.Ordinal) == b.Replace(" ", "", StringComparison.Ordinal)
+            && words.Where(IsNumbering).SequenceEqual(others.Where(IsNumbering), StringComparer.Ordinal))
+        {
+            return true;
+        }
         return words.Length == others.Length && words.Zip(others).All(pair => SameWord(pair.First, pair.Second));
     }
 
@@ -174,15 +202,15 @@ public sealed class LocalBookNames
         {
             var stem = Path.GetFileNameWithoutExtension(fileName);
             var parsed = BookNameParser.Parse(stem);
-            FileName = NamingRules.FitsMost.Fold(stem);
+            FileName = Fold(stem);
             Number = parsed.Number?.ToLowerInvariant();
             Year = parsed.Year;
-            FileSeries = RemoteSyncMatching.Key(parsed.Series) is { Length: > 0 } fileSeries ? fileSeries : null;
+            FileSeries = SeriesKey(parsed.Series) is { Length: > 0 } fileSeries ? fileSeries : null;
             // a file name without a number is the title of a one-shot, or of a book in its series
             var fileTitle = parsed.Number is null ? parsed.CleanName : parsed.Title;
-            SeriesKeys = series.Select(RemoteSyncMatching.Key).Append(FileSeries ?? "").Where(key => key.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+            SeriesKeys = series.Select(SeriesKey).Append(FileSeries ?? "").Where(key => key.Length > 0).Distinct(StringComparer.Ordinal).ToList();
             var known = SeriesKeys.SelectMany(key => key.Split(' ')).ToHashSet(StringComparer.Ordinal);
-            if (SeriesKeys.Count == 0 && RemoteSyncMatching.Key(fileTitle) is { Length: > 0 } own)
+            if (SeriesKeys.Count == 0 && SeriesKey(fileTitle) is { Length: > 0 } own)
             {
                 // a one-shot is found by its title
                 SeriesKeys = [own];
@@ -191,7 +219,7 @@ public sealed class LocalBookNames
             Add(fileTitle);
             FileHasTitle = titles.Count > 0;
             // a server's title is often just the file name
-            if (NamingRules.FitsMost.Fold(title) is var listed && listed != FileName && listed != NamingRules.FitsMost.Fold(parsed.CleanName))
+            if (Fold(title) is var listed && listed != FileName && listed != Fold(parsed.CleanName))
             {
                 Add(title);
             }
@@ -199,9 +227,9 @@ public sealed class LocalBookNames
 
             void Add(string? text)
             {
-                var folded = NamingRules.FitsMost.Fold(text ?? "");
-                // "Deel 1" or the series' own name says nothing the series and number do not
-                if (folded.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(word => !word.All(char.IsAsciiDigit) && !NamingRules.FitsMost.IsNumberWord(word) && !known.Contains(word))
+                var folded = Fold(text ?? "");
+                // "Deel 1", "1e Episode" or the series' own name says nothing the series and number do not
+                if (folded.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(word => !IsNumbering(word) && !known.Contains(word))
                     && !titles.Contains(folded))
                 {
                     titles.Add(folded);
