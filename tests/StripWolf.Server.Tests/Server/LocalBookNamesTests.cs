@@ -22,6 +22,17 @@ public sealed class LocalBookNamesTests
     [InlineData("Agatha Christie", "Agatha Christie - 02 - De Geheime Tegenstander.cbz", "Agatha Christie", "Agatha Christie - 02 - Beresford -- De Geheime Tegenstander.cbr", true)]
     // titles that say only the number
     [InlineData("Appleseed", "Appleseed - 01 - Deel 1.cbz", "Appleseed", "Appleseed - 01 - Appleseed 01.cbr", true)]
+    [InlineData("Terug Naar Aldebaran", "Terug Naar Aldebaran - 01 - 1e Episode.cbz", "Terug Naar Aldebaran", "Terug Naar Aldebaran - 01 - Episode 1.cbr", true)]
+    [InlineData("Bellatrix", "Bellatrix - 02 - 2e Episode.cbz", "Bellatrix", "Bellatrix 02 - Episode 2.cbr", true)]
+    [InlineData("Terug Naar Aldebaran", "Terug Naar Aldebaran - 03 - 3e Episode.cbz", "Terug Naar Aldebaran", "Terug Naar Aldebaran - 02 - Episode 2.cbr", false)]
+    // "and" as a word or a sign, in the title and in the series
+    [InlineData("Image Special", "Image Special - 17 - Sam En Twitch Deel 1.cbz", "Image Special", "Image Special - 17 - Sam & Twitch Deel 1.cbr", true)]
+    [InlineData("Image Special", "Image Special - 17 - Sam En Twitch Deel 1.cbz", "Image Special", "Image Special - 17 - Sam & Twitch Deel 2.cbr", false)]
+    [InlineData("Dickens En Dickens", "Dickens En Dickens - 01 - Dickens En Dickens.cbz", "Dickens & Dickens", "Dickens & Dickens - 01 - Dickens & Dickens.cbr", true)]
+    // other spaces
+    [InlineData("Humo Presenteert", "Humo Presenteert - 07 - Spider-Man -- Big Time Deel 2.cbz", "Humo Presenteert", "Humo Presenteert - 07 - Spiderman - Big Time Deel 2.cbr", true)]
+    [InlineData("Een Nacht In Rome", "Een Nacht In Rome - A01 - Achter De Schermen Van Een Nacht In Rome.cbz", "Een Nacht In Rome", "Een Nacht In Rome - A01 - Achter De Schermen VanEen Nacht In Rome.cbr", true)]
+    [InlineData("Saga", "Saga - 01 - Boek Van Vuur 1 1.cbz", "Saga", "Saga - 01 - Boek Van Vuur 11.cbr", false)]
     // another number, another title (another language, another cycle)
     [InlineData("Bosliefje", "Bosliefje - 02 - Julien.cbz", "Bosliefje", "Bosliefje - 01 - Julien.cbr", false)]
     [InlineData("Azimut", "Azimut - 01 - Avonturiers Van De Verloren Tijd.cbz", "Azimut", "Azimut 01 Jaeger der verlorenen Zeit.cbr", false)]
@@ -64,6 +75,7 @@ public sealed class LocalBookNamesTests
         var remote = Remote("Bloodline", "Bloodline - 01 - Deel 1.cbz");
         Assert.Null(new LocalBookNames([Local("Bloodline", "Bloodline - 01.cbr", library: "de")]).Find(remote, other));
         Assert.NotNull(new LocalBookNames([Local("Bloodline", "Bloodline - 01.cbr", library: "nl")]).Find(remote, other));
+        Assert.Null(new LocalBookNames([Local("Bloodline", "Bloodline - 01 - Episode 1.cbr", library: "de")]).Find(Remote("Bloodline", "Bloodline - 01 - 1e Episode.cbz"), other));
         // a title is of one language: it matches anywhere
         Assert.NotNull(new LocalBookNames([Local("Bloodline", "Bloodline - 02 - De Klopjacht.cbr", library: "de")]).Find(Remote("Bloodline", "Bloodline - 02 - De Klopjacht.cbz"), other));
     }
