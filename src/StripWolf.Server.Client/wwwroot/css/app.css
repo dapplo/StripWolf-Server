@@ -758,10 +758,14 @@ table.table { width: 100%; border-collapse: collapse; }
 .pe-keys dt { font-weight: 600; white-space: nowrap; }
 .pe-keys dd { margin: 0; }
 @media (max-width: 760px) {
-    .pe-main { flex-direction: column; }
-    .pe-stage { container-type: normal; }
-    .pe-img { max-width: 100%; max-height: 70dvh; }
-    .pe-side { width: auto; border-left: 0; border-top: 1px solid var(--border); }
+    /* a phone: the commands in one row to swipe, then the page, below it first the page type; page and side bar scroll together */
+    .pe-tools { flex-wrap: nowrap; overflow-x: auto; }
+    .pe-tools > * { flex: none; }
+    .pe-main { flex-direction: column; overflow-y: auto; }
+    .pe-stage { flex: none; overflow: visible; container-type: normal; }
+    .pe-img { max-width: 100%; max-height: 50dvh; }
+    .pe-side { display: flex; flex-direction: column; width: auto; overflow: visible; border-left: 0; border-top: 1px solid var(--border); }
+    .pe-type { order: -1; margin: 0 0 12px; }
 }
 
 .zoom-badge {
@@ -831,6 +835,8 @@ table.table { width: 100%; border-collapse: collapse; }
 .reader-title span { font-size: .8rem; color: #b8b8c2; }
 .reader-bar .icon-btn:hover { background: rgb(255 255 255 / 12%); }
 .reader-bar .icon-btn.on { color: var(--accent); }
+/* a phone: room for the title; two pages side by side stay in the settings panel */
+@media (max-width: 480px) { .reader-top { gap: 0; } .reader-top .double-btn { display: none; } }
 .slider-row { display: flex; align-items: center; gap: 10px; }
 .slider-row input[type="range"] { flex: 1; min-height: 28px; }
 .slider-row .page-no { min-width: 72px; text-align: center; font-variant-numeric: tabular-nums; font-size: .9rem; }

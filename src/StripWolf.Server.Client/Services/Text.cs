@@ -475,7 +475,7 @@ public static class Text
     public static string ImageFailed => L("ImageFailed");
     public static string PageAlt(int page) => F("PageAlt_1", page);
     public static string PageThumb(int page) => F("PageThumb_1", page);
-    public static (string Keys, string What)[] ShortcutList =>
+    public static (string Keys, string What)[] ShortcutList(bool canEditPages) =>
     [
         (L("Shortcut_1"), L("Shortcut_2")),
         (L("Shortcut_3"), L("Shortcut_4")),
@@ -493,6 +493,7 @@ public static class Text
         ("G", L("Shortcut_21")),
         ("B", L("Shortcut_22")),
         ("P", L("Shortcut_25")),
+        .. canEditPages ? [("E", L("Shortcut_26"))] : Array.Empty<(string, string)>(),
         (L("Shortcut_23"), L("Shortcut_24")),
     ];
 
@@ -2106,6 +2107,8 @@ public static class Text
     public static string PresetPanelsHint => L("PresetPanelsHint");
     public static string PanelView => L("PanelView");
     public static string PanelViewHint => L("PanelViewHint");
+    public static string EditThisPage => L("EditThisPage");
+    public static string BackToReading => L("BackToReading");
     public static string EditPanels => L("EditPanels");
     public static string PanelPagesReviewed(int reviewed, int total) => F("PanelPagesReviewed_2", reviewed, total);
     public static string NextUnreviewed => L("NextUnreviewed");

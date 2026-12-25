@@ -100,6 +100,7 @@ public class ReaderInputTests
     [InlineData("f", false, ReaderDirection.LeftToRight, ReaderAction.Fullscreen)]
     [InlineData("Escape", false, ReaderDirection.LeftToRight, ReaderAction.Exit)]
     [InlineData("p", false, ReaderDirection.LeftToRight, ReaderAction.TogglePanels)]
+    [InlineData("e", false, ReaderDirection.LeftToRight, ReaderAction.EditPage)]
     [InlineData("x", false, ReaderDirection.LeftToRight, ReaderAction.None)]
     public void Keys(string key, bool shift, ReaderDirection direction, ReaderAction expected) =>
         Assert.Equal(expected, ReaderInput.Key(key, shift, direction));
@@ -152,6 +153,23 @@ public class ReaderSettingsTests
         var broken = new ReaderSettings { Mode = (ReaderMode)42, Fit = (ReaderFit)(-1) }.Normalized();
         Assert.Equal(ReaderMode.Single, broken.Mode);
         Assert.Equal(ReaderFit.Screen, broken.Fit);
+    }
+}
+
+public class ReaderLinksTests
+{
+    [Fact]
+    public void TheReaderKeepsTheReadList()
+    {
+        Assert.Equal("book/B1/read?page=7", ReaderLinks.Read("B1", 7, null));
+        Assert.Equal("book/B1/read?page=7&readlist=R%2F1", ReaderLinks.Read("B1", 7, "R/1"));
+    }
+
+    [Fact]
+    public void TheEditorKnowsThePageToGoBackTo()
+    {
+        Assert.Equal("book/B1/panels?page=9", ReaderLinks.Edit("B1", 9, null, null));
+        Assert.Equal("book/B1/panels?page=9&reading=7&readlist=R1", ReaderLinks.Edit("B1", 9, 7, "R1"));
     }
 }
 

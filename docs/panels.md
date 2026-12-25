@@ -65,6 +65,14 @@ read panel by panel and count for the search values `REVIEWED` and `COMPLETE`; a
 as checked. Outlines (ACBF frames that are not boxes, or drawn with the polygon tool) are drawn as they are, kept when moved, and
 saved as the frame's points; an outline takes up to 1,000 corners, as many as the server reads from a file's frame.
 
+## From the reader and back
+
+Users who may edit panels have a pencil in the reader's top bar (key E): it opens the editor on the page on screen (in double-page
+mode the first of the two), for example to mark a scanner's page as an advertisement or to correct a panel. "Back to reading" in the
+editor, or the browser's Back, returns to the page that was being read, also after other pages were edited, and within the same read
+list. The editor stores the last change before it closes, so the reader shows it. A page that is skipped from then on (an
+advertisement, a deleted page) is passed over: the reader opens on the next page, or on the last one when nothing follows.
+
 ## Page types
 
 The editor's side bar also sets the open page's **type** (ComicInfo's page types: front cover, story, advertisement, letters, back

@@ -1981,6 +1981,7 @@
   <data name="PanelViewHint" xml:space="preserve"><value>Toont één paneel tegelijk; pagina's zonder panelen worden helemaal getoond</value></data>
   <data name="PanelOf_2" xml:space="preserve"><value>Paneel {0} van {1}</value></data>
   <data name="Shortcut_25" xml:space="preserve"><value>Paneel voor paneel aan/uit (boeken met panelen)</value></data>
+  <data name="Shortcut_26" xml:space="preserve"><value>Deze pagina bewerken (type en panelen)</value></data>
   <data name="FileLocations" xml:space="preserve"><value>Opslaglocaties</value></data>
   <data name="ShowFileLocations" xml:space="preserve"><value>Tonen waar series en boeken zijn opgeslagen</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Toont de map van een serie en het bestand van een boek op de server. Wordt in deze browser voor je account bewaard.</value></data>
@@ -2002,6 +2003,8 @@
   <data name="BackCoverOf_1" xml:space="preserve"><value>Achterkant van </value></data>
   <data name="SpineOf_1" xml:space="preserve"><value>Rug van </value></data>
   <data name="Folder" xml:space="preserve"><value>Map</value></data>
+  <data name="EditThisPage" xml:space="preserve"><value>Deze pagina bewerken (type en panelen)</value></data>
+  <data name="BackToReading" xml:space="preserve"><value>Terug naar lezen</value></data>
   <data name="EditPanels" xml:space="preserve"><value>Panelen bewerken</value></data>
   <data name="PanelPagesReviewed_2" xml:space="preserve"><value>{0} van {1} pagina's gecontroleerd</value></data>
   <data name="NextUnreviewed" xml:space="preserve"><value>Volgende ongecontroleerde</value></data>

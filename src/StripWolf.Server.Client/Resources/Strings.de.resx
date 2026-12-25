@@ -1981,6 +1981,7 @@
   <data name="PanelViewHint" xml:space="preserve"><value>Zeigt ein Panel nach dem anderen; Seiten ohne Panels werden ganz gezeigt</value></data>
   <data name="PanelOf_2" xml:space="preserve"><value>Panel {0} von {1}</value></data>
   <data name="Shortcut_25" xml:space="preserve"><value>Panel für Panel an/aus (Bücher mit Panels)</value></data>
+  <data name="Shortcut_26" xml:space="preserve"><value>Diese Seite bearbeiten (Typ und Panels)</value></data>
   <data name="FileLocations" xml:space="preserve"><value>Speicherorte</value></data>
   <data name="ShowFileLocations" xml:space="preserve"><value>Zeigen, wo Serien und Bücher gespeichert sind</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Zeigt den Ordner einer Serie und die Datei eines Buchs auf dem Server. Wird in diesem Browser für dein Konto gespeichert.</value></data>
@@ -2002,6 +2003,8 @@
   <data name="BackCoverOf_1" xml:space="preserve"><value>Rückseite von </value></data>
   <data name="SpineOf_1" xml:space="preserve"><value>Buchrücken von </value></data>
   <data name="Folder" xml:space="preserve"><value>Ordner</value></data>
+  <data name="EditThisPage" xml:space="preserve"><value>Diese Seite bearbeiten (Typ und Panels)</value></data>
+  <data name="BackToReading" xml:space="preserve"><value>Zurück zum Lesen</value></data>
   <data name="EditPanels" xml:space="preserve"><value>Panels bearbeiten</value></data>
   <data name="PanelPagesReviewed_2" xml:space="preserve"><value>{0} von {1} Seiten geprüft</value></data>
   <data name="NextUnreviewed" xml:space="preserve"><value>Nächste ungeprüfte</value></data>
