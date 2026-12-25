@@ -20,6 +20,7 @@ public sealed class ServerSecret
         PairingKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: Encoding.ASCII.GetBytes("stripwolf pairing v1"));
         RemoteKeyKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: Encoding.ASCII.GetBytes("stripwolf remote-key v1"));
         AccountSetupKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: Encoding.ASCII.GetBytes("stripwolf account-setup v1"));
+        HomeKeySeed = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 48, info: Encoding.ASCII.GetBytes("stripwolf home-key v1"));
         CryptographicOperations.ZeroMemory(master);
     }
 
@@ -37,6 +38,9 @@ public sealed class ServerSecret
 
     /// <summary>AES-256-GCM key that seals the API keys of sync remotes (they are sent to the remote, so they cannot be hashed)</summary>
     public byte[] RemoteKeyKey { get; }
+
+    /// <summary>What the private key of the <see cref="HomeCertificate"/> is made from</summary>
+    public byte[] HomeKeySeed { get; }
 
     private static byte[] LoadOrCreate(string file, ILogger logger)
     {

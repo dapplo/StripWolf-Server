@@ -36,7 +36,7 @@ public static class StripWolfEndpoints
         var group = app.MapGroup("/api/stripwolf/v1");
         var admin = app.MapGroup(Api.AdminPrefix).RequireAuthorization(Policies.Admin);
 
-        group.MapGet("/capabilities", async (HttpContext context, StripWolfOptions options, UploadService uploads, ITextRecognition ocrEngine, IPdfRenderer pdf) =>
+        group.MapGet("/capabilities", async (HttpContext context, StripWolfOptions options, UploadService uploads, ITextRecognition ocrEngine, IPdfRenderer pdf, HomeCertificate home) =>
         {
             var targets = await uploads.UploadLibrariesAsync(context.CurrentUser(), context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
@@ -64,7 +64,8 @@ public static class StripWolfEndpoints
                 features,
                 new CapabilitiesLimitsDto(ISyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
                 new UploadCapabilitiesDto(targets.Select(library => library.Id).ToList(), uploads.MaxBytes, uploads.ChunkBytes, Math.Max(1, options.UploadSessionsPerUser)),
-                PairingEndpoints.PublicUrl(options)));
+                PairingEndpoints.PublicUrl(options),
+                home.KeyHash));
         });
 
         group.MapGet("/sync", async (HttpContext context, ISyncRepository sync) =>

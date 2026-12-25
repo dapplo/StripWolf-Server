@@ -136,9 +136,13 @@ X-API-Key: 4f0c...
     "chunkBytes": 8388608,
     "maxSessionsPerUser": 3
   },
-  "publicUrl": "https://comics.example.org"
+  "publicUrl": "https://comics.example.org",
+  "homeKeyHash": "9f2b6c1d9f2b6c1d9f2b6c1d9f2b6c1d9f2b6c1d9f2b6c1d9f2b6c1d9f2b6c1d"
 }
 ```
+
+`homeKeyHash` is the SHA-256 of the public key with which the server answers TLS on its plain HTTP addresses (`docs/api-auth.md`,
+"Home address"); `null` when it does not, missing on older servers.
 
 `publicUrl` is the server option `StripWolf:PublicUrl` (normalized, `null` when unset): the address the server wants apps to use.
 `uploads.libraryIds` are the libraries the caller may upload to: those with a write folder or a writable root (empty without
