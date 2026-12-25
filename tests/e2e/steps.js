@@ -1572,6 +1572,10 @@ step('metadata-edit', async (state) => {
     await credits.getByLabel('Role', { exact: true }).last().selectOption(role);
   }
   await page.fill('#be-publisher', 'Lantern Press');
+  // a pasted address names its service
+  await page.getByTestId('link-add').click();
+  await page.getByTestId('link-address').last().fill('https://www.comics.org/issue/1/');
+  await page.getByTestId('link-address').last().press('Tab');
   await page.locator('#be-tags').pressSequentially('signed edition');
   await page.locator('#be-tags').press('Enter');
   await page.getByRole('dialog').getByRole('button', { name: 'Remove signed edition' }).waitFor();
@@ -1585,6 +1589,7 @@ step('metadata-edit', async (state) => {
   assert.ok(meta.tags.includes('signed edition'), `book tags: ${meta.tags}`);
   assert.equal(meta.tagsLock, true);
   assert.equal(meta.publisher, 'Lantern Press');
+  assert.deepEqual(meta.links.at(-1), { label: 'Grand Comics Database', url: 'https://www.comics.org/issue/1/' });
 
   // every name links to all books of that person, the publisher to all of its books
   await page.getByTestId('book-publisher').getByRole('link', { name: 'Lantern Press' }).waitFor();

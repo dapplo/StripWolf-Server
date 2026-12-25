@@ -274,6 +274,26 @@ public class EditFieldTests
 
 }
 
+public class LinkLinesTests
+{
+    [Fact]
+    public void LinksSurviveTheEditorsText()
+    {
+        (string, string)[] links = [("Metron", "https://metron.cloud/issue/1/"), ("A | B", "https://x.example/a|b")];
+        Assert.Equal(links, LinkLines.Split(LinkLines.Join(links)));
+        Assert.Equal([("", "https://y.example")], LinkLines.Split("https://y.example\n\n"));
+    }
+
+    [Theory]
+    [InlineData("https://www.comics.org/issue/1/", "Grand Comics Database")]
+    [InlineData("https://d-nb.info/123", "Deutsche Nationalbibliothek")]
+    [InlineData("https://books.google.de/books?id=1", "Google Books")]
+    [InlineData("https://www.example.org/x", "example.org")]
+    [InlineData("javascript:alert(1)", "")]
+    [InlineData("", "")]
+    public void AnAddressNamesItsService(string url, string name) => Assert.Equal(name, LinkLines.NameOf(url));
+}
+
 /// <summary>ComicInfo in the reader: declared double pages, skipped pages, bookmarks, thumbnail labels</summary>
 public class ComicInfoReaderTests
 {

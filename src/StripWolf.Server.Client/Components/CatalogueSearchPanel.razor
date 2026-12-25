@@ -92,8 +92,8 @@
                                 <tr>
                                     <td><input type="checkbox" id="@id" @bind="row.Take" /></td>
                                     <th scope="row"><label for="@id">@Text.CatalogueFillFieldName(row.Field)</label></th>
-                                    <td class="cs-value muted">@Shorten(row.Current)</td>
-                                    <td class="cs-value">@Shorten(row.Found)</td>
+                                    <td class="cs-value muted">@Shown(row.Field, row.Current)</td>
+                                    <td class="cs-value">@Shown(row.Field, row.Found)</td>
                                 </tr>
                             }
                         </tbody>
@@ -194,6 +194,14 @@
         c.ReleaseDate?.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
         c.Authors.Count == 0 ? null : string.Join(", ", c.Authors.Select(a => a.Name).Distinct().Take(3)),
     }.Where(p => !string.IsNullOrEmpty(p)));
+
+    /// <summary>A value for reading: people by role and links by service instead of the editor's text form</summary>
+    private static string Shown(string field, string value) => Shorten(field switch
+    {
+        CatalogueFill.Authors => EditField.JoinLines(EditField.SplitPairs(value).Select(p => p.Left.Length > 0 ? $"{Text.Role(p.Right)}: {p.Left}" : p.Right)),
+        CatalogueFill.Links => EditField.JoinLines(LinkLines.Split(value).Select(l => l.Name.Length > 0 ? $"{l.Name}: {l.Url}" : l.Url)),
+        _ => value,
+    });
 
     private static string Shorten(string value) => value.Length <= 300 ? value : value[..300] + "…";
 }

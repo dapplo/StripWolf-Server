@@ -329,7 +329,9 @@ empty file, `maxFileBytes`) only save a pointless upload; the server checks ever
 
 Credits: the book and series pages list who made a comic by role (`Components/CreditRows.razor`, `Logic/Credits.cs`), each name a link
 to all books of that person in any role (`/books/search?person=`), the publisher a link to all of its books. The book editor has a row
-per person with a role to pick (`Components/CreditsEditor.razor`), and offers the names in use.
+per person with a role to pick (`Components/CreditsEditor.razor`), and offers the names in use. The web links of a book
+or series are rows too (`Components/LinksEditor.razor`): the service, with the catalogues offered, and the address, from which an
+empty service is filled in (`Logic/LinkLines.cs`).
 
 The book page keeps two different things apart: "Edit details" (admins: the metadata editor) and "Replace with another file…"
 (`/upload?replace={id}`, one file, confirmed first), plus "Delete file" (confirmed) when `GET /api/stripwolf/v1/books/{id}/file-state`

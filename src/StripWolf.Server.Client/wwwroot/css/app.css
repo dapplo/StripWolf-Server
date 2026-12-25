@@ -179,6 +179,12 @@ fieldset > .hint { display: block; margin: -4px 0 6px; }
 .credits-editor { display: grid; gap: 8px; justify-items: start; }
 .credits-editor > .field-row { width: 100%; max-width: 640px; }
 .credits-editor > .field-row > select { flex: 0 1 150px; }
+.links-editor > .field-row > input:first-child { flex: 0 1 220px; }
+/* an address needs the whole width of a phone */
+@media (max-width: 600px) {
+    .links-editor > .field-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+    .links-editor > .field-row > input[type=url] { grid-area: 2 / 1; }
+}
 .check { display: flex; gap: 8px; align-items: center; margin: 6px 0; cursor: pointer; }
 .lock-toggle { display: inline-flex; gap: 4px; align-items: center; font-size: .8rem; color: var(--text-muted); white-space: nowrap; cursor: pointer; }
 fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px 4px; margin: 0 0 14px; }

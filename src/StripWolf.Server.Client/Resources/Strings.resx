@@ -217,7 +217,9 @@
   <data name="Locked" xml:space="preserve"><value>Locked (keep on rescan)</value></data>
   <data name="LockField" xml:space="preserve"><value>Lock</value></data>
   <data name="Saved" xml:space="preserve"><value>Saved.</value></data>
-  <data name="LinksHint" xml:space="preserve"><value>One per line: label | https://…</value></data>
+  <data name="AddLink" xml:space="preserve"><value>Add link</value></data>
+  <data name="LinkService" xml:space="preserve"><value>Service</value></data>
+  <data name="LinkAddress" xml:space="preserve"><value>Address</value></data>
   <data name="AlternateTitlesHint" xml:space="preserve"><value>One per line: label | title</value></data>
   <data name="AddPerson" xml:space="preserve"><value>Add person</value></data>
   <data name="Person" xml:space="preserve"><value>Person</value></data>
