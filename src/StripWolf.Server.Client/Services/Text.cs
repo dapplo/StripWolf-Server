@@ -352,7 +352,10 @@ public static class Text
     public static string PillPlaceholder => L("PillPlaceholder");
     public static string PillRemove(string value) => F("PillRemove_1", value);
     public static string PillCreate(string value) => F("PillCreate_1", value);
-    public static string LinksHint => L("LinksHint");
+    /// <summary>The button that adds a row to the web links</summary>
+    public static string AddLink => L("AddLink");
+    public static string LinkService => L("LinkService");
+    public static string LinkAddress => L("LinkAddress");
     public static string AlternateTitlesHint => L("AlternateTitlesHint");
     /// <summary>The button that adds a row to who made a book</summary>
     public static string AddPerson => L("AddPerson");

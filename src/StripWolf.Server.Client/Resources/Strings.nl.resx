@@ -217,7 +217,9 @@
   <data name="Locked" xml:space="preserve"><value>Vergrendeld (behouden bij opnieuw scannen)</value></data>
   <data name="LockField" xml:space="preserve"><value>Vergrendelen</value></data>
   <data name="Saved" xml:space="preserve"><value>Opgeslagen.</value></data>
-  <data name="LinksHint" xml:space="preserve"><value>Eén per regel: label | https://…</value></data>
+  <data name="AddLink" xml:space="preserve"><value>Link toevoegen</value></data>
+  <data name="LinkService" xml:space="preserve"><value>Dienst</value></data>
+  <data name="LinkAddress" xml:space="preserve"><value>Adres</value></data>
   <data name="AlternateTitlesHint" xml:space="preserve"><value>Eén per regel: label | titel</value></data>
   <data name="AddPerson" xml:space="preserve"><value>Persoon toevoegen</value></data>
   <data name="Person" xml:space="preserve"><value>Persoon</value></data>

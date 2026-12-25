@@ -23,10 +23,10 @@
                 <div class="field"><label for="se-total">@Text.TotalBooks</label><div class="field-row"><input id="se-total" type="number" min="0" max="100000" @bind="_total.Value" @bind:event="oninput" /><LockToggle Field="_total" /></div></div>
             </div>
             <div class="field"><label for="se-summary">@Text.Summary</label><textarea id="se-summary" @bind="_summary.Value" @bind:event="oninput" maxlength="20000"></textarea><LockToggle Field="_summary" /></div>
+            <div class="field"><span class="label">@Text.Links</span><LinksEditor @bind-Value="_links.Value" /><LockToggle Field="_links" /></div>
             <div class="grid-2">
                 <div class="field"><label for="se-genres">@Text.Genres</label><PillInput Id="se-genres" Label="@Text.Genres" Values="_genres.Lines" ValuesChanged="v => _genres.Value = EditField.JoinLines(v)" Options="_knownGenres" /><LockToggle Field="_genres" /></div>
                 <div class="field"><label for="se-tags">@Text.Tags</label><PillInput Id="se-tags" Label="@Text.Tags" Values="_tags.Lines" ValuesChanged="v => _tags.Value = EditField.JoinLines(v)" Options="_knownTags" /><LockToggle Field="_tags" /></div>
-                <div class="field"><label for="se-links">@Text.Links</label><textarea id="se-links" @bind="_links.Value" @bind:event="oninput" aria-describedby="se-links-hint"></textarea><span id="se-links-hint" class="hint">@Text.LinksHint</span><LockToggle Field="_links" /></div>
                 <div class="field"><label for="se-labels">@Text.Labels</label><PillInput Id="se-labels" Label="@Text.Labels" Values="_labels.Lines" ValuesChanged="v => _labels.Value = EditField.JoinLines(v)" Options="_knownLabels" DescribedBy="se-labels-hint" /><span id="se-labels-hint" class="hint">@Text.LabelsHint</span></div>
                 <div class="field"><label for="se-alt">@Text.AlternateTitles</label><textarea id="se-alt" @bind="_alternate.Value" @bind:event="oninput" aria-describedby="se-alt-hint"></textarea><span id="se-alt-hint" class="hint">@Text.AlternateTitlesHint</span><LockToggle Field="_alternate" /></div>
             </div>
@@ -79,7 +79,7 @@
         _summary = new(m.Summary, m.SummaryLock);
         _genres = new(EditField.JoinLines(m.Genres), m.GenresLock);
         _tags = new(EditField.JoinLines(m.Tags), m.TagsLock);
-        _links = new(EditField.JoinLines(m.Links.Select(l => $"{l.Label} | {l.Url}")), m.LinksLock);
+        _links = new(LinkLines.Join(m.Links.Select(l => (l.Label, l.Url))), m.LinksLock);
         _alternate = new(EditField.JoinLines(m.AlternateTitles.Select(a => $"{a.Label} | {a.Title}")), m.AlternateTitlesLock);
         // labels are the admin's own words (shelves, search, access): scans never set them, so they need no lock
         _labels = new(EditField.JoinLines(m.SharingLabels), m.SharingLabelsLock);
@@ -133,7 +133,7 @@
             GenresLock = _genres.LockPatch,
             Tags = _tags.Changed ? new Optional<IReadOnlyList<string>?>(_tags.Lines) : default,
             TagsLock = _tags.LockPatch,
-            Links = _links.Changed ? new Optional<IReadOnlyList<WebLinkUpdateDto>?>(_links.Pairs.Select(p => new WebLinkUpdateDto(p.Left.Length > 0 ? p.Left : p.Right, p.Right)).ToList()) : default,
+            Links = _links.Changed ? new Optional<IReadOnlyList<WebLinkUpdateDto>?>(LinkLines.Split(_links.Value).Select(l => new WebLinkUpdateDto(l.Name, l.Url)).ToList()) : default,
             LinksLock = _links.LockPatch,
             AlternateTitles = _alternate.Changed ? new Optional<IReadOnlyList<AlternateTitleUpdateDto>?>(_alternate.Pairs.Select(p => new AlternateTitleUpdateDto(p.Left, p.Right)).ToList()) : default,
             AlternateTitlesLock = _alternate.LockPatch,

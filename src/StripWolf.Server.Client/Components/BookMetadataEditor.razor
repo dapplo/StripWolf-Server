@@ -33,10 +33,8 @@
             </div>
             <div class="field"><label for="be-summary">@Text.Summary</label><textarea id="be-summary" @bind="_summary.Value" @bind:event="oninput" maxlength="20000"></textarea><LockToggle Field="_summary" /></div>
             <div class="field"><span class="label">@Text.Authors</span><CreditsEditor @bind-Value="_authors.Value" /><LockToggle Field="_authors" /></div>
-            <div class="grid-2">
-                <div class="field"><label for="be-tags">@Text.Tags</label><PillInput Id="be-tags" Label="@Text.Tags" Values="_tags.Lines" ValuesChanged="v => _tags.Value = EditField.JoinLines(v)" Options="_knownTags" /><LockToggle Field="_tags" /></div>
-                <div class="field"><label for="be-links">@Text.Links</label><textarea id="be-links" @bind="_links.Value" @bind:event="oninput"></textarea><span class="hint">@Text.LinksHint</span><LockToggle Field="_links" /></div>
-            </div>
+            <div class="field"><span class="label">@Text.Links</span><LinksEditor @bind-Value="_links.Value" /><LockToggle Field="_links" /></div>
+            <div class="field"><label for="be-tags">@Text.Tags</label><PillInput Id="be-tags" Label="@Text.Tags" Values="_tags.Lines" ValuesChanged="v => _tags.Value = EditField.JoinLines(v)" Options="_knownTags" /><LockToggle Field="_tags" /></div>
         </form>
     </ChildContent>
     <Footer>
@@ -115,7 +113,7 @@
         _summary = new(m.Summary, m.SummaryLock);
         _authors = new(EditField.JoinLines(m.Authors.Select(a => $"{a.Name} | {a.Role}")), m.AuthorsLock);
         _tags = new(EditField.JoinLines(m.Tags), m.TagsLock);
-        _links = new(EditField.JoinLines(m.Links.Select(l => $"{l.Label} | {l.Url}")), m.LinksLock);
+        _links = new(LinkLines.Join(m.Links.Select(l => (l.Label, l.Url))), m.LinksLock);
     }
 
     /// <summary>The form's values by <see cref="CatalogueFill"/> field</summary>
@@ -215,7 +213,7 @@
             AuthorsLock = _authors.LockPatch,
             Tags = _tags.Changed ? new Optional<IReadOnlyList<string>?>(_tags.Lines) : default,
             TagsLock = _tags.LockPatch,
-            Links = _links.Changed ? new Optional<IReadOnlyList<WebLinkUpdateDto>?>(_links.Pairs.Select(p => new WebLinkUpdateDto(p.Left.Length > 0 ? p.Left : p.Right, p.Right)).ToList()) : default,
+            Links = _links.Changed ? new Optional<IReadOnlyList<WebLinkUpdateDto>?>(LinkLines.Split(_links.Value).Select(l => new WebLinkUpdateDto(l.Name, l.Url)).ToList()) : default,
             LinksLock = _links.LockPatch,
             ReadingDirection = _direction.Changed
                 ? new Optional<ReadingDirection?>(_direction.Value switch

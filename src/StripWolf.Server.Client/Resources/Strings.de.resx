@@ -217,7 +217,9 @@
   <data name="Locked" xml:space="preserve"><value>Gesperrt (beim erneuten Scannen behalten)</value></data>
   <data name="LockField" xml:space="preserve"><value>Sperren</value></data>
   <data name="Saved" xml:space="preserve"><value>Gespeichert.</value></data>
-  <data name="LinksHint" xml:space="preserve"><value>Einer pro Zeile: Bezeichnung | https://…</value></data>
+  <data name="AddLink" xml:space="preserve"><value>Link hinzufügen</value></data>
+  <data name="LinkService" xml:space="preserve"><value>Dienst</value></data>
+  <data name="LinkAddress" xml:space="preserve"><value>Adresse</value></data>
   <data name="AlternateTitlesHint" xml:space="preserve"><value>Einer pro Zeile: Bezeichnung | Titel</value></data>
   <data name="AddPerson" xml:space="preserve"><value>Person hinzufügen</value></data>
   <data name="Person" xml:space="preserve"><value>Person</value></data>

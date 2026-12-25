@@ -55,11 +55,11 @@ public static class CatalogueFill
             [Authors] = EditField.JoinLines(authors.Select(a => $"{a.Name} | {a.Role}")),
             [Links] = "",
         };
-        var links = EditField.SplitLines(current.GetValueOrDefault(Links, ""));
-        var newLinks = (found?.Links ?? []).Where(l => !links.Any(line => line.EndsWith(l.Url, StringComparison.Ordinal))).Select(l => $"{l.Label} | {l.Url}").ToList();
+        var links = LinkLines.Split(current.GetValueOrDefault(Links, ""));
+        var newLinks = (found?.Links ?? []).Where(l => !links.Any(link => link.Url == l.Url)).Select(l => (l.Label, l.Url)).ToList();
         if (newLinks.Count > 0)
         {
-            values[Links] = EditField.JoinLines([.. links, .. newLinks]);
+            values[Links] = LinkLines.Join([.. links, .. newLinks]);
         }
         var rows = new List<CatalogueFillRow>();
         foreach (var field in Fields)

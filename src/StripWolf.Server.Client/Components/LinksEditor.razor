@@ -1,0 +1,58 @@
+@* Edits the web links of a book or series: a row per link with the service it leads to and its address. The value is LinkLines' text,
+   as "Fetch details" fills it in. The browser checks the addresses when the form is saved. *@
+
+<div class="credits-editor links-editor" role="group" aria-label="@Text.Links">
+    @foreach (var row in _rows)
+    {
+        <div class="field-row" @key="row">
+            <input aria-label="@Text.LinkService" placeholder="@Text.LinkService" value="@row.Name" maxlength="300" autocomplete="off" list="@ServicesId" data-testid="link-service"
+                   @oninput="e => ChangeAsync(() => row.Name = e.Value as string ?? string.Empty)" />
+            <input type="url" aria-label="@Text.LinkAddress" placeholder="https://…" value="@row.Url" maxlength="2000" autocomplete="off" data-testid="link-address"
+                   pattern="[Hh][Tt][Tt][Pp][Ss]?://.+" title="https://…" required="@(row.Name.Trim().Length > 0)"
+                   @oninput="e => ChangeAsync(() => row.Url = e.Value as string ?? string.Empty)" @onchange="() => NameAsync(row)" />
+            <button type="button" class="icon-btn" aria-label="@Text.PillRemove(Shown(row))" title="@Text.PillRemove(Shown(row))" @onclick="() => ChangeAsync(() => _rows.Remove(row))"><Icon Name="close" /></button>
+        </div>
+    }
+    <button type="button" class="btn small" data-testid="link-add" @onclick="() => _rows.Add(new Row(string.Empty, string.Empty))"><Icon Name="plus" /> @Text.AddLink</button>
+    <Suggestions Id="@ServicesId" Values="LinkLines.Services" />
+</div>
+
+@code {
+    private const string ServicesId = "link-services";
+
+    private sealed class Row(string name, string url)
+    {
+        public string Name { get; set; } = name;
+        public string Url { get; set; } = url;
+    }
+
+    /// <summary>The links as <see cref="LinkLines"/> writes them</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private List<Row> _rows = [];
+    private string? _shown;
+
+    protected override void OnParametersSet()
+    {
+        // a value from outside (the book, "Fetch details"); the component's own changes keep the rows, also one without an address yet
+        if (Value == _shown)
+        {
+            return;
+        }
+        _shown = Value;
+        _rows = LinkLines.Split(Value).Select(l => new Row(l.Name, l.Url)).ToList();
+    }
+
+    private static string Shown(Row row) => row.Name.Trim().Length > 0 ? row.Name.Trim() : row.Url.Trim();
+
+    /// <summary>A pasted address names its service itself</summary>
+    private Task NameAsync(Row row) => row.Name.Trim().Length > 0 ? Task.CompletedTask : ChangeAsync(() => row.Name = LinkLines.NameOf(row.Url));
+
+    private Task ChangeAsync(Action change)
+    {
+        change();
+        _shown = LinkLines.Join(_rows.Where(row => row.Url.Trim().Length > 0).Select(row => (Shown(row), row.Url.Trim())));
+        return ValueChanged.InvokeAsync(_shown);
+    }
+}
