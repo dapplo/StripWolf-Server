@@ -133,7 +133,7 @@ else
             <button type="button" class="icon-btn" aria-pressed="@(_listView ? "false" : "true")" aria-label="@Text.GridView" @onclick="() => _listView = false"><Icon Name="grid" /></button>
             <button type="button" class="icon-btn" aria-pressed="@(_listView ? "true" : "false")" aria-label="@Text.ListView" @onclick="() => _listView = true"><Icon Name="list" /></button>
         </div>
-        <SelectionBar Selection="_selection" Books="true" OnDone="ReloadAsync" />
+        <SelectionBar Selection="_selection" Books="true" SeriesId="@Id" OnDone="AfterSelectionAsync" />
         @if (_books is null)
         {
             <div class="grid"><SkeletonCards Count="6" /></div>
@@ -290,6 +290,17 @@ else
         _notFound = false;
         RestartToken();
         await ReloadAsync();
+    }
+
+    /// <summary>A series whose last books moved to another one is gone: on to its library instead of an empty page</summary>
+    private async Task AfterSelectionAsync()
+    {
+        var library = LibraryHref;
+        await ReloadAsync();
+        if (_notFound || _series is { Deleted: true })
+        {
+            Nav.NavigateTo(library, replace: true);
+        }
     }
 
     private async Task ReloadAsync()

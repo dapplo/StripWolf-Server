@@ -284,6 +284,7 @@ public static class Composition
         services.AddSingleton<RemoteSyncService>();
         services.AddHostedService(provider => provider.GetRequiredService<RemoteSyncService>());
         // Import folders (docs/imports.md): walked every 15 seconds, one file at a time
+        services.AddSingleton<BookMoveService>();
         services.AddSingleton<LooseBookService>();
         services.AddSingleton<ImportService>();
         services.AddSingleton<StripWolf.Server.Application.Duplicates.SameNameSeriesService>();

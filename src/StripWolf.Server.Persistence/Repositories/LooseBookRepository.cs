@@ -4,7 +4,7 @@ using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Persistence.Repositories;
 
-/// <summary>Loose books (one-shots in a library's root or one-shots folder) and their joins to series (<c>loose_book_join</c>, docs/loose-books.md)</summary>
+/// <summary>Loose books (one-shots in a library's root or one-shots folder) and the books put in another series (<c>loose_book_join</c>, docs/loose-books.md)</summary>
 public sealed class LooseBookRepository(Database database) : ILooseBookRepository
 {
     /// <summary>A loose book <c>b</c> of the series <c>s</c>: a one-shot that is not deleted, ignored or superseded</summary>
@@ -136,6 +136,14 @@ public sealed class LooseBookRepository(Database database) : ILooseBookRepositor
             command.P("$l", libraryId).P("$b", bookUrl).P("$s", seriesUrl).P("$u", userId).P("$now", session.Now());
             command.ExecuteNonQuery();
             return true;
+        }, cancellationToken);
+
+    public Task RenameJoinAsync(string libraryId, string bookUrl, string newBookUrl, string newSeriesUrl, CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session =>
+        {
+            var command = session.Command("UPDATE OR REPLACE loose_book_join SET book_url = $nb, series_url = $ns WHERE library_id = $l AND book_url = $b");
+            command.P("$l", libraryId).P("$b", bookUrl).P("$nb", newBookUrl).P("$ns", newSeriesUrl);
+            return command.ExecuteNonQuery();
         }, cancellationToken);
 
     public Task<bool> RemoveJoinAsync(string libraryId, string bookUrl, CancellationToken cancellationToken = default) =>

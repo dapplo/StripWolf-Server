@@ -1,4 +1,4 @@
-# Loose books
+# Loose books and moved books
 
 A book file that lies directly in a library's folder (or in its one-shots folder) is a one-shot: Komga's rule, kept by the
 scanner. Collections often have such files that belong to a series, like `Tamara - 07 - De Eerste Keer!.cbr` next to the folder
@@ -25,18 +25,33 @@ in the next look at the page.
 
 ## Joins
 
-Nothing is joined by itself: an admin joins a loose book here, or an imported file starts or picks the series of a one-shot's
-title (`docs/imports.md`, "Placing"). A join is a row of `loose_book_join` (library, book path, series url): no file is moved, copied,
-renamed or written, so read-only libraries work. After the row is written the series folder is compared again
-(`LibraryScanner.ScanSeriesFolderAsync`) with the joined file added to its books; `ScanSeriesAsync` finds the book by its path and
-moves it into the series (same id: read progress, metadata, thumbnails, list memberships stay), and the emptied one-shot series is
-soft-deleted.
+Which series a book file belongs to follows from its folder, unless an admin put it in another one:
 
-Scans keep the join: a full scan, a scan of changed folders and the single-file scan of an upload compare a joined file with its
-series instead of as a one-shot, as long as that series is there (walked now, or known and not deleted with its folder present
-under the root or in the write folder). A joined file that a change scan sees in the root keeps its series present, so a scan of
-the root alone never deletes the series. When the series folder is gone, the file is a one-shot again; when the file is gone, the
-book is deleted as usual. A join belongs to the path: a renamed or moved loose file is a new loose book.
+- a loose book joined to a series on the page **Loose books** (nothing is joined by itself; an imported file also starts or picks the
+  series of a one-shot's title, `docs/imports.md`, "Placing"),
+- any book moved with **Move to another series** on its page, in its editor or for a selection of books (`BookMoveService`,
+  `stripwolf-api.md` "Moving books to another series"). Books only move within their library.
 
-"Take out" (`DELETE admin/loose-books/joins`) removes the row, compares the file as a one-shot again (same book id) and the series
-again.
+Both are the same: a row of `loose_book_join` (library, book path, series url). No file is moved, copied, renamed or written, so
+read-only libraries work. After the row is written the series the book goes to and the one it leaves are compared again
+(`LibraryScanner.PlaceBooksAsync`), in the request, not in the task queue. `ScanSeriesAsync` finds the book by its path and moves it
+into the series (same id: read progress, metadata, thumbnails, list memberships stay); a series without any book left is
+soft-deleted. A book that replaced another one (an upload or import) takes the hidden original along. Moving a book to the series of
+its own folder removes the row.
+
+`BookPlaces` answers for every scan (full, changed folders, the single file of an upload) which series a file belongs to:
+
+- The join counts while the series' folder is there, under the root or in the write folder, or cannot be read right now. When it is
+  gone, the file is back in the series of its folder, or a one-shot.
+- A folder whose books are all in other series is no series. A series that only has books from elsewhere stays while its folder is
+  there.
+- **Renames**: a join names paths, so when its file or its series' folder is gone, the scan looks for them among the files the library
+  does not know yet, by size and modification time (`JoinRenames`), and gives the join the new paths. A file is followed when exactly one
+  fits (the same name first), a series' folder when at least half of its books are in one folder now.
+- A book moved while a scan runs: after comparing, the scan looks at the joins again and compares what changed meanwhile.
+- When the file is gone, the book is deleted as usual.
+
+A replacement uploaded for a moved book goes to the folder of the series the book is in.
+
+"Back to the series of its folder" in the move dialog and "Take out" on the page Loose books (`DELETE admin/loose-books/joins`) remove
+the row and compare both series again (same book id).

@@ -18,8 +18,11 @@ public interface ILooseBookRepository
     /// <summary>A book of a series of the library (not a one-shot, not deleted) with this file hash, else with this ISBN; null when none</summary>
     Task<LooseBookTwin?> FindTwinAsync(string libraryId, string bookId, string hash, string isbn, CancellationToken cancellationToken = default);
 
-    /// <summary>Joins a loose book file to a series folder (replaces an earlier join of the file)</summary>
+    /// <summary>Puts a book file in a series, by the url of its folder (replaces an earlier join of the file)</summary>
     Task AddJoinAsync(string libraryId, string bookUrl, string seriesUrl, string? userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Gives a join the new paths of its file and series folder after a rename on the disk (replaces a join of the new path)</summary>
+    Task RenameJoinAsync(string libraryId, string bookUrl, string newBookUrl, string newSeriesUrl, CancellationToken cancellationToken = default);
 
     /// <summary>Removes the join of a book file; false when it had none</summary>
     Task<bool> RemoveJoinAsync(string libraryId, string bookUrl, CancellationToken cancellationToken = default);

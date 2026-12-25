@@ -17,7 +17,8 @@
                     <span class="hint" role="status" data-testid="fetched-note">@Text.FetchedNote(_fetchedFields)</span>
                 }
             </div>
-            <div class="field"><label for="be-series">@Text.Series</label><div class="field-row"><input id="be-series" @bind="_series.Value" @bind:event="oninput" maxlength="500" aria-describedby="@(_seriesBooks > 0 ? "be-series-hint" : null)" data-testid="book-series-title" /><LockToggle Field="_series" /></div>@if (_seriesBooks > 0) { <span id="be-series-hint" class="hint">@Text.BookSeriesTitleHint(_seriesBooks)</span> }</div>
+            <div class="field"><label for="be-series">@Text.Series</label><div class="field-row"><input id="be-series" @bind="_series.Value" @bind:event="oninput" maxlength="500" aria-describedby="@(_seriesBooks > 0 ? "be-series-hint" : null)" data-testid="book-series-title" /><LockToggle Field="_series" /></div>@if (_seriesBooks > 0) { <span id="be-series-hint" class="hint">@Text.BookSeriesTitleHint(_seriesBooks)</span> }
+                @if (OnMove.HasDelegate) { <button type="button" class="btn small" data-testid="book-edit-move" title="@Text.MoveHint" @onclick="OnMove"><Icon Name="library" /> @Text.MoveToSeries</button> }</div>
             <div class="grid-2">
                 <div class="field"><label for="be-title">@Text.Title</label><div class="field-row"><input id="be-title" @bind="_title.Value" @bind:event="oninput" maxlength="500" /><LockToggle Field="_title" /></div></div>
                 <div class="field"><label for="be-number">@Text.Number</label><div class="field-row"><input id="be-number" @bind="_number.Value" @bind:event="oninput" maxlength="20" /><LockToggle Field="_number" /></div></div>
@@ -55,6 +56,8 @@
     [Parameter, EditorRequired] public BookDto Book { get; set; } = default!;
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnSaved { get; set; }
+    /// <summary>The person wants the book in another series instead of renaming its series; without it the editor has no such button</summary>
+    [Parameter] public EventCallback OnMove { get; set; }
 
     // the series title is the series' own (shared by all its books), saved to the series
     private EditField _series = default!;

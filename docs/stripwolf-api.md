@@ -2864,6 +2864,24 @@ when its numbers do not run on.
 and answers the new picks (`[RemoteImportDto]`, see `GET admin/imports/remote`). **409** when the library has no import folder,
 **404** when none of the books was found for this series.
 
+## Moving books to another series
+
+Shows books in another series of their library without touching a file (`docs/loose-books.md`, "Joins"). `ADMIN` only (**403**
+otherwise).
+
+### POST admin/books/move/options
+
+`{"bookIds": [...]}` (1 to 1000, **400** otherwise) answers `{"libraryIds", "series": [{"id", "title", "folder"}], "awayFromFolder"}`:
+the libraries the books are in, the series of that library by title (not one-shots; empty when the books are in several libraries, as a
+series only takes books of its own) and how many of the books are in another series than the one of their folder.
+
+### POST admin/books/move
+
+`{"bookIds": [...], "seriesId"}` moves the books to the series; `seriesId` `null` moves them back to the series of the folder their
+files lie in (a file in the library's folder is a one-shot again). Answers `{"moved", "skipped"}` once it is done: skipped are books that
+are unknown, whose file is gone, or that are in another library than the series. **404** when no book's library has the series (or it
+is a one-shot). The books keep their ids, read progress and metadata; a series without books left is deleted.
+
 ## Loose books
 
 Books in a library's root folder or one-shots folder (one-shots) with the series each may join, and joins that show such a book in a
@@ -2894,8 +2912,9 @@ is not touched; its one-shot series is deleted.
 ### GET admin/loose-books/joins, DELETE admin/loose-books/joins
 
 `GET ?library_id=` answers `[{"path", "relativePath", "bookId", "bookName", "seriesId", "seriesTitle", "joinedDate"}]`, newest
-first; `bookId` is `null` when the file is gone, `seriesId` when the series folder is gone (the book is a one-shot again then).
-`DELETE ?library_id=&path=` (the `path` from that list) takes the book out of the series again: it becomes a one-shot with the same
+first; `bookId` is `null` when the file is gone, `seriesId` when the series folder is gone (the book is back where its file lies then).
+The list also has the books moved from another series' folder ("Moving books to another series").
+`DELETE ?library_id=&path=` (the `path` from that list) takes the book out of the series again: it is back in the series of its folder, or a one-shot, with the same
 id (**204**; **404** when the file has no join).
 
 ## Shelves

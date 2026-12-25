@@ -155,15 +155,15 @@ public sealed class UploadRepository(Database database) : IUploadRepository
                     (SELECT o.id FROM book o JOIN series_metadata om ON om.series_id = o.series_id WHERE o.id = b.supersedes_book_id AND {origin}),
                     (SELECT r.id FROM book r JOIN series_metadata rm ON rm.series_id = r.series_id
                         WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL AND {replacement} ORDER BY r.id LIMIT 1),
-                    md.page_count, b.converted_file IS NOT NULL AND b.converted_source_stamp = b.file_size || ':' || b.file_last_modified
-                FROM book b JOIN library l ON l.id = b.library_id JOIN series_metadata sm ON sm.series_id = b.series_id JOIN media md ON md.book_id = b.id
+                    md.page_count, b.converted_file IS NOT NULL AND b.converted_source_stamp = b.file_size || ':' || b.file_last_modified, s.url
+                FROM book b JOIN library l ON l.id = b.library_id JOIN series s ON s.id = b.series_id JOIN series_metadata sm ON sm.series_id = b.series_id JOIN media md ON md.book_id = b.id
                 WHERE b.id = {p.Add(bookId)} AND {AccessSql.Books(access, p)}
                 """);
             p.ApplyTo(command);
             using var reader = command.ExecuteReader();
             return reader.Read()
                 ? new BookFileState(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.Bool(3), reader.GetString(4), reader.StrOrNull(5),
-                    reader.TimeOrNull(6), reader.StrOrNull(7), reader.StrOrNull(8), reader.Int(9), reader.Bool(10))
+                    reader.TimeOrNull(6), reader.StrOrNull(7), reader.StrOrNull(8), reader.Int(9), reader.Bool(10), reader.GetString(11))
                 : null;
         }, cancellationToken);
     }

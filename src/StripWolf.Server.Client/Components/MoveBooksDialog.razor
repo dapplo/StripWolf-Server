@@ -1,0 +1,105 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Admin
+@* Moves books to another series of their library, or back to the one of their folder (docs/loose-books.md): no file is touched *@
+
+<Modal Title="@Text.MoveToSeries" OnClose="OnClose">
+    @if (_series is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_libraries.Count > 1)
+    {
+        <p data-testid="move-several-libraries">@Text.MoveSeveralLibraries</p>
+    }
+    else
+    {
+        var found = SeriesChoice.Matching(_series, _filter);
+        <p class="hint">@(BookIds.Count == 1 ? Text.MoveHint : Text.MoveHintBooks(BookIds.Count))</p>
+        @if (_away > 0)
+        {
+            <p><button type="button" class="btn small" disabled="@_busy" data-testid="move-back" @onclick="() => MoveAsync(null)"><Icon Name="undo" /> @Text.MoveBack</button></p>
+        }
+        <div class="field">
+            <label for="move-series">@Text.Series</label>
+            <input id="move-series" type="search" autocomplete="off" autofocus placeholder="@Text.LooseBooksSeriesPlaceholder" @bind="_filter" @bind:event="oninput" data-testid="move-filter" />
+        </div>
+        @if (found.Count == 0)
+        {
+            <p class="muted">@Text.NothingFound</p>
+        }
+        else
+        {
+            <ul class="member-list">
+                @foreach (var series in found.Take(Shown))
+                {
+                    <li @key="series.Id" data-testid="move-target">
+                        <span class="grow">@series.Title@if (_sameTitle.Contains(series.Title)) { <span class="muted small"> · @series.Folder</span> }</span>
+                        <button type="button" class="btn small" disabled="@_busy" aria-label="@Text.MoveTo(series.Title)" @onclick="() => MoveAsync(series)">@Text.MoveHere</button>
+                    </li>
+                }
+            </ul>
+            @if (found.Count > Shown)
+            {
+                <p class="muted small">@Text.MoveMoreSeries(found.Count - Shown)</p>
+            }
+        }
+    }
+</Modal>
+
+@code {
+    /// <summary>More are found by typing a part of the name</summary>
+    private const int Shown = 30;
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> BookIds { get; set; } = [];
+    /// <summary>The series all the books are in, left out of the list</summary>
+    [Parameter] public string? CurrentSeriesId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnMoved { get; set; }
+
+    private List<BookMoveSeriesDto>? _series;
+    private HashSet<string> _libraries = [];
+    private HashSet<string> _sameTitle = [];
+    private int _away;
+    private string _filter = "";
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        List<BookMoveSeriesDto> series = [];
+        await TryAsync(async () =>
+        {
+            foreach (var chunk in BookIds.Chunk(500))
+            {
+                var options = await Api.MoveBooksOptionsAsync(chunk, Token);
+                _libraries.UnionWith(options.LibraryIds);
+                _away += options.AwayFromFolder;
+                series = options.Series;
+            }
+        });
+        _series = series.Where(entry => entry.Id != CurrentSeriesId).ToList();
+        _sameTitle = series.GroupBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase).Where(group => group.Count() > 1)
+            .SelectMany(group => group.Select(entry => entry.Title)).ToHashSet();
+    }
+
+    private async Task MoveAsync(BookMoveSeriesDto? series)
+    {
+        _busy = true;
+        var moved = 0;
+        var skipped = 0;
+        if (await TryAsync(async () =>
+        {
+            foreach (var chunk in BookIds.Chunk(500))
+            {
+                var result = await Api.MoveBooksAsync(chunk, series?.Id);
+                moved += result.Moved;
+                skipped += result.Skipped;
+            }
+        }))
+        {
+            Toaster.Info((series is null ? Text.MovedBack(moved) : Text.MovedTo(moved, series.Title)) + (skipped > 0 ? " " + Text.MoveSkipped(skipped) : ""));
+            await OnClose.InvokeAsync();
+            await OnMoved.InvokeAsync();
+        }
+        _busy = false;
+    }
+}
