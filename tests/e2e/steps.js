@@ -891,6 +891,107 @@ step('reader-single', async (state) => {
   await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'resumed at page 5');
 });
 
+step('reader-shortcuts', async (state) => {
+  // the help lists every key with what it does next to it, inside the panel, in every language and on every screen
+  const book = state.longBooks[0];
+  const assertHelpFits = async (page, what) => {
+    const help = page.locator('.reader-help');
+    await help.waitFor();
+    const r = await help.evaluate((panel) => {
+      const box = panel.getBoundingClientRect();
+      const texts = [...panel.querySelectorAll('dt, dd')];
+      return {
+        sideways: panel.scrollWidth - panel.clientWidth,
+        rows: panel.querySelectorAll('dt').length,
+        outside: texts.filter((e) => {
+          const b = e.getBoundingClientRect();
+          return b.left < box.left || b.right > box.right || e.scrollWidth > e.clientWidth;
+        }).map((e) => e.textContent),
+        narrow: texts.filter((e) => e.tagName === 'DD' && e.clientWidth < box.width / 3).map((e) => e.textContent),
+      };
+    });
+    assert.ok(r.rows >= 17, `${what}: ${r.rows} shortcuts`);
+    assert.ok(r.sideways <= 0, `${what}: the help scrolls sideways by ${r.sideways} px`);
+    assert.deepEqual(r.outside, [], `${what}: texts outside the panel`);
+    assert.deepEqual(r.narrow, [], `${what}: explanations without room`);
+  };
+  for (const locale of ['en-US', 'de-DE', 'nl-NL']) {
+    const other = await newPage(state.browser, `shortcuts-${locale}`, { width: 820, height: 1180 }, { locale });
+    await signIn(other, admin);
+    await other.goto(`/book/${book.id}/read?page=1`);
+    await waitFor(async () => (await readerState(other)).label?.startsWith('1 / '), `${locale} reader`);
+    await other.keyboard.press('?');
+    for (const size of [{ width: 820, height: 1180 }, { width: 1280, height: 800 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+      await other.setViewportSize(size);
+      await assertHelpFits(other, `${locale} ${size.width}x${size.height}`);
+      await shot(other, `reader-shortcuts-${locale.slice(0, 2)}`);
+    }
+    await other.context().close();
+  }
+
+  // and the keys do what it says (arrows, Space, + - 0, B and P are pressed in the other reader steps)
+  const page = state.page;
+  const count = book.media.pagesCount;
+  const at = (n, what) => waitFor(async () => (await readerState(page)).label === `${n} / ${count}`, what);
+  const appears = (selector, what) => waitFor(async () => (await page.locator(selector).count()) === 1, what);
+  const gone = (selector, what) => waitFor(async () => (await page.locator(selector).count()) === 0, what);
+  await page.goto(`/book/${book.id}/read?page=1`);
+  await at(1, 'page 1');
+  await page.keyboard.press('PageDown');
+  await at(2, 'PageDown');
+  await page.keyboard.press('PageUp');
+  await at(1, 'PageUp');
+  await page.keyboard.press('End');
+  await at(count, 'End');
+  await page.keyboard.press('Shift+Space');
+  await at(count - 1, 'Shift+Space');
+  await page.keyboard.press('Home');
+  await at(1, 'Home');
+  await page.keyboard.press('h');
+  await appears('.reader-help', 'H opens the help');
+  await page.keyboard.press('Escape');
+  await gone('.reader-help', 'Esc closes the help');
+  await page.keyboard.press('g');
+  await page.getByRole('dialog', { name: 'Go to page' }).waitFor();
+  await page.keyboard.press('Escape');
+  await gone('.reader-panel', 'Esc closes "Go to page"');
+  const hidden = await page.locator('.reader.chrome-hidden').count();
+  await page.keyboard.press('m');
+  await waitFor(async () => (await page.locator('.reader.chrome-hidden').count()) !== hidden, 'M shows or hides the toolbar');
+  for (const fit of ['fit-width', 'fit-height', 'fit-original', 'fit-screen']) {
+    await page.keyboard.press('w');
+    await appears(`.reader.${fit}`, `W changes to ${fit}`);
+  }
+  await page.keyboard.press('c');
+  await appears('.reader.continuous', 'C scrolls continuously');
+  await page.keyboard.press('c');
+  await appears('.reader.paged', 'C again shows pages');
+  await page.keyboard.press('Home');
+  await at(1, 'page 1 again');
+  await page.keyboard.press('ArrowRight');
+  await at(2, 'ArrowRight');
+  await page.keyboard.press('d');
+  await waitFor(async () => (await readerState(page)).visible.length === 2, 'D shows two pages');
+  await page.keyboard.press('d');
+  await waitFor(async () => (await readerState(page)).visible.length === 1, 'D again shows one page');
+  await page.keyboard.press('Home');
+  await at(1, 'page 1 before R');
+  await page.keyboard.press('r');
+  await page.keyboard.press('ArrowLeft');
+  await at(2, 'R turns the arrows around');
+  await page.keyboard.press('r');
+  await page.keyboard.press('r');
+  await page.keyboard.press('ArrowLeft');
+  await at(1, 'R twice more reads left to right again');
+  await page.keyboard.press('f');
+  await waitFor(() => page.evaluate(() => document.fullscreenElement !== null), 'F shows it full screen');
+  await page.keyboard.press('f');
+  await waitFor(() => page.evaluate(() => document.fullscreenElement === null), 'F again leaves full screen');
+  await page.keyboard.press('Escape');
+  await page.waitForURL((url) => !url.pathname.endsWith('/read'));
+  await api(page, 'DELETE', `/api/stripwolf/v1/books/${book.id}/read-progress`);
+});
+
 // Pan and zoom in the paged modes: Ctrl+wheel, the wheel and dragging while zoomed, double click, keys; on a phone a pinch,
 // one-finger panning and a swipe at the page's edge (touches sent with the DevTools protocol: Playwright has no multi-touch)
 async function zoomState(page) {
