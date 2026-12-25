@@ -3403,6 +3403,40 @@ step('panel-editor', async (state) => {
   await page.getByTestId('pe-page-type').selectOption('BackCover');
   await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/pages`)).json[2].type === 'BackCover', 'the page type saved');
 
+  // from the reader into the editor on the page on screen, and back: the page marked as an advertisement is passed over
+  await page.goto(`/book/${book.id}/read?page=1`);
+  await waitFor(async () => (await readerState(page)).label?.startsWith('1 / 3'), 'reader on page 1');
+  await page.locator('.reader[data-keys="on"]').waitFor();
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label?.startsWith('2 / 3'), 'reader on page 2');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 2 image');
+  await page.keyboard.press('m');
+  await page.keyboard.press('m');
+  if (await page.locator('.reader.chrome-hidden').count()) await page.keyboard.press('m');
+  await shot(page, 'reader-edit-button');
+  await page.getByTestId('edit-page').click();
+  await waitFor(async () => (await shown()).page === 'Page 2 of 3', 'the editor on the page that was being read');
+  await waitFor(() => imagesLoaded(page, '.pe-img'), 'page 2 image in the editor');
+  await shot(page, 'panel-editor-from-reader');
+  // another page is edited on the way, the way back still leads to page 2; a change made just before leaving is stored
+  await page.locator('.panel-editor[data-keys="on"]').waitFor();
+  await page.keyboard.press('n');
+  await waitFor(async () => (await shown()).page === 'Page 3 of 3', 'page 3 in the editor');
+  await page.keyboard.press('s');
+  await waitFor(async () => (await shown()).polygons === 0, 'page 3 as one panel');
+  await page.getByTestId('pe-back-to-reading').click();
+  await waitFor(async () => (await readerState(page)).label?.startsWith('2 / 3'), 'back on page 2');
+  assert.equal((await page3()).panels[0].points?.length ?? 0, 0, 'the change was stored before the reader opened');
+  // key E, marked as an advertisement, the browser's Back
+  await page.locator('.reader[data-keys="on"]').waitFor();
+  await page.keyboard.press('e');
+  await page.getByTestId('pe-page-type').selectOption('Advertisement');
+  await page.goBack();
+  await waitFor(async () => (await readerState(page)).label?.startsWith('3 / 3'), 'the advertisement is passed over');
+  assert.equal((await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/pages`)).json[1].type, 'Advertisement');
+  // as before for the steps below
+  assert.equal((await api(page, 'PUT', `/api/stripwolf/v1/books/${book.id}/pages/2/type`, { type: null, doublePage: false })).status < 300, true);
+
   // saving into the file: the library is read-only, so the editor only says so; once writable, the checked pages go into the CBZ
   await page.goto(`/book/${book.id}/panels`);
   await page.getByTestId('pe-file-state').waitFor();

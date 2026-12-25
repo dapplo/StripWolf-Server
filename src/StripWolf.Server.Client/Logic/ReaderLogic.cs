@@ -283,6 +283,7 @@ public enum ReaderAction
     Help,
     Bookmarks,
     TogglePanels,
+    EditPage,
 }
 
 /// <summary>Maps input to actions, depending on the reading direction</summary>
@@ -335,6 +336,7 @@ public static class ReaderInput
         "g" or "G" => ReaderAction.GoTo,
         "b" or "B" => ReaderAction.Bookmarks,
         "p" or "P" => ReaderAction.TogglePanels,
+        "e" or "E" => ReaderAction.EditPage,
         "?" or "h" or "H" => ReaderAction.Help,
         _ => ReaderAction.None,
     };
@@ -366,6 +368,25 @@ public static class ReaderPanels
 
     /// <summary>The panel to show before <paramref name="index"/>; null: the previous page</summary>
     public static int? Previous(int index, int count) => index > 0 && count > 0 ? Math.Min(index, count) - 1 : null;
+}
+
+/// <summary>The addresses of the reader and of the panel editor, which leads back to the page that was being read</summary>
+public static class ReaderLinks
+{
+    /// <summary>The reader on <paramref name="page"/>, within a read list or not</summary>
+    public static string Read(string bookId, int page, string? readListId) =>
+        $"book/{Uri.EscapeDataString(bookId)}/read?page={Number(page)}{ReadList(readListId)}";
+
+    /// <summary>
+    /// The panel editor on <paramref name="page"/>. Opened from the reader, <paramref name="readingPage"/> is the page to go back to
+    /// (null: opened from the book page).
+    /// </summary>
+    public static string Edit(string bookId, int page, int? readingPage, string? readListId) =>
+        $"book/{Uri.EscapeDataString(bookId)}/panels?page={Number(page)}{(readingPage is { } reading ? "&reading=" + Number(reading) : "")}{ReadList(readListId)}";
+
+    private static string Number(int page) => page.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string ReadList(string? id) => string.IsNullOrEmpty(id) ? "" : "&readlist=" + Uri.EscapeDataString(id);
 }
 
 /// <summary>Page image URLs</summary>

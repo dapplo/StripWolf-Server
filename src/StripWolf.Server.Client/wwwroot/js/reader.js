@@ -4,7 +4,7 @@
 // Rendering stays in Blazor; this module only reports actions to .NET (DotNetObjectReference).
 
 const FORWARDED_KEYS = new Set(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', ' ', 'PageDown', 'PageUp', 'Home', 'End',
-    'f', 'F', 'm', 'M', 'Escape', 'd', 'D', 'c', 'C', 'r', 'R', 'w', 'W', 'g', 'G', 'b', 'B', 'p', 'P', '?', 'h', 'H']);
+    'f', 'F', 'm', 'M', 'Escape', 'd', 'D', 'c', 'C', 'r', 'R', 'w', 'W', 'g', 'G', 'b', 'B', 'p', 'P', 'e', 'E', '?', 'h', 'H']);
 const SCROLL_DOWN_KEYS = new Set([' ', 'PageDown', 'ArrowDown']);
 const SCROLL_UP_KEYS = new Set(['PageUp', 'ArrowUp']);
 const MAX_PRELOADED = 6;

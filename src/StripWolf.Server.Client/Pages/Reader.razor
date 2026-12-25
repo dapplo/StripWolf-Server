@@ -81,10 +81,14 @@
                 <strong>@_book.Metadata.Title</strong>
                 <span>@_book.SeriesTitle · #@_book.Metadata.Number</span>
             </div>
-            <button type="button" class="icon-btn @(_settings.Mode == ReaderMode.Double ? "on" : "")" aria-pressed="@(_settings.Mode == ReaderMode.Double ? "true" : "false")" aria-label="@Text.ModeDouble" title="@Text.ModeDouble (D)" @onclick="ToggleDouble"><Icon Name="double" /></button>
+            <button type="button" class="icon-btn double-btn @(_settings.Mode == ReaderMode.Double ? "on" : "")" aria-pressed="@(_settings.Mode == ReaderMode.Double ? "true" : "false")" aria-label="@Text.ModeDouble" title="@Text.ModeDouble (D)" @onclick="ToggleDouble"><Icon Name="double" /></button>
             @if (_panelPages.Count > 0)
             {
                 <button type="button" class="icon-btn @(PanelViewOn ? "on" : "")" data-testid="panel-view" aria-pressed="@(PanelViewOn ? "true" : "false")" aria-label="@Text.PanelView" title="@Text.PanelView (P)" @onclick="TogglePanelView"><Icon Name="panels" /></button>
+            }
+            @if (Session.CanEditPanels)
+            {
+                <a class="icon-btn" href="@EditHref" data-testid="edit-page" aria-label="@Text.EditThisPage" title="@Text.EditThisPage (E)"><Icon Name="edit" /></a>
             }
             @if (_bookmarks.Count > 0)
             {
@@ -212,7 +216,7 @@
             <div class="reader-panel reader-help no-zone" role="dialog" aria-label="@Text.Shortcuts">
                 <h2>@Text.Shortcuts</h2>
                 <dl class="shortcut-list">
-                    @foreach (var (keys, what) in Text.ShortcutList)
+                    @foreach (var (keys, what) in Text.ShortcutList(Session.CanEditPanels))
                     {
                         <dt>@keys</dt><dd>@what</dd>
                     }
@@ -383,6 +387,9 @@
     private string Context => ReadListId is null ? "" : "readlist=" + Esc(ReadListId);
 
     private string ExitHref => $"book/{Esc(Id)}" + (Context.Length > 0 ? "?" + Context : "");
+
+    /// <summary>The panel editor on the page on screen (its type and panels); it leads back to this page</summary>
+    private string EditHref => ReaderLinks.Edit(Id, CurrentPage, CurrentPage, ReadListId);
 
     private RenderFragment PageView(PageDto page, bool lazy) => __builder =>
     {
@@ -652,8 +659,7 @@
         }
         if (updateUrl)
         {
-            var query = $"page={CurrentPage}" + (Context.Length > 0 ? "&" + Context : "");
-            Nav.NavigateTo($"book/{Esc(Id)}/read?{query}", replace: true);
+            Nav.NavigateTo(ReaderLinks.Read(Id, CurrentPage, ReadListId), replace: true);
         }
     }
 
@@ -1089,6 +1095,7 @@
             case ReaderAction.Help: TogglePanel(Panel.Help); break;
             case ReaderAction.Bookmarks when _bookmarks.Count > 0: TogglePanel(Panel.Bookmarks); break;
             case ReaderAction.TogglePanels when _panelPages.Count > 0: TogglePanelView(); break;
+            case ReaderAction.EditPage when Session.CanEditPanels: Nav.NavigateTo(EditHref); break;
             default: return;
         }
         StateHasChanged();

@@ -10,9 +10,18 @@
 
 <PageTitle>@Text.EditPanels@(_book is null ? "" : $": {_book.Metadata.Title}") · @Text.AppName</PageTitle>
 
+<NavigationLock OnBeforeInternalNavigation="FinishSavingAsync" />
+
 <div class="panel-editor" @ref="_root" data-testid="panel-editor">
     <header class="pe-bar">
-        <a class="icon-btn" href="@($"book/{Esc(Id)}")" aria-label="@Text.Back" title="@Text.Back"><Icon Name="back" /></a>
+        @if (ReadingPage is null)
+        {
+            <a class="icon-btn" href="@BackHref" aria-label="@Text.Back" title="@Text.Back"><Icon Name="back" /></a>
+        }
+        else
+        {
+            <button type="button" class="btn pe-back" data-testid="pe-back-to-reading" @onclick="BackToReading"><Icon Name="back" /> @Text.BackToReading</button>
+        }
         <div class="pe-title">
             <strong class="ellipsis">@(_book?.Metadata.Title ?? Text.EditPanels)</strong>
             @if (_pages.Count > 0)
@@ -26,7 +35,7 @@
 
     @if (_error is not null)
     {
-        <div class="reader-message" role="alert"><p>@_error</p><a class="btn" href="@($"book/{Esc(Id)}")">@Text.Back</a></div>
+        <div class="reader-message" role="alert"><p>@_error</p><a class="btn" href="@BackHref">@(ReadingPage is null ? Text.Back : Text.BackToReading)</a></div>
     }
     else if (_book is null || Current is null)
     {
@@ -128,6 +137,12 @@
 @code {
     [Parameter] public string Id { get; set; } = "";
     [SupplyParameterFromQuery(Name = "page")] public int? QueryPage { get; set; }
+
+    /// <summary>Opened from the reader: the page that was being read, to go back to</summary>
+    [SupplyParameterFromQuery(Name = "reading")] public int? ReadingPage { get; set; }
+
+    /// <summary>The read list the book is read in, kept for the way back to the reader</summary>
+    [SupplyParameterFromQuery(Name = "readlist")] public string? ReadListId { get; set; }
 
     private ElementReference _root;
     private IJSObjectReference? _module;
@@ -357,10 +372,28 @@
         _current = number;
         _selected = -1;
         _sendPanels = true;
-        Nav.NavigateTo($"book/{Esc(Id)}/panels?page={number}", new NavigationOptions { ReplaceHistoryEntry = true });
+        Nav.NavigateTo(ReaderLinks.Edit(Id, number, ReadingPage, ReadListId), new NavigationOptions { ReplaceHistoryEntry = true });
     }
 
+    /// <summary>Where leaving the editor goes: the page that was being read, or the book</summary>
+    private string BackHref => ReadingPage is { } page ? ReaderLinks.Read(Id, page, ReadListId) : $"book/{Esc(Id)}";
+
+    /// <summary>In place of the editor in the browser's history: Back then leaves the reader as before, not into the editor again</summary>
+    private void BackToReading() => Nav.NavigateTo(BackHref, new NavigationOptions { ReplaceHistoryEntry = true });
+
     // ---------- saving: shortly after each change, and at once when leaving the page ----------
+
+    /// <summary>
+    /// Before another page of the app opens (also by the browser's Back): the last change is stored first, so the reader or the book
+    /// shows it
+    /// </summary>
+    private async Task FinishSavingAsync(LocationChangingContext context)
+    {
+        if (Current is { } page)
+        {
+            await SaveAsync(page);
+        }
+    }
 
     private void Edited(PanelEditorPage page)
     {
@@ -422,16 +455,21 @@
     /// <summary>Sets the open page's type (null: keep it) or double-page flag (null: keep it); saved at once</summary>
     private async Task SetPageTypeAsync(string? type, bool? doublePage)
     {
-        if (Current is not { } page || PageInfo(page.Number) is not { } info)
+        if (Current is not { } page)
         {
             return;
         }
-        // a page with several ComicInfo types shows (and keeps) only its first when the double-page flag changes
-        var newType = type is null ? info.Type?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() : type.Length == 0 ? null : type;
-        var newDouble = doublePage ?? info.DoublePage;
-        _status = Text.PanelSaving;
+        await _saving.WaitAsync();
         try
         {
+            if (PageInfo(page.Number) is not { } info)
+            {
+                return;
+            }
+            _status = Text.PanelSaving;
+            // a page with several ComicInfo types shows (and keeps) only its first when the double-page flag changes
+            var newType = type is null ? info.Type?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() : type.Length == 0 ? null : type;
+            var newDouble = doublePage ?? info.DoublePage;
             await Api.SetPageTypeAsync(Id, page.Number, new PageTypeUpdateDto(newType, newDouble));
             _pageInfo[page.Number - 1] = info with { Type = newType, DoublePage = newDouble };
             _status = Text.Saved;
@@ -439,6 +477,10 @@
         catch (Exception e) when (e is ApiException or HttpRequestException)
         {
             _status = Text.PanelNotSaved(e.Message);
+        }
+        finally
+        {
+            _saving.Release();
         }
     }
 
