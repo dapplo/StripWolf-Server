@@ -1664,9 +1664,9 @@ internal static class M0001Initial
         """;
 
     internal const string LooseBookJoinSql = """
-        -- a book file in a library's root or one-shots folder that an admin joined to a series (docs/loose-books.md): the scanner
-        -- shows it in that series instead of as a one-shot; the file stays where it is. Paths, because the scanner works with them;
-        -- a join whose file or series folder is gone does nothing (the book is a one-shot again, or gone)
+        -- a book file an admin put in another series than the one of its folder (docs/loose-books.md; first only for loose books, files
+        -- in a library's root or one-shots folder): the scanner shows it in that series, the file stays where it is. Paths, because
+        -- the scanner works with them (it follows renames); a join whose file or series folder is gone does nothing
         CREATE TABLE IF NOT EXISTS loose_book_join (
             library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
             book_url TEXT NOT NULL,

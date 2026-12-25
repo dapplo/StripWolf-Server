@@ -113,6 +113,7 @@ else
                     <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
                     <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditDetails</button>
                     <button type="button" class="btn" @onclick="() => _changingCover = true" data-testid="change-cover"><Icon Name="image" /> @Text.ChangeCover</button>
+                    <button type="button" class="btn" title="@Text.MoveHint" @onclick="() => _moving = true" data-testid="move-book"><Icon Name="library" /> @Text.MoveToSeries</button>
                     @if (_book.Metadata.Isbn.Length > 0)
                     {
                         <button type="button" class="btn" title="@Text.LookupIsbnHint" disabled="@_lookingUp" data-testid="lookup-isbn" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupIsbn</button>
@@ -304,7 +305,11 @@ else
 
     @if (_editing)
     {
-        <BookMetadataEditor Book="_book" OnClose="() => _editing = false" OnSaved="LoadAsync" />
+        <BookMetadataEditor Book="_book" OnClose="() => _editing = false" OnSaved="LoadAsync" OnMove="() => { _editing = false; _moving = true; }" />
+    }
+    @if (_moving)
+    {
+        <MoveBooksDialog BookIds="@([_book.Id])" CurrentSeriesId="@_book.SeriesId" OnClose="() => _moving = false" OnMoved="LoadAsync" />
     }
     @if (_changingCover)
     {
@@ -342,6 +347,7 @@ else
     private bool _notFound;
     private bool _editing;
     private bool _changingCover;
+    private bool _moving;
     private bool _addToReadList;
     private bool _deletingFile;
     private bool _ignoring;

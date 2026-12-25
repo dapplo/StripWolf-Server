@@ -763,6 +763,15 @@ deleted at once with "Delete kept files now"). Files that are no comics (`.nfo`,
 option of the folder) are cleaned up the same way: moved aside, then deleted after 10 days. Your existing books and folders are never touched. Details:
 [imports.md](imports.md).
 
+## Moving books to another series
+
+A book belongs to the series of the folder its file lies in. **Move to another series** (admins) shows it in another series of its
+library instead: on the book page, in the book editor below the series title (that field renames the series for all its books), and in
+the bar of selected books for many at once. It happens at once and changes no file, so it works in read-only libraries too. The book
+keeps its read progress, details and lists; every scan keeps it there, also when the file or the series' folder is renamed. A series
+whose last book moves away disappears. "Back to the series of its folder" in the same dialog undoes it, as does "Take out" in the
+list "Books shown in another series" on the page Loose books. Details: [loose-books.md](loose-books.md).
+
 ## Loose books
 
 Admin page **Loose books**: books that lie directly in a library's folder or in its one-shots folder are one-shots. The page lists

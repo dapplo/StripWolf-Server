@@ -180,6 +180,30 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         return (response.StatusCode, text.Length > 0 ? JsonNode.Parse(text) : null);
     }
 
+    [Fact]
+    public async Task A_replacement_goes_to_the_series_its_original_was_moved_to_and_moves_with_it()
+    {
+        await server.WaitForIdleAsync();
+        using var client = server.WithApiKey(server.AdminKey);
+        var original = await UploadOkAsync(client, "Move From", "Stray.cbz", Cbz(2, seed: 901));
+        await UploadOkAsync(client, "Move From", "Stays.cbz", Cbz(2, seed: 902));
+        var target = await UploadOkAsync(client, "Move To", "One.cbz", Cbz(2, seed: 903));
+        var from = original["seriesId"]!.GetValue<string>();
+        var to = target["seriesId"]!.GetValue<string>();
+        var originalId = original["id"]!.GetValue<string>();
+        (await client.PostAsJsonAsync("/api/stripwolf/v1/admin/books/move", new { bookIds = new[] { originalId }, seriesId = to }, Ct)).EnsureSuccessStatusCode();
+
+        var better = await UploadOkAsync(client, null, "Better.cbz", Cbz(3, seed: 904), replaces: originalId);
+        Assert.Equal(to, better["seriesId"]!.GetValue<string>());
+
+        // moved on, the hidden original goes along
+        (await client.PostAsJsonAsync("/api/stripwolf/v1/admin/books/move", new { bookIds = new[] { better["id"]!.GetValue<string>() }, seriesId = from }, Ct)).EnsureSuccessStatusCode();
+        foreach (var id in new[] { originalId, better["id"]!.GetValue<string>() })
+        {
+            Assert.Equal(from, (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{id}", Ct)))["seriesId"]!.GetValue<string>());
+        }
+    }
+
     private async Task<JsonNode> UploadOkAsync(HttpClient client, string? series, string fileName, byte[] data, string? replaces = null, string? libraryId = null)
     {
         var (status, body) = await UploadAsync(client, new { libraryId = libraryId ?? (replaces is null ? server.UploadsId : null), series, fileName, size = data.Length, xxh128 = Hash(data), replacesBookId = replaces }, data);

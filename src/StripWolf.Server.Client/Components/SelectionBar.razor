@@ -24,6 +24,7 @@
                 @if (Books)
                 {
                     <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _dialog = Dialog.List" title="@Text.AddToReadList" aria-label="@Text.AddToReadList"><Icon Name="readlist" /> <span class="action-label">@Text.AddToReadList</span></button>
+                    <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _dialog = Dialog.Move" title="@Text.MoveToSeries" aria-label="@Text.MoveToSeries" data-testid="bulk-move"><Icon Name="library" /> <span class="action-label">@Text.MoveToSeries</span></button>
                 }
                 else
                 {
@@ -58,17 +59,22 @@
     case Dialog.Shelves:
         <BulkShelfDialog SeriesIds="@Selection.Ids.ToList()" OnClose="CloseDialog" OnChanged="DoneAsync" />
         break;
+    case Dialog.Move:
+        <MoveBooksDialog BookIds="@Selection.Ids.ToList()" CurrentSeriesId="@SeriesId" OnClose="CloseDialog" OnMoved="DoneAsync" />
+        break;
     case Dialog.Edit:
         <BulkEditDialog Books="Books" Ids="@Selection.Ids.ToList()" OnClose="CloseDialog" OnSaved="DoneAsync" />
         break;
 }
 
 @code {
-    private enum Dialog { None, List, Shelves, Edit }
+    private enum Dialog { None, List, Shelves, Edit, Move }
 
     [Parameter, EditorRequired] public Selection Selection { get; set; } = default!;
     /// <summary>True when the page lists books, false for series</summary>
     [Parameter] public bool Books { get; set; }
+    /// <summary>The series all books of the page are in, null when they are of several</summary>
+    [Parameter] public string? SeriesId { get; set; }
     /// <summary>How many items the page's query has in all (more than are loaded while it scrolls), null when all are loaded</summary>
     [Parameter] public long? Total { get; set; }
     /// <summary>Loads the ids of every item of the page's query, for "Select all" beyond the loaded ones</summary>

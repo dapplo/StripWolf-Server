@@ -487,8 +487,8 @@ public sealed class PerformanceTests(ITestOutputHelper output)
                 DELETE FROM sqlite_stat1;
                 """);
         }, Ct);
-        // the scanner is only for joining books
-        var service = new LooseBookService(new LooseBookRepository(db.Database), new ImportRepository(db.Database), db.Libraries, db.Scan, null!,
+        // the mover is only for joining books
+        var service = new LooseBookService(new LooseBookRepository(db.Database), new ImportRepository(db.Database), db.Libraries, null!,
             NullLogger<LooseBookService>.Instance);
 
         var watch = Stopwatch.StartNew();

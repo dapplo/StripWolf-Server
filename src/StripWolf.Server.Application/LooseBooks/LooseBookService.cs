@@ -16,8 +16,7 @@ public sealed class LooseBookService(
     ILooseBookRepository looseBooks,
     IImportRepository imports,
     ILibraryRepository libraries,
-    IScanRepository scans,
-    LibraryScanner scanner,
+    BookMoveService mover,
     ILogger<LooseBookService> logger)
 {
     /// <summary>The loose books of a library with the series each may join; null when the library is unknown or not visible</summary>
@@ -75,34 +74,17 @@ public sealed class LooseBookService(
         }
         var loose = (await looseBooks.ListLooseAsync(library.Id, cancellationToken)).ToDictionary(book => book.BookId, StringComparer.Ordinal);
         var series = (await imports.SeriesAsync(library.Id, cancellationToken)).ToDictionary(entry => entry.Candidate.Id, entry => entry.Url, StringComparer.Ordinal);
-        var joined = 0;
-        var touched = new HashSet<string>(StringComparer.Ordinal);
-        var emptied = new List<string>();
+        var files = new List<(string BookUrl, string? SeriesUrl)>();
         foreach (var (bookId, seriesId) in joins)
         {
-            if (!loose.TryGetValue(bookId, out var book) || !series.TryGetValue(seriesId, out var seriesUrl) || !File.Exists(book.Url))
+            if (loose.TryGetValue(bookId, out var book) && series.TryGetValue(seriesId, out var seriesUrl) && File.Exists(book.Url))
             {
-                continue;
+                files.Add((book.Url, seriesUrl));
             }
-            await looseBooks.AddJoinAsync(library.Id, book.Url, seriesUrl, userId, cancellationToken);
-            touched.Add(seriesUrl);
-            emptied.Add(book.SeriesId);
-            joined++;
         }
-        foreach (var seriesUrl in touched)
-        {
-            await scanner.ScanSeriesFolderAsync(library, seriesUrl, cancellationToken);
-        }
-        // the one-shot series the books left (the next scan would delete them too)
-        var stillThere = (await scans.ListBookFilesAsync(library.Id, cancellationToken)).Where(book => !book.Deleted).Select(book => book.SeriesId)
-            .ToHashSet(StringComparer.Ordinal);
-        var empty = emptied.Where(id => !stillThere.Contains(id)).Distinct(StringComparer.Ordinal).ToList();
-        if (empty.Count > 0)
-        {
-            await scans.SoftDeleteSeriesAsync(empty, cancellationToken);
-        }
-        logger.LogInformation("Joined {Count} loose books of library {Library} to their series", joined, library.Name);
-        return new LooseBookJoinResult(joined, joins.Count - joined);
+        await mover.PlaceAsync(library, files, userId, cancellationToken);
+        logger.LogInformation("Joined {Count} loose books of library {Library} to their series", files.Count, library.Name);
+        return new LooseBookJoinResult(files.Count, joins.Count - files.Count);
     }
 
     /// <summary>Joins every loose book of a library whose series the server is sure of and that is not the same book as one of a series</summary>
@@ -125,7 +107,8 @@ public sealed class LooseBookService(
         await libraries.GetAsync(libraryId, access, cancellationToken) is { } library ? await looseBooks.ListJoinsAsync(library.Id, cancellationToken) : null;
 
     /// <summary>
-    /// Takes a book file out of its series again (undo of a join): it becomes a one-shot again with its id, read progress and metadata.
+    /// Takes a book file out of the series it was put in (undo of a join): it is back in the series of its folder, or a one-shot
+    /// again, with its id, read progress and metadata.
     /// False when the library is not visible or the file has no join.
     /// </summary>
     public async Task<bool> UnjoinAsync(string libraryId, string bookUrl, LibraryAccess access, CancellationToken cancellationToken)
@@ -135,12 +118,11 @@ public sealed class LooseBookService(
             return false;
         }
         var joins = await looseBooks.JoinsAsync(library.Id, cancellationToken);
-        if (!joins.TryGetValue(bookUrl, out var seriesUrl) || !await looseBooks.RemoveJoinAsync(library.Id, bookUrl, cancellationToken))
+        if (!joins.ContainsKey(bookUrl))
         {
             return false;
         }
-        await scanner.ScanLooseFileAsync(library, bookUrl, cancellationToken);
-        await scanner.ScanSeriesFolderAsync(library, seriesUrl, cancellationToken);
+        await mover.PlaceAsync(library, [(bookUrl, null)], null, cancellationToken);
         logger.LogInformation("Took {Path} out of its series in library {Library}", bookUrl, library.Name);
         return true;
     }

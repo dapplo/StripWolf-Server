@@ -77,6 +77,9 @@ public sealed class LibraryFolders
         return PathSafety.IsUnder(folder, Root) ? Join(Write, Path.GetRelativePath(Root, folder)) : null;
     }
 
+    /// <summary>The folder of a series is there: under the root or in the write folder</summary>
+    public bool HasSeriesFolder(string seriesUrl) => Directory.Exists(seriesUrl) || (Twin(seriesUrl) is { } twin && Directory.Exists(twin));
+
     /// <summary>True for the root and the write folder themselves (books there are one-shots)</summary>
     public bool IsTop(string folder) => Same(folder, Root) || (Write is not null && Same(folder, Write));
 
