@@ -70,6 +70,9 @@ public sealed class PdfService : IPdfRenderer, IDisposable
     /// <summary>Until when (<see cref="Stopwatch.GetTimestamp"/>) no bulk item starts while the server runs warm; only the PDFium thread uses it</summary>
     private long _bulkRestUntil;
 
+    /// <summary>How long the rest that ends at <see cref="_bulkRestUntil"/> is, 0: none is due; only the PDFium thread uses it</summary>
+    private long _bulkRestDue;
+
     /// <summary>Since when (<see cref="Stopwatch.GetTimestamp"/>) the next bulk item waits for the processor limit, 0: it does not; only the PDFium thread uses it</summary>
     private long _limitedSince;
 
@@ -100,6 +103,12 @@ public sealed class PdfService : IPdfRenderer, IDisposable
 
     /// <summary>How often a document was opened, again after it was closed for its loaded data included (for tests)</summary>
     internal int Opened => Volatile.Read(ref _opened);
+
+    /// <summary>
+    /// The rest before the latest bulk item that followed one drawn while the server ran warm: how long it had to be and how long it was
+    /// (for tests; set before that item is drawn)
+    /// </summary>
+    internal (TimeSpan Due, TimeSpan Taken) LastBulkRest { get; private set; }
 
     /// <summary>Requests waiting for the PDFium thread (for tests and diagnostics)</summary>
     public int Queued
@@ -338,6 +347,11 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                     }
                 }
                 var start = Stopwatch.GetTimestamp();
+                if (item is not null && turn.Priority == (int)PdfPriority.Bulk && _bulkRestDue > 0)
+                {
+                    LastBulkRest = (Stopwatch.GetElapsedTime(0, _bulkRestDue), Stopwatch.GetElapsedTime(_bulkRestUntil - _bulkRestDue, start));
+                    _bulkRestDue = 0;
+                }
                 lock (NativeLock)
                 {
                     CloseIdleDocuments();
@@ -346,7 +360,8 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 if (item is not null && turn.Priority == (int)PdfPriority.Bulk && _pause?.SlowedForHeat == true)
                 {
                     var end = Stopwatch.GetTimestamp();
-                    _bulkRestUntil = end + Math.Min(end - start, (long)(BackgroundThreads.MaxRest.TotalSeconds * Stopwatch.Frequency));
+                    _bulkRestDue = Math.Min(end - start, (long)(BackgroundThreads.MaxRest.TotalSeconds * Stopwatch.Frequency));
+                    _bulkRestUntil = end + _bulkRestDue;
                 }
             }
         }

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using SixLabors.ImageSharp;
@@ -530,19 +529,20 @@ public class PdfServiceTests
         var path = Write(temp, "large.pdf", TestPdf.RawGrayImage(6000, 8000));
         var pause = new BackgroundPause(new NoSettings(), TimeProvider.System, NullLogger<BackgroundPause>.Instance);
         using var pdf = new PdfService(new PdfOptions(), new ImageService(), pause);
-        async Task<TimeSpan> Render(PdfPriority priority)
+        async Task Render(PdfPriority priority)
         {
-            var start = Stopwatch.GetTimestamp();
             using var page = await pdf.GetPageImageAsync(path, 0, 2000, priority, Token);
-            return Stopwatch.GetElapsedTime(start);
         }
         await Render(PdfPriority.Bulk);
 
         pause.SetHeat(new HeatState(HeatLevels.Slow, 76, "test", 75, 85, 5, null));
-        var first = await Render(PdfPriority.Bulk);
-        // rests about as long as the first took, then renders itself
-        var rested = await Render(PdfPriority.Bulk);
-        Assert.True(rested > first * 1.3, $"The bulk render did not rest: {rested} after {first}");
+        await Render(PdfPriority.Bulk);
+        // rests as long as the first took, then renders itself. Measured by the service: the time a render takes from outside changes
+        // with what else the machine does, so comparing two of them says nothing about the rest.
+        await Render(PdfPriority.Bulk);
+        var (due, taken) = pdf.LastBulkRest;
+        Assert.True(due > TimeSpan.Zero, "No rest was due after a bulk render");
+        Assert.True(taken >= due, $"The bulk render did not rest: {taken} of {due}");
         // a reader's page in the middle of a rest is drawn at once, before the waiting bulk one
         var second = Render(PdfPriority.Bulk);
         await Render(PdfPriority.Interactive);
