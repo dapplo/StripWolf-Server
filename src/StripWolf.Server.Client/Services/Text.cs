@@ -3538,6 +3538,17 @@ public static class Text
     public static string MissingNoImportFolder(string library) => F("MissingNoImportFolder_1", library);
 
     // ---------- loose books (admins) ----------
+    public static string MoveToSeries => L("MoveToSeries");
+    public static string MoveHint => L("MoveHint");
+    public static string MoveHintBooks(int n) => F("MoveHintBooks_1", N(n));
+    public static string MoveHere => L("MoveHere");
+    public static string MoveTo(string series) => F("MoveTo_1", series);
+    public static string MoveBack => L("MoveBack");
+    public static string MoveSeveralLibraries => L("MoveSeveralLibraries");
+    public static string MoveMoreSeries(int n) => F("MoveMoreSeries_1", N(n));
+    public static string MovedTo(int n, string series) => n == 1 ? F("MovedTo_1", series) : F("MovedTo_2", N(n), series);
+    public static string MovedBack(int n) => n == 1 ? L("MovedBack_1") : F("MovedBack_2", N(n));
+    public static string MoveSkipped(int n) => n == 1 ? L("MoveSkipped_1") : F("MoveSkipped_2", N(n));
     public static string LooseBooks => L("LooseBooks");
     public static string LooseBooksIntro => L("LooseBooksIntro");
     public static string LooseBooksNone => L("LooseBooksNone");

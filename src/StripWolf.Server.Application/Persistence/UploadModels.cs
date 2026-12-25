@@ -43,4 +43,5 @@ public sealed record BookFileState(
     string? Supersedes,
     string? SupersededBy,
     int PageCount,
-    bool Converted = false);
+    bool Converted = false,
+    string SeriesUrl = "");

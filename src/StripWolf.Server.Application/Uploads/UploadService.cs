@@ -964,9 +964,9 @@ public sealed class UploadService(
             }
             if (string.IsNullOrWhiteSpace(series))
             {
-                // Default: the original's series folder name
-                series = (await books.GetAsync(replaces.BookId, user.Id, LibraryAccess.All, cancellationToken)) is { Oneshot: false } original
-                    ? Path.GetFileName(Path.GetDirectoryName(original.Url))
+                // Default: the folder name of the original's series (its file may lie elsewhere, docs/loose-books.md)
+                series = (await books.GetAsync(replaces.BookId, user.Id, LibraryAccess.All, cancellationToken)) is { Oneshot: false }
+                    ? Path.GetFileName(replaces.SeriesUrl)
                     : null;
             }
         }

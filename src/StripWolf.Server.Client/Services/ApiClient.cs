@@ -710,6 +710,18 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.IgnoredCheckAgainDto, ct))!;
     }
 
+    // ---------- moving books to another series (admins) ----------
+
+    /// <summary>The series some books can move to (<c>POST admin/books/move/options</c>)</summary>
+    public Task<BookMoveOptionsDto> MoveBooksOptionsAsync(IEnumerable<string> bookIds, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/books/move/options", new BookMoveOptionsRequestDto(bookIds.ToList()),
+            AdminJsonContext.Default.BookMoveOptionsRequestDto, AdminJsonContext.Default.BookMoveOptionsDto, ct);
+
+    /// <summary>Moves books to a series, or back to the one of their folder with null (<c>POST admin/books/move</c>)</summary>
+    public Task<BookMoveResultDto> MoveBooksAsync(IEnumerable<string> bookIds, string? seriesId) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/books/move", new BookMoveRequestDto(bookIds.ToList(), seriesId),
+            AdminJsonContext.Default.BookMoveRequestDto, AdminJsonContext.Default.BookMoveResultDto);
+
     // ---------- loose books (admins) ----------
 
     /// <summary>The loose books of a library with the series each may join (<c>GET loose-books</c>)</summary>

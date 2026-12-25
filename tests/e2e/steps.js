@@ -462,6 +462,63 @@ step('select-many', async (state) => {
   }
 });
 
+step('move-to-series', async (state) => {
+  const page = state.page;
+  const inSeries = async () => {
+    const found = {};
+    for (const book of (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.libraryId}&unpaged=true`)).json.content) found[book.name] = book;
+    return found;
+  };
+  const before = await inSeries();
+  const book = before['Paper Kites 006'];
+  const harbor = before['Quiet Harbor 001'].seriesId;
+  const dialog = page.getByRole('dialog', { name: 'Move to another series' });
+  const targets = dialog.getByTestId('move-target');
+
+  // from the editor, where people look for it: the series title field there renames the series
+  await page.goto(`/book/${book.id}`);
+  await page.getByRole('button', { name: 'Edit details' }).click();
+  await page.getByTestId('book-edit-move').click();
+  await dialog.waitFor();
+  await targets.first().waitFor();
+  assert.equal(await targets.filter({ hasText: 'Paper Kites' }).count(), 0, 'its own series is not offered');
+  const all = await targets.count();
+  assert.ok(all >= 3);
+  // a part of the name is enough
+  await dialog.getByTestId('move-filter').pressSequentially('harb');
+  await waitFor(async () => (await targets.count()) === 1, 'one series left');
+  await shot(page, 'move-to-series');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, 'move-to-series-phone');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await dialog.getByRole('button', { name: 'Move to Quiet Harbor' }).click();
+  await page.getByText('Book moved to Quiet Harbor.').waitFor();
+  await waitFor(async () => (await page.getByTestId('book-series').textContent()).trim() === 'Quiet Harbor', 'the new series on the book page');
+  assert.equal((await inSeries())[book.name].seriesId, harbor);
+
+  // several at once from the series page, and all of them back
+  await page.goto(`/series/${book.seriesId}`);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  const cards = page.locator('.grid [data-select-id]');
+  await cards.nth(0).click();
+  await cards.nth(1).click();
+  await page.getByTestId('bulk-move').click();
+  await dialog.getByRole('button', { name: 'Move to Quiet Harbor' }).click();
+  await page.getByText('2 books moved to Quiet Harbor.').waitFor();
+  await waitFor(async () => (await cards.count()) === 3, 'the books left in the series');
+  await page.goto(`/series/${harbor}`);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await waitFor(async () => (await cards.count()) === 7, 'the books in their new series');
+  await page.locator('.selection-bar').getByRole('button', { name: /^Select all/ }).click();
+  await shot(page, 'move-selected');
+  await page.getByTestId('bulk-move').click();
+  await dialog.getByTestId('move-back').click();
+  await page.getByText('7 books are back in the series of their folders.').waitFor();
+  await waitFor(async () => (await cards.count()) === 4, 'the moved books gone again');
+  const after = await inSeries();
+  for (const name of Object.keys(before)) assert.equal(after[name].seriesId, before[name].seriesId, name);
+});
+
 step('book-page', async (state) => {
   const page = state.page;
   const books = await booksOf(page, state.longSeries.id);
