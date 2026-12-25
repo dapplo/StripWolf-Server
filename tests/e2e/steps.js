@@ -967,6 +967,29 @@ step('reader-zoom', async (state) => {
   for (let j = 1; j <= 5; j++) await touch('touchMove', [[300 - j * 40, 400]]);
   await touch('touchEnd', []);
   await waitFor(async () => (await readerState(phone)).label === `2 / ${count}`, 'swipe left without zoom');
+  // a finger moving over the previews scrolls them and leaves the page alone, also while the page is zoomed
+  const thumbs = phone.locator('.thumbs');
+  if (!(await thumbs.isVisible())) await phone.touchscreen.tap(195, 420);
+  await thumbs.waitFor();
+  const swipeThumbs = async (what) => {
+    await (await thumbs.elementHandle()).waitForElementState('stable'); // the bar slides in
+    const strip = await thumbs.boundingBox();
+    const y = strip.y + strip.height / 2;
+    const before = { left: await thumbs.evaluate((el) => (el.scrollLeft = 0)), zoom: await zoomState(phone) };
+    await touch('touchStart', [[340, y]]);
+    for (let j = 1; j <= 10; j++) await touch('touchMove', [[340 - j * 25, y]]);
+    await touch('touchEnd', []);
+    await phone.waitForTimeout(500);
+    const after = await zoomState(phone);
+    assert.ok(await thumbs.evaluate((el) => el.scrollLeft) > before.left + 50, `${what}: the previews scrolled`);
+    assert.deepEqual(after, before.zoom, `${what}: the page did not turn or move`);
+  };
+  await swipeThumbs('whole page');
+  await phone.touchscreen.tap(195, 420);
+  await phone.waitForTimeout(80);
+  await phone.touchscreen.tap(195, 420);
+  await waitFor(async () => (await zoomState(phone)).badge === '250 %', 'double tap zooms in again');
+  await swipeThumbs('zoomed page');
   await cdp.detach();
   await phone.context().close();
 });
