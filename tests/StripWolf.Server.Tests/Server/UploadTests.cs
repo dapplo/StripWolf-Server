@@ -202,6 +202,10 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         {
             Assert.Equal(from, (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{id}", Ct)))["seriesId"]!.GetValue<string>());
         }
+
+        // no hidden original stays behind for the other tests
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/books/{better["id"]!.GetValue<string>()}", Ct)));
+        Assert.Equal(from, (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{originalId}", Ct)))["seriesId"]!.GetValue<string>());
     }
 
     private async Task<JsonNode> UploadOkAsync(HttpClient client, string? series, string fileName, byte[] data, string? replaces = null, string? libraryId = null)
