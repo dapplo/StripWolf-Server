@@ -857,9 +857,11 @@ table.table { width: 100%; border-collapse: collapse; }
 .seg input:checked + span { background: var(--accent); color: var(--accent-text); }
 .seg input:focus-visible + span { outline: 2px solid var(--focus); }
 .reader-panel input, .reader-panel select { background: #111; color: #eee; border-color: #3a3a44; }
-.shortcut-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: .9rem; }
-.shortcut-list dt { font-family: var(--mono); color: #ffd2c2; }
-.shortcut-list dd { margin: 0; }
+/* long key texts wrap in at most half of the panel, so what they do always has room next to them */
+.reader-panel.reader-help { width: min(440px, calc(100vw - 16px)); }
+.shortcut-list { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); gap: 8px 14px; margin: 0; font-size: .9rem; }
+.shortcut-list dt { font-family: var(--mono); color: #ffd2c2; overflow-wrap: anywhere; }
+.shortcut-list dd { margin: 0; overflow-wrap: anywhere; }
 
 .reader-overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: rgb(0 0 0 / 60%); padding: 16px; }
 .reader-card { width: min(440px, 100%); background: #1d1d23; color: #eee; border-radius: 14px; padding: 22px; text-align: center; box-shadow: var(--shadow); }
