@@ -369,11 +369,18 @@ export function createReader(root, dotnet) {
         const z = state.zoom;
         state.pan = { x: touch.clientX, y: touch.clientY, x0: touch.clientX, y0: touch.clientY, t: Date.now(), room: room(z) };
     };
+    // a finger on the bars (previews, page slider) or an open panel moves those, never the page behind them
+    const onControls = touch => touch.target.closest('.reader-bar, .reader-panel') !== null;
     const onTouchStart = e => {
         const paged = !state.continuous && spreadOf(viewport());
         if (paged && e.touches.length === 2) {
             e.preventDefault();
             startPinch(e);
+            return;
+        }
+        if (e.touches.length === 1 && onControls(e.touches[0])) {
+            state.touch = null;
+            state.pan = null;
             return;
         }
         if (paged && e.touches.length === 1 && zoomActive() && !panelMode()) {
