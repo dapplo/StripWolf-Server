@@ -617,6 +617,8 @@ export function createReader(root, dotnet) {
     // ---------- fullscreen ----------
     const onFullscreen = () => call('OnFullscreenChanged', !!document.fullscreenElement);
     document.addEventListener('fullscreenchange', onFullscreen);
+    // back from the panel editor: the page is still full screen (ReaderLayout ends it when reading ends)
+    if (document.fullscreenElement) onFullscreen();
 
     // ---------- keeping the screen on ----------
     // The browser drops the lock by itself when the tab is hidden; it is asked for again on the next activity or when the tab is shown.
@@ -736,10 +738,6 @@ export function createReader(root, dotnet) {
             else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { });
         },
 
-        exitFullscreen() {
-            if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
-        },
-
         /** How long the screen stays on after the last page turn or touch: minutes, -1 as long as the reader is open, 0 never */
         keepScreenOn(minutes) {
             state.awakeMinutes = Number(minutes) || 0;
@@ -824,7 +822,6 @@ export function createReader(root, dotnet) {
             root.removeEventListener('load', onLoad, true);
             root.removeEventListener('error', onError, true);
             root.removeEventListener('scroll', onScroll, { capture: true });
-            if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
         },
     };
     return reader;

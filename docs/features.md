@@ -578,6 +578,8 @@ The **reader**:
 a book) leaves the reader for the book details, a tap outside it or Esc keeps reading.
 - **Keyboard**: arrows (they follow the reading direction), Space / Shift+Space, Page Up / Page Down, Home / End, F (fullscreen),
   D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), P (panel by panel), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
+- **Full screen** stays on from book to book and while a page is edited; it ends when the reader is left. Browsers end it themselves when
+  another app or tab is opened.
 - **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the
   last page marks the book read.
 - The next pages are preloaded. Settings are remembered per series in the browser.

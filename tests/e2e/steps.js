@@ -992,6 +992,21 @@ step('reader-shortcuts', async (state) => {
   await api(page, 'DELETE', `/api/stripwolf/v1/books/${book.id}/read-progress`);
 });
 
+// Full screen may not even end for a moment: the browser only gives it back after another key or tap
+async function enterFullscreen(page) {
+  await page.locator('.reader[data-keys="on"]').waitFor();
+  await page.keyboard.press('f');
+  await waitFor(() => page.evaluate(() => document.fullscreenElement !== null), 'full screen');
+  await page.evaluate(() => {
+    window.fullscreenEnds = 0;
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) window.fullscreenEnds++; });
+  });
+}
+
+async function assertStillFullscreen(page, when) {
+  assert.deepEqual(await page.evaluate(() => [document.fullscreenElement !== null, window.fullscreenEnds]), [true, 0], `full screen ${when}`);
+}
+
 // Pan and zoom in the paged modes: Ctrl+wheel, the wheel and dragging while zoomed, double click, keys; on a phone a pinch,
 // one-finger panning and a swipe at the page's edge (touches sent with the DevTools protocol: Playwright has no multi-touch)
 async function zoomState(page) {
@@ -1252,12 +1267,14 @@ step('reader-double-and-end', async (state) => {
   await page.waitForURL((url) => url.pathname.endsWith(`/book/${book.id}`));
   await page.goto(`/book/${book.id}/read?page=1`);
   await page.locator('.viewport .page-img').first().waitFor();
+  await enterFullscreen(page);
   await page.keyboard.press('End');
   await page.keyboard.press('ArrowRight');
   await page.getByRole('dialog').getByText(books[1].metadata.title).waitFor();
   await page.getByRole('button', { name: 'Read next' }).click();
   await page.waitForURL(`**/book/${books[1].id}/read**`);
   await page.locator('.viewport .page-img').first().waitFor();
+  await assertStillFullscreen(page, 'in the next book');
   // the finished book is complete
   await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}`)).json.readProgress?.completed === true, 'book completed', 15000);
   await page.keyboard.press('d'); // back to single for later steps
@@ -3419,6 +3436,7 @@ step('panel-editor', async (state) => {
   await page.keyboard.press('m');
   if (await page.locator('.reader.chrome-hidden').count()) await page.keyboard.press('m');
   await shot(page, 'reader-edit-button');
+  await enterFullscreen(page);
   await page.getByTestId('edit-page').click();
   await waitFor(async () => (await shown()).page === 'Page 2 of 3', 'the editor on the page that was being read');
   await waitFor(() => imagesLoaded(page, '.pe-img'), 'page 2 image in the editor');
@@ -3431,6 +3449,8 @@ step('panel-editor', async (state) => {
   await waitFor(async () => (await shown()).polygons === 0, 'page 3 as one panel');
   await page.getByTestId('pe-back-to-reading').click();
   await waitFor(async () => (await readerState(page)).label?.startsWith('2 / 3'), 'back on page 2');
+  await assertStillFullscreen(page, 'after editing a page');
+  await page.locator('.reader-bar, .reader').getByRole('button', { name: 'Fullscreen' }).locator('path[d^="M5 16h3"]').waitFor({ state: 'attached' });
   assert.equal((await page3()).panels[0].points?.length ?? 0, 0, 'the change was stored before the reader opened');
   // key E, marked as an advertisement, the browser's Back
   await page.locator('.reader[data-keys="on"]').waitFor();
@@ -3439,6 +3459,12 @@ step('panel-editor', async (state) => {
   await page.goBack();
   await waitFor(async () => (await readerState(page)).label?.startsWith('3 / 3'), 'the advertisement is passed over');
   assert.equal((await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/pages`)).json[1].type, 'Advertisement');
+  await assertStillFullscreen(page, 'after the browser\'s Back');
+  // leaving the reader ends it
+  await page.locator('.reader[data-keys="on"]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForURL((url) => !url.pathname.endsWith('/read'));
+  await waitFor(() => page.evaluate(() => document.fullscreenElement === null), 'no full screen outside the reader');
   // as before for the steps below
   assert.equal((await api(page, 'PUT', `/api/stripwolf/v1/books/${book.id}/pages/2/type`, { type: null, doublePage: false })).status < 300, true);
 

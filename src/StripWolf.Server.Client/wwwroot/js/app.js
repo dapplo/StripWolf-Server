@@ -586,6 +586,11 @@ export function scrollToBottom() {
     follow();
 }
 
+/** Ends full screen, when the page has it */
+export function exitFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+}
+
 export function goBack() {
     history.back();
 }
