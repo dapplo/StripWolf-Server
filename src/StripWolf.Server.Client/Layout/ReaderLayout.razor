@@ -1,5 +1,8 @@
 @inherits LayoutComponentBase
-@* The reader: full screen, authenticated, no app chrome *@
+@implements IAsyncDisposable
+@inject Interop Interop
+@* The reader and the panel editor: the whole window, authenticated, no app chrome. The layout stays from book to book and from the
+   reader to the editor and back, so full screen does too (a browser only gives it back after another tap or key); it ends with the layout. *@
 <AuthGate>
     <ErrorBoundary @ref="_boundary">
         <ChildContent>@Body</ChildContent>
@@ -14,4 +17,6 @@
     private ErrorBoundary? _boundary;
 
     protected override void OnParametersSet() => _boundary?.Recover();
+
+    public async ValueTask DisposeAsync() => await Interop.CallAsync("exitFullscreen");
 }
