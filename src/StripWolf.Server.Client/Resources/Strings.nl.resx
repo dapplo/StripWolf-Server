@@ -307,6 +307,8 @@
   <data name="BgGray" xml:space="preserve"><value>Grijs</value></data>
   <data name="BgWhite" xml:space="preserve"><value>Wit</value></data>
   <data name="CoverAlone" xml:space="preserve"><value>Omslag apart tonen</value></data>
+  <data name="HideWhiteBorders" xml:space="preserve"><value>Witte randen verbergen</value></data>
+  <data name="HideWhiteBordersHint" xml:space="preserve"><value>De lege lichte rand om een pagina wordt niet getoond, zodat de pagina groter is. Het stripbestand wordt niet gewijzigd.</value></data>
   <data name="SkipAds" xml:space="preserve"><value>Advertenties overslaan</value></data>
   <data name="SkipAdsHint" xml:space="preserve"><value>Pagina's die als advertentie gemarkeerd zijn, zoals de pagina van een scangroep achterin een strip, worden in de lezer overgeslagen en niet als achterkant van het 3D-boek gebruikt. De paginanummers blijven gelijk. Een beheerder stelt het type van een pagina in onder ‘Panelen bewerken’ op de boekpagina. Wordt in deze browser voor je account bewaard.</value></data>
   <data name="Bookmarks" xml:space="preserve"><value>Bladwijzers</value></data>
@@ -1984,6 +1986,7 @@
   <data name="PanelOf_2" xml:space="preserve"><value>Paneel {0} van {1}</value></data>
   <data name="Shortcut_25" xml:space="preserve"><value>Paneel voor paneel aan/uit (boeken met panelen)</value></data>
   <data name="Shortcut_26" xml:space="preserve"><value>Deze pagina bewerken (type en panelen)</value></data>
+  <data name="Shortcut_29" xml:space="preserve"><value>Witte randen verbergen aan/uit (enkele en dubbele pagina)</value></data>
   <data name="FileLocations" xml:space="preserve"><value>Opslaglocaties</value></data>
   <data name="ShowFileLocations" xml:space="preserve"><value>Tonen waar series en boeken zijn opgeslagen</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Toont de map van een serie en het bestand van een boek op de server. Wordt in deze browser voor je account bewaard.</value></data>

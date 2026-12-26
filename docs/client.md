@@ -283,6 +283,10 @@ closing a section keeps them. The e2e steps open a section with `openLibrarySect
   keeps the reviewed pages, `Reader.razor` steps through the panels before turning a page, and `reader.js` (`showPanel`,
   `hidePanel`) zooms the page onto the panel with its pan and zoom code and lays a `.panel-mask` over the rest (placed through
   CSSOM). In panel mode one-finger moves are swipes and the wheel turns panels.
+- Hiding white borders happens in the browser: `borders.js` draws a loaded page small (400 px wide) on a canvas and walks from each side
+  to the first line that is not plain paper; the preloaded pages are looked at ahead. `reader.js` (`layoutCrops`) hands the shown part to
+  the CSS (`.page.cropped`) through custom properties, one rule per fit, so a resized window needs no script. The rules are those of the
+  app's `WhiteBorders.cs`: change both together.
 - The panel editor (`Pages/PanelEditor.razor`, `/book/{id}/panels`, `docs/panels.md`): the page and the panel list, commands and
   saving in C# (`Logic/PanelEditing.cs`: `PanelEditorPage` with undo, `PanelOps` for sorting into rows, moving, cleaning);
   `wwwroot/js/panels.js` draws the panels as an SVG (viewBox 1 x the page's aspect, geometry as SVG attributes because of the

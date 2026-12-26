@@ -554,6 +554,10 @@ The **reader**:
   them the device's timeout simply applies. The StripWolf app has the same setting.
 - **Fit**: screen, width, height or original size; background black, gray or white.
 - **Double pages**: in double-page mode a page declared a double page in ComicInfo, or a landscape page, is shown alone.
+- **Hide white borders** (reader settings, key T; off by default, remembered per series): the empty light border around a scanned page is
+  not shown, so the page is larger on the screen. Nothing is changed in the file. Careful on purpose: only a plain light border goes, a
+  page number stays, and no side loses more than a fifth of the page. In single and double page mode; continuous scroll and panel by
+  panel show the pages as they are. The StripWolf app has the same setting with the same rules.
 - **Page types**: pages typed `Deleted` are always skipped; pages typed `Advertisement` (such as a scan group's page at the
   end) are skipped too, and not used as the back of the 3D book, unless "Skip advertisements" is turned off on the account page or in
   the reader (on by default, one choice for all series). An admin sets a page's type in the panel editor; it counts at once.

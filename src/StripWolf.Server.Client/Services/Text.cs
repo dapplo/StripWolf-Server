@@ -459,6 +459,8 @@ public static class Text
     public static string BgGray => L("BgGray");
     public static string BgWhite => L("BgWhite");
     public static string CoverAlone => L("CoverAlone");
+    public static string HideWhiteBorders => L("HideWhiteBorders");
+    public static string HideWhiteBordersHint => L("HideWhiteBordersHint");
     public static string SkipAds => L("SkipAds");
     public static string SkipAdsHint => L("SkipAdsHint");
     public static string Bookmarks => L("Bookmarks");
@@ -493,6 +495,7 @@ public static class Text
         ("C", L("Shortcut_18")),
         ("R", L("Shortcut_19")),
         ("W", L("Shortcut_20")),
+        ("T", L("Shortcut_29")),
         ("G", L("Shortcut_21")),
         ("B", L("Shortcut_22")),
         ("P", L("Shortcut_25")),
