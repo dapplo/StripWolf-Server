@@ -2000,6 +2000,13 @@
   <data name="KeepScreenOnMinutes_1" xml:space="preserve"><value>{0} minutes after the last page turn</value></data>
   <data name="KeepScreenOnAlways" xml:space="preserve"><value>As long as a book is open</value></data>
   <data name="KeepScreenOnHint" xml:space="preserve"><value>While a book is open in the reader, the screen doesn't turn off by itself. Every page turn or touch starts the time again; after it, or when you leave the reader or switch to another tab or app, the device's own screen timeout applies again. Needs a browser with screen wake lock support (current Chrome, Edge, Safari, Firefox) and the server opened over HTTPS. Saved in this browser for your account.</value></data>
+  <data name="OfflineReading" xml:space="preserve"><value>Keep opened comics on this device for reading offline</value></data>
+  <data name="OfflineReadingOff" xml:space="preserve"><value>Off (keep none)</value></data>
+  <data name="OfflineReadingMegabytes_1" xml:space="preserve"><value>Up to {0} MB</value></data>
+  <data name="OfflineReadingGigabytes_1" xml:space="preserve"><value>Up to {0} GB</value></data>
+  <data name="OfflineReadingHint" xml:space="preserve"><value>A comic you open is stored on this device while you read it, so you can go on without a connection; what you read is sent to the server later. When the space is used up, the comics you opened longest ago make room. Signing out removes them all. Needs the server opened over HTTPS, and stores nothing while the browser's data saver is on. Saved in this browser for your account.</value></data>
+  <data name="NotOnThisDevice" xml:space="preserve"><value>The server cannot be reached, and this comic is not stored on this device.</value></data>
+  <data name="ServerOutOfReach" xml:space="preserve"><value>The server cannot be reached to look for another book.</value></data>
   <data name="TurnOver" xml:space="preserve"><value>Turn over</value></data>
   <data name="ShowFront" xml:space="preserve"><value>Show the front</value></data>
   <data name="BackCoverOf_1" xml:space="preserve"><value>Back cover of </value></data>

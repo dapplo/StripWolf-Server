@@ -583,6 +583,16 @@ public static class Text
         Logic.KeepScreenOn.Always => L("KeepScreenOnAlways"),
         _ => F("KeepScreenOnMinutes_1", minutes),
     };
+    public static string OfflineReading => L("OfflineReading");
+    public static string OfflineReadingHint => L("OfflineReadingHint");
+    public static string OfflineReadingChoice(int megabytes) => megabytes switch
+    {
+        Logic.OfflineReading.Off => L("OfflineReadingOff"),
+        < 1024 => F("OfflineReadingMegabytes_1", megabytes),
+        _ => F("OfflineReadingGigabytes_1", megabytes / 1024),
+    };
+    public static string NotOnThisDevice => L("NotOnThisDevice");
+    public static string ServerOutOfReach => L("ServerOutOfReach");
     public static string TurnOver => L("TurnOver");
     public static string ShowFront => L("ShowFront");
     public static string BackCoverOf(string title) => L("BackCoverOf_1") + title;

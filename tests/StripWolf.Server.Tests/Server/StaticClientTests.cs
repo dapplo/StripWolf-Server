@@ -57,4 +57,32 @@ public partial class StaticClientTests(ScannedServer server) : IClassFixture<Sca
         using var response = await client.GetAsync("/api/stripwolf/v1/libraries", Ct);
         Assert.NotEqual(true, response.Headers.CacheControl?.NoCache);
     }
+
+    [GeneratedRegex("\"hash\": \"sha256-([^\"]+)\",\\s+\"url\": \"([^\"]+)\"")]
+    private static partial Regex OfflineAsset();
+
+    /// <summary>The service worker refuses a file with another hash, and then keeps nothing for reading offline</summary>
+    [Fact]
+    public async Task The_service_worker_lists_the_files_the_server_sends()
+    {
+        using var client = server.Anonymous();
+        using var worker = await client.GetAsync("/service-worker.js", Ct);
+        Assert.Equal(HttpStatusCode.OK, worker.StatusCode);
+        Assert.True(worker.Headers.CacheControl?.NoCache);
+        var assets = OfflineAsset().Matches(await client.GetStringAsync("/service-worker-assets.js", Ct));
+        var urls = assets.Select(a => a.Groups[2].Value).ToList();
+        Assert.Contains("index.html", urls);
+        Assert.Contains("js/reader.js", urls);
+        Assert.Contains("js/offline-store.js", urls);
+        foreach (Match asset in assets)
+        {
+            var url = asset.Groups[2].Value;
+            if (url.EndsWith(".map", StringComparison.Ordinal))
+            {
+                continue;
+            }
+            var bytes = await client.GetByteArrayAsync("/" + url, Ct);
+            Assert.True(asset.Groups[1].Value == Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(bytes)), url);
+        }
+    }
 }

@@ -552,6 +552,10 @@ The **reader**:
   off, 5 to 60 minutes after the last page turn or touch (10 by default) or as long as a book is open. Leaving the reader or
   hiding the tab gives the screen back to the device's timeout. Needs a browser with the API and HTTPS (or localhost); without
   them the device's timeout simply applies. The StripWolf app has the same setting.
+- **Reading offline**: a comic you open is stored on the device while you read it, so reading goes on when the connection or the
+  server goes away, also after closing the browser and opening the comic's address again. The progress is sent when the server is back; the newest reading of all
+  devices wins. The comics opened last stay, up to a limit chosen on the account page (off, 512 MB to 10 GB, 1 GB by default);
+  signing out removes them. Needs HTTPS (or localhost). Only the reader works offline, not browsing the library.
 - **Fit**: screen, width, height or original size; background black, gray or white.
 - **Double pages**: in double-page mode a page declared a double page in ComicInfo, or a landscape page, is shown alone.
 - **Page types**: pages typed `Deleted` are always skipped; pages typed `Advertisement` (such as a scan group's page at the
