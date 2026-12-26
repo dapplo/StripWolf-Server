@@ -9,13 +9,22 @@ without a cloud service. It speaks the [Komga](https://komga.org) REST API, so S
 endpoints) can use it in place of Komga; on top of that it has a few StripWolf endpoints for fast syncing, uploads and
 conversions.
 
-![The home page: shelves of recently added books and series, with the library navigation on the left](images/home.png)
+![The home page: the rows Keep reading and Up next, with the library navigation on the left](images/guide-home.png)
 *The home page in the browser (light theme).*
 
+This page describes what the server does and how an admin sets it up. For people who only want to read, there is the
+[user guide](user-guide.md).
+
 Contents: [Formats](#supported-formats) · [Libraries and scanning](#libraries-and-scanning) · [Metadata](#metadata) ·
+[Duplicates](#duplicates) · [Collections and read lists](#collections-and-read-lists) ·
+[Labels and shelves](#labels-and-shelves) · [Browsing and selecting many](#browsing-and-selecting-many) ·
 [Reading in the browser](#reading-in-the-browser) · [Uploads, replacing, deleting](#uploads-replacing-and-deleting) ·
 [Conversions and ignored files](#conversions-and-ignored-files) · [Users and the app](#users-rights-and-the-stripwolf-app) ·
-[API clients](#for-api-clients) · [Running it](#running-it) · [Not there yet](#not-there-yet)
+[Syncing from other servers](#syncing-from-other-servers) · [Import folders](#import-folders) ·
+[Import from a remote server](#import-from-a-remote-server) · [Moving books](#moving-books-to-another-series) ·
+[Loose books](#loose-books) · [Missing books](#missing-books) · [API clients](#for-api-clients) · [Running it](#running-it) ·
+[Background work](#background-work) · [Helpers](#helpers) · [Watching the server](#watching-the-server) ·
+[Access attempts](#access-attempts) · [Settings](#settings-in-the-browser) · [Not there yet](#not-there-yet)
 
 ## Supported formats
 
@@ -49,9 +58,10 @@ text; a reflowable EPUB is text.
 - **Comic** PDFs and EPUBs are read page by page like any comic, in the browser and in the app, and are converted to CBZ in the
   background right after the scan (see [Conversions](#conversions-and-ignored-files)), so later reading does not need PDFium.
 - **Text** PDFs and EPUBs are **kept out of the catalogue**: they do not appear in lists, search, counts or the API. They are
-  shown on the admin page **Ignored files**, where an admin can include any of them anyway ("Treat as comic"). A library can also
-  include all its text books (library option "Include text books"). An included text PDF is read page by page (rendered images
-  of the pages, gray pages as gray JPEGs) and, unlike a comic, is not converted to CBZ just because someone opens it; a text EPUB stays download only, because the server has no text reader.
+  shown under **Libraries**, **Clean up**, **Ignored files**, where an admin can include any of them anyway ("Treat as comic").
+  A library can also include all its text books (library option "Include text books"). An included text PDF is read page by page
+  (rendered images of the pages, gray pages as gray JPEGs) and, unlike a comic, is not converted to CBZ just because someone
+  opens it; a text EPUB stays download only, because the server has no text reader.
 - **Unknown** PDFs stay in the catalogue and are also listed on Ignored files for a decision; they are converted only when
   someone opens them.
 
@@ -423,8 +433,8 @@ the server asks at most about every 3 seconds (some 1,700 comics a day). Without
 
 ### Duplicates
 
-Admins find books that are in the collection more than once under **"Duplicates"** (in the admin navigation, from "Manage
-libraries" and on the library card when a library has some). A group lists its books side by side with library, series, path,
+Admins find books that are in the collection more than once under **Libraries**, **Clean up**, **Duplicates** (also linked
+from the library card when a library has some). A group lists its books side by side with library, series, path,
 whether the library is writable, size, format, pages and your read state, each linking to the book and series, and says in one
 sentence **why** the books are duplicates.
 
@@ -456,12 +466,15 @@ Groups can be filtered by library and by reason. A library card shows how many g
 CBZ is never a duplicate: it belongs to its book (stored in the write folder), and the book is labelled "converted CBZ". Books
 that share only some pages (an issue and the collection containing it) are not grouped.
 
+Below the groups, **Series with the same name** lists the series that exist twice in one library, for example because their
+books lie in two folders.
+
 ### Repeated pages (scanner credits, adverts)
 
 Many scanned comics carry the same extra page: a scan group's credit page, a "scanned by" banner, a publisher's advert. Turn on
 **Find repeated pages** in a library's settings (Edit, Scan; Komga's option "hash pages", off by default) and the server lists
-such pages under **Administration, Repeated pages**: each image with how many books and series have it and a thumbnail. **Skip
-everywhere** makes the browser reader (and the StripWolf app, once it reads the server's skip flag) leave that page out of every
+such pages under **Libraries**, **Clean up**, **Repeated pages**: each image with how many books and series have it and a
+thumbnail. **Skip everywhere** makes the browser reader and the StripWolf app leave that page out of every
 book that has it, also of books added later; **Keep** takes it off the list; **Undo** on the Skipped or Kept tab reverses a
 decision. Files are never changed: the page keeps its number and the book its page count.
 
@@ -515,7 +528,33 @@ hashed (library option "Hash files"), so the pick returns by itself. An admin ca
 ![A series page on a phone: cover, actions, metadata and the start of the book list](images/series-phone.png)
 *A series page on a phone (390 px wide): the navigation folds into a menu.*
 
+## Browsing and selecting many
+
+**Library pages.** "All libraries" and each library show their series as a grid of covers with the number of unread books. It
+can be sorted by title, date added, date updated, release date or number of books, in both directions, and filtered by read
+status, genre, tag, publisher, language, age rating and label; the letters above it jump to the series that start with one. Sort
+and filters are part of the address, so a list can be bookmarked. Going back from a series returns to the place in the list;
+buttons at the edge lead back, to the top and to the bottom of a long page.
+
+**People and publishers** on series and book pages are links to everything by that person or publisher.
+
+**Find books** (`/books/search`) looks for single books by many conditions at once: words, title, author, publisher, library,
+read status, date added, and with **Expert filters** also file name, format, ISBN, barcode, page count and size, and more.
+Details: [book-search.md](book-search.md).
+
+**Selecting many.** "Select" above a list, the tick on a cover under the mouse, or a long press on a touch screen starts
+selecting; Shift with a click ticks a range, "Select all" everything. Everyone can mark the selection as read or unread. Admins
+can also:
+
+- add series to a collection and put them on or take them off a shelf; add books to a read list or move them to another series;
+- **Edit metadata** for all of them: add or remove single tags, genres, labels and authors, set status, reading direction,
+  publisher, language or age rating, or shift book numbers. Empty fields change nothing, changed fields are locked;
+- choose the cover automatically again ("Automatic cover").
+
 ## Reading in the browser
+
+How to read, step by step and with all settings and keys, is in the [user guide](user-guide.md#read). This section lists what
+the reader can do.
 
 The browser client is a single-page app served by the server itself. It has a home page (keep reading, up next, recently added
 books and series, recently updated series), library and series browsing with filters, full-text search, collections, read lists, and book pages with all
@@ -563,10 +602,12 @@ The **reader**:
   or key P zooms to one panel at a time and darkens the rest (following the outline of a panel that is not a box); turning goes to the next panel, then to the next page. Single page
   mode only. The book search finds such comics ("With panels").
 - **Panel editor** ("Edit panels" on the book page, for admins and users with "Edit panels"): draw the panels of each page as
-  boxes or, with the polygon tool, as outlines corner by corner (corners can be moved, added and removed), put them into reading order and mark the page checked, with the keys of StripWolf's PanelBench label editor. Saved as you go;
-  only checked pages are read panel by panel. "Save panels into the file" writes the checked pages' panels into the CBZ's ACBF
-  document (a new `book.acbf` when it has none) for books in a writable library. The side bar also sets each page's type (cover,
-  story, ad, ...) and double page; they win over ComicInfo.xml and go into it with the panels. See `docs/panels.md`.
+  boxes or, with the polygon tool, as outlines corner by corner (corners can be moved, added and removed), put them into reading
+  order and mark the page checked, with the keys of StripWolf's PanelBench label editor. Saved as you go; only checked pages are
+  read panel by panel. In the reader, the pencil (or key E) opens the page being read in this editor, and leads back to it.
+  "Save panels into the file" writes the checked pages' panels into the CBZ's ACBF document (a new `book.acbf` when it has none)
+  for books in a writable library. The side bar also sets each page's type (cover, story, ad, ...) and double page; they win
+  over ComicInfo.xml and go into it with the panels. See `docs/panels.md`.
 - **Thumbnail strip** under the page slider, with labels for special pages (cover, ad, letters, back cover, …); it can be hidden.
 - **Pan and zoom** in single and double page mode: pinch, double tap (or double click) where to zoom in, Ctrl+wheel or a
   touchpad pinch, and + / − on the keyboard; up to 500 %. A zoomed page moves with a finger, by dragging with the mouse, with the
@@ -577,7 +618,8 @@ The **reader**:
   wheel, the slider and "go to page". At the end of a book it offers the next book of the series (or read list); "Close" on that card (and on the one at the start of
 a book) leaves the reader for the book details, a tap outside it or Esc keeps reading.
 - **Keyboard**: arrows (they follow the reading direction), Space / Shift+Space, Page Up / Page Down, Home / End, F (fullscreen),
-  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), P (panel by panel), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
+  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), P (panel by panel), E (edit this page,
+  with "Edit panels"), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
 - **Full screen** stays on from book to book and while a page is edited; it ends when the reader is left. Browsers end it themselves when
   another app or tab is opened.
 - **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the
@@ -593,13 +635,13 @@ shown full size it can be turned over to its back cover (a wrap-around scan show
 The **search** box in the top bar searches everything you may see; with more than one library, or with shelves, **Search in** limits
 it to one library or shelf.
 
-![Two pages side by side in double-page mode, with the page slider and thumbnail strip](images/reader-double-page.png)
-*Double-page mode: pages 2 and 3 as one spread.*
+![Two pages side by side in double-page mode, as in an open book](images/reader-double-page.png)
+*Double-page mode: two pages as one spread.*
 
 ![The reader with the bookmarks panel open; the thumbnail strip labels the inner cover, cover, ad, letters and back cover pages](images/reader-bookmarks.png)
 *Bookmarks and page types from ComicInfo.xml: the bookmark list, marks on the slider and labelled thumbnails.*
 
-![A book page with the actions Read, Mark as read, Download, Add to read list, Edit details, Replace with another file and Ignore this file](images/book-page.png)
+![A book page with the actions Read, Edit panels, Mark as read, Download, Add to read list, Edit details, Change cover, Move to another series and Ignore this file](images/book-page.png)
 *A book page as an admin sees it. The "Details" block below holds the extra ComicInfo fields.*
 
 ## Uploads, replacing and deleting
@@ -637,9 +679,9 @@ deleted from disk and the book from the catalogue. This is the only way the serv
 
 ## Conversions and ignored files
 
-**Conversions** (admin page "Conversions"). One background worker converts books to CBZ, one at a time, and always gives way to
-readers: comic PDFs, comic EPUBs and solid RAR/7z archives, right after each scan (`ConvertOnScan`, on by default). Where the CBZ
-goes:
+**Conversions** (**Libraries**, **Conversions**). One background worker converts books to CBZ, one at a time, and always gives
+way to readers: comic PDFs, comic EPUBs and solid RAR/7z archives, right after each scan (`ConvertOnScan`, on by default). Where
+the CBZ goes:
 
 - if the library option "Convert PDFs and comic EPUBs to CBZ" is on and the library has a write folder (or a writable root):
   stored there, in `.stripwolf-converted/`, **for the same book** (`Saga 1.pdf` becomes `Saga 1.cbz`, or `Saga 1.pdf.cbz` when a
@@ -664,22 +706,26 @@ book page).
 ![The Conversions page: what is being converted now, the waiting books, the cache use and failed conversions](images/conversions.png)
 *The Conversions page when the queue is empty.*
 
-**Ignored files** (admin page "Ignored files", with a count badge in the menu). It lists files kept out of the catalogue (text
-books, files an admin ignored) and files that need a decision (PDFs the server could not classify, unreadable, encrypted or
-unsupported files, and books with damaged pages: which pages and what is wrong with them), with library, path, size, format, reason and dates. Per file: "Treat as comic" (include it), "Keep", "Ignore",
-"Undo", and a download link. A PDF that needs a look (or is a text book) says why: how many of the sampled pages looked like comic
-pages, text or neither, how many a comic needs, and per page (with a link into the reader) how much of it pictures cover and how
-much text is on it (lettering in short lines, or lines of running text). Shop-bought digital comics, whose balloons are real text
-over the art, count as comics by themselves. Every file the server sorted by itself (needs a look, text book, unreadable, damaged pages, encrypted, unsupported) also gets "Check again",
-which reads just that file again with today's rules (`POST admin/ignored/{id}/check-again`): for a file that was repaired or
-replaced (a normal scan already re-reads a file whose size or modification time changed, but not one whose repair kept both), or
-after an update that recognizes more files, such as PDF scans fitted to a page with margins or PDFs with an invisible OCR text
-layer that once counted as text books. "Check all again" above the list does that for every such file the filters show, as one background task that counts down the files left (on this page and on the Overview tab). A PDF
-whose CBZ the library stored gets that CBZ made again afterwards, with today's page rendering (margins cut to the picture). Your own
-decisions (ignored, treated as comic) stay. The row shows that the check is queued (or waits for a paused background work) or running until it ran, then "Checked again …: still failing" with the time when the file is still broken; a fixed file leaves the list with a note. Pressing it again meanwhile queues nothing more. Decisions are stored by library and path, so they survive rescans. A file with pages shows a small cover, its name opens its book
-page, and **"Look"** opens it in the reader to decide what it is (also text books kept out of the catalogue). On a tablet or a
-narrow window the rows turn into cards. Admins can also take any book out
-of the catalogue with "Ignore this file" on its book page.
+**Ignored files** (**Libraries**, **Clean up**; the number on the tab counts what waits for a decision). It lists files kept out
+of the catalogue (text books, files an admin ignored) and files that need a decision (PDFs the server could not classify,
+unreadable, encrypted or unsupported files, and books with damaged pages: which pages and what is wrong with them), with
+library, path, size, format, reason and dates. Per file: "Treat as comic" (include it), "Keep", "Ignore", "Undo", and a download
+link. A PDF that needs a look (or is a text book) says why: how many of the sampled pages looked like comic pages, text or
+neither, how many a comic needs, and per page (with a link into the reader) how much of it pictures cover and how much text is
+on it (lettering in short lines, or lines of running text). Shop-bought digital comics, whose balloons are real text over the
+art, count as comics by themselves. Every file the server sorted by itself (needs a look, text book, unreadable, damaged pages,
+encrypted, unsupported) also gets "Check again", which reads just that file again with today's rules (`POST
+admin/ignored/{id}/check-again`): for a file that was repaired or replaced (a normal scan already re-reads a file whose size or
+modification time changed, but not one whose repair kept both), or after an update that recognizes more files, such as PDF scans
+fitted to a page with margins or PDFs with an invisible OCR text layer that once counted as text books. "Check all again" above
+the list does that for every such file the filters show, as one background task that counts down the files left (on this page
+and on the Overview tab). A PDF whose CBZ the library stored gets that CBZ made again afterwards, with today's page rendering
+(margins cut to the picture). Your own decisions (ignored, treated as comic) stay. The row shows that the check is queued (or
+waits for a paused background work) or running until it ran, then "Checked again …: still failing" with the time when the file
+is still broken; a fixed file leaves the list with a note. Pressing it again meanwhile queues nothing more. Decisions are stored
+by library and path, so they survive rescans. A file with pages shows a small cover, its name opens its book page, and
+**"Look"** opens it in the reader to decide what it is (also text books kept out of the catalogue). On a tablet or a narrow
+window the rows turn into cards. Admins can also take any book out of the catalogue with "Ignore this file" on its book page.
 
 ![The Ignored files page: filters by library and reason, and rows for an unreadable PDF and two text books](images/ignored-files.png)
 *Ignored files: text books can be included with "Treat as comic".*
@@ -724,6 +770,15 @@ last 12 hours, or 30 days with "remember me".
 on the server. On by default for admins, off for everyone else; each user can switch it in their browser (saved per user, in
 `localStorage`). It only changes what the browser shows: the Komga API returns `url` to every user, as Komga does.
 
+**Sign in on another device** (Account page): a QR code or short code signs in a tablet or another computer in its browser
+without typing the password; without a camera, the other device takes the code at "Sign in with a code from another device". It
+works once and for the same few minutes as an app's code. **Sign out everywhere** ends all browser sessions of the account; API
+keys, and so connected apps, stay.
+
+**A lost password.** "Lost your password?" on the sign-in page tells a user to ask an admin for a setup link. An admin nobody
+else can help sets `StripWolf__ResetAdminPassword=true`, restarts the server and enters the one-time code from its log on that
+page: [install.md](install.md#a-lost-admin-password).
+
 **API keys** (Account page): for the StripWolf app and scripts. A key is shown once; the server stores only a keyed hash. The
 list shows when each key was last used, and a key can be revoked at any time.
 
@@ -738,32 +793,44 @@ works once and for 5 minutes (`PairingMinutes`). The page warns when the address
 
 ## Syncing from other servers
 
-Admin page **Sync**: copy the comics you do not have yet from a friend's Komga or StripWolf Server into your libraries (their write
-folders). Add the remote with its kind, address and an API key of an account there (Komga: with "Download files"; StripWolf
-Server: with "Sync to other servers" and the libraries shared), map each of its libraries to one of yours (suggested by name or
-language: his Dutch into your Dutch, his English into your English) or "Don't sync", and pick a schedule (daily by default).
-Everything in a mapped library is synced: exclude single series on the remote's page, or skip series by their labels on the remote;
-the choices are remembered. A series you already have in the mapped library gets the new books; a series you have only in another
-library, or several of that name, waits on "Needs a decision" (approve the suggestion, pick another place, or ignore it), unless
-"Keep everything in the mapped library" is on (for a separate "From Tom" library). New series can get a label of yours for shelves. A book counts as present when the file hash, the ISBN or the file name and size match a book here, or when it was
-copied before (deleting a copy does not bring it back). "Check only" lists what would be copied, "Sync now" copies, and every run
-leaves a report (duration, books and bytes copied, failures). Speed limits for downloads and for what this server sends to other
-servers keep a sync in the background. A StripWolf Server is only synced through its own sync API, never through its Komga API, so
-its sharing rules always apply. Details: [remote-sync.md](remote-sync.md).
+**Libraries**, **Import and sync**, **Sync from other servers**: copy the comics you do not have yet from a friend's Komga or
+StripWolf Server into your libraries (their write folders). Add the remote with its kind, address and an API key of an account
+there (Komga: with "Download files"; StripWolf Server: with "Sync to other servers" and the libraries shared), map each of its
+libraries to one of yours (suggested by name or language: his Dutch into your Dutch, his English into your English) or "Don't
+sync", and pick a schedule (daily by default). Everything in a mapped library is synced: exclude single series on the remote's
+page, or skip series by their labels on the remote; the choices are remembered. A series you already have in the mapped library
+gets the new books; a series you have only in another library, or several of that name, waits on "Needs a decision" (approve the
+suggestion, pick another place, or ignore it), unless "Keep everything in the mapped library" is on (for a separate "From Tom"
+library). New series can get a label of yours for shelves. A book counts as present when the file hash, the ISBN or the file
+name and size match a book here, or when it was copied before (deleting a copy does not bring it back). "Check only" lists what
+would be copied, "Sync now" copies, and every run leaves a report (duration, books and bytes copied, failures). Speed limits for
+downloads and for what this server sends to other servers keep a sync in the background. A StripWolf Server is only synced
+through its own sync API, never through its Komga API, so its sharing rules always apply. Details:
+[remote-sync.md](remote-sync.md).
 
 ## Import folders
 
-Admin page **Import**: give a library an import folder (for example where a Humble Bundle download lands) and drop new books
-there. The server reads each file once it has stopped changing, gathers what it says about itself (ComicInfo.xml, EPUB metadata,
-file and folder name, the back-cover barcode and the online catalogues when the library has those turned on) and, when it is sure
-(two sources agree on a series, or the series exists already, and the album number is free and the book is not there yet), copies
-it into the library's write folder: into the existing series' folder or a new one, renamed to "Series 05 - Title". Everything else
-waits on the Import page with the reason and the clues: accept the proposal, choose a series (or name a new one), number and
-title, check again, or set the file aside. Duplicates (same file or same ISBN) are never placed by themselves. "Ask first" mode
-makes every file wait. Every file operation is journaled, so a placement can be undone; originals are kept for 10 days (or
-deleted at once with "Delete kept files now"). Files that are no comics (`.nfo`, `.nzb`, loose images such as `cover.jpg`; the list is an
-option of the folder) are cleaned up the same way: moved aside, then deleted after 10 days. Your existing books and folders are never touched. Details:
-[imports.md](imports.md).
+**Libraries**, **Import and sync**, **Import folders**: give a library an import folder (for example where a Humble Bundle
+download lands) and drop new books there. The server reads each file once it has stopped changing, gathers what it says about
+itself (ComicInfo.xml, EPUB metadata, file and folder name, the back-cover barcode and the online catalogues when the library
+has those turned on) and, when it is sure (two sources agree on a series, or the series exists already, and the album number is
+free and the book is not there yet), copies it into the library's write folder: into the existing series' folder or a new one,
+renamed to "Series 05 - Title". Everything else waits on the Import page with the reason and the clues: accept the proposal,
+choose a series (or name a new one), number and title, check again, or set the file aside. Duplicates (same file or same ISBN)
+are never placed by themselves. "Ask first" mode makes every file wait. Every file operation is journaled, so a placement can be
+undone; originals are kept for 10 days (or deleted at once with "Delete kept files now"). Files that are no comics (`.nfo`,
+`.nzb`, loose images such as `cover.jpg`; the list is an option of the folder) are cleaned up the same way: moved aside, then
+deleted after 10 days. Your existing books and folders are never touched. Details: [imports.md](imports.md).
+
+## Import from a remote server
+
+**Libraries**, **Import and sync**, **Import from a remote server**: pick single comics from a friend's Komga or StripWolf
+Server instead of syncing whole libraries. Search its series, tick the books and choose one of your libraries that has an import
+folder: they are downloaded into that folder one at a time and imported like any other file. Books you already have are marked
+and not ticked. The list **Downloads** shows what is running, waiting and failed ("Try again").
+
+The servers are kept once under **Remote servers**, for this and for the sync; "Sync this server's comics" decides per server
+whether it is synced at all. Details: [imports.md](imports.md).
 
 ## Moving books to another series
 
@@ -776,25 +843,25 @@ list "Books shown in another series" on the page Loose books. Details: [loose-bo
 
 ## Loose books
 
-Admin page **Loose books**: books that lie directly in a library's folder or in its one-shots folder are one-shots. The page lists
-them with the series each probably belongs to, found the same way as for import folders (ComicInfo.xml and the file name, an
-existing series of that name). "Sure" means: one existing series, its album number is not in that series yet, and no book of a
-series is the same book (same file or same ISBN). Join one with a click, pick another series, or "Join all sure ones". A join
-changes no file: the server shows the book in that series everywhere (browser, app, Komga API), keeping its read progress, and
-every scan keeps it there. "Take out" makes it a one-shot again. Nothing is joined by itself. Details:
+**Libraries**, **Series**, **Loose books**: books that lie directly in a library's folder or in its one-shots folder are
+one-shots. The page lists them with the series each probably belongs to, found the same way as for import folders (ComicInfo.xml
+and the file name, an existing series of that name). "Sure" means: one existing series, its album number is not in that series
+yet, and no book of a series is the same book (same file or same ISBN). Join one with a click, pick another series, or "Join all
+sure ones". A join changes no file: the server shows the book in that series everywhere (browser, app, Komga API), keeping its
+read progress, and every scan keeps it there. "Take out" makes it a one-shot again. Nothing is joined by itself. Details:
 [loose-books.md](loose-books.md).
 
 ## Missing books
 
-Admin page **Missing books**: the series with gaps in their numbers. The server looks for the missing books on your remote servers
-in the background and shows series with books found there on top. Tick the books you want and press "Retrieve missing": they are
-downloaded into the library's import folder and imported like any other file. Newer books than your last one are offered too, but
-not ticked. "Check now" looks a series up at once; mark a series as complete or ignore a number that never existed to take it off
-the list. The series page shows an admin the same for its series: the gaps, which remote server has them (with a link to retrieve
-them) and the issues a catalogue lists that you lack: Metron or the Grand Comics Database, which also knows European albums. You
-pick the series there with "Find in catalogue", or, with a free [comics.org](https://www.comics.org) account in the Settings, the
-server finds the lists of your series by itself, little by little. Details:
-[missing-books.md](missing-books.md).
+**Libraries**, **Series**, **Missing books**: the series with gaps in their numbers. The server looks for the missing books on
+your remote servers in the background and shows series with books found there on top. Tick the books you want and press
+"Retrieve missing": they are downloaded into the library's import folder and imported like any other file. Newer books than your
+last one are offered too, but not ticked. "Check now" looks a series up at once; mark a series as complete or ignore a number
+that never existed to take it off the list. The series page shows an admin the same for its series: the gaps, which remote
+server has them (with a link to retrieve them) and the issues a catalogue lists that you lack: Metron or the Grand Comics
+Database, which also knows European albums. You pick the series there with "Find in catalogue", or, with a free
+[comics.org](https://www.comics.org) account in the Settings, the server finds the lists of your series by itself, little by
+little. Details: [missing-books.md](missing-books.md).
 
 ## For API clients
 
@@ -867,6 +934,10 @@ database. When the database is missing or damaged at start, the server opens a r
 recommended instead of starting empty; without a browser, drop a backup into the data folder as `restore.zip` or set
 `StripWolf__Backup__RestoreFrom=latest`.
 
+**Identification file** (on the Backups page): the barcode and OCR results of all books as one small download. A server set up
+afresh takes it, and does not have to search the same files again, which can save days. Details:
+[identification-file.md](identification-file.md).
+
 **Stopping** (`docker stop`, or Ctrl+C in the window of the standalone server) is safe at any time: scans, analysis,
 hashing, conversions, barcode reading and ISBN lookups that were interrupted continue after the next start, and an app resumes an
 interrupted upload (architecture.md, "Stopping and starting again").
@@ -914,6 +985,32 @@ server stays at about 55 MiB (28 MiB of it its own, the rest code pages the syst
 that background work (scans, barcode and OCR searches, conversions) has finished with are dropped from the system's file cache, so
 Docker and Synology's Container Manager, which count that cache as the container's memory, do not show the whole library in RAM
 after a scan. Measured numbers: [benchmarks.md](benchmarks.md).
+
+### Background work
+
+Scans, imports, hashing, barcode and text searches, catalogue lookups and conversions run in the background, and readers always go
+first. An admin can see and steer them:
+
+- **See it**: "Background work" on **Libraries**, **Overview** lists what runs now, what waits and in which order, what the
+  helpers do, and the conversions.
+- **Pause it**: **Pause background work** there stops everything after the current book until you resume it, also across restarts.
+  Reading goes on, and so does what someone starts directly for one book or series.
+- **Order it**: **Background priority** in a library's settings (High, Normal, Low) decides whose hashing, conversions, searches
+  and panels come first. Low waits until all other libraries are done. Scans are not affected.
+- **Limit it**: a processor limit (`CpuLimitPercent`), and a speed for the barcode and text searches with an own time slot, for
+  example fast at night.
+- **Keep it cool**: the temperature guard slows the work down when the processor runs warm and pauses it when it runs hot; a
+  notice says so on the Libraries page. The Server page shows the temperature. It works on Linux, where the system reports a
+  sensor.
+
+The processor limit, the search speed and the temperature guard are also on the Settings page. How it works:
+[architecture.md](architecture.md).
+
+### Helpers
+
+Searching covers for barcodes and imprint pages for ISBNs takes a NAS long. The admin page **Helpers** lets a faster computer on
+the same network do it: it runs the same program, connects with a one-time code, and sends back what it found. When it stops,
+the server goes on alone. Details: [helpers.md](helpers.md).
 
 ### Watching the server
 

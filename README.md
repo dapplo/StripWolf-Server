@@ -27,15 +27,16 @@ Built with .NET 11 (Native AOT), ASP.NET Core, Blazor, Aspire and SQLite. Work i
   instead of overwriting it.
 - Users with per-library access and rights, API keys, and pairing of the StripWolf app by QR code or short code.
 
-![The home page in the browser](docs/images/home.png)
+![The home page in the browser](docs/images/guide-home.png)
 
 ![Double-page mode in the browser reader](docs/images/reader-double-page.png)
 
-More, with screenshots: [docs/features.md](docs/features.md).
+How to use it: the [user guide](docs/user-guide.md). Everything it does: [docs/features.md](docs/features.md).
 
 ## Documentation
 
-- [Features](docs/features.md): what the server does, for people running it and for readers.
+- [User guide](docs/user-guide.md): finding and reading comics in the browser, for everyone with an account.
+- [Features](docs/features.md): what the server does, for the people running it.
 - [Scan speed](docs/scan-speed.md): scan history, test runs that measure the fastest scan settings for a library's disks.
 - [Installation](docs/install.md): the folders (`/data`, `/comics`, `/library`, `/import`, `/backups`) and what each is for, Docker and
   Synology step by step, Tailscale Serve and Funnel, backups, updating, troubleshooting; standalone downloads for Windows, macOS and
