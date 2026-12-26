@@ -104,7 +104,8 @@
 
     private BrowseQuery _query = new();
     private string? _stateKey;
-    private string? _referentialFor;
+    /// <summary>The library whose filter values are loaded (null: all libraries, empty: none loaded yet)</summary>
+    private string? _referentialFor = "";
     private readonly List<SeriesDto> _items = [];
     private int? _nextPage;
     private long? _total;
@@ -374,7 +375,7 @@
         catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
         {
             Toaster.Error(e);
-            _referentialFor = null;
+            _referentialFor = "";
         }
         StateHasChanged();
     }
