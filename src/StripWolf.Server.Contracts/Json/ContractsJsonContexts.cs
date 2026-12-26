@@ -140,4 +140,10 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(List<ShelfDto>))]
 [JsonSerializable(typeof(RecentStateDto))]
 [JsonSerializable(typeof(RecentSeenDto))]
+[JsonSerializable(typeof(PageBookmarkDto))]
+[JsonSerializable(typeof(List<PageBookmarkDto>))]
+[JsonSerializable(typeof(PageBookmarkUpdateDto))]
+[JsonSerializable(typeof(PageBookmarkBatchRequestDto))]
+[JsonSerializable(typeof(PageBookmarkBatchResponseDto))]
+[JsonSerializable(typeof(KomgaPage<BookmarkedBookDto>))]
 public sealed partial class StripWolfJsonContext : JsonSerializerContext;

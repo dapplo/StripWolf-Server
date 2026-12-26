@@ -1,0 +1,56 @@
+@page "/bookmarks"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+@* Every page the user bookmarked, per book, the book bookmarked last first *@
+
+<PageTitle>@Text.MyBookmarks · @Text.AppName</PageTitle>
+
+<div class="page-head">
+    <h1 tabindex="-1">@Text.MyBookmarks</h1>
+</div>
+
+@if (_books.Count == 0 && _more)
+{
+    <div class="skeleton block" aria-hidden="true"></div>
+}
+else if (_books.Count == 0)
+{
+    <div class="empty">@Text.NoBookmarks</div>
+}
+@foreach (var entry in _books)
+{
+    <section class="section" @key="entry.Book.Id" data-testid="bookmarked-book">
+        <h2><a href="@($"book/{Uri.EscapeDataString(entry.Book.Id)}")">@entry.Book.Metadata.Title</a> <span class="muted small">@entry.Book.SeriesTitle · #@entry.Book.Metadata.Number</span></h2>
+        <BookmarkStrip Book="entry.Book" Bookmarks="entry.Bookmarks" />
+    </section>
+}
+<InfiniteSentinel HasMore="_more" Busy="_busy" OnLoadMore="LoadAsync" />
+
+@code {
+    private const int PageSize = 20;
+
+    private readonly List<BookmarkedBookDto> _books = [];
+    private int _next;
+    private bool _more = true;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        var loaded = await TryAsync(async () =>
+        {
+            var page = await Api.BookmarkedBooksAsync(_next, PageSize, Token);
+            _books.AddRange(page.Content.Where(entry => _books.All(known => known.Book.Id != entry.Book.Id)));
+            _next++;
+            _more = !page.Last;
+        });
+        _more &= loaded;
+        _busy = false;
+    }
+}

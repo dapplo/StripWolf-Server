@@ -908,6 +908,26 @@ table.table { width: 100%; border-collapse: collapse; }
 .bookmark-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .bookmark-list .link-btn { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 6px; border-radius: 6px; text-align: left; color: #eee; text-decoration: none; }
 .bookmark-list .link-btn:hover, .bookmark-list .link-btn.current { background: #2a2a32; }
+.reader-panel h3 { margin: 14px 0 4px; font-size: .85rem; color: #b8b8c2; }
+.reader-panel .bm-toggle { width: 100%; }
+.bm-mark.own { z-index: 1; background: var(--accent); }
+.bookmark-list.own li { display: flex; align-items: center; gap: 2px; }
+.bookmark-list.own .link-btn { flex: 1; min-width: 0; align-items: center; justify-content: flex-start; }
+.bookmark-list.own .bm-title { flex: 1; }
+.bookmark-list.own .bm-title.muted { color: #b8b8c2; }
+.bookmark-list.own img { flex: none; object-fit: contain; border-radius: 2px; }
+.bookmark-list .icon-btn, .bm-edit .icon-btn { flex: none; color: #eee; }
+.bookmark-list .icon-btn:hover { background: rgb(255 255 255 / 12%); }
+.bm-edit { display: flex; flex: 1; align-items: center; gap: 4px; padding: 6px 0; }
+.bm-edit input { flex: 1; min-width: 0; }
+.bookmark-strip { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.bookmark-strip li { width: 96px; }
+.bookmark-strip a { display: grid; gap: 2px; justify-items: center; text-align: center; color: inherit; text-decoration: none; }
+.bookmark-strip a:hover .small { text-decoration: underline; }
+.bookmark-strip img { width: 96px; height: 144px; object-fit: contain; border-radius: 4px; background: var(--bg-sunken); }
+.bookmark-strip .bm-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.book-bookmarks { margin: 4px 0 14px; }
+.book-bookmarks h2 { font-size: 1rem; }
 .bm-title { min-width: 0; overflow-wrap: anywhere; }
 .bm-page { flex: none; color: #b8b8c2; font-variant-numeric: tabular-nums; }
 .details-block { margin: 4px 0 14px; max-width: 75ch; border-top: 1px solid var(--border); padding-top: 8px; }

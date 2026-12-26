@@ -122,7 +122,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers", "recentLists"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers", "recentLists", "pageBookmarks"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -160,7 +160,8 @@ fields of `GET admin/libraries/stats` and `GET admin/tasks/progress`). `isbnLook
 from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET admin/libraries/stats` and `GET admin/tasks/progress`);
 only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below. `serverSync`: "Sync source" below. `imports`: "Import folders" below.
 `repeatedPages`: pages carry `skip` and `page-hashes` exists (see "Repeated pages"). `uploadCheck`: `POST uploads/check` exists (see
-"Checking for duplicates before an upload"). `covers`: `books/{id}/cover` and `series/{id}/cover` (see "Covers").
+"Checking for duplicates before an upload"). `covers`: `books/{id}/cover` and `series/{id}/cover` (see "Covers"). `pageBookmarks`: the endpoints
+of "Page bookmarks" below, and `bookmarks` in `sync`.
 
 ## GET sync
 
@@ -183,12 +184,13 @@ GET /api/stripwolf/v1/sync?limit=500
   "readProgress": [],
   "readLists": [],
   "collections": [],
-  "deleted": { "series": [], "books": [], "readProgress": [], "readLists": [], "collections": [] }
+  "deleted": { "series": [], "books": [], "readProgress": [], "readLists": [], "collections": [] },
+  "bookmarks": []
 }
 ```
 
 - Without `since`, the server starts a **full pass**: every series, then every book, then the user's read progress, then read
-  lists, then collections (each ordered by id), at most `limit` entities per page (default 500, larger values are capped at 5000,
+  lists, then collections, then the user's page bookmarks (each ordered by id), at most `limit` entities per page (default 500, larger values are capped at 5000,
   `limit=0` or garbage is 400).
 - While `hasMore` is true, ask for the next page **at once** with the opaque `continuation` token:
   `GET /api/stripwolf/v1/sync?continuation=18342.1.0SFXZ4M8W2K7T&limit=500`. Do not parse or build the token.
@@ -218,7 +220,10 @@ GET /api/stripwolf/v1/sync?since=18342&limit=500
   ],
   "readLists": [],
   "collections": [],
-  "deleted": { "series": [], "books": ["0SFY0A1B2C3D4"], "readProgress": ["0SFXZ9Q8R7S6T"], "readLists": [], "collections": [] }
+  "deleted": { "series": [], "books": ["0SFY0A1B2C3D4"], "readProgress": ["0SFXZ9Q8R7S6T"], "readLists": [], "collections": [] },
+  "bookmarks": [
+    { "bookId": "0SFXZ4M8W2K7T", "bookmarks": [ { "page": 7, "note": "the storm", "created": "2026-12-10T08:12:00.25+00:00", "lastModified": "2026-12-10T08:12:00.25+00:00" } ] }
+  ]
 }
 ```
 
@@ -229,6 +234,8 @@ GET /api/stripwolf/v1/sync?since=18342&limit=500
   labels, age), a series or book of a library they see that changed and is now hidden (taken off a shelf, a label or age rating
   changed) is listed here too.
 - `readProgress` contains only the caller's own progress; another user's reading never appears.
+- `bookmarks` holds the caller's own page bookmarks of each book where they changed, always the book's **whole list**: it replaces the
+  one the client has, and an empty list means the last bookmark was removed (see "Page bookmarks").
 - `series` changes also carry the caller's read counters (`booksReadCount`, ...), so progress changes update them.
 - With `hasMore: true` call again immediately with `since` = the returned `cursor`. With `hasMore: false` store `cursor` and poll
   later (on app start, pull to refresh, or every few minutes).
@@ -1014,6 +1021,41 @@ Response **200**, one result per item in request order:
 | `invalid` | page out of range or neither page nor completed | the stored state (may be null) |
 
 The changes also appear in `GET sync` (as `readProgress` and updated series counters) for the user's other devices.
+
+## Page bookmarks
+
+A user's own bookmarks on pages, each with an optional note. Nobody else sees them, admins included. The bookmarks inside a file
+(ComicInfo) are something else: they are the `bookmark` of a page in `GET books/{id}/pages`.
+
+| Endpoint | |
+|---|---|
+| `GET /api/stripwolf/v1/books/{id}/bookmarks` | the caller's bookmarks in a book, in page order |
+| `PUT /api/stripwolf/v1/books/{id}/bookmarks/{page}` | sets a bookmark or changes its note: `{"note": "the storm"}`; `{}` keeps the note it has. Answers the bookmark |
+| `DELETE /api/stripwolf/v1/books/{id}/bookmarks/{page}` | removes it, **204** (also when there was none) |
+| `GET /api/stripwolf/v1/bookmarks?page=&size=` | the books the caller has bookmarks in, the one bookmarked last first: a page of `{"book": BookDto, "bookmarks": [...]}` |
+| `PUT /api/stripwolf/v1/bookmarks` | a batch of changes made offline |
+
+A bookmark is `{"page": 7, "note": "the storm", "created": "...", "lastModified": "..."}`: `page` is 1-based, `note` has at most 500
+characters and is `""` without one, the times have milliseconds. A page the book does not have is **400**, a book the caller does
+not see **404**. When a file replaces a book ("Uploads"), the bookmarks on pages the new file has move along.
+
+```http
+PUT /api/stripwolf/v1/bookmarks
+{"items":[
+  {"bookId":"0SFXZ4M8W2K7T","page":7,"note":"the storm","timestamp":"2026-12-10T08:12:00.250Z"},
+  {"bookId":"0SFXZ4M8W2K7T","page":3,"deleted":true,"timestamp":"2026-12-10T08:13:00Z"}
+]}
+```
+```json
+{"results":[
+  {"bookId":"0SFXZ4M8W2K7T","page":7,"status":"applied","current":{"page":7,"note":"the storm","created":"2026-12-10T08:12:00.25+00:00","lastModified":"2026-12-10T08:12:00.25+00:00"}},
+  {"bookId":"0SFXZ4M8W2K7T","page":3,"status":"applied","current":null}
+]}
+```
+
+The batch works like `PUT read-progress` (at most 1000 items, the same `status` values, the newest change of a page wins, future
+timestamps count as now). The server remembers removals too, so an older bookmark another device made offline does not come back:
+it is `stale` with `current: null`. An absent `note` keeps the note.
 
 ## Bulk actions
 

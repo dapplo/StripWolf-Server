@@ -2936,4 +2936,15 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="SettingWhy_Backup_KeepWeeks" xml:space="preserve"><value>Elke back-up kost schijfruimte; tien jaar is genoeg.</value></data>
   <data name="SettingWhy_Backup_KeepMonths" xml:space="preserve"><value>Elke back-up kost schijfruimte; twintig jaar is genoeg.</value></data>
   <data name="SettingWhy_Backup_KeepUpgrades" xml:space="preserve"><value>Elke back-up kost evenveel schijfruimte als de database.</value></data>
+  <data name="MyBookmarks" xml:space="preserve"><value>Mijn bladwijzers</value></data>
+  <data name="NoBookmarks" xml:space="preserve"><value>Je hebt nog geen bladwijzers. In de lezer zet de bladwijzerknop er een op de huidige pagina.</value></data>
+  <data name="BookmarksInFile" xml:space="preserve"><value>In deze strip</value></data>
+  <data name="BookmarkPage_1" xml:space="preserve"><value>Bladwijzer op pagina {0} zetten</value></data>
+  <data name="RemoveBookmarkOf_1" xml:space="preserve"><value>Bladwijzer van pagina {0} verwijderen</value></data>
+  <data name="BookmarkNote" xml:space="preserve"><value>Notitie</value></data>
+  <data name="BookmarkNoteOf_1" xml:space="preserve"><value>Notitie bij pagina {0}</value></data>
+  <data name="Shortcut_27" xml:space="preserve"><value>Shift+B</value></data>
+  <data name="Shortcut_28" xml:space="preserve"><value>Bladwijzer op deze pagina zetten of verwijderen</value></data>
+  <data name="BookmarkSet_1" xml:space="preserve"><value>Bladwijzer op pagina {0} gezet</value></data>
+  <data name="BookmarkRemoved_1" xml:space="preserve"><value>Bladwijzer van pagina {0} verwijderd</value></data>
 </root>

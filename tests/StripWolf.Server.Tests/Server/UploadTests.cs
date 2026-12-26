@@ -689,6 +689,8 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(StartAsync(client, new { replacesBookId = originalId, fileName = "a.cbz", size = 10 })));
         Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, replacesBookId = "0NOPE0000NOPE", fileName = "a.cbz", size = 10 })));
 
+        (await client.PutAsJsonAsync($"/api/stripwolf/v1/books/{originalId}/bookmarks/3", new { note = "end" }, Ct)).EnsureSuccessStatusCode();
+
         // Same page count (3): the progress carries over completely; no series given: the original's folder name
         var replacement = await UploadOkAsync(client, null, "Alpha 001 (fixed).cbz", Cbz(3, seed: 50), replaces: originalId, libraryId: server.UploadsId);
         var replacementId = replacement["id"]!.GetValue<string>();
@@ -696,6 +698,8 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.True(File.Exists(Path.Combine(server.UploadsPath, "Alpha", "Alpha 001 (fixed).cbz")));
         Assert.Equal(originalBytes, await File.ReadAllBytesAsync(originalPath, Ct));
         Assert.Equal(2, replacement["readProgress"]!["page"]!.GetValue<int>());
+        var carried = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{replacement["id"]!.GetValue<string>()}/bookmarks", Ct));
+        Assert.Equal("end", Assert.Single(carried.AsArray())!["note"]!.GetValue<string>());
 
         // A second replacement of the same original is refused (replace the replacement instead)
         Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, replacesBookId = originalId, fileName = "b.cbz", size = 10 })));

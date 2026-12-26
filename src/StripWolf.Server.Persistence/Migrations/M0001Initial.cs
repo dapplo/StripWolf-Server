@@ -1903,6 +1903,26 @@ internal static class M0001Initial
         """;
 
     /// <summary>
+    /// The users' own bookmarks on pages (docs/stripwolf-api.md, "Page bookmarks"); added in place before the first release and run on
+    /// every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string PageBookmarkSql = """
+        -- a user's own bookmark on a page (the bookmarks inside the file are media_page.bookmark). A removed one stays as a row with
+        -- deleted = 1, so that an older change a device made offline does not bring it back
+        CREATE TABLE IF NOT EXISTS page_bookmark (
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            page INTEGER NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            deleted INTEGER NOT NULL DEFAULT 0,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL,
+            PRIMARY KEY (user_id, book_id, page)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_page_bookmark_book ON page_bookmark (book_id);
+        """;
+
+    /// <summary>
     /// The damaged pages (docs/architecture.md, "Damaged pages"); added in place before the first release and run on every open like
     /// <see cref="ConversionHistorySql"/>, so it must stay idempotent
     /// </summary>

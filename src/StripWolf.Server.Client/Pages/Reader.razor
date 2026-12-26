@@ -90,10 +90,7 @@
             {
                 <a class="icon-btn" href="@EditHref" data-testid="edit-page" aria-label="@Text.EditThisPage" title="@Text.EditThisPage (E)"><Icon Name="edit" /></a>
             }
-            @if (_bookmarks.Count > 0)
-            {
-                <button type="button" class="icon-btn @(_panel == Panel.Bookmarks ? "on" : "")" aria-expanded="@(_panel == Panel.Bookmarks ? "true" : "false")" aria-label="@Text.Bookmarks" title="@Text.Bookmarks (B)" @onclick="() => TogglePanel(Panel.Bookmarks)"><Icon Name="bookmark" /></button>
-            }
+            <button type="button" class="icon-btn @(_panel == Panel.Bookmarks ? "on" : "")" data-testid="bookmarks" aria-expanded="@(_panel == Panel.Bookmarks ? "true" : "false")" aria-label="@Text.Bookmarks" title="@Text.Bookmarks (B)" @onclick="() => TogglePanel(Panel.Bookmarks)"><Icon Name="@(MarkedPage is null ? "bookmark-add" : "bookmark")" /></button>
             <button type="button" class="icon-btn @(_panel == Panel.Settings ? "on" : "")" aria-expanded="@(_panel == Panel.Settings ? "true" : "false")" aria-label="@Text.Settings" title="@Text.Settings" @onclick="() => TogglePanel(Panel.Settings)"><Icon Name="tune" /></button>
             <button type="button" class="icon-btn" aria-label="@Text.Fullscreen" title="@Text.Fullscreen (F)" @onclick="ToggleFullscreen"><Icon Name="@(_fullscreen ? "fullscreen-exit" : "fullscreen")" /></button>
             <button type="button" class="icon-btn @(_panel == Panel.Help ? "on" : "")" aria-label="@Text.Shortcuts" title="@Text.Shortcuts (?)" @onclick="() => TogglePanel(Panel.Help)"><Icon Name="help" /></button>
@@ -106,9 +103,13 @@
                 <div class="slider-wrap">
                     <input id="page-slider" type="range" min="1" max="@PageCount" step="1" value="@_sliderValue"
                            aria-valuetext="@Text.ProgressText(_sliderValue, PageCount)" @oninput="SliderInput" @onchange="SliderChange" />
-                    @if (_bookmarks.Count > 0)
+                    @if (_bookmarks.Count + _own.Count > 0)
                     {
                         <div class="bm-marks" aria-hidden="true">
+                            @foreach (var bookmark in _own.Where(b => b.Page <= PageCount))
+                            {
+                                <span class="bm-mark own" data-pos="@ReaderPages.SliderPosition(bookmark.Page, PageCount).ToString("0.####", CultureInfo.InvariantCulture)" title="@bookmark.Note" @key="-bookmark.Page"></span>
+                            }
                             @foreach (var bookmark in _bookmarks)
                             {
                                 <span class="bm-mark" data-pos="@ReaderPages.SliderPosition(bookmark.Page, PageCount).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" title="@bookmark.Title" @key="bookmark.Page"></span>
@@ -196,20 +197,8 @@
         }
         else if (_panel == Panel.Bookmarks)
         {
-            <div class="reader-panel no-zone" role="dialog" aria-label="@Text.Bookmarks">
-                <h2>@Text.Bookmarks</h2>
-                <ul class="bookmark-list">
-                    @foreach (var bookmark in _bookmarks)
-                    {
-                        var target = bookmark.Page;
-                        <li @key="target">
-                            <button type="button" class="link-btn @(IsCurrent(target) ? "current" : "")" @onclick="() => JumpTo(target)">
-                                <span class="bm-title">@bookmark.Title</span> <span class="bm-page">@target</span>
-                            </button>
-                        </li>
-                    }
-                </ul>
-            </div>
+            <ReaderBookmarks Book="_book" Own="_own" InFile="_bookmarks" Page="CurrentPage" Marked="MarkedPage" IsCurrent="IsCurrent"
+                             OnToggle="ToggleBookmarkAsync" OnJump="JumpTo" OnRemove="RemoveBookmarkAsync" OnNote="note => SetBookmarkAsync(note.Page, note.Note)" />
         }
         else if (_panel == Panel.Help)
         {
@@ -302,6 +291,8 @@
     private IReadOnlyList<int[]> _spreads = [];
     private List<PageSize> _layout = [];
     private IReadOnlyList<ReaderBookmark> _bookmarks = [];
+    /// <summary>The user's own bookmarks in this book</summary>
+    private IReadOnlyList<PageBookmarkDto> _own = [];
     private int _spreadIndex;
     private int _continuousPage = 1;
 
@@ -433,6 +424,7 @@
         _spreads = [];
         _layout = [];
         _bookmarks = [];
+        _own = [];
         _spreadIndex = 0;
         _panelPages = [];
         _panelIndex = -1;
@@ -482,6 +474,7 @@
             _readable = _readable && _pages.Count > 0;
             _book = book;
             RebuildSpreads();
+            _ = LoadBookmarksAsync(Id, token);
 
             var start = QueryPage is { } q && q >= 1 && q <= PageCount ? q
                 : book.ReadProgress is { Completed: false } rp ? Math.Clamp(rp.Page, 1, Math.Max(1, PageCount))
@@ -495,6 +488,24 @@
         }
         catch (OperationCanceledException)
         {
+        }
+    }
+
+    /// <summary>The user's own bookmarks: they come after the pages, reading does not wait for them</summary>
+    private async Task LoadBookmarksAsync(string id, CancellationToken token)
+    {
+        try
+        {
+            var own = await Api.BookmarksAsync(id, token);
+            if (!token.IsCancellationRequested)
+            {
+                _own = own;
+                StateHasChanged();
+            }
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            // the book is read without them; opening the bookmarks asks again
         }
     }
 
@@ -585,7 +596,7 @@
                 await Interop.CallOnAsync(_reader, "hidePanel");
             }
         }
-        if (_bookmarks.Count > 0 && _chrome)
+        if (_bookmarks.Count + _own.Count > 0 && _chrome)
         {
             await Interop.CallOnAsync(_reader, "layoutMarks");
         }
@@ -816,6 +827,11 @@
         {
             _goTo = CurrentPage;
         }
+        else if (_panel == Panel.Bookmarks)
+        {
+            // another device may have changed them meanwhile
+            _ = LoadBookmarksAsync(Id, Token);
+        }
         ShowChrome();
     }
 
@@ -874,6 +890,50 @@
     {
         GoToPage(page);
         _panel = Panel.None;
+    }
+
+    /// <summary>The page on screen that has a bookmark of the user</summary>
+    private int? MarkedPage => OwnBookmarks.OnScreen(_own, _settings.Mode == ReaderMode.Continuous || _spreads.Count == 0 ? [CurrentPage] : _spreads[_spreadIndex]);
+
+    private Task ToggleBookmarkAsync() => MarkedPage is { } marked ? RemoveBookmarkAsync(marked) : SetBookmarkAsync(CurrentPage);
+
+    private async Task SetBookmarkAsync(int page, string? note = null)
+    {
+        var id = Id;
+        await TryAsync(async () =>
+        {
+            var bookmark = await Api.SetBookmarkAsync(id, page, note);
+            if (id == Id)
+            {
+                _own = OwnBookmarks.With(_own, bookmark);
+            }
+        });
+    }
+
+    private async Task RemoveBookmarkAsync(int page)
+    {
+        var id = Id;
+        await TryAsync(async () =>
+        {
+            await Api.RemoveBookmarkAsync(id, page);
+            if (id == Id)
+            {
+                _own = OwnBookmarks.Without(_own, page);
+            }
+        });
+    }
+
+    /// <summary>Key Shift+B: a short message says what happened, the panel stays closed</summary>
+    private async Task ToggleBookmarkByKeyAsync()
+    {
+        var page = MarkedPage ?? CurrentPage;
+        var had = MarkedPage is not null;
+        await ToggleBookmarkAsync();
+        if (_own.Any(b => b.Page == page) != had)
+        {
+            Toaster.Info(had ? Text.BookmarkRemoved(page) : Text.BookmarkSet(page));
+        }
+        StateHasChanged();
     }
 
     private void SetDirection(ReaderDirection direction)
@@ -1093,7 +1153,8 @@
             case ReaderAction.CycleFit: SetFit(_settings.Fit switch { ReaderFit.Screen => ReaderFit.Width, ReaderFit.Width => ReaderFit.Height, ReaderFit.Height => ReaderFit.Original, _ => ReaderFit.Screen }); break;
             case ReaderAction.GoTo: TogglePanel(Panel.GoTo); break;
             case ReaderAction.Help: TogglePanel(Panel.Help); break;
-            case ReaderAction.Bookmarks when _bookmarks.Count > 0: TogglePanel(Panel.Bookmarks); break;
+            case ReaderAction.Bookmarks: TogglePanel(Panel.Bookmarks); break;
+            case ReaderAction.ToggleBookmark: _ = ToggleBookmarkByKeyAsync(); break;
             case ReaderAction.TogglePanels when _panelPages.Count > 0: TogglePanelView(); break;
             case ReaderAction.EditPage when Session.CanEditPanels: Nav.NavigateTo(EditHref); break;
             default: return;

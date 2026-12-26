@@ -271,6 +271,9 @@ closing a section keeps them. The e2e steps open a section with `openLibrarySect
   skipped shows them all. In double-page mode a declared double page stands alone, otherwise a landscape page does. Bookmarks
   are a list in the toolbar (key B) and marks on the page slider (placed by `reader.js` through CSSOM). The thumbnail strip
   labels every page that is not a plain story page. Reaching the last shown page completes the book.
+- The user's own bookmarks (`docs/stripwolf-api.md`, "Page bookmarks") are in the same panel (`ReaderBookmarks`), loaded after the
+  pages so they never delay the first one, and asked again when the panel opens. `Logic/OwnBookmarks.cs` keeps the list;
+  `BookmarkStrip` shows a book's bookmarked pages on the book page and on `/bookmarks`.
 - The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
   `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
 - The search in the app bar has a "Search in" choice at its right end (shown when the user sees more than one library or any
