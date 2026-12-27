@@ -57,6 +57,10 @@ public sealed class OfflineBooks : IDisposable
             ? JsonSerializer.Deserialize(json, ClientJsonContext.Default.ListOfflineBook) ?? []
             : [];
 
+    /// <summary>The numbers of the pages of this book that are on this device</summary>
+    public async Task<IReadOnlyList<int>> StoredPagesAsync(BookDto book) =>
+        await Interop.CallOnAsync<int[]>(await ModuleAsync(), "storedPages", book.Id, PageImages.Version(book)) ?? [];
+
     /// <summary>The bytes the browser still has for this site, null when it does not tell</summary>
     public async Task<long?> FreeAsync() => await Interop.CallOnAsync<double>(await ModuleAsync(), "free") is >= 1 and var bytes ? (long)bytes : null;
 
@@ -66,7 +70,9 @@ public sealed class OfflineBooks : IDisposable
     public async Task ReadingAsync(BookDto book, IReadOnlyList<PageDto> pages, int page)
     {
         _reading = true;
-        if (await KeepAsync(book, pages, page, opened: true) != "stopped")
+        var outcome = await KeepAsync(book, pages, page, opened: true);
+        Changed?.Invoke();
+        if (outcome != "stopped")
         {
             _reading = false;
             await StoreAsync();
@@ -86,6 +92,7 @@ public sealed class OfflineBooks : IDisposable
 
     private async Task<string?> KeepAsync(BookDto book, IReadOnlyList<PageDto> pages, int page, bool opened)
     {
+        using var progress = new Timer(_ => Changed?.Invoke(), null, ProgressInterval, ProgressInterval);
         var limit = await _prefs.OfflineMegabytesAsync(_session.User) * BytesPerMegabyte;
         return await Interop.CallOnAsync<string>(await ModuleAsync(), "keep", book.Id, PageImages.Version(book), JsonSerializer.Serialize(new OfflineDescription(OfflineBook.Of(book)), ClientJsonContext.Default.OfflineDescription),
             limit, opened, OfflineReading.Answers(book), OfflineReading.Pages(book, pages, page));
@@ -137,7 +144,6 @@ public sealed class OfflineBooks : IDisposable
             return;
         }
         _storing = true;
-        using var progress = new Timer(_ => Changed?.Invoke(), null, ProgressInterval, ProgressInterval);
         try
         {
             while (!_reading && _userId is not null

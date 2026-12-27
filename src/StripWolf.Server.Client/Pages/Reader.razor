@@ -135,11 +135,16 @@
                             continue;
                         }
                         var label = ReaderPages.LabelType(page.Type);
-                        <button type="button" role="listitem" class="@(IsCurrent(n) ? "current" : "")" aria-label="@(label is null ? Text.PageThumb(n) : $"{Text.PageThumb(n)} ({Text.PageType(label)})")" aria-current="@(IsCurrent(n) ? "page" : null)" @onclick="() => GoToPage(n)" @key="n">
+                        var stored = _stored.Contains(n);
+                        <button type="button" role="listitem" class="@(IsCurrent(n) ? "current" : "")" title="@(stored ? Text.PageOnThisDevice : null)" aria-label="@((label is null ? Text.PageThumb(n) : $"{Text.PageThumb(n)} ({Text.PageType(label)})") + (stored ? ", " + Text.PageOnThisDevice : ""))" aria-current="@(IsCurrent(n) ? "page" : null)" @onclick="() => GoToPage(n)" @key="n">
                             <img src="@PageImages.ThumbnailUrl(_book.Id, n, PageImages.Version(_book))" alt="" width="54" height="81" loading="lazy" decoding="async" fetchpriority="low" />
                             @if (label is not null)
                             {
                                 <span class="thumb-type" aria-hidden="true">@Text.PageType(label)</span>
+                            }
+                            @if (stored)
+                            {
+                                <span class="thumb-stored" aria-hidden="true"><Icon Name="check" /></span>
                             }
                         </button>
                     }
@@ -315,6 +320,9 @@
     private bool _chrome = true;
     private bool _thumbs = true;
 
+    /// <summary>The pages on this device, marked in the thumbnail strip</summary>
+    private HashSet<int> _stored = [];
+
     /// <summary>The first page is on screen (or failed): only then the thumbnail strip and the preloads ask for images, so they cannot delay it</summary>
     private bool _firstPageShown;
     private bool _fullscreen;
@@ -420,6 +428,24 @@
 
     // ---------- loading ----------
 
+    protected override void OnInitialized() => Offline.Changed += OnOfflineChanged;
+
+    private void OnOfflineChanged() => _ = InvokeAsync(ShowStoredAsync);
+
+    private async Task ShowStoredAsync()
+    {
+        if (_disposed || _book is not { } book)
+        {
+            return;
+        }
+        var stored = await Offline.StoredPagesAsync(book);
+        if (!_disposed && ReferenceEquals(book, _book) && !_stored.SetEquals(stored))
+        {
+            _stored = [.. stored];
+            StateHasChanged();
+        }
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         if (_loadedId == Id)
@@ -435,6 +461,7 @@
         // book's pages must not be requested under the new book id (page numbers out of range).
         _loadedId = Id;
         _book = null;
+        _stored = [];
         _pages = [];
         _spreads = [];
         _layout = [];
@@ -1126,6 +1153,7 @@
             _firstPageShown = true;
             if (_book is { } book)
             {
+                _ = ShowStoredAsync();
                 _ = Offline.ReadingAsync(book, _pages, CurrentPage);
             }
             StateHasChanged();
@@ -1202,6 +1230,7 @@
     {
         _disposed = true;
         _hideChrome?.Cancel();
+        Offline.Changed -= OnOfflineChanged;
         await Offline.StopReadingAsync();
         await Interop.DisposeObjectAsync(_reader);
         if (_module is not null)
