@@ -76,7 +76,7 @@
             </button>
         }
 
-        <div class="reader-bar reader-top" role="toolbar" aria-label="@Text.Reader">
+        <div class="reader-bar reader-top" role="toolbar" aria-label="@Text.Reader" @onpointerenter="HoldChrome" @onpointerleave="ReleaseChrome">
             <a class="icon-btn" href="@ExitHref" aria-label="@Text.BackToSeries" title="@Text.BackToSeries"><Icon Name="back" /></a>
             <div class="reader-title">
                 <strong>@_book.Metadata.Title</strong>
@@ -333,7 +333,7 @@
     private bool _resetScroll;
     private CancellationTokenSource? _hideChrome;
 
-    /// <summary>The pointer is over the bottom bar (previews, page slider): the bars stay, someone is choosing a page</summary>
+    /// <summary>The pointer is over the top or the bottom bar: the bars stay, someone is choosing a button or a page</summary>
     private bool _chromeHeld;
 
     /// <summary>The bars hide by themselves; not after the user switched them on, then they stay until switched off</summary>

@@ -710,6 +710,13 @@ step('comicinfo-reader', async (state) => {
   await waitFor(async () => (await readerState(page)).label === '3 / 18', 'the clicked preview\'s page');
   await page.mouse.move(640, 300);
   await hidden.waitFor({ state: 'attached', timeout: 8000 });
+  // nor while it is over the top bar
+  await page.goto(`/book/${book.id}/read?page=1`);
+  await page.locator('.reader-top .reader-title').hover();
+  await page.waitForTimeout(5000);
+  assert.equal(await hidden.count(), 0, 'the top bar stays while the mouse is over it');
+  await page.mouse.move(640, 300);
+  await hidden.waitFor({ state: 'attached', timeout: 8000 });
   // the Deleted page 7 is skipped
   await page.goto(`/book/${book.id}/read?page=6`);
   await waitFor(async () => (await readerState(page)).label === '6 / 18', 'page 6');
