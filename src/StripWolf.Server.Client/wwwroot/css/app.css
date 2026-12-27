@@ -527,6 +527,7 @@ progress::-moz-progress-bar { background: var(--accent); }
     .detail .btn-row .btn.primary { padding: 0 8px; }
     .wide-only { display: none !important; }
     .phone-only { display: flex !important; }
+    .menu-group.phone-only { display: block !important; }
     /* the menu lies at the bottom of the screen, over the dimmed page */
     .more-actions .menu-dismiss { background: rgb(0 0 0 / 45%); }
     .more-actions .menu-popup { position: fixed; top: auto; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; max-height: 80vh; overflow-y: auto; }
@@ -920,6 +921,39 @@ table.table { width: 100%; border-collapse: collapse; }
 .reader .btn { background: #2a2a32; color: #eee; border-color: #3a3a44; }
 .reader .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .reader-message { display: grid; place-content: center; justify-items: center; height: 100%; gap: 14px; padding: 24px; text-align: center; }
+/* two books side by side (Compare.razor, compare.js) */
+.compare { display: flex; flex-direction: column; }
+.compare-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: #0e0e12; }
+header.compare-bar { padding-top: calc(6px + env(safe-area-inset-top)); }
+footer.compare-bar { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+.compare-heading { flex: 1; min-width: 0; }
+.compare-bar input[type="range"] { flex: 1; min-width: 0; min-height: 28px; }
+.compare-bar .compare-zoom { min-width: 64px; justify-content: center; font-variant-numeric: tabular-nums; }
+.compare .icon-btn:hover:not(:disabled) { background: rgb(255 255 255 / 12%); }
+.compare-sides { flex: 1; min-height: 0; display: flex; gap: 2px; background: #3a3a44; }
+.compare-side { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #000; }
+.compare-info { flex: none; padding: 4px 10px; text-align: center; line-height: 1.3; background: #17171c; }
+.compare-info > * { display: block; }
+.compare-info a { color: inherit; }
+.compare-info span, .compare-page { color: #b8b8c2; }
+.compare-pane { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.compare[data-zoom] .compare-pane { cursor: grab; }
+.compare[data-zoom][data-drag] .compare-pane { cursor: grabbing; }
+.compare-sheet { position: absolute; inset: 0; display: grid; place-items: center; }
+/* as large as the side allows, also for a small scan: both scans show at the same size */
+.compare-sheet > * { grid-area: 1 / 1; }
+.compare-sheet img { width: 100%; height: 100%; min-height: 0; object-fit: contain; -webkit-user-drag: none; }
+.compare-sheet img.loading { opacity: 0; }
+.compare-page { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; background: #17171c; font-variant-numeric: tabular-nums; }
+.compare-pixels::before { content: " · "; }
+.compare-found { display: block; overflow-wrap: anywhere; }
+.dup-table .dup-compare { margin-top: 4px; }
+.compare-too-small { display: none; }
+/* not on a phone, held upright or sideways: it is too small to judge a scan */
+@media (max-width: 700px), (max-height: 500px) {
+    .btn.compare-offer, .compare-offer, .menu-popup .compare-offer, .compare > :not(.compare-too-small) { display: none; }
+    .compare > .compare-too-small { display: grid; }
+}
 .menu-dismiss { position: fixed; inset: 0; z-index: 55; }
 .badge svg { width: 15px; height: 15px; }
 .chip svg { width: 13px; height: 13px; }

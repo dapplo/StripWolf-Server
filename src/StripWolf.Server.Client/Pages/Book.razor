@@ -75,7 +75,7 @@ else
                 @if (Session.CanDownload)
                 {
                     @* the CBZ whenever there is one; on a phone the menu has it instead, unless there is no menu *@
-                    <a class="btn icon-only @(HasMenu ? "wide-only" : "")" href="@DownloadHref" download aria-label="@DownloadLabel" title="@DownloadLabel" data-testid="@(HasCbz ? "download-cbz" : "download")"><Icon Name="download" /></a>
+                    <a class="btn icon-only @(HasPhoneMenu ? "wide-only" : "")" href="@DownloadHref" download aria-label="@DownloadLabel" title="@DownloadLabel" data-testid="@(HasCbz ? "download-cbz" : "download")"><Icon Name="download" /></a>
                 }
                 @if (Session.IsAdmin)
                 {
@@ -83,10 +83,10 @@ else
                 }
                 @if (HasMenu)
                 {
-                    <ActionMenu>
+                    <ActionMenu Class="@(HasPhoneMenu ? null : "compare-offer")">
                         @if (HasReadingActions || Session.CanDownload)
                         {
-                            <ActionMenuGroup Label="@Text.Reading">
+                            <ActionMenuGroup Label="@Text.Reading" Class="@(HasReadingActions ? null : "phone-only")">
                                 @if (InProgress && CanRead)
                                 {
                                     <a role="menuitem" href="@ReaderHref(1)"><Icon Name="play" /> @Text.ReadFromStart</a>
@@ -113,9 +113,9 @@ else
                                 }
                             </ActionMenuGroup>
                         }
-                        @if (CanEditPanels || Session.IsAdmin)
+                        @if (CanRead || Session.IsAdmin)
                         {
-                            <ActionMenuGroup Label="@Text.Details">
+                            <ActionMenuGroup Label="@Text.Details" Class="@(CanEditPanels || Session.IsAdmin ? null : "compare-offer")">
                                 @if (CanEditPanels)
                                 {
                                     <a role="menuitem" href="@($"book/{Esc(_book.Id)}/panels")" data-testid="edit-panels"><Icon Name="panels" /> @Text.EditPanels</a>
@@ -133,6 +133,10 @@ else
                                         @* a comic without an ISBN that was looked up by the UPC of its barcode (docs/isbn-lookup.md, "UPC lookup") *@
                                         <button type="button" role="menuitem" title="@Text.LookupUpcHint" disabled="@_lookingUp" data-testid="lookup-upc" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupUpc</button>
                                     }
+                                }
+                                @if (CanRead)
+                                {
+                                    <button type="button" role="menuitem" class="compare-offer" title="@Text.CompareWithHint" @onclick="() => _comparing = true" data-testid="compare-with"><Icon Name="compare" /> @Text.CompareWith</button>
                                 }
                             </ActionMenuGroup>
                         }
@@ -168,7 +172,8 @@ else
             </div>
             @if (_file is { Supersedes: { } original })
             {
-                <p class="panel small" role="note" data-testid="supersedes-note">@Text.SupersedesNote <a href="@($"book/{Esc(original)}")">@(_originalTitle is { } t ? $"“{t}”" : Text.ShowOriginal)</a>, @Text.SupersedesHiddenNote</p>
+                <p class="panel small" role="note" data-testid="supersedes-note">@Text.SupersedesNote <a href="@($"book/{Esc(original)}")">@(_originalTitle is { } t ? $"“{t}”" : Text.ShowOriginal)</a>, @Text.SupersedesHiddenNote
+                    @if (Readable && Session.CanReadPages) { <a class="compare-offer" href="@CompareLinks.Books(original, _book.Id)" data-testid="compare-replaced">@Text.CompareWithOriginal</a> }</p>
             }
             @if (_file is { SupersededBy: { } replacement })
             {
@@ -341,6 +346,10 @@ else
     {
         <BookMetadataEditor Book="_book" OnClose="() => _editing = false" OnSaved="LoadAsync" OnMove="() => { _editing = false; _moving = true; }" />
     }
+    @if (_comparing)
+    {
+        <CompareWithDialog Book="_book" OnClose="() => _comparing = false" />
+    }
     @if (_moving)
     {
         <MoveBooksDialog BookIds="@([_book.Id])" CurrentSeriesId="@_book.SeriesId" OnClose="() => _moving = false" OnMoved="LoadAsync" />
@@ -384,6 +393,7 @@ else
     private bool _editing;
     private bool _changingCover;
     private bool _moving;
+    private bool _comparing;
     private bool _addToReadList;
     private bool _deletingFile;
     private bool _ignoring;
@@ -480,8 +490,10 @@ else
 
     private bool HasReadingActions => InProgress || Session.IsAdmin || (Session.CanDownload && (HasCbz || CanPrepareCbz));
 
-    /// <summary>Whether the menu has anything the row does not; the download alone, which it takes over on a phone, is not enough</summary>
-    private bool HasMenu => HasReadingActions || CanEditPanels || CanReplace || _file is { CanDelete: true };
+    private bool HasMenu => HasPhoneMenu || CanRead;
+
+    /// <summary>Whether the menu has anything on a phone, which offers no comparing; the download alone, which it takes over there, is not enough</summary>
+    private bool HasPhoneMenu => HasReadingActions || CanEditPanels || CanReplace || _file is { CanDelete: true };
 
     protected override void OnInitialized()
     {
@@ -520,6 +532,7 @@ else
         }
         _loadedKey = key;
         _coverOpen = false;
+        _comparing = false;
         _wrap = null;
         _wrapLoaded = false;
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);

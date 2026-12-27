@@ -412,13 +412,18 @@ public static class PageImages
         new DateTimeOffset(DateTime.SpecifyKind(book.LastModified, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString("x", System.Globalization.CultureInfo.InvariantCulture)
         + "-" + book.SizeBytes.ToString("x", System.Globalization.CultureInfo.InvariantCulture);
 
-    public static string Url(string bookId, int page, string? mediaType, int retry = 0, string? version = null)
+    /// <param name="original">The page of the book's own file, also when the book has a smaller copy ("Make smaller")</param>
+    public static string Url(string bookId, int page, string? mediaType, int retry = 0, string? version = null, bool original = false)
     {
         var url = $"api/stripwolf/v1/books/{Uri.EscapeDataString(bookId)}/pages/{page}";
         var query = version is null ? "" : "v=" + Uri.EscapeDataString(version);
         if (!IsDisplayable(mediaType))
         {
             query += (query.Length > 0 ? "&" : "") + "convert=jpeg";
+        }
+        if (original)
+        {
+            query += (query.Length > 0 ? "&" : "") + "rendition=original";
         }
         if (retry > 0)
         {

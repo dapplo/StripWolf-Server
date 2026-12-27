@@ -3018,4 +3018,25 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="Shortcut_28" xml:space="preserve"><value>Bladwijzer op deze pagina zetten of verwijderen</value></data>
   <data name="BookmarkSet_1" xml:space="preserve"><value>Bladwijzer op pagina {0} gezet</value></data>
   <data name="BookmarkRemoved_1" xml:space="preserve"><value>Bladwijzer van pagina {0} verwijderd</value></data>
+  <data name="Compare" xml:space="preserve"><value>Vergelijken</value></data>
+  <data name="CompareSelectTwo" xml:space="preserve"><value>Selecteer precies twee boeken om ze naast elkaar te vergelijken</value></data>
+  <data name="CompareWith" xml:space="preserve"><value>Vergelijken met…</value></data>
+  <data name="CompareWithBook" xml:space="preserve"><value>Vergelijken met {0}</value></data>
+  <data name="CompareWithOriginal" xml:space="preserve"><value>Vergelijken met het origineel</value></data>
+  <data name="CompareWithHint" xml:space="preserve"><value>Kies de andere strip, bijvoorbeeld een andere scan van deze. Beide openen naast elkaar.</value></data>
+  <data name="CompareSearch" xml:space="preserve"><value>Zoek een boek</value></data>
+  <data name="CompareOriginal" xml:space="preserve"><value>Origineel</value></data>
+  <data name="CompareSmaller" xml:space="preserve"><value>Kleinere kopie</value></data>
+  <data name="CompareNoOriginal" xml:space="preserve"><value>Van dit boek is er geen kleinere kopie meer, dus er valt niets te vergelijken.</value></data>
+  <data name="CompareNotFound" xml:space="preserve"><value>Een van de twee boeken is er niet meer.</value></data>
+  <data name="CompareNotReadable" xml:space="preserve"><value>{0} heeft geen pagina's die getoond kunnen worden.</value></data>
+  <data name="CompareNoPage" xml:space="preserve"><value>Hier is geen pagina</value></data>
+  <data name="ComparePageFailed" xml:space="preserve"><value>Deze pagina kon niet worden geladen</value></data>
+  <data name="CompareOnlyBack" xml:space="preserve"><value>Alleen aan deze kant een pagina terug</value></data>
+  <data name="CompareOnlyForward" xml:space="preserve"><value>Alleen aan deze kant een pagina verder</value></data>
+  <data name="CompareSwap" xml:space="preserve"><value>Van kant wisselen</value></data>
+  <data name="CompareZoomIn" xml:space="preserve"><value>Inzoomen</value></data>
+  <data name="CompareZoomOut" xml:space="preserve"><value>Uitzoomen</value></data>
+  <data name="ComparePixels" xml:space="preserve"><value>{0} × {1} pixels</value></data>
+  <data name="CompareTooSmall" xml:space="preserve"><value>Dit scherm is te klein om twee strips te vergelijken. Open deze pagina op een tablet of computer.</value></data>
 </root>

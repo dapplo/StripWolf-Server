@@ -359,6 +359,14 @@ everything else in groups (`ActionMenuGroup`): Reading, Details, File. A new act
 at the bottom of the screen on a phone, where it also takes the download over from the row (`.wide-only`, `.phone-only`). A finished
 book or series has "Mark as unread" in the row. The menu is not there when it would be empty.
 
+## Comparing two books
+
+`Pages/Compare.razor` (`/compare/{left}/{right}?page=&shift=`) shows two books side by side; `original` in place of an id is the other
+side's book read from its own file instead of its smaller copy (`?rendition=original` on its pages). `Logic/PageComparison.cs` holds which
+pages stand next to each other (`shift`: how far the right side is ahead), `CompareLinks` the addresses; page and shift are kept in
+the address, replacing the history entry. `wwwroot/js/compare.js` zooms and moves both sides as one. It saves no progress. Everything that leads there has the class
+`compare-offer`, which `app.css` hides on a screen of phone size (up to 700 px wide or 500 px high); the page itself then says it needs a larger one.
+
 ## Uploads
 
 `Pages/Upload.razor` (`/upload`, in the menu for users with the `UPLOAD` role when they can see a library with a write folder or a

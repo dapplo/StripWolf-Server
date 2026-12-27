@@ -137,6 +137,17 @@ list. A name under Writer or Penciller leads to everything that person worked on
 - **Previous book** and **Next book** move through the series.
 - **Details** at the bottom holds more, when the file has it: characters, teams, places, story arc, notes.
 
+### Compare two books
+
+Do you have a comic twice, and wonder which scan is better? Press **Compare with…** in the **⋯** menu of the book page and pick the other one. Or
+press **Select** above a list, tick two books and choose **Compare**. Both open side by side.
+
+- The arrow keys, the slider or a swipe turn both.
+- The mouse wheel, two fingers or a double click zoom both to the same place; drag to move.
+- Does one scan have an extra page? Turn only that side with the small arrows below it. After that both turn together again.
+
+Your place in either book does not change. This needs a tablet or a computer; a phone's screen is too small for it.
+
 ### Read and unread
 
 The server remembers your page while you read. The last page marks the book as read. You can change it yourself with **Mark as

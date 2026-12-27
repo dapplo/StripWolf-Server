@@ -1,7 +1,15 @@
 namespace StripWolf.Server.Application.Reading;
 
 /// <summary>A book that can be read: its stored details and the verified path of its file</summary>
-public sealed record ReadableBook(BookFileInfo Info, string Path);
+/// <param name="Original">The pages come from the book's own file although it has a smaller copy (<see cref="FromOriginal"/>)</param>
+public sealed record ReadableBook(BookFileInfo Info, string Path, bool Original = false)
+{
+    /// <summary>
+    /// The same book read from its own file instead of its smaller copy (docs/architecture.md, "Smaller copies"), to compare the two;
+    /// the book as it is when it has none
+    /// </summary>
+    public ReadableBook FromOriginal() => Info.Smaller ? this with { Info = Info with { Smaller = false, ConvertedFile = null }, Original = true } : this;
+}
 
 /// <summary>
 /// Finds the pages of a book in the catalogue (the file and the page an id and a number stand for) for the page endpoints and the

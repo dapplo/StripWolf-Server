@@ -39,6 +39,8 @@ else
     {
         var kept = group.KeptBookId;
         var others = kept is null ? [] : group.Books.Where(b => b.Id != kept).ToList();
+        // the copy the others are compared with: the one to keep, else the first
+        var reference = group.Books.FirstOrDefault(b => b.Id == kept) ?? group.Books[0];
         var groupName = $"keep-{group.Reason}-{group.Key}";
         <section class="panel dup-group" @key="@(group.Reason + group.Key)" data-testid="dup-group" data-reason="@group.Reason" data-key="@group.Key" data-kept="@kept">
             <h2 class="dup-title">
@@ -79,6 +81,10 @@ else
                                     @if (kept is not null)
                                     {
                                         <span class="chip small-chip @(isKept ? "tag-ok" : "tag-warn")" data-testid="dup-role">@(isKept ? Text.DuplicateKept : Text.DuplicateToCleanUp)</span>
+                                    }
+                                    @if (book != reference && book.PagesCount > 0 && reference.PagesCount > 0 && Session.CanReadPages)
+                                    {
+                                        <a class="btn small dup-compare compare-offer" href="@CompareLinks.Books(reference.Id, book.Id)" title="@Text.CompareWithBook(reference.LibraryName + ": " + reference.Path)" data-testid="dup-compare"><Icon Name="compare" /> @Text.Compare</a>
                                     }
                                 </td>
                                 <td class="file-cell">

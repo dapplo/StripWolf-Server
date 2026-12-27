@@ -1,0 +1,96 @@
+@inherits AppComponent
+@* Picks the comic to show beside a book: opens with the books of the same ISBN and title, so another scan is often listed at once *@
+
+<Modal Title="@Text.CompareWith" OnClose="OnClose">
+    <p class="hint">@Text.CompareWithHint</p>
+    <div class="field">
+        <label for="compare-search">@Text.CompareSearch</label>
+        <input id="compare-search" type="search" autocomplete="off" autofocus maxlength="200" @bind="_query" @bind:event="oninput" @bind:after="SearchAsync" data-testid="compare-search" />
+    </div>
+    @if (_found is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_found.Count == 0)
+    {
+        <p class="muted" role="status">@Text.NothingFound</p>
+    }
+    else
+    {
+        <ul class="member-list">
+            @foreach (var book in _found)
+            {
+                <li @key="book.Id">
+                    <CoverImg Src="@Live.Cover("books", book.Id, book.ThumbnailId)" alt="" width="36" height="54" loading="lazy" decoding="async" />
+                    <span class="grow">
+                        @book.Metadata.Title
+                        <span class="muted small compare-found">@book.SeriesTitle · @book.Name</span>
+                        <span class="muted small compare-found">@Text.FileFormat(book.Media.MediaType) · @Text.Bytes(book.SizeBytes) · @Text.PagesCount(book.Media.PagesCount)</span>
+                    </span>
+                    <a class="btn small" href="@CompareLinks.Books(Book.Id, book.Id)" aria-label="@Text.CompareWithBook(book.Name)" data-testid="compare-pick">@Text.Compare</a>
+                </li>
+            }
+        </ul>
+    }
+</Modal>
+
+@code {
+    private const int Shown = 20;
+
+    [Parameter, EditorRequired] public BookDto Book { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string _query = "";
+    private List<BookDto>? _found;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _query = Book.Metadata.Title;
+        var token = Token;
+        await TryAsync(async () =>
+        {
+            var sameIsbn = Book.Metadata.Isbn is { Length: > 0 } isbn ? await FindAsync(isbn, token) : [];
+            var sameTitle = await FindAsync(_query, token);
+            if (!token.IsCancellationRequested)
+            {
+                _found = sameIsbn.Concat(sameTitle).DistinctBy(book => book.Id).Take(Shown).ToList();
+            }
+        });
+        // a failure was told; the search box still works
+        if (!token.IsCancellationRequested)
+        {
+            _found ??= [];
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        var token = RestartToken();
+        if (_query.Trim().Length < 2)
+        {
+            _found = [];
+            return;
+        }
+        try
+        {
+            await Task.Delay(300, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return; // more was typed
+        }
+        await TryAsync(async () =>
+        {
+            var found = await FindAsync(_query, token);
+            if (!token.IsCancellationRequested)
+            {
+                _found = found;
+            }
+        });
+    }
+
+    /// <summary>The books with these words, without this one and those that have no pages to show</summary>
+    private async Task<List<BookDto>> FindAsync(string words, CancellationToken token) =>
+        (await Api.BooksListAsync(new SearchBody().WithoutTrash().FullText(words).ToJson(), 0, Shown + 1, null, token)).Content
+            .Where(book => book.Id != Book.Id && book.Media is { Status: "READY", PagesCount: > 0 }).Take(Shown).ToList();
+}

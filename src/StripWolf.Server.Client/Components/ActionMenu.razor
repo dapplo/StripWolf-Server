@@ -1,6 +1,6 @@
 @* The "⋯" menu at the end of a page's action row (book, series): the actions that need no button of their own, as buttons and links
    in ActionMenuGroups. A choice, Escape or a click beside it closes the menu; on a phone it lies at the bottom of the screen. *@
-<div class="account-menu more-actions" @onkeydown="OnKeyAsync">
+<div class="account-menu more-actions @Class" @onkeydown="OnKeyAsync">
     <button type="button" class="btn icon-only" aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")" aria-label="@Text.MoreActions" title="@Text.MoreActions"
             data-testid="more-actions" @ref="_button" @onclick="() => _open = !_open"><Icon Name="more" /></button>
     @if (_open)
@@ -12,6 +12,9 @@
 
 @code {
     [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>More classes, such as one that hides the menu on some screens</summary>
+    [Parameter] public string? Class { get; set; }
 
     private bool _open;
     private ElementReference _button;
