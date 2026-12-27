@@ -6,12 +6,12 @@
 {
     @if (kept.Count < Keepable.Count)
     {
-        <button type="button" class="btn" title="@Text.KeepOfflineHint" @onclick="KeepAsync" data-testid="keep-offline"><Icon Name="download" /> @Text.KeepOffline</button>
+        <button type="button" class="btn icon-only" aria-label="@Text.KeepOffline" title="@($"{Text.KeepOffline}: {Text.KeepOfflineHint}")" @onclick="KeepAsync" data-testid="keep-offline"><Icon Name="offline" /></button>
     }
     @if (kept.Count > 0)
     {
-        <button type="button" class="btn" @onclick="RemoveAsync" data-testid="remove-offline"><Icon Name="delete" /> @Text.RemoveOffline</button>
-        <a class="btn ghost" href="downloads" data-testid="offline-state">@(SeriesTitle is null ? Text.OfflineState(kept[0]) : Text.OfflineOf(kept.Count(b => b.Complete), kept.Count))</a>
+        <button type="button" class="btn icon-only kept" aria-label="@Text.RemoveOffline" title="@Text.RemoveOffline" @onclick="RemoveAsync" data-testid="remove-offline"><Icon Name="offline-kept" /></button>
+        <a class="btn ghost row-note" href="downloads" data-testid="offline-state">@(SeriesTitle is null ? Text.OfflineState(kept[0]) : Text.OfflineOf(kept.Count(b => b.Complete), kept.Count))</a>
     }
 }
 @if (_choosing)

@@ -58,90 +58,116 @@ else
             <h1 tabindex="-1">@m.Title</h1>
             <div class="subtitle">#@m.Number · @Text.PagesCount(pages)@(_book.ReadProgress is { Completed: false } p ? " · " + Text.ProgressText(p.Page, pages) : _book.ReadProgress is { Completed: true } ? " · " + Text.Read : "")</div>
             <div class="btn-row">
-                @if (Readable && Session.CanReadPages)
+                @* one row: what a reader uses most as icons, everything else in the menu at its end (docs/client.md, "The action row") *@
+                @if (CanRead)
                 {
-                    @if (_book.ReadProgress is { Completed: false } inProgress)
-                    {
-                        <a class="btn primary" href="@ReaderHref(null)"><Icon Name="play" /> @Text.Continue</a>
-                        <a class="btn" href="@ReaderHref(1)">@Text.ReadFromStart</a>
-                    }
-                    else
-                    {
-                        <a class="btn primary" href="@ReaderHref(1)"><Icon Name="play" /> @(_book.ReadProgress is null ? Text.StartReading : Text.ReadAgain)</a>
-                    }
+                    <a class="btn primary" href="@ReaderHref(InProgress ? null : 1)"><Icon Name="play" /> @(InProgress ? Text.Continue : _book.ReadProgress is null ? Text.StartReading : Text.ReadAgain)</a>
                 }
-                @if (Readable && Session.CanReadPages && Session.CanEditPanels)
+                @if (_book.ReadProgress is { Completed: true })
                 {
-                    <a class="btn" href="@($"book/{Esc(_book.Id)}/panels")" data-testid="edit-panels"><Icon Name="panels" /> @Text.EditPanels</a>
+                    <button type="button" class="btn icon-only" aria-label="@Text.MarkUnread" title="@Text.MarkUnread" @onclick="() => MarkAsync(false)"><Icon Name="undo" /></button>
                 }
-                @if (_book.ReadProgress is not { Completed: true })
+                else
                 {
-                    <button type="button" class="btn" @onclick="() => MarkAsync(true)"><Icon Name="check" /> @Text.MarkRead</button>
-                }
-                @if (_book.ReadProgress is not null)
-                {
-                    <button type="button" class="btn" @onclick="() => MarkAsync(false)"><Icon Name="undo" /> @Text.MarkUnread</button>
+                    <button type="button" class="btn icon-only" aria-label="@Text.MarkRead" title="@Text.MarkRead" @onclick="() => MarkAsync(true)"><Icon Name="check" /></button>
                 }
                 <KeepOffline Books="[_book]" />
                 @if (Session.CanDownload)
                 {
-                    // the CBZ is the default download whenever there is one; the book's own file stays one click away
-                    @if (_book.Original is { } own)
-                    {
-                        <a class="btn" href="@ApiClient.FileUrl(_book.Id)" download data-testid="download-cbz"><Icon Name="download" /> @Text.DownloadCbz</a>
-                        <a class="btn" href="@ApiClient.OriginalUrl(_book.Id)" download data-testid="download-original"><Icon Name="download" /> @Text.DownloadOriginal(own.MediaType)</a>
-                    }
-                    else if (Convertible && _conversion is { State: "ready" })
-                    {
-                        <a class="btn" href="@ApiClient.CbzUrl(_book.Id)" download data-testid="download-cbz"><Icon Name="download" /> @Text.DownloadCbz</a>
-                        <a class="btn" href="@ApiClient.OriginalUrl(_book.Id)" download data-testid="download-original"><Icon Name="download" /> @Text.DownloadOriginal(_book.Media.MediaType)</a>
-                    }
-                    else
-                    {
-                        <a class="btn" href="@ApiClient.FileUrl(_book.Id)" download data-testid="download"><Icon Name="download" /> @Text.Download</a>
-                        @if (Convertible && _conversion is { State: "queued" or "running" } running)
-                        {
-                            <span class="btn ghost" role="status" aria-live="polite" data-testid="cbz-progress">@Text.Converting(running.PagesDone, running.PagesTotal)</span>
-                        }
-                        else if (Convertible)
-                        {
-                            <button type="button" class="btn" @onclick="StartConversionAsync" data-testid="prepare-cbz"><Icon Name="download" /> @Text.PrepareCbz</button>
-                        }
-                    }
+                    @* the CBZ whenever there is one; on a phone the menu has it instead, unless there is no menu *@
+                    <a class="btn icon-only @(HasPhoneMenu ? "wide-only" : "")" href="@DownloadHref" download aria-label="@DownloadLabel" title="@DownloadLabel" data-testid="@(HasCbz ? "download-cbz" : "download")"><Icon Name="download" /></a>
                 }
                 @if (Session.IsAdmin)
                 {
-                    <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
-                    <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditDetails</button>
-                    <button type="button" class="btn" @onclick="() => _changingCover = true" data-testid="change-cover"><Icon Name="image" /> @Text.ChangeCover</button>
-                    <button type="button" class="btn" title="@Text.MoveHint" @onclick="() => _moving = true" data-testid="move-book"><Icon Name="library" /> @Text.MoveToSeries</button>
-                    @if (_book.Metadata.Isbn.Length > 0)
-                    {
-                        <button type="button" class="btn" title="@Text.LookupIsbnHint" disabled="@_lookingUp" data-testid="lookup-isbn" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupIsbn</button>
-                    }
-                    else if (_isbnLookup is { Isbn.Length: 19 })
-                    {
-                        @* a comic without an ISBN that was looked up by the UPC of its barcode (docs/isbn-lookup.md, "UPC lookup") *@
-                        <button type="button" class="btn" title="@Text.LookupUpcHint" disabled="@_lookingUp" data-testid="lookup-upc" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupUpc</button>
-                    }
-                    @if (_fileDetails is { State: "WRITABLE" or "CONVERTED", Changes.Count: > 0 } or { State: "CONVERT" })
-                    {
-                        @* docs/comicinfo.md, "Writing details into the files" *@
-                        <button type="button" class="btn" title="@Text.WriteDetailsToFileHint(_fileDetails.State, _fileDetails.Changes)" disabled="@_writingDetails"
-                                data-testid="write-file-details" @onclick="() => _confirmDetails = true"><Icon Name="save" /> @Text.WriteDetailsToFile</button>
-                    }
+                    <button type="button" class="btn icon-only" aria-label="@Text.EditDetails" title="@Text.EditDetails" @onclick="() => _editing = true"><Icon Name="edit" /></button>
                 }
-                @if (_file is { CanReplace: true } && Session.CanUpload && Session.CanReplaceBooks)
+                @if (HasMenu)
                 {
-                    <a class="btn" href="@($"upload?replace={Esc(_book.Id)}")" data-testid="replace-book"><Icon Name="upload" /> @Text.ReplaceFile</a>
+                    <ActionMenu Class="@(HasPhoneMenu ? null : "compare-offer")">
+                        @if (HasReadingActions || Session.CanDownload)
+                        {
+                            <ActionMenuGroup Label="@Text.Reading" Class="@(HasReadingActions ? null : "phone-only")">
+                                @if (InProgress && CanRead)
+                                {
+                                    <a role="menuitem" href="@ReaderHref(1)"><Icon Name="play" /> @Text.ReadFromStart</a>
+                                }
+                                @if (InProgress)
+                                {
+                                    <button type="button" role="menuitem" @onclick="() => MarkAsync(false)"><Icon Name="undo" /> @Text.MarkUnread</button>
+                                }
+                                @if (Session.IsAdmin)
+                                {
+                                    <button type="button" role="menuitem" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
+                                }
+                                @if (Session.CanDownload)
+                                {
+                                    <a role="menuitem" class="phone-only" href="@DownloadHref" download><Icon Name="download" /> @DownloadLabel</a>
+                                    @if (HasCbz)
+                                    {
+                                        <a role="menuitem" href="@ApiClient.OriginalUrl(_book.Id)" download data-testid="download-original"><Icon Name="download" /> @Text.DownloadOriginal(_book.Original?.MediaType ?? _book.Media.MediaType)</a>
+                                    }
+                                    else if (CanPrepareCbz)
+                                    {
+                                        <button type="button" role="menuitem" @onclick="StartConversionAsync" data-testid="prepare-cbz"><Icon Name="download" /> @Text.PrepareCbz</button>
+                                    }
+                                }
+                            </ActionMenuGroup>
+                        }
+                        @if (CanRead || Session.IsAdmin)
+                        {
+                            <ActionMenuGroup Label="@Text.Details" Class="@(CanEditPanels || Session.IsAdmin ? null : "compare-offer")">
+                                @if (CanEditPanels)
+                                {
+                                    <a role="menuitem" href="@($"book/{Esc(_book.Id)}/panels")" data-testid="edit-panels"><Icon Name="panels" /> @Text.EditPanels</a>
+                                }
+                                @if (Session.IsAdmin)
+                                {
+                                    <button type="button" role="menuitem" @onclick="() => _changingCover = true" data-testid="change-cover"><Icon Name="image" /> @Text.ChangeCover</button>
+                                    <button type="button" role="menuitem" title="@Text.MoveHint" @onclick="() => _moving = true" data-testid="move-book"><Icon Name="library" /> @Text.MoveToSeries</button>
+                                    @if (_book.Metadata.Isbn.Length > 0)
+                                    {
+                                        <button type="button" role="menuitem" title="@Text.LookupIsbnHint" disabled="@_lookingUp" data-testid="lookup-isbn" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupIsbn</button>
+                                    }
+                                    else if (_isbnLookup is { Isbn.Length: 19 })
+                                    {
+                                        @* a comic without an ISBN that was looked up by the UPC of its barcode (docs/isbn-lookup.md, "UPC lookup") *@
+                                        <button type="button" role="menuitem" title="@Text.LookupUpcHint" disabled="@_lookingUp" data-testid="lookup-upc" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupUpc</button>
+                                    }
+                                }
+                                @if (CanRead)
+                                {
+                                    <button type="button" role="menuitem" class="compare-offer" title="@Text.CompareWithHint" @onclick="() => _comparing = true" data-testid="compare-with"><Icon Name="compare" /> @Text.CompareWith</button>
+                                }
+                            </ActionMenuGroup>
+                        }
+                        @if (Session.IsAdmin || CanReplace || _file is { CanDelete: true })
+                        {
+                            <ActionMenuGroup Label="@Text.File">
+                                @if (Session.IsAdmin && _fileDetails is { State: "WRITABLE" or "CONVERTED", Changes.Count: > 0 } or { State: "CONVERT" })
+                                {
+                                    @* docs/comicinfo.md, "Writing details into the files" *@
+                                    <button type="button" role="menuitem" title="@Text.WriteDetailsToFileHint(_fileDetails.State, _fileDetails.Changes)" disabled="@_writingDetails"
+                                            data-testid="write-file-details" @onclick="() => _confirmDetails = true"><Icon Name="save" /> @Text.WriteDetailsToFile</button>
+                                }
+                                @if (CanReplace)
+                                {
+                                    <a role="menuitem" href="@($"upload?replace={Esc(_book.Id)}")" data-testid="replace-book"><Icon Name="upload" /> @Text.ReplaceFile</a>
+                                }
+                                @if (Session.IsAdmin)
+                                {
+                                    <button type="button" role="menuitem" title="@Text.IgnoreThisFileHint" data-testid="ignore-book" @onclick="() => _ignoring = true"><Icon Name="block" /> @Text.IgnoreThisFile</button>
+                                }
+                                @if (_file is { CanDelete: true })
+                                {
+                                    <button type="button" role="menuitem" class="danger" @onclick="() => _deletingFile = true"><Icon Name="delete" /> @Text.DeleteFile</button>
+                                }
+                            </ActionMenuGroup>
+                        }
+                    </ActionMenu>
                 }
-                @if (_file is { CanDelete: true })
+                @if (Session.CanDownload && Converting is { } running)
                 {
-                    <button type="button" class="btn danger" @onclick="() => _deletingFile = true"><Icon Name="delete" /> @Text.DeleteFile</button>
-                }
-                @if (Session.IsAdmin)
-                {
-                    <button type="button" class="btn" title="@Text.IgnoreThisFileHint" data-testid="ignore-book" @onclick="() => _ignoring = true">@Text.IgnoreThisFile</button>
+                    <span class="btn ghost row-note" role="status" aria-live="polite" data-testid="cbz-progress">@Text.Converting(running.PagesDone, running.PagesTotal)</span>
                 }
             </div>
             @if (_file is { Supersedes: { } original })
@@ -198,7 +224,7 @@ else
                 }
                 <dt>@Text.Pages</dt><dd>@pages</dd>
                 <dt>@Text.Size</dt><dd>@_book.Size</dd>
-                <dt>@Text.Format</dt><dd data-testid="format">@(_book.Original is { } converted ? Text.ConvertedFrom(converted.MediaType) : Text.FormatName(_book.Media))@(IsTextEpub ? "" : IsSolid && Readable ? $" ({Text.SolidState(_conversion?.State)})" : $" ({Text.MediaStatus(_book.Media.Status)})")@if (Readable && Session.CanReadPages) { @(" ")<button type="button" class="btn small compare-offer" title="@Text.CompareWithHint" @onclick="() => _comparing = true" data-testid="compare-with">@Text.CompareWith</button> }</dd>
+                <dt>@Text.Format</dt><dd data-testid="format">@(_book.Original is { } converted ? Text.ConvertedFrom(converted.MediaType) : Text.FormatName(_book.Media))@(IsTextEpub ? "" : IsSolid && Readable ? $" ({Text.SolidState(_conversion?.State)})" : $" ({Text.MediaStatus(_book.Media.Status)})")</dd>
                 @if (_showLocations)
                 {
                     <dt>@Text.File</dt><dd class="small mono path" data-testid="book-file">@if (_file is { Writable: false }) { <span class="lock-note" title="@Text.ReadOnlyHint"><Icon Name="lock" /></span> }@_book.Url</dd>
@@ -439,6 +465,35 @@ else
     private bool IsSolid => _book is { Media.Solid: true };
 
     private StripWolf.Server.Contracts.StripWolf.ConversionStatusDto? _conversion;
+
+    // what the action row offers
+
+    private bool CanRead => Readable && Session.CanReadPages;
+
+    private bool InProgress => _book is { ReadProgress: { Completed: false } };
+
+    private bool CanEditPanels => CanRead && Session.CanEditPanels;
+
+    private bool CanReplace => _file is { CanReplace: true } && Session.CanUpload && Session.CanReplaceBooks;
+
+    /// <summary>There is a CBZ beside the book's own file: the CBZ is the default download, the own file stays in the menu</summary>
+    private bool HasCbz => _book is { Original: not null } || (Convertible && _conversion is { State: "ready" });
+
+    /// <summary>The conversion for the CBZ download while it waits or runs</summary>
+    private StripWolf.Server.Contracts.StripWolf.ConversionStatusDto? Converting => !HasCbz && Convertible && _conversion is { State: "queued" or "running" } running ? running : null;
+
+    private bool CanPrepareCbz => Convertible && !HasCbz && Converting is null;
+
+    private string DownloadHref => _book is { Original: null } && HasCbz ? ApiClient.CbzUrl(_book.Id) : ApiClient.FileUrl(_book!.Id);
+
+    private string DownloadLabel => HasCbz ? Text.DownloadCbz : Text.Download;
+
+    private bool HasReadingActions => InProgress || Session.IsAdmin || (Session.CanDownload && (HasCbz || CanPrepareCbz));
+
+    private bool HasMenu => HasPhoneMenu || CanRead;
+
+    /// <summary>Whether the menu has anything on a phone, which offers no comparing; the download alone, which it takes over there, is not enough</summary>
+    private bool HasPhoneMenu => HasReadingActions || CanEditPanels || CanReplace || _file is { CanDelete: true };
 
     protected override void OnInitialized()
     {

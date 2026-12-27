@@ -32,13 +32,14 @@ else
                 {
                     <a class="btn primary" href="@ReaderHref(next)"><Icon Name="play" /> @ContinueLabel</a>
                 }
+                @* one row as on the book page: icons, everything else in the menu at its end (docs/client.md, "The action row") *@
                 @if (_series.BooksReadCount < _series.BooksCount)
                 {
-                    <button type="button" class="btn" @onclick="() => MarkAsync(true)"><Icon Name="check" /> @Text.MarkRead</button>
+                    <button type="button" class="btn icon-only" aria-label="@Text.MarkRead" title="@Text.MarkRead" @onclick="() => MarkAsync(true)"><Icon Name="check" /></button>
                 }
-                @if (_series.BooksReadCount + _series.BooksInProgressCount > 0)
+                else if (_series.BooksCount > 0)
                 {
-                    <button type="button" class="btn" @onclick="() => MarkAsync(false)"><Icon Name="undo" /> @Text.MarkUnread</button>
+                    <button type="button" class="btn icon-only" aria-label="@Text.MarkUnread" title="@Text.MarkUnread" @onclick="() => MarkAsync(false)"><Icon Name="undo" /></button>
                 }
                 @if (_books is { Count: > 0 })
                 {
@@ -46,15 +47,36 @@ else
                 }
                 @if (Session.IsAdmin)
                 {
-                    <button type="button" class="btn" @onclick="() => _addToCollection = true"><Icon Name="collections" /> @Text.AddToCollection</button>
-                    <button type="button" class="btn" @onclick="() => _shelves = true"><Icon Name="shelf" /> @Text.ShelvesButton</button>
-                    <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditMetadata</button>
-                    <button type="button" class="btn" @onclick="() => _changingCover = true" data-testid="change-cover"><Icon Name="image" /> @Text.ChangeCover</button>
-                    @* docs/isbn-lookup.md, "Find in catalogue" *@
-                    <button type="button" class="btn" title="@Text.FindInCatalogueHint" data-testid="find-in-catalogue" @onclick="() => _matching = true"><Icon Name="search" /> @Text.FindInCatalogue</button>
-                    @* docs/comicinfo.md, "Writing details into the files" *@
-                    <button type="button" class="btn" title="@Text.WriteSeriesDetailsHint" data-testid="write-series-file-details"
-                            @onclick="() => _confirmDetails = true"><Icon Name="save" /> @Text.WriteSeriesDetails</button>
+                    <button type="button" class="btn icon-only" aria-label="@Text.EditMetadata" title="@Text.EditMetadata" @onclick="() => _editing = true"><Icon Name="edit" /></button>
+                }
+                @if (PartlyRead || Session.IsAdmin)
+                {
+                    <ActionMenu>
+                        <ActionMenuGroup Label="@Text.Reading">
+                            @if (PartlyRead)
+                            {
+                                <button type="button" role="menuitem" @onclick="() => MarkAsync(false)"><Icon Name="undo" /> @Text.MarkUnread</button>
+                            }
+                            @if (Session.IsAdmin)
+                            {
+                                <button type="button" role="menuitem" @onclick="() => _addToCollection = true"><Icon Name="collections" /> @Text.AddToCollection</button>
+                                <button type="button" role="menuitem" @onclick="() => _shelves = true"><Icon Name="shelf" /> @Text.ShelvesButton</button>
+                            }
+                        </ActionMenuGroup>
+                        @if (Session.IsAdmin)
+                        {
+                            <ActionMenuGroup Label="@Text.Details">
+                                <button type="button" role="menuitem" @onclick="() => _changingCover = true" data-testid="change-cover"><Icon Name="image" /> @Text.ChangeCover</button>
+                                @* docs/isbn-lookup.md, "Find in catalogue" *@
+                                <button type="button" role="menuitem" title="@Text.FindInCatalogueHint" data-testid="find-in-catalogue" @onclick="() => _matching = true"><Icon Name="search" /> @Text.FindInCatalogue</button>
+                            </ActionMenuGroup>
+                            <ActionMenuGroup Label="@Text.File">
+                                @* docs/comicinfo.md, "Writing details into the files" *@
+                                <button type="button" role="menuitem" title="@Text.WriteSeriesDetailsHint" data-testid="write-series-file-details"
+                                        @onclick="() => _confirmDetails = true"><Icon Name="save" /> @Text.WriteSeriesDetails</button>
+                            </ActionMenuGroup>
+                        }
+                    </ActionMenu>
                 }
             </div>
             <dl class="meta">
@@ -396,6 +418,9 @@ else
     private string BackHref => History.Previous(IsThisSeries) ?? LibraryHref;
 
     private string BrowseHref(string kind, string value) => $"libraries/{Esc(_series!.LibraryId)}?{kind}={Esc(value)}";
+
+    /// <summary>Some books are read or begun and some are not: both marks make sense, "read" in the row and "unread" in the menu</summary>
+    private bool PartlyRead => _series is { } series && series.BooksReadCount < series.BooksCount && series.BooksReadCount + series.BooksInProgressCount > 0;
 
     private async Task MarkAsync(bool read)
     {

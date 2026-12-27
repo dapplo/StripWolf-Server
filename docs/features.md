@@ -554,7 +554,7 @@ can also:
 **Comparing two books side by side.** To judge two scans of the same comic, or a smaller copy against its original:
 
 - **Compare** when exactly two books are selected in a list, for example on "Find books" after a search;
-- **Compare with…** on a book page, which lists the books with the same ISBN or title first and searches for any other;
+- **Compare with…** in the **⋯** menu of a book page, which lists the books with the same ISBN or title first and searches for any other;
 - **Compare** next to a book in a group of duplicates, with the copy to keep (else the first one);
 - **Compare with the original** after "Make smaller", and for an uploaded book that replaced another.
 
@@ -668,8 +668,8 @@ it to one library or shelf.
 ![The reader with the bookmarks panel open; the thumbnail strip labels the inner cover, cover, ad, letters and back cover pages](images/reader-bookmarks.png)
 *Bookmarks and page types from ComicInfo.xml: the bookmark list, marks on the slider and labelled thumbnails.*
 
-![A book page with the actions Read, Edit panels, Mark as read, Keep offline, Download, Add to read list, Edit details, Change cover, Move to another series and Ignore this file](images/book-page.png)
-*A book page as an admin sees it. The "Details" block below holds the extra ComicInfo fields.*
+![A book page with one row of actions (Read, and icons for mark as read, keep offline, download and edit) and the open More menu with the actions for reading, details and the file](images/book-page.png)
+*A book page as an admin sees it, with its **⋯** menu open: the row holds what is used most, the menu the rest. The "Details" block below holds the extra ComicInfo fields.*
 
 ## Uploads, replacing and deleting
 
@@ -745,7 +745,7 @@ smaller copy. **The original stays** until you have checked the result: **Compar
 Either way it stays the same book, with its read progress, details and lists. The library needs a write folder (or a writable
 root); PDFs and EPUBs are not offered. After a restart of the server, a copy that was still waiting has to be asked for again.
 
-![The book page of an oversized comic after "Make smaller": both sizes, and the buttons to go back or to delete the original](images/make-smaller.png)
+![The note on the book page of an oversized comic after "Make smaller": both sizes, and the buttons to go back or to delete the original](images/make-smaller.png)
 *The smaller copy is ready; the original is still there.*
 
 **Replace the originals** (**Libraries**, **Conversions**, admins). Converted books and smaller copies keep their original on the

@@ -1,0 +1,13 @@
+@* A part of an ActionMenu with its heading *@
+<div role="group" class="menu-group @Class" aria-label="@Label">
+    <div class="menu-heading" aria-hidden="true">@Label</div>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>More classes, such as one that hides the group on the screens that hide everything in it</summary>
+    [Parameter] public string? Class { get; set; }
+}

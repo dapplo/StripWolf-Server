@@ -22,6 +22,12 @@ allow(404, /^\/api\/stripwolf\/v1\/books\/[^/]+\/(previous|next)$/);
 // a book no barcode was found in, or the text recognition has nothing to say about: the admin's book page asks for both
 allow(404, /^\/api\/stripwolf\/v1\/admin\/books\/[^/]+\/(barcode|ocr)$/);
 
+/** Opens the "⋯" menu at the end of a book or series page's action row */
+async function openMore(page) {
+  await page.getByTestId('more-actions').click();
+  await page.getByRole('menu', { name: 'More' }).waitFor();
+}
+
 step('claim', async (state) => {
   const page = state.page = await newPage(state.browser, 'admin');
   await page.goto('/');
@@ -545,6 +551,30 @@ step('book-page', async (state) => {
   await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'book cover');
   await assertCoversWhole(page, '.detail .cover img', 'book page', 1);
   await shot(page, 'book');
+  // the actions are one row on a desktop and on a phone, the rest is in the menu at its end
+  const row = page.locator('.detail .btn-row').first();
+  const more = page.getByTestId('more-actions');
+  const menu = page.getByRole('menu', { name: 'More' });
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    assert.ok((await row.boundingBox()).height < 50, `one row of actions at ${viewport.width} px`);
+    await openMore(page);
+    const box = await menu.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, `the menu fits at ${viewport.width} px`);
+    assert.equal(await menu.getByRole('menuitem', { name: 'Download', exact: true }).isVisible(), viewport.width < 640, 'the download is in the menu on a phone only');
+    await shot(page, 'book-more');
+    // Escape closes it and leaves the keyboard on the button
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.count(), 0, 'Escape closes the menu');
+    assert.ok(await more.evaluate((e) => e === document.activeElement), 'the focus is back on the button');
+  }
+  // a choice closes it too
+  await openMore(page);
+  await menu.getByRole('menuitem', { name: 'Change cover' }).click();
+  await page.getByRole('dialog').waitFor();
+  assert.equal(await menu.count(), 0, 'a choice closes the menu');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
 });
 
 step('file-locations', async (state) => {
@@ -2024,6 +2054,7 @@ step('compare', async (state) => {
 
   // from the book page, with a search
   await page.goto(`/book/${first.id}`);
+  await openMore(page);
   await page.getByTestId('compare-with').click();
   await page.getByTestId('compare-search').fill(second.metadata.title);
   await waitFor(async () => (await page.locator(`a[data-testid=compare-pick][href*="${second.id}"]`).count()) === 1, 'the other book');
@@ -2048,6 +2079,7 @@ step('compare', async (state) => {
     }
     await page.goto(`/book/${first.id}`);
     await page.getByTestId('format').waitFor();
+    await openMore(page);
     assert.equal(await page.getByTestId('compare-with').isVisible(), false);
   } finally {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -2062,14 +2094,16 @@ step('collections-crud', async (state) => {
   // add a series to a new collection from the series page
   const kites = await seriesByTitle(page, 'Paper Kites');
   await page.goto(`/series/${kites.id}`);
-  await page.getByRole('button', { name: 'Add to collection' }).click();
+  await openMore(page);
+  await page.getByRole('menuitem', { name: 'Add to collection' }).click();
   await page.fill('#new-collection', 'E2E Favourites');
   await page.getByRole('button', { name: 'Create and add' }).click();
   await page.locator('dl.meta').getByRole('link', { name: 'E2E Favourites' }).waitFor();
   // add a second series to the existing collection
   const harbor = await seriesByTitle(page, 'Quiet Harbor');
   await page.goto(`/series/${harbor.id}`);
-  await page.getByRole('button', { name: 'Add to collection' }).click();
+  await openMore(page);
+  await page.getByRole('menuitem', { name: 'Add to collection' }).click();
   await page.getByRole('dialog').locator('li', { hasText: 'E2E Favourites' }).getByRole('button', { name: 'Add to collection' }).click();
   await page.locator('dl.meta').getByRole('link', { name: 'E2E Favourites' }).click();
   await page.getByRole('heading', { name: 'E2E Favourites' }).waitFor();
@@ -2115,14 +2149,16 @@ step('readlists-crud', async (state) => {
   // add a book to a new read list from the book page
   const book = state.kitesBooks[2];
   await page.goto(`/book/${book.id}`);
-  await page.getByRole('button', { name: 'Add to read list' }).click();
+  await openMore(page);
+  await page.getByRole('menuitem', { name: 'Add to read list' }).click();
   await page.fill('#new-readlist', 'E2E Tonight');
   await page.getByRole('button', { name: 'Create and add' }).click();
   await page.getByRole('link', { name: 'E2E Tonight' }).waitFor();
   // and a second book to it
   const other = state.longBooks[1];
   await page.goto(`/book/${other.id}`);
-  await page.getByRole('button', { name: 'Add to read list' }).click();
+  await openMore(page);
+  await page.getByRole('menuitem', { name: 'Add to read list' }).click();
   await page.getByRole('dialog').locator('li', { hasText: 'E2E Tonight' }).getByRole('button', { name: 'Add to read list' }).click();
   await page.getByRole('link', { name: 'E2E Tonight' }).click();
   await page.getByRole('heading', { name: 'E2E Tonight' }).waitFor();
@@ -2640,7 +2676,8 @@ step('shelves', async (state) => {
   // put a series on a new shelf from its page: the shelf is made with its name as label
   const kites = await seriesByTitle(page, 'Paper Kites');
   await page.goto(`/series/${kites.id}`);
-  await page.getByRole('button', { name: 'Shelves', exact: true }).click();
+  await openMore(page);
+  await page.getByRole('menuitem', { name: 'Shelves', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Shelves' });
   await dialog.locator('#new-shelf').fill('Bedtime');
   await dialog.getByRole('button', { name: 'Create and add' }).click();
@@ -2912,7 +2949,8 @@ step('uploads', async (state) => {
   const bigBefore = fs.statSync(bigPath);
   await page.goto(`/book/${bookId}`);
   await page.getByRole('button', { name: 'Edit details' }).waitFor();
-  await page.getByRole('link', { name: 'Replace with another file…' }).click();
+  await openMore(page);
+  await page.getByRole('menuitem', { name: 'Replace with another file…' }).click();
   await page.getByText('with another file').first().waitFor();
   await page.getByTestId('replace-explained').getByText('never changed or deleted').waitFor();
   await page.setInputFiles('#upload-files', path.join(uploadSource, 'replacement.cbz'));
@@ -2938,7 +2976,8 @@ step('uploads', async (state) => {
   await page.getByTestId('superseded-note').waitFor();
   // deleting the new file brings the original back
   await page.goto(`/book/${replacingId}`);
-  await page.getByRole('button', { name: 'Delete file' }).click();
+  await openMore(page);
+  await page.getByRole('menuitem', { name: 'Delete file' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
   await page.waitForURL(`**/libraries/${uploads.id}`);
   assert.deepEqual((await booksOf(page, book.seriesId)).map((b) => b.id), [bookId], 'the original is back');
@@ -2952,8 +2991,11 @@ step('uploads', async (state) => {
   assert.equal(originalFile.writable, false);
   assert.equal(originalFile.canDelete, false);
   await page.goto(`/book/${original.id}`);
-  assert.equal(await page.getByRole('button', { name: 'Delete file' }).count(), 0, 'no delete for read-only files');
-  await page.getByRole('link', { name: 'Replace with another file…' }).click();
+  await openMore(page);
+  assert.equal(await page.getByRole('menuitem', { name: 'Delete file' }).count(), 0, 'no delete for read-only files');
+  await page.keyboard.press('Escape');
+  await openMore(page);
+  await page.getByRole('menuitem', { name: 'Replace with another file…' }).click();
   await page.getByText('with another file').first().waitFor();
   await page.setInputFiles('#upload-files', path.join(uploadSource, 'replacement.cbz'));
   await page.getByRole('dialog').getByText('never changed or deleted').waitFor();
@@ -2970,14 +3012,16 @@ step('uploads', async (state) => {
 
   // delete the superseding file: the original comes back
   await page.goto(`/book/${supersedingId}`);
-  await page.getByRole('button', { name: 'Delete file' }).click();
+  await openMore(page);
+  await page.getByRole('menuitem', { name: 'Delete file' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
   await page.waitForURL(`**/libraries/${uploads.id}`);
   assert.equal((await booksOf(page, state.kitesBooks[0].seriesId)).length, kites.length, 'the original is back');
 
   // delete the uploaded book: file and book are gone
   await page.goto(`/book/${bookId}`);
-  await page.getByRole('button', { name: 'Delete file' }).click();
+  await openMore(page);
+  await page.getByRole('menuitem', { name: 'Delete file' }).click();
   await page.getByRole('dialog').getByText('cannot be undone').waitFor();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
   await page.waitForURL(`**/libraries/${uploads.id}`);
@@ -3159,7 +3203,9 @@ step('documents', async (state) => {
   await page.getByTestId('text-book').getByText('This is a text book; download it to read.').waitFor();
   await page.getByTestId('format').getByText('Book (text)').waitFor();
   assert.equal(await page.getByRole('link', { name: 'Read', exact: true }).count(), 0, 'a text EPUB has no reader');
+  await openMore(page);
   assert.equal(await page.getByTestId('prepare-cbz').count(), 0, 'a text EPUB is never converted');
+  await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Download', exact: true }).waitFor();
   await shot(page, 'book-text-epub');
 
@@ -3184,7 +3230,8 @@ step('documents', async (state) => {
   // download as CBZ: prepared on request (or already, because the reader opened the PDF), then a real download
   await page.goto(`/book/${pdf.id}`);
   await page.getByTestId('format').waitFor();
-  if (await page.getByTestId('prepare-cbz').count()) {
+  if (await page.getByTestId('download-cbz').count() === 0 && await page.getByTestId('cbz-progress').count() === 0) {
+    await openMore(page);
     await page.getByTestId('prepare-cbz').click();
   }
   await page.getByTestId('download-cbz').waitFor({ timeout: 60000 });
@@ -3198,7 +3245,9 @@ step('documents', async (state) => {
   assert.ok(comicInfo.includes('<Title>Paper Planes: Take-off</Title>'), 'the PDF title is used');
   assert.ok(zipEntry(cbz, '0001.jpg').length > 1000, 'pages are named in order');
   // the book's own file stays one click away; the default download is the original too, as this CBZ is only in the conversion cache
+  await openMore(page);
   await page.getByTestId('download-original').waitFor();
+  await page.keyboard.press('Escape');
   const original = await page.evaluate(async (id) => {
     const r = await fetch(`/api/stripwolf/v1/books/${id}/file`);
     const bytes = new Uint8Array(await r.arrayBuffer());
@@ -3979,6 +4028,7 @@ step('panel-editor', async (state) => {
   const library = (await api(page, 'GET', '/api/stripwolf/v1/libraries')).json.find((l) => l.name === 'Panels').id;
   const book = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json.content[0];
   await page.goto(`/book/${book.id}`);
+  await openMore(page);
   await page.getByTestId('edit-panels').click();
   await page.waitForURL(`**/book/${book.id}/panels`);
   await page.locator('[data-keys="on"]').waitFor();

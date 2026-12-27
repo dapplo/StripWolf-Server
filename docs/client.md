@@ -351,6 +351,14 @@ select many series or books at once and act on all of them (`SelectionBar`, `Sel
   publisher, language or age rating, or shift book numbers. Empty fields change nothing; changed fields get locked, as in the
   single editors. Requests go in parts of 500 ids to the bulk endpoints in `docs/stripwolf-api.md` ("Bulk actions").
 
+## The action row
+
+The book and series pages have one row of actions, also on a phone: the reading button, icons (`.btn.icon-only`, named by
+`aria-label` and `title`) for mark as read, keep offline, download and edit, and a "⋯" menu (`Components/ActionMenu.razor`) for
+everything else in groups (`ActionMenuGroup`): Reading, Details, File. A new action goes into the menu, not into the row. The menu lies
+at the bottom of the screen on a phone, where it also takes the download over from the row (`.wide-only`, `.phone-only`). A finished
+book or series has "Mark as unread" in the row. The menu is not there when it would be empty.
+
 ## Comparing two books
 
 `Pages/Compare.razor` (`/compare/{left}/{right}?page=&shift=`) shows two books side by side; `original` in place of an id is the other
