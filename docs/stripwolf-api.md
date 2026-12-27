@@ -53,7 +53,7 @@ in the Komga API; `authors` here is Komga's v2 list. All paths below are relativ
 | Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST admin/users`, `PATCH`/`DELETE admin/users/{id}`, `PATCH admin/users/{id}/password` (admins: any user's; a user changes their own with `users/me/password`); StripWolf: `POST admin/users` without a password, `GET admin/users/setup-links`, `POST`/`DELETE admin/users/{id}/setup-link`, `POST account-setup/check` and `POST account-setup` (anonymous): setup links, with which a user chooses their own password (`docs/api-auth.md`, "Setup links") |
 | Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash`, `POST admin/filesystem` (the folder picker) |
 | Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `/metadata/refresh`, `POST admin/series/{id}/file-details` |
-| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, StripWolf's `GET books/new` ("Recent lists" below), `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details` |
+| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, StripWolf's `GET books/new` ("Recent lists" below), `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details`, `GET`/`POST`/`DELETE admin/books/{id}/smaller`, `POST admin/books/{id}/smaller/keep` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
 | Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
 | Thumbnails | for `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`: `GET .../thumbnail`, `GET`/`POST .../thumbnails`, `GET`/`DELETE .../thumbnails/{thumbnailId}`, `PUT .../thumbnails/{thumbnailId}/selected`; `GET readlists/{id}/thumbnail` and `collections/{id}/thumbnail` answer 404 when no poster is selected and no member has a cover (Komga sends an all-black mosaic) |
@@ -820,6 +820,27 @@ ComicInfo.xml that cannot be read). `changes` are the elements the file lacks or
 the elements written, empty when the file had them all. `writtenDate` is when the server last wrote into the book's own file (null:
 never). The book keeps its id and `fileHash`; `sizeBytes` and `fileLastModified` are the new file's. `POST` answers **409** for
 `READ_ONLY`, `FORMAT`, `MISSING`, `UNSUPPORTED` and when the file cannot be written, **404** for a book the user cannot see.
+
+## GET, POST and DELETE admin/books/{id}/smaller
+
+The smaller copy of an oversized comic archive (`docs/architecture.md`, "Smaller copies"; admins): its JPEG pages written again at the
+same resolution. `GET` says what there is, `POST` (no body) has the copy made ahead of all background work, `DELETE` goes back to
+the original (deletes the copy, or takes it off the queue). All three answer with:
+
+```json
+{"state": "RUNNING", "originalBytes": 1211902883, "smallerBytes": 361758720, "pagesDone": 40, "pagesTotal": 263, "canDeleteOriginal": false}
+```
+
+`state` is `NONE` (nothing is offered: the book is not oversized, is no archive, or its library has no write folder or writable
+root), `AVAILABLE`, `QUEUED`, `RUNNING`, `READY` (the book is read and downloaded as the copy; the original is still there) or
+`FAILED` (with the reason in `error`; `POST` tries again). `smallerBytes` is an estimate until the state is `READY`.
+`canDeleteOriginal` is false when the server only reads the original's folder.
+
+`POST admin/books/{id}/smaller/keep` deletes the original for good (**204**); the copy takes its place and stays the same book. Where
+the server may not delete it (**409**), delete the file by hand: the next scan does the rest.
+
+**404** for a book the user cannot see; **409** for a `POST` when the state is `NONE`, a `DELETE` while the copy is being made, or a
+`keep` without a readable copy.
 
 ## POST admin/series/{id}/file-details
 
@@ -1674,8 +1695,9 @@ library; `current` is the running conversion whatever its library:
 }
 ```
 
-`kind` is `ON_DEMAND` (a reader or `?rendition=cbz`), `AHEAD_OF_TIME` (into the cache after a scan) or `LIBRARY` (`convertToCbz`).
-`source` is what is converted: `PDF`, `EPUB`, `SOLID_RAR`, `SOLID_7Z` or `ACBF` (`""` when the book is gone).
+`kind` is `ON_DEMAND` (a reader or `?rendition=cbz`), `AHEAD_OF_TIME` (into the cache after a scan), `LIBRARY` (`convertToCbz`)
+or `SMALLER` ("Make smaller").
+`source` is what is converted: `PDF`, `EPUB`, `SOLID_RAR`, `SOLID_7Z`, `ACBF` or `SMALLER` (an archive made smaller; `""` when the book is gone).
 `waiting` counts every waiting job; `next` lists the first ten in the order they run (requested, reading, library, ahead of
 time), and `current` the running one. `failures` holds the latest 200 failures, newest first (in memory: a restart forgets them,
 and a failed book is tried again by the next scan after ten minutes). `overLimit` is true when a PDF page was over a limit (image

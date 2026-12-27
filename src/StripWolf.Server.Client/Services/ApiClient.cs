@@ -1381,6 +1381,20 @@ public sealed class ApiClient(HttpClient http)
     public Task<FileDetailsDto> WriteFileDetailsAsync(string bookId) =>
         PostJsonTextAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/file-details", "{}", AdminJsonContext.Default.FileDetailsDto);
 
+    /// <summary>The smaller copy of an oversized book: offered, being made or in use (admins)</summary>
+    public Task<SmallerCopyDto> SmallerCopyAsync(string bookId, CancellationToken ct = default) => GetAsync(SmallerUrl(bookId), AdminJsonContext.Default.SmallerCopyDto, ct);
+
+    /// <summary>Has the smaller copy made in the background (admins)</summary>
+    public Task<SmallerCopyDto> MakeSmallerAsync(string bookId) => PostJsonTextAsync(SmallerUrl(bookId), "{}", AdminJsonContext.Default.SmallerCopyDto);
+
+    /// <summary>Back to the original: the smaller copy is deleted, or taken off the queue (admins)</summary>
+    public Task DiscardSmallerAsync(string bookId) => SendAsync(HttpMethod.Delete, SmallerUrl(bookId));
+
+    /// <summary>Deletes the original for good, the smaller copy takes its place (admins)</summary>
+    public Task KeepSmallerAsync(string bookId) => SendAsync(HttpMethod.Post, SmallerUrl(bookId) + "/keep");
+
+    private static string SmallerUrl(string bookId) => $"api/stripwolf/v1/admin/books/{Esc(bookId)}/smaller";
+
     /// <summary>Queues the writing of the details of every book of a series into its file (admins)</summary>
     public Task WriteSeriesFileDetailsAsync(string seriesId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/series/{Esc(seriesId)}/file-details");
 

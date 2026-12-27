@@ -15,6 +15,15 @@ public interface IFileWriteRepository
     Task RecordWriteAsync(string bookId, string writtenHash, long fileSize, DateTime fileLastModified, bool detailsChecked,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The book's smaller copy is its own file from now on (its original is gone): the book takes the copy's size and time, by which
+    /// the next comparison with the files finds it at its new place with everything the book has, keeps its file hash like after
+    /// <see cref="RecordWriteAsync"/>, and is analyzed again. <paramref name="pageNames"/>: the copy's entry names by page number, so
+    /// the panels and page types people made stay on their pages.
+    /// </summary>
+    Task TakeOriginalsPlaceAsync(string bookId, string hash, long fileSize, DateTime fileLastModified, IReadOnlyDictionary<int, string> pageNames,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Notes that the book's file holds its details as they are now (or cannot take them), until they change again</summary>
     Task MarkDetailsCheckedAsync(string bookId, CancellationToken cancellationToken = default);
 

@@ -3,6 +3,7 @@ namespace StripWolf.Server.Application.Persistence;
 /// <summary>
 /// What the host needs to stream a book file or its pages. <see cref="ConvertedFile"/>: the CBZ a library conversion stored for the
 /// book's current file (<c>book.converted_file</c> while its stamp matches), or null; the file itself may be gone.
+/// <see cref="Smaller"/>: that CBZ is a smaller copy an admin asked for, so the pages come from it whatever the book's own format is.
 /// </summary>
 public sealed record BookFileInfo(
     string Id,
@@ -20,7 +21,8 @@ public sealed record BookFileInfo(
     string? ContentKind = null,
     bool Solid = false,
     DateTime LastModified = default,
-    string? ConvertedFile = null);
+    string? ConvertedFile = null,
+    bool Smaller = false);
 
 
 /// <summary>

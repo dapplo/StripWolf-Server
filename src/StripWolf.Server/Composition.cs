@@ -230,7 +230,9 @@ public static class Composition
         services.AddSingleton<BookProcessor>();
         services.AddSingleton<LocalArtwork>();
         services.AddSingleton<UnfinishedWork>();
+        services.AddSingleton<SmallerCopies>();
         services.AddSingleton<LibraryScanner>();
+        services.AddSingleton<SmallerCopyService>();
         // file watchers of the libraries with watchForChanges (started and checked by the Scheduler)
         services.AddSingleton<LibraryWatcher>();
         services.AddSingleton<ConversionService>();

@@ -29,6 +29,12 @@ public sealed class RepackOptions
 
     /// <summary>Written as <c>ComicInfo.xml</c> when the source has none (null: no ComicInfo.xml).</summary>
     public byte[]? FallbackComicInfo { get; init; }
+
+    /// <summary>
+    /// Writes a page's image into the CBZ (its last argument) instead of copying it byte for byte; the image is a seekable stream,
+    /// positioned at its start. Null: every page is copied unchanged. The written bytes must stay of the page's media type.
+    /// </summary>
+    public Action<RepackPage, Stream, Stream>? WritePage { get; init; }
 }
 
 

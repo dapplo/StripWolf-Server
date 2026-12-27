@@ -46,7 +46,7 @@ public static class ConversionEndpoints
     }
 
     /// <summary>
-    /// <c>GET books/{id}/file?format=cbz</c>: the book as CBZ, with its details in the ComicInfo.xml. A CBZ book is sent as its own file; a PDF or comic EPUB sends the CBZ the server
+    /// <c>GET books/{id}/file?format=cbz</c>: the book as CBZ, with its details in the ComicInfo.xml. A CBZ book is sent as its own file (or its smaller copy); a PDF or comic EPUB sends the CBZ the server
     /// made (stored in the library's write folder by a library conversion, else from the conversion cache), or 202 with the state while it is being made.
     /// </summary>
     public static async Task<IResult> CbzAsync(string id, HttpContext context)
@@ -60,13 +60,13 @@ public static class ConversionEndpoints
         {
             throw ServiceException.Forbidden();
         }
-        if (BookFormats.FromMediaType(book.Info.MediaType) == BookFormat.Cbz)
-        {
-            return await BookDownloads.CbzWithDetailsAsync(context, book, book.Path);
-        }
         if (PdfPages.StoredFile(book.Info) is { } stored)
         {
             return await BookDownloads.CbzWithDetailsAsync(context, book, stored);
+        }
+        if (BookFormats.FromMediaType(book.Info.MediaType) == BookFormat.Cbz)
+        {
+            return await BookDownloads.CbzWithDetailsAsync(context, book, book.Path);
         }
         if (!ConversionService.CanConvert(book.Info))
         {

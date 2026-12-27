@@ -152,7 +152,11 @@ else
             {
                 <p class="panel small" role="note" data-testid="superseded-note">@Text.SupersededNote <a href="@($"book/{Esc(replacement)}")">@(_replacementTitle is { } t ? $"“{t}”" : Text.ShowReplacement)</a>. @Text.SupersededFileNote</p>
             }
-            @if (_file is { Converted: true })
+            @if (Session.IsAdmin)
+            {
+                <SmallerCopyPanel Book="_book" OnChanged="LoadAsync" OnState="state => _smallerCopy = state" />
+            }
+            @if (_file is { Converted: true } && _smallerCopy != "READY")
             {
                 <p class="panel small" role="note">@Text.ConvertedNote</p>
             }
@@ -361,6 +365,8 @@ else
     private bool _addToReadList;
     private bool _deletingFile;
     private bool _ignoring;
+    /// <summary>The state of the book's smaller copy (<c>SmallerCopyStates</c>), whose panel says where the pages come from</summary>
+    private string? _smallerCopy;
     private StripWolf.Server.Contracts.StripWolf.BookFileStateDto? _file;
     private StripWolf.Server.Contracts.StripWolf.BookIsbnLookupDto? _isbnLookup;
     private StripWolf.Server.Contracts.Admin.BookBarcodeDto? _barcode;

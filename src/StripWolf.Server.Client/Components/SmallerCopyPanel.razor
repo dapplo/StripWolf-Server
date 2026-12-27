@@ -1,0 +1,163 @@
+@inherits AppComponent
+
+@* An oversized book's smaller copy (docs/features.md, "Make a book smaller"): offered, being made, or in use until the admin decides *@
+@if (_copy is { State: not SmallerCopyStates.None } copy)
+{
+    <div class="panel small" data-testid="smaller-copy" data-state="@copy.State">
+        @switch (copy.State)
+        {
+            case SmallerCopyStates.Available:
+                <p>@Text.MakeSmallerOffer(copy.OriginalBytes, copy.PagesTotal, copy.SmallerBytes)</p>
+                <div class="btn-row">
+                    <button type="button" class="btn small" disabled="@_busy" data-testid="make-smaller" @onclick="MakeAsync">@Text.MakeSmaller</button>
+                </div>
+                break;
+            case SmallerCopyStates.Queued:
+                <p role="status">@Text.MakeSmallerQueued</p>
+                <div class="btn-row">
+                    <button type="button" class="btn small" disabled="@_busy" @onclick="CancelAsync">@Text.Cancel</button>
+                </div>
+                break;
+            case SmallerCopyStates.Running:
+                <p role="status">@Text.MakeSmallerRunning(copy.PagesDone, copy.PagesTotal)</p>
+                break;
+            case SmallerCopyStates.Failed:
+                <p role="status">@Text.MakeSmallerFailed(copy.Error ?? "")</p>
+                <div class="btn-row">
+                    <button type="button" class="btn small" disabled="@_busy" data-testid="make-smaller" @onclick="MakeAsync">@Text.MakeSmaller</button>
+                </div>
+                break;
+            case SmallerCopyStates.Ready:
+                <p>@Text.SmallerCopyReady(copy.SmallerBytes, copy.OriginalBytes) @(copy.CanDeleteOriginal ? Text.SmallerCopyCheck : Text.SmallerCopyReadOnly)</p>
+                <div class="btn-row">
+                    @if (copy.CanDeleteOriginal)
+                    {
+                        <button type="button" class="btn small danger" disabled="@_busy" data-testid="delete-original" @onclick="() => _confirming = true">@Text.DeleteOriginal</button>
+                    }
+                    <button type="button" class="btn small" disabled="@_busy" data-testid="back-to-original" @onclick="GoBackAsync">@Text.BackToOriginal</button>
+                </div>
+                break;
+        }
+    </div>
+}
+@if (_confirming)
+{
+    <ConfirmDialog Title="@Text.DeleteOriginalTitle" ConfirmLabel="@Text.DeleteOriginal" Message="@Text.DeleteOriginalMessage(Book.Url)"
+                   OnCancel="() => _confirming = false" OnConfirm="KeepAsync" />
+}
+
+@code {
+    [Parameter, EditorRequired] public BookDto Book { get; set; } = default!;
+
+    /// <summary>The book's pages or its file changed: the page loads it again</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>The state now (<see cref="SmallerCopyStates"/>), whenever it was asked for</summary>
+    [Parameter] public EventCallback<string> OnState { get; set; }
+
+    private SmallerCopyDto? _copy;
+    private bool _busy;
+    private bool _confirming;
+    private string? _loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // asked again when the book changed, such as a new analysis
+        var key = $"{Book.Id}|{Book.LastModified.Ticks}";
+        if (key == _loaded)
+        {
+            return;
+        }
+        if (_loaded?.StartsWith(Book.Id + "|", StringComparison.Ordinal) == false)
+        {
+            _copy = null;
+        }
+        _loaded = key;
+        // ends the following of the state before
+        await RefreshAsync(RestartToken());
+    }
+
+    private async Task RefreshAsync(CancellationToken token)
+    {
+        try
+        {
+            await ShowAsync(await Api.SmallerCopyAsync(Book.Id, token));
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            // an offer is a bonus: the page works without it
+        }
+        await FollowAsync(token);
+    }
+
+    private async Task ShowAsync(SmallerCopyDto copy)
+    {
+        _copy = copy;
+        await OnState.InvokeAsync(copy.State);
+    }
+
+    /// <summary>Asks for the state every two seconds until the copy is made (or the page changes), then shows the book from it</summary>
+    private async Task FollowAsync(CancellationToken token)
+    {
+        try
+        {
+            var followed = false;
+            while (_copy is { State: SmallerCopyStates.Queued or SmallerCopyStates.Running } && !token.IsCancellationRequested)
+            {
+                followed = true;
+                StateHasChanged();
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                await ShowAsync(await Api.SmallerCopyAsync(Book.Id, token));
+            }
+            if (followed && _copy is { State: SmallerCopyStates.Ready })
+            {
+                await OnChanged.InvokeAsync();
+            }
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            // the next visit shows the state again
+        }
+    }
+
+    private async Task MakeAsync()
+    {
+        if (await RunAsync(async () => await ShowAsync(await Api.MakeSmallerAsync(Book.Id))))
+        {
+            await FollowAsync(Token);
+        }
+    }
+
+    private Task CancelAsync() => RunAsync(() => Api.DiscardSmallerAsync(Book.Id), reload: true);
+
+    private Task GoBackAsync() => RunAsync(() => Api.DiscardSmallerAsync(Book.Id), Text.BackToOriginalDone, reload: true);
+
+    private Task KeepAsync()
+    {
+        _confirming = false;
+        return RunAsync(() => Api.KeepSmallerAsync(Book.Id), Text.DeleteOriginalDone, reload: true);
+    }
+
+    private async Task<bool> RunAsync(Func<Task> action, string? success = null, bool reload = false)
+    {
+        _busy = true;
+        try
+        {
+            var done = await TryAsync(action, success);
+            if (done && reload)
+            {
+                await ShowAsync(await Api.SmallerCopyAsync(Book.Id, Token));
+                await OnChanged.InvokeAsync();
+            }
+            return done;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

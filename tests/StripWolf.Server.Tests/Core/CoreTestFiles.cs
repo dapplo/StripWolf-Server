@@ -48,6 +48,24 @@ public static class CoreTestFiles
         return stream.ToArray();
     }
 
+    /// <summary>A JPEG like a scan stored with far too many bytes: soft colours with the grain of paper at quality 100, colour planes in full size</summary>
+    public static byte[] OversizedJpeg(int width, int height, int seed = 1)
+    {
+        var random = new Random(seed);
+        using var image = new Image<Rgb24>(width, height);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var grain = random.Next(-4, 5);
+                image[x, y] = new Rgb24((byte)(60 + (x * 120 / width) + grain), (byte)(80 + (y * 120 / height) + grain), (byte)(140 + grain));
+            }
+        }
+        using var stream = new MemoryStream();
+        image.Save(stream, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 100, ColorType = SixLabors.ImageSharp.Formats.Jpeg.JpegColorType.YCbCrRatio444 });
+        return stream.ToArray();
+    }
+
     public static byte[] Png(int width, int height, Rgba32? color = null)
     {
         using var image = new Image<Rgba32>(width, height, color ?? new Rgba32(40, 60, 200, 128));

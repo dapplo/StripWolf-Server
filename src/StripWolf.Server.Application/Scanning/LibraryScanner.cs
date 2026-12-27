@@ -30,6 +30,7 @@ public sealed class LibraryScanner(
     ILooseBookRepository looseBooks,
     UnfinishedWork unfinished,
     FileRechecks rechecks,
+    SmallerCopies smallerCopies,
     TimeProvider clock,
     ILogger<LibraryScanner> logger)
 {
@@ -123,6 +124,7 @@ public sealed class LibraryScanner(
                 throw new DirectoryNotFoundException();
             }
             folders = LibraryFolders.Of(library);
+            await smallerCopies.FinishMovesAsync(library, cancellationToken);
             var walkerOptions = WalkerOptions(library, progress);
             walk = await background.Run(() => folders.Merge(comicFiles.Scan(library.Root, walkerOptions, cancellationToken),
                 WalkWriteFolder(folders, walkerOptions, cancellationToken)), cancellationToken);
@@ -153,6 +155,7 @@ public sealed class LibraryScanner(
         var presentSeries = await CompareAsync(library, folders, walk, storedBooks, storedSeries, progress, cancellationToken);
         var deleted = await scans.SoftDeleteMissingSeriesAsync(libraryId, presentSeries, cancellationToken);
         progress.SeriesDeleted(deleted.Count);
+        await PlaceSmallerCopiesAsync(library, walk, cancellationToken);
         var analyzed = await FinishAsync(library, walk, storedSeries, storedBooks, deep, progress, cancellationToken);
         await libraries.SetLastScanAsync(libraryId, cancellationToken);
         logger.LogInformation("Scanned library {Library} in {Seconds:0.0} s: {Series} series folders, {Analyzed} books analyzed, {Deleted} series gone",
@@ -194,6 +197,7 @@ public sealed class LibraryScanner(
         var watch = Stopwatch.StartNew();
         var walkerOptions = WalkerOptions(library, progress);
         var folders = LibraryFolders.Of(library);
+        await smallerCopies.FinishMovesAsync(library, cancellationToken);
         var walk = await background.Run(() => WithWriteHalves(folders, WalkScopes(root, scopes, walkerOptions, cancellationToken), walkerOptions, cancellationToken),
             cancellationToken);
         foreach (var error in walk.Errors.Take(20))
@@ -222,12 +226,39 @@ public sealed class LibraryScanner(
             await scans.SoftDeleteSeriesAsync(gone, cancellationToken);
             progress.SeriesDeleted(gone.Count);
         }
+        await PlaceSmallerCopiesAsync(library, walk, cancellationToken);
         // the trash is not emptied here: the other half of a move (its new folder still busy) may come with a later batch and should
         // find the book in the trash; the next full scan empties it
         var analyzed = await FinishAsync(library, walk, storedSeries, storedBooks, deep: false, progress, cancellationToken, emptyTrash: false);
         logger.LogInformation("Scanned {Folders} changed folders of library {Library} in {Seconds:0.0} s: {Series} series folders, {Analyzed} books analyzed, {Deleted} series gone",
             scopes.Count, library.Name, watch.Elapsed.TotalSeconds, walk.Series.Count + walk.OneShots.Count, analyzed, gone.Count);
     }
+
+    /// <summary>
+    /// The books whose original was deleted while they have a smaller copy (docs/architecture.md, "Smaller copies"): the copy takes its
+    /// place. After the comparison, which follows an original that was only moved. Nothing happens for a folder that could not be read,
+    /// or when the root is empty (a share that is not mounted).
+    /// </summary>
+    private async Task PlaceSmallerCopiesAsync(Library library, LibraryScan walk, CancellationToken cancellationToken)
+    {
+        var orphans = await smallerCopies.ListOrphansAsync(library, cancellationToken);
+        if (orphans.Count == 0 || !Directory.EnumerateFileSystemEntries(library.Root).Any())
+        {
+            return;
+        }
+        var errorPaths = walk.Errors.Select(error => error.Path).ToList();
+        foreach (var copy in orphans.Where(copy => !IsUnderAny(copy.Url, errorPaths)))
+        {
+            await PlaceSmallerCopyAsync(library, copy, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Lets the smaller copy of a book whose original is gone take its place (<see cref="SmallerCopies.TakePlaceAsync"/>) and moves the
+    /// book there; it still has to be analyzed. False when that did not work: the next scan tries again.
+    /// </summary>
+    public async Task<bool> PlaceSmallerCopyAsync(Library library, SmallerCopy copy, CancellationToken cancellationToken) =>
+        await smallerCopies.TakePlaceAsync(library, copy, cancellationToken) is { } path && await ScanFileAsync(library, path, cancellationToken) is not null;
 
     /// <summary>The walks of the scopes as one walk (they do not overlap, see <see cref="ChangeScopes"/>); a folder that is gone adds nothing</summary>
     private LibraryScan WalkScopes(string root, IReadOnlyList<ChangeScope> scopes, LibraryWalkerOptions walkerOptions, CancellationToken cancellationToken)

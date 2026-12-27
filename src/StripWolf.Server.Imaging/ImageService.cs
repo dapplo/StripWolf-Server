@@ -491,6 +491,56 @@ public sealed class ImageService : IImageProcessor, IDisposable
     public PdfPageImage? DrawPrintPicture(ReadOnlySpan<byte> jpeg, ReadOnlySpan<byte> profile, bool inverted, int minWidth, int minHeight) =>
         _printPictures.Draw(jpeg, profile, inverted, minWidth, minHeight);
 
+    /// <inheritdoc />
+    public bool WriteSmallerJpeg(Stream source, Stream destination, int quality)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var start = source.Position;
+        var length = source.Length - start;
+        using var smaller = new PooledBufferStream();
+        if (length <= MaxSourceBytes && TryEncodeSmaller(source, smaller, quality) && smaller.Length <= length * SmallerJpegShare)
+        {
+            smaller.Position = 0;
+            smaller.CopyTo(destination);
+            return true;
+        }
+        source.Position = start;
+        source.CopyTo(destination);
+        return false;
+    }
+
+    /// <summary>A JPEG written again must have at most this share of its bytes, or it stays as it is: another generation of loss for nothing</summary>
+    private const double SmallerJpegShare = 0.8;
+
+    private bool TryEncodeSmaller(Stream source, Stream destination, int quality)
+    {
+        var start = source.Position;
+        try
+        {
+            var info = Image.Identify(new DecoderOptions { Configuration = _configuration, MaxFrames = 1 }, source);
+            source.Position = start;
+            if (info.Metadata.DecodedImageFormat is not JpegFormat || (long)info.Width * info.Height > _options.MaxImagePixels
+                || info.Metadata.GetJpegMetadata().ColorType is JpegColorType.Cmyk or JpegColorType.Ycck)
+            {
+                return false;
+            }
+            var gray = info.Metadata.GetJpegMetadata().ColorType == JpegColorType.Luminance;
+            using var image = Image.Load<Rgb24>(new DecoderOptions { Configuration = _configuration, MaxFrames = 1 }, source);
+            image.Save(destination, new JpegEncoder
+            {
+                Quality = Math.Clamp(quality, 1, 100),
+                ColorType = gray ? JpegColorType.Luminance : JpegColorType.YCbCrRatio420,
+            });
+            return true;
+        }
+        catch (Exception exception) when (IsImageFormatException(exception))
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// True when <paramref name="data"/> is a JPEG that every viewer decodes the same way outside its container: a YCbCr, RGB or
     /// grayscale JPEG within the pixel limit. CMYK/YCCK JPEGs can depend on the PDF's <c>/Decode</c> array (inverted Adobe CMYK),

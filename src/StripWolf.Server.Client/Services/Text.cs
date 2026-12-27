@@ -267,6 +267,20 @@ public static class Text
         BookSearchValues.FileFormats.FirstOrDefault(format => BookSearchValues.MediaTypesOf(format).Contains(mediaType)) ?? mediaType;
     public static string CbzFailed => L("CbzFailed");
     public static string ConvertedNote => L("ConvertedNote");
+    public static string MakeSmaller => L("MakeSmaller");
+    public static string MakeSmallerOffer(long size, int pages, long smaller) => F("MakeSmallerOffer_1", Bytes(size), PagesCount(pages), Bytes(smaller));
+    public static string MakeSmallerQueued => L("MakeSmallerQueued");
+    public static string MakeSmallerRunning(int done, int total) => F("MakeSmallerRunning_1", done, total);
+    public static string MakeSmallerFailed(string reason) => F("MakeSmallerFailed_1", reason);
+    public static string SmallerCopyReady(long smaller, long size) => F("SmallerCopyReady_1", Bytes(smaller), Bytes(size));
+    public static string SmallerCopyCheck => L("SmallerCopyCheck");
+    public static string SmallerCopyReadOnly => L("SmallerCopyReadOnly");
+    public static string BackToOriginal => L("BackToOriginal");
+    public static string BackToOriginalDone => L("BackToOriginalDone");
+    public static string DeleteOriginal => L("DeleteOriginal");
+    public static string DeleteOriginalTitle => L("DeleteOriginalTitle");
+    public static string DeleteOriginalMessage(string file) => F("DeleteOriginalMessage_1", file);
+    public static string DeleteOriginalDone => L("DeleteOriginalDone");
 
     /// <summary>The conversion state of a solid archive, shown in its format line: "Solid archive (converted)"</summary>
     public static string SolidState(string? state) => state switch
@@ -1513,6 +1527,7 @@ public static class Text
         "SOLID_RAR" => L("ConversionSource_SOLID_RAR"),
         "SOLID_7Z" => L("ConversionSource_SOLID_7Z"),
         "ACBF" => L("ConversionSource_ACBF"),
+        "SMALLER" => L("ConversionSource_SMALLER"),
         _ => source,
     };
     public static string ConversionKind(string kind) => kind switch
@@ -1520,6 +1535,7 @@ public static class Text
         "LIBRARY" => L("ConversionKind_LIBRARY"),
         "AHEAD_OF_TIME" => L("ConversionKind_AHEAD_OF_TIME"),
         "ON_DEMAND" => L("ConversionKind_ON_DEMAND"),
+        "SMALLER" => L("ConversionKind_SMALLER"),
         _ => kind,
     };
     public static string ConversionHistory => L("ConversionHistory");

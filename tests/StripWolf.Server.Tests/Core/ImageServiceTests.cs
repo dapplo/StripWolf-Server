@@ -32,6 +32,42 @@ public class ImageServiceTests
         Assert.True(image[20, 240].B < 40, "below the scaled blue image is black");
     }
 
+    [Fact]
+    public void An_oversized_jpeg_becomes_smaller_at_the_same_resolution_and_anything_else_is_copied()
+    {
+        using var service = new ImageService();
+        (bool Smaller, byte[] Written) Write(byte[] bytes)
+        {
+            using var source = new MemoryStream(bytes);
+            using var destination = new MemoryStream();
+            var smaller = service.WriteSmallerJpeg(source, destination, 90);
+            return (smaller, destination.ToArray());
+        }
+
+        var oversized = CoreTestFiles.OversizedJpeg(400, 600);
+        var (smaller, written) = Write(oversized);
+        Assert.True(smaller);
+        Assert.InRange(written.Length, 1, oversized.Length / 2);
+        using (Image<Rgb24> before = Image.Load<Rgb24>(oversized), after = Image.Load<Rgb24>(written))
+        {
+            Assert.Equal(before.Size, after.Size);
+            for (var at = 50; at < 400; at += 50)
+            {
+                Assert.InRange(Math.Abs(before[at, at].R - after[at, at].R), 0, 12);
+                Assert.InRange(Math.Abs(before[at, at].B - after[at, at].B), 0, 12);
+            }
+        }
+
+        // written again there is nothing left to gain: no second loss
+        var again = Write(written);
+        Assert.False(again.Smaller);
+        Assert.Equal(written, again.Written);
+        foreach (var other in new[] { CoreTestFiles.Png(40, 60), [1, 2, 3], oversized[..200] })
+        {
+            Assert.Equal((false, other.Length), (Write(other).Smaller, Write(other).Written.Length));
+        }
+    }
+
     [Theory]
     [InlineData(1200, 1800, 200, 300)]
     [InlineData(1800, 1200, 300, 200)]

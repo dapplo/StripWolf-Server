@@ -15,8 +15,17 @@ public sealed record ConvertibleBook(string BookId, long FileSize, DateTime File
 
 /// <summary>A book of a library with a stored CBZ (see <see cref="IConversionRepository.ListStoredAsync"/>)</summary>
 /// <param name="Url">The book's own file, the original</param>
-public sealed record StoredBookFile(string BookId, string Url, string File, string? Stamp);
+/// <param name="Smaller">The CBZ is a smaller copy an admin asked for</param>
+public sealed record StoredBookFile(string BookId, string Url, string File, string? Stamp, bool Smaller = false);
 
 /// <summary>The CBZ a library conversion stored for a book (<c>book.converted_file</c>) and the file state it was made from</summary>
 /// <param name="BookId">The book, where a list of them needs it</param>
-public sealed record StoredConversion(string File, string? Stamp, string BookId = "");
+/// <param name="Smaller">The CBZ is a smaller copy an admin asked for</param>
+public sealed record StoredConversion(string File, string? Stamp, string BookId = "", bool Smaller = false);
+
+/// <summary>A smaller copy (see <see cref="IConversionRepository.ListSmallerAsync"/>)</summary>
+/// <param name="Url">The book's own file, the original</param>
+/// <param name="File">The smaller CBZ</param>
+/// <param name="Current">The CBZ was made from the original as the last scan saw it</param>
+/// <param name="Deleted">The book is in the trash (its original is gone)</param>
+public sealed record SmallerCopy(string BookId, string Url, string File, bool Current, bool Deleted);

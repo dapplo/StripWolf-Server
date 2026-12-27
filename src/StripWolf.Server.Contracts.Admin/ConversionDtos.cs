@@ -11,6 +11,9 @@ public static class ConversionKinds
 
     /// <summary>A library conversion (<c>convertToCbz</c>): the CBZ is stored in the library's write folder for the same book</summary>
     public const string Library = "LIBRARY";
+
+    /// <summary>A smaller copy an admin asked for ("Make smaller"): its CBZ is stored like that of a library conversion</summary>
+    public const string Smaller = "SMALLER";
 }
 
 /// <summary>What a conversion converts (<see cref="ConversionJobDto.Source"/>)</summary>
@@ -30,6 +33,9 @@ public static class ConversionSources
 
     /// <summary>A standalone ACBF document: its embedded page images decoded in one sequential pass, its frames kept in <c>book.acbf</c></summary>
     public const string Acbf = "ACBF";
+
+    /// <summary>An oversized book, of which a smaller copy is made: its JPEG pages written again at the same resolution</summary>
+    public const string Smaller = "SMALLER";
 }
 
 /// <summary>A waiting or running conversion</summary>

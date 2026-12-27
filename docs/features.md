@@ -719,6 +719,21 @@ book page).
 ![The Conversions page: what is being converted now, the waiting books, the cache use and failed conversions](images/conversions.png)
 *The Conversions page when the queue is empty.*
 
+**Make a book smaller** (book page, admins). Some scans take several times the bytes anyone can see. When a comic archive could
+lose at least 40 % of its size and 20 MB, the page of the book says so ("Make smaller", with the expected size). The server then
+writes its JPEG pages again at the same resolution, ahead of all background work, and the book is read and downloaded as that
+smaller copy. **The original stays** until you have checked the result: open a few pages, then
+
+- "Back to the original" deletes the smaller copy, or
+- "Delete the original" (after a confirmation) keeps only the smaller copy. In a library the server only reads, delete the original
+  file by hand; the next scan puts the smaller copy in its place in the write folder.
+
+Either way it stays the same book, with its read progress, details and lists. The library needs a write folder (or a writable
+root); PDFs and EPUBs are not offered. After a restart of the server, a copy that was still waiting has to be asked for again.
+
+![The book page of an oversized comic after "Make smaller": both sizes, and the buttons to go back or to delete the original](images/make-smaller.png)
+*The smaller copy is ready; the original is still there.*
+
 **Ignored files** (**Libraries**, **Clean up**; the number on the tab counts what waits for a decision). It lists files kept out
 of the catalogue (text books, files an admin ignored) and files that need a decision (PDFs the server could not classify,
 unreadable, encrypted or unsupported files, and books with damaged pages: which pages and what is wrong with them), with

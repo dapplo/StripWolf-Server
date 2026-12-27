@@ -233,6 +233,8 @@ internal static class M0001Initial
             converted_file TEXT NULL,
             converted_source_stamp TEXT NULL,
             converted_file_size INTEGER NULL,
+            -- the stored CBZ is a smaller copy an admin asked for ("Make smaller"), not a library conversion
+            converted_smaller INTEGER NOT NULL DEFAULT 0,
             -- not NULL: the file is not part of the catalogue (an ignored file): TEXT_BOOK (a text PDF/EPUB) or
             -- IGNORED_BY_ADMIN; maintained by Sql/IgnoreSql.cs from the media, the library and file_override
             ignored_reason TEXT NULL,
@@ -822,6 +824,10 @@ internal static class M0001Initial
         {
             // filled by ConversionService on start for the CBZs stored before
             session.Exec("ALTER TABLE book ADD COLUMN converted_file_size INTEGER NULL;");
+        }
+        if (!HasColumn(session, "book", "converted_smaller"))
+        {
+            session.Exec("ALTER TABLE book ADD COLUMN converted_smaller INTEGER NOT NULL DEFAULT 0;");
         }
         // a CBZ's book is looked up by its path each time one is recorded
         session.Exec("CREATE INDEX IF NOT EXISTS ix_book_converted_file ON book (converted_file) WHERE converted_file IS NOT NULL;");

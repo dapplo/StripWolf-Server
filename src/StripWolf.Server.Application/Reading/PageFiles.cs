@@ -29,7 +29,7 @@ public sealed class PageFiles(
     /// one pass (<see cref="PagesAhead"/>), else null (every page is read on its own at no extra cost). The caller disposes it.
     /// </summary>
     public PagesAhead? Ahead(ReadableBook book, IReadOnlyCollection<BookPageInfo> wanted) =>
-        wanted.Count > 1 && ConversionService.IsSequential(book.Info) && pdfPages.ConvertedFile(book.Info) is null ? new PagesAhead(this, book, wanted) : null;
+        wanted.Count > 1 && ConversionService.IsSequential(book.Info) && PagesCbz(book.Info) is null ? new PagesAhead(this, book, wanted) : null;
 
     /// <summary>
     /// Reads <paramref name="wanted"/> pages of a book's own file in one pass in file order, each into a pooled buffer, and stops
@@ -121,19 +121,19 @@ public sealed class PageFiles(
     public async Task RecordDamageAsync(ReadableBook book, BookPageInfo page, string? entryName, Exception exception)
     {
         // a page read from the converted CBZ says nothing about the book's own file
-        if (damagedPages is not null && PageDamage.Is(exception) && !(ConversionService.IsSequential(book.Info) && pdfPages.ConvertedFile(book.Info) is not null))
+        if (damagedPages is not null && PageDamage.Is(exception) && PagesCbz(book.Info) is null)
         {
             await damagedPages.RecordAsync(book.Info.Id, PageDamage.Describe(page.Number, entryName, exception), CancellationToken.None);
         }
     }
 
     /// <summary>
-    /// The archive and entry a page is read from: for a solid archive its converted CBZ when that is in the cache (same bytes, no
-    /// decompressing of the pages before it), else the book's own file. The caller disposes the lease.
+    /// The archive and entry a page is read from: for a solid archive its converted CBZ when there is one (same bytes, no
+    /// decompressing of the pages before it), for a book with a smaller copy that one, else the book's own file. The caller disposes the lease.
     /// </summary>
     public async Task<(ArchiveLease Lease, ComicArchiveEntry Entry)> OpenPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
     {
-        if (ConversionService.IsSequential(book.Info) && pdfPages.ConvertedFile(book.Info) is { } cbz)
+        if (PagesCbz(book.Info) is { } cbz)
         {
             try
             {
@@ -159,6 +159,9 @@ public sealed class PageFiles(
         lease.Dispose();
         throw ServiceException.NotFound("Book analysis failed");
     }
+
+    /// <summary>The CBZ the pages are read from in place of the book's own file: its smaller copy, or the converted CBZ of a solid archive or ACBF</summary>
+    private string? PagesCbz(BookFileInfo info) => info.Smaller || ConversionService.IsSequential(info) ? pdfPages.ConvertedFile(info) : null;
 
     /// <summary>The format of a book's file, null when its media type names none</summary>
     public static BookFormat? FormatOf(BookFileInfo info) => BookFormats.FromMediaType(info.MediaType);
