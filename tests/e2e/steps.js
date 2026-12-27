@@ -764,6 +764,77 @@ step('comicinfo-reader', async (state) => {
   await mobile.context().close();
 });
 
+step('own-bookmarks', async (state) => {
+  // the reader's own bookmarks: set, note, jump, the book page, the "My bookmarks" page, and removed again
+  const page = state.page;
+  const book = state.harborBook;
+  const label = async () => (await readerState(page)).label;
+  await page.goto(`/book/${book.id}/read?page=3`);
+  await waitFor(async () => (await label()) === '3 / 18', 'page 3');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 3 image');
+  await page.keyboard.press('b');
+  const panel = page.getByRole('dialog', { name: 'Bookmarks' });
+  await panel.getByRole('button', { name: 'Bookmark page 3' }).click();
+  await panel.getByRole('button', { name: 'Note for page 3' }).click();
+  await panel.getByRole('textbox', { name: 'Note for page 3' }).fill('The harbor at night');
+  await page.keyboard.press('Enter');
+  const own = panel.getByTestId('own-bookmarks').locator('li');
+  await waitFor(async () => (await own.locator('.bm-title').allTextContents()).join() === 'The harbor at night', 'the note is shown');
+  assert.equal(await page.locator('.bm-mark.own').count(), 1);
+  // by key, on another page: a message instead of the panel
+  await page.keyboard.press('b');
+  await page.keyboard.press('End');
+  await waitFor(async () => (await label()) === '18 / 18', 'last page');
+  await page.keyboard.press('Shift+B');
+  await page.getByText('Page 18 bookmarked').waitFor();
+  await page.keyboard.press('b');
+  await waitFor(async () => (await own.count()) === 2, 'both bookmarks');
+  await waitFor(() => imagesLoaded(page, '[data-testid=own-bookmarks] img'), 'bookmark pictures');
+  await shot(page, 'reader-own-bookmarks');
+  await own.first().getByRole('button', { name: /The harbor at night/ }).click();
+  await waitFor(async () => (await label()) === '3 / 18', 'jumped to the bookmark');
+
+  const strip = page.getByTestId('bookmark-strip');
+  await page.goto(`/book/${book.id}`);
+  await strip.locator('li').nth(1).waitFor();
+  await strip.scrollIntoViewIfNeeded();
+  await waitFor(() => imagesLoaded(page, '[data-testid=bookmark-strip] img'), 'bookmark strip');
+  await shot(page, 'book-own-bookmarks');
+  await page.getByRole('link', { name: 'My bookmarks' }).first().click();
+  await page.getByRole('heading', { name: 'My bookmarks', level: 1 }).waitFor();
+  await page.getByTestId('bookmarked-book').waitFor();
+  await waitFor(() => imagesLoaded(page, '[data-testid=bookmark-strip] img'), 'bookmarks page');
+  await shot(page, 'my-bookmarks');
+
+  const mobile = await newPage(state.browser, 'mobile-bookmarks', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/bookmarks');
+  await mobile.getByTestId('bookmarked-book').waitFor();
+  await waitFor(() => imagesLoaded(mobile, '[data-testid=bookmark-strip] img'), 'bookmarks page on a phone');
+  await shot(mobile, 'my-bookmarks');
+  await assertNoOverflow(mobile, 'bookmarks page');
+  await mobile.getByRole('link', { name: /Page 3/ }).click();
+  await waitFor(async () => (await readerState(mobile)).label === '3 / 18', 'opened at the bookmark');
+  await waitFor(() => imagesLoaded(mobile, '.viewport .page-img'), 'mobile reader');
+  await mobile.keyboard.press('b');
+  await mobile.getByTestId('own-bookmarks').waitFor();
+  await waitFor(() => imagesLoaded(mobile, '[data-testid=own-bookmarks] img'), 'bookmark pictures on a phone');
+  await shot(mobile, 'reader-own-bookmarks');
+  await assertNoOverflow(mobile, 'reader with bookmarks');
+  await mobile.context().close();
+
+  await page.goto(`/book/${book.id}/read?page=18`);
+  await waitFor(async () => (await label()) === '18 / 18', 'last page again');
+  await page.keyboard.press('b');
+  await waitFor(async () => (await own.count()) === 2, 'bookmarks loaded');
+  await panel.getByTestId('bookmark-page').click(); // the page on screen has one: removes it
+  await waitFor(async () => (await own.count()) === 1, 'one left');
+  await own.first().getByRole('button', { name: 'Remove the bookmark from page 3' }).click();
+  await waitFor(async () => (await own.count()) === 0, 'none left');
+  await page.goto('/bookmarks');
+  await page.getByText('You have no bookmarks yet').waitFor();
+});
+
 async function readerState(page) {
   return page.evaluate(() => {
     // nothing until the reader listens for keys, so every wait for pages or a label also waits for that (the first page may be on

@@ -343,6 +343,23 @@ public sealed class ApiClient(HttpClient http)
         ? SendAsync(HttpMethod.Put, "api/stripwolf/v1/recent/seen", new StripWolf.Server.Contracts.StripWolf.RecentSeenDto(moment), StripWolfJsonContext.Default.RecentSeenDto, ct)
         : SendAsync(HttpMethod.Delete, "api/stripwolf/v1/recent/seen", ct);
 
+    /// <summary>The user's own bookmarks in a book, in page order</summary>
+    public Task<List<StripWolf.Server.Contracts.StripWolf.PageBookmarkDto>> BookmarksAsync(string bookId, CancellationToken ct = default) =>
+        GetAsync(BookmarksUrl(bookId), StripWolfJsonContext.Default.ListPageBookmarkDto, ct);
+
+    /// <summary>Sets the user's bookmark on a page, or changes its note (null: keeps the one it has)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.PageBookmarkDto> SetBookmarkAsync(string bookId, int page, string? note = null, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"{BookmarksUrl(bookId)}/{page}", new StripWolf.Server.Contracts.StripWolf.PageBookmarkUpdateDto(note),
+            StripWolfJsonContext.Default.PageBookmarkUpdateDto, StripWolfJsonContext.Default.PageBookmarkDto, ct);
+
+    public Task RemoveBookmarkAsync(string bookId, int page, CancellationToken ct = default) => SendAsync(HttpMethod.Delete, $"{BookmarksUrl(bookId)}/{page}", ct);
+
+    /// <summary>The books the user has bookmarks in, the one bookmarked last first</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.BookmarkedBookDto>> BookmarkedBooksAsync(int page, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/bookmarks?page={page}&size={size}", StripWolfJsonContext.Default.KomgaPageBookmarkedBookDto, ct);
+
+    private static string BookmarksUrl(string bookId) => $"api/stripwolf/v1/books/{Esc(bookId)}/bookmarks";
+
     /// <summary>The books added last, newest first</summary>
     public Task<KomgaPage<BookDto>> BooksNewAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/books/new?page={page}&size={size}&deleted=false" + LibraryQuery(libraryIds), Json.KomgaPageBookDto, ct);

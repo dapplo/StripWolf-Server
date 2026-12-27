@@ -1,0 +1,24 @@
+@using StripWolf.Server.Contracts.StripWolf
+@* A book's bookmarked pages as small pictures that open the reader there *@
+
+<ul class="bookmark-strip" data-testid="bookmark-strip">
+    @foreach (var bookmark in Bookmarks)
+    {
+        <li @key="bookmark.Page">
+            <a href="@ReaderLinks.Read(Book.Id, bookmark.Page, ReadListId)" title="@bookmark.Note" aria-label="@(bookmark.Note.Length > 0 ? $"{Text.PageAlt(bookmark.Page)}: {bookmark.Note}" : Text.PageAlt(bookmark.Page))">
+                <img src="@PageImages.ThumbnailUrl(Book.Id, bookmark.Page, PageImages.Version(Book))" alt="" width="80" height="120" loading="lazy" decoding="async" />
+                <span class="muted small">@Text.PageAlt(bookmark.Page)</span>
+                @if (bookmark.Note.Length > 0)
+                {
+                    <span class="small bm-note">@bookmark.Note</span>
+                }
+            </a>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public BookDto Book { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<PageBookmarkDto> Bookmarks { get; set; } = [];
+    [Parameter] public string? ReadListId { get; set; }
+}

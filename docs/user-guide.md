@@ -206,8 +206,12 @@ panels nobody has marked yet. Panel by panel works with single pages.
 
 ### Bookmarks
 
-Some comics come with bookmarks, such as chapters or the stories of an album. The bookmark button lists them, and the slider shows
-where they are. They are part of the comic file; you cannot add your own.
+The bookmark button (key B) opens the bookmarks. **Bookmark page** marks the page on screen, and the pencil adds a note to it. Shift+B
+marks a page, or removes its mark, at once. Your bookmarks are yours alone. You find them again in the reader's list, on the page
+slider, on the book's page, and for all books under **My bookmarks** in the menu.
+
+Some comics come with bookmarks of their own, such as chapters or the stories of an album. They stand below yours, under **In this
+comic**.
 
 ### The next book
 
@@ -239,6 +243,7 @@ While you read, the screen does not turn off until 10 minutes after the last pag
 | W | change the fit |
 | G | go to a page |
 | B | bookmarks |
+| Shift+B | bookmark this page, or remove the bookmark |
 | P | panel by panel |
 | E | edit this page (with the right "Edit panels", see [Panels](panels.md)) |
 | ? or H | show these keys |
@@ -300,7 +305,6 @@ deleting](features.md#uploads-replacing-and-deleting).
 | **Download** | your account lacks the right "Download files" |
 | **Upload** | your account lacks the right "Upload comics" |
 | **Panel by panel** | the panels of this comic are not known |
-| **Bookmarks** | the comic has none |
 | **Edit details**, **Add to collection** and the like | only admins have them |
 | a whole library or series | your account may not see it |
 

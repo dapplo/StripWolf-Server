@@ -122,6 +122,8 @@ public static partial class ContractMapper
     public static partial ServerStatusDto ToDto(this ServerStatusReport source);
     public static partial ServerStorageDto ToDto(this ServerStorage source);
     public static partial SharedLibrariesUpdateDto ToDto(this SharedLibrariesUpdate source);
+    public static partial PageBookmarkDto ToDto(this PageBookmark source);
+    public static partial BookBookmarksDto ToDto(this SyncBookmarks source);
     public static partial SyncDeletedDto ToDto(this SyncDeleted source);
     public static partial SyncReadProgressDto ToDto(this SyncReadProgress source);
     public static partial SyncResponseDto ToDto(this SyncResult source);
@@ -224,6 +226,8 @@ public static partial class ContractMapper
     public static partial ServerStatusReport ToDomain(this ServerStatusDto source);
     public static partial ServerStorage ToDomain(this ServerStorageDto source);
     public static partial SharedLibrariesUpdate ToDomain(this SharedLibrariesUpdateDto source);
+    public static PageBookmark ToDomain(this PageBookmarkDto source) => new(source.Page, source.Note, source.Created.UtcDateTime, source.LastModified.UtcDateTime);
+    public static partial SyncBookmarks ToDomain(this BookBookmarksDto source);
     public static partial SyncDeleted ToDomain(this SyncDeletedDto source);
     public static partial SyncReadProgress ToDomain(this SyncReadProgressDto source);
     public static partial SyncResult ToDomain(this SyncResponseDto source);
