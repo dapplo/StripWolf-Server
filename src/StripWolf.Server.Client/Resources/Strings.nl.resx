@@ -2033,6 +2033,7 @@
   <data name="OfflineComplete_1" xml:space="preserve"><value>Op dit apparaat · {0}</value></data>
   <data name="OfflineFull_2" xml:space="preserve"><value>Geen ruimte op dit apparaat: {0} van {1} pagina's opgeslagen</value></data>
   <data name="OfflinePart_2" xml:space="preserve"><value>{0} van {1} pagina's opgeslagen</value></data>
+  <data name="OfflineStarting" xml:space="preserve"><value>Opslaan wordt voorbereid</value></data>
   <data name="OfflineWaiting" xml:space="preserve"><value>Wacht op opslaan</value></data>
   <data name="NotOnThisDevice" xml:space="preserve"><value>De server is niet bereikbaar en deze strip staat niet op dit apparaat.</value></data>
   <data name="ServerOutOfReach" xml:space="preserve"><value>De server is niet bereikbaar om een ander boek te zoeken.</value></data>

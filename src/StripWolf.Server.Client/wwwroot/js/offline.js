@@ -38,9 +38,14 @@ const load = async (url, signal) => {
     return { blob, response: new Response(blob, { headers: { 'Content-Type': response.headers.get('Content-Type') || blob.type } }) };
 };
 
-/** The worker answers this page's requests (the first time it takes over a moment after its installation) */
-const inControl = () => navigator.serviceWorker.controller ? Promise.resolve()
-    : new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+/**
+ * The worker answers this page's requests. The first time it takes over by itself after its installation; a page loaded with a forced
+ * reload (Ctrl+F5) stays without it until the worker is asked to take over.
+ */
+const inControl = worker => navigator.serviceWorker.controller ? Promise.resolve() : new Promise(resolve => {
+    navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+    worker.postMessage('take-over');
+});
 
 /** Tidies up what a changed book leaves and notes the book; its description stays when it is already known */
 const note = async book => {
@@ -108,8 +113,7 @@ class NoRoom extends Error { }
 const prepare = async () => {
     try {
         await navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });
-        await navigator.serviceWorker.ready;
-        await inControl();
+        await inControl((await navigator.serviceWorker.ready).active);
         return true;
     } catch (error) {
         console.warn('Reading offline is not available', error);
