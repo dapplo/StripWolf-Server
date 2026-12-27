@@ -1105,7 +1105,7 @@
             _firstPageShown = true;
             if (_book is { } book)
             {
-                _ = Offline.KeepAsync(Session.User, book, _pages, CurrentPage);
+                _ = Offline.ReadingAsync(book, _pages, CurrentPage);
             }
             StateHasChanged();
         }
@@ -1180,7 +1180,7 @@
     {
         _disposed = true;
         _hideChrome?.Cancel();
-        await Offline.StopAsync();
+        await Offline.StopReadingAsync();
         await Interop.DisposeObjectAsync(_reader);
         if (_module is not null)
         {

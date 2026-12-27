@@ -15,7 +15,8 @@ a button named here can be missing for you. [Why is this button missing?](#why-i
 - [Find something to read](#find-something-to-read): [the home page](#the-home-page) · [libraries](#libraries) ·
   [search](#search) · [Find books](#find-books) · [collections, read lists and shelves](#collections-read-lists-and-shelves)
 - [A series and a book](#a-series-and-a-book): [the series page](#the-series-page) · [the book page](#the-book-page) ·
-  [read and unread](#read-and-unread) · [downloads](#download-a-book)
+  [read and unread](#read-and-unread) · [downloads](#download-a-book) ·
+  [without a connection](#read-without-a-connection)
 - [Read](#read): [turn pages](#turn-pages) · [zoom](#zoom) ·
   [one page, two pages or scrolling](#one-page-two-pages-or-scrolling) · [manga](#manga-and-other-reading-directions) ·
   [panel by panel](#panel-by-panel) · [bookmarks](#bookmarks) · [the next book](#the-next-book) · [all keys](#all-keys)
@@ -52,8 +53,8 @@ A code works once and for a few minutes.
 ### Open it like an app
 
 In the browser's menu, choose **Add to Home Screen** (iPhone and iPad: under Share) or **Install**. StripWolf then has its own
-icon and opens without the browser's bars. Some browsers offer this only for `https://` addresses. It still needs a connection
-to the server; to read without one, use the [StripWolf app](#connect-the-stripwolf-app).
+icon and opens without the browser's bars. Some browsers offer this only for `https://` addresses.
+[Comics on this device](#read-without-a-connection) open there without a connection, too.
 
 StripWolf on a phone:
 
@@ -148,6 +149,22 @@ Every user has their own progress. Nobody else's changes when you read.
 **Download** on the book page saves the comic file to your device, for another reader or a trip without a connection. Some books
 offer two files: the original (for example a PDF) and a **CBZ**, the format most comic readers open. **Prepare CBZ download**
 makes that CBZ first, which can take a moment. Your progress in another reader is not sent back to the server.
+
+### Read without a connection
+
+A comic you open is stored on this device while you read it, so you can read on when the connection goes away. For a trip, press
+**Keep offline** on the page of a book or a series, and leave StripWolf open until everything is stored. For a series you choose
+all books or only the unread ones.
+
+**Downloads** in the menu lists the comics on this device, how much space they use and how far they are. There you remove them
+again; they stay on the server. Comics you only opened make room by themselves when their space is used up
+([Settings](#settings)), comics you chose with **Keep offline** stay.
+
+Without a connection, open StripWolf as always, in the same browser: the home page shows the comics on this device. What you read is
+sent to the server when it can be reached again. Signing out removes the comics from the device.
+
+This needs an `https://` address. Browsers clear the storage of sites that are not used for a long time, so check the list before
+a trip.
 
 ## Read
 
@@ -264,6 +281,7 @@ dark theme.
 | **Read manga right to left** | off: manga opens left to right |
 | **Skip advertisements** | the same setting as in the reader |
 | **Keep the screen on while reading** | off, 5 to 60 minutes after the last page turn, or as long as a book is open |
+| **Keep opened comics on this device for reading offline** | how much space the comics you opened may use, or off. Comics you chose with **Keep offline** do not count |
 
 These belong to **this browser**. Set them again on another device. Your reading progress is kept on the server and is the same
 everywhere.
@@ -327,7 +345,8 @@ large addition. An admin sees the progress under **Libraries**.
 
 ### Can I read without a connection?
 
-Not in the browser. Use the [StripWolf app](#connect-the-stripwolf-app), or [download](#download-a-book) the book.
+Yes, the comics that are on this device: see [Read without a connection](#read-without-a-connection). The
+[StripWolf app](#connect-the-stripwolf-app) can do it, too.
 
 ### "This connection is not encrypted"
 

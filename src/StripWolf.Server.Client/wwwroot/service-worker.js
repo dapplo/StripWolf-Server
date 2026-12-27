@@ -108,11 +108,13 @@ function answerTo(event, request, url) {
     if (route === 'admin/backups') return isDown() ? Response.error() : null;
     const image = /^books\/([^/]+)\/pages\/(\d+)(\/thumbnail)?$/.exec(route);
     if (image) return image[3] ? thumbnail(request, image[1], image[2]) : pageImage(request, url);
+    if (/^books\/[^/]+\/thumbnail$/.test(route)) return cover(request, path);
     const book = /^books\/([^/]+)$/.exec(route);
     if (book) return bookAnswer(request, path, book[1]);
-    if (/^(books\/[^/]+\/(pages|panels|next|previous)|series\/[^/]+|readlists\/[^/]+\/books\/[^/]+\/(next|previous))$/.test(route)) {
-        return keptAnswer(request, path);
-    }
+    if (/^books\/[^/]+\/(next|previous)$/.test(route)) return neighbour(request, path);
+    // the page list belongs to the kept pages: js/offline.js replaces both when the book changed
+    if (/^books\/[^/]+\/pages$/.test(route)) return keptAnswer(request, path, false);
+    if (/^(books\/[^/]+\/(panels|bookmarks)|series\/[^/]+)$/.test(route)) return keptAnswer(request, path, true);
     return null;
 }
 
@@ -150,11 +152,31 @@ async function file(event, request, path) {
     }
 }
 
-/** The server's answer, else the kept one, else the failure as it is */
-async function keptAnswer(request, path) {
-    const kept = await (await store.cache()).match(path);
+/** The server's answer (`renew`: which replaces a kept one), else the kept one, else the failure as it is */
+async function keptAnswer(request, path, renew) {
+    const cache = await store.cache();
+    const kept = await cache.match(path);
     const response = await ask(request, !!kept);
+    if (renew && kept && response?.ok) await cache.put(path, response.clone());
     return response ?? kept ?? unreachable(request);
+}
+
+/** The next or previous book: offline only when that book is on this device, too */
+async function neighbour(request, path) {
+    const response = await keptAnswer(request, path, true);
+    if (!response.ok || !isDown()) return response;
+    const book = await response.json();
+    if (!(await store.book(book.id))?.urls.length) return Response.error();
+    return json(withProgress(book, await store.progress(book.id)));
+}
+
+/** The server's cover, else the kept one, whichever version it is */
+async function cover(request, path) {
+    if (!isDown()) {
+        const response = await fetch(request).catch(() => null);
+        if (response) return response;
+    }
+    return await (await store.cache()).match(path, { ignoreSearch: true }) ?? Response.error();
 }
 
 const unreachable = request => isDown() ? Response.error() : fetch(request);

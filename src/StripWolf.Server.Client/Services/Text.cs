@@ -601,6 +601,37 @@ public static class Text
         < 1024 => F("OfflineReadingMegabytes_1", megabytes),
         _ => F("OfflineReadingGigabytes_1", megabytes / 1024),
     };
+    public static string Downloads => L("Downloads");
+    public static string DownloadsHint => L("DownloadsHint");
+    public static string HomeOffline => L("HomeOffline");
+    public static string KeepOffline => L("KeepOffline");
+    public static string KeepOfflineHint => L("KeepOfflineHint");
+    public static string KeepOfflineBook(string title) => F("KeepOfflineBook_1", title);
+    public static string KeepOfflineSeries(int books) => F("KeepOfflineSeries_1", books);
+    public static string KeepOfflineAll(int books) => F("KeepOfflineAll_1", books);
+    public static string KeepOfflineUnread(int books) => F("KeepOfflineUnread_1", books);
+    public static string RemoveOffline => L("RemoveOffline");
+    public static string RemoveOfflineBook(string title) => F("RemoveOfflineBook_1", title);
+    public static string RemoveOfflineSeries(int books) => F("RemoveOfflineSeries_1", books);
+    public static string RemoveOfflineAll => L("RemoveOfflineAll");
+    public static string RemoveOfflineAllMessage => L("RemoveOfflineAllMessage");
+    public static string OfflineKept => L("OfflineKept");
+    public static string OfflineOpened => L("OfflineOpened");
+    public static string OfflineOpenedHint => L("OfflineOpenedHint");
+    public static string OfflineEmpty => L("OfflineEmpty");
+    public static string OfflineUnsupported => L("OfflineUnsupported");
+    public static string OfflineOf(int complete, int kept) => F("OfflineOf_2", complete, kept);
+    public static string OfflineTotal(int books, long bytes) => F("OfflineTotal_2", books, Bytes(bytes));
+    public static string OfflineFree(long bytes) => F("OfflineFree_1", Bytes(bytes));
+
+    /// <summary>What there is of a book on this device (<paramref name="storing"/>: it is being stored now)</summary>
+    public static string OfflineState(Logic.OfflineBook book, bool storing = false) => book switch
+    {
+        { Complete: true } => F("OfflineComplete_1", Bytes((long)book.Bytes)),
+        { Full: true } => F("OfflineFull_2", book.Stored, book.Pages),
+        _ when storing || book.Stored > 0 => F("OfflinePart_2", book.Stored, book.Pages),
+        _ => L("OfflineWaiting"),
+    };
     public static string NotOnThisDevice => L("NotOnThisDevice");
     public static string ServerOutOfReach => L("ServerOutOfReach");
     public static string TurnOver => L("TurnOver");

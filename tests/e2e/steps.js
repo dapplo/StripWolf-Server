@@ -1031,12 +1031,12 @@ step('reader-offline', async (state) => {
     await import('/js/offline-store.js');
     return self.offlineStore.book(bookId);
   }, id);
-  const whole = (id, pages) => waitFor(async () => (await kept(id))?.urls.length === pages + 4, `all of book ${id} on this device`);
+  const whole = (id) => waitFor(async () => (await kept(id))?.complete, `all of book ${id} on this device`);
   const saved = async (id) => (await api(state.page, 'GET', `/api/stripwolf/v1/books/${id}`)).json.readProgress;
   try {
     await signIn(page, admin);
     await open(book.id, '?page=1');
-    await whole(book.id, count);
+    await whole(book.id);
     const answers = await page.evaluate(async () => (await (await caches.open((await caches.keys()).find((n) => n.startsWith('stripwolf-shell-')))).keys()).length);
     assert.ok(answers > 50, `only ${answers} files of the client kept`);
 
@@ -1087,7 +1087,7 @@ step('reader-offline', async (state) => {
 
     // the limit is a choice of the account; "off" removes everything, and so does signing out
     await open(other.id, '?page=1');
-    await whole(other.id, other.media.pagesCount);
+    await whole(other.id);
     assert.ok(await kept(book.id), 'more than one book is kept');
     await page.goto('/account');
     await page.getByTestId('offline-reading').selectOption('0');
@@ -1096,13 +1096,115 @@ step('reader-offline', async (state) => {
     await page.getByTestId('reading').scrollIntoViewIfNeeded();
     await shot(page, 'account-offline');
     await open(book.id, '?page=1');
-    await whole(book.id, count);
+    await whole(book.id);
     await page.goto('/');
     await page.getByRole('button', { name: 'Account', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await page.waitForURL('**/login**');
     assert.equal(await kept(book.id), undefined);
     assert.deepEqual(await page.evaluate(async () => (await (await caches.open('stripwolf-books')).keys()).map((r) => r.url)), []);
+  } finally {
+    proxy.close();
+    await context.close();
+  }
+});
+
+step('offline-downloads', async (state) => {
+  const [book] = state.longBooks;
+  const proxy = await switchableProxy();
+  const context = await state.browser.newContext({ viewport: { width: 1280, height: 800 }, baseURL: proxy.url });
+  // not watched, as in reader-offline
+  const page = await context.newPage();
+  page.on('pageerror', (error) => problems.push(`[downloads] page error: ${error.message}`));
+  const list = () => page.evaluate(async () => JSON.parse(await (await import('/js/offline.js')).list()));
+  const rows = page.getByTestId('offline-books').locator('li');
+  const covers = () => page.evaluate(() => [...document.querySelectorAll('.offline-book img')].every((i) => i.complete && i.naturalWidth > 0));
+  const stored = (count) => waitFor(async () => (await list()).filter((b) => b.pinned && b.complete).length === count, `${count} kept comics stored`, 60000);
+  try {
+    await signIn(page, admin);
+    await page.goto('/downloads');
+    await page.getByText('No comics on this device yet').waitFor();
+
+    // one book from its page, and back again
+    await page.goto(`/book/${book.id}`);
+    await page.getByTestId('keep-offline').click();
+    await stored(1);
+    await page.getByText('On this device · ').waitFor();
+    assert.equal(await page.getByTestId('keep-offline').count(), 0);
+    await shot(page, 'book-kept-offline');
+    await page.getByTestId('remove-offline').click();
+    await page.getByTestId('keep-offline').waitFor();
+    assert.deepEqual(await list(), []);
+
+    // a whole series; the download goes on on other pages, after a reload, and next to opening a book
+    await page.goto(`/series/${book.seriesId}`);
+    await page.getByTestId('keep-offline').click();
+    await page.getByTestId('keep-all').waitFor();
+    await shot(page, 'series-keep-offline');
+    await page.getByTestId('keep-all').click();
+    await waitFor(async () => (await list()).length > 1, 'the chosen books on the list');
+    const count = (await list()).length;
+    await page.goto(`/book/${book.id}/read?page=2`);
+    await page.locator('.viewport .page-img').first().waitFor();
+    await page.goto('/downloads');
+    await rows.nth(count - 1).waitFor();
+    await stored(count);
+    await waitFor(covers, 'the covers');
+    await waitFor(async () => (await page.getByText('On this device · ').count()) === count, 'every row complete');
+    await shot(page, 'downloads');
+
+    // the opened comics' limit does not touch the chosen ones
+    await page.goto('/account');
+    await page.getByTestId('offline-reading').selectOption('0');
+    await page.waitForTimeout(500);
+    assert.equal((await list()).length, count);
+
+    // without the server the site opens with them, and leads from one to the next
+    for (const mode of ['refuse', 'gateway']) {
+      proxy.set(mode);
+      await page.goto('/');
+      await page.getByTestId('home-offline').waitFor();
+      await rows.nth(count - 1).waitFor();
+      await waitFor(covers, `the covers (${mode})`);
+      await shot(page, `home-${mode}`);
+    }
+    assert.equal(await page.locator('.toast').count(), 0, 'no pile of error messages');
+    const kept = await list();
+    const inOrder = kept.sort((a, b) => a.numberSort - b.numberSort);
+    await page.locator(`.offline-book[data-book-id="${inOrder[0].id}"] a`).click();
+    await page.locator('.viewport .page-img').first().waitFor();
+    await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'a page never opened before');
+    await page.keyboard.press('End');
+    await waitFor(async () => (await readerState(page)).label === `${inOrder[0].pages} / ${inOrder[0].pages}`, 'the last page');
+    await page.keyboard.press('ArrowRight');
+    await page.getByText(inOrder[1].title).first().waitFor();
+    await page.keyboard.press('ArrowRight');
+    await page.waitForURL(`**/book/${inOrder[1].id}/read**`);
+    await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'the next book offline');
+
+    // the server is back: the home page shows the libraries again
+    await page.goto('/');
+    await page.getByTestId('home-offline').waitFor();
+    proxy.set('on');
+    await waitFor(async () => {
+      const retry = page.getByTestId('home-offline').getByRole('button');
+      if (await retry.count()) await retry.click({ timeout: 1000 }).catch(() => { });
+      return (await page.locator('.shelf').count()) > 0;
+    }, 'the shelves', 40000);
+
+    // on a phone, and removed one by one or all at once
+    await page.goto('/downloads');
+    await rows.nth(count - 1).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling');
+    await shot(page, 'downloads');
+    await rows.first().getByRole('button', { name: /^Remove / }).click();
+    await waitFor(async () => (await rows.count()) === count - 1, 'one less');
+    await page.getByTestId('remove-all-offline').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+    await page.getByText('No comics on this device yet').waitFor();
+    const left = await page.evaluate(async () => (await (await caches.open('stripwolf-books')).keys()).map((r) => new URL(r.url).pathname));
+    assert.deepEqual(left.sort(), ['/api/stripwolf/v1/libraries', '/api/stripwolf/v1/users/me']);
   } finally {
     proxy.close();
     await context.close();

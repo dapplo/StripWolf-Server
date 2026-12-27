@@ -1,0 +1,93 @@
+@inherits AppComponent
+@inject OfflineBooks Offline
+@* Everything on this device: the comics the user keeps, then the ones that were opened. On the Downloads page, and on the home page while
+   the server cannot be reached. *@
+
+@if (_books is null)
+{
+    <div class="skeleton block" aria-hidden="true"></div>
+}
+else if (!_supported)
+{
+    <div class="empty">@Text.OfflineUnsupported</div>
+}
+else if (_books.Count == 0)
+{
+    <div class="empty">@Text.OfflineEmpty</div>
+}
+else
+{
+    var kept = OfflineReading.Kept(_books);
+    var opened = OfflineReading.Opened(_books);
+    @if (Manage)
+    {
+        <div class="btn-row section">
+            <span role="status" data-testid="offline-total">@Text.OfflineTotal(_books.Count, (long)_books.Sum(book => book.Bytes))@(_free is { } free ? " · " + Text.OfflineFree(free) : "")</span>
+            <span class="spacer"></span>
+            <button type="button" class="btn small" @onclick="() => _removing = true" data-testid="remove-all-offline"><Icon Name="delete" /> @Text.RemoveOfflineAll</button>
+        </div>
+    }
+    @if (kept.Count > 0)
+    {
+        <section class="section">
+            <h2>@Text.OfflineKept</h2>
+            <OfflineBookList Books="kept" Manage="Manage" />
+        </section>
+    }
+    @if (opened.Count > 0)
+    {
+        <section class="section">
+            <h2>@Text.OfflineOpened</h2>
+            <p class="muted small">@Text.OfflineOpenedHint</p>
+            <OfflineBookList Books="opened" Manage="Manage" />
+        </section>
+    }
+}
+@if (_removing)
+{
+    <ConfirmDialog Title="@Text.RemoveOfflineAll" Message="@Text.RemoveOfflineAllMessage" ConfirmLabel="@Text.Remove" OnConfirm="RemoveAllAsync" OnCancel="() => _removing = false" />
+}
+
+@code {
+    /// <summary>With what is used and free, and the buttons to keep and to remove books; without the server there is no way to get one back</summary>
+    [Parameter] public bool Manage { get; set; }
+
+    private bool _supported;
+    private bool _removing;
+    private long? _free;
+    private IReadOnlyList<OfflineBook>? _books;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Offline.Changed += OnOfflineChanged;
+        _supported = await Offline.IsSupportedAsync();
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        _free = await Offline.FreeAsync();
+        _books = await Offline.ListAsync();
+    }
+
+    private void OnOfflineChanged() => _ = InvokeAsync(async () =>
+    {
+        if (!IsDisposed)
+        {
+            await RefreshAsync();
+            StateHasChanged();
+        }
+    });
+
+    private async Task RemoveAllAsync()
+    {
+        _removing = false;
+        await Offline.RemoveAsync((_books ?? []).Select(book => book.Id));
+    }
+
+    public override void Dispose()
+    {
+        Offline.Changed -= OnOfflineChanged;
+        base.Dispose();
+    }
+}

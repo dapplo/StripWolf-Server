@@ -1,0 +1,10 @@
+@page "/downloads"
+@* The comics on this device (docs/client.md, "Reading offline") *@
+
+<PageTitle>@Text.Downloads · @Text.AppName</PageTitle>
+
+<div class="page-head">
+    <h1 tabindex="-1">@Text.Downloads</h1>
+</div>
+<p class="muted">@Text.DownloadsHint <a href="account">@Text.Account</a></p>
+<OfflineShelves Manage="true" />

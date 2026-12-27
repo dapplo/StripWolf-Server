@@ -2001,10 +2001,36 @@
   <data name="KeepScreenOnAlways" xml:space="preserve"><value>Solange ein Buch geöffnet ist</value></data>
   <data name="KeepScreenOnHint" xml:space="preserve"><value>Solange ein Buch im Reader geöffnet ist, schaltet sich der Bildschirm nicht von selbst aus. Jedes Umblättern oder Antippen startet die Zeit neu; danach, oder wenn du den Reader verlässt oder zu einem anderen Tab oder einer anderen App wechselst, gilt wieder die Bildschirm-Zeitsperre des Geräts. Braucht einen Browser, der die Screen Wake Lock API kann (aktuelles Chrome, Edge, Safari, Firefox), und den Server über HTTPS. Wird in diesem Browser für dein Konto gespeichert.</value></data>
   <data name="OfflineReading" xml:space="preserve"><value>Geöffnete Comics zum Offline-Lesen auf diesem Gerät behalten</value></data>
-  <data name="OfflineReadingOff" xml:space="preserve"><value>Aus (keine behalten)</value></data>
+  <data name="OfflineReadingOff" xml:space="preserve"><value>Aus</value></data>
   <data name="OfflineReadingMegabytes_1" xml:space="preserve"><value>Bis zu {0} MB</value></data>
   <data name="OfflineReadingGigabytes_1" xml:space="preserve"><value>Bis zu {0} GB</value></data>
-  <data name="OfflineReadingHint" xml:space="preserve"><value>Ein Comic, den du öffnest, wird beim Lesen auf diesem Gerät gespeichert, damit du ohne Verbindung weiterlesen kannst; dein Lesefortschritt geht später an den Server. Ist der Platz aufgebraucht, machen die am längsten nicht geöffneten Comics Platz. Beim Abmelden werden alle entfernt. Braucht den Server über HTTPS und speichert nichts, solange der Datensparmodus des Browsers an ist. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="OfflineReadingHint" xml:space="preserve"><value>Ein Comic, den du öffnest, wird beim Lesen auf diesem Gerät gespeichert, damit du ohne Verbindung weiterlesen kannst; dein Lesefortschritt geht später an den Server. Ist der Platz aufgebraucht, machen die am längsten nicht geöffneten Comics Platz. Comics, die du mit "Offline behalten" gewählt hast, bleiben und zählen nicht mit. Beim Abmelden werden alle entfernt. Braucht den Server über HTTPS und speichert nichts, solange der Datensparmodus des Browsers an ist. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="Downloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="DownloadsHint" xml:space="preserve"><value>Comics auf diesem Gerät, zum Lesen ohne Verbindung. Sie werden gespeichert, solange die Seite geöffnet ist, und beim Abmelden entfernt. Wie viel Platz geöffnete Comics belegen dürfen, stellst du hier ein:</value></data>
+  <data name="HomeOffline" xml:space="preserve"><value>Der Server ist nicht erreichbar. Diese Comics sind auf diesem Gerät:</value></data>
+  <data name="KeepOffline" xml:space="preserve"><value>Offline behalten</value></data>
+  <data name="KeepOfflineHint" xml:space="preserve"><value>Speichert es auf diesem Gerät, bis du es entfernst, damit du es ohne Verbindung lesen kannst</value></data>
+  <data name="KeepOfflineBook_1" xml:space="preserve"><value>{0} offline behalten</value></data>
+  <data name="KeepOfflineSeries_1" xml:space="preserve"><value>{0} Comics dieser Serie werden noch nicht auf diesem Gerät behalten. Sie werden nacheinander gespeichert, solange die Seite geöffnet ist.</value></data>
+  <data name="KeepOfflineAll_1" xml:space="preserve"><value>Alle {0} behalten</value></data>
+  <data name="KeepOfflineUnread_1" xml:space="preserve"><value>Nur die {0} ungelesenen</value></data>
+  <data name="RemoveOffline" xml:space="preserve"><value>Von diesem Gerät entfernen</value></data>
+  <data name="RemoveOfflineBook_1" xml:space="preserve"><value>{0} von diesem Gerät entfernen</value></data>
+  <data name="RemoveOfflineSeries_1" xml:space="preserve"><value>Die {0} Comics dieser Serie von diesem Gerät entfernen? Auf dem Server bleiben sie.</value></data>
+  <data name="RemoveOfflineAll" xml:space="preserve"><value>Alle entfernen</value></data>
+  <data name="RemoveOfflineAllMessage" xml:space="preserve"><value>Alle Comics von diesem Gerät entfernen? Auf dem Server bleiben sie.</value></data>
+  <data name="OfflineKept" xml:space="preserve"><value>Von dir behalten</value></data>
+  <data name="OfflineOpened" xml:space="preserve"><value>Zuletzt geöffnet</value></data>
+  <data name="OfflineOpenedHint" xml:space="preserve"><value>Beim Lesen gespeichert. Ist der Platz aufgebraucht, machen die am längsten nicht geöffneten Platz.</value></data>
+  <data name="OfflineEmpty" xml:space="preserve"><value>Noch keine Comics auf diesem Gerät. Öffne einen im Reader oder wähle bei einem Buch oder einer Serie "Offline behalten".</value></data>
+  <data name="OfflineUnsupported" xml:space="preserve"><value>Comics können auf diesem Gerät nur gespeichert werden, wenn der Server über HTTPS geöffnet ist und der Browser es unterstützt.</value></data>
+  <data name="OfflineOf_2" xml:space="preserve"><value>{0} von {1} auf diesem Gerät</value></data>
+  <data name="OfflineTotal_2" xml:space="preserve"><value>Comics: {0} · {1}</value></data>
+  <data name="OfflineFree_1" xml:space="preserve"><value>etwa {0} frei für diese Seite</value></data>
+  <data name="OfflineComplete_1" xml:space="preserve"><value>Auf diesem Gerät · {0}</value></data>
+  <data name="OfflineFull_2" xml:space="preserve"><value>Kein Platz auf diesem Gerät: {0} von {1} Seiten gespeichert</value></data>
+  <data name="OfflinePart_2" xml:space="preserve"><value>{0} von {1} Seiten gespeichert</value></data>
+  <data name="OfflineWaiting" xml:space="preserve"><value>Wartet auf das Speichern</value></data>
   <data name="NotOnThisDevice" xml:space="preserve"><value>Der Server ist nicht erreichbar, und dieser Comic ist nicht auf diesem Gerät gespeichert.</value></data>
   <data name="ServerOutOfReach" xml:space="preserve"><value>Der Server ist nicht erreichbar, um nach einem weiteren Buch zu suchen.</value></data>
   <data name="TurnOver" xml:space="preserve"><value>Umdrehen</value></data>

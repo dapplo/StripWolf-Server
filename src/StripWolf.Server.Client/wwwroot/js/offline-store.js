@@ -1,6 +1,6 @@
-// What this browser keeps for reading offline (docs/client.md, "Reading offline"): the pages of the last comics opened and the
-// answers the reader needs in Cache Storage, and in IndexedDB which books these are and the reading progress made offline.
-// Shared by the page (js/offline.js) and the service worker, so it is a classic script (importScripts) that sets self.offlineStore.
+// What this browser keeps for reading offline (docs/client.md, "Reading offline"): in Cache Storage the pages of the last comics opened
+// and of the ones the user chose to keep, with the answers the reader needs; in IndexedDB which books these are and the reading progress
+// made offline. Shared by the page (js/offline.js) and the service worker, so it is a classic script (importScripts) that sets self.offlineStore.
 (function () {
     'use strict';
 
@@ -49,7 +49,9 @@
     const store = {
         cache: () => caches.open(BOOKS_CACHE),
 
-        // ---------- books: { id, version, seriesId, urls, bytes, pages, opened } ----------
+        // ---------- books ----------
+        // { id, seriesId, title, seriesTitle, number, cover, pages: how many, version, urls: what is stored, bytes, opened: when,
+        //   pinned: the user keeps it (else it stays until others need the room), complete, full: no room for it }
 
         book: id => read('books', s => s.get(id)),
         books: () => read('books', s => s.getAll()),
@@ -60,16 +62,22 @@
             const book = await store.book(id);
             if (!book) return;
             await update('books', id, () => null);
-            const others = await store.books();
-            const cache = await store.cache();
-            for (const url of book.urls) {
-                if (!others.some(other => other.urls.includes(url))) await cache.delete(url);
-            }
+            await store.dropAnswers(book.urls);
         },
 
-        /** Forgets the books opened longest ago until `limit` bytes hold the rest and `extra` more; false when that is not possible */
+        /** Deletes what no kept book names any more */
+        async dropAnswers(urls) {
+            const needed = new Set((await store.books()).flatMap(book => book.urls));
+            const cache = await store.cache();
+            for (const url of urls) if (!needed.has(url)) await cache.delete(url);
+        },
+
+        /**
+         * Forgets the books opened longest ago until `limit` bytes hold the rest and `extra` more; false when that is not possible.
+         * The books the user keeps do not count and never go.
+         */
         async makeRoom(limit, extra, keepId) {
-            const books = (await store.books()).sort((a, b) => a.opened - b.opened);
+            const books = (await store.books()).filter(book => !book.pinned).sort((a, b) => a.opened - b.opened);
             // a book that is too large by itself pushes nothing else out
             if ((books.find(book => book.id === keepId)?.bytes ?? 0) + extra > limit) return false;
             let bytes = books.reduce((sum, book) => sum + book.bytes, 0);

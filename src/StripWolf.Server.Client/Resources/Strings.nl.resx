@@ -2001,10 +2001,36 @@
   <data name="KeepScreenOnAlways" xml:space="preserve"><value>Zolang er een boek open is</value></data>
   <data name="KeepScreenOnHint" xml:space="preserve"><value>Zolang er een boek open is in de lezer, gaat het scherm niet vanzelf uit. Elke keer omslaan of aanraken start de tijd opnieuw; daarna, of als je de lezer verlaat of naar een ander tabblad of een andere app gaat, geldt weer de schermtime-out van het apparaat. Werkt in browsers met de Screen Wake Lock API (recente Chrome, Edge, Safari, Firefox) en alleen als de server via HTTPS geopend is. Wordt in deze browser voor je account bewaard.</value></data>
   <data name="OfflineReading" xml:space="preserve"><value>Geopende strips op dit apparaat bewaren om offline te lezen</value></data>
-  <data name="OfflineReadingOff" xml:space="preserve"><value>Uit (geen bewaren)</value></data>
+  <data name="OfflineReadingOff" xml:space="preserve"><value>Uit</value></data>
   <data name="OfflineReadingMegabytes_1" xml:space="preserve"><value>Tot {0} MB</value></data>
   <data name="OfflineReadingGigabytes_1" xml:space="preserve"><value>Tot {0} GB</value></data>
-  <data name="OfflineReadingHint" xml:space="preserve"><value>Een strip die je opent, wordt tijdens het lezen op dit apparaat bewaard, zodat je zonder verbinding verder kunt lezen; je leesvoortgang gaat later naar de server. Is de ruimte op, dan maken de strips die je het langst niet geopend hebt plaats. Bij het afmelden worden ze allemaal verwijderd. Werkt alleen als de server via HTTPS geopend is, en bewaart niets zolang de databesparing van de browser aan staat. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="OfflineReadingHint" xml:space="preserve"><value>Een strip die je opent, wordt tijdens het lezen op dit apparaat bewaard, zodat je zonder verbinding verder kunt lezen; je leesvoortgang gaat later naar de server. Is de ruimte op, dan maken de strips die je het langst niet geopend hebt plaats. Strips die je met "Offline bewaren" gekozen hebt, blijven en tellen niet mee. Bij het afmelden worden ze allemaal verwijderd. Werkt alleen als de server via HTTPS geopend is, en bewaart niets zolang de databesparing van de browser aan staat. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="Downloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="DownloadsHint" xml:space="preserve"><value>Strips op dit apparaat, om zonder verbinding te lezen. Ze worden opgeslagen zolang de site open is, en bij het afmelden verwijderd. Hoeveel ruimte geopende strips mogen gebruiken, stel je hier in:</value></data>
+  <data name="HomeOffline" xml:space="preserve"><value>De server is niet bereikbaar. Deze strips staan op dit apparaat:</value></data>
+  <data name="KeepOffline" xml:space="preserve"><value>Offline bewaren</value></data>
+  <data name="KeepOfflineHint" xml:space="preserve"><value>Bewaart het op dit apparaat tot je het verwijdert, zodat je het zonder verbinding kunt lezen</value></data>
+  <data name="KeepOfflineBook_1" xml:space="preserve"><value>{0} offline bewaren</value></data>
+  <data name="KeepOfflineSeries_1" xml:space="preserve"><value>{0} strips van deze serie worden nog niet op dit apparaat bewaard. Ze worden na elkaar opgeslagen zolang de site open is.</value></data>
+  <data name="KeepOfflineAll_1" xml:space="preserve"><value>Alle {0} bewaren</value></data>
+  <data name="KeepOfflineUnread_1" xml:space="preserve"><value>Alleen de {0} ongelezen</value></data>
+  <data name="RemoveOffline" xml:space="preserve"><value>Van dit apparaat verwijderen</value></data>
+  <data name="RemoveOfflineBook_1" xml:space="preserve"><value>{0} van dit apparaat verwijderen</value></data>
+  <data name="RemoveOfflineSeries_1" xml:space="preserve"><value>De {0} strips van deze serie van dit apparaat verwijderen? Op de server blijven ze staan.</value></data>
+  <data name="RemoveOfflineAll" xml:space="preserve"><value>Alles verwijderen</value></data>
+  <data name="RemoveOfflineAllMessage" xml:space="preserve"><value>Alle strips van dit apparaat verwijderen? Op de server blijven ze staan.</value></data>
+  <data name="OfflineKept" xml:space="preserve"><value>Door jou bewaard</value></data>
+  <data name="OfflineOpened" xml:space="preserve"><value>Onlangs geopend</value></data>
+  <data name="OfflineOpenedHint" xml:space="preserve"><value>Opgeslagen terwijl je ze las. Is de ruimte op, dan maken de strips die je het langst niet geopend hebt plaats.</value></data>
+  <data name="OfflineEmpty" xml:space="preserve"><value>Nog geen strips op dit apparaat. Open er een in de lezer, of kies bij een boek of serie "Offline bewaren".</value></data>
+  <data name="OfflineUnsupported" xml:space="preserve"><value>Strips kunnen alleen op dit apparaat bewaard worden als de server via HTTPS geopend is en de browser het ondersteunt.</value></data>
+  <data name="OfflineOf_2" xml:space="preserve"><value>{0} van {1} op dit apparaat</value></data>
+  <data name="OfflineTotal_2" xml:space="preserve"><value>Strips: {0} · {1}</value></data>
+  <data name="OfflineFree_1" xml:space="preserve"><value>ongeveer {0} vrij voor deze site</value></data>
+  <data name="OfflineComplete_1" xml:space="preserve"><value>Op dit apparaat · {0}</value></data>
+  <data name="OfflineFull_2" xml:space="preserve"><value>Geen ruimte op dit apparaat: {0} van {1} pagina's opgeslagen</value></data>
+  <data name="OfflinePart_2" xml:space="preserve"><value>{0} van {1} pagina's opgeslagen</value></data>
+  <data name="OfflineWaiting" xml:space="preserve"><value>Wacht op opslaan</value></data>
   <data name="NotOnThisDevice" xml:space="preserve"><value>De server is niet bereikbaar en deze strip staat niet op dit apparaat.</value></data>
   <data name="ServerOutOfReach" xml:space="preserve"><value>De server is niet bereikbaar om een ander boek te zoeken.</value></data>
   <data name="TurnOver" xml:space="preserve"><value>Omdraaien</value></data>

@@ -15,16 +15,29 @@
         {
             <button type="button" class="btn small" title="@(_filter.Count > 0 ? Text.MarkSeenAllHint : Text.MarkSeenHint)" disabled="@_marking" @onclick="MarkSeenAsync" data-testid="mark-seen"><Icon Name="check" /> @Text.MarkSeen</button>
         }
-        <button type="button" class="btn small" @onclick="() => _customizing = true" data-testid="customize-home"><Icon Name="tune" /> @Text.Customize</button>
+        @if (!_offline)
+        {
+            <button type="button" class="btn small" @onclick="() => _customizing = true" data-testid="customize-home"><Icon Name="tune" /> @Text.Customize</button>
+        }
     </div>
 </div>
+
+@if (_offline)
+{
+    <p class="notice" role="status" data-testid="home-offline">@Text.HomeOffline <button type="button" class="btn small" disabled="@_retrying" @onclick="RetryAsync">@Text.Retry</button></p>
+    <OfflineShelves />
+}
 
 @if (_undo is { } undo)
 {
     <p class="notice" role="status" data-testid="marked-seen">@Text.MarkedSeen <button type="button" class="btn small" disabled="@_marking" @onclick="() => SetSeenAsync(undo.Seen)"><Icon Name="undo" /> @Text.Undo</button></p>
 }
 
-@if (_loading)
+@if (_offline)
+{
+    @* nothing of the libraries can be shown *@
+}
+else if (_loading)
 {
     @for (var s = 0; s < 3; s++)
     {
@@ -82,6 +95,10 @@ else
     private const int ShelfSize = 20;
     private const int MaxRefresh = 200;
     private bool _loading = true;
+
+    /// <summary>The server cannot be reached and nothing is loaded yet: the comics on this device are what there is</summary>
+    private bool _offline;
+    private bool _retrying;
     private bool _customizing;
     private HomeLayout _layout = HomeLayout.Default;
     private HomeLibraries _libraries = HomeLibraries.All;
@@ -183,13 +200,33 @@ else
     private async Task LoadAsync()
     {
         // before the rows: what is added while they load is newer than this answer, so marking them as seen leaves it new
-        await TryAsync(async () => _recent = await Api.RecentAsync(Token));
+        try
+        {
+            _recent = await Api.RecentAsync(Token);
+            _offline = false;
+        }
+        catch (Exception e) when (OfflineBooks.OutOfReach(e) && _content.Values.All(row => row.IsEmpty))
+        {
+            _offline = true;
+            return;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            Toaster.Error(e);
+        }
         // hidden rows load when they are shown again
         foreach (var row in _content.Keys.Except(_layout.Shown).ToList())
         {
             _content.Remove(row);
         }
         await LoadAsync(_layout.Shown);
+    }
+
+    private async Task RetryAsync()
+    {
+        _retrying = true;
+        await LoadAsync();
+        _retrying = false;
     }
 
     private async Task MarkSeenAsync()
