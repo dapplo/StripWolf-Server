@@ -1,7 +1,8 @@
 # Remote sync
 
 Copies the comics this server does not have yet from another server, for example a friend's Komga or StripWolf Server, into this
-server's libraries (each remote library into the local library it is mapped to). Admin page **Sync**; API: `docs/stripwolf-api.md`, "Remote sync" and "Sync source".
+server's libraries (each remote library into the local library it is mapped to). **Sync from other servers** on the Import and
+sync tab of the admin page Libraries; API: `docs/stripwolf-api.md`, "Remote sync" and "Sync source".
 
 The servers themselves (name, kind, address, API key) are kept under **Remote servers** on the admin page Libraries, one list for the sync and for
 imports of hand-picked books (`docs/imports.md`, "Import from a remote server"). A server syncs only when "Sync this server's comics"
