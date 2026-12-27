@@ -924,6 +924,8 @@ table.table { width: 100%; border-collapse: collapse; }
     position: absolute; left: 2px; right: 2px; bottom: 2px; padding: 1px 2px; border-radius: 2px; background: rgb(0 0 0 / 78%); color: #fff;
     font-size: .6rem; line-height: 1.15; text-align: center; overflow: hidden; overflow-wrap: anywhere;
 }
+.thumb-stored { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #1f8f4e; color: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 60%); }
+.thumb-stored svg { width: 10px; height: 10px; }
 .bookmark-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .bookmark-list .link-btn { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 6px; border-radius: 6px; text-align: left; color: #eee; text-decoration: none; }
 .bookmark-list .link-btn:hover, .bookmark-list .link-btn.current { background: #2a2a32; }

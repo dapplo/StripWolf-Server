@@ -982,13 +982,17 @@ async function switchableProxy() {
   const target = new URL(base);
   const http = require('node:http');
   const proxy = { mode: 'on', sockets: new Set() };
-  const listener = http.createServer((request, response) => {
+  const listener = http.createServer(async (request, response) => {
     if (proxy.mode === 'gateway') {
       response.writeHead(502).end();
       return;
     }
     if (proxy.mode === 'hang') {
       return;
+    }
+    // the background downloads take their time
+    if (proxy.mode === 'slow' && request.headers['x-stripwolf-refresh']) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
     }
     const upstream = http.request({ host: target.hostname, port: target.port, path: request.url, method: request.method, headers: request.headers }, (answer) => {
       response.writeHead(answer.statusCode, answer.headers);
@@ -1063,6 +1067,7 @@ step('reader-offline', async (state) => {
     await open(book.id);
     assert.equal(await label(), `${count - 1} / ${count}`, 'goes on where the reading stopped');
     await waitFor(() => page.evaluate(() => [...document.querySelectorAll('.thumbs img')].filter((i) => i.complete && i.naturalWidth > 0).length > 3), 'previews offline');
+    assert.equal(await page.locator('.thumb-stored').count(), count, 'every page marked as stored');
     await shot(page, 'reader-offline');
     assert.notEqual((await saved(book.id))?.page, count - 1);
 
@@ -1095,8 +1100,16 @@ step('reader-offline', async (state) => {
     await waitFor(async () => { await open(book.id); return (await label()) === `2 / ${count}`; }, 'the progress of the other device', 40000);
 
     // the limit is a choice of the account; "off" removes everything, and so does signing out
+    proxy.set('slow');
     await open(other.id, '?page=1');
+    const marks = page.locator('.thumb-stored');
+    await page.locator('.reader-bar').first().hover(); // the bars stay while the mouse is there
+    await waitFor(async () => (await marks.count()) > 0, 'the first pages marked as stored', 40000);
+    assert.ok((await marks.count()) < other.media.pagesCount, 'only the stored pages are marked');
+    await shot(page, 'reader-storing');
     await whole(other.id);
+    await waitFor(async () => (await marks.count()) === other.media.pagesCount, 'the marks following the download');
+    proxy.set('on');
     assert.ok(await kept(book.id), 'more than one book is kept');
     await page.goto('/account');
     await page.getByTestId('offline-reading').selectOption('0');

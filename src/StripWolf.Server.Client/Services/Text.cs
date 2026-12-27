@@ -597,6 +597,7 @@ public static class Text
         _ => F("KeepScreenOnMinutes_1", minutes),
     };
     public static string OfflineReading => L("OfflineReading");
+    public static string PageOnThisDevice => L("PageOnThisDevice");
     public static string OfflineReadingHint => L("OfflineReadingHint");
     public static string OfflineReadingChoice(int megabytes) => megabytes switch
     {

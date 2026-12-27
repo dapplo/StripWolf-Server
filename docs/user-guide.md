@@ -201,7 +201,7 @@ The **Settings** button in the reader's bar offers:
 | **Hide white borders** | leaves out the empty white edge around scanned pages, so the page is larger. The comic itself is not changed. For single and double pages |
 | **Background** | **Black**, **Gray** or **White** |
 | **Skip advertisements** | leaves out pages that are marked as advertisements, such as a scan group's own page |
-| **Show page thumbnails** | the small previews below the slider |
+| **Show page thumbnails** | the small previews below the slider. A green tick marks the pages that are [on this device](#read-without-a-connection) |
 
 In double-page mode, wide pages are shown alone. **Show cover alone** decides whether the cover stands by itself, so the pages
 after it pair up as printed. The mode, direction, fit and background are remembered for the series, in this browser.

@@ -85,6 +85,7 @@ comics stay until they are removed, whatever the limit and the data saver say. `
   every page and again after a reload; the book open in the reader goes first. Downloads need an open site: Background Fetch, which would go on without one,
   is being deprecated in Chromium. Choosing a book asks the browser for persistent storage (`navigator.storage.persist`; Firefox asks
   the user). When the browser has no more room, the opened books go before a chosen one is marked as "no room". A chosen book that changes on the server is stored again the next time it is opened.
+- **The reader's thumbnail strip** marks the pages on the device (`OfflineBooks.StoredPagesAsync`) and follows them while they come in.
 - **`js/offline-store.js`** is the storage both sides share: page images and answers in Cache Storage (`stripwolf-books`), the list of kept
   books, the unsent reading progress and the owner in IndexedDB (`stripwolf-offline`).
 - **`service-worker.js`** passes every request to the server and only steps in when the server cannot be reached: the request fails, takes longer

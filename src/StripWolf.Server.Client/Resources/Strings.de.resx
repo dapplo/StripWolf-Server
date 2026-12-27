@@ -2034,6 +2034,7 @@
   <data name="OfflineFull_2" xml:space="preserve"><value>Kein Platz auf diesem Gerät: {0} von {1} Seiten gespeichert</value></data>
   <data name="OfflinePart_2" xml:space="preserve"><value>{0} von {1} Seiten gespeichert</value></data>
   <data name="OfflineStarting" xml:space="preserve"><value>Speichern wird vorbereitet</value></data>
+  <data name="PageOnThisDevice" xml:space="preserve"><value>auf diesem Gerät</value></data>
   <data name="OfflineWaiting" xml:space="preserve"><value>Wartet auf das Speichern</value></data>
   <data name="NotOnThisDevice" xml:space="preserve"><value>Der Server ist nicht erreichbar, und dieser Comic ist nicht auf diesem Gerät gespeichert.</value></data>
   <data name="ServerOutOfReach" xml:space="preserve"><value>Der Server ist nicht erreichbar, um nach einem weiteren Buch zu suchen.</value></data>

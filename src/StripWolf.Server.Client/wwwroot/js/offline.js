@@ -192,6 +192,13 @@ export async function list() {
     return JSON.stringify(books.map(({ urls, ...book }) => ({ ...book, stored: urls.filter(url => /\/pages\/\d/.test(url)).length })));
 }
 
+/** The numbers of a book's pages on this device; none when they are of another version of the book */
+export async function storedPages(id, version) {
+    if (!supported()) return [];
+    const book = await store.book(id);
+    return book?.version === version ? book.urls.flatMap(url => /\/pages\/(\d+)/.exec(url)?.[1] ?? []).map(Number) : [];
+}
+
 /** The bytes this site may still store, as far as the browser tells */
 export async function free() {
     const { quota, usage } = await navigator.storage?.estimate?.() ?? {};
