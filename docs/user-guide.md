@@ -127,9 +127,12 @@ list. A name under Writer or Penciller leads to everything that person worked on
 
 ### The book page
 
-![A book page with the cover as a standing 3D book and the actions Continue, Read from start, Mark as read, Mark as unread, Keep offline and Download](images/guide-book.png)
+![A book page with the cover as a standing 3D book and one row of actions: Continue, icons for mark as read, keep offline and download, and the More menu](images/guide-book.png)
 
-- **Read** starts the book, **Continue** goes on at your page, **Read from start** begins again.
+- **Read** starts the book, **Continue** goes on at your page.
+- The icons beside it: mark as read, keep offline, download, and for admins edit. Rest the mouse on one to see its name.
+- **⋯** (More) at the end of the row holds everything else, such as **Read from start** and **Mark as unread**. On a phone it holds
+  the download too. The page of a series has the same row.
 - Click the cover to see it full size. **Turn over** shows the back cover.
 - **Previous book** and **Next book** move through the series.
 - **Details** at the bottom holds more, when the file has it: characters, teams, places, story arc, notes.
@@ -137,7 +140,7 @@ list. A name under Writer or Penciller leads to everything that person worked on
 ### Read and unread
 
 The server remembers your page while you read. The last page marks the book as read. You can change it yourself with **Mark as
-read** and **Mark as unread** on a book or a series. Marking as unread also forgets the page you were on.
+read** (the check mark) and **Mark as unread** (in the **⋯** menu, or in the row once all is read) on a book or a series. Marking as unread also forgets the page you were on.
 
 For many at once, press **Select** above a list, or press and hold a cover on a touch screen. Tick what you want, then choose the
 action. With a keyboard, Shift+click ticks everything in between.
@@ -146,14 +149,14 @@ Every user has their own progress. Nobody else's changes when you read.
 
 ### Download a book
 
-**Download** on the book page saves the comic file to your device, for another reader or a trip without a connection. Some books
-offer two files: the original (for example a PDF) and a **CBZ**, the format most comic readers open. **Prepare CBZ download**
-makes that CBZ first, which can take a moment. Your progress in another reader is not sent back to the server.
+**Download** (the arrow) on the book page saves the comic file to your device, for another reader or a trip without a connection. Some books
+offer two files: the original (for example a PDF) and a **CBZ**, the format most comic readers open. The arrow saves the CBZ then,
+the original is in the **⋯** menu. **Prepare CBZ download** in that menu makes a missing CBZ first, which can take a moment. Your progress in another reader is not sent back to the server.
 
 ### Read without a connection
 
 A comic you open is stored on this device while you read it, so you can read on when the connection goes away. For a trip, press
-**Keep offline** on the page of a book or a series, and leave StripWolf open until everything is stored. For a series you choose
+**Keep offline** (the round icon with the arrow) on the page of a book or a series, and leave StripWolf open until everything is stored. For a series you choose
 all books or only the unread ones.
 
 ![The Downloads page: the comics kept offline and those opened recently, with their size](images/guide-downloads.png)

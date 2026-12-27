@@ -1,0 +1,10 @@
+@* A part of an ActionMenu with its heading *@
+<div role="group" aria-label="@Label">
+    <div class="menu-heading" aria-hidden="true">@Label</div>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}
