@@ -282,6 +282,7 @@ public enum ReaderAction
     GoTo,
     Help,
     Bookmarks,
+    ToggleBookmark,
     TogglePanels,
     EditPage,
 }
@@ -334,7 +335,7 @@ public static class ReaderInput
         "r" or "R" => ReaderAction.CycleDirection,
         "w" or "W" => ReaderAction.CycleFit,
         "g" or "G" => ReaderAction.GoTo,
-        "b" or "B" => ReaderAction.Bookmarks,
+        "b" or "B" => shift ? ReaderAction.ToggleBookmark : ReaderAction.Bookmarks,
         "p" or "P" => ReaderAction.TogglePanels,
         "e" or "E" => ReaderAction.EditPage,
         "?" or "h" or "H" => ReaderAction.Help,

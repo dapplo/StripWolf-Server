@@ -358,6 +358,17 @@ public class ComicInfoReaderTests
     }
 
     [Fact]
+    public void Own_bookmarks_stay_in_page_order_one_per_page()
+    {
+        static PageBookmarkDto At(int page, string note = "") => new(page, note, default, default);
+        var bookmarks = OwnBookmarks.With(OwnBookmarks.With(OwnBookmarks.With([], At(9)), At(3)), At(9, "x"));
+        Assert.Equal([At(3), At(9, "x")], bookmarks);
+        Assert.Equal(9, OwnBookmarks.OnScreen(bookmarks, [8, 9]));
+        Assert.Null(OwnBookmarks.OnScreen(bookmarks, [4, 5]));
+        Assert.Equal([At(3)], OwnBookmarks.Without(bookmarks, 9));
+    }
+
+    [Fact]
     public void Bookmarks_are_listed_in_page_order_and_lead_to_their_page()
     {
         var bookmarks = ReaderPages.Bookmarks([(9, "Chapter Two "), (1, null), (3, "Chapter One"), (5, "  ")]);
@@ -372,6 +383,7 @@ public class ComicInfoReaderTests
         Assert.Equal(0.5, ReaderPages.SliderPosition(6, 11));
         Assert.Equal(0, ReaderPages.SliderPosition(1, 1));
         Assert.Equal(ReaderAction.Bookmarks, ReaderInput.Key("b", false, ReaderDirection.LeftToRight));
+        Assert.Equal(ReaderAction.ToggleBookmark, ReaderInput.Key("B", true, ReaderDirection.LeftToRight));
     }
 
     [Theory]

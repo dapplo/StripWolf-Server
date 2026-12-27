@@ -847,7 +847,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
 
     /// <summary>
     /// A new book whose file hash equals the hash of a book in the trash (a copy to another place that changed the file time, then the
-    /// original deleted): when no other live book has that hash and the new book has no state of its own yet (no read progress, read
+    /// original deleted): when no other live book has that hash and the new book has no state of its own yet (no read progress, page bookmark, read
     /// list, edited metadata, upload or replacement), the trashed book takes over the new file (path, library, series, name) and is
     /// restored, keeping its id, read progress, metadata, covers and lists; the new book row is removed. Labels follow as in a scan
     /// (an emptied series hands its labels on). Null when nothing was taken over, else the kept book and the thumbnail files of the
@@ -864,6 +864,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 WHERE b.id = $b AND b.deleted_date IS NULL AND b.file_hash <> '' AND b.uploaded_by IS NULL AND b.supersedes_book_id IS NULL
                   AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id)
                   AND NOT EXISTS (SELECT 1 FROM read_progress rp WHERE rp.book_id = b.id)
+                  AND NOT EXISTS (SELECT 1 FROM page_bookmark pb WHERE pb.book_id = b.id AND pb.deleted = 0)
                   AND NOT EXISTS (SELECT 1 FROM readlist_book rb WHERE rb.book_id = b.id)
                   AND NOT EXISTS (SELECT 1 FROM book_metadata m WHERE m.book_id = b.id AND (m.title_lock OR m.summary_lock OR m.number_lock OR m.number_sort_lock
                       OR m.release_date_lock OR m.authors_lock OR m.tags_lock OR m.isbn_lock OR m.links_lock))

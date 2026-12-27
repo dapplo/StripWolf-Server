@@ -306,6 +306,8 @@ public sealed class UploadRepository(Database database) : IUploadRepository
             }
         }
 
+        PageBookmarkRepository.Carry(session, originalId, bookId, pageCount);
+
         var lists = session.Command("""
             INSERT INTO readlist_book (readlist_id, book_id, number)
             SELECT readlist_id, $b, number FROM readlist_book WHERE book_id = $o

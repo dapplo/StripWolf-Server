@@ -462,6 +462,15 @@ public static class Text
     public static string SkipAds => L("SkipAds");
     public static string SkipAdsHint => L("SkipAdsHint");
     public static string Bookmarks => L("Bookmarks");
+    public static string MyBookmarks => L("MyBookmarks");
+    public static string NoBookmarks => L("NoBookmarks");
+    public static string BookmarksInFile => L("BookmarksInFile");
+    public static string BookmarkPage(int page) => F("BookmarkPage_1", page);
+    public static string RemoveBookmarkOf(int page) => F("RemoveBookmarkOf_1", page);
+    public static string BookmarkSet(int page) => F("BookmarkSet_1", page);
+    public static string BookmarkRemoved(int page) => F("BookmarkRemoved_1", page);
+    public static string BookmarkNote => L("BookmarkNote");
+    public static string BookmarkNoteOf(int page) => F("BookmarkNoteOf_1", page);
     public static string ShowThumbnails => L("ShowThumbnails");
     public static string Fullscreen => L("Fullscreen");
     public static string GoToPage => L("GoToPage");
@@ -495,6 +504,7 @@ public static class Text
         ("W", L("Shortcut_20")),
         ("G", L("Shortcut_21")),
         ("B", L("Shortcut_22")),
+        (L("Shortcut_27"), L("Shortcut_28")),
         ("P", L("Shortcut_25")),
         .. canEditPages ? [("E", L("Shortcut_26"))] : Array.Empty<(string, string)>(),
         (L("Shortcut_23"), L("Shortcut_24")),

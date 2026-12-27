@@ -2936,4 +2936,15 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="SettingWhy_Backup_KeepWeeks" xml:space="preserve"><value>Jede Sicherung braucht Speicherplatz; zehn Jahre genügen.</value></data>
   <data name="SettingWhy_Backup_KeepMonths" xml:space="preserve"><value>Jede Sicherung braucht Speicherplatz; zwanzig Jahre genügen.</value></data>
   <data name="SettingWhy_Backup_KeepUpgrades" xml:space="preserve"><value>Jede braucht so viel Speicherplatz wie die Datenbank.</value></data>
+  <data name="MyBookmarks" xml:space="preserve"><value>Meine Lesezeichen</value></data>
+  <data name="NoBookmarks" xml:space="preserve"><value>Du hast noch keine Lesezeichen. Im Leser setzt der Lesezeichen-Knopf eines auf die aktuelle Seite.</value></data>
+  <data name="BookmarksInFile" xml:space="preserve"><value>In diesem Comic</value></data>
+  <data name="BookmarkPage_1" xml:space="preserve"><value>Lesezeichen auf Seite {0} setzen</value></data>
+  <data name="RemoveBookmarkOf_1" xml:space="preserve"><value>Lesezeichen von Seite {0} entfernen</value></data>
+  <data name="BookmarkNote" xml:space="preserve"><value>Notiz</value></data>
+  <data name="BookmarkNoteOf_1" xml:space="preserve"><value>Notiz zu Seite {0}</value></data>
+  <data name="Shortcut_27" xml:space="preserve"><value>Umschalt+B</value></data>
+  <data name="Shortcut_28" xml:space="preserve"><value>Lesezeichen auf dieser Seite setzen oder entfernen</value></data>
+  <data name="BookmarkSet_1" xml:space="preserve"><value>Lesezeichen auf Seite {0} gesetzt</value></data>
+  <data name="BookmarkRemoved_1" xml:space="preserve"><value>Lesezeichen von Seite {0} entfernt</value></data>
 </root>

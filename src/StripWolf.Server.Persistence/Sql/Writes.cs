@@ -10,6 +10,9 @@ internal static class ChangeKind
     public const string ReadList = "readlist";
     public const string Collection = "collection";
 
+    /// <summary>A user's own page bookmarks of a book (<c>entity_id</c>: the book)</summary>
+    public const string Bookmarks = "bookmarks";
+
     /// <summary>A user's access changed (only used to force their clients to resync, never listed)</summary>
     public const string Access = "access";
 }

@@ -11,6 +11,7 @@ public enum SyncPhase
     ReadProgress = 2,
     ReadLists = 3,
     Collections = 4,
+    Bookmarks = 5,
 }
 
 
@@ -33,7 +34,7 @@ public sealed record SyncPosition(long Cursor, SyncPhase Phase, string AfterId)
         if (parts.Length != 3
             || !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var cursor)
             || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var phase)
-            || phase is < 0 or > (int)SyncPhase.Collections
+            || phase is < 0 or > (int)SyncPhase.Bookmarks
             || parts[2].Length is 0 or > 32
             || !parts[2].All(char.IsAsciiLetterOrDigit))
         {
