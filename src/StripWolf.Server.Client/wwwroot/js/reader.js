@@ -3,8 +3,10 @@
 // continuous-mode page tracking, fullscreen, keeping the screen on (Screen Wake Lock API) and read-progress saving (debounced, flushed with fetch keepalive on leave).
 // Rendering stays in Blazor; this module only reports actions to .NET (DotNetObjectReference).
 
+import { bordersOf, WHOLE_PAGE } from './borders.js';
+
 const FORWARDED_KEYS = new Set(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', ' ', 'PageDown', 'PageUp', 'Home', 'End',
-    'f', 'F', 'm', 'M', 'Escape', 'd', 'D', 'c', 'C', 'r', 'R', 'w', 'W', 'g', 'G', 'b', 'B', 'p', 'P', 'e', 'E', '?', 'h', 'H']);
+    'f', 'F', 'm', 'M', 'Escape', 'd', 'D', 'c', 'C', 'r', 'R', 'w', 'W', 't', 'T', 'g', 'G', 'b', 'B', 'p', 'P', 'e', 'E', '?', 'h', 'H']);
 const SCROLL_DOWN_KEYS = new Set([' ', 'PageDown', 'ArrowDown']);
 const SCROLL_UP_KEYS = new Set(['PageUp', 'ArrowUp']);
 const MAX_PRELOADED = 6;
@@ -26,6 +28,9 @@ export function createReader(root, dotnet) {
     const state = {
         continuous: false,
         vertical: false,
+        // white borders are hidden (paged modes); the part of each page inside its border by image address, once it was looked at
+        cropping: false,
+        crops: new Map(),
         preloaded: new Map(),
         progress: null,
         progressTimer: 0,
@@ -76,7 +81,8 @@ export function createReader(root, dotnet) {
     const contentBounds = z => {
         let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
         for (const page of z.el.querySelectorAll('.page')) {
-            const img = page.querySelector('.page-img');
+            // without its white border, the page's picture is the visible part of the image
+            const img = page.querySelector(page.classList.contains('cropped') ? '.page-view' : '.page-img');
             const useImg = img && page.classList.contains('loaded') && img.offsetWidth > 0;
             const x = page.offsetLeft + (useImg ? img.offsetLeft : 0);
             const y = page.offsetTop + (useImg ? img.offsetTop : 0);
@@ -210,6 +216,51 @@ export function createReader(root, dotnet) {
         const s = zoomActive() ? state.zoom.s : 1;
         zoomTo(s * factor, ...zoomCenter(), null, true);
         reportZoom();
+    };
+
+    // ---------- without white borders (paged modes) ----------
+    const cropOf = img => {
+        let crop = state.crops.get(img.src);
+        if (!crop) {
+            try { crop = bordersOf(img); } catch { crop = WHOLE_PAGE; /* the browser does not let us look: the whole page */ }
+            state.crops.set(img.src, crop);
+        }
+        return crop;
+    };
+
+    /**
+     * Shows the pages on screen without their white borders, or whole again. The sizes go to the CSS (app.css, .page.cropped) as custom
+     * properties: the shown part's shape, and next to another page the share of the width that makes both equally high.
+     */
+    const layoutCrops = () => {
+        const spread = spreadOf(viewport());
+        if (!spread) return;
+        const parts = [...spread.querySelectorAll('.page')].map(page => {
+            const img = page.querySelector('.page-img');
+            const shown = state.cropping && page.classList.contains('loaded') && img.naturalWidth > 0;
+            const width = img.naturalWidth || Number(img.getAttribute('width')) || 0;
+            const height = img.naturalHeight || Number(img.getAttribute('height')) || 0;
+            const crop = shown ? cropOf(img) : WHOLE_PAGE;
+            return { page, shown, crop, width, height, ratio: width > 0 && height > 0 ? width * crop.w / (height * crop.h) : 0 };
+        });
+        const cropping = parts.some(part => part.crop !== WHOLE_PAGE);
+        const known = parts.every(part => part.ratio > 0);
+        const ratios = parts.reduce((sum, part) => sum + part.ratio, 0);
+        // the shown part gets no larger than the whole image would be at its own size
+        const maxHeight = Math.min(...parts.filter(part => part.ratio > 0).map(part => Math.min(part.height, part.width / part.ratio)));
+        for (const { page, shown, crop, width, ratio } of parts) {
+            page.classList.toggle('cropped', cropping && shown);
+            if (!cropping || !shown) continue;
+            const set = (name, value) => page.style.setProperty(name, String(value));
+            set('--crop-x', crop.x);
+            set('--crop-y', crop.y);
+            set('--crop-w', crop.w);
+            set('--crop-h', crop.h);
+            set('--ratio', ratio);
+            set('--share', known ? ratio / ratios : 1 / parts.length);
+            set('--max-height', `${maxHeight}px`);
+            set('--own-width', `${width * crop.w}px`);
+        }
     };
 
     // ---------- panel by panel (docs/panels.md): the panel is zoomed to fill the screen, the rest of the page is dimmed ----------
@@ -563,6 +614,7 @@ export function createReader(root, dotnet) {
         if (!(img instanceof HTMLImageElement) || !img.classList.contains('page-img')) return;
         const page = img.closest('.page');
         if (page) { page.classList.add('loaded'); page.classList.remove('failed'); }
+        if (state.cropping) layoutCrops();
         if (state.panel && page && Number(page.dataset.page) === state.panel.page) applyPanel(false);
         firstShown();
     };
@@ -676,17 +728,22 @@ export function createReader(root, dotnet) {
     window.addEventListener('pagehide', onPageHide);
 
     const reader = {
-        setOptions(continuous, vertical) {
+        setOptions(continuous, vertical, cropping) {
             if (state.zoom) endZoom(false);
             state.continuous = continuous;
             state.vertical = vertical;
             state.visiblePage = 0;
+            state.cropping = cropping;
+            if (cropping) root.dataset.crop = 'on';
+            else delete root.dataset.crop;
+            layoutCrops();
         },
 
         /** Another book opens in the same reader: its first page goes first again */
         newBook() {
             state.firstShown = false;
             state.pendingPreload = null;
+            state.crops.clear();
             clearTimeout(state.firstTimer);
             state.firstTimer = setTimeout(firstShown, FIRST_PAGE_WAIT_MS);
         },
@@ -712,7 +769,8 @@ export function createReader(root, dotnet) {
                 // the next page at normal priority, the ones after it (and the page before) behind any image the reader shows
                 if (url !== urls[0]) img.fetchPriority = 'low';
                 img.src = url;
-                img.decode().catch(() => { /* errors are shown when the page is displayed */ });
+                // its border is looked at now, so that turning to the page does not wait for it
+                img.decode().then(() => { if (state.cropping && img.naturalWidth > 0) cropOf(img); }).catch(() => { /* errors are shown when the page is displayed */ });
                 state.preloaded.set(url, img);
             }
         },
@@ -730,6 +788,8 @@ export function createReader(root, dotnet) {
             // another page: it starts unzoomed
             if (state.zoom) endZoom(false);
             const vp = viewport();
+            // a page that stays on screen can have another page next to it now, or none
+            if (state.cropping) layoutCrops();
             if (vp) { vp.scrollTop = toBottom ? vp.scrollHeight : 0; vp.scrollLeft = 0; }
         },
 
@@ -800,6 +860,7 @@ export function createReader(root, dotnet) {
             document.removeEventListener('keydown', onKey);
             delete root.dataset.keys;
             delete root.dataset.zoom;
+            delete root.dataset.crop;
             document.removeEventListener('fullscreenchange', onFullscreen);
             document.removeEventListener('visibilitychange', onVisibility);
             document.removeEventListener('visibilitychange', onAwakeVisibility);

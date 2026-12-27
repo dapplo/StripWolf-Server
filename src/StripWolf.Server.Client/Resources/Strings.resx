@@ -307,6 +307,8 @@
   <data name="BgGray" xml:space="preserve"><value>Gray</value></data>
   <data name="BgWhite" xml:space="preserve"><value>White</value></data>
   <data name="CoverAlone" xml:space="preserve"><value>Show cover alone</value></data>
+  <data name="HideWhiteBorders" xml:space="preserve"><value>Hide white borders</value></data>
+  <data name="HideWhiteBordersHint" xml:space="preserve"><value>The empty light border around a page is not shown, so the page is larger. The comic file is not changed.</value></data>
   <data name="SkipAds" xml:space="preserve"><value>Skip advertisements</value></data>
   <data name="SkipAdsHint" xml:space="preserve"><value>Pages marked as an advertisement, such as a scan group's page at the end of a comic, are left out in the reader and are not used as the back of the 3D book. Page numbers stay the same. An admin sets a page's type under “Edit panels” on the book page. Saved in this browser for your account.</value></data>
   <data name="Bookmarks" xml:space="preserve"><value>Bookmarks</value></data>
@@ -1984,6 +1986,7 @@
   <data name="PanelOf_2" xml:space="preserve"><value>Panel {0} of {1}</value></data>
   <data name="Shortcut_25" xml:space="preserve"><value>Panel by panel on/off (books with panels)</value></data>
   <data name="Shortcut_26" xml:space="preserve"><value>Edit this page (type and panels)</value></data>
+  <data name="Shortcut_29" xml:space="preserve"><value>Hide white borders on/off (single and double page)</value></data>
   <data name="FileLocations" xml:space="preserve"><value>File locations</value></data>
   <data name="ShowFileLocations" xml:space="preserve"><value>Show where series and books are stored</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Shows the folder of a series and the file of a book on the server. Saved in this browser for your account.</value></data>

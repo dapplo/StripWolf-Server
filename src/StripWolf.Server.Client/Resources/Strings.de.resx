@@ -307,6 +307,8 @@
   <data name="BgGray" xml:space="preserve"><value>Grau</value></data>
   <data name="BgWhite" xml:space="preserve"><value>Weiß</value></data>
   <data name="CoverAlone" xml:space="preserve"><value>Titelbild allein zeigen</value></data>
+  <data name="HideWhiteBorders" xml:space="preserve"><value>Weiße Ränder ausblenden</value></data>
+  <data name="HideWhiteBordersHint" xml:space="preserve"><value>Der leere helle Rand um eine Seite wird nicht gezeigt, die Seite ist dadurch größer. Die Comicdatei wird nicht verändert.</value></data>
   <data name="SkipAds" xml:space="preserve"><value>Werbung überspringen</value></data>
   <data name="SkipAdsHint" xml:space="preserve"><value>Seiten, die als Werbung markiert sind, zum Beispiel die Seite einer Scan-Gruppe am Ende eines Comics, werden im Reader ausgelassen und nicht als Rückseite des 3D-Buchs verwendet. Die Seitenzahlen bleiben gleich. Ein Admin legt den Typ einer Seite auf der Buchseite unter „Panels bearbeiten“ fest. Wird in diesem Browser für dein Konto gespeichert.</value></data>
   <data name="Bookmarks" xml:space="preserve"><value>Lesezeichen</value></data>
@@ -1984,6 +1986,7 @@
   <data name="PanelOf_2" xml:space="preserve"><value>Panel {0} von {1}</value></data>
   <data name="Shortcut_25" xml:space="preserve"><value>Panel für Panel an/aus (Bücher mit Panels)</value></data>
   <data name="Shortcut_26" xml:space="preserve"><value>Diese Seite bearbeiten (Typ und Panels)</value></data>
+  <data name="Shortcut_29" xml:space="preserve"><value>Weiße Ränder ausblenden an/aus (Einzel- und Doppelseite)</value></data>
   <data name="FileLocations" xml:space="preserve"><value>Speicherorte</value></data>
   <data name="ShowFileLocations" xml:space="preserve"><value>Zeigen, wo Serien und Bücher gespeichert sind</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Zeigt den Ordner einer Serie und die Datei eines Buchs auf dem Server. Wird in diesem Browser für dein Konto gespeichert.</value></data>

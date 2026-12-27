@@ -181,6 +181,7 @@ The **Settings** button in the reader's bar offers:
 | **Reading mode** | **Single page**; **Double page** (two side by side, as in a printed book, good on a wide screen); **Continuous** (one long strip, made for webtoons) |
 | **Direction** | **Left to right**, **Right to left** (manga), **Vertical** |
 | **Fit** | the whole page on the **Screen**, or its full **Width**, **Height** or **Original** size. For small lettering on a phone, try Width |
+| **Hide white borders** | leaves out the empty white edge around scanned pages, so the page is larger. The comic itself is not changed. For single and double pages |
 | **Background** | **Black**, **Gray** or **White** |
 | **Skip advertisements** | leaves out pages that are marked as advertisements, such as a scan group's own page |
 | **Show page thumbnails** | the small previews below the slider |
@@ -241,6 +242,7 @@ While you read, the screen does not turn off until 10 minutes after the last pag
 | C | continuous scrolling |
 | R | change the reading direction |
 | W | change the fit |
+| T | hide or show white borders |
 | G | go to a page |
 | B | bookmarks |
 | Shift+B | bookmark this page, or remove the bookmark |

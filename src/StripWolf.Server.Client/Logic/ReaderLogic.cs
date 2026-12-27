@@ -41,6 +41,8 @@ public sealed record ReaderSettings
     public ReaderBackground Background { get; init; } = ReaderBackground.Black;
     /// <summary>Double page: show the first page alone (as printed books do)</summary>
     public bool CoverAlone { get; init; } = true;
+    /// <summary>Single and double page: the empty light border around a page is not shown (borders.js); the file stays as it is</summary>
+    public bool HideWhiteBorders { get; init; }
     /// <summary>
     /// Panel by panel (docs/panels.md): books with panels show one panel at a time, single pages only; books without panels are
     /// read as before
@@ -279,6 +281,7 @@ public enum ReaderAction
     ToggleContinuous,
     CycleDirection,
     CycleFit,
+    ToggleWhiteBorders,
     GoTo,
     Help,
     Bookmarks,
@@ -334,6 +337,7 @@ public static class ReaderInput
         "c" or "C" => ReaderAction.ToggleContinuous,
         "r" or "R" => ReaderAction.CycleDirection,
         "w" or "W" => ReaderAction.CycleFit,
+        "t" or "T" => ReaderAction.ToggleWhiteBorders,
         "g" or "G" => ReaderAction.GoTo,
         "b" or "B" => shift ? ReaderAction.ToggleBookmark : ReaderAction.Bookmarks,
         "p" or "P" => ReaderAction.TogglePanels,

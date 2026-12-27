@@ -597,6 +597,10 @@ The **reader**:
   signing out removes them. Needs HTTPS (or localhost). Only the reader works offline, not browsing the library.
 - **Fit**: screen, width, height or original size; background black, gray or white.
 - **Double pages**: in double-page mode a page declared a double page in ComicInfo, or a landscape page, is shown alone.
+- **Hide white borders** (reader settings, key T; off by default, remembered per series): the empty light border around a scanned page is
+  not shown, so the page is larger on the screen. Nothing is changed in the file. Careful on purpose: only a plain light border goes, a
+  page number stays, and no side loses more than a fifth of the page. In single and double page mode; continuous scroll and panel by
+  panel show the pages as they are. The StripWolf app has the same setting with the same rules.
 - **Page types**: pages typed `Deleted` are always skipped; pages typed `Advertisement` (such as a scan group's page at the
   end) are skipped too, and not used as the back of the 3D book, unless "Skip advertisements" is turned off on the account page or in
   the reader (on by default, one choice for all series). An admin sets a page's type in the panel editor; it counts at once.
@@ -624,8 +628,8 @@ The **reader**:
   wheel, the slider and "go to page". At the end of a book it offers the next book of the series (or read list); "Close" on that card (and on the one at the start of
 a book) leaves the reader for the book details, a tap outside it or Esc keeps reading.
 - **Keyboard**: arrows (they follow the reading direction), Space / Shift+Space, Page Up / Page Down, Home / End, F (fullscreen),
-  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), Shift+B (bookmark this page),
-  P (panel by panel), E (edit this page, with "Edit panels"), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
+  D (double page), C (continuous), R (direction), W (fit), T (hide white borders), G (go to page), B (bookmarks),
+  Shift+B (bookmark this page), P (panel by panel), E (edit this page, with "Edit panels"), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
 - **Full screen** stays on from book to book and while a page is edited; it ends when the reader is left. Browsers end it themselves when
   another app or tab is opened.
 - **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the

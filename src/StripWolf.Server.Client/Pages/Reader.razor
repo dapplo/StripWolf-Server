@@ -162,6 +162,10 @@
                     {
                         <label class="check"><input type="checkbox" checked="@_settings.CoverAlone" @onchange="ToggleCoverAlone" /> @Text.CoverAlone</label>
                     }
+                    @if (CanHideBorders)
+                    {
+                        <label class="check" title="@Text.HideWhiteBordersHint"><input type="checkbox" data-testid="hide-borders" checked="@_settings.HideWhiteBorders" @onchange="ToggleWhiteBorders" /> @Text.HideWhiteBorders</label>
+                    }
                     @if (_panelPages.Count > 0)
                     {
                         <label class="check" title="@Text.PanelViewHint"><input type="checkbox" data-testid="panel-view-setting" checked="@PanelViewOn" @onchange="TogglePanelView" /> @Text.PanelView</label>
@@ -357,6 +361,12 @@
     /// <summary>Reading panel by panel: chosen, the book has panels, and a paged mode</summary>
     private bool PanelViewOn => _settings.PanelView && _panelPages.Count > 0 && _settings.Mode != ReaderMode.Continuous;
 
+    /// <summary>
+    /// Whole pages can be shown without their white borders: not in continuous scroll (the strips of a webtoon need the same width) and not
+    /// panel by panel, which leaves the borders out anyway
+    /// </summary>
+    private bool CanHideBorders => _settings.Mode != ReaderMode.Continuous && !PanelViewOn;
+
     /// <summary>The panels of the page on screen while reading panel by panel, else null</summary>
     /// <summary>A frame that is not a rectangle as "x,y x,y ..." (page fractions) for reader.js, else null</summary>
     private static string? PanelOutline(PanelDto panel) =>
@@ -391,9 +401,11 @@
         var known = page.Width > 0 && page.Height > 0;
         _retries.TryGetValue(n, out var retry);
         <div class="page @(known ? "" : "unknown-size")" data-page="@n" @key="n">
-            <img class="page-img" src="@PageImages.Url(Id, n, page.MediaType, retry, _book is null ? null : PageImages.Version(_book))" alt="@Text.PageAlt(n)" data-page="@n" draggable="false"
-                 width="@(known ? page.Width : null)" height="@(known ? page.Height : null)" loading="@(lazy ? "lazy" : "eager")" decoding="async"
-                 fetchpriority="@(lazy ? "auto" : "high")" />
+            <div class="page-view">
+                <img class="page-img" src="@PageImages.Url(Id, n, page.MediaType, retry, _book is null ? null : PageImages.Version(_book))" alt="@Text.PageAlt(n)" data-page="@n" draggable="false"
+                     width="@(known ? page.Width : null)" height="@(known ? page.Height : null)" loading="@(lazy ? "lazy" : "eager")" decoding="async"
+                     fetchpriority="@(lazy ? "auto" : "high")" />
+            </div>
             <div class="page-error no-zone">
                 <span>@Text.ImageFailed</span>
                 <button type="button" class="btn" @onclick="() => RetryPage(n)">@Text.Retry</button>
@@ -470,6 +482,7 @@
             // what the series reads in without this book's own direction: kept for the series when the direction is changed here
             _seriesDirection = (await Prefs.ReaderSettingsAsync(book.SeriesId, readingDirection, book.Id, "", follow)).Direction;
             _settings = await Prefs.ReaderSettingsAsync(book.SeriesId, readingDirection, book.Id, _bookDirection, follow);
+            _jsOptionsDirty = true; // the next book of a read list can have other settings
             _skipAds = await Prefs.SkipAdsAsync(Session.User);
             _pages = pages;
             _bookmarks = ReaderPages.Bookmarks(pages.Select(p => (p.Number, p.Bookmark)).ToList());
@@ -575,7 +588,8 @@
         if (_jsOptionsDirty)
         {
             _jsOptionsDirty = false;
-            await Interop.CallOnAsync(_reader, "setOptions", _settings.Mode == ReaderMode.Continuous, _settings.Direction == ReaderDirection.Vertical);
+            await Interop.CallOnAsync(_reader, "setOptions", _settings.Mode == ReaderMode.Continuous, _settings.Direction == ReaderDirection.Vertical,
+                _settings.HideWhiteBorders && CanHideBorders);
             if (_settings.Mode == ReaderMode.Continuous)
             {
                 _scrollToCurrent = true;
@@ -883,6 +897,13 @@
         _ = SaveSettingsAsync();
     }
 
+    private void ToggleWhiteBorders()
+    {
+        _settings = _settings with { HideWhiteBorders = !_settings.HideWhiteBorders };
+        _jsOptionsDirty = true;
+        _ = SaveSettingsAsync();
+    }
+
     /// <summary>Skipping advertisements is the user's choice for all books (also Account, "Reading"), not a setting of the series</summary>
     private async Task ToggleSkipAdsAsync()
     {
@@ -1165,6 +1186,7 @@
             case ReaderAction.ToggleContinuous: SetMode(_settings.Mode == ReaderMode.Continuous ? ReaderMode.Single : ReaderMode.Continuous); break;
             case ReaderAction.CycleDirection: SetDirection(_settings.Direction switch { ReaderDirection.LeftToRight => ReaderDirection.RightToLeft, ReaderDirection.RightToLeft => ReaderDirection.Vertical, _ => ReaderDirection.LeftToRight }); break;
             case ReaderAction.CycleFit: SetFit(_settings.Fit switch { ReaderFit.Screen => ReaderFit.Width, ReaderFit.Width => ReaderFit.Height, ReaderFit.Height => ReaderFit.Original, _ => ReaderFit.Screen }); break;
+            case ReaderAction.ToggleWhiteBorders when CanHideBorders: ToggleWhiteBorders(); break;
             case ReaderAction.GoTo: TogglePanel(Panel.GoTo); break;
             case ReaderAction.Help: TogglePanel(Panel.Help); break;
             case ReaderAction.Bookmarks: TogglePanel(Panel.Bookmarks); break;

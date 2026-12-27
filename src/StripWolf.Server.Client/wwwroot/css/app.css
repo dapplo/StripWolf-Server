@@ -803,6 +803,23 @@ table.table { width: 100%; border-collapse: collapse; }
 .fit-original .page-img { max-width: none; }
 .spread.wide-alone .page { max-width: 100%; }
 
+/* without white borders (reader.js, layoutCrops): .page-view is the shown part, the image lies in it larger and moved. Two pages side by
+   side share the width so that both are equally high. A page is not shown before its border is known. */
+.page-view { display: contents; }
+.page.cropped .page-view { display: block; position: relative; flex: none; overflow: hidden; aspect-ratio: var(--ratio); }
+.reader .page.cropped .page-img {
+    position: absolute; max-width: none; max-height: none; object-fit: fill;
+    width: calc(100% / var(--crop-w)); height: calc(100% / var(--crop-h));
+    left: calc(-100% * var(--crop-x) / var(--crop-w)); top: calc(-100% * var(--crop-y) / var(--crop-h));
+}
+.reader[data-crop] .spread .page:not(.loaded) .page-img { visibility: hidden; }
+.fit-screen .spread .page.cropped { max-width: none; flex: none; }
+.fit-screen .page.cropped .page-view { height: min(100vh, 100vw * var(--share) / var(--ratio), var(--max-height)); height: min(100dvh, 100vw * var(--share) / var(--ratio), var(--max-height)); }
+.fit-width .spread .page.cropped { width: calc(100% * var(--share)); }
+.fit-width .page.cropped .page-view { width: 100%; }
+.fit-height .page.cropped .page-view { height: 100vh; height: 100dvh; }
+.fit-original .page.cropped .page-view { width: var(--own-width); }
+
 /* continuous mode */
 .strip { display: flex; flex-direction: column; align-items: center; padding-bottom: 30vh; }
 .strip .page { position: relative; width: min(100%, 900px); min-height: 40px; }

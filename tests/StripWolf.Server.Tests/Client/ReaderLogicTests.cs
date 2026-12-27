@@ -101,6 +101,7 @@ public class ReaderInputTests
     [InlineData("Escape", false, ReaderDirection.LeftToRight, ReaderAction.Exit)]
     [InlineData("p", false, ReaderDirection.LeftToRight, ReaderAction.TogglePanels)]
     [InlineData("e", false, ReaderDirection.LeftToRight, ReaderAction.EditPage)]
+    [InlineData("t", false, ReaderDirection.LeftToRight, ReaderAction.ToggleWhiteBorders)]
     [InlineData("x", false, ReaderDirection.LeftToRight, ReaderAction.None)]
     public void Keys(string key, bool shift, ReaderDirection direction, ReaderAction expected) =>
         Assert.Equal(expected, ReaderInput.Key(key, shift, direction));

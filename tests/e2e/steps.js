@@ -1456,6 +1456,180 @@ step('cover-caching', async (state) => {
   }
 });
 
+step('reader-white-borders', async (state) => {
+  // hiding the empty light border around a page: the rules (borders.js, the same cases as the app's tests) and what the reader shows
+  // a browser of its own without the service worker, which would load the pages past the ones this step puts in their place
+  const page = await newPage(state.browser, 'desktop-borders', undefined, { serviceWorkers: 'block' });
+  await signIn(page, admin);
+  const book = state.longBooks[0];
+  const count = book.media.pagesCount;
+  const found = await page.evaluate(async () => {
+    const { findBorders } = await import('/js/borders.js');
+    const width = 200, height = 300;
+    const sheet = (paper, left, top, right, bottom, drawing = 60) => {
+      const s = new Uint8Array(width * height).fill(paper);
+      for (let y = top; y < bottom; y++) s.fill(drawing, y * width + left, y * width + right);
+      return s;
+    };
+    const find = (s) => { const b = findBorders(s, width, height); return [b.x, b.y, b.w, b.h].map((v) => Math.round(v * 1000) / 1000); };
+    const numbered = sheet(255, 20, 30, 180, 240);
+    for (let y = 270; y < 276; y++) numbered.fill(0, y * width + 96, y * width + 104);
+    numbered[5 * width + 5] = 0;
+    return {
+      white: find(sheet(255, 20, 30, 170, 270)), yellow: find(sheet(215, 20, 30, 170, 270)), dark: find(sheet(20, 20, 30, 180, 270, 200)),
+      empty: find(sheet(255, 0, 0, 0, 0)), toTheEdge: find(sheet(255, 0, 30, 180, 300)), small: find(sheet(255, 90, 140, 110, 160)), numbered: find(numbered),
+    };
+  });
+  assert.deepEqual(found, {
+    white: [0.095, 0.095, 0.76, 0.81], yellow: [0.095, 0.095, 0.76, 0.81], dark: [0, 0, 1, 1],
+    empty: [0, 0, 1, 1], toTheEdge: [0, 0.095, 0.905, 0.905], small: [0.2, 0.2, 0.6, 0.6], numbered: [0.095, 0.095, 0.81, 0.83],
+  });
+
+  // scans of 1000 x 1500: page 2 with a border of 100 on the left, 50 on the right and 150 above and below, page 3 without one,
+  // page 4 with wide borders at the sides only
+  const drawings = { 2: [100, 150, 850, 1200], 3: [0, 0, 1000, 1500], 4: [150, 0, 700, 1500] };
+  const scans = {};
+  for (const [n, drawing] of Object.entries(drawings)) {
+    const url = await page.evaluate(([n, [x, y, w, h]]) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1000;
+      canvas.height = 1500;
+      const c = canvas.getContext('2d');
+      c.fillStyle = '#fbfaf5';
+      c.fillRect(0, 0, 1000, 1500);
+      c.fillStyle = `hsl(${n * 80} 60% 40%)`;
+      c.fillRect(x, y, w, h);
+      c.fillStyle = '#fff';
+      c.font = '400px sans-serif';
+      c.fillText(n, x + w / 2 - 110, y + h / 2 + 140);
+      return canvas.toDataURL('image/png');
+    }, [n, drawing]);
+    scans[n] = Buffer.from(url.split(',')[1], 'base64');
+  }
+  const pages = new RegExp(`/books/${book.id}/pages/[234]\\?`);
+  const serve = (target) => target.route(pages, (route) => route.fulfill({ contentType: 'image/png', body: scans[/pages\/(\d)/.exec(route.request().url())[1]] }));
+  // the shown part of each page and the whole image behind it, on the screen
+  const shown = (target) => target.evaluate(() => [...document.querySelectorAll('.spread .page')].map((p) => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+    const img = p.querySelector('.page-img');
+    const cropped = p.classList.contains('cropped');
+    return { n: Number(p.dataset.page), cropped, part: box(cropped ? p.querySelector('.page-view') : img), img: box(img) };
+  }));
+  const near = (actual, expected, what, slack = 1.5) => assert.ok(Math.abs(actual - expected) <= slack, `${what}: ${actual}, expected ${expected}`);
+  const open = async (target, n) => {
+    await target.goto(`/book/${book.id}/read?page=${n}`);
+    await waitFor(async () => (await readerState(target)).visible.includes(n), `page ${n}`);
+    await waitFor(() => imagesLoaded(target, '.viewport .page-img'), `page ${n} image`);
+  };
+  // page 2 shows 0.095 to 0.955 of its width and 0.095 to 0.905 of its height
+  const assertPage2 = ({ part, img }, what) => {
+    near(img.w / img.h, 1000 / 1500, `${what}: not distorted`, 0.005);
+    near((part.x - img.x) / img.w, 0.095, `${what}: left`, 0.004);
+    near((part.x + part.w - img.x) / img.w, 0.955, `${what}: right`, 0.004);
+    near((part.y - img.y) / img.h, 0.095, `${what}: top`, 0.004);
+    near((part.y + part.h - img.y) / img.h, 0.905, `${what}: bottom`, 0.004);
+  };
+
+  await serve(page);
+  await open(page, 2);
+  const before = (await shown(page))[0];
+  assert.equal(before.cropped, false, 'off by default');
+  near(before.part.h, 800, 'the whole page fills the height');
+  await shot(page, 'reader-white-borders-off');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByTestId('hide-borders').check();
+  await waitFor(async () => (await shown(page))[0].cropped, 'the borders go');
+  await shot(page, 'reader-white-borders-setting');
+  await page.keyboard.press('Escape');
+  let [two] = await shown(page);
+  assertPage2(two, 'fit screen');
+  near(two.part.h, 800, 'the part inside the borders fills the height');
+  near(two.part.x + two.part.w / 2, 640, 'in the middle');
+  // zooming and the page's edges use the shown part
+  await page.keyboard.press('+');
+  await waitFor(async () => (await zoomState(page)).zoomed, '+ zooms');
+  await waitFor(async () => Math.abs((await shown(page))[0].part.h - 1000) < 2, 'zoomed after the animation');
+  await page.keyboard.press('0');
+  await waitFor(async () => !(await zoomState(page)).zoomed, '0 resets');
+  for (const [fit, check] of [
+    ['fit-width', (p) => near(p.part.w, 1280, 'fit width', 20)],
+    ['fit-height', (p) => near(p.part.h, 800, 'fit height')],
+    ['fit-original', (p) => near(p.part.w, 860, 'original size', 4)],
+  ]) {
+    await page.keyboard.press('w');
+    await page.locator(`.reader.${fit}`).waitFor();
+    [two] = await shown(page);
+    assertPage2(two, fit);
+    check(two);
+  }
+  await page.keyboard.press('w');
+  await page.locator('.reader.fit-screen').waitFor();
+  // a page without a border is shown as before; turning back keeps the crop; a reload remembers it
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).visible.join() === '3' && await imagesLoaded(page, '.viewport .page-img'), 'page 3');
+  assert.equal((await shown(page))[0].cropped, false, 'page 3 has no border');
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await readerState(page)).visible.join() === '2' && await imagesLoaded(page, '.viewport .page-img'), 'page 2 again');
+  assertPage2((await shown(page))[0], 'turned back');
+  await open(page, 4);
+  await waitFor(async () => (await shown(page))[0].cropped, 'remembered');
+  // two pages side by side: equally high, next to each other, no wider than the screen, whatever each of them loses
+  await page.keyboard.press('d');
+  await waitFor(async () => (await readerState(page)).visible.length === 2, 'two pages');
+  for (const size of [{ width: 1280, height: 800 }, { width: 700, height: 900 }]) {
+    await page.setViewportSize(size);
+    await open(page, 2);
+    const [left, right] = await shown(page);
+    assert.deepEqual([left.n, right.n, left.cropped, right.cropped], [2, 3, true, true]);
+    assertPage2(left, `two pages at ${size.width}`);
+    near(left.part.h, right.part.h, 'equally high');
+    near(left.part.x + left.part.w, right.part.x, 'next to each other');
+    near(Math.max(left.part.h / size.height, (left.part.w + right.part.w) / size.width), 1, 'as large as fits', 0.01);
+    await shot(page, 'reader-white-borders-double');
+  }
+  for (const fit of ['fit-width', 'fit-height', 'fit-original', 'fit-screen']) {
+    await page.keyboard.press('w');
+    await page.locator(`.reader.${fit}`).waitFor();
+    const [left, right] = await shown(page);
+    assertPage2(left, `two pages, ${fit}`);
+    if (fit !== 'fit-original') near(left.part.h, right.part.h, `${fit}: equally high`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // one page again: page 2 stays on the screen and gets all the room; T brings the borders back; continuous scroll never hides them
+  await page.keyboard.press('d');
+  await waitFor(async () => (await readerState(page)).visible.length === 1, 'one page');
+  near((await shown(page))[0].part.h, 800, 'alone again');
+  await page.keyboard.press('t');
+  await waitFor(async () => !(await shown(page))[0].cropped, 'T shows the borders');
+  assert.deepEqual((await shown(page))[0].img, before.img, 'as before');
+  await page.keyboard.press('t');
+  await waitFor(async () => (await shown(page))[0].cropped, 'T hides them again');
+  await page.keyboard.press('c');
+  await page.locator('.reader.continuous').waitFor();
+  assert.equal(await page.locator('.page.cropped').count(), 0, 'continuous scroll shows whole pages');
+  await page.keyboard.press('c');
+  await page.locator('.reader.paged').waitFor();
+  await waitFor(async () => (await shown(page))[0]?.cropped, 'paged again');
+  await page.keyboard.press('t');
+  await waitFor(async () => !(await shown(page))[0].cropped, 'off');
+  await page.context().close();
+
+  const phone = await newPage(state.browser, 'mobile-borders', { width: 390, height: 844 }, { serviceWorkers: 'block', hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  await signIn(phone, admin);
+  await serve(phone);
+  await open(phone, 2);
+  await shot(phone, 'reader-white-borders-off');
+  await phone.keyboard.press('t');
+  await waitFor(async () => (await shown(phone))[0].cropped, 'phone: the borders go');
+  [two] = await shown(phone);
+  assertPage2(two, 'phone');
+  near(two.part.w, 390, 'phone: the part inside the borders fills the width');
+  await shot(phone, 'reader-white-borders-on');
+  await assertNoOverflow(phone, 'reader without white borders');
+  await phone.context().close();
+  await api(state.page, 'DELETE', `/api/stripwolf/v1/books/${book.id}/read-progress`);
+});
+
 step('reader-double-and-end', async (state) => {
   const page = state.page;
   const kites = await seriesByTitle(page, 'Paper Kites');
