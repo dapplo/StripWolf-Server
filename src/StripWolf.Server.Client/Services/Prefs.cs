@@ -23,6 +23,7 @@ public sealed class Prefs(Interop interop)
     private const string SkipAdsPrefix = "sw.reader.skipAds.";
     private const string BookDirectionPrefix = "sw.reader.book.";
     private const string KeepScreenOnPrefix = "sw.reader.keepScreenOn.";
+    private const string OfflinePrefix = "sw.offline.";
 
     /// <summary>
     /// Whether this user sees where series and books are stored (the series folder and the book file on the server). Saved per
@@ -109,6 +110,20 @@ public sealed class Prefs(Interop interop)
     /// <summary>Saves the user's choice for <see cref="KeepScreenOnMinutesAsync"/> in this browser</summary>
     public Task SetKeepScreenOnMinutesAsync(UserDto user, int minutes) =>
         interop.SetItemAsync(KeepScreenOnPrefix + user.Id, KeepScreenOn.Normalized(minutes).ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// How much space (MB) the comics opened last may use on this device for reading offline (<see cref="OfflineReading"/>). Saved per
+    /// user in this browser; 1 GB until the user chooses.
+    /// </summary>
+    public async Task<int> OfflineMegabytesAsync(UserDto? user) =>
+        user is not null && int.TryParse(await interop.GetItemAsync(OfflinePrefix + user.Id), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var megabytes)
+            ? OfflineReading.Normalized(megabytes)
+            : OfflineReading.DefaultMegabytes;
+
+    /// <summary>Saves the user's choice for <see cref="OfflineMegabytesAsync"/> in this browser</summary>
+    public Task SetOfflineMegabytesAsync(UserDto user, int megabytes) =>
+        interop.SetItemAsync(OfflinePrefix + user.Id, OfflineReading.Normalized(megabytes).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
     /// The settings a book opens with (<see cref="ReaderSettings.ForBook"/>): the series' own settings or the defaults, the series'

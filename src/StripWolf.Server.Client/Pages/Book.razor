@@ -560,7 +560,7 @@ else
         catch (OperationCanceledException)
         {
         }
-        catch (ApiException)
+        catch (Exception e) when (e is ApiException or HttpRequestException)
         {
             // the next visit shows the state again
         }
@@ -610,7 +610,7 @@ else
                     wrap = WrapAroundCover.From(pages.FirstOrDefault(page => page.Number == cover.Page), crop);
                 }
             }
-            catch (ApiException)
+            catch (Exception e) when (e is ApiException or HttpRequestException)
             {
                 // the cover stays a book with a plain back and side
             }
@@ -685,7 +685,7 @@ else
                 backSmall = PageImages.ThumbnailUrl(book.Id, backPage.Number, PageImages.Version(book));
             }
         }
-        catch (ApiException)
+        catch (Exception e) when (e is ApiException or HttpRequestException)
         {
             // the thumbnail is still a bigger cover than the page shows
         }
@@ -712,7 +712,7 @@ else
         catch (OperationCanceledException)
         {
         }
-        catch (ApiException)
+        catch (Exception e) when (e is ApiException or HttpRequestException)
         {
             // the next visit shows the state again
         }

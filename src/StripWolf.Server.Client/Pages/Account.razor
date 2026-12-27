@@ -1,5 +1,6 @@
 @page "/account"
 @inherits AppComponent
+@inject OfflineBooks Offline
 
 <PageTitle>@Text.Account · @Text.AppName</PageTitle>
 
@@ -57,6 +58,16 @@
             }
         </select>
         <span class="hint">@Text.KeepScreenOnHint</span>
+    </div>
+    <div class="field">
+        <label for="acc-offline">@Text.OfflineReading</label>
+        <select id="acc-offline" value="@_offline.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="ChooseOfflineAsync" data-testid="offline-reading">
+            @foreach (var megabytes in OfflineReading.Choices)
+            {
+                <option value="@megabytes.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Text.OfflineReadingChoice(megabytes)</option>
+            }
+        </select>
+        <span class="hint">@Text.OfflineReadingHint</span>
     </div>
 </section>
 
@@ -174,6 +185,19 @@
     private bool _followRightToLeft = true;
     private bool _skipAds = true;
     private int _keepScreenOn = KeepScreenOn.DefaultMinutes;
+    private int _offline = OfflineReading.DefaultMegabytes;
+
+    private async Task ChooseOfflineAsync(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var megabytes))
+        {
+            _offline = OfflineReading.Normalized(megabytes);
+            if (Session.User is { } user)
+            {
+                await Offline.SetLimitAsync(user, _offline);
+            }
+        }
+    }
 
     private async Task ChooseKeepScreenOnAsync(ChangeEventArgs e)
     {
@@ -240,6 +264,7 @@
         _followRightToLeft = await Prefs.FollowRightToLeftAsync(Session.User);
         _skipAds = await Prefs.SkipAdsAsync(Session.User);
         _keepScreenOn = await Prefs.KeepScreenOnMinutesAsync(Session.User);
+        _offline = await Prefs.OfflineMegabytesAsync(Session.User);
         await LoadKeysAsync();
     }
 

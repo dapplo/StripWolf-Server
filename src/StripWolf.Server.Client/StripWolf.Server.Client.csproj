@@ -18,6 +18,8 @@
     <!-- Smaller download: no time-zone database (it would need ICU); dates are shown in the browser's time zone through js/time.js (Services/LocalTime.cs) -->
     <BlazorEnableTimeZoneSupport>false</BlazorEnableTimeZoneSupport>
     <EventSourceSupport>false</EventSourceSupport>
+    <!-- The list of the client's files with their hashes that wwwroot/service-worker.js keeps for offline reading (docs/client.md) -->
+    <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
     <!-- The [JSImport] source generator (Services/LocalTime.cs) emits unsafe marshalling code; the client's own code has none -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -37,6 +39,11 @@
     <ProjectReference Include="..\StripWolf.Server.Contracts.Admin\StripWolf.Server.Contracts.Admin.csproj" />
     <!-- the rules shared with the StripWolf app (BookCovers); dependency free, trim and AOT safe -->
     <ProjectReference Include="..\StripWolf.Formats\StripWolf.Formats.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same file while developing and published: the network goes first, the kept files are only for being offline -->
+    <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.js" />
   </ItemGroup>
 
   <ItemGroup>

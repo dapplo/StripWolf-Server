@@ -962,6 +962,147 @@ step('reader-single', async (state) => {
   await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'resumed at page 5');
 });
 
+// a server that can go away: the browser talks to it through this proxy, which refuses, hangs or answers 502 when told to
+async function switchableProxy() {
+  const target = new URL(base);
+  const http = require('node:http');
+  const proxy = { mode: 'on', sockets: new Set() };
+  const listener = http.createServer((request, response) => {
+    if (proxy.mode === 'gateway') {
+      response.writeHead(502).end();
+      return;
+    }
+    if (proxy.mode === 'hang') {
+      return;
+    }
+    const upstream = http.request({ host: target.hostname, port: target.port, path: request.url, method: request.method, headers: request.headers }, (answer) => {
+      response.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(response);
+    });
+    upstream.on('error', () => response.destroy());
+    response.on('close', () => upstream.destroy());
+    request.pipe(upstream);
+  });
+  listener.on('connection', (socket) => {
+    if (proxy.mode === 'refuse') {
+      socket.destroy();
+      return;
+    }
+    proxy.sockets.add(socket);
+    socket.on('close', () => proxy.sockets.delete(socket));
+  });
+  await new Promise((resolve) => listener.listen(0, '127.0.0.1', resolve));
+  proxy.url = `http://127.0.0.1:${listener.address().port}`;
+  proxy.set = (mode) => {
+    proxy.mode = mode;
+    for (const socket of proxy.sockets) {
+      socket.destroy();
+    }
+  };
+  proxy.close = () => {
+    proxy.set('refuse');
+    listener.close();
+  };
+  return proxy;
+}
+
+// Reading offline: the open book goes on without the server, also after a reload, and the progress reaches the server afterwards
+step('reader-offline', async (state) => {
+  const [book, other] = state.longBooks;
+  const count = book.media.pagesCount;
+  const proxy = await switchableProxy();
+  const context = await state.browser.newContext({ viewport: { width: 1280, height: 800 }, baseURL: proxy.url });
+  // not watched: failed requests are what this step is about; errors of the page itself still count
+  const page = await context.newPage();
+  page.on('pageerror', (error) => problems.push(`[offline] page error: ${error.message}`));
+  const label = async () => (await readerState(page)).label;
+  const open = async (id, query = '') => {
+    await page.goto(`/book/${id}/read${query}`);
+    await page.locator('.viewport .page-img').first().waitFor();
+    await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'the page image');
+  };
+  const kept = (id) => page.evaluate(async (bookId) => {
+    await import('/js/offline-store.js');
+    return self.offlineStore.book(bookId);
+  }, id);
+  const whole = (id, pages) => waitFor(async () => (await kept(id))?.urls.length === pages + 4, `all of book ${id} on this device`);
+  const saved = async (id) => (await api(state.page, 'GET', `/api/stripwolf/v1/books/${id}`)).json.readProgress;
+  try {
+    await signIn(page, admin);
+    await open(book.id, '?page=1');
+    await whole(book.id, count);
+    const answers = await page.evaluate(async () => (await (await caches.open((await caches.keys()).find((n) => n.startsWith('stripwolf-shell-')))).keys()).length);
+    assert.ok(answers > 50, `only ${answers} files of the client kept`);
+
+    // the server goes away while reading: every page is there, and so is the book after a reload
+    proxy.set('refuse');
+    await page.keyboard.press('End');
+    await waitFor(async () => (await label()) === `${count} / ${count}`, 'the last page');
+    await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'the last page image offline');
+    await page.keyboard.press('ArrowRight');
+    await page.getByText('The server cannot be reached to look for another book.').waitFor();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ArrowLeft');
+    await waitFor(async () => (await label()) === `${count - 1} / ${count}`, 'one page back');
+    await page.waitForTimeout(1500); // the progress is saved a second after the page turn
+    await open(book.id);
+    assert.equal(await label(), `${count - 1} / ${count}`, 'goes on where the reading stopped');
+    await waitFor(() => page.evaluate(() => [...document.querySelectorAll('.thumbs img')].filter((i) => i.complete && i.naturalWidth > 0).length > 3), 'previews offline');
+    await shot(page, 'reader-offline');
+    assert.notEqual((await saved(book.id))?.page, count - 1);
+
+    // leaving the reader leads to the book's page, which shows what is known of it
+    await page.keyboard.press('Escape');
+    await page.waitForURL(`**/book/${book.id}`);
+    await page.getByRole('heading', { name: book.metadata.title }).waitFor();
+
+    // a book that was never opened says why it does not open
+    await page.goto(`/book/${other.id}/read`);
+    await page.getByText('this comic is not stored on this device').waitFor();
+    await shot(page, 'reader-offline-not-kept');
+
+    // a server that does not answer, and a proxy without its server
+    for (const mode of ['hang', 'gateway']) {
+      proxy.set(mode);
+      await page.waitForTimeout(10500); // the worker tries the server again 10 s after it was out of reach
+      const started = Date.now();
+      await open(book.id);
+      timings[`offline open (${mode})`] = Date.now() - started;
+      assert.equal(await label(), `${count - 1} / ${count}`, mode);
+    }
+
+    // back online: the progress is sent, and newer reading on another device wins over an older kept one
+    proxy.set('on');
+    await page.waitForTimeout(100);
+    await page.goto('/');
+    await waitFor(async () => (await saved(book.id))?.page === count - 1, 'the offline progress on the server', 40000);
+    await api(state.page, 'PATCH', `/api/stripwolf/v1/books/${book.id}/read-progress`, { page: 2 });
+    await waitFor(async () => { await open(book.id); return (await label()) === `2 / ${count}`; }, 'the progress of the other device', 40000);
+
+    // the limit is a choice of the account; "off" removes everything, and so does signing out
+    await open(other.id, '?page=1');
+    await whole(other.id, other.media.pagesCount);
+    assert.ok(await kept(book.id), 'more than one book is kept');
+    await page.goto('/account');
+    await page.getByTestId('offline-reading').selectOption('0');
+    await waitFor(async () => !(await kept(book.id)) && !(await kept(other.id)), 'nothing kept');
+    await page.getByTestId('offline-reading').selectOption('1024');
+    await page.getByTestId('reading').scrollIntoViewIfNeeded();
+    await shot(page, 'account-offline');
+    await open(book.id, '?page=1');
+    await whole(book.id, count);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Account', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await page.waitForURL('**/login**');
+    assert.equal(await kept(book.id), undefined);
+    assert.deepEqual(await page.evaluate(async () => (await (await caches.open('stripwolf-books')).keys()).map((r) => r.url)), []);
+  } finally {
+    proxy.close();
+    await context.close();
+  }
+});
+
 step('reader-shortcuts', async (state) => {
   // the help lists every key with what it does next to it, inside the panel, in every language and on every screen
   const book = state.longBooks[0];

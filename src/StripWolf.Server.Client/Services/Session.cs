@@ -114,6 +114,12 @@ public sealed class Session
             await SetUserAsync(user);
             return true;
         }
+        catch (HttpRequestException)
+        {
+            // opened offline (the service worker kept the app) without someone signed in: the sign-in page says what is wrong
+            await RedirectToSignInAsync();
+            return false;
+        }
         finally
         {
             _loading = null;
