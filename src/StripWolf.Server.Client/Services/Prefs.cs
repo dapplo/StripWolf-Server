@@ -179,4 +179,6 @@ public sealed class Prefs(Interop interop)
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(ReaderSettings))]
 [JsonSerializable(typeof(List<StripWolf.Server.Contracts.StripWolf.PanelDto>))]
+[JsonSerializable(typeof(List<OfflineBook>))]
+[JsonSerializable(typeof(List<OfflineDescription>))]
 internal sealed partial class ClientJsonContext : JsonSerializerContext;

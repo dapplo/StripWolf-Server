@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.JSInterop;
 
 namespace StripWolf.Server.Client.Services;
@@ -82,6 +83,20 @@ public sealed class Interop(IJSRuntime js) : IAsyncDisposable
         }
         catch (ObjectDisposedException)
         {
+        }
+    }
+
+    /// <summary>Calls a method on a JS object for its result; the default when it fails</summary>
+    public static async Task<T?> CallOnAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] T>(
+        IJSObjectReference? target, string method, params object?[] args)
+    {
+        try
+        {
+            return target is null ? default : await target.InvokeAsync<T>(method, args);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException)
+        {
+            return default;
         }
     }
 

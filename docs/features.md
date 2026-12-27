@@ -594,7 +594,10 @@ The **reader**:
 - **Reading offline**: a comic you open is stored on the device while you read it, so reading goes on when the connection or the
   server goes away, also after closing the browser and opening the comic's address again. The progress is sent when the server is back; the newest reading of all
   devices wins. The comics opened last stay, up to a limit chosen on the account page (off, 512 MB to 10 GB, 1 GB by default);
-  signing out removes them. Needs HTTPS (or localhost). Only the reader works offline, not browsing the library.
+  signing out removes them. **"Keep offline"** on a book or a series (all books or the unread ones) stores comics on purpose: they are loaded one after the other
+  while the site is open, stay until removed and do not count towards the limit. The **Downloads** page lists what is on the device, its size and
+  progress. Opened without a connection, the home page shows these comics, and the reader leads on to the next book if it is there, too.
+  Needs HTTPS (or localhost). Browsing the library needs the server.
 - **Fit**: screen, width, height or original size; background black, gray or white.
 - **Double pages**: in double-page mode a page declared a double page in ComicInfo, or a landscape page, is shown alone.
 - **Hide white borders** (reader settings, key T; off by default, remembered per series): the empty light border around a scanned page is

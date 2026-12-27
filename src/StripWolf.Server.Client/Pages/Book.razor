@@ -82,6 +82,7 @@ else
                 {
                     <button type="button" class="btn" @onclick="() => MarkAsync(false)"><Icon Name="undo" /> @Text.MarkUnread</button>
                 }
+                <KeepOffline Books="[_book]" />
                 @if (Session.CanDownload)
                 {
                     // the CBZ is the default download whenever there is one; the book's own file stays one click away

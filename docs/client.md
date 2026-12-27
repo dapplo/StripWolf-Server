@@ -72,13 +72,19 @@ To make that work:
 
 The comics opened last stay on the device, so reading goes on without the server; Account › Reading sets how much space they may
 use (`sw.offline.{userId}` in MB, 1 GB by default, 0 off). It needs a secure context (HTTPS or localhost): without one, or with the
-browser's data saver on, nothing is stored and the client works as before.
+browser's data saver on, nothing is stored and the client works as before. Books and series have "Keep offline" on top of that: those
+comics stay until they are removed, whatever the limit and the data saver say. `Pages/Downloads.razor` lists both kinds; the home page shows the same list
+(`Components/OfflineShelves.razor`) in place of its rows when the server cannot be reached.
 
 - **`js/offline.js`** (called by `Services/OfflineBooks.cs` once the first page is on screen) registers the service worker and stores the
-  open book: the answers the reader opens it with (`Logic/OfflineReading.cs`: book, pages, panels, series) and its page images, one
+  open book: the answers the reader opens it with (`Logic/OfflineReading.cs`: book, pages, panels, bookmarks, next, previous, series), its cover and its page images, one
   at a time from the current page on, under the same versioned addresses the reader uses. It stops when the reader closes and goes on the next time the
   book opens. When the limit is reached, the books opened longest ago go. A changed book has other page addresses: its old pages go.
   The requests carry `X-StripWolf-Refresh: live`, so they do not hold up a scan.
+- **The chosen books** are `pinned` in the list and are stored by the queue in `Services/OfflineBooks.cs`, one book at a time while the site is open, on
+  every page and again after a reload; the book open in the reader goes first. Downloads need an open site: Background Fetch, which would go on without one,
+  is being deprecated in Chromium. Choosing a book asks the browser for persistent storage (`navigator.storage.persist`; Firefox asks
+  the user). When the browser has no more room, the opened books go before a chosen one is marked as "no room". A chosen book that changes on the server is stored again the next time it is opened.
 - **`js/offline-store.js`** is the storage both sides share: page images and answers in Cache Storage (`stripwolf-books`), the list of kept
   books, the unsent reading progress and the owner in IndexedDB (`stripwolf-offline`).
 - **`service-worker.js`** passes every request to the server and only steps in when the server cannot be reached: the request fails, takes longer
@@ -94,7 +100,7 @@ browser's data saver on, nothing is stored and the client works as before.
 - **Whose data**: everything belongs to the signed-in user. Signing out sends the waiting progress if it can and removes everything; so does another user signing in. An
   ended session keeps the pages but opens nothing offline until the user signs in again.
 
-The e2e step `reader-offline` runs the client through a proxy that refuses, hangs or answers 502.
+The e2e steps `reader-offline` and `offline-downloads` run the client through a proxy that refuses, hangs or answers 502.
 
 ## Routes beyond Komga's
 

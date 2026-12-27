@@ -1,0 +1,121 @@
+@inherits AppComponent
+@inject OfflineBooks Offline
+@* "Keep offline" for a book, or for the books of a series, and what became of it (docs/client.md, "Reading offline") *@
+
+@if (_supported && _kept is { } kept && Session.CanReadPages && Keepable.Count > 0)
+{
+    @if (kept.Count < Keepable.Count)
+    {
+        <button type="button" class="btn" title="@Text.KeepOfflineHint" @onclick="KeepAsync" data-testid="keep-offline"><Icon Name="download" /> @Text.KeepOffline</button>
+    }
+    @if (kept.Count > 0)
+    {
+        <button type="button" class="btn" @onclick="RemoveAsync" data-testid="remove-offline"><Icon Name="delete" /> @Text.RemoveOffline</button>
+        <a class="btn ghost" href="downloads" data-testid="offline-state">@(SeriesTitle is null ? Text.OfflineState(kept[0]) : Text.OfflineOf(kept.Count(b => b.Complete), kept.Count))</a>
+    }
+}
+@if (_choosing)
+{
+    var unread = Missing.Where(b => b.ReadProgress is not { Completed: true }).ToList();
+    <Modal Title="@Text.KeepOffline" OnClose="() => _choosing = false">
+        <ChildContent>
+            <p>@Text.KeepOfflineSeries(Missing.Count)</p>
+            @if (_free is { } free)
+            {
+                <p class="muted">@Text.OfflineFree(free)</p>
+            }
+        </ChildContent>
+        <Footer>
+            <button type="button" class="btn" @onclick="() => _choosing = false">@Text.Cancel</button>
+            @if (unread.Count > 0 && unread.Count < Missing.Count)
+            {
+                <button type="button" class="btn" @onclick="() => PinAsync(unread)" data-testid="keep-unread">@Text.KeepOfflineUnread(unread.Count)</button>
+            }
+            <button type="button" class="btn primary" @onclick="() => PinAsync(Missing)" data-testid="keep-all">@Text.KeepOfflineAll(Missing.Count)</button>
+        </Footer>
+    </Modal>
+}
+@if (_removing)
+{
+    <ConfirmDialog Title="@Text.RemoveOffline" Message="@Text.RemoveOfflineSeries(_kept?.Count ?? 0)" ConfirmLabel="@Text.Remove" OnConfirm="RemoveKeptAsync" OnCancel="() => _removing = false" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<BookDto> Books { get; set; } = [];
+
+    /// <summary>The books are those of this series (its page asks which of them); null for a single book</summary>
+    [Parameter] public string? SeriesTitle { get; set; }
+
+    private bool _supported;
+    private bool _choosing;
+    private bool _removing;
+    private long? _free;
+
+    /// <summary>Which of the books the user keeps, null until that is known</summary>
+    private List<OfflineBook>? _kept;
+
+    private List<BookDto> Keepable => [.. Books.Where(OfflineReading.CanKeep)];
+
+    private List<BookDto> Missing => [.. Keepable.Where(book => _kept?.Any(kept => kept.Id == book.Id) != true)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Offline.Changed += OnOfflineChanged;
+        _supported = await Offline.IsSupportedAsync();
+    }
+
+    protected override Task OnParametersSetAsync() => RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        var ids = Books.Select(book => book.Id).ToHashSet(StringComparer.Ordinal);
+        _kept = [.. (await Offline.ListAsync()).Where(book => book.Pinned && ids.Contains(book.Id))];
+    }
+
+    private void OnOfflineChanged() => _ = InvokeAsync(async () =>
+    {
+        if (!IsDisposed)
+        {
+            await RefreshAsync();
+            StateHasChanged();
+        }
+    });
+
+    private async Task KeepAsync()
+    {
+        if (Missing is { Count: 1 } one)
+        {
+            await PinAsync(one);
+            return;
+        }
+        _free = await Offline.FreeAsync();
+        _choosing = true;
+    }
+
+    private async Task PinAsync(IReadOnlyList<BookDto> books)
+    {
+        _choosing = false;
+        await Offline.PinAsync(books.Select(book => OfflineBook.Of(book, SeriesTitle)));
+    }
+
+    private async Task RemoveAsync()
+    {
+        _removing = _kept is { Count: > 1 };
+        if (!_removing)
+        {
+            await RemoveKeptAsync();
+        }
+    }
+
+    private async Task RemoveKeptAsync()
+    {
+        _removing = false;
+        await Offline.RemoveAsync((_kept ?? []).Select(book => book.Id));
+    }
+
+    public override void Dispose()
+    {
+        Offline.Changed -= OnOfflineChanged;
+        base.Dispose();
+    }
+}

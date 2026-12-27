@@ -1,0 +1,33 @@
+@inject OfflineBooks Offline
+@* Comics on this device: a click opens the reader, which works without the server *@
+
+<ul class="book-list" data-testid="offline-books">
+    @foreach (var book in Books)
+    {
+        <li class="offline-book" @key="book.Id" data-book-id="@book.Id">
+            <a class="book-row" href="@($"book/{Uri.EscapeDataString(book.Id)}/read")">
+                <CoverImg Src="@book.Cover" alt="" width="48" height="72" loading="lazy" decoding="async" />
+                <span class="ellipsis"><strong>@book.Title</strong><br /><span class="muted small">@book.SeriesTitle · #@book.Number · @Text.PagesCount(book.Pages)</span><br /><span class="muted small">@Text.OfflineState(book, Offline.Current == book.Id)</span></span>
+                @if (Offline.Current == book.Id)
+                {
+                    <span class="row-progress"><progress max="@book.Pages" value="@book.Stored" aria-label="@Text.OfflineState(book, true)"></progress></span>
+                }
+            </a>
+            @if (Manage && !book.Pinned)
+            {
+                <button type="button" class="icon-btn" aria-label="@Text.KeepOfflineBook(book.Title)" title="@Text.KeepOffline" @onclick="() => Offline.PinAsync([book])"><Icon Name="download" /></button>
+            }
+            @if (Manage)
+            {
+                <button type="button" class="icon-btn" aria-label="@Text.RemoveOfflineBook(book.Title)" title="@Text.RemoveOffline" @onclick="() => Offline.RemoveAsync([book.Id])"><Icon Name="delete" /></button>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<OfflineBook> Books { get; set; } = [];
+
+    /// <summary>With the buttons to keep and to remove a book</summary>
+    [Parameter] public bool Manage { get; set; }
+}

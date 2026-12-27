@@ -55,6 +55,7 @@
                     @if (Session.CanReadPages)
                     {
                         <li><NavLink class="nav-item" href="bookmarks"><Icon Name="bookmark" /><span>@Text.MyBookmarks</span></NavLink></li>
+                        <li><NavLink class="nav-item" href="downloads"><Icon Name="download" /><span>@Text.Downloads</span></NavLink></li>
                     }
                     <li><NavLink class="nav-item" href="books/search"><Icon Name="search" /><span>@Text.FindBooks</span></NavLink></li>
                     @if (Session.CanUpload)

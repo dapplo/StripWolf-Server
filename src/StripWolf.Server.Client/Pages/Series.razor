@@ -40,6 +40,10 @@ else
                 {
                     <button type="button" class="btn" @onclick="() => MarkAsync(false)"><Icon Name="undo" /> @Text.MarkUnread</button>
                 }
+                @if (_books is { Count: > 0 })
+                {
+                    <KeepOffline Books="_books" SeriesTitle="@m.Title" />
+                }
                 @if (Session.IsAdmin)
                 {
                     <button type="button" class="btn" @onclick="() => _addToCollection = true"><Icon Name="collections" /> @Text.AddToCollection</button>

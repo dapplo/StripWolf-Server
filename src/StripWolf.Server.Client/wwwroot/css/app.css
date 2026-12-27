@@ -525,6 +525,8 @@ progress::-moz-progress-bar { background: var(--accent); }
 .book-row:hover { background: var(--bg-hover); text-decoration: none; }
 .book-row img { width: 48px; height: 72px; object-fit: contain; border-radius: 4px; background: var(--bg-sunken); }
 .book-row .row-progress { width: 120px; }
+.offline-book { display: flex; align-items: center; gap: 4px; }
+.offline-book .book-row { flex: 1; min-width: 0; }
 @media (max-width: 600px) { .book-row .row-progress { width: 60px; } }
 
 /* ---------- tables (administration) ---------- */
