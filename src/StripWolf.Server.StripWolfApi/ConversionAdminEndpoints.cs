@@ -35,6 +35,24 @@ public static class ConversionAdminEndpoints
             }).ToDto());
         });
 
+        // what replacing the originals of converted books would do, per library that has some (docs/architecture.md, "Replacing the originals")
+        group.MapGet("/originals", async (HttpContext context, ILibraryRepository libraries, OriginalsService originals, string? library_id) =>
+        {
+            var visible = await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted);
+            var list = await originals.ListAsync(visible.Where(library => string.IsNullOrEmpty(library_id) || library.Id == library_id), context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(list.ConvertAll(found => new LibraryOriginalsDto(found.Library.Id, found.Library.Name, found.Books, found.SmallerCopies,
+                found.OriginalBytes, found.ConvertedBytes, found.ReadOnly, found.Running)));
+        });
+
+        // deletes those originals for good, in the background (202)
+        group.MapPost("/originals/{libraryId}/replace", async (string libraryId, HttpContext context, ILibraryRepository libraries, OriginalsService originals) =>
+        {
+            var library = await libraries.GetAsync(libraryId, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            await originals.StartAsync(library, context.RequestAborted);
+            return TypedResults.Accepted((string?)null);
+        });
+
         // ?raisedLimits=true: "Try anyway" for a conversion that failed on a PDF limit (PdfLimits.Raised, this once)
         group.MapPost("/{bookId}", async Task<IResult> (string bookId, HttpContext context, ConversionService conversions, IBookRepository books, bool? raisedLimits) =>
         {

@@ -267,6 +267,30 @@ public static class BookEndpoints
             };
         }).RequireAuthorization(Policies.Admin);
 
+        // StripWolf extra: a smaller copy of an oversized book (docs/architecture.md, "Smaller copies")
+        admin.MapGet("/{id}/smaller", async (string id, HttpContext context, SmallerCopyService smaller) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok((await smaller.GetAsync(id, context.CurrentUser().Access, context.RequestAborted)).ToDto());
+        }).RequireAuthorization(Policies.Admin);
+
+        // makes the copy in the background (202); 409 when it would not be worth it or cannot be made
+        admin.MapPost("/{id}/smaller", async (string id, HttpContext context, SmallerCopyService smaller) =>
+            TypedResults.Accepted((string?)null, (await smaller.StartAsync(id, context.CurrentUser().Access, context.RequestAborted)).ToDto()))
+            .RequireAuthorization(Policies.Admin);
+
+        // back to the original: the copy is deleted
+        admin.MapDelete("/{id}/smaller", async (string id, HttpContext context, SmallerCopyService smaller) =>
+            TypedResults.Ok((await smaller.DiscardAsync(id, context.CurrentUser().Access, context.RequestAborted)).ToDto()))
+            .RequireAuthorization(Policies.Admin);
+
+        // the original is deleted for good and the copy takes its place
+        admin.MapPost("/{id}/smaller/keep", async (string id, HttpContext context, SmallerCopyService smaller) =>
+        {
+            await smaller.KeepAsync(id, context.CurrentUser().Access, context.RequestAborted);
+            return TypedResults.NoContent();
+        }).RequireAuthorization(Policies.Admin);
+
         admin.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();

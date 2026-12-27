@@ -11,7 +11,8 @@ namespace StripWolf.Server.Files.Archives;
 /// their turn in the source's physical order are spilled to temporary files and written when their turn comes, so the CBZ's entries
 /// are in page order while memory stays bounded (one copy buffer plus the small metadata files). An ACBF document keeps its frames:
 /// its image hrefs are changed to the pages' new names (<see cref="AcbfRewriter"/>), and a standalone .acbf gets a copy of itself
-/// without the embedded images as <c>book.acbf</c> (docs/acbf.md).
+/// without the embedded images as <c>book.acbf</c> (docs/acbf.md). With <see cref="RepackOptions.WritePage"/> the page images are
+/// written by the caller instead of copied (a smaller copy of an oversized book).
 /// <para>
 /// Source entry names are untrusted: they are only looked up, never used as paths; metadata names are reduced to one sanitized
 /// component and junk (<c>__MACOSX</c>, dot files) is skipped. Every entry is bounded by <see cref="ArchiveLimits.MaxEntrySize"/>
@@ -71,7 +72,15 @@ public static class CbzRepacker
             void WritePage(int position, Stream source)
             {
                 using var target = zip.CreateEntry(pages[position].TargetName, CompressionLevel.NoCompression).Open();
-                Copy(source, target);
+                if (options.WritePage is not { } write)
+                {
+                    Copy(source, target);
+                    return;
+                }
+                using var image = new PooledBufferStream();
+                Copy(source, image);
+                image.Position = 0;
+                write(pages[position], image, target);
             }
 
             void Copy(Stream source, Stream target)
@@ -96,7 +105,14 @@ public static class CbzRepacker
                     using (var target = zip.CreateEntry(pages[next].TargetName, CompressionLevel.NoCompression).Open())
                     {
                         // already counted against the total when it was spilled
-                        stream.CopyTo(target, buffer.Length);
+                        if (options.WritePage is { } write)
+                        {
+                            write(pages[next], stream, target);
+                        }
+                        else
+                        {
+                            stream.CopyTo(target, buffer.Length);
+                        }
                     }
                     spilled.Remove(next);
                     if (!spilled.ContainsValue(file))

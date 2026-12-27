@@ -67,6 +67,15 @@ public interface IImageProcessor
     Task<ImageDetails> EncodeAsJpegAsync(PdfPageImage page, int quality, Stream destination, CancellationToken cancellationToken = default, WorkPriority priority = WorkPriority.Interactive);
 
     /// <summary>
+    /// Writes a JPEG again with <paramref name="quality"/> and halved colour planes (4:2:0) at the same resolution, with its colour
+    /// profile and orientation: scans are often stored with far more bytes than anyone can see. Writes the image unchanged when the
+    /// new one is not at least a fifth smaller, or when it is not a plain JPEG (<see cref="IsPlainJpeg"/>) or cannot be decoded. Runs on
+    /// the calling thread without a worker slot. <paramref name="source"/> must be seekable and is read from its position.
+    /// </summary>
+    /// <returns>True when the smaller image was written, false when the image was copied unchanged.</returns>
+    bool WriteSmallerJpeg(Stream source, Stream destination, int quality);
+
+    /// <summary>
     /// The picture of a print PDF, a sequential JPEG of the four printing inks (CMYK or YCCK) with their colour profile, in
     /// sRGB: reduced by halves (1/2, 1/4, 1/8) while decoding, as long as it stays at least <paramref name="minWidth"/> ×
     /// <paramref name="minHeight"/>. A sample of 0 means no ink, or 255 does when <paramref name="inverted"/>. Null for anything else (another kind of JPEG or profile, damaged data, too many pixels). Runs on the

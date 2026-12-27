@@ -112,6 +112,7 @@ public static class BackgroundWorkView
         MaintenanceTasks.WideCovers => "CropWideCovers",
         MaintenanceTasks.OutdatedCovers => "RemakeCovers",
         MaintenanceTasks.CheckAgain => "CheckFilesAgain",
+        MaintenanceTasks.ReplaceOriginals => "ReplaceOriginals",
         _ => null,
     };
 

@@ -39,6 +39,10 @@ public sealed record LibraryConversionCounts(int Waiting, int Running, int Faile
 /// PDF/EPUB is converted into the cache as <c>{bookId}-{stamp}.pinned.cbz</c>. Pinned CBZs use at most
 /// <see cref="CacheFolders.PinnedBudget"/> and are never evicted for other files; when that share is full the remaining books are
 /// counted (<see cref="ConversionOverview.NotPreConverted"/>) and converted on first use instead, so nothing churns.</item>
+/// <item><b>Smaller copies</b> (<see cref="RequestSmaller"/>, an admin's "Make smaller" on an oversized book): the JPEG pages are written
+/// again at the same resolution (<see cref="IImageProcessor.WriteSmallerJpeg"/>) into a CBZ stored like that of a library conversion,
+/// whatever the book's format and the library's options are. The original stays; <see cref="SmallerCopyService"/> goes back to it or
+/// lets the copy take its place.</item>
 /// </list>
 /// A CBZ stores the page images uncompressed (they are compressed already) plus a ComicInfo.xml from the book's metadata (for PDFs:
 /// the outline as page bookmarks, the PDF title and author when the book has none). Jobs and failures are in memory: a restart
@@ -54,6 +58,7 @@ public sealed record LibraryConversionCounts(int Waiting, int Running, int Faile
 /// </summary>
 public sealed class ConversionService(
     IComicFiles comicFiles,
+    IImageProcessor images,
     IPdfRenderer pdf,
     PdfPages pdfPages,
     CacheFolders caches,
@@ -94,6 +99,15 @@ public sealed class ConversionService(
 
     /// <summary>A half-written CBZ in a write folder that old was left by a server that was killed, and is deleted</summary>
     internal static readonly TimeSpan WritingLeftoverAge = TimeSpan.FromDays(1);
+
+    /// <summary>
+    /// JPEG quality of a smaller copy: at normal and at twice the size a page looks like its original (measured on scans of quality 98,
+    /// which become a bit over a quarter of their size)
+    /// </summary>
+    private const int SmallerJpegQuality = 90;
+
+    /// <summary>A smaller copy must have at most this share of the original's size, or it is not kept</summary>
+    private const double SmallerShare = 0.8;
 
     /// <summary>Failures kept for the admin view</summary>
     private const int FailureLogMax = 200;
@@ -191,7 +205,7 @@ public sealed class ConversionService(
         public void Describe(BookFileInfo info)
         {
             Volatile.Write(ref BookName, info.Name);
-            Source = SourceOf(info);
+            Source = SourceOf(info, Kind);
             Pages = info.PageCount;
         }
 
@@ -262,6 +276,9 @@ public sealed class ConversionService(
         : IsSolidArchive(info) ? (BookFormats.FromMediaType(info.MediaType) == BookFormat.Cbr ? ConversionSources.SolidRar : ConversionSources.Solid7z)
         : IsAcbf(info) ? ConversionSources.Acbf
         : "";
+
+    /// <summary><see cref="SourceOf(BookFileInfo?)"/> of a conversion of this kind: a smaller copy is made of any archive</summary>
+    private static string SourceOf(BookFileInfo? info, string kind) => kind == ConversionKinds.Smaller ? ConversionSources.Smaller : SourceOf(info);
 
     /// <summary>The entry name of page <paramref name="number"/> in a CBZ made from an EPUB or a solid archive: <c>0001.jpg</c> …</summary>
     public static string PageEntryName(int number, string mediaType) =>
@@ -391,6 +408,16 @@ public sealed class ConversionService(
         {
             return null;
         }
+        bool smaller;
+        lock (_lock)
+        {
+            smaller = _failureLog.TryGetValue(bookId, out var failed) && failed.Kind == ConversionKinds.Smaller;
+        }
+        if (smaller)
+        {
+            RequestSmaller(info);
+            return GetStatus(info);
+        }
         lock (_lock)
         {
             _failures.Remove(CacheKey(bookId));
@@ -423,6 +450,99 @@ public sealed class ConversionService(
     }
 
     /// <summary>
+    /// True for books a smaller copy can be made of: READY archives (CBZ, CBR, CB7, CBT, solid ones too) and standalone ACBF. A PDF's
+    /// pages are rendered for its CBZ anyway, and an EPUB is more than its images.
+    /// </summary>
+    public static bool CanMakeSmaller(BookFileInfo info) =>
+        info.MediaStatus == "READY" && info.PageCount > 0 && !info.Deleted && !PdfPages.IsPdf(info) && !PdfPages.IsEpub(info);
+
+    /// <summary>Queues the smaller copy of a book ahead of all background work; nothing happens when it waits or runs already</summary>
+    public void RequestSmaller(BookFileInfo info)
+    {
+        var key = SmallerKey(info.Id);
+        lock (_lock)
+        {
+            if (_jobs.ContainsKey(key))
+            {
+                return;
+            }
+            _failures.Remove(key);
+            _failureLog.Remove(info.Id);
+            Add(new Job(key, info.Id, info.LibraryId, ConversionKinds.Smaller, ConversionPriority.Requested, _sequence++));
+        }
+    }
+
+    /// <summary>The smaller copy being made of a book (or that failed since the server started); null when there is none</summary>
+    public ConversionStatus? SmallerJob(BookFileInfo info)
+    {
+        lock (_lock)
+        {
+            if (_jobs.TryGetValue(SmallerKey(info.Id), out var job))
+            {
+                return new ConversionStatus(info.Id, job.Converting ? StateRunning : StateQueued, job.PagesDone, job.PagesTotal > 0 ? job.PagesTotal : info.PageCount);
+            }
+            return _failures.TryGetValue(SmallerKey(info.Id), out var failure)
+                ? new ConversionStatus(info.Id, StateFailed, 0, info.PageCount, null, failure.Reason)
+                : null;
+        }
+    }
+
+    /// <summary>Takes a waiting smaller copy off the queue; false when it is being made right now</summary>
+    public bool CancelSmaller(string bookId)
+    {
+        lock (_lock)
+        {
+            if (_jobs.TryGetValue(SmallerKey(bookId), out var job))
+            {
+                if (job.Running)
+                {
+                    return false;
+                }
+                Remove(job);
+            }
+            _failures.Remove(SmallerKey(bookId));
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The smaller copies of a library that belong to nothing any more: the original is another file now, or the copy itself was
+    /// deleted. Not those whose original is gone (they take its place, <see cref="OriginalReplacement"/>); none while the write folder is away.
+    /// </summary>
+    private async Task<List<ReplacingCopy>> UselessSmallerAsync(Library library, CancellationToken cancellationToken)
+    {
+        if (!StoresCbzs(library))
+        {
+            return [];
+        }
+        var copies = await conversions.ListReplacingAsync(library.Id, cancellationToken);
+        lock (_lock)
+        {
+            return copies.Where(copy => copy.Smaller && !_jobs.ContainsKey(SmallerKey(copy.BookId)) && File.Exists(copy.Url) && (!copy.Current || !File.Exists(copy.File))).ToList();
+        }
+    }
+
+    private async Task DropUselessSmallerAsync(Library library, CancellationToken cancellationToken)
+    {
+        foreach (var copy in await UselessSmallerAsync(library, cancellationToken))
+        {
+            try
+            {
+                if (File.Exists(copy.File))
+                {
+                    LibraryFiles.Delete(library, copy.File);
+                }
+                await conversions.ClearAsync(copy.BookId, cancellationToken);
+                logger.LogInformation("Book {BookId}: its smaller copy is dropped, the original changed", copy.BookId);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning("Book {BookId}: its outdated smaller copy could not be deleted: {Reason}", copy.BookId, exception.Message);
+            }
+        }
+    }
+
+    /// <summary>
     /// True when a library conversion of the book would store a CBZ in its library's write folder: the library converts to CBZ, can
     /// store CBZs, and converts this kind of book (docs/panels.md: panels of other formats go into that CBZ)
     /// </summary>
@@ -451,7 +571,7 @@ public sealed class ConversionService(
     {
         if (await conversions.GetStoredAsync(info.Id, cancellationToken) is { Stamp: { } stamp } stored && stored.File == file)
         {
-            await conversions.RecordAsync(info.Id, file, stamp, new FileInfo(file).Length, cancellationToken);
+            await conversions.RecordAsync(info.Id, file, stamp, new FileInfo(file).Length, cancellationToken, stored.Smaller);
         }
         comicFiles.ForgetCachedFile(file);
     }
@@ -461,7 +581,7 @@ public sealed class ConversionService(
     {
         lock (_lock)
         {
-            return _jobs.ContainsKey(LibraryKey(bookId)) || _jobs.ContainsKey(CacheKey(bookId));
+            return _jobs.ContainsKey(LibraryKey(bookId)) || _jobs.ContainsKey(CacheKey(bookId)) || _jobs.ContainsKey(SmallerKey(bookId));
         }
     }
 
@@ -521,6 +641,10 @@ public sealed class ConversionService(
         {
             return false;
         }
+        if ((await UselessSmallerAsync(library, cancellationToken)).Count > 0)
+        {
+            return true;
+        }
         if (library.ConvertToCbz)
         {
             var problem = TargetProblemText(library);
@@ -579,6 +703,7 @@ public sealed class ConversionService(
         {
             return;
         }
+        await DropUselessSmallerAsync(library, cancellationToken);
         if (library.ConvertToCbz)
         {
             var problem = TargetProblemText(library);
@@ -816,7 +941,7 @@ public sealed class ConversionService(
                             LibraryFiles.Rename(library, book.File, Path.GetFileName(plain));
                         }
                     }
-                    await conversions.RecordAsync(book.BookId, plain, book.Stamp, new FileInfo(plain).Length, CancellationToken.None);
+                    await conversions.RecordAsync(book.BookId, plain, book.Stamp, new FileInfo(plain).Length, CancellationToken.None, book.Smaller);
                     renamed++;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -965,7 +1090,7 @@ public sealed class ConversionService(
         foreach (var (job, running, done, total) in shown)
         {
             var info = await books.GetFileInfoAsync(job.BookId, LibraryAccess.System, cancellationToken);
-            jobs.Add(new ConversionJob(job.BookId, info?.Name ?? "", job.LibraryId, job.Kind, running, done, total > 0 ? total : info?.PageCount ?? 0, SourceOf(info)));
+            jobs.Add(new ConversionJob(job.BookId, info?.Name ?? "", job.LibraryId, job.Kind, running, done, total > 0 ? total : info?.PageCount ?? 0, SourceOf(info, job.Kind)));
         }
         var current = jobs.FirstOrDefault(job => job.Running);
         var targetProblems = new List<ConversionTargetProblem>();
@@ -1207,9 +1332,12 @@ public sealed class ConversionService(
             var heldBack = false;
             try
             {
-                outcome = job.Kind == ConversionKinds.Library
-                    ? await RunLibraryJobAsync(job, stoppingToken)
-                    : await RunCacheJobAsync(job, stoppingToken);
+                outcome = job.Kind switch
+                {
+                    ConversionKinds.Library => await RunLibraryJobAsync(job, stoppingToken),
+                    ConversionKinds.Smaller => await RunSmallerJobAsync(job, stoppingToken),
+                    _ => await RunCacheJobAsync(job, stoppingToken),
+                };
                 if (!outcome.Value)
                 {
                     outcome = null;
@@ -1240,7 +1368,7 @@ public sealed class ConversionService(
                 {
                     var info = await books.GetFileInfoAsync(job.BookId, LibraryAccess.System, CancellationToken.None);
                     name = info?.Name ?? "";
-                    source = SourceOf(info);
+                    source = SourceOf(info, job.Kind);
                 }
                 catch (Exception lookup) when (lookup is not OperationCanceledException)
                 {
@@ -1337,7 +1465,7 @@ public sealed class ConversionService(
             }
             var needed = EstimateBytes(info, job.DiskFullTries) + Math.Max(0, options.ConversionReserveBytes);
             var folders = new List<string>(2);
-            if (job.Kind == ConversionKinds.Library)
+            if (job.Kind is ConversionKinds.Library or ConversionKinds.Smaller)
             {
                 folders.Add(paths.ConversionTempPath);
                 var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken);
@@ -1567,7 +1695,54 @@ public sealed class ConversionService(
             logger.LogInformation("Book {BookId} is superseded by an upload; it is not converted", book.Info.Id);
             return false;
         }
+        return await StoreCbzAsync(job, book, source, stamp, previous, async temp =>
+        {
+            if (pdfPages.ConvertedFile(book.Info) is { } cached)
+            {
+                File.Copy(cached, temp);
+                comicFiles.ForgetCachedFile(cached);
+            }
+            else
+            {
+                await WriteCbzAsync(book, temp, job, cancellationToken);
+            }
+        }, cancellationToken);
+    }
 
+    /// <summary>Makes the smaller copy of a book; false when there is one already</summary>
+    private async Task<bool> RunSmallerJobAsync(Job job, CancellationToken cancellationToken)
+    {
+        var book = await ResolveAsync(job.BookId, cancellationToken);
+        job.Describe(book.Info);
+        var library = await libraries.GetAsync(book.Info.LibraryId, LibraryAccess.All, cancellationToken) ?? throw new IOException("The library is gone");
+        if (!CanMakeSmaller(book.Info) || !StoresCbzs(library))
+        {
+            throw new IOException("No smaller copy can be made: it needs an archive in a library with a write folder");
+        }
+        var stamp = await conversions.GetStampAsync(book.Info.Id, cancellationToken) ?? throw new IOException("The book is gone");
+        var previous = await conversions.GetStoredAsync(book.Info.Id, cancellationToken);
+        if (previous is { Smaller: true } && previous.Stamp == stamp && File.Exists(previous.File))
+        {
+            return false;
+        }
+        return await StoreCbzAsync(job, book, library, stamp, previous, async temp =>
+        {
+            await WriteCbzAsync(book, temp, job, cancellationToken);
+            if (new FileInfo(temp).Length > book.Info.FileSize * SmallerShare)
+            {
+                throw new InvalidDataException("The copy would hardly be smaller than the original");
+            }
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Stores the CBZ that <paramref name="write"/> writes (into the temporary file it is given) for the book in the library's write
+    /// folder and records it. False when a CBZ a library conversion made before is there already and was only recorded.
+    /// </summary>
+    private async Task<bool> StoreCbzAsync(Job job, ReadableBook book, Library source, string stamp, StoredConversion? previous, Func<string, Task> write,
+        CancellationToken cancellationToken)
+    {
+        var smaller = job.Kind == ConversionKinds.Smaller;
         // Where the CBZ goes: the library's write folder, in .stripwolf-converted laid out like the library (the original's folder
         // relative to the root, or to the write folder for a book uploaded there), see StoredNames for its name
         var folders = LibraryFolders.Of(source);
@@ -1587,7 +1762,7 @@ public sealed class ConversionService(
         }
         var places = StoredNames(originalName).Select(name => Path.Join(folder, name)).Where(file => !taken.Contains(file));
 
-        if (previous is null && places.TakeWhile((file, index) => index < 2 || File.Exists(file)).FirstOrDefault(file =>
+        if (!smaller && previous is null && places.TakeWhile((file, index) => index < 2 || File.Exists(file)).FirstOrDefault(file =>
             File.Exists(file) && File.GetLastWriteTimeUtc(file) >= book.Info.FileLastModified && OriginalName(file) == originalName) is { } found)
         {
             found = LibraryFiles.ResolveFile(source, folder, Path.GetFileName(found));
@@ -1615,15 +1790,7 @@ public sealed class ConversionService(
         var temp = Path.Join(Path.GetDirectoryName(destination) ?? throw new IOException("Invalid target"), "." + Guid.NewGuid().ToString("N") + WritingSuffix);
         try
         {
-            if (pdfPages.ConvertedFile(book.Info) is { } cached)
-            {
-                File.Copy(cached, temp);
-                comicFiles.ForgetCachedFile(cached);
-            }
-            else
-            {
-                await WriteCbzAsync(book, temp, job, cancellationToken);
-            }
+            await write(temp);
             await AddPanelsAsync(book.Info, temp, cancellationToken);
             comicFiles.MarkOriginal(temp, originalName);
             LibraryFiles.MoveInto(source, temp, destination, overwrite: true);
@@ -1635,7 +1802,7 @@ public sealed class ConversionService(
             comicFiles.ForgetCachedFile(destination);
         }
 
-        await conversions.RecordAsync(book.Info.Id, destination, stamp, new FileInfo(destination).Length, CancellationToken.None);
+        await conversions.RecordAsync(book.Info.Id, destination, stamp, new FileInfo(destination).Length, CancellationToken.None, smaller);
         if (previous is not null && previous.File != destination && File.Exists(previous.File))
         {
             try
@@ -1777,7 +1944,7 @@ public sealed class ConversionService(
     {
         var pages = await books.GetPageInfosAsync(book.Info.Id, LibraryAccess.System, cancellationToken) ?? throw new IOException("The book is gone");
         job.PagesTotal = pages.Count;
-        if (IsSequential(book.Info))
+        if (IsSequential(book.Info) || job.Kind == ConversionKinds.Smaller)
         {
             await WriteSolidCbzAsync(book, pages, destination, job, cancellationToken);
             return;
@@ -1838,23 +2005,30 @@ public sealed class ConversionService(
     /// The CBZ of a solid archive: one sequential pass over it (<see cref="IComicFiles.Repack"/>), the page images copied byte for byte as
     /// <c>0001.jpg</c> … in page order (stored, not deflated), the archive's own ComicInfo.xml unchanged (or one made from the book's
     /// metadata when it has none) and its other small metadata files. Bounded like the analysis (<see cref="ArchiveLimits"/>) and in
-    /// total by 20 times the file size plus 64 MiB, the bound uploads use.
+    /// total by 20 times the file size plus 64 MiB, the bound uploads use. A smaller copy is written the same way, but for its JPEG
+    /// pages, which are written again (<see cref="IImageProcessor.WriteSmallerJpeg"/>).
     /// </summary>
     private async Task WriteSolidCbzAsync(ReadableBook book, IReadOnlyList<BookPageInfo> pages, string destination, Job job, CancellationToken cancellationToken)
     {
-        var fallback = comicFiles.WriteComicInfo(await BuildComicInfoAsync(book.Info, pages, null, cancellationToken));
+        var smaller = job.Kind == ConversionKinds.Smaller;
+        var comicInfo = await BuildComicInfoAsync(book.Info, pages, null, cancellationToken);
+        if (smaller)
+        {
+            comicInfo.Notes = "Made smaller by StripWolf Server";
+        }
         var format = BookFormats.FromMediaType(book.Info.MediaType);
         var repackOptions = new RepackOptions
         {
             MaxTotalBytes = (book.Info.FileSize * 20) + (64L * 1024 * 1024),
             SpillDirectory = paths.ConversionTempPath,
-            FallbackComicInfo = fallback,
+            FallbackComicInfo = comicFiles.WriteComicInfo(comicInfo),
+            WritePage = smaller ? WriteSmallerPage : null,
         };
         using var asked = ExemptWhenAsked(job);
         await background.Run(() =>
         {
             using var archive = comicFiles.Open(book.Path, null, format);
-            if (!archive.IsSolid)
+            if (!archive.IsSolid && !smaller)
             {
                 logger.LogInformation("Book {BookId} is no longer a solid archive; it is converted anyway", book.Info.Id);
             }
@@ -1866,6 +2040,19 @@ public sealed class ConversionService(
             logger.LogDebug("Book {BookId}: {Pages} pages repacked ({Spilled} out of order), metadata files {Files}", book.Info.Id, result.Pages, result.SpilledPages,
                 string.Join(", ", result.MetadataFiles));
         }, cancellationToken);
+    }
+
+    /// <summary>A page of a smaller copy: a JPEG (by the name its media type gave it) is written again, everything else is copied</summary>
+    private void WriteSmallerPage(RepackPage page, Stream image, Stream target)
+    {
+        if (page.TargetName.EndsWith(".jpg", StringComparison.Ordinal))
+        {
+            images.WriteSmallerJpeg(image, target, SmallerJpegQuality);
+        }
+        else
+        {
+            image.CopyTo(target);
+        }
     }
 
     /// <summary>
@@ -2052,6 +2239,8 @@ public sealed class ConversionService(
     private static string CacheKey(string bookId) => "cache:" + bookId;
 
     private static string LibraryKey(string bookId) => "library:" + bookId;
+
+    private static string SmallerKey(string bookId) => "smaller:" + bookId;
 
     private void PruneFailures()
     {

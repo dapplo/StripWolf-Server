@@ -1012,6 +1012,17 @@ public sealed class ApiClient(HttpClient http)
     public Task<ConversionOverviewDto> ConversionsAsync(string? libraryId, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/conversions?library_id={Esc(libraryId ?? "")}", AdminJsonContext.Default.ConversionOverviewDto, ct);
 
+    /// <summary>The converted books whose original is still there, per library (admins)</summary>
+    public Task<List<LibraryOriginalsDto>> OriginalsAsync(string? libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/conversions/originals?library_id={Esc(libraryId ?? "")}", AdminJsonContext.Default.ListLibraryOriginalsDto, ct);
+
+    /// <summary>Deletes the originals of a library's converted books and puts the converted files in their place (admins)</summary>
+    public async Task ReplaceOriginalsAsync(string libraryId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/stripwolf/v1/admin/conversions/originals/{Esc(libraryId)}/replace", null, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
     /// <summary>Finished conversions, newest first (admins); <paramref name="before"/>: the previous page's nextBefore</summary>
     public Task<ConversionHistoryPageDto> ConversionHistoryAsync(string? libraryId, long? before = null, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/conversions/history?library_id={Esc(libraryId ?? "")}"
@@ -1380,6 +1391,20 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>Writes the book's details into its file (admins); the answer lists the elements written</summary>
     public Task<FileDetailsDto> WriteFileDetailsAsync(string bookId) =>
         PostJsonTextAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/file-details", "{}", AdminJsonContext.Default.FileDetailsDto);
+
+    /// <summary>The smaller copy of an oversized book: offered, being made or in use (admins)</summary>
+    public Task<SmallerCopyDto> SmallerCopyAsync(string bookId, CancellationToken ct = default) => GetAsync(SmallerUrl(bookId), AdminJsonContext.Default.SmallerCopyDto, ct);
+
+    /// <summary>Has the smaller copy made in the background (admins)</summary>
+    public Task<SmallerCopyDto> MakeSmallerAsync(string bookId) => PostJsonTextAsync(SmallerUrl(bookId), "{}", AdminJsonContext.Default.SmallerCopyDto);
+
+    /// <summary>Back to the original: the smaller copy is deleted, or taken off the queue (admins)</summary>
+    public Task DiscardSmallerAsync(string bookId) => SendAsync(HttpMethod.Delete, SmallerUrl(bookId));
+
+    /// <summary>Deletes the original for good, the smaller copy takes its place (admins)</summary>
+    public Task KeepSmallerAsync(string bookId) => SendAsync(HttpMethod.Post, SmallerUrl(bookId) + "/keep");
+
+    private static string SmallerUrl(string bookId) => $"api/stripwolf/v1/admin/books/{Esc(bookId)}/smaller";
 
     /// <summary>Queues the writing of the details of every book of a series into its file (admins)</summary>
     public Task WriteSeriesFileDetailsAsync(string seriesId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/series/{Esc(seriesId)}/file-details");

@@ -190,6 +190,37 @@
   <data name="ConvertedFrom" xml:space="preserve"><value>CBZ, omgezet uit {0}</value></data>
   <data name="CbzFailed" xml:space="preserve"><value>De omzetting naar CBZ is mislukt.</value></data>
   <data name="ConvertedNote" xml:space="preserve"><value>De server heeft dit boek omgezet naar CBZ en opgeslagen in de schrijfmap van de bibliotheek: pagina's en CBZ-downloads komen daarvandaan. Het originele bestand is ongewijzigd.</value></data>
+  <data name="MakeSmaller" xml:space="preserve"><value>Kleiner maken</value></data>
+  <data name="MakeSmallerOffer_1" xml:space="preserve"><value>Dit bestand is ongewoon groot: {0} voor {1}. Een kleinere kopie met dezelfde resolutie zou ongeveer {2} innemen. Het origineel blijft staan tot je het verwijdert.</value></data>
+  <data name="MakeSmallerQueued" xml:space="preserve"><value>De kleinere kopie wordt gemaakt zodra de huidige omzetting klaar is.</value></data>
+  <data name="MakeSmallerRunning_1" xml:space="preserve"><value>Kleinere kopie wordt gemaakt: {0} van {1} pagina's…</value></data>
+  <data name="MakeSmallerFailed_1" xml:space="preserve"><value>De kleinere kopie kon niet worden gemaakt, het origineel is ongewijzigd. {0}</value></data>
+  <data name="SmallerCopyReady_1" xml:space="preserve"><value>Je ziet nu de kleinere kopie van dit boek: {0} in plaats van {1}.</value></data>
+  <data name="SmallerCopyCheck" xml:space="preserve"><value>Lees een paar pagina's. Zien ze er goed uit, verwijder dan het origineel om de ruimte vrij te maken.</value></data>
+  <data name="SmallerCopyReadOnly" xml:space="preserve"><value>Lees een paar pagina's. Zien ze er goed uit, verwijder het originele bestand dan zelf: de server mag deze bibliotheek alleen lezen. De volgende scan zet de kleinere kopie op zijn plaats, met leesvoortgang en gegevens.</value></data>
+  <data name="BackToOriginal" xml:space="preserve"><value>Terug naar het origineel</value></data>
+  <data name="BackToOriginalDone" xml:space="preserve"><value>De kleinere kopie is verwijderd, je ziet het origineel weer</value></data>
+  <data name="DeleteOriginal" xml:space="preserve"><value>Origineel verwijderen</value></data>
+  <data name="DeleteOriginalTitle" xml:space="preserve"><value>Het originele bestand verwijderen?</value></data>
+  <data name="DeleteOriginalMessage_1" xml:space="preserve"><value>{0} wordt van de schijf van de server verwijderd en de kleinere kopie komt ervoor in de plaats. Leesvoortgang, gegevens en lijsten blijven. Dit kan niet ongedaan worden gemaakt.</value></data>
+  <data name="DeleteOriginalDone" xml:space="preserve"><value>Het origineel is verwijderd, de kleinere kopie is nu het boek</value></data>
+  <data name="Maintenance_REPLACE_ORIGINALS" xml:space="preserve"><value>Originelen door de omgezette bestanden vervangen: nog {0} van {1} boeken</value></data>
+  <data name="TaskType_ReplaceOriginals" xml:space="preserve"><value>Originelen door omgezette bestanden vervangen</value></data>
+  <data name="TaskHint_ReplaceOriginals" xml:space="preserve"><value>Verwijdert de originelen van omgezette boeken en zet de omgezette bestanden op hun plaats, omdat een beheerder dat vroeg.</value></data>
+  <data name="OriginalsTitle" xml:space="preserve"><value>Originelen vervangen</value></data>
+  <data name="OriginalsIntro" xml:space="preserve"><value>Deze boeken worden uit hun omgezette bestand of kleinere kopie gelezen; het origineel staat nog op de schijf. Bij het vervangen worden de originelen verwijderd en komen de omgezette bestanden op hun plaats. De server doet dit alleen als je op de knop drukt.</value></data>
+  <data name="OriginalsLine_1" xml:space="preserve"><value>1 origineel, {0}. Het omgezette bestand neemt {1} in.</value></data>
+  <data name="OriginalsLine_2" xml:space="preserve"><value>{0} originelen, {1}. De omgezette bestanden nemen {2} in.</value></data>
+  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>Het origineel van 1 omgezet boek mag de server alleen lezen. Maak de bibliotheek in de instellingen beschrijfbaar om het te vervangen.</value></data>
+  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>De originelen van {0} omgezette boeken mag de server alleen lezen. Maak de bibliotheek in de instellingen beschrijfbaar om ze te vervangen.</value></data>
+  <data name="OriginalsRunning" xml:space="preserve"><value>De originelen worden vervangen…</value></data>
+  <data name="ReplaceOriginals" xml:space="preserve"><value>Originelen vervangen</value></data>
+  <data name="ReplaceOriginalsTitle_1" xml:space="preserve"><value>De originelen van {0} vervangen?</value></data>
+  <data name="ReplaceOriginalsMessage_1" xml:space="preserve"><value>1 origineel bestand ({0}) wordt van de schijf van de server verwijderd en het omgezette bestand komt op zijn plaats. Leesvoortgang, gegevens en lijsten blijven. Dit kan niet ongedaan worden gemaakt.</value></data>
+  <data name="ReplaceOriginalsMessage_2" xml:space="preserve"><value>{0} originele bestanden ({1}) worden van de schijf van de server verwijderd en de omgezette bestanden komen op hun plaats. Leesvoortgang, gegevens en lijsten blijven. Dit kan niet ongedaan worden gemaakt.</value></data>
+  <data name="ReplaceOriginalsSmaller_1" xml:space="preserve"><value>1 daarvan is kleiner gemaakt: bekijk eerst de pagina's.</value></data>
+  <data name="ReplaceOriginalsSmaller_2" xml:space="preserve"><value>{0} daarvan zijn kleiner gemaakt: bekijk eerst de pagina's.</value></data>
+  <data name="ReplaceOriginalsStarted" xml:space="preserve"><value>De originelen worden vervangen</value></data>
   <data name="SolidState_ready" xml:space="preserve"><value>omgezet</value></data>
   <data name="SolidState_queued" xml:space="preserve"><value>wacht op omzetting</value></data>
   <data name="SolidState_running" xml:space="preserve"><value>wordt omgezet</value></data>
@@ -832,9 +863,11 @@
   <data name="ConversionSource_SOLID_RAR" xml:space="preserve"><value>Solide RAR</value></data>
   <data name="ConversionSource_SOLID_7Z" xml:space="preserve"><value>Solide 7z</value></data>
   <data name="ConversionSource_ACBF" xml:space="preserve"><value>ACBF</value></data>
+  <data name="ConversionSource_SMALLER" xml:space="preserve"><value>Te groot boek</value></data>
   <data name="ConversionKind_LIBRARY" xml:space="preserve"><value>Naar de bibliotheek</value></data>
   <data name="ConversionKind_AHEAD_OF_TIME" xml:space="preserve"><value>Vooraf</value></data>
   <data name="ConversionKind_ON_DEMAND" xml:space="preserve"><value>Op verzoek</value></data>
+  <data name="ConversionKind_SMALLER" xml:space="preserve"><value>Kleinere kopie</value></data>
   <data name="ConversionHistory" xml:space="preserve"><value>Geschiedenis</value></data>
   <data name="ConversionHistoryEmpty" xml:space="preserve"><value>Er is nog geen boek omgezet.</value></data>
   <data name="ConversionHistoryHint" xml:space="preserve"><value>De laatste 2.000 voltooide omzettingen: wat er omgezet is, waarom, waar de CBZ naartoe ging en hoe lang het duurde</value></data>

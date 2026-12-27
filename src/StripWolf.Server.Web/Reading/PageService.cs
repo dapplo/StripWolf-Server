@@ -228,11 +228,11 @@ public sealed class PageService(
         await output.CopyToAsync(context.Response.Body, context.RequestAborted);
     }
 
-    /// <summary>Strong ETag of a variant of a page: derived from the file's size and modification time, the page and the variant</summary>
+    /// <summary>Strong ETag of a variant of a page: derived from the file's size and modification time, the page, the variant and whether the page is the smaller copy's</summary>
     public static string ETag(BookFileInfo info, int page, string variant)
     {
         var text = string.Join('|', info.Id, info.FileSize.ToString(CultureInfo.InvariantCulture),
-            info.FileLastModified.Ticks.ToString(CultureInfo.InvariantCulture), page.ToString(CultureInfo.InvariantCulture), variant);
+            info.FileLastModified.Ticks.ToString(CultureInfo.InvariantCulture), page.ToString(CultureInfo.InvariantCulture), info.Smaller ? variant + "|smaller" : variant);
         return "\"" + Convert.ToHexStringLower(XxHash128.Hash(Encoding.UTF8.GetBytes(text))) + "\"";
     }
 

@@ -112,6 +112,31 @@ else
         }
     </section>
 
+    @if (_originals.Count > 0)
+    {
+        <section class="panel" data-testid="originals">
+            <h2>@Text.OriginalsTitle</h2>
+            <p class="muted small">@Text.OriginalsIntro</p>
+            <ul class="conv-list">
+                @foreach (var library in _originals)
+                {
+                    <li @key="library.LibraryId" data-testid="originals-library">
+                        <span class="conv-book">
+                            <span class="file-name">@library.LibraryName</span>
+                            @if (library.Running) { <span class="small" role="status">@Text.OriginalsRunning</span> }
+                            else if (library.Books > 0) { <span class="small">@Text.OriginalsLine(library.Books, library.OriginalBytes, library.ConvertedBytes)</span> }
+                            @if (library.ReadOnlyBooks > 0) { <span class="muted small" data-testid="originals-read-only">@Text.OriginalsReadOnly(library.ReadOnlyBooks)</span> }
+                        </span>
+                        @if (library is { Books: > 0, Running: false })
+                        {
+                            <button type="button" class="btn small danger" disabled="@_busy" data-testid="replace-originals" @onclick="() => _replacing = library">@Text.ReplaceOriginals</button>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
     <section class="panel">
         <h2 title="@Text.ConversionHistoryHint">@Text.ConversionHistory</h2>
         @if (_history.Count == 0)
@@ -152,9 +177,18 @@ else
     </section>
 }
 
+@if (_replacing is { } chosen)
+{
+    <ConfirmDialog Title="@Text.ReplaceOriginalsTitle(chosen.LibraryName)" ConfirmLabel="@Text.ReplaceOriginals"
+                   Message="@Text.ReplaceOriginalsMessage(chosen.Books, chosen.OriginalBytes, chosen.SmallerCopies)"
+                   OnCancel="() => _replacing = null" OnConfirm="ReplaceOriginalsAsync" />
+}
+
 @code {
     private ConversionOverviewDto? _overview;
     private bool _busy;
+    private List<LibraryOriginalsDto> _originals = [];
+    private LibraryOriginalsDto? _replacing;
     private readonly List<ConversionHistoryDto> _history = [];
     private long? _historyNext;
 
@@ -168,6 +202,33 @@ else
     {
         await ReloadOverviewAsync();
         await LoadHistoryAsync(null);
+        await TryAsync(() => LoadOriginalsAsync(Token));
+    }
+
+    /// <summary>Reads the converted books of every library shown, so not with every poll: on opening, after a conversion, while replacing</summary>
+    private async Task LoadOriginalsAsync(CancellationToken token)
+    {
+        var library = LibraryId;
+        var originals = await Api.OriginalsAsync(library, token);
+        if (library == LibraryId)
+        {
+            _originals = originals;
+        }
+    }
+
+    private async Task ReplaceOriginalsAsync()
+    {
+        if (_replacing is not { } library)
+        {
+            return;
+        }
+        _replacing = null;
+        _busy = true;
+        if (await TryAsync(() => Api.ReplaceOriginalsAsync(library.LibraryId, Token), Text.ReplaceOriginalsStarted))
+        {
+            await TryAsync(() => LoadOriginalsAsync(Token));
+        }
+        _busy = false;
     }
 
     /// <summary>On opening the page, after a pause or a resume and after "Convert now"</summary>
@@ -245,7 +306,12 @@ else
                     || previous.Failures.Count != _overview.Failures.Count))
                 {
                     await RefreshHistoryAsync(token);
+                    await LoadOriginalsAsync(token);
                     await OnChanged.InvokeAsync();
+                }
+                else if (_originals.Any(original => original.Running))
+                {
+                    await LoadOriginalsAsync(token);
                 }
                 StateHasChanged();
             }

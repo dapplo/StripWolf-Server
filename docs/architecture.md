@@ -283,6 +283,47 @@ named after the whole file name and have no note: their name is read as the orig
 after the update) gives them the plain name when it is free, without converting: note the original, rename, record, so a server
 that is killed in between finishes it the next time. Meanwhile the library's progress shows the catch-up task `PLAIN_NAMES`. One that cannot be renamed stays in use as it is.
 
+### Smaller copies
+
+Some scans take several times the bytes anyone can see (1 GB for 260 pages, saved at JPEG quality 98). "Make smaller" on the book
+page (`SmallerCopyService`, `docs/stripwolf-api.md`, "GET, POST and DELETE admin/books/{id}/smaller") makes a CBZ whose JPEG pages are written again **at the
+same resolution** (quality 90, 4:2:0; `IImageProcessor.WriteSmallerJpeg`). A page that would not shrink to 80 % or less, is CMYK, no
+JPEG or cannot be decoded is copied as it is; so are the ComicInfo.xml and the other entries a conversion keeps.
+
+- **Offered** for comic archives and standalone ACBF (no PDFs or EPUBs) in a library with a write folder or a writable root, when the
+  estimate from the analysed page sizes (0.28 bytes per pixel) is at most 60 % of the file and saves at least 20 MB. Only an admin's
+  press starts it; it runs in the conversion worker, ahead of all background work.
+- **Stored** like the CBZ of a library conversion, in `.stripwolf-converted` and on the book (`converted_file`, `converted_source_stamp`),
+  with `book.converted_smaller` = 1. So pages and downloads come from it, `?rendition=original` still sends the original, and the
+  original is never touched. A copy above 80 % of the original is thrown away and reported as failed. It stays when `convertToCbz`
+  is off, and replaces an ordinary stored CBZ of the same book.
+- **Back to the original** deletes the copy and forgets it.
+- **The original goes**, by "Delete the original" where the server may write, or by hand in a library it only reads: then the copy
+  takes its place (next section). A scan does this for an original deleted by hand, after it compared the files, never while the
+  library's root is away or a folder could not be read.
+
+A waiting copy lives in memory: after a restart it has to be asked for again. One that is being made cannot be cancelled.
+
+### Replacing the originals
+
+A library that is read-only at first keeps its converted CBZs and smaller copies in the write folder, beside the originals. Once an
+admin makes it writable, "Replace originals" (Conversions page, `OriginalsService`, `docs/stripwolf-api.md`, "GET admin/conversions/originals")
+deletes the originals of all its converted books and puts the CBZs in their place. The server never does this by itself.
+
+- **Which books**: READY, with a CBZ made from the file as the last scan saw it, whose original lies in a writable root or in the
+  write folder. Not ignored books, and not those hidden by an upload that replaces them.
+- **Checks per book**: the original still has the size and time of the last scan, and the CBZ has an entry for every page and can be
+  read to the end with the right checksums. Otherwise the original stays and the reason is logged.
+- **The order**: note on the book that the CBZ replaces the original (`book.converted_replaces`), so the clean-up of stored CBZs never
+  takes it for a leftover; delete the original; copy the CBZ under a hidden name to the original's folder and rename it
+  (`OriginalReplacement`; the write folder is often another volume); record it; delete the stored CBZ. Whatever step a killed server
+  stopped at, the next scan finishes it, and recognises a file that has its place already by the original's name in its ZIP comment.
+- **Where**: the original's own folder in a writable library, else the same folder in the write folder.
+- **The book** keeps its row: id, `fileHash`, series, read progress, details, lists, page types and panels; it is analysed again.
+
+It runs as `ReplaceOriginalsTask` on the quick lane, but not beside a scan of the library, and waits while the background work is
+paused. It is not saved at a stop: what is left has to be asked for again.
+
 ## Identity and access
 
 - **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit; Komga's `KOBO_SYNC` and `KOREADER_SYNC` are stored but have no effect) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, which is then hidden, never changed or deleted; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.

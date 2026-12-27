@@ -190,6 +190,37 @@
   <data name="ConvertedFrom" xml:space="preserve"><value>CBZ, umgewandelt aus {0}</value></data>
   <data name="CbzFailed" xml:space="preserve"><value>Die Umwandlung in CBZ ist fehlgeschlagen.</value></data>
   <data name="ConvertedNote" xml:space="preserve"><value>Der Server hat dieses Buch in CBZ umgewandelt und im Schreibordner der Bibliothek gespeichert: Seiten und CBZ-Downloads kommen von dort. Die Originaldatei ist unverändert.</value></data>
+  <data name="MakeSmaller" xml:space="preserve"><value>Kleiner machen</value></data>
+  <data name="MakeSmallerOffer_1" xml:space="preserve"><value>Diese Datei ist ungewöhnlich groß: {0} für {1}. Eine kleinere Kopie mit derselben Auflösung bräuchte etwa {2}. Das Original bleibt, bis du es löschst.</value></data>
+  <data name="MakeSmallerQueued" xml:space="preserve"><value>Die kleinere Kopie wird erstellt, sobald die laufende Umwandlung fertig ist.</value></data>
+  <data name="MakeSmallerRunning_1" xml:space="preserve"><value>Kleinere Kopie wird erstellt: {0} von {1} Seiten…</value></data>
+  <data name="MakeSmallerFailed_1" xml:space="preserve"><value>Die kleinere Kopie konnte nicht erstellt werden, das Original ist unverändert. {0}</value></data>
+  <data name="SmallerCopyReady_1" xml:space="preserve"><value>Du siehst jetzt die kleinere Kopie dieses Buchs: {0} statt {1}.</value></data>
+  <data name="SmallerCopyCheck" xml:space="preserve"><value>Lies ein paar Seiten. Wenn sie gut aussehen, lösche das Original, um den Platz freizugeben.</value></data>
+  <data name="SmallerCopyReadOnly" xml:space="preserve"><value>Lies ein paar Seiten. Wenn sie gut aussehen, lösche die Originaldatei selbst: Der Server darf diese Bibliothek nur lesen. Der nächste Scan setzt die kleinere Kopie an ihre Stelle, mit Lesefortschritt und Angaben.</value></data>
+  <data name="BackToOriginal" xml:space="preserve"><value>Zurück zum Original</value></data>
+  <data name="BackToOriginalDone" xml:space="preserve"><value>Die kleinere Kopie ist gelöscht, du siehst wieder das Original</value></data>
+  <data name="DeleteOriginal" xml:space="preserve"><value>Original löschen</value></data>
+  <data name="DeleteOriginalTitle" xml:space="preserve"><value>Die Originaldatei löschen?</value></data>
+  <data name="DeleteOriginalMessage_1" xml:space="preserve"><value>{0} wird von der Festplatte des Servers gelöscht und die kleinere Kopie tritt an ihre Stelle. Lesefortschritt, Angaben und Listen bleiben. Das kann nicht rückgängig gemacht werden.</value></data>
+  <data name="DeleteOriginalDone" xml:space="preserve"><value>Das Original ist gelöscht, die kleinere Kopie ist jetzt das Buch</value></data>
+  <data name="Maintenance_REPLACE_ORIGINALS" xml:space="preserve"><value>Originale durch die umgewandelten Dateien ersetzen: noch {0} von {1} Büchern</value></data>
+  <data name="TaskType_ReplaceOriginals" xml:space="preserve"><value>Originale durch umgewandelte Dateien ersetzen</value></data>
+  <data name="TaskHint_ReplaceOriginals" xml:space="preserve"><value>Löscht die Originale umgewandelter Bücher und setzt ihre umgewandelten Dateien an deren Stelle, weil ein Admin das wollte.</value></data>
+  <data name="OriginalsTitle" xml:space="preserve"><value>Originale ersetzen</value></data>
+  <data name="OriginalsIntro" xml:space="preserve"><value>Diese Bücher werden aus ihrer umgewandelten Datei oder kleineren Kopie gelesen; das Original liegt noch auf der Festplatte. Beim Ersetzen werden die Originale gelöscht und die umgewandelten Dateien kommen an ihre Stelle. Der Server macht das nur, wenn du den Knopf drückst.</value></data>
+  <data name="OriginalsLine_1" xml:space="preserve"><value>1 Original, {0}. Seine umgewandelte Datei braucht {1}.</value></data>
+  <data name="OriginalsLine_2" xml:space="preserve"><value>{0} Originale, {1}. Ihre umgewandelten Dateien brauchen {2}.</value></data>
+  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>Das Original von 1 umgewandelten Buch darf der Server nur lesen. Mach die Bibliothek in ihren Einstellungen beschreibbar, um es zu ersetzen.</value></data>
+  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>Die Originale von {0} umgewandelten Büchern darf der Server nur lesen. Mach die Bibliothek in ihren Einstellungen beschreibbar, um sie zu ersetzen.</value></data>
+  <data name="OriginalsRunning" xml:space="preserve"><value>Die Originale werden ersetzt…</value></data>
+  <data name="ReplaceOriginals" xml:space="preserve"><value>Originale ersetzen</value></data>
+  <data name="ReplaceOriginalsTitle_1" xml:space="preserve"><value>Die Originale von {0} ersetzen?</value></data>
+  <data name="ReplaceOriginalsMessage_1" xml:space="preserve"><value>1 Originaldatei ({0}) wird von der Festplatte des Servers gelöscht und die umgewandelte Datei kommt an ihre Stelle. Lesefortschritt, Angaben und Listen bleiben. Das kann nicht rückgängig gemacht werden.</value></data>
+  <data name="ReplaceOriginalsMessage_2" xml:space="preserve"><value>{0} Originaldateien ({1}) werden von der Festplatte des Servers gelöscht und die umgewandelten Dateien kommen an ihre Stelle. Lesefortschritt, Angaben und Listen bleiben. Das kann nicht rückgängig gemacht werden.</value></data>
+  <data name="ReplaceOriginalsSmaller_1" xml:space="preserve"><value>1 davon wurde kleiner gemacht: Sieh dir vorher seine Seiten an.</value></data>
+  <data name="ReplaceOriginalsSmaller_2" xml:space="preserve"><value>{0} davon wurden kleiner gemacht: Sieh dir vorher ihre Seiten an.</value></data>
+  <data name="ReplaceOriginalsStarted" xml:space="preserve"><value>Die Originale werden ersetzt</value></data>
   <data name="SolidState_ready" xml:space="preserve"><value>umgewandelt</value></data>
   <data name="SolidState_queued" xml:space="preserve"><value>wartet auf Umwandlung</value></data>
   <data name="SolidState_running" xml:space="preserve"><value>wird umgewandelt</value></data>
@@ -832,9 +863,11 @@
   <data name="ConversionSource_SOLID_RAR" xml:space="preserve"><value>Solides RAR</value></data>
   <data name="ConversionSource_SOLID_7Z" xml:space="preserve"><value>Solides 7z</value></data>
   <data name="ConversionSource_ACBF" xml:space="preserve"><value>ACBF</value></data>
+  <data name="ConversionSource_SMALLER" xml:space="preserve"><value>Übergroßes Buch</value></data>
   <data name="ConversionKind_LIBRARY" xml:space="preserve"><value>In die Bibliothek</value></data>
   <data name="ConversionKind_AHEAD_OF_TIME" xml:space="preserve"><value>Vorab</value></data>
   <data name="ConversionKind_ON_DEMAND" xml:space="preserve"><value>Auf Anfrage</value></data>
+  <data name="ConversionKind_SMALLER" xml:space="preserve"><value>Kleinere Kopie</value></data>
   <data name="ConversionHistory" xml:space="preserve"><value>Verlauf</value></data>
   <data name="ConversionHistoryEmpty" xml:space="preserve"><value>Noch kein Buch wurde umgewandelt.</value></data>
   <data name="ConversionHistoryHint" xml:space="preserve"><value>Die letzten 2.000 abgeschlossenen Umwandlungen: was umgewandelt wurde, warum, wohin das CBZ ging und wie lange es dauerte</value></data>

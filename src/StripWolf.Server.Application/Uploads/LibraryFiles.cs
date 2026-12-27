@@ -190,6 +190,30 @@ public static class LibraryFiles
         FolderLease.DeleteEmpty(root, Path.GetDirectoryName(PathSafety.GetCanonicalPath(path)));
     }
 
+    /// <summary>
+    /// Like <see cref="MoveInto"/> without overwriting, but leaves the source: it is written to disk under a hidden name first, so a
+    /// complete file always exists under a name the server knows, also when the two folders are on different volumes
+    /// </summary>
+    public static async Task CopyIntoAsync(Library library, string source, string target, CancellationToken cancellationToken)
+    {
+        CheckCanonical(target, WritableRoot(library), mustBeDirectChild: false);
+        var temp = Path.Join(Path.GetDirectoryName(target), "." + Guid.NewGuid().ToString("N") + TempSuffix);
+        try
+        {
+            await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.Asynchronous))
+            {
+                await input.CopyToAsync(output, 1024 * 1024, cancellationToken);
+                output.Flush(flushToDisk: true);
+            }
+            MoveInto(library, temp, target, overwrite: false);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+
     /// <summary>True when <see cref="Delete"/> would accept the path (a file in the write folder, or under a writable root)</summary>
     public static bool CanDelete(Library library, string path)
     {

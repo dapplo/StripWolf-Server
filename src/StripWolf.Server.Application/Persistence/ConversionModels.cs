@@ -15,8 +15,24 @@ public sealed record ConvertibleBook(string BookId, long FileSize, DateTime File
 
 /// <summary>A book of a library with a stored CBZ (see <see cref="IConversionRepository.ListStoredAsync"/>)</summary>
 /// <param name="Url">The book's own file, the original</param>
-public sealed record StoredBookFile(string BookId, string Url, string File, string? Stamp);
+/// <param name="Smaller">The CBZ is a smaller copy an admin asked for</param>
+public sealed record StoredBookFile(string BookId, string Url, string File, string? Stamp, bool Smaller = false);
 
 /// <summary>The CBZ a library conversion stored for a book (<c>book.converted_file</c>) and the file state it was made from</summary>
 /// <param name="BookId">The book, where a list of them needs it</param>
-public sealed record StoredConversion(string File, string? Stamp, string BookId = "");
+/// <param name="Smaller">The CBZ is a smaller copy an admin asked for</param>
+public sealed record StoredConversion(string File, string? Stamp, string BookId = "", bool Smaller = false);
+
+/// <summary>A stored CBZ that takes its original's place when that is gone (see <see cref="IConversionRepository.ListReplacingAsync"/>)</summary>
+/// <param name="Url">The book's own file, the original</param>
+/// <param name="File">The stored CBZ</param>
+/// <param name="Current">The CBZ was made from the original as the last scan saw it</param>
+/// <param name="Deleted">The book is in the trash (its original is gone)</param>
+/// <param name="Smaller">The CBZ is a smaller copy an admin asked for</param>
+public sealed record ReplacingCopy(string BookId, string Url, string File, bool Current, bool Deleted, bool Smaller);
+
+/// <summary>A book whose original its stored CBZ could replace (see <see cref="IConversionRepository.ListReplaceableAsync"/>)</summary>
+/// <param name="Url">The original</param>
+/// <param name="ConvertedBytes">The size of the CBZ, 0 when it is not known yet</param>
+/// <param name="Smaller">The CBZ is a smaller copy an admin asked for</param>
+public sealed record ReplaceableOriginal(string BookId, string Url, long OriginalBytes, long ConvertedBytes, bool Smaller);

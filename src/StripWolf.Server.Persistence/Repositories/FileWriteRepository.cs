@@ -24,28 +24,70 @@ public sealed class FileWriteRepository(Database database) : IFileWriteRepositor
         {
             var now = session.Now();
             var update = session.Command("""
-                UPDATE book SET file_size = $size, file_last_modified = $m, last_modified_date = $now WHERE id = $b
+                UPDATE book SET file_size = $size, file_last_modified = $m, last_modified_date = $now,
+                    -- a smaller copy made from the file stays current: the pages are the same
+                    converted_source_stamp = CASE WHEN converted_smaller = 1 AND converted_source_stamp = file_size || ':' || file_last_modified
+                        THEN $size || ':' || $m ELSE converted_source_stamp END
+                WHERE id = $b
                 """);
             update.P("$size", fileSize).P("$m", fileLastModified).P("$now", now).P("$b", bookId);
             if (update.ExecuteNonQuery() == 0)
             {
                 return;
             }
-            // the content hash is the book's hash before the server's first write; a book not hashed yet has none to keep (its hash,
-            // once read, is the written file's)
-            var write = session.Command("""
-                INSERT INTO book_file_write (book_id, content_hash, written_hash, written_date, details_checked_date)
-                SELECT id, file_hash, CASE WHEN file_hash = '' THEN '' ELSE $h END, $now, CASE WHEN $checked THEN $now END FROM book WHERE id = $b
-                ON CONFLICT (book_id) DO UPDATE SET
-                    content_hash = CASE WHEN content_hash = '' THEN excluded.content_hash ELSE content_hash END,
-                    written_hash = CASE WHEN (CASE WHEN content_hash = '' THEN excluded.content_hash ELSE content_hash END) = '' THEN '' ELSE $h END,
-                    written_date = excluded.written_date,
-                    details_checked_date = CASE WHEN $checked THEN excluded.written_date ELSE details_checked_date END
-                """);
-            write.P("$b", bookId).P("$h", writtenHash).P("$now", now).P("$checked", detailsChecked);
-            write.ExecuteNonQuery();
+            RecordHash(session, bookId, writtenHash, detailsChecked, now);
             Writes.Log(session, ChangeKind.Book, bookId);
         }, cancellationToken);
+    }
+
+    public Task TakeOriginalsPlaceAsync(string bookId, string hash, long fileSize, DateTime fileLastModified, IReadOnlyDictionary<int, string> pageNames,
+        CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var now = session.Now();
+            RecordHash(session, bookId, hash, detailsChecked: false, now);
+            // compared with its details again: the copy has them as they were when it was made
+            session.Command("UPDATE book_file_write SET details_checked_date = NULL WHERE book_id = $b").P("$b", bookId).ExecuteNonQuery();
+            var update = session.Command("""
+                UPDATE book SET file_size = $size, file_last_modified = $m, last_modified_date = $now,
+                    converted_file = NULL, converted_source_stamp = NULL, converted_file_size = NULL, converted_smaller = 0, converted_replaces = 0
+                WHERE id = $b
+                """);
+            update.P("$size", fileSize).P("$m", fileLastModified).P("$now", now).P("$b", bookId);
+            update.ExecuteNonQuery();
+            session.Command("UPDATE media SET status = 'OUTDATED', last_modified_date = $now WHERE book_id = $b AND status <> 'UNKNOWN'")
+                .P("$now", now).P("$b", bookId).ExecuteNonQuery();
+            // the analysis finds the panels and page types people made by the page's checksum, else its name: these pages have new ones
+            foreach (var table in new[] { "page_panel", "page_edit" })
+            {
+                var rename = session.Command($"UPDATE {table} SET file_name = $f, crc32 = NULL, file_size = NULL WHERE book_id = $b AND number = $n");
+                foreach (var (number, name) in pageNames)
+                {
+                    rename.Parameters.Clear();
+                    rename.P("$f", name).P("$b", bookId).P("$n", number);
+                    rename.ExecuteNonQuery();
+                }
+            }
+            Writes.Log(session, ChangeKind.Book, bookId);
+        }, cancellationToken);
+    }
+
+    private static void RecordHash(DbSession session, string bookId, string writtenHash, bool detailsChecked, DateTime now)
+    {
+        // the content hash is the book's hash before the server's first write; a book not hashed yet has none to keep (its hash,
+        // once read, is the written file's)
+        var write = session.Command("""
+            INSERT INTO book_file_write (book_id, content_hash, written_hash, written_date, details_checked_date)
+            SELECT id, file_hash, CASE WHEN file_hash = '' THEN '' ELSE $h END, $now, CASE WHEN $checked THEN $now END FROM book WHERE id = $b
+            ON CONFLICT (book_id) DO UPDATE SET
+                content_hash = CASE WHEN content_hash = '' THEN excluded.content_hash ELSE content_hash END,
+                written_hash = CASE WHEN (CASE WHEN content_hash = '' THEN excluded.content_hash ELSE content_hash END) = '' THEN '' ELSE $h END,
+                written_date = excluded.written_date,
+                details_checked_date = CASE WHEN $checked THEN excluded.written_date ELSE details_checked_date END
+            """);
+        write.P("$b", bookId).P("$h", writtenHash).P("$now", now).P("$checked", detailsChecked);
+        write.ExecuteNonQuery();
     }
 
     public Task MarkDetailsCheckedAsync(string bookId, CancellationToken cancellationToken = default)

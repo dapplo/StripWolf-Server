@@ -190,6 +190,37 @@
   <data name="ConvertedFrom" xml:space="preserve"><value>CBZ, converted from {0}</value></data>
   <data name="CbzFailed" xml:space="preserve"><value>The conversion to CBZ failed.</value></data>
   <data name="ConvertedNote" xml:space="preserve"><value>The server converted this book to CBZ and stored it in the library's write folder: pages and CBZ downloads come from it. The original file is unchanged.</value></data>
+  <data name="MakeSmaller" xml:space="preserve"><value>Make smaller</value></data>
+  <data name="MakeSmallerOffer_1" xml:space="preserve"><value>This file is unusually large: {0} for {1}. A smaller copy with the same resolution would take about {2}. The original stays until you delete it.</value></data>
+  <data name="MakeSmallerQueued" xml:space="preserve"><value>The smaller copy is made as soon as the current conversion is done.</value></data>
+  <data name="MakeSmallerRunning_1" xml:space="preserve"><value>Making a smaller copy: {0} of {1} pages…</value></data>
+  <data name="MakeSmallerFailed_1" xml:space="preserve"><value>The smaller copy could not be made, the original is unchanged. {0}</value></data>
+  <data name="SmallerCopyReady_1" xml:space="preserve"><value>You now see the smaller copy of this book: {0} instead of {1}.</value></data>
+  <data name="SmallerCopyCheck" xml:space="preserve"><value>Read a few pages. If they look good, delete the original to free the space.</value></data>
+  <data name="SmallerCopyReadOnly" xml:space="preserve"><value>Read a few pages. If they look good, delete the original file yourself: the server may only read this library. The next scan puts the smaller copy in its place, with your reading progress and details.</value></data>
+  <data name="BackToOriginal" xml:space="preserve"><value>Back to the original</value></data>
+  <data name="BackToOriginalDone" xml:space="preserve"><value>The smaller copy is deleted, you see the original again</value></data>
+  <data name="DeleteOriginal" xml:space="preserve"><value>Delete the original</value></data>
+  <data name="DeleteOriginalTitle" xml:space="preserve"><value>Delete the original file?</value></data>
+  <data name="DeleteOriginalMessage_1" xml:space="preserve"><value>{0} is deleted from the server's disk and the smaller copy takes its place. Reading progress, details and lists stay. This cannot be undone.</value></data>
+  <data name="DeleteOriginalDone" xml:space="preserve"><value>The original is deleted, the smaller copy is the book now</value></data>
+  <data name="Maintenance_REPLACE_ORIGINALS" xml:space="preserve"><value>Replacing originals with their converted files: {0} of {1} books left</value></data>
+  <data name="TaskType_ReplaceOriginals" xml:space="preserve"><value>Replacing originals with converted files</value></data>
+  <data name="TaskHint_ReplaceOriginals" xml:space="preserve"><value>Deletes the originals of converted books and puts their converted files in their place, because an admin asked for it.</value></data>
+  <data name="OriginalsTitle" xml:space="preserve"><value>Replace the originals</value></data>
+  <data name="OriginalsIntro" xml:space="preserve"><value>These books are read from their converted file or smaller copy; the original is still on the disk. Replacing deletes the originals and puts the converted files where they were. The server only does this when you press the button.</value></data>
+  <data name="OriginalsLine_1" xml:space="preserve"><value>1 original, {0}. Its converted file takes {1}.</value></data>
+  <data name="OriginalsLine_2" xml:space="preserve"><value>{0} originals, {1}. Their converted files take {2}.</value></data>
+  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>The server may only read the original of 1 converted book. Make the library writable in its settings to replace it.</value></data>
+  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>The server may only read the originals of {0} converted books. Make the library writable in its settings to replace them.</value></data>
+  <data name="OriginalsRunning" xml:space="preserve"><value>The originals are being replaced…</value></data>
+  <data name="ReplaceOriginals" xml:space="preserve"><value>Replace originals</value></data>
+  <data name="ReplaceOriginalsTitle_1" xml:space="preserve"><value>Replace the originals of {0}?</value></data>
+  <data name="ReplaceOriginalsMessage_1" xml:space="preserve"><value>1 original file ({0}) is deleted from the server's disk and its converted file takes its place. Reading progress, details and lists stay. This cannot be undone.</value></data>
+  <data name="ReplaceOriginalsMessage_2" xml:space="preserve"><value>{0} original files ({1}) are deleted from the server's disk and their converted files take their place. Reading progress, details and lists stay. This cannot be undone.</value></data>
+  <data name="ReplaceOriginalsSmaller_1" xml:space="preserve"><value>1 of them was made smaller: check its pages first.</value></data>
+  <data name="ReplaceOriginalsSmaller_2" xml:space="preserve"><value>{0} of them were made smaller: check their pages first.</value></data>
+  <data name="ReplaceOriginalsStarted" xml:space="preserve"><value>The originals are being replaced</value></data>
   <data name="SolidState_ready" xml:space="preserve"><value>converted</value></data>
   <data name="SolidState_queued" xml:space="preserve"><value>waiting for conversion</value></data>
   <data name="SolidState_running" xml:space="preserve"><value>converting</value></data>
@@ -832,9 +863,11 @@
   <data name="ConversionSource_SOLID_RAR" xml:space="preserve"><value>Solid RAR</value></data>
   <data name="ConversionSource_SOLID_7Z" xml:space="preserve"><value>Solid 7z</value></data>
   <data name="ConversionSource_ACBF" xml:space="preserve"><value>ACBF</value></data>
+  <data name="ConversionSource_SMALLER" xml:space="preserve"><value>Oversized book</value></data>
   <data name="ConversionKind_LIBRARY" xml:space="preserve"><value>Into the library</value></data>
   <data name="ConversionKind_AHEAD_OF_TIME" xml:space="preserve"><value>Ahead of time</value></data>
   <data name="ConversionKind_ON_DEMAND" xml:space="preserve"><value>On request</value></data>
+  <data name="ConversionKind_SMALLER" xml:space="preserve"><value>Smaller copy</value></data>
   <data name="ConversionHistory" xml:space="preserve"><value>History</value></data>
   <data name="ConversionHistoryEmpty" xml:space="preserve"><value>No book was converted yet.</value></data>
   <data name="ConversionHistoryHint" xml:space="preserve"><value>The latest 2,000 finished conversions: what was converted, why, where the CBZ went and how long it took</value></data>

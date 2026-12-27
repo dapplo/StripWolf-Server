@@ -27,10 +27,14 @@ public interface IConversionRepository
     /// Records that the CBZ <paramref name="file"/> (in the library's write folder) was made from <paramref name="bookId"/> in the
     /// state <paramref name="stamp"/>; from now on the book's pages and its <c>?format=cbz</c> download come from it. False when the
     /// book is gone. A file belongs to one book: another book that still names it (its original is gone) forgets it.
+    /// <paramref name="smaller"/>: it is a smaller copy an admin asked for, not a library conversion.
     /// </summary>
-    Task<bool> RecordAsync(string bookId, string file, string stamp, long size, CancellationToken cancellationToken = default);
+    Task<bool> RecordAsync(string bookId, string file, string stamp, long size, CancellationToken cancellationToken = default, bool smaller = false);
 
-    /// <summary>The CBZs recorded for the books of a library whose file is there (not deleted), current or outdated</summary>
+    /// <summary>
+    /// The CBZs recorded for the books of a library whose file is there (not deleted), current or outdated; also of books
+    /// whose original is gone when the CBZ takes its place with the next scan (<see cref="ListReplacingAsync"/>)
+    /// </summary>
     Task<List<StoredBookFile>> ListStoredAsync(string libraryId, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -41,6 +45,24 @@ public interface IConversionRepository
 
     /// <summary>Records the size of a book's CBZ, if <paramref name="file"/> is still the recorded one</summary>
     Task SetSizeAsync(string bookId, string file, long size, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks the CBZ recorded for a book as taking the original's place: written before the server deletes the original, so a CBZ whose
+    /// original is gone is never taken for a leftover. False takes the mark back (the original could not be deleted).
+    /// </summary>
+    Task SetReplacesAsync(string bookId, bool replaces, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The books of a library whose original the recorded CBZ could replace: READY, the CBZ made from the original as the last scan saw
+    /// it, not ignored, not deleted and not hidden by an upload that replaces them, by id. No file is touched.
+    /// </summary>
+    Task<List<ReplaceableOriginal>> ListReplaceableAsync(string libraryId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The CBZs of a library that take their original's place when it is gone (smaller copies, and those marked by
+    /// <see cref="SetReplacesAsync"/>), also of books whose original is gone already, by book id
+    /// </summary>
+    Task<List<ReplacingCopy>> ListReplacingAsync(string libraryId, CancellationToken cancellationToken = default);
 
     /// <summary>Forgets the CBZ recorded for a book (its file was deleted)</summary>
     Task ClearAsync(string bookId, CancellationToken cancellationToken = default);
