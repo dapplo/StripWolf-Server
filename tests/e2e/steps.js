@@ -1954,6 +1954,106 @@ step('book-search', async (state) => {
   await mobile.context().close();
 });
 
+step('compare', async (state) => {
+  const page = state.page;
+  const [first, second] = state.longBooks;
+  const left = page.getByTestId('compare-left');
+  const right = page.getByTestId('compare-right');
+  const numbers = async () => [await left.getByTestId('compare-page').innerText(), await right.getByTestId('compare-page').innerText()];
+  const showing = (l, r) => waitFor(async () => {
+    const [a, b] = await numbers();
+    return a.startsWith(l) && b.startsWith(r);
+  }, `pages "${l}" and "${r}" side by side`);
+  const loaded = () => waitFor(() => imagesLoaded(page, '.compare-sheet img'), 'both pages');
+  const ready = () => page.locator('.compare[data-keys=on]').waitFor();
+  const transforms = () => page.evaluate(() => [...document.querySelectorAll('.compare-sheet')].map((sheet) => sheet.style.transform));
+  const progress = async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${second.id}`)).json.readProgress;
+  const before = await progress();
+
+  // two books ticked in a list
+  await page.goto(`/series/${first.seriesId}`);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  const compare = page.getByTestId('bulk-compare');
+  const cards = page.locator('[data-select-id]');
+  await cards.nth(0).click();
+  assert.ok(await compare.isDisabled(), 'one book is not enough');
+  await cards.nth(1).click();
+  await compare.click();
+  await page.waitForURL('**/compare/**');
+  await ready();
+  await loaded();
+  await showing('Page 1', 'Page 1');
+
+  // both turn together; one side alone is shifted and stays so, also after a reload
+  await page.keyboard.press('ArrowRight');
+  await showing('Page 2', 'Page 2');
+  await right.getByTestId('compare-on-one').click();
+  await showing('Page 2', 'Page 3');
+  await page.getByTestId('compare-next').click();
+  await showing('Page 3', 'Page 4');
+  await page.reload();
+  await ready();
+  await showing('Page 3', 'Page 4');
+  await loaded();
+
+  // both zoom and move together
+  const pane = await left.locator('.compare-pane').boundingBox();
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
+  await page.mouse.wheel(0, -400);
+  await waitFor(async () => (await page.getByTestId('compare-zoom').innerText()) !== '100%', 'zoomed in');
+  const zoomed = await transforms();
+  await page.mouse.down();
+  await page.mouse.move(pane.x + pane.width / 2 - 40, pane.y + pane.height / 2 - 60, { steps: 4 });
+  await page.mouse.up();
+  const moved = await transforms();
+  assert.equal(zoomed[0], zoomed[1]);
+  assert.equal(moved[0], moved[1]);
+  assert.notEqual(moved[0], zoomed[0]);
+  await shot(page, 'compare-zoomed');
+  await page.keyboard.press('0');
+  await waitFor(async () => (await page.getByTestId('compare-zoom').innerText()) === '100%', 'the whole pages');
+  await shot(page, 'compare');
+
+  await page.getByTestId('compare-swap').click();
+  await showing('Page 4', 'Page 3');
+
+  // after a reload there is no page to go back to: Escape opens the left book; nothing counts as read
+  await page.keyboard.press('Escape');
+  await page.waitForURL(`**/book/${second.id}`);
+  assert.deepEqual(await progress(), before);
+
+  // from the book page, with a search
+  await page.goto(`/book/${first.id}`);
+  await page.getByTestId('compare-with').click();
+  await page.getByTestId('compare-search').fill(second.metadata.title);
+  await waitFor(async () => (await page.locator(`a[data-testid=compare-pick][href*="${second.id}"]`).count()) === 1, 'the other book');
+  assert.equal(await page.locator(`a[data-testid=compare-pick][href$="/${first.id}"]`).count(), 0, 'not the book itself');
+  await shot(page, 'compare-with');
+  await page.locator(`a[data-testid=compare-pick][href*="${second.id}"]`).click();
+  await ready();
+  await loaded();
+  // back leads to where the comparison was started, past its own pages
+  await page.keyboard.press('ArrowRight');
+  await showing('Page 2', 'Page 2');
+  await page.keyboard.press('Escape');
+  await page.waitForURL(`**/book/${first.id}`);
+
+  // a phone is too small to judge a scan: nothing offers it there, held upright or sideways
+  try {
+    await page.goto(`/compare/${first.id}/${second.id}`);
+    for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(size);
+      await page.getByText('This screen is too small to compare two comics').waitFor();
+      assert.equal(await left.isVisible(), false);
+    }
+    await page.goto(`/book/${first.id}`);
+    await page.getByTestId('format').waitFor();
+    assert.equal(await page.getByTestId('compare-with').isVisible(), false);
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
 step('collections-crud', async (state) => {
   const page = state.page;
   // the collection created from ComicInfo SeriesGroup
@@ -3559,6 +3659,13 @@ step('barcodes-and-duplicates', async (state) => {
   await hd.getByTestId('dup-reason-ALL').click();
   await waitFor(async () => (await groups.count()) === 2, 'both groups again');
   await shot(hd, 'duplicates@2x');
+  // the others are compared with the first book of the group
+  assert.equal(await isbn.getByTestId('dup-compare').count(), 2);
+  await file.getByTestId('dup-compare').click();
+  await hd.waitForURL(/\/compare\//);
+  await waitFor(() => imagesLoaded(hd, '.compare-sheet img'), 'both copies');
+  await hd.keyboard.press('Escape');
+  await hd.waitForURL(/tab=duplicates/);
   // each book links to its page
   await file.getByRole('link', { name: 'Back Covers 1' }).first().click();
   await hd.waitForURL(/\/book\//);

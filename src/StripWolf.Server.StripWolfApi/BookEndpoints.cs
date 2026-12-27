@@ -174,7 +174,14 @@ public static class BookEndpoints
             {
                 return error;
             }
-            await pages.WritePageAsync(context, book!, info!, context.Request.Query["convert"].ToString(), Http.Flag(context, "contentNegotiation") ?? true);
+            // ?rendition=original: the page of the book's own file when it has a smaller copy (docs/stripwolf-api.md, "Downloads and renditions")
+            var original = context.Request.Query["rendition"].ToString() switch
+            {
+                "" => false,
+                var rendition when string.Equals(rendition, BookRenditions.Original, StringComparison.OrdinalIgnoreCase) => true,
+                _ => throw ServiceException.BadRequest("Unknown rendition of a page; use rendition=original"),
+            };
+            await pages.WritePageAsync(context, original ? book!.FromOriginal() : book!, info!, context.Request.Query["convert"].ToString(), Http.Flag(context, "contentNegotiation") ?? true);
             return Results.Empty;
         }).RequireAuthorization(Policies.PageStreaming);
 

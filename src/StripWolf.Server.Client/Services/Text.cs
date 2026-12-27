@@ -3338,6 +3338,29 @@ public static class Text
     public static string ImportShowReplaced => L("ImportShowReplaced");
     public static string ImportPlacedAt(string path) => F("ImportPlacedAt_1", path);
 
+    // two comics side by side
+    public static string Compare => L("Compare");
+    public static string CompareSelectTwo => L("CompareSelectTwo");
+    public static string CompareWith => L("CompareWith");
+    public static string CompareWithBook(string name) => F("CompareWithBook", name);
+    public static string CompareWithOriginal => L("CompareWithOriginal");
+    public static string CompareWithHint => L("CompareWithHint");
+    public static string CompareSearch => L("CompareSearch");
+    public static string CompareOriginal => L("CompareOriginal");
+    public static string CompareSmaller => L("CompareSmaller");
+    public static string CompareNoOriginal => L("CompareNoOriginal");
+    public static string CompareNotFound => L("CompareNotFound");
+    public static string CompareNotReadable(string title) => F("CompareNotReadable", title);
+    public static string CompareNoPage => L("CompareNoPage");
+    public static string ComparePageFailed => L("ComparePageFailed");
+    public static string CompareOnlyBack => L("CompareOnlyBack");
+    public static string CompareOnlyForward => L("CompareOnlyForward");
+    public static string CompareTooSmall => L("CompareTooSmall");
+    public static string CompareSwap => L("CompareSwap");
+    public static string CompareZoomIn => L("CompareZoomIn");
+    public static string CompareZoomOut => L("CompareZoomOut");
+    public static string ComparePixels(int width, int height) => F("ComparePixels", width, height);
+
     // selecting many series or books (bulk actions)
     public static string Select => L("Select");
     public static string SelectHint => L("SelectHint");

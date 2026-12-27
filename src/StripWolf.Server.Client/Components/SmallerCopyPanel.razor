@@ -30,6 +30,10 @@
             case SmallerCopyStates.Ready:
                 <p>@Text.SmallerCopyReady(copy.SmallerBytes, copy.OriginalBytes) @(copy.CanDeleteOriginal ? Text.SmallerCopyCheck : Text.SmallerCopyReadOnly)</p>
                 <div class="btn-row">
+                    @if (Session.CanReadPages)
+                    {
+                        <a class="btn small compare-offer" href="@CompareLinks.WithOriginal(Book.Id)" data-testid="compare-original"><Icon Name="compare" /> @Text.CompareWithOriginal</a>
+                    }
                     @if (copy.CanDeleteOriginal)
                     {
                         <button type="button" class="btn small danger" disabled="@_busy" data-testid="delete-original" @onclick="() => _confirming = true">@Text.DeleteOriginal</button>

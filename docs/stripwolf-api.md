@@ -839,6 +839,10 @@ root), `AVAILABLE`, `QUEUED`, `RUNNING`, `READY` (the book is read and downloade
 `POST admin/books/{id}/smaller/keep` deletes the original for good (**204**); the copy takes its place and stays the same book. Where
 the server may not delete it (**409**), delete the file by hand: the next scan does the rest.
 
+`GET books/{id}/pages/{n}?rendition=original` sends a page of the original while there is a copy, to compare the two; without a copy it
+is the page as always. Any other `rendition` of a page is a **400**. A page of a solid archive's original can take a while: the archive
+is read from its start.
+
 **404** for a book the user cannot see; **409** for a `POST` when the state is `NONE`, a `DELETE` while the copy is being made, or a
 `keep` without a readable copy.
 

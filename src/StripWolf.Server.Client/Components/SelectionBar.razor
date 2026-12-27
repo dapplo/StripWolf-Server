@@ -19,6 +19,10 @@
         <div class="selection-actions">
             <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => MarkAsync(true)" title="@Text.MarkRead" aria-label="@Text.MarkRead"><Icon Name="check" /> <span class="action-label">@Text.MarkRead</span></button>
             <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _confirmUnread = true" title="@Text.MarkUnread" aria-label="@Text.MarkUnread"><Icon Name="undo" /> <span class="action-label">@Text.MarkUnread</span></button>
+            @if (Books && Session.CanReadPages)
+            {
+                <button type="button" class="btn small compare-offer" disabled="@(n != 2 || _busy)" @onclick="Compare" title="@(n == 2 ? Text.Compare : Text.CompareSelectTwo)" aria-label="@Text.Compare" data-testid="bulk-compare"><Icon Name="compare" /> <span class="action-label">@Text.Compare</span></button>
+            }
             @if (Session.IsAdmin)
             {
                 @if (Books)
@@ -191,6 +195,9 @@
         }
         _busy = false;
     }
+
+    /// <summary>The two selected books side by side, the one selected first on the left</summary>
+    private void Compare() => Nav.NavigateTo(CompareLinks.Books(Selection.Ids[0], Selection.Ids[1]));
 
     private void CloseDialog() => _dialog = Dialog.None;
 

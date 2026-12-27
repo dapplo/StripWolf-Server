@@ -551,6 +551,20 @@ can also:
   publisher, language or age rating, or shift book numbers. Empty fields change nothing, changed fields are locked;
 - choose the cover automatically again ("Automatic cover").
 
+**Comparing two books side by side.** To judge two scans of the same comic, or a smaller copy against its original:
+
+- **Compare** when exactly two books are selected in a list, for example on "Find books" after a search;
+- **Compare with…** on a book page, which lists the books with the same ISBN or title first and searches for any other;
+- **Compare** next to a book in a group of duplicates, with the copy to keep (else the first one);
+- **Compare with the original** after "Make smaller", and for an uploaded book that replaced another.
+
+Both sides turn, zoom and move together. The arrows below one side turn only that one, for a scan with an extra or missing page;
+from there on both turn together again. Each side shows its format, file size, and the page's pixels and bytes. Comparing is no
+reading: no progress changes. It needs a tablet or a computer; phones do not offer it.
+
+![Two scans of a comic side by side, the right one with an extra page in front, smaller and yellowed](images/compare.png)
+*The same page of two scans.*
+
 ## Reading in the browser
 
 How to read, step by step and with all settings and keys, is in the [user guide](user-guide.md#read). This section lists what
@@ -722,7 +736,7 @@ book page).
 **Make a book smaller** (book page, admins). Some scans take several times the bytes anyone can see. When a comic archive could
 lose at least 40 % of its size and 20 MB, the page of the book says so ("Make smaller", with the expected size). The server then
 writes its JPEG pages again at the same resolution, ahead of all background work, and the book is read and downloaded as that
-smaller copy. **The original stays** until you have checked the result: open a few pages, then
+smaller copy. **The original stays** until you have checked the result: **Compare with the original** shows both side by side. Then
 
 - "Back to the original" deletes the smaller copy, or
 - "Delete the original" (after a confirmation) keeps only the smaller copy. In a library the server only reads, delete the original
