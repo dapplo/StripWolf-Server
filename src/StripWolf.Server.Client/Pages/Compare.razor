@@ -1,0 +1,322 @@
+@page "/compare/{Left}/{Right}"
+@layout ReaderLayout
+@inherits AppComponent
+@implements IAsyncDisposable
+@inject NavHistory History
+
+@* Two books side by side (docs/client.md, "Comparing two books"): both turn, zoom and move together (wwwroot/js/compare.js). It is no
+   reading: no progress is saved. "original" in place of an id is the other side's book, read from its own file instead of its
+   smaller copy. *@
+
+<PageTitle>@Text.Compare@(_sides is [var l, var r] ? $": {l.Title} · {r.Title}" : "") · @Text.AppName</PageTitle>
+
+<div class="reader compare" @ref="_root" tabindex="-1" aria-label="@Text.Compare" data-testid="compare">
+    @* a phone's screen is too small to tell two scans apart: nothing offers the comparison there, and a link to one says why (app.css) *@
+    <div class="reader-message compare-too-small">
+        <p>@Text.CompareTooSmall</p>
+        <a class="btn" href="@BackHref">@Text.Back</a>
+    </div>
+    @if (_error is not null)
+    {
+        <div class="reader-message" role="alert">
+            <p>@_error</p>
+            <a class="btn" href="@BackHref">@Text.Back</a>
+        </div>
+    }
+    else if (_sides is not [var left, var right])
+    {
+        <div class="reader-message"><div class="spinner" role="status"><span class="visually-hidden">@Text.Loading</span></div></div>
+    }
+    else
+    {
+        <header class="compare-bar">
+            <a class="icon-btn" href="@BackHref" aria-label="@Text.Back" title="@Text.Back (Esc)"><Icon Name="back" /></a>
+            <strong class="compare-heading ellipsis">@Text.Compare</strong>
+            <button type="button" class="icon-btn" aria-label="@Text.CompareZoomOut" title="@Text.CompareZoomOut (-)" disabled="@(_zoom <= 100)" @onclick="() => ZoomAsync(1 / ZoomStep)"><Icon Name="zoom-out" /></button>
+            <button type="button" class="btn small compare-zoom" aria-label="@Text.ResetZoom(_zoom)" title="@Text.ResetZoom(_zoom) (0)" data-testid="compare-zoom" @onclick="ResetZoomAsync">@_zoom%</button>
+            <button type="button" class="icon-btn" aria-label="@Text.CompareZoomIn" title="@Text.CompareZoomIn (+)" data-testid="compare-zoom-in" @onclick="() => ZoomAsync(ZoomStep)"><Icon Name="zoom-in" /></button>
+            <button type="button" class="icon-btn" aria-label="@Text.CompareSwap" title="@Text.CompareSwap (X)" data-testid="compare-swap" @onclick="Swap"><Icon Name="swap" /></button>
+            <button type="button" class="icon-btn" aria-label="@Text.Fullscreen" title="@Text.Fullscreen (F)" @onclick="ToggleFullscreenAsync"><Icon Name="fullscreen" /></button>
+        </header>
+        <div class="compare-sides">
+            @SideView(left, _at.Left, _at.HasLeft, _at.TurnLeft, "left")
+            @SideView(right, _at.Right, _at.HasRight, _at.TurnRight, "right")
+        </div>
+        <footer class="compare-bar">
+            <button type="button" class="icon-btn" aria-label="@Text.Previous" title="@Text.Previous (←)" disabled="@(_at.Left <= _at.First)" data-testid="compare-previous" @onclick="() => Show(_at.Turn(-1))"><Icon Name="chevron-left" /></button>
+            <input type="range" min="@_at.First" max="@_at.Last" value="@_at.Left" aria-label="@Text.PageSlider" aria-valuetext="@SliderText" @onchange="SliderChanged" data-testid="compare-slider" />
+            <button type="button" class="icon-btn" aria-label="@Text.Next" title="@Text.Next (→)" disabled="@(_at.Left >= _at.Last)" data-testid="compare-next" @onclick="() => Show(_at.Turn(1))"><Icon Name="chevron-right" /></button>
+        </footer>
+    }
+</div>
+
+@code {
+    private const double ZoomStep = 1.25;
+
+    /// <summary>One of the two books</summary>
+    /// <param name="Label">"Original" or "Smaller copy", null for two books</param>
+    /// <param name="PageBytes">The page list has the sizes of the pages shown (not when they come from a copy the server made)</param>
+    private sealed record Side(BookDto Book, List<PageDto> Pages, bool Original, string? Label, string Format, long Bytes, bool PageBytes)
+    {
+        public string Title => Book.Metadata.Title;
+
+        public string Url(PageDto page) => PageImages.Url(Book.Id, page.Number, page.MediaType, version: PageImages.Version(Book), original: Original);
+    }
+
+    [Parameter] public string Left { get; set; } = "";
+    [Parameter] public string Right { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "page")] public int? Page { get; set; }
+    [SupplyParameterFromQuery(Name = "shift")] public int? Shift { get; set; }
+
+    private ElementReference _root;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _view;
+    private DotNetObjectReference<Compare>? _self;
+    private bool _gone;
+    private bool _starting;
+
+    private IReadOnlyList<Side>? _sides;
+    private PageComparison _at;
+    private string? _error;
+    private string? _loadedKey;
+    private int _zoom = 100;
+    /// <summary>The page images that are on screen or could not be loaded</summary>
+    private readonly HashSet<string> _shown = [];
+    private readonly HashSet<string> _failed = [];
+
+    private string BackHref => History.Previous(CompareLinks.IsComparison) ?? $"book/{Uri.EscapeDataString(Left == CompareLinks.Original ? Right : Left)}";
+
+    private string SliderText => _at.HasLeft ? Text.PageOf(_at.Left, _at.LeftCount) : Text.PageOf(_at.Right, _at.RightCount);
+
+    private RenderFragment SideView(Side side, int number, bool there, Func<int, PageComparison> turn, string name) => __builder =>
+    {
+        var count = side.Pages.Count;
+        var page = there ? side.Pages[number - 1] : null;
+        <section class="compare-side" aria-label="@(side.Label ?? side.Title)" data-testid="@($"compare-{name}")">
+            <div class="compare-info">
+                <a class="ellipsis" href="@($"book/{Uri.EscapeDataString(side.Book.Id)}")" title="@side.Book.Name"><strong>@(side.Label ?? side.Title)</strong></a>
+                <span class="ellipsis small" title="@side.Book.Name" data-testid="compare-file">@side.Format · @Text.Bytes(side.Bytes) · @(side.Label is null ? side.Book.Name : side.Title)</span>
+            </div>
+            <div class="compare-pane">
+                <div class="compare-sheet">
+                    @if (page is not null)
+                    {
+                        var url = side.Url(page);
+                        if (_failed.Contains(url))
+                        {
+                            <p role="alert">@Text.ComparePageFailed</p>
+                        }
+                        else
+                        {
+                            if (!_shown.Contains(url))
+                            {
+                                <div class="spinner"></div>
+                            }
+                            <img @key="url" src="@url" class="@(_shown.Contains(url) ? "" : "loading")" alt="@($"{side.Title}, {Text.PageOf(number, count)}")" draggable="false"
+                                 @onload="() => Loaded(url)" @onerror="() => _failed.Add(url)" />
+                        }
+                    }
+                    else
+                    {
+                        <p>@Text.CompareNoPage</p>
+                    }
+                </div>
+            </div>
+            <div class="compare-page">
+                <button type="button" class="icon-btn" aria-label="@Text.CompareOnlyBack" title="@Text.CompareOnlyBack" disabled="@(number <= 1)" data-testid="compare-back-one" @onclick="() => Show(turn(-1))"><Icon Name="chevron-left" /></button>
+                <span class="small"><span class="nowrap" data-testid="compare-page">@(there ? Text.PageOf(number, count) : "–")</span>@if (page is { Width: > 0, Height: > 0 }) { <span class="compare-pixels">@Text.ComparePixels(page.Width, page.Height)@(side.PageBytes && page.SizeBytes > 0 ? " · " + Text.Bytes(page.SizeBytes) : "")</span> }</span>
+                <button type="button" class="icon-btn" aria-label="@Text.CompareOnlyForward" title="@Text.CompareOnlyForward" disabled="@(number >= count)" data-testid="compare-on-one" @onclick="() => Show(turn(1))"><Icon Name="chevron-right" /></button>
+            </div>
+        </section>
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = Left + "|" + Right;
+        if (key == _loadedKey)
+        {
+            return; // only the page in the address changed: this page did that
+        }
+        _loadedKey = key;
+        _sides = null;
+        _error = null;
+        var token = RestartToken();
+        try
+        {
+            var sides = await LoadAsync(token);
+            if (!token.IsCancellationRequested && sides is not null)
+            {
+                _at = PageComparison.Open(sides[0].Pages.Count, sides[1].Pages.Count, Page ?? 1, Shift ?? 0);
+                _sides = sides;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // another comparison is loading, or the page is gone
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = e.Message;
+        }
+    }
+
+    /// <summary>Both sides; null after <see cref="_error"/> was set</summary>
+    private async Task<Side[]?> LoadAsync(CancellationToken token)
+    {
+        if (!Session.CanReadPages)
+        {
+            _error = Text.NoPageStreaming;
+            return null;
+        }
+        var withOriginal = Left == CompareLinks.Original || Right == CompareLinks.Original;
+        var leftBook = Api.BookAsync(Left == CompareLinks.Original ? Right : Left, token);
+        var rightBook = withOriginal ? leftBook : Api.BookAsync(Right, token);
+        await Task.WhenAll(leftBook, rightBook);
+        if (await leftBook is not { } left || await rightBook is not { } right)
+        {
+            _error = Text.CompareNotFound;
+            return null;
+        }
+        if (withOriginal && left.Original is null)
+        {
+            _error = Text.CompareNoOriginal;
+            return null;
+        }
+        if (new[] { left, right }.FirstOrDefault(book => book.Media is not { Status: "READY", PagesCount: > 0 }) is { } unreadable)
+        {
+            _error = Text.CompareNotReadable(unreadable.Metadata.Title);
+            return null;
+        }
+        var leftPages = Api.PagesAsync(left.Id, token);
+        var rightPages = withOriginal ? leftPages : Api.PagesAsync(right.Id, token);
+        await Task.WhenAll(leftPages, rightPages);
+        return [SideOf(left, await leftPages, Left, withOriginal), SideOf(right, await rightPages, Right, withOriginal)];
+    }
+
+    private static Side SideOf(BookDto book, List<PageDto> pages, string id, bool withOriginal) =>
+        id == CompareLinks.Original && book.Original is { } original
+            ? new Side(book, pages, true, Text.CompareOriginal, Text.FileFormat(original.MediaType), original.SizeBytes, true)
+            : new Side(book, pages, false, withOriginal ? Text.CompareSmaller : null, Text.FileFormat(book.Media.MediaType), book.SizeBytes, book.Original is null);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_sides is null || _view is not null || _starting || _gone)
+        {
+            return;
+        }
+        _starting = true;
+        _module = await Interop.ImportAsync("./js/compare.js");
+        if (_module is null || _gone)
+        {
+            return;
+        }
+        _self = DotNetObjectReference.Create(this);
+        try
+        {
+            _view = await _module.InvokeAsync<IJSObjectReference>("createCompare", _root, _self);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException)
+        {
+            return; // the pages show, without keys and zoom
+        }
+        if (_gone)
+        {
+            await Interop.DisposeObjectAsync(_view);
+        }
+    }
+
+    /// <summary>Shows other pages and notes them in the address, so a reload or a shared link shows the same</summary>
+    private void Show(PageComparison at)
+    {
+        if (at == _at || _sides is null)
+        {
+            return;
+        }
+        _at = at;
+        _failed.Clear(); // a page that failed is asked for again when it is shown again
+        Nav.NavigateTo(CompareLinks.Books(Left, Right, at.Left, at.Shift), new NavigationOptions { ReplaceHistoryEntry = true });
+    }
+
+    private void SliderChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value as string, System.Globalization.CultureInfo.InvariantCulture, out var left))
+        {
+            Show(_at.GoTo(left));
+        }
+    }
+
+    private void Swap()
+    {
+        if (_sides is not [var left, var right])
+        {
+            return;
+        }
+        // the books are here already: only the sides change
+        _sides = [right, left];
+        _at = _at.Swap();
+        (var newLeft, var newRight) = (Right, Left);
+        _loadedKey = newLeft + "|" + newRight;
+        Nav.NavigateTo(CompareLinks.Books(newLeft, newRight, _at.Left, _at.Shift), new NavigationOptions { ReplaceHistoryEntry = true });
+    }
+
+    /// <summary>A page is on screen: once both are, the browser fetches the next ones</summary>
+    private async Task Loaded(string url)
+    {
+        _shown.Add(url);
+        if (_sides is not [var left, var right] || (_at.HasLeft && !_shown.Contains(left.Url(left.Pages[_at.Left - 1]))) || (_at.HasRight && !_shown.Contains(right.Url(right.Pages[_at.Right - 1]))))
+        {
+            return;
+        }
+        var next = _at.Turn(1);
+        string[] urls = [.. next.HasLeft ? [left.Url(left.Pages[next.Left - 1])] : Array.Empty<string>(), .. next.HasRight ? [right.Url(right.Pages[next.Right - 1])] : Array.Empty<string>()];
+        await Interop.CallOnAsync(_view, "preload", (object)urls);
+    }
+
+    private async Task ZoomAsync(double factor) => await Interop.CallOnAsync(_view, "zoomBy", factor);
+
+    private async Task ResetZoomAsync() => await Interop.CallOnAsync(_view, "resetZoom");
+
+    private async Task ToggleFullscreenAsync() => await Interop.CallOnAsync(_view, "toggleFullscreen");
+
+    [JSInvokable]
+    public void OnZoom(int percent)
+    {
+        _zoom = percent;
+        StateHasChanged();
+    }
+
+    /// <summary>A key or a swipe</summary>
+    [JSInvokable]
+    public void OnAction(string action)
+    {
+        switch (action)
+        {
+            case "next": Show(_at.Turn(1)); break;
+            case "previous": Show(_at.Turn(-1)); break;
+            case "first": Show(_at.GoTo(_at.First)); break;
+            case "last": Show(_at.GoTo(_at.Last)); break;
+            case "swap": Swap(); break;
+            case "exit": Nav.NavigateTo(BackHref); return;
+            default: return;
+        }
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        await Interop.DisposeObjectAsync(_view);
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+        _self?.Dispose();
+        Dispose();
+    }
+}

@@ -146,7 +146,8 @@ else
             </div>
             @if (_file is { Supersedes: { } original })
             {
-                <p class="panel small" role="note" data-testid="supersedes-note">@Text.SupersedesNote <a href="@($"book/{Esc(original)}")">@(_originalTitle is { } t ? $"“{t}”" : Text.ShowOriginal)</a>, @Text.SupersedesHiddenNote</p>
+                <p class="panel small" role="note" data-testid="supersedes-note">@Text.SupersedesNote <a href="@($"book/{Esc(original)}")">@(_originalTitle is { } t ? $"“{t}”" : Text.ShowOriginal)</a>, @Text.SupersedesHiddenNote
+                    @if (Readable && Session.CanReadPages) { <a class="compare-offer" href="@CompareLinks.Books(original, _book.Id)" data-testid="compare-replaced">@Text.CompareWithOriginal</a> }</p>
             }
             @if (_file is { SupersededBy: { } replacement })
             {
@@ -197,7 +198,7 @@ else
                 }
                 <dt>@Text.Pages</dt><dd>@pages</dd>
                 <dt>@Text.Size</dt><dd>@_book.Size</dd>
-                <dt>@Text.Format</dt><dd data-testid="format">@(_book.Original is { } converted ? Text.ConvertedFrom(converted.MediaType) : Text.FormatName(_book.Media))@(IsTextEpub ? "" : IsSolid && Readable ? $" ({Text.SolidState(_conversion?.State)})" : $" ({Text.MediaStatus(_book.Media.Status)})")</dd>
+                <dt>@Text.Format</dt><dd data-testid="format">@(_book.Original is { } converted ? Text.ConvertedFrom(converted.MediaType) : Text.FormatName(_book.Media))@(IsTextEpub ? "" : IsSolid && Readable ? $" ({Text.SolidState(_conversion?.State)})" : $" ({Text.MediaStatus(_book.Media.Status)})")@if (Readable && Session.CanReadPages) { @(" ")<button type="button" class="btn small compare-offer" title="@Text.CompareWithHint" @onclick="() => _comparing = true" data-testid="compare-with">@Text.CompareWith</button> }</dd>
                 @if (_showLocations)
                 {
                     <dt>@Text.File</dt><dd class="small mono path" data-testid="book-file">@if (_file is { Writable: false }) { <span class="lock-note" title="@Text.ReadOnlyHint"><Icon Name="lock" /></span> }@_book.Url</dd>
@@ -319,6 +320,10 @@ else
     {
         <BookMetadataEditor Book="_book" OnClose="() => _editing = false" OnSaved="LoadAsync" OnMove="() => { _editing = false; _moving = true; }" />
     }
+    @if (_comparing)
+    {
+        <CompareWithDialog Book="_book" OnClose="() => _comparing = false" />
+    }
     @if (_moving)
     {
         <MoveBooksDialog BookIds="@([_book.Id])" CurrentSeriesId="@_book.SeriesId" OnClose="() => _moving = false" OnMoved="LoadAsync" />
@@ -362,6 +367,7 @@ else
     private bool _editing;
     private bool _changingCover;
     private bool _moving;
+    private bool _comparing;
     private bool _addToReadList;
     private bool _deletingFile;
     private bool _ignoring;
@@ -471,6 +477,7 @@ else
         }
         _loadedKey = key;
         _coverOpen = false;
+        _comparing = false;
         _wrap = null;
         _wrapLoaded = false;
         _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);

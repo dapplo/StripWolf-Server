@@ -160,6 +160,31 @@ public class SmallerCopyServerTests
         Assert.Equal(bytes.Length, (await setup.BookAsync(id))["sizeBytes"]!.GetValue<long>());
     }
 
+    [Theory]
+    [InlineData("Aldebaran 1")]
+    [InlineData("Aldebaran 2")]
+    public async Task The_pages_of_the_original_can_still_be_read_beside_the_smaller_copy(string name)
+    {
+        using var setup = await StartAsync();
+        var id = (await setup.IdsAsync())[name];
+        // without a smaller copy both are the same page
+        using (var before = await setup.Client.GetAsync($"{Books}/{id}/pages/1?rendition=original", Ct))
+        {
+            Assert.Equal(Pages[0], await before.Content.ReadAsByteArrayAsync(Ct));
+        }
+        await setup.MakeSmallerAsync(id);
+
+        using var smaller = await setup.Client.GetAsync($"{Books}/{id}/pages/4", Ct);
+        using var original = await setup.Client.GetAsync($"{Books}/{id}/pages/4?rendition=original", Ct);
+        Assert.Equal(Pages[2], await original.Content.ReadAsByteArrayAsync(Ct));
+        Assert.True((await smaller.Content.ReadAsByteArrayAsync(Ct)).Length < Pages[2].Length);
+        Assert.NotEqual(smaller.Headers.ETag, original.Headers.ETag);
+        // reading the original changes nothing about the copy
+        Assert.Equal("READY", await setup.SmallerStateAsync(id));
+        using var unknown = await setup.Client.GetAsync($"{Books}/{id}/pages/1?rendition=cbz", Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+    }
+
     [Fact]
     public async Task The_smaller_copy_takes_the_place_of_an_original_that_was_deleted_by_hand()
     {

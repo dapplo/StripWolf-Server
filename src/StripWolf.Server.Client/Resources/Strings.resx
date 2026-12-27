@@ -3018,4 +3018,25 @@ The link works once, until {1}.</value></data>
   <data name="Shortcut_28" xml:space="preserve"><value>Set or remove a bookmark on this page</value></data>
   <data name="BookmarkSet_1" xml:space="preserve"><value>Page {0} bookmarked</value></data>
   <data name="BookmarkRemoved_1" xml:space="preserve"><value>Bookmark removed from page {0}</value></data>
+  <data name="Compare" xml:space="preserve"><value>Compare</value></data>
+  <data name="CompareSelectTwo" xml:space="preserve"><value>Select exactly two books to compare them side by side</value></data>
+  <data name="CompareWith" xml:space="preserve"><value>Compare with…</value></data>
+  <data name="CompareWithBook" xml:space="preserve"><value>Compare with {0}</value></data>
+  <data name="CompareWithOriginal" xml:space="preserve"><value>Compare with the original</value></data>
+  <data name="CompareWithHint" xml:space="preserve"><value>Pick the other comic, for example another scan of this one. Both open side by side.</value></data>
+  <data name="CompareSearch" xml:space="preserve"><value>Search for a book</value></data>
+  <data name="CompareOriginal" xml:space="preserve"><value>Original</value></data>
+  <data name="CompareSmaller" xml:space="preserve"><value>Smaller copy</value></data>
+  <data name="CompareNoOriginal" xml:space="preserve"><value>This book has no smaller copy any more, so there is nothing to compare.</value></data>
+  <data name="CompareNotFound" xml:space="preserve"><value>One of the two books is not there any more.</value></data>
+  <data name="CompareNotReadable" xml:space="preserve"><value>{0} has no pages that can be shown.</value></data>
+  <data name="CompareNoPage" xml:space="preserve"><value>No page here</value></data>
+  <data name="ComparePageFailed" xml:space="preserve"><value>This page could not be loaded</value></data>
+  <data name="CompareOnlyBack" xml:space="preserve"><value>One page back on this side only</value></data>
+  <data name="CompareOnlyForward" xml:space="preserve"><value>One page further on this side only</value></data>
+  <data name="CompareSwap" xml:space="preserve"><value>Swap sides</value></data>
+  <data name="CompareZoomIn" xml:space="preserve"><value>Zoom in</value></data>
+  <data name="CompareZoomOut" xml:space="preserve"><value>Zoom out</value></data>
+  <data name="ComparePixels" xml:space="preserve"><value>{0} × {1} pixels</value></data>
+  <data name="CompareTooSmall" xml:space="preserve"><value>This screen is too small to compare two comics. Open this page on a tablet or a computer.</value></data>
 </root>

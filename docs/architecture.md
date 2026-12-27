@@ -294,7 +294,7 @@ JPEG or cannot be decoded is copied as it is; so are the ComicInfo.xml and the o
   estimate from the analysed page sizes (0.28 bytes per pixel) is at most 60 % of the file and saves at least 20 MB. Only an admin's
   press starts it; it runs in the conversion worker, ahead of all background work.
 - **Stored** like the CBZ of a library conversion, in `.stripwolf-converted` and on the book (`converted_file`, `converted_source_stamp`),
-  with `book.converted_smaller` = 1. So pages and downloads come from it, `?rendition=original` still sends the original, and the
+  with `book.converted_smaller` = 1. So pages and downloads come from it, `?rendition=original` still sends the original (a page's too, to compare them), and the
   original is never touched. A copy above 80 % of the original is thrown away and reported as failed. It stays when `convertToCbz`
   is off, and replaces an ordinary stored CBZ of the same book.
 - **Back to the original** deletes the copy and forgets it.
