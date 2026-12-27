@@ -632,7 +632,8 @@ public static class Text
     {
         { Complete: true } => F("OfflineComplete_1", Bytes((long)book.Bytes)),
         { Full: true } => F("OfflineFull_2", book.Stored, book.Pages),
-        _ when storing || book.Stored > 0 => F("OfflinePart_2", book.Stored, book.Pages),
+        { Stored: 0 } when storing => L("OfflineStarting"),
+        _ when book.Stored > 0 => F("OfflinePart_2", book.Stored, book.Pages),
         _ => L("OfflineWaiting"),
     };
     public static string NotOnThisDevice => L("NotOnThisDevice");

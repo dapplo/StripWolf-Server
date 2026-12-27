@@ -1138,6 +1138,16 @@ step('offline-downloads', async (state) => {
     await page.getByTestId('keep-offline').waitFor();
     assert.deepEqual(await list(), []);
 
+    // a forced reload (Ctrl+F5) leaves the page without the service worker
+    await (await context.newCDPSession(page)).send('Page.reload', { ignoreCache: true });
+    await page.waitForTimeout(1000);
+    await page.getByTestId('keep-offline').waitFor();
+    assert.equal(await page.evaluate(() => navigator.serviceWorker.controller), null, 'a page without the worker');
+    await page.getByTestId('keep-offline').click();
+    await stored(1);
+    await page.getByTestId('remove-offline').click();
+    await page.getByTestId('keep-offline').waitFor();
+
     // a whole series; the download goes on on other pages, after a reload, and next to opening a book
     await page.goto(`/series/${book.seriesId}`);
     await page.getByTestId('keep-offline').click();

@@ -375,6 +375,7 @@ self.addEventListener('sync', event => {
 });
 
 self.addEventListener('message', event => {
+    if (event.data === 'take-over') event.waitUntil(self.clients.claim());
     if (event.data !== 'send-progress') return;
     downUntil = 0;
     event.waitUntil(sendProgress().catch(() => { /* the next start or change sends it */ }));
