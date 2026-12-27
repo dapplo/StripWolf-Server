@@ -100,6 +100,9 @@ public static class StripWolfFeatures
     /// marks <c>books/new</c>, <c>series/new</c> and <c>series/updated</c> as seen
     /// </summary>
     public const string RecentLists = "recentLists";
+
+    /// <summary>The caller's own bookmarks on pages (docs/stripwolf-api.md, "Page bookmarks"), also in <c>sync</c></summary>
+    public const string PageBookmarks = "pageBookmarks";
 }
 
 /// <summary>
@@ -185,6 +188,9 @@ public sealed record SyncResult
     public IReadOnlyList<ReadList> ReadLists { get; init; } = [];
     public IReadOnlyList<Collection> Collections { get; init; } = [];
     public SyncDeleted Deleted { get; init; } = new();
+
+    /// <summary>The caller's own page bookmarks: per book the whole list, which replaces the one the client has</summary>
+    public IReadOnlyList<SyncBookmarks> Bookmarks { get; init; } = [];
 }
 
 /// <summary>The caller's progress on one book</summary>

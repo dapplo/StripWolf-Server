@@ -2003,6 +2003,13 @@
   <data name="KeepScreenOnMinutes_1" xml:space="preserve"><value>{0} Minuten nach dem letzten Umblättern</value></data>
   <data name="KeepScreenOnAlways" xml:space="preserve"><value>Solange ein Buch geöffnet ist</value></data>
   <data name="KeepScreenOnHint" xml:space="preserve"><value>Solange ein Buch im Reader geöffnet ist, schaltet sich der Bildschirm nicht von selbst aus. Jedes Umblättern oder Antippen startet die Zeit neu; danach, oder wenn du den Reader verlässt oder zu einem anderen Tab oder einer anderen App wechselst, gilt wieder die Bildschirm-Zeitsperre des Geräts. Braucht einen Browser, der die Screen Wake Lock API kann (aktuelles Chrome, Edge, Safari, Firefox), und den Server über HTTPS. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="OfflineReading" xml:space="preserve"><value>Geöffnete Comics zum Offline-Lesen auf diesem Gerät behalten</value></data>
+  <data name="OfflineReadingOff" xml:space="preserve"><value>Aus (keine behalten)</value></data>
+  <data name="OfflineReadingMegabytes_1" xml:space="preserve"><value>Bis zu {0} MB</value></data>
+  <data name="OfflineReadingGigabytes_1" xml:space="preserve"><value>Bis zu {0} GB</value></data>
+  <data name="OfflineReadingHint" xml:space="preserve"><value>Ein Comic, den du öffnest, wird beim Lesen auf diesem Gerät gespeichert, damit du ohne Verbindung weiterlesen kannst; dein Lesefortschritt geht später an den Server. Ist der Platz aufgebraucht, machen die am längsten nicht geöffneten Comics Platz. Beim Abmelden werden alle entfernt. Braucht den Server über HTTPS und speichert nichts, solange der Datensparmodus des Browsers an ist. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="NotOnThisDevice" xml:space="preserve"><value>Der Server ist nicht erreichbar, und dieser Comic ist nicht auf diesem Gerät gespeichert.</value></data>
+  <data name="ServerOutOfReach" xml:space="preserve"><value>Der Server ist nicht erreichbar, um nach einem weiteren Buch zu suchen.</value></data>
   <data name="TurnOver" xml:space="preserve"><value>Umdrehen</value></data>
   <data name="ShowFront" xml:space="preserve"><value>Vorderseite zeigen</value></data>
   <data name="BackCoverOf_1" xml:space="preserve"><value>Rückseite von </value></data>
@@ -2939,4 +2946,15 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="SettingWhy_Backup_KeepWeeks" xml:space="preserve"><value>Jede Sicherung braucht Speicherplatz; zehn Jahre genügen.</value></data>
   <data name="SettingWhy_Backup_KeepMonths" xml:space="preserve"><value>Jede Sicherung braucht Speicherplatz; zwanzig Jahre genügen.</value></data>
   <data name="SettingWhy_Backup_KeepUpgrades" xml:space="preserve"><value>Jede braucht so viel Speicherplatz wie die Datenbank.</value></data>
+  <data name="MyBookmarks" xml:space="preserve"><value>Meine Lesezeichen</value></data>
+  <data name="NoBookmarks" xml:space="preserve"><value>Du hast noch keine Lesezeichen. Im Leser setzt der Lesezeichen-Knopf eines auf die aktuelle Seite.</value></data>
+  <data name="BookmarksInFile" xml:space="preserve"><value>In diesem Comic</value></data>
+  <data name="BookmarkPage_1" xml:space="preserve"><value>Lesezeichen auf Seite {0} setzen</value></data>
+  <data name="RemoveBookmarkOf_1" xml:space="preserve"><value>Lesezeichen von Seite {0} entfernen</value></data>
+  <data name="BookmarkNote" xml:space="preserve"><value>Notiz</value></data>
+  <data name="BookmarkNoteOf_1" xml:space="preserve"><value>Notiz zu Seite {0}</value></data>
+  <data name="Shortcut_27" xml:space="preserve"><value>Umschalt+B</value></data>
+  <data name="Shortcut_28" xml:space="preserve"><value>Lesezeichen auf dieser Seite setzen oder entfernen</value></data>
+  <data name="BookmarkSet_1" xml:space="preserve"><value>Lesezeichen auf Seite {0} gesetzt</value></data>
+  <data name="BookmarkRemoved_1" xml:space="preserve"><value>Lesezeichen von Seite {0} entfernt</value></data>
 </root>

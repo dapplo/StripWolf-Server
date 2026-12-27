@@ -45,7 +45,7 @@ public sealed class SyncRepository(Database database) : ISyncRepository
 
     /// <summary>
     /// One page of a full sync pass: every entity the user can see as it is now, in the order series, books, read progress, read lists,
-    /// collections (each by id), at most <paramref name="limit"/> entities. Start with <paramref name="position"/> null; each page returns
+    /// collections, page bookmarks (each by id), at most <paramref name="limit"/> entities. Start with <paramref name="position"/> null; each page returns
     /// the position to continue from in <see cref="SyncResult.Continuation"/> while <see cref="SyncResult.HasMore"/> is true.
     /// <see cref="SyncResult.Cursor"/> is the change-log cursor taken when the pass started: after the last page the client
     /// continues with <c>since</c> = that cursor (changes made during the pass are then delivered again, which is harmless).
@@ -158,7 +158,7 @@ public sealed class SyncRepository(Database database) : ISyncRepository
         var ids = new Dictionary<SyncPhase, List<string>>();
         var remaining = limit;
         SyncPosition? next = null;
-        while (phase <= SyncPhase.Collections)
+        while (phase <= SyncPhase.Bookmarks)
         {
             var batch = SnapshotIds(session, phase, after, userId, access, remaining);
             ids[phase] = batch;
@@ -193,6 +193,7 @@ public sealed class SyncRepository(Database database) : ISyncRepository
             ReadProgress = progress,
             ReadLists = Of(SyncPhase.ReadLists).Select(id => ReadListRepository.Get(session, id, access)).OfType<ReadList>().ToList(),
             Collections = Of(SyncPhase.Collections).Select(id => CollectionRepository.Get(session, id, access)).OfType<Collection>().ToList(),
+            Bookmarks = PageBookmarkRepository.OfBooks(session, userId, Of(SyncPhase.Bookmarks)),
         };
     }
 
@@ -207,6 +208,11 @@ public sealed class SyncRepository(Database database) : ISyncRepository
             SyncPhase.ReadProgress => $"""
                 SELECT rp.book_id FROM read_progress rp JOIN book b ON b.id = rp.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
                 WHERE rp.user_id = {p.Add(userId)} AND rp.book_id > {a} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)} ORDER BY rp.book_id
+                """,
+            SyncPhase.Bookmarks => $"""
+                SELECT DISTINCT pb.book_id FROM page_bookmark pb JOIN book b ON b.id = pb.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
+                WHERE pb.user_id = {p.Add(userId)} AND pb.deleted = 0 AND pb.book_id > {a} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}
+                ORDER BY pb.book_id
                 """,
             // read lists and collections are filtered per item (a list is visible when one of its members is)
             SyncPhase.ReadLists => $"SELECT id FROM readlist WHERE id > {a} ORDER BY id",
@@ -334,6 +340,7 @@ public sealed class SyncRepository(Database database) : ISyncRepository
         var progress = new List<string>();
         var readLists = new List<string>();
         var collections = new List<string>();
+        var bookmarks = new List<string>();
         var deletedSeries = new List<string>();
         var deletedBooks = new List<string>();
         var deletedProgress = new List<string>();
@@ -348,6 +355,8 @@ public sealed class SyncRepository(Database database) : ISyncRepository
                 ChangeKind.ReadProgress => (progress, deletedProgress),
                 ChangeKind.ReadList => (readLists, deletedReadLists),
                 ChangeKind.Collection => (collections, deletedCollections),
+                // always the whole list of a book, an empty one when the last bookmark went
+                ChangeKind.Bookmarks => (bookmarks, bookmarks),
                 _ => (new List<string>(), new List<string>()),
             };
             (deleted ? gone : live).Add(id);
@@ -407,6 +416,7 @@ public sealed class SyncRepository(Database database) : ISyncRepository
             ReadProgress = progressItems,
             ReadLists = readLists.Select(id => ReadListRepository.Get(session, id, access)).OfType<ReadList>().ToList(),
             Collections = collections.Select(id => CollectionRepository.Get(session, id, access)).OfType<Collection>().ToList(),
+            Bookmarks = PageBookmarkRepository.OfBooks(session, userId, PageBookmarkRepository.Visible(session, bookmarks, access)),
             Deleted = new SyncDeleted
             {
                 Series = deletedSeries,

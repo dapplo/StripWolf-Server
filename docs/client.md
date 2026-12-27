@@ -35,7 +35,7 @@ Tests live in `tests/StripWolf.Server.Tests/Client/`.
   reader settings win) and how long the reader keeps the screen on (Account, "Reading", 10 minutes by default) (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`, `sw.fileLocations.{userId}`,
   `sw.home.{userId}`: the row names in order, hidden ones with a leading minus, `sw.homeLibraries.{userId}`: the ids of the libraries the home page leaves out,
   `sw.bookCover3d.{userId}`, `sw.reader.followRtl.{userId}`, `sw.reader.book.{id}`: the direction picked in the reader for a book
-  with its own reading direction, `sw.reader.keepScreenOn.{userId}`: minutes, 0 off, -1 as long as a book is open).
+  with its own reading direction, `sw.reader.keepScreenOn.{userId}`: minutes, 0 off, -1 as long as a book is open, `sw.offline.{userId}`: see "Reading offline").
 
 ## Plain HTTP on a host name
 
@@ -67,6 +67,34 @@ To make that work:
 - No `style` attributes in markup; dynamic values (progress, reader sizes) use `<progress>`, CSS classes or CSSOM from JS modules,
   which CSP allows.
 - No `MarkupString` on server data; external links are limited to `http`/`https` and open with `rel="noopener noreferrer"`.
+
+## Reading offline
+
+The comics opened last stay on the device, so reading goes on without the server; Account › Reading sets how much space they may
+use (`sw.offline.{userId}` in MB, 1 GB by default, 0 off). It needs a secure context (HTTPS or localhost): without one, or with the
+browser's data saver on, nothing is stored and the client works as before.
+
+- **`js/offline.js`** (called by `Services/OfflineBooks.cs` once the first page is on screen) registers the service worker and stores the
+  open book: the answers the reader opens it with (`Logic/OfflineReading.cs`: book, pages, panels, series) and its page images, one
+  at a time from the current page on, under the same versioned addresses the reader uses. It stops when the reader closes and goes on the next time the
+  book opens. When the limit is reached, the books opened longest ago go. A changed book has other page addresses: its old pages go.
+  The requests carry `X-StripWolf-Refresh: live`, so they do not hold up a scan.
+- **`js/offline-store.js`** is the storage both sides share: page images and answers in Cache Storage (`stripwolf-books`), the list of kept
+  books, the unsent reading progress and the owner in IndexedDB (`stripwolf-offline`).
+- **`service-worker.js`** passes every request to the server and only steps in when the server cannot be reached: the request fails, takes longer
+  than 5 seconds while there is a kept answer, or a proxy answers 502, 503 or 504 (the server's own starting page, `X-StripWolf-Starting`, is passed on).
+  For the next 10 seconds kept answers are then used at once. Only kept page images are answered from the device first (their address names
+  the version). It handles the routes the reader needs and nothing else; uploads, downloads, events and administration do not pass through it.
+- **The client's own files** are kept per build (`stripwolf-shell-{version}`), from the list with hashes the SDK writes (`service-worker-assets.js`).
+  A tab opened from the kept files loads all of them from there, so it never mixes two builds. Online the server's files are always used, so an
+  update shows at once.
+- **Reading progress** (`PATCH books/{id}/read-progress`) is noted on the device before it is sent. What could not be sent goes out with
+  `PUT read-progress` and its original time (the newest change wins) when the client starts, the connection returns or, where the browser has Background Sync, later in the
+  background. Until then the book's answer carries the newer progress, so the reader resumes at the right page.
+- **Whose data**: everything belongs to the signed-in user. Signing out sends the waiting progress if it can and removes everything; so does another user signing in. An
+  ended session keeps the pages but opens nothing offline until the user signs in again.
+
+The e2e step `reader-offline` runs the client through a proxy that refuses, hangs or answers 502.
 
 ## Routes beyond Komga's
 
@@ -271,6 +299,9 @@ closing a section keeps them. The e2e steps open a section with `openLibrarySect
   skipped shows them all. In double-page mode a declared double page stands alone, otherwise a landscape page does. Bookmarks
   are a list in the toolbar (key B) and marks on the page slider (placed by `reader.js` through CSSOM). The thumbnail strip
   labels every page that is not a plain story page. Reaching the last shown page completes the book.
+- The user's own bookmarks (`docs/stripwolf-api.md`, "Page bookmarks") are in the same panel (`ReaderBookmarks`), loaded after the
+  pages so they never delay the first one, and asked again when the panel opens. `Logic/OwnBookmarks.cs` keeps the list;
+  `BookmarkStrip` shows a book's bookmarked pages on the book page and on `/bookmarks`.
 - The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
   `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
 - The search in the app bar has a "Search in" choice at its right end (shown when the user sees more than one library or any

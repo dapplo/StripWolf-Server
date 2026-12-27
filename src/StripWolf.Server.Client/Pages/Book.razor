@@ -273,6 +273,13 @@ else
             {
                 <p class="summary">@m.Summary</p>
             }
+            @if (_bookmarks.Count > 0)
+            {
+                <section class="book-bookmarks">
+                    <h2>@Text.MyBookmarks</h2>
+                    <BookmarkStrip Book="_book" Bookmarks="_bookmarks" ReadListId="@ReadListId" />
+                </section>
+            }
             @if (m.ComicInfo is { } ci && HasDetails(ci))
             {
                 <details class="details-block">
@@ -344,6 +351,8 @@ else
     private BookDto? _previous;
     private BookDto? _next;
     private List<ReadListDto> _readLists = [];
+    /// <summary>The user's own bookmarks, those on pages the book has</summary>
+    private IReadOnlyList<StripWolf.Server.Contracts.StripWolf.PageBookmarkDto> _bookmarks = [];
     private bool _notFound;
     private bool _editing;
     private bool _changingCover;
@@ -489,6 +498,7 @@ else
             _previous = await previous;
             _next = await next;
             _readLists = await lists;
+            _bookmarks = _book is { } shown && Readable && Session.CanReadPages ? (await Api.BookmarksAsync(Id, token)).Where(mark => mark.Page <= shown.Media.PagesCount).ToList() : [];
             _file = await file;
             // also without an ISBN: a comic may have been looked up by the UPC of its barcode
             _isbnLookup = Session.IsAdmin && _book is not null ? await Api.BookIsbnLookupAsync(Id, token) : null;
@@ -550,7 +560,7 @@ else
         catch (OperationCanceledException)
         {
         }
-        catch (ApiException)
+        catch (Exception e) when (e is ApiException or HttpRequestException)
         {
             // the next visit shows the state again
         }
@@ -600,7 +610,7 @@ else
                     wrap = WrapAroundCover.From(pages.FirstOrDefault(page => page.Number == cover.Page), crop);
                 }
             }
-            catch (ApiException)
+            catch (Exception e) when (e is ApiException or HttpRequestException)
             {
                 // the cover stays a book with a plain back and side
             }
@@ -675,7 +685,7 @@ else
                 backSmall = PageImages.ThumbnailUrl(book.Id, backPage.Number, PageImages.Version(book));
             }
         }
-        catch (ApiException)
+        catch (Exception e) when (e is ApiException or HttpRequestException)
         {
             // the thumbnail is still a bigger cover than the page shows
         }
@@ -702,7 +712,7 @@ else
         catch (OperationCanceledException)
         {
         }
-        catch (ApiException)
+        catch (Exception e) when (e is ApiException or HttpRequestException)
         {
             // the next visit shows the state again
         }

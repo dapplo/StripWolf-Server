@@ -27,6 +27,7 @@ public sealed class TestDatabase : IAsyncDisposable
         Books = new BookRepository(database);
         Scan = new ScanRepository(database);
         Progress = new ReadProgressRepository(database);
+        Bookmarks = new PageBookmarkRepository(database);
         Users = new UserRepository(database);
         Collections = new CollectionRepository(database);
         ReadLists = new ReadListRepository(database);
@@ -44,6 +45,7 @@ public sealed class TestDatabase : IAsyncDisposable
     public BookRepository Books { get; }
     public ScanRepository Scan { get; }
     public ReadProgressRepository Progress { get; }
+    public PageBookmarkRepository Bookmarks { get; }
     public UserRepository Users { get; }
     public CollectionRepository Collections { get; }
     public ReadListRepository ReadLists { get; }

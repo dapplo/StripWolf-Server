@@ -1,0 +1,92 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+@* The reader's bookmark panel: the reader's own bookmarks (set, note, remove) and those inside the file (ComicInfo) *@
+
+<div class="reader-panel no-zone" role="dialog" aria-label="@Text.Bookmarks">
+    <h2>@Text.Bookmarks</h2>
+    <button type="button" class="btn bm-toggle" data-testid="bookmark-page" @onclick="OnToggle">
+        <Icon Name="@(Marked is null ? "bookmark-add" : "bookmark")" /> @(Marked is { } marked ? Text.RemoveBookmarkOf(marked) : Text.BookmarkPage(Page))
+    </button>
+    @if (Own.Count > 0)
+    {
+        <h3>@Text.MyBookmarks</h3>
+        <ul class="bookmark-list own" data-testid="own-bookmarks">
+            @foreach (var bookmark in Own)
+            {
+                var target = bookmark.Page;
+                <li @key="target">
+                    @if (_editing == target)
+                    {
+                        <form class="bm-edit" @onsubmit="() => SaveNoteAsync(target)" @onsubmit:preventDefault>
+                            <input @bind="_note" @bind:event="oninput" maxlength="@PageBookmarkLimits.NoteMaxLength" aria-label="@Text.BookmarkNoteOf(target)" placeholder="@Text.BookmarkNote" autofocus />
+                            <button type="submit" class="icon-btn" aria-label="@Text.Save" title="@Text.Save"><Icon Name="check" /></button>
+                        </form>
+                    }
+                    else
+                    {
+                        <button type="button" class="link-btn @(IsCurrent(target) ? "current" : "")" @onclick="() => OnJump.InvokeAsync(target)">
+                            <img src="@PageImages.ThumbnailUrl(Book.Id, target, PageImages.Version(Book))" alt="" width="32" height="48" loading="lazy" decoding="async" />
+                            <span class="bm-title @(bookmark.Note.Length == 0 ? "muted" : "")">@(bookmark.Note.Length > 0 ? bookmark.Note : Text.PageAlt(target))</span>
+                            @if (bookmark.Note.Length > 0)
+                            {
+                                <span class="bm-page">@target</span>
+                            }
+                        </button>
+                        <button type="button" class="icon-btn" aria-label="@Text.BookmarkNoteOf(target)" title="@Text.BookmarkNote" @onclick="() => Edit(bookmark)"><Icon Name="edit" /></button>
+                        <button type="button" class="icon-btn" aria-label="@Text.RemoveBookmarkOf(target)" title="@Text.RemoveBookmarkOf(target)" @onclick="() => OnRemove.InvokeAsync(target)"><Icon Name="delete" /></button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    @if (InFile.Count > 0)
+    {
+        <h3>@Text.BookmarksInFile</h3>
+        <ul class="bookmark-list" data-testid="file-bookmarks">
+            @foreach (var bookmark in InFile)
+            {
+                var target = bookmark.Page;
+                <li @key="target">
+                    <button type="button" class="link-btn @(IsCurrent(target) ? "current" : "")" @onclick="() => OnJump.InvokeAsync(target)">
+                        <span class="bm-title">@bookmark.Title</span> <span class="bm-page">@target</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private int? _editing;
+    private string _note = "";
+
+    [Parameter, EditorRequired] public BookDto Book { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<PageBookmarkDto> Own { get; set; } = [];
+
+    /// <summary>The bookmarks inside the file (ComicInfo)</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ReaderBookmark> InFile { get; set; } = [];
+
+    /// <summary>The page on screen: the one a new bookmark is set on</summary>
+    [Parameter, EditorRequired] public int Page { get; set; }
+
+    /// <summary>The page on screen that has a bookmark, null when none has</summary>
+    [Parameter] public int? Marked { get; set; }
+
+    [Parameter, EditorRequired] public Func<int, bool> IsCurrent { get; set; } = _ => false;
+    [Parameter] public EventCallback OnToggle { get; set; }
+    [Parameter] public EventCallback<int> OnJump { get; set; }
+    [Parameter] public EventCallback<int> OnRemove { get; set; }
+    [Parameter] public EventCallback<(int Page, string Note)> OnNote { get; set; }
+
+    private void Edit(PageBookmarkDto bookmark)
+    {
+        _editing = bookmark.Page;
+        _note = bookmark.Note;
+    }
+
+    private async Task SaveNoteAsync(int page)
+    {
+        _editing = null;
+        await OnNote.InvokeAsync((page, _note.Trim()));
+    }
+}

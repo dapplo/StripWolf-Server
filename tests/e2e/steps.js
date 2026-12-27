@@ -758,6 +758,77 @@ step('comicinfo-reader', async (state) => {
   await mobile.context().close();
 });
 
+step('own-bookmarks', async (state) => {
+  // the reader's own bookmarks: set, note, jump, the book page, the "My bookmarks" page, and removed again
+  const page = state.page;
+  const book = state.harborBook;
+  const label = async () => (await readerState(page)).label;
+  await page.goto(`/book/${book.id}/read?page=3`);
+  await waitFor(async () => (await label()) === '3 / 18', 'page 3');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 3 image');
+  await page.keyboard.press('b');
+  const panel = page.getByRole('dialog', { name: 'Bookmarks' });
+  await panel.getByRole('button', { name: 'Bookmark page 3' }).click();
+  await panel.getByRole('button', { name: 'Note for page 3' }).click();
+  await panel.getByRole('textbox', { name: 'Note for page 3' }).fill('The harbor at night');
+  await page.keyboard.press('Enter');
+  const own = panel.getByTestId('own-bookmarks').locator('li');
+  await waitFor(async () => (await own.locator('.bm-title').allTextContents()).join() === 'The harbor at night', 'the note is shown');
+  assert.equal(await page.locator('.bm-mark.own').count(), 1);
+  // by key, on another page: a message instead of the panel
+  await page.keyboard.press('b');
+  await page.keyboard.press('End');
+  await waitFor(async () => (await label()) === '18 / 18', 'last page');
+  await page.keyboard.press('Shift+B');
+  await page.getByText('Page 18 bookmarked').waitFor();
+  await page.keyboard.press('b');
+  await waitFor(async () => (await own.count()) === 2, 'both bookmarks');
+  await waitFor(() => imagesLoaded(page, '[data-testid=own-bookmarks] img'), 'bookmark pictures');
+  await shot(page, 'reader-own-bookmarks');
+  await own.first().getByRole('button', { name: /The harbor at night/ }).click();
+  await waitFor(async () => (await label()) === '3 / 18', 'jumped to the bookmark');
+
+  const strip = page.getByTestId('bookmark-strip');
+  await page.goto(`/book/${book.id}`);
+  await strip.locator('li').nth(1).waitFor();
+  await strip.scrollIntoViewIfNeeded();
+  await waitFor(() => imagesLoaded(page, '[data-testid=bookmark-strip] img'), 'bookmark strip');
+  await shot(page, 'book-own-bookmarks');
+  await page.getByRole('link', { name: 'My bookmarks' }).first().click();
+  await page.getByRole('heading', { name: 'My bookmarks', level: 1 }).waitFor();
+  await page.getByTestId('bookmarked-book').waitFor();
+  await waitFor(() => imagesLoaded(page, '[data-testid=bookmark-strip] img'), 'bookmarks page');
+  await shot(page, 'my-bookmarks');
+
+  const mobile = await newPage(state.browser, 'mobile-bookmarks', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/bookmarks');
+  await mobile.getByTestId('bookmarked-book').waitFor();
+  await waitFor(() => imagesLoaded(mobile, '[data-testid=bookmark-strip] img'), 'bookmarks page on a phone');
+  await shot(mobile, 'my-bookmarks');
+  await assertNoOverflow(mobile, 'bookmarks page');
+  await mobile.getByRole('link', { name: /Page 3/ }).click();
+  await waitFor(async () => (await readerState(mobile)).label === '3 / 18', 'opened at the bookmark');
+  await waitFor(() => imagesLoaded(mobile, '.viewport .page-img'), 'mobile reader');
+  await mobile.keyboard.press('b');
+  await mobile.getByTestId('own-bookmarks').waitFor();
+  await waitFor(() => imagesLoaded(mobile, '[data-testid=own-bookmarks] img'), 'bookmark pictures on a phone');
+  await shot(mobile, 'reader-own-bookmarks');
+  await assertNoOverflow(mobile, 'reader with bookmarks');
+  await mobile.context().close();
+
+  await page.goto(`/book/${book.id}/read?page=18`);
+  await waitFor(async () => (await label()) === '18 / 18', 'last page again');
+  await page.keyboard.press('b');
+  await waitFor(async () => (await own.count()) === 2, 'bookmarks loaded');
+  await panel.getByTestId('bookmark-page').click(); // the page on screen has one: removes it
+  await waitFor(async () => (await own.count()) === 1, 'one left');
+  await own.first().getByRole('button', { name: 'Remove the bookmark from page 3' }).click();
+  await waitFor(async () => (await own.count()) === 0, 'none left');
+  await page.goto('/bookmarks');
+  await page.getByText('You have no bookmarks yet').waitFor();
+});
+
 async function readerState(page) {
   return page.evaluate(() => {
     // nothing until the reader listens for keys, so every wait for pages or a label also waits for that (the first page may be on
@@ -889,6 +960,147 @@ step('reader-single', async (state) => {
   await page.reload();
   await page.locator('.viewport .page-img').first().waitFor();
   await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'resumed at page 5');
+});
+
+// a server that can go away: the browser talks to it through this proxy, which refuses, hangs or answers 502 when told to
+async function switchableProxy() {
+  const target = new URL(base);
+  const http = require('node:http');
+  const proxy = { mode: 'on', sockets: new Set() };
+  const listener = http.createServer((request, response) => {
+    if (proxy.mode === 'gateway') {
+      response.writeHead(502).end();
+      return;
+    }
+    if (proxy.mode === 'hang') {
+      return;
+    }
+    const upstream = http.request({ host: target.hostname, port: target.port, path: request.url, method: request.method, headers: request.headers }, (answer) => {
+      response.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(response);
+    });
+    upstream.on('error', () => response.destroy());
+    response.on('close', () => upstream.destroy());
+    request.pipe(upstream);
+  });
+  listener.on('connection', (socket) => {
+    if (proxy.mode === 'refuse') {
+      socket.destroy();
+      return;
+    }
+    proxy.sockets.add(socket);
+    socket.on('close', () => proxy.sockets.delete(socket));
+  });
+  await new Promise((resolve) => listener.listen(0, '127.0.0.1', resolve));
+  proxy.url = `http://127.0.0.1:${listener.address().port}`;
+  proxy.set = (mode) => {
+    proxy.mode = mode;
+    for (const socket of proxy.sockets) {
+      socket.destroy();
+    }
+  };
+  proxy.close = () => {
+    proxy.set('refuse');
+    listener.close();
+  };
+  return proxy;
+}
+
+// Reading offline: the open book goes on without the server, also after a reload, and the progress reaches the server afterwards
+step('reader-offline', async (state) => {
+  const [book, other] = state.longBooks;
+  const count = book.media.pagesCount;
+  const proxy = await switchableProxy();
+  const context = await state.browser.newContext({ viewport: { width: 1280, height: 800 }, baseURL: proxy.url });
+  // not watched: failed requests are what this step is about; errors of the page itself still count
+  const page = await context.newPage();
+  page.on('pageerror', (error) => problems.push(`[offline] page error: ${error.message}`));
+  const label = async () => (await readerState(page)).label;
+  const open = async (id, query = '') => {
+    await page.goto(`/book/${id}/read${query}`);
+    await page.locator('.viewport .page-img').first().waitFor();
+    await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'the page image');
+  };
+  const kept = (id) => page.evaluate(async (bookId) => {
+    await import('/js/offline-store.js');
+    return self.offlineStore.book(bookId);
+  }, id);
+  const whole = (id, pages) => waitFor(async () => (await kept(id))?.urls.length === pages + 4, `all of book ${id} on this device`);
+  const saved = async (id) => (await api(state.page, 'GET', `/api/stripwolf/v1/books/${id}`)).json.readProgress;
+  try {
+    await signIn(page, admin);
+    await open(book.id, '?page=1');
+    await whole(book.id, count);
+    const answers = await page.evaluate(async () => (await (await caches.open((await caches.keys()).find((n) => n.startsWith('stripwolf-shell-')))).keys()).length);
+    assert.ok(answers > 50, `only ${answers} files of the client kept`);
+
+    // the server goes away while reading: every page is there, and so is the book after a reload
+    proxy.set('refuse');
+    await page.keyboard.press('End');
+    await waitFor(async () => (await label()) === `${count} / ${count}`, 'the last page');
+    await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'the last page image offline');
+    await page.keyboard.press('ArrowRight');
+    await page.getByText('The server cannot be reached to look for another book.').waitFor();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ArrowLeft');
+    await waitFor(async () => (await label()) === `${count - 1} / ${count}`, 'one page back');
+    await page.waitForTimeout(1500); // the progress is saved a second after the page turn
+    await open(book.id);
+    assert.equal(await label(), `${count - 1} / ${count}`, 'goes on where the reading stopped');
+    await waitFor(() => page.evaluate(() => [...document.querySelectorAll('.thumbs img')].filter((i) => i.complete && i.naturalWidth > 0).length > 3), 'previews offline');
+    await shot(page, 'reader-offline');
+    assert.notEqual((await saved(book.id))?.page, count - 1);
+
+    // leaving the reader leads to the book's page, which shows what is known of it
+    await page.keyboard.press('Escape');
+    await page.waitForURL(`**/book/${book.id}`);
+    await page.getByRole('heading', { name: book.metadata.title }).waitFor();
+
+    // a book that was never opened says why it does not open
+    await page.goto(`/book/${other.id}/read`);
+    await page.getByText('this comic is not stored on this device').waitFor();
+    await shot(page, 'reader-offline-not-kept');
+
+    // a server that does not answer, and a proxy without its server
+    for (const mode of ['hang', 'gateway']) {
+      proxy.set(mode);
+      await page.waitForTimeout(10500); // the worker tries the server again 10 s after it was out of reach
+      const started = Date.now();
+      await open(book.id);
+      timings[`offline open (${mode})`] = Date.now() - started;
+      assert.equal(await label(), `${count - 1} / ${count}`, mode);
+    }
+
+    // back online: the progress is sent, and newer reading on another device wins over an older kept one
+    proxy.set('on');
+    await page.waitForTimeout(100);
+    await page.goto('/');
+    await waitFor(async () => (await saved(book.id))?.page === count - 1, 'the offline progress on the server', 40000);
+    await api(state.page, 'PATCH', `/api/stripwolf/v1/books/${book.id}/read-progress`, { page: 2 });
+    await waitFor(async () => { await open(book.id); return (await label()) === `2 / ${count}`; }, 'the progress of the other device', 40000);
+
+    // the limit is a choice of the account; "off" removes everything, and so does signing out
+    await open(other.id, '?page=1');
+    await whole(other.id, other.media.pagesCount);
+    assert.ok(await kept(book.id), 'more than one book is kept');
+    await page.goto('/account');
+    await page.getByTestId('offline-reading').selectOption('0');
+    await waitFor(async () => !(await kept(book.id)) && !(await kept(other.id)), 'nothing kept');
+    await page.getByTestId('offline-reading').selectOption('1024');
+    await page.getByTestId('reading').scrollIntoViewIfNeeded();
+    await shot(page, 'account-offline');
+    await open(book.id, '?page=1');
+    await whole(book.id, count);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Account', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await page.waitForURL('**/login**');
+    assert.equal(await kept(book.id), undefined);
+    assert.deepEqual(await page.evaluate(async () => (await (await caches.open('stripwolf-books')).keys()).map((r) => r.url)), []);
+  } finally {
+    proxy.close();
+    await context.close();
+  }
 });
 
 step('reader-shortcuts', async (state) => {

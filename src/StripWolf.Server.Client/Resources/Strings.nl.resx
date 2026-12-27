@@ -2003,6 +2003,13 @@
   <data name="KeepScreenOnMinutes_1" xml:space="preserve"><value>{0} minuten na het laatste omslaan</value></data>
   <data name="KeepScreenOnAlways" xml:space="preserve"><value>Zolang er een boek open is</value></data>
   <data name="KeepScreenOnHint" xml:space="preserve"><value>Zolang er een boek open is in de lezer, gaat het scherm niet vanzelf uit. Elke keer omslaan of aanraken start de tijd opnieuw; daarna, of als je de lezer verlaat of naar een ander tabblad of een andere app gaat, geldt weer de schermtime-out van het apparaat. Werkt in browsers met de Screen Wake Lock API (recente Chrome, Edge, Safari, Firefox) en alleen als de server via HTTPS geopend is. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="OfflineReading" xml:space="preserve"><value>Geopende strips op dit apparaat bewaren om offline te lezen</value></data>
+  <data name="OfflineReadingOff" xml:space="preserve"><value>Uit (geen bewaren)</value></data>
+  <data name="OfflineReadingMegabytes_1" xml:space="preserve"><value>Tot {0} MB</value></data>
+  <data name="OfflineReadingGigabytes_1" xml:space="preserve"><value>Tot {0} GB</value></data>
+  <data name="OfflineReadingHint" xml:space="preserve"><value>Een strip die je opent, wordt tijdens het lezen op dit apparaat bewaard, zodat je zonder verbinding verder kunt lezen; je leesvoortgang gaat later naar de server. Is de ruimte op, dan maken de strips die je het langst niet geopend hebt plaats. Bij het afmelden worden ze allemaal verwijderd. Werkt alleen als de server via HTTPS geopend is, en bewaart niets zolang de databesparing van de browser aan staat. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="NotOnThisDevice" xml:space="preserve"><value>De server is niet bereikbaar en deze strip staat niet op dit apparaat.</value></data>
+  <data name="ServerOutOfReach" xml:space="preserve"><value>De server is niet bereikbaar om een ander boek te zoeken.</value></data>
   <data name="TurnOver" xml:space="preserve"><value>Omdraaien</value></data>
   <data name="ShowFront" xml:space="preserve"><value>Voorkant tonen</value></data>
   <data name="BackCoverOf_1" xml:space="preserve"><value>Achterkant van </value></data>
@@ -2939,4 +2946,15 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="SettingWhy_Backup_KeepWeeks" xml:space="preserve"><value>Elke back-up kost schijfruimte; tien jaar is genoeg.</value></data>
   <data name="SettingWhy_Backup_KeepMonths" xml:space="preserve"><value>Elke back-up kost schijfruimte; twintig jaar is genoeg.</value></data>
   <data name="SettingWhy_Backup_KeepUpgrades" xml:space="preserve"><value>Elke back-up kost evenveel schijfruimte als de database.</value></data>
+  <data name="MyBookmarks" xml:space="preserve"><value>Mijn bladwijzers</value></data>
+  <data name="NoBookmarks" xml:space="preserve"><value>Je hebt nog geen bladwijzers. In de lezer zet de bladwijzerknop er een op de huidige pagina.</value></data>
+  <data name="BookmarksInFile" xml:space="preserve"><value>In deze strip</value></data>
+  <data name="BookmarkPage_1" xml:space="preserve"><value>Bladwijzer op pagina {0} zetten</value></data>
+  <data name="RemoveBookmarkOf_1" xml:space="preserve"><value>Bladwijzer van pagina {0} verwijderen</value></data>
+  <data name="BookmarkNote" xml:space="preserve"><value>Notitie</value></data>
+  <data name="BookmarkNoteOf_1" xml:space="preserve"><value>Notitie bij pagina {0}</value></data>
+  <data name="Shortcut_27" xml:space="preserve"><value>Shift+B</value></data>
+  <data name="Shortcut_28" xml:space="preserve"><value>Bladwijzer op deze pagina zetten of verwijderen</value></data>
+  <data name="BookmarkSet_1" xml:space="preserve"><value>Bladwijzer op pagina {0} gezet</value></data>
+  <data name="BookmarkRemoved_1" xml:space="preserve"><value>Bladwijzer van pagina {0} verwijderd</value></data>
 </root>

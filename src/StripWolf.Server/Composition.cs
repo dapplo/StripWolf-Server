@@ -151,6 +151,7 @@ public static class Composition
         services.AddSingleton<IPairingRepository, PairingRepository>();
         services.AddSingleton<IAccountSetupRepository, AccountSetupRepository>();
         services.AddSingleton<IRecentSeenRepository, RecentSeenRepository>();
+        services.AddSingleton<IPageBookmarkRepository, PageBookmarkRepository>();
         services.AddSingleton<IDamagedPageRepository, DamagedPageRepository>();
         services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
         services.AddSingleton<IRemoteSyncRepository, RemoteSyncRepository>();

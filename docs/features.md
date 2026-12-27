@@ -552,6 +552,10 @@ The **reader**:
   off, 5 to 60 minutes after the last page turn or touch (10 by default) or as long as a book is open. Leaving the reader or
   hiding the tab gives the screen back to the device's timeout. Needs a browser with the API and HTTPS (or localhost); without
   them the device's timeout simply applies. The StripWolf app has the same setting.
+- **Reading offline**: a comic you open is stored on the device while you read it, so reading goes on when the connection or the
+  server goes away, also after closing the browser and opening the comic's address again. The progress is sent when the server is back; the newest reading of all
+  devices wins. The comics opened last stay, up to a limit chosen on the account page (off, 512 MB to 10 GB, 1 GB by default);
+  signing out removes them. Needs HTTPS (or localhost). Only the reader works offline, not browsing the library.
 - **Fit**: screen, width, height or original size; background black, gray or white.
 - **Double pages**: in double-page mode a page declared a double page in ComicInfo, or a landscape page, is shown alone.
 - **Hide white borders** (reader settings, key T; off by default, remembered per series): the empty light border around a scanned page is
@@ -562,7 +566,9 @@ The **reader**:
   end) are skipped too, and not used as the back of the 3D book, unless "Skip advertisements" is turned off on the account page or in
   the reader (on by default, one choice for all series). An admin sets a page's type in the panel editor; it counts at once.
   Page numbers never change, so progress stays the same on every device.
-- **Bookmarks** from ComicInfo: a list in the toolbar (key B) and marks on the page slider.
+- **Bookmarks**: the bookmark button (key B) marks the page on screen for you alone (also Shift+B), with a note if you like, and lists your
+  bookmarks and those inside the comic (ComicInfo); both are marks on the page slider. The book page shows your bookmarked pages,
+  and "My bookmarks" in the menu shows those of all books. They are shared with the StripWolf app through the server.
 - **Panel by panel** for comics with panels (the frames of an ACBF document, `docs/panels.md`): the panels button in the top bar
   or key P zooms to one panel at a time and darkens the rest (following the outline of a panel that is not a box); turning goes to the next panel, then to the next page. Single page
   mode only. The book search finds such comics ("With panels").
@@ -581,7 +587,7 @@ The **reader**:
   wheel, the slider and "go to page". At the end of a book it offers the next book of the series (or read list); "Close" on that card (and on the one at the start of
 a book) leaves the reader for the book details, a tap outside it or Esc keeps reading.
 - **Keyboard**: arrows (they follow the reading direction), Space / Shift+Space, Page Up / Page Down, Home / End, F (fullscreen),
-  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), P (panel by panel), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
+  D (double page), C (continuous), R (direction), W (fit), T (hide white borders), G (go to page), B (bookmarks), Shift+B (bookmark this page), P (panel by panel), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
 - **Full screen** stays on from book to book and while a page is edited; it ends when the reader is left. Browsers end it themselves when
   another app or tab is opened.
 - **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the
