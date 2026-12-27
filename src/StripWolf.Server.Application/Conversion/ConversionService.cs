@@ -507,18 +507,18 @@ public sealed class ConversionService(
 
     /// <summary>
     /// The smaller copies of a library that belong to nothing any more: the original is another file now, or the copy itself was
-    /// deleted. Not those whose original is gone (they take its place, <see cref="SmallerCopies"/>); none while the write folder is away.
+    /// deleted. Not those whose original is gone (they take its place, <see cref="OriginalReplacement"/>); none while the write folder is away.
     /// </summary>
-    private async Task<List<SmallerCopy>> UselessSmallerAsync(Library library, CancellationToken cancellationToken)
+    private async Task<List<ReplacingCopy>> UselessSmallerAsync(Library library, CancellationToken cancellationToken)
     {
         if (!StoresCbzs(library))
         {
             return [];
         }
-        var copies = await conversions.ListSmallerAsync(library.Id, cancellationToken);
+        var copies = await conversions.ListReplacingAsync(library.Id, cancellationToken);
         lock (_lock)
         {
-            return copies.Where(copy => !_jobs.ContainsKey(SmallerKey(copy.BookId)) && File.Exists(copy.Url) && (!copy.Current || !File.Exists(copy.File))).ToList();
+            return copies.Where(copy => copy.Smaller && !_jobs.ContainsKey(SmallerKey(copy.BookId)) && File.Exists(copy.Url) && (!copy.Current || !File.Exists(copy.File))).ToList();
         }
     }
 

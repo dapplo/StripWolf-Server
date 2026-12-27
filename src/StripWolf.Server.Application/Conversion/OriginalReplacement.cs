@@ -1,12 +1,12 @@
 namespace StripWolf.Server.Application.Conversion;
 
 /// <summary>
-/// Lets a book's smaller copy take the place of an original that is gone (deleted by an admin, here or by hand in the library): the CBZ
-/// moves from the hidden folder of the converted CBZs to where a book of the library belongs, the original's folder in the write
-/// folder, and the book gets its size and time. The next comparison with the files (<see cref="LibraryScanner"/>) then finds
+/// Lets a book's stored CBZ (a smaller copy, or the conversion of a PDF, EPUB or solid archive) take the place of its original once that
+/// is gone (docs/architecture.md, "Replacing the originals"): the CBZ moves from the hidden folder of the converted CBZs to the
+/// original's folder, or in a library the server only reads to the same folder in the write folder, and the book gets its size and time. The next comparison with the files (<see cref="LibraryScanner"/>) then finds
 /// the book moved there, with its id, read progress, details and lists.
 /// </summary>
-public sealed class SmallerCopies(
+public sealed class OriginalReplacement(
     IBookRepository books,
     IConversionRepository conversions,
     IFileWriteRepository writes,
@@ -14,7 +14,7 @@ public sealed class SmallerCopies(
     IComicFiles comicFiles,
     ArchiveCache archives,
     CacheFolders caches,
-    ILogger<SmallerCopies> logger)
+    ILogger<OriginalReplacement> logger)
 {
     /// <summary>
     /// Records the copies that were moved to the place of their original by a server that was killed before it could note it. Runs before
@@ -29,9 +29,9 @@ public sealed class SmallerCopies(
     }
 
     /// <summary>The smaller copies of a library whose original is not there any more; none while its write folder is away</summary>
-    public async Task<List<SmallerCopy>> ListOrphansAsync(Library library, CancellationToken cancellationToken) =>
+    public async Task<List<ReplacingCopy>> ListOrphansAsync(Library library, CancellationToken cancellationToken) =>
         LibraryRoots.WriteFolder(library) is { } write && Directory.Exists(write)
-            ? (await conversions.ListSmallerAsync(library.Id, cancellationToken)).Where(copy => copy.Current && !File.Exists(copy.Url)).ToList()
+            ? (await conversions.ListReplacingAsync(library.Id, cancellationToken)).Where(copy => copy.Current && !File.Exists(copy.Url)).ToList()
             : [];
 
     /// <summary>
@@ -39,7 +39,7 @@ public sealed class SmallerCopies(
     /// where it is and the next scan tries again). A server that was killed between the move and the record finds the moved file by the
     /// original's name noted in it.
     /// </summary>
-    public async Task<string?> TakePlaceAsync(Library library, SmallerCopy copy, CancellationToken cancellationToken)
+    public async Task<string?> TakePlaceAsync(Library library, ReplacingCopy copy, CancellationToken cancellationToken)
     {
         try
         {
@@ -50,24 +50,24 @@ public sealed class SmallerCopies(
                 return null;
             }
             var folders = LibraryFolders.Of(library);
-            var relative = Path.GetRelativePath(folders.InWrite(originalFolder) ? folders.Write! : folders.Root, originalFolder).Replace('\\', '/');
-            using var lease = LibraryFiles.OpenSeriesFolder(library, relative == "." ? "" : relative);
+            // where the original was when the server may write there, else at the same place in the write folder
+            var inRoot = !folders.InWrite(originalFolder);
+            var destination = inRoot && library.Writable ? library with { WritePath = null } : library;
+            var relative = Path.GetRelativePath(inRoot ? folders.Root : folders.Write!, originalFolder).Replace('\\', '/');
+            using var lease = LibraryFiles.OpenSeriesFolder(destination, relative == "." ? "" : relative);
             var originalName = Path.GetFileName(copy.Url);
-            var places = ConversionService.StoredNames(originalName).Select(name => LibraryFiles.ResolveFile(library, lease.Path, name));
-            string target;
-            if (File.Exists(copy.File))
+            var places = ConversionService.StoredNames(originalName).Select(name => LibraryFiles.ResolveFile(destination, lease.Path, name));
+            // put there by a server that was killed before it could note it
+            var target = places.TakeWhile(File.Exists).FirstOrDefault(file => comicFiles.ReadOriginalMark(file) == originalName
+                && (!File.Exists(copy.File) || new FileInfo(file).Length == new FileInfo(copy.File).Length));
+            if (target is null)
             {
+                if (!File.Exists(copy.File))
+                {
+                    return null;
+                }
                 target = places.FirstOrDefault(file => !File.Exists(file)) ?? throw new IOException("Every name for the file is taken");
-                LibraryFiles.MoveInto(library, copy.File, target, overwrite: false);
-                archives.Invalidate(copy.File);
-            }
-            else if (places.TakeWhile(File.Exists).FirstOrDefault(file => comicFiles.ReadOriginalMark(file) == originalName) is { } moved)
-            {
-                target = moved;
-            }
-            else
-            {
-                return null;
+                await LibraryFiles.CopyIntoAsync(destination, copy.File, target, cancellationToken);
             }
 
             // a library that hashes no files has no hash to keep
@@ -75,19 +75,25 @@ public sealed class SmallerCopies(
             comicFiles.ForgetCachedFile(target);
             var file = new FileInfo(target);
             await writes.TakeOriginalsPlaceAsync(copy.BookId, hash, file.Length, file.LastWriteTimeUtc,
-                pages.ToDictionary(page => page.Number, page => ConversionService.PageEntryName(page.Number, page.MediaType)), CancellationToken.None);
+                pages.ToDictionary(page => page.Number, page => ConversionService.ConvertedEntryName(info, page.Number, page.MediaType)), CancellationToken.None);
             // a book put in another series by hand stays in it
             if ((await looseBooks.JoinsAsync(library.Id, CancellationToken.None)).TryGetValue(copy.Url, out var series))
             {
                 await looseBooks.RenameJoinAsync(library.Id, copy.Url, target, series, CancellationToken.None);
             }
             caches.Pages.RemoveByPrefix(copy.BookId + "-");
-            logger.LogInformation("Book {BookId}: its original is gone, the smaller copy takes its place as {File}", copy.BookId, target);
+            archives.Invalidate(copy.File);
+            if (File.Exists(copy.File))
+            {
+                // the book has its new file already: what cannot be deleted now is cleaned up as a leftover after a later scan
+                LibraryFiles.Delete(library, copy.File);
+            }
+            logger.LogInformation("Book {BookId}: its original is gone, its CBZ takes its place as {File}", copy.BookId, target);
             return target;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            logger.LogWarning("Book {BookId}: the smaller copy could not take the place of its original: {Reason}", copy.BookId, exception.Message);
+            logger.LogWarning("Book {BookId}: its CBZ could not take the place of its original: {Reason}", copy.BookId, exception.Message);
             return null;
         }
     }

@@ -184,6 +184,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case WriteDetailsTask writeDetails:
                 await services.GetRequiredService<FileDetails.FileDetailsService>().RunAsync(writeDetails, cancellationToken);
                 break;
+            case ReplaceOriginalsTask replaceOriginals:
+                await services.GetRequiredService<Conversion.OriginalsService>().RunAsync(replaceOriginals.LibraryId, cancellationToken);
+                break;
             case AutomaticCoversTask automaticCovers:
                 await services.GetRequiredService<Covers.CoverService>().MakeAutomaticCoversAsync(automaticCovers, cancellationToken);
                 break;

@@ -726,13 +726,30 @@ smaller copy. **The original stays** until you have checked the result: open a f
 
 - "Back to the original" deletes the smaller copy, or
 - "Delete the original" (after a confirmation) keeps only the smaller copy. In a library the server only reads, delete the original
-  file by hand; the next scan puts the smaller copy in its place in the write folder.
+  file by hand; the next scan puts the smaller copy in its place in the write folder. See also "Replace the originals" below.
 
 Either way it stays the same book, with its read progress, details and lists. The library needs a write folder (or a writable
 root); PDFs and EPUBs are not offered. After a restart of the server, a copy that was still waiting has to be asked for again.
 
 ![The book page of an oversized comic after "Make smaller": both sizes, and the buttons to go back or to delete the original](images/make-smaller.png)
 *The smaller copy is ready; the original is still there.*
+
+**Replace the originals** (**Libraries**, **Conversions**, admins). Converted books and smaller copies keep their original on the
+disk. When you do not need the originals any more:
+
+1. make the library writable (the folder must be writable for the server, in Docker too: no `:ro` on the volume), and keep its
+   write folder;
+2. open **Conversions**: "Replace the originals" shows per library how many originals there are, their size and the size of the
+   converted files;
+3. press "Replace originals" and confirm. The originals are deleted **for good** and each converted file goes to the folder its
+   original was in. The books keep their read progress, details and lists.
+
+The server checks every converted file before it deletes the original; one that is damaged, or whose original changed since the last
+scan, is left alone (the log says why). It never replaces originals by itself: press the button again for later conversions. Smaller
+copies are included, so look at them first.
+
+![The Conversions page: the originals of a library that can be replaced, with their size and the button](images/replace-originals.png)
+*"Replace originals" says what it will delete before it does.*
 
 **Ignored files** (**Libraries**, **Clean up**; the number on the tab counts what waits for a decision). It lists files kept out
 of the catalogue (text books, files an admin ignored) and files that need a decision (PDFs the server could not classify,

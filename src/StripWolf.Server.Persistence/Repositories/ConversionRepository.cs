@@ -112,7 +112,7 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
         return database.WriteAsync(session =>
         {
             var update = session.Command("""
-                UPDATE book SET converted_file = $f, converted_source_stamp = $stamp, converted_file_size = $size, converted_smaller = $smaller, last_modified_date = $now
+                UPDATE book SET converted_file = $f, converted_source_stamp = $stamp, converted_file_size = $size, converted_smaller = $smaller, converted_replaces = 0, last_modified_date = $now
                 WHERE id = $b
                 """);
             update.P("$f", file).P("$stamp", stamp).P("$size", size).P("$smaller", smaller).P("$now", session.Now()).P("$b", bookId);
@@ -122,7 +122,7 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
             }
             // through ix_book_converted_file: the + keeps SQLite from reading every book of the library instead
             var others = session.Command("""
-                UPDATE book SET converted_file = NULL, converted_source_stamp = NULL, converted_file_size = NULL, converted_smaller = 0
+                UPDATE book SET converted_file = NULL, converted_source_stamp = NULL, converted_file_size = NULL, converted_smaller = 0, converted_replaces = 0
                 WHERE converted_file = $f AND id <> $b AND +library_id = (SELECT library_id FROM book WHERE id = $b)
                 """);
             others.P("$f", file).P("$b", bookId);
@@ -133,14 +133,14 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
     }
 
     /// <summary>
-    /// The CBZs recorded for the books of a library whose file is there (not deleted), current or outdated; the smaller copies also of
-    /// books whose original is gone (they take its place with the next scan)
+    /// The CBZs recorded for the books of a library whose file is there (not deleted), current or outdated; also of books
+    /// whose original is gone when it takes its place with the next scan (<see cref="ListReplacingAsync"/>)
     /// </summary>
     public Task<List<StoredBookFile>> ListStoredAsync(string libraryId, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
-            var command = session.Command("SELECT id, url, converted_file, converted_source_stamp, converted_smaller FROM book WHERE library_id = $l AND (deleted_date IS NULL OR converted_smaller = 1) AND converted_file IS NOT NULL ORDER BY id");
+            var command = session.Command("SELECT id, url, converted_file, converted_source_stamp, converted_smaller FROM book WHERE library_id = $l AND (deleted_date IS NULL OR converted_smaller = 1 OR converted_replaces = 1) AND converted_file IS NOT NULL ORDER BY id");
             command.P("$l", libraryId);
             using var reader = command.ExecuteReader();
             var files = new List<StoredBookFile>();
@@ -171,23 +171,57 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
         }, cancellationToken);
     }
 
-    /// <summary>The smaller copies of a library's books, also of those whose original is gone, by book id</summary>
-    public Task<List<SmallerCopy>> ListSmallerAsync(string libraryId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The stored CBZs of a library that take their original's place when it is gone (smaller copies, and those marked by
+    /// <see cref="SetReplacesAsync"/>), also of books whose original is gone already, by book id
+    /// </summary>
+    public Task<List<ReplacingCopy>> ListReplacingAsync(string libraryId, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
             var command = session.Command($"""
-                SELECT b.id, b.url, b.converted_file, coalesce(b.converted_source_stamp = {Stamp}, 0), b.deleted_date FROM book b
-                WHERE b.library_id = $l AND b.converted_smaller = 1 AND b.converted_file IS NOT NULL ORDER BY b.id
+                SELECT b.id, b.url, b.converted_file, coalesce(b.converted_source_stamp = {Stamp}, 0), b.deleted_date, b.converted_smaller FROM book b
+                WHERE b.library_id = $l AND (b.converted_smaller = 1 OR b.converted_replaces = 1) AND b.converted_file IS NOT NULL ORDER BY b.id
                 """);
             command.P("$l", libraryId);
             using var reader = command.ExecuteReader();
-            var copies = new List<SmallerCopy>();
+            var copies = new List<ReplacingCopy>();
             while (reader.Read())
             {
-                copies.Add(new SmallerCopy(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.Bool(3), !reader.IsDBNull(4)));
+                copies.Add(new ReplacingCopy(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.Bool(3), !reader.IsDBNull(4), reader.Bool(5)));
             }
             return copies;
+        }, cancellationToken);
+    }
+
+    public Task SetReplacesAsync(string bookId, bool replaces, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var update = session.Command("UPDATE book SET converted_replaces = $r WHERE id = $b AND converted_file IS NOT NULL");
+            update.P("$r", replaces).P("$b", bookId);
+            update.ExecuteNonQuery();
+        }, cancellationToken);
+    }
+
+    public Task<List<ReplaceableOriginal>> ListReplaceableAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command($"""
+                SELECT b.id, b.url, b.file_size, b.converted_file_size, b.converted_smaller FROM book b JOIN media md ON md.book_id = b.id
+                WHERE b.library_id = $l AND b.deleted_date IS NULL AND b.ignored_reason IS NULL AND md.status = 'READY' AND {HasLibraryCbz}
+                  AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL)
+                ORDER BY b.id
+                """);
+            command.P("$l", libraryId);
+            using var reader = command.ExecuteReader();
+            var list = new List<ReplaceableOriginal>();
+            while (reader.Read())
+            {
+                list.Add(new ReplaceableOriginal(reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.IsDBNull(3) ? 0 : reader.GetInt64(3), reader.Bool(4)));
+            }
+            return list;
         }, cancellationToken);
     }
 
@@ -196,7 +230,7 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
     {
         return database.WriteAsync(session =>
         {
-            var update = session.Command("UPDATE book SET converted_file = NULL, converted_source_stamp = NULL, converted_file_size = NULL, converted_smaller = 0, last_modified_date = $now WHERE id = $b");
+            var update = session.Command("UPDATE book SET converted_file = NULL, converted_source_stamp = NULL, converted_file_size = NULL, converted_smaller = 0, converted_replaces = 0, last_modified_date = $now WHERE id = $b");
             update.P("$now", session.Now()).P("$b", bookId);
             if (update.ExecuteNonQuery() > 0)
             {

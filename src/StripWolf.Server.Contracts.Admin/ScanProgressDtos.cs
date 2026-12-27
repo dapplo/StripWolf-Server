@@ -66,6 +66,9 @@ public static class MaintenanceTasks
 
     /// <summary>Giving the CBZs that older versions stored as <c>Book.pdf.cbz</c> their plain name (<c>Book.cbz</c>), once after the update</summary>
     public const string PlainNames = "PLAIN_NAMES";
+
+    /// <summary>Replacing the originals of converted books with their CBZs, because an admin asked for it</summary>
+    public const string ReplaceOriginals = "REPLACE_ORIGINALS";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressDto.Phase"/>), in this order</summary>

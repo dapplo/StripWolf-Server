@@ -299,13 +299,30 @@ JPEG or cannot be decoded is copied as it is; so are the ComicInfo.xml and the o
   is off, and replaces an ordinary stored CBZ of the same book.
 - **Back to the original** deletes the copy and forgets it.
 - **The original goes**, by "Delete the original" where the server may write, or by hand in a library it only reads: then the copy
-  takes its place (`SmallerCopies`). It moves out of the hidden folder to the original's folder in the write folder, and the book
-  gets the new path, size and time in the same row, keeping its id, `fileHash`, read progress, details and lists, page types and
-  panels. A scan does this for an original deleted by hand, after it compared the files, never while the library's root is away or a
-  folder could not be read. A server killed between the move and the record recognises the moved file by the original's name in its
-  ZIP comment at the next scan.
+  takes its place (next section). A scan does this for an original deleted by hand, after it compared the files, never while the
+  library's root is away or a folder could not be read.
 
 A waiting copy lives in memory: after a restart it has to be asked for again. One that is being made cannot be cancelled.
+
+### Replacing the originals
+
+A library that is read-only at first keeps its converted CBZs and smaller copies in the write folder, beside the originals. Once an
+admin makes it writable, "Replace originals" (Conversions page, `OriginalsService`, `docs/stripwolf-api.md`, "GET admin/conversions/originals")
+deletes the originals of all its converted books and puts the CBZs in their place. The server never does this by itself.
+
+- **Which books**: READY, with a CBZ made from the file as the last scan saw it, whose original lies in a writable root or in the
+  write folder. Not ignored books, and not those hidden by an upload that replaces them.
+- **Checks per book**: the original still has the size and time of the last scan, and the CBZ has an entry for every page and can be
+  read to the end with the right checksums. Otherwise the original stays and the reason is logged.
+- **The order**: note on the book that the CBZ replaces the original (`book.converted_replaces`), so the clean-up of stored CBZs never
+  takes it for a leftover; delete the original; copy the CBZ under a hidden name to the original's folder and rename it
+  (`OriginalReplacement`; the write folder is often another volume); record it; delete the stored CBZ. Whatever step a killed server
+  stopped at, the next scan finishes it, and recognises a file that has its place already by the original's name in its ZIP comment.
+- **Where**: the original's own folder in a writable library, else the same folder in the write folder.
+- **The book** keeps its row: id, `fileHash`, series, read progress, details, lists, page types and panels; it is analysed again.
+
+It runs as `ReplaceOriginalsTask` on the quick lane, but not beside a scan of the library, and waits while the background work is
+paused. It is not saved at a stop: what is left has to be asked for again.
 
 ## Identity and access
 

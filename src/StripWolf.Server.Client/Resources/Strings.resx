@@ -204,6 +204,23 @@
   <data name="DeleteOriginalTitle" xml:space="preserve"><value>Delete the original file?</value></data>
   <data name="DeleteOriginalMessage_1" xml:space="preserve"><value>{0} is deleted from the server's disk and the smaller copy takes its place. Reading progress, details and lists stay. This cannot be undone.</value></data>
   <data name="DeleteOriginalDone" xml:space="preserve"><value>The original is deleted, the smaller copy is the book now</value></data>
+  <data name="Maintenance_REPLACE_ORIGINALS" xml:space="preserve"><value>Replacing originals with their converted files: {0} of {1} books left</value></data>
+  <data name="TaskType_ReplaceOriginals" xml:space="preserve"><value>Replacing originals with converted files</value></data>
+  <data name="TaskHint_ReplaceOriginals" xml:space="preserve"><value>Deletes the originals of converted books and puts their converted files in their place, because an admin asked for it.</value></data>
+  <data name="OriginalsTitle" xml:space="preserve"><value>Replace the originals</value></data>
+  <data name="OriginalsIntro" xml:space="preserve"><value>These books are read from their converted file or smaller copy; the original is still on the disk. Replacing deletes the originals and puts the converted files where they were. The server only does this when you press the button.</value></data>
+  <data name="OriginalsLine_1" xml:space="preserve"><value>1 original, {0}. Its converted file takes {1}.</value></data>
+  <data name="OriginalsLine_2" xml:space="preserve"><value>{0} originals, {1}. Their converted files take {2}.</value></data>
+  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>The server may only read the original of 1 converted book. Make the library writable in its settings to replace it.</value></data>
+  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>The server may only read the originals of {0} converted books. Make the library writable in its settings to replace them.</value></data>
+  <data name="OriginalsRunning" xml:space="preserve"><value>The originals are being replaced…</value></data>
+  <data name="ReplaceOriginals" xml:space="preserve"><value>Replace originals</value></data>
+  <data name="ReplaceOriginalsTitle_1" xml:space="preserve"><value>Replace the originals of {0}?</value></data>
+  <data name="ReplaceOriginalsMessage_1" xml:space="preserve"><value>1 original file ({0}) is deleted from the server's disk and its converted file takes its place. Reading progress, details and lists stay. This cannot be undone.</value></data>
+  <data name="ReplaceOriginalsMessage_2" xml:space="preserve"><value>{0} original files ({1}) are deleted from the server's disk and their converted files take their place. Reading progress, details and lists stay. This cannot be undone.</value></data>
+  <data name="ReplaceOriginalsSmaller_1" xml:space="preserve"><value>1 of them was made smaller: check its pages first.</value></data>
+  <data name="ReplaceOriginalsSmaller_2" xml:space="preserve"><value>{0} of them were made smaller: check their pages first.</value></data>
+  <data name="ReplaceOriginalsStarted" xml:space="preserve"><value>The originals are being replaced</value></data>
   <data name="SolidState_ready" xml:space="preserve"><value>converted</value></data>
   <data name="SolidState_queued" xml:space="preserve"><value>waiting for conversion</value></data>
   <data name="SolidState_running" xml:space="preserve"><value>converting</value></data>

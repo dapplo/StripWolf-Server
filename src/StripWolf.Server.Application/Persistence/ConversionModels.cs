@@ -23,9 +23,16 @@ public sealed record StoredBookFile(string BookId, string Url, string File, stri
 /// <param name="Smaller">The CBZ is a smaller copy an admin asked for</param>
 public sealed record StoredConversion(string File, string? Stamp, string BookId = "", bool Smaller = false);
 
-/// <summary>A smaller copy (see <see cref="IConversionRepository.ListSmallerAsync"/>)</summary>
+/// <summary>A stored CBZ that takes its original's place when that is gone (see <see cref="IConversionRepository.ListReplacingAsync"/>)</summary>
 /// <param name="Url">The book's own file, the original</param>
-/// <param name="File">The smaller CBZ</param>
+/// <param name="File">The stored CBZ</param>
 /// <param name="Current">The CBZ was made from the original as the last scan saw it</param>
 /// <param name="Deleted">The book is in the trash (its original is gone)</param>
-public sealed record SmallerCopy(string BookId, string Url, string File, bool Current, bool Deleted);
+/// <param name="Smaller">The CBZ is a smaller copy an admin asked for</param>
+public sealed record ReplacingCopy(string BookId, string Url, string File, bool Current, bool Deleted, bool Smaller);
+
+/// <summary>A book whose original its stored CBZ could replace (see <see cref="IConversionRepository.ListReplaceableAsync"/>)</summary>
+/// <param name="Url">The original</param>
+/// <param name="ConvertedBytes">The size of the CBZ, 0 when it is not known yet</param>
+/// <param name="Smaller">The CBZ is a smaller copy an admin asked for</param>
+public sealed record ReplaceableOriginal(string BookId, string Url, long OriginalBytes, long ConvertedBytes, bool Smaller);

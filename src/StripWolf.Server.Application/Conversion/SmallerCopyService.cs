@@ -23,13 +23,12 @@ public sealed record SmallerCopyStatus(SmallerCopyState State, long OriginalByte
 /// when the copy takes its place. The original is never touched before that.
 /// </summary>
 public sealed class SmallerCopyService(
-    IComicFiles comicFiles,
     IBookRepository books,
     ILibraryRepository libraries,
     IConversionRepository conversions,
     IUploadRepository uploads,
     ConversionService conversion,
-    LibraryScanner scanner,
+    OriginalsService originals,
     FileRechecks rechecks,
     TaskQueue queue,
     ArchiveCache archives,
@@ -134,7 +133,7 @@ public sealed class SmallerCopyService(
             var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) ?? throw ServiceException.NotFound();
             // forgotten first: a page asked for meanwhile comes from the original
             await conversions.ClearAsync(bookId, CancellationToken.None);
-            Delete(library, stored.File);
+            OriginalsService.Delete(library, stored.File);
             archives.Invalidate(stored.File);
             caches.Pages.RemoveByPrefix(bookId + "-");
             queue.Enqueue(new ConvertLibraryTask(info.LibraryId));
@@ -144,7 +143,7 @@ public sealed class SmallerCopyService(
     }
 
     /// <summary>
-    /// Deletes the original for good; the smaller copy takes its place in the library's write folder and stays the same book. When
+    /// Deletes the original for good; the smaller copy takes its place and stays the same book. When
     /// only the last part fails, the next scan finishes it.
     /// </summary>
     /// <exception cref="ServiceException">404 when the book is unknown, 409 without a current smaller copy or when the server may not
@@ -161,58 +160,12 @@ public sealed class SmallerCopyService(
         {
             throw new ServiceException(ServiceError.Conflict, "The server only reads this library: delete the original by hand, the next scan puts the smaller copy in its place");
         }
-        if (OriginalIsThere(info))
-        {
-            // the last look before the only other copy goes
-            if (!IsComplete(copy, info.PageCount))
-            {
-                throw new ServiceException(ServiceError.Conflict, "The smaller copy cannot be read: go back to the original");
-            }
-            Delete(library, info.Url);
-            archives.Invalidate(info.Url);
-        }
-        logger.LogInformation("Book {BookId}: its original {File} is deleted, the smaller copy stays", bookId, info.Url);
-        // not cancelled with the request: the original is gone
-        if (!await scanner.PlaceSmallerCopyAsync(library, new SmallerCopy(bookId, info.Url, copy, Current: true, info.Deleted), CancellationToken.None))
-        {
-            throw new ServiceException(ServiceError.Conflict, "The original is deleted, but the smaller copy could not be moved to its place yet; the next scan does it");
-        }
+        await originals.ReplaceAsync(library, info, copy, cancellationToken);
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, CancellationToken.None) is { } moved)
         {
             rechecks.CheckNow(moved);
         }
     }
 
-    /// <summary>The copy is a readable CBZ with an entry for every page</summary>
-    private bool IsComplete(string copy, int pages)
-    {
-        try
-        {
-            using var archive = comicFiles.Open(copy, null, BookFormat.Cbz);
-            var names = archive.Entries.Where(entry => entry.Size > 0).Select(entry => Path.GetFileNameWithoutExtension(entry.Name)).ToHashSet(StringComparer.Ordinal);
-            return Enumerable.Range(1, pages).All(number => names.Contains(Path.GetFileNameWithoutExtension(ConversionService.PageEntryName(number, ""))));
-        }
-        catch (Exception exception) when (exception is ArchiveException or InvalidDataException or IOException)
-        {
-            logger.LogWarning("The smaller copy {File} cannot be read: {Reason}", copy, exception.Message);
-            return false;
-        }
-    }
-
     private static bool OriginalIsThere(BookFileInfo info) => File.Exists(info.Url);
-
-    private static void Delete(Library library, string file)
-    {
-        try
-        {
-            if (File.Exists(file))
-            {
-                LibraryFiles.Delete(library, file);
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new ServiceException(ServiceError.Conflict, "The file cannot be deleted: " + exception.Message);
-        }
-    }
 }

@@ -204,6 +204,23 @@
   <data name="DeleteOriginalTitle" xml:space="preserve"><value>Het originele bestand verwijderen?</value></data>
   <data name="DeleteOriginalMessage_1" xml:space="preserve"><value>{0} wordt van de schijf van de server verwijderd en de kleinere kopie komt ervoor in de plaats. Leesvoortgang, gegevens en lijsten blijven. Dit kan niet ongedaan worden gemaakt.</value></data>
   <data name="DeleteOriginalDone" xml:space="preserve"><value>Het origineel is verwijderd, de kleinere kopie is nu het boek</value></data>
+  <data name="Maintenance_REPLACE_ORIGINALS" xml:space="preserve"><value>Originelen door de omgezette bestanden vervangen: nog {0} van {1} boeken</value></data>
+  <data name="TaskType_ReplaceOriginals" xml:space="preserve"><value>Originelen door omgezette bestanden vervangen</value></data>
+  <data name="TaskHint_ReplaceOriginals" xml:space="preserve"><value>Verwijdert de originelen van omgezette boeken en zet de omgezette bestanden op hun plaats, omdat een beheerder dat vroeg.</value></data>
+  <data name="OriginalsTitle" xml:space="preserve"><value>Originelen vervangen</value></data>
+  <data name="OriginalsIntro" xml:space="preserve"><value>Deze boeken worden uit hun omgezette bestand of kleinere kopie gelezen; het origineel staat nog op de schijf. Bij het vervangen worden de originelen verwijderd en komen de omgezette bestanden op hun plaats. De server doet dit alleen als je op de knop drukt.</value></data>
+  <data name="OriginalsLine_1" xml:space="preserve"><value>1 origineel, {0}. Het omgezette bestand neemt {1} in.</value></data>
+  <data name="OriginalsLine_2" xml:space="preserve"><value>{0} originelen, {1}. De omgezette bestanden nemen {2} in.</value></data>
+  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>Het origineel van 1 omgezet boek mag de server alleen lezen. Maak de bibliotheek in de instellingen beschrijfbaar om het te vervangen.</value></data>
+  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>De originelen van {0} omgezette boeken mag de server alleen lezen. Maak de bibliotheek in de instellingen beschrijfbaar om ze te vervangen.</value></data>
+  <data name="OriginalsRunning" xml:space="preserve"><value>De originelen worden vervangen…</value></data>
+  <data name="ReplaceOriginals" xml:space="preserve"><value>Originelen vervangen</value></data>
+  <data name="ReplaceOriginalsTitle_1" xml:space="preserve"><value>De originelen van {0} vervangen?</value></data>
+  <data name="ReplaceOriginalsMessage_1" xml:space="preserve"><value>1 origineel bestand ({0}) wordt van de schijf van de server verwijderd en het omgezette bestand komt op zijn plaats. Leesvoortgang, gegevens en lijsten blijven. Dit kan niet ongedaan worden gemaakt.</value></data>
+  <data name="ReplaceOriginalsMessage_2" xml:space="preserve"><value>{0} originele bestanden ({1}) worden van de schijf van de server verwijderd en de omgezette bestanden komen op hun plaats. Leesvoortgang, gegevens en lijsten blijven. Dit kan niet ongedaan worden gemaakt.</value></data>
+  <data name="ReplaceOriginalsSmaller_1" xml:space="preserve"><value>1 daarvan is kleiner gemaakt: bekijk eerst de pagina's.</value></data>
+  <data name="ReplaceOriginalsSmaller_2" xml:space="preserve"><value>{0} daarvan zijn kleiner gemaakt: bekijk eerst de pagina's.</value></data>
+  <data name="ReplaceOriginalsStarted" xml:space="preserve"><value>De originelen worden vervangen</value></data>
   <data name="SolidState_ready" xml:space="preserve"><value>omgezet</value></data>
   <data name="SolidState_queued" xml:space="preserve"><value>wacht op omzetting</value></data>
   <data name="SolidState_running" xml:space="preserve"><value>wordt omgezet</value></data>

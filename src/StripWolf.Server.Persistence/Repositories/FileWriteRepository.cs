@@ -51,7 +51,7 @@ public sealed class FileWriteRepository(Database database) : IFileWriteRepositor
             session.Command("UPDATE book_file_write SET details_checked_date = NULL WHERE book_id = $b").P("$b", bookId).ExecuteNonQuery();
             var update = session.Command("""
                 UPDATE book SET file_size = $size, file_last_modified = $m, last_modified_date = $now,
-                    converted_file = NULL, converted_source_stamp = NULL, converted_file_size = NULL, converted_smaller = 0
+                    converted_file = NULL, converted_source_stamp = NULL, converted_file_size = NULL, converted_smaller = 0, converted_replaces = 0
                 WHERE id = $b
                 """);
             update.P("$size", fileSize).P("$m", fileLastModified).P("$now", now).P("$b", bookId);

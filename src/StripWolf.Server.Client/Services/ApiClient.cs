@@ -1012,6 +1012,17 @@ public sealed class ApiClient(HttpClient http)
     public Task<ConversionOverviewDto> ConversionsAsync(string? libraryId, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/conversions?library_id={Esc(libraryId ?? "")}", AdminJsonContext.Default.ConversionOverviewDto, ct);
 
+    /// <summary>The converted books whose original is still there, per library (admins)</summary>
+    public Task<List<LibraryOriginalsDto>> OriginalsAsync(string? libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/conversions/originals?library_id={Esc(libraryId ?? "")}", AdminJsonContext.Default.ListLibraryOriginalsDto, ct);
+
+    /// <summary>Deletes the originals of a library's converted books and puts the converted files in their place (admins)</summary>
+    public async Task ReplaceOriginalsAsync(string libraryId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/stripwolf/v1/admin/conversions/originals/{Esc(libraryId)}/replace", null, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
     /// <summary>Finished conversions, newest first (admins); <paramref name="before"/>: the previous page's nextBefore</summary>
     public Task<ConversionHistoryPageDto> ConversionHistoryAsync(string? libraryId, long? before = null, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/conversions/history?library_id={Esc(libraryId ?? "")}"

@@ -923,3 +923,19 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         return source;
     }
 }
+
+/// <summary>
+/// Replace the originals of a library with their converted files, because an admin asked for it
+/// (<see cref="Conversion.OriginalsService"/>). Not saved at a stop: deleting files goes on only when a person asks again.
+/// </summary>
+public sealed record ReplaceOriginalsTask(string LibraryId) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => "replace-originals:" + LibraryId;
+
+    /// <summary>A person asked for it: at once, but not beside a scan of the library</summary>
+    public override bool Immediate => true;
+
+    public override string? ExclusiveLibrary => LibraryId;
+}

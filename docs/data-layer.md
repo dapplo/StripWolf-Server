@@ -60,7 +60,8 @@ Until the first release the schema is a single migration, `M0001Initial`, edited
   `convert_text_books`; the book itself has `converted_file` (the absolute path of its CBZ in the write folder) and
   `converted_source_stamp` (its `file_size:file_last_modified` when it was converted); the CBZ counts only while the stamp
   matches the current file. `converted_smaller` is 1 when that CBZ is the smaller copy of an oversized archive
-  (`docs/architecture.md`, "Smaller copies"). No second book and no supersede link. `M0001Initial.PatchPreRelease` adds `write_path` and
+  (`docs/architecture.md`, "Smaller copies"), `converted_replaces` is 1 from just before the server deletes the original until the CBZ has
+  its place ("Replacing the originals"). No second book and no supersede link. `M0001Initial.PatchPreRelease` adds `write_path` and
   `converted_file` to pre-release databases on every start and turns the CBZ books of the old conversion target libraries into
   ordinary books.
 - Text books and ignored files: `library.include_text_books`, `library.last_scan_date` (end of the last completed scan, the

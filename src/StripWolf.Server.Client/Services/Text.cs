@@ -281,6 +281,18 @@ public static class Text
     public static string DeleteOriginalTitle => L("DeleteOriginalTitle");
     public static string DeleteOriginalMessage(string file) => F("DeleteOriginalMessage_1", file);
     public static string DeleteOriginalDone => L("DeleteOriginalDone");
+    public static string OriginalsTitle => L("OriginalsTitle");
+    public static string OriginalsIntro => L("OriginalsIntro");
+    public static string OriginalsLine(int books, long size, long converted) =>
+        books == 1 ? F("OriginalsLine_1", Bytes(size), Bytes(converted)) : F("OriginalsLine_2", N(books), Bytes(size), Bytes(converted));
+    public static string OriginalsReadOnly(int books) => books == 1 ? L("OriginalsReadOnly_1") : F("OriginalsReadOnly_2", N(books));
+    public static string OriginalsRunning => L("OriginalsRunning");
+    public static string ReplaceOriginals => L("ReplaceOriginals");
+    public static string ReplaceOriginalsTitle(string library) => F("ReplaceOriginalsTitle_1", library);
+    public static string ReplaceOriginalsMessage(int books, long size, int smaller) =>
+        (books == 1 ? F("ReplaceOriginalsMessage_1", Bytes(size)) : F("ReplaceOriginalsMessage_2", N(books), Bytes(size)))
+        + (smaller == 0 ? "" : " " + (smaller == 1 ? L("ReplaceOriginalsSmaller_1") : F("ReplaceOriginalsSmaller_2", N(smaller))));
+    public static string ReplaceOriginalsStarted => L("ReplaceOriginalsStarted");
 
     /// <summary>The conversion state of a solid archive, shown in its format line: "Solid archive (converted)"</summary>
     public static string SolidState(string? state) => state switch
@@ -1690,6 +1702,7 @@ public static class Text
         "WIDE_COVERS" => F("Maintenance_WIDE_COVERS", N(Left(done, total)), N(total)),
         "OUTDATED_COVERS" => F("Maintenance_OUTDATED_COVERS", N(Left(done, total)), N(total)),
         "CHECK_AGAIN" => F("Maintenance_CHECK_AGAIN", N(Left(done, total)), N(total)),
+        "REPLACE_ORIGINALS" => F("Maintenance_REPLACE_ORIGINALS", N(Left(done, total)), N(total)),
         "PLAIN_NAMES" => F("Maintenance_PLAIN_NAMES", N(Left(done, total)), N(total)),
         _ => F("Maintenance_Other", N(Left(done, total)), N(total)),
     };
@@ -1907,6 +1920,7 @@ public static class Text
         "FindIssueLists" => L("TaskType_FindIssueLists"),
         "FindMissingBooks" => L("TaskType_FindMissingBooks"),
         "WriteDetails" => L("TaskType_WriteDetails"),
+        "ReplaceOriginals" => L("TaskType_ReplaceOriginals"),
         "AutomaticCovers" => L("TaskType_AutomaticCovers"),
         "CropWideCovers" => L("TaskType_CropWideCovers"),
         "RemakeCovers" => L("TaskType_RemakeCovers"),
@@ -1943,6 +1957,7 @@ public static class Text
         "FindIssueLists" => L("TaskHint_FindIssueLists"),
         "FindMissingBooks" => L("TaskHint_FindMissingBooks"),
         "WriteDetails" => L("TaskHint_WriteDetails"),
+        "ReplaceOriginals" => L("TaskHint_ReplaceOriginals"),
         "AutomaticCovers" => L("TaskHint_AutomaticCovers"),
         "CropWideCovers" => L("TaskHint_CropWideCovers"),
         "RemakeCovers" => L("TaskHint_RemakeCovers"),
