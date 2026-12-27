@@ -848,7 +848,9 @@ async function readerState(page) {
 
 step('cover-while-loading', async (state) => {
   // the full-size cover opens at once from the thumbnail, as large as the page will be, and turns over before the pages are there
-  const page = state.page;
+  // (without the service worker: page.route does not see the requests that go through it)
+  const page = await newPage(state.browser, 'cover-loading', { width: 1280, height: 800 }, { serviceWorkers: 'block' });
+  await signIn(page, admin);
   const book = state.harborBook;
   await page.goto(`/book/${book.id}`);
   await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'book cover');
@@ -882,7 +884,7 @@ step('cover-while-loading', async (state) => {
   await page.waitForTimeout(1000);
   await shot(page, 'cover-loaded-front');
   await page.keyboard.press('Escape');
-  await page.unroute(pages);
+  await page.context().close();
 });
 
 step('advertisement-page', async (state) => {
