@@ -654,7 +654,7 @@ it to one library or shelf.
 ![The reader with the bookmarks panel open; the thumbnail strip labels the inner cover, cover, ad, letters and back cover pages](images/reader-bookmarks.png)
 *Bookmarks and page types from ComicInfo.xml: the bookmark list, marks on the slider and labelled thumbnails.*
 
-![A book page with the actions Read, Edit panels, Mark as read, Download, Add to read list, Edit details, Change cover, Move to another series and Ignore this file](images/book-page.png)
+![A book page with the actions Read, Edit panels, Mark as read, Keep offline, Download, Add to read list, Edit details, Change cover, Move to another series and Ignore this file](images/book-page.png)
 *A book page as an admin sees it. The "Details" block below holds the extra ComicInfo fields.*
 
 ## Uploads, replacing and deleting

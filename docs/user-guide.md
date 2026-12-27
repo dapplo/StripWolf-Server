@@ -127,7 +127,7 @@ list. A name under Writer or Penciller leads to everything that person worked on
 
 ### The book page
 
-![A book page with the cover as a standing 3D book and the actions Continue, Read from start, Mark as read and Download](images/guide-book.png)
+![A book page with the cover as a standing 3D book and the actions Continue, Read from start, Mark as read, Mark as unread, Keep offline and Download](images/guide-book.png)
 
 - **Read** starts the book, **Continue** goes on at your page, **Read from start** begins again.
 - Click the cover to see it full size. **Turn over** shows the back cover.
@@ -155,6 +155,8 @@ makes that CBZ first, which can take a moment. Your progress in another reader i
 A comic you open is stored on this device while you read it, so you can read on when the connection goes away. For a trip, press
 **Keep offline** on the page of a book or a series, and leave StripWolf open until everything is stored. For a series you choose
 all books or only the unread ones.
+
+![The Downloads page: the comics kept offline and those opened recently, with their size](images/guide-downloads.png)
 
 **Downloads** in the menu lists the comics on this device, how much space they use and how far they are. There you remove them
 again; they stay on the server. Comics you only opened make room by themselves when their space is used up
@@ -189,7 +191,7 @@ own zoom.
 
 ### One page, two pages or scrolling
 
-![The reader's settings: reading mode, direction, fit, background, skip advertisements and page thumbnails](images/guide-reader-settings.png)
+![The reader's settings: reading mode, hide white borders, panel by panel, direction, fit, background, skip advertisements and page thumbnails](images/guide-reader-settings.png)
 
 The **Settings** button in the reader's bar offers:
 
