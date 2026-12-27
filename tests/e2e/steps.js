@@ -1452,11 +1452,11 @@ step('cover-caching', async (state) => {
 
 step('reader-white-borders', async (state) => {
   // hiding the empty light border around a page: the rules (borders.js, the same cases as the app's tests) and what the reader shows
-  const page = state.page;
+  // a browser of its own without the service worker, which would load the pages past the ones this step puts in their place
+  const page = await newPage(state.browser, 'desktop-borders', undefined, { serviceWorkers: 'block' });
+  await signIn(page, admin);
   const book = state.longBooks[0];
   const count = book.media.pagesCount;
-  await page.goto(`/book/${book.id}/read?page=1`);
-  await waitFor(async () => (await readerState(page)).label === `1 / ${count}`, 'reader');
   const found = await page.evaluate(async () => {
     const { findBorders } = await import('/js/borders.js');
     const width = 200, height = 300;
@@ -1606,9 +1606,9 @@ step('reader-white-borders', async (state) => {
   await waitFor(async () => (await shown(page))[0]?.cropped, 'paged again');
   await page.keyboard.press('t');
   await waitFor(async () => !(await shown(page))[0].cropped, 'off');
-  await page.unroute(pages);
+  await page.context().close();
 
-  const phone = await newPage(state.browser, 'mobile-borders', { width: 390, height: 844 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const phone = await newPage(state.browser, 'mobile-borders', { width: 390, height: 844 }, { serviceWorkers: 'block', hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   await signIn(phone, admin);
   await serve(phone);
   await open(phone, 2);
@@ -1621,7 +1621,7 @@ step('reader-white-borders', async (state) => {
   await shot(phone, 'reader-white-borders-on');
   await assertNoOverflow(phone, 'reader without white borders');
   await phone.context().close();
-  await api(page, 'DELETE', `/api/stripwolf/v1/books/${book.id}/read-progress`);
+  await api(state.page, 'DELETE', `/api/stripwolf/v1/books/${book.id}/read-progress`);
 });
 
 step('reader-double-and-end', async (state) => {
