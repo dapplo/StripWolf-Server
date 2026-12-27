@@ -358,9 +358,15 @@ step('library-grid-filters-sort', async (state) => {
   await publishers.getByLabel('Wolf Press').check();
   await waitFor(async () => (await page.locator('.grid .card-title').allTextContents()).join('|') === `Paper Kites|${LONG}`, 'publisher filter');
   const languages = page.locator('fieldset.filter-group').filter({ hasText: 'Language' });
-  assert.deepEqual((await languages.locator('label').allTextContents()).map((t) => t.trim()).sort(), ['de', 'en', 'ja']);
+  assert.deepEqual((await languages.locator('label').allTextContents()).map((t) => t.trim()).sort(), ['English', 'German', 'Japanese']);
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await waitFor(async () => (await page.locator('.grid .card').count()) === 6, 'cleared filters');
+
+  // "All libraries" offers the values of every library too
+  await page.goto('/series');
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await genres.getByLabel('slice of life').waitFor();
+  await publishers.getByLabel('Wolf Press').waitFor();
 });
 
 step('series-page', async (state) => {

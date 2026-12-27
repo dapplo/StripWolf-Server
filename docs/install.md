@@ -87,8 +87,8 @@ These are **real books** and often the only copy you have: back `/library` up li
 ### `/import`: import folders (optional)
 
 An import folder is an inbox per library: copy new comics into it over SMB, a browser download or a script, and the server finds
-out which series each belongs to and moves it into the library's write folder, or waits on the admin page **Import** when it is
-not sure. Mount one writable folder as `/import` and pick a sub-folder per library on the Import page (`/import/de`,
+out which series each belongs to and moves it into the library's write folder, or waits under **Libraries**, **Import and sync**,
+**Import folders** when it is not sure. Mount one writable folder as `/import` and pick a sub-folder per library there (`/import/de`,
 `/import/manga`). The server moves handled originals into `.imported` and `.rejected` inside it, and cleans up
 files that are no comics (`.nfo`, `.jpg` ...), so do not use a folder that holds other things. Details:
 [imports.md](imports.md).
@@ -203,7 +203,7 @@ For DSM 7.2 with **Container Manager** (Package Center). DSM 7.1's "Docker" pack
 4. **Claim it.** Open `http://<nas>:8342` (the host port of your `ports:` line) **right away** and create the admin account:
    the first visitor of a new server becomes its admin ([details](#first-run-the-admin-account)). Do this before you publish it
    with Tailscale Funnel or anything else.
-5. **Libraries.** Administration, **Libraries**, **Add**: a name, the root (`/comics`, or a sub-folder), and the write folder
+5. **Libraries.** Administration, **Libraries**, **New library**: a name, the root (`/comics`, or a sub-folder), and the write folder
    (`/library/comics`) if you want uploads, kept conversions, imports or syncs. Pick the libraries' languages for name cleanup.
    The first scan starts at once; the library card shows its progress.
 6. **The app.** On your account page, "Connect the StripWolf app": scan the QR code with the phone
