@@ -444,6 +444,46 @@ public class SmallerCopyServerTests
         Assert.Equal((800, 1200), Dimensions(await setup.PageAsync(id, 1)));
     }
 
+    [Theory]
+    [InlineData(95, true)] // about a quarter less
+    [InlineData(91, false)] // hardly anything
+    public async Task A_trial_offers_what_it_found_also_when_it_is_less_than_expected(int quality, bool offered)
+    {
+        using var setup = await StartAsync();
+        // coarse grain takes many bytes in any JPEG
+        var random = new Random(7);
+        using var page = new Image<Rgb24>(400, 600);
+        page.ProcessPixelRows(rows =>
+        {
+            for (var y = 0; y < rows.Height; y++)
+            {
+                foreach (ref var pixel in rows.GetRowSpan(y))
+                {
+                    var grain = random.Next(-45, 46);
+                    pixel = new Rgb24((byte)(130 + grain), (byte)(110 + grain), (byte)(90 + grain));
+                }
+            }
+        });
+        using var jpeg = new MemoryStream();
+        page.SaveAsJpeg(jpeg, new JpegEncoder { Quality = quality, ColorType = JpegColorType.YCbCrRatio420 });
+        CoreTestFiles.WriteZip(Path.Combine(setup.Series, "Aldebaran 4.cbz"), [("01.jpg", jpeg.ToArray()), ("02.jpg", jpeg.ToArray())]);
+        await setup.ScanAsync();
+        var id = (await setup.IdsAsync())["Aldebaran 4"];
+
+        var offer = await setup.TryOutAsync(id);
+
+        Assert.Equal("AVAILABLE", offer["state"]!.GetValue<string>());
+        var choices = offer["choices"]!.AsArray();
+        if (!offered)
+        {
+            Assert.Empty(choices);
+            return;
+        }
+        var share = Assert.Single(choices)!["bytes"]!.GetValue<double>() / offer["originalBytes"]!.GetValue<double>();
+        Assert.InRange(share, 0.6, 0.8);
+        await setup.MakeSmallerAsync(id);
+    }
+
     [Fact]
     public async Task A_book_of_ordinary_size_is_not_offered_however_many_bytes_its_pages_take()
     {

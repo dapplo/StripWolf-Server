@@ -100,8 +100,9 @@ public sealed class ConversionService(
     /// <summary>A half-written CBZ in a write folder that old was left by a server that was killed, and is deleted</summary>
     internal static readonly TimeSpan WritingLeftoverAge = TimeSpan.FromDays(1);
 
-    /// <summary>A smaller copy with the same resolution must have at most this share of the original's size, or it is not kept</summary>
-    private const double SmallerShare = 0.8;
+    /// <summary>A smaller copy with the same resolution must have at most this share of the original's size, or it is not kept (a little more than a
+    /// trial may promise: it tries only a few pages)</summary>
+    private const double SmallerShare = 0.9;
 
     /// <summary>Failures kept for the admin view</summary>
     private const int FailureLogMax = 200;

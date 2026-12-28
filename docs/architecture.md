@@ -323,12 +323,12 @@ from the screen colours, so a trial that met such a page says so (`screenColours
   Every other book shows nothing.
 - **Tried out** (`SmallerCopyTrials`): the page sizes alone do not say what a page looks like, so on request 6 pages spread over the
   book are written both ways in the background. Their share of the bytes gives the expected size of each copy, and one of them is
-  shown beside its original. A copy is a choice when it saves at least 20 MB and takes at most 60 % of the original (lighter pages:
-  80 %, because they are also faster to show); lighter pages are the recommendation where they are one. The last 3 trials are kept in memory.
+  shown beside its original. A copy is a choice when it saves at least 20 MB and takes at most 80 % of the original: that is
+  less strict than the offer (60 % expected at full resolution), as whoever asked sees the size and decides. Lighter pages are the recommendation where they are one. The last 3 trials are kept in memory.
 - **Made** only on an admin's press, in the conversion worker, ahead of all background work.
 - **Stored** like the CBZ of a library conversion, in `.stripwolf-converted` and on the book (`converted_file`, `converted_source_stamp`),
   with `book.converted_smaller` = 1. So pages and downloads come from it, `?rendition=original` still sends the original (a page's too, to compare them), and the
-  original is never touched. A copy above 80 % of the original (lighter pages: 100 %) is thrown away and reported as failed. A page may have another ending than in
+  original is never touched. A copy above 90 % of the original (lighter pages: 100 %) is thrown away and reported as failed. A page may have another ending than in
   the original (`ConvertedPages`); the page list describes the original's pages until the copy takes its place (`pages?rendition=cbz` the copy's). It stays when `convertToCbz`
   is off, and replaces an ordinary stored CBZ of the same book.
 - **Back to the original** deletes the copy and forgets it.

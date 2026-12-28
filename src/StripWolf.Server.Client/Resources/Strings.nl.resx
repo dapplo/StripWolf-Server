@@ -196,7 +196,7 @@
   <data name="MakeSmallerTrying" xml:space="preserve"><value>Een paar pagina's worden uitgeprobeerd…</value></data>
   <data name="MakeSmallerTrying_1" xml:space="preserve"><value>Een paar pagina's worden uitgeprobeerd: {0} van {1}…</value></data>
   <data name="MakeSmallerChoose" xml:space="preserve"><value>Kies een kleinere kopie. Het origineel blijft staan tot je het verwijdert.</value></data>
-  <data name="MakeSmallerNothing" xml:space="preserve"><value>Een paar pagina's zijn uitgeprobeerd: een kleinere kopie zou nauwelijks iets besparen.</value></data>
+  <data name="MakeSmallerNothing" xml:space="preserve"><value>Een paar pagina's zijn uitgeprobeerd: een kleinere kopie zou minder dan een vijfde besparen, te weinig voor het verlies aan kwaliteit.</value></data>
   <data name="SmallerChoiceReduced" xml:space="preserve"><value>Lichtere pagina's</value></data>
   <data name="SmallerChoiceReducedNote" xml:space="preserve"><value>Heel grote pagina's worden verkleind tot het formaat van een gewone scan. Ze verschijnen ook sneller.</value></data>
   <data name="SmallerChoiceSame" xml:space="preserve"><value>Volledige resolutie</value></data>
