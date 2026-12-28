@@ -23,6 +23,10 @@
     {
         <div class="card-sub">@Text.PagesCount(Book.Media.PagesCount)</div>
     }
+    @if (OnDismiss.HasDelegate)
+    {
+        <CardDismiss Label="@DismissLabel" Title="@Book.Metadata.Title" OnDismiss="OnDismiss" />
+    }
     @if (Selection is not null)
     {
         <SelectTick Selection="Selection" Id="@Book.Id" Title="@Book.Metadata.Title" />
@@ -38,6 +42,11 @@
     [Parameter] public string? ReadListId { get; set; }
     /// <summary>The page's selection: the card gets a tick, and a tap selects it while selection mode is on</summary>
     [Parameter] public Selection? Selection { get; set; }
+
+    /// <summary>What <see cref="OnDismiss"/> does, such as "Set aside"</summary>
+    [Parameter] public string DismissLabel { get; set; } = "";
+    /// <summary>Gives the card a small button that takes it out of its list</summary>
+    [Parameter] public EventCallback OnDismiss { get; set; }
 
     private bool Selected => Selection?.IsSelected(Book.Id) == true;
 

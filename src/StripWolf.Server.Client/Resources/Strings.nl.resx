@@ -3055,4 +3055,25 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="CompareZoomOut" xml:space="preserve"><value>Uitzoomen</value></data>
   <data name="ComparePixels" xml:space="preserve"><value>{0} × {1} pixels</value></data>
   <data name="CompareTooSmall" xml:space="preserve"><value>Dit scherm is te klein om twee strips te vergelijken. Open deze pagina op een tablet of computer.</value></data>
+  <data name="WantToRead" xml:space="preserve"><value>Wil ik lezen</value></data>
+  <data name="WantToReadHint" xml:space="preserve"><value>De boeken en series die je met de ster hebt gemarkeerd</value></data>
+  <data name="WantToReadAdd" xml:space="preserve"><value>Aan ‘Wil ik lezen’ toevoegen</value></data>
+  <data name="WantToReadRemove" xml:space="preserve"><value>Uit ‘Wil ik lezen’ verwijderen</value></data>
+  <data name="WantToReadAdded" xml:space="preserve"><value>Aan ‘Wil ik lezen’ toegevoegd</value></data>
+  <data name="WantToReadRemoved" xml:space="preserve"><value>Uit ‘Wil ik lezen’ verwijderd</value></data>
+  <data name="WantToReadEmpty" xml:space="preserve"><value>Nog niets hier. De ster op de pagina van een boek of serie zet het op deze lijst, en als je het gelezen hebt, verdwijnt het van de lijst.</value></data>
+  <data name="SetAside" xml:space="preserve"><value>Serie opzij zetten</value></data>
+  <data name="SetAsideHint" xml:space="preserve"><value>Laat de serie weg uit ‘Verder lezen’ en ‘Hierna’ tot je er weer in leest</value></data>
+  <data name="SetAsideDone_1" xml:space="preserve"><value>‘{0}’ is opzij gezet. De serie komt terug als je er weer in leest.</value></data>
+  <data name="SetAsideUndo" xml:space="preserve"><value>Serie weer oppakken</value></data>
+  <data name="SetAsideUndone" xml:space="preserve"><value>De serie wordt weer getoond</value></data>
+  <data name="ReadingHistory" xml:space="preserve"><value>Leesgeschiedenis</value></data>
+  <data name="HistoryEmpty" xml:space="preserve"><value>Nog niets hier. Vanaf nu toont deze pagina wat je wanneer hebt gelezen.</value></data>
+  <data name="HistoryFinished" xml:space="preserve"><value>Uitgelezen</value></data>
+  <data name="HistoryRemove" xml:space="preserve"><value>Uit de geschiedenis verwijderen</value></data>
+  <data name="ClearHistory" xml:space="preserve"><value>Geschiedenis wissen</value></data>
+  <data name="ClearHistoryHint" xml:space="preserve"><value>Verwijdert alles uit je leesgeschiedenis. Welke boeken je hebt gelezen en waar je bent gebleven, blijft.</value></data>
+  <data name="HistoryPages_2" xml:space="preserve"><value>Pagina’s {0}–{1}</value></data>
+  <data name="Today" xml:space="preserve"><value>Vandaag</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Gisteren</value></data>
 </root>

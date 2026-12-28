@@ -1,0 +1,25 @@
+@inherits AppComponent
+@inject MyMarks Marks
+@* The button on a book's or series' page that puts it on the user's "want to read" list; the page loads the marks *@
+<button type="button" class="btn icon-only @(On ? "on" : "")" aria-pressed="@(On ? "true" : "false")" aria-label="@Text.WantToRead" title="@(On ? Text.WantToReadRemove : Text.WantToReadAdd)"
+        disabled="@_busy" data-testid="want-to-read" @onclick="ToggleAsync"><Icon Name="@(On ? "star" : "star-outline")" /></button>
+
+@code {
+    /// <summary>The book, or null for a series</summary>
+    [Parameter] public string? BookId { get; set; }
+
+    /// <summary>The series, or null for a book</summary>
+    [Parameter] public string? SeriesId { get; set; }
+
+    private bool _busy;
+
+    private bool On => BookId is { } book ? Marks.WantsBook(book) : Marks.WantsSeries(SeriesId!);
+
+    private async Task ToggleAsync()
+    {
+        _busy = true;
+        var want = !On;
+        await TryAsync(() => Marks.WantAsync([BookId ?? SeriesId!], BookId is not null, want), want ? Text.WantToReadAdded : Text.WantToReadRemoved);
+        _busy = false;
+    }
+}

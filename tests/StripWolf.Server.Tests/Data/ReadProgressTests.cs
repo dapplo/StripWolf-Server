@@ -171,7 +171,7 @@ public sealed class ReadProgressTests
         Assert.Contains(s1[2], deck.Content.Select(b => b.Id));
 
         // in progress books
-        var reading = await db.Books.InProgressAsync(user.Id, all, PageRequest.Of(0, 20), Ct);
+        var reading = await db.Books.InProgressAsync(user.Id, all, PageRequest.Of(0, 20), cancellationToken: Ct);
         Assert.Equal([s2[1]], reading.Content.Select(b => b.Id));
     }
 

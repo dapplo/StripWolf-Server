@@ -72,6 +72,7 @@ The menu on the left leads everywhere. On a phone it opens with the ☰ button.
 |---|---|
 | **Keep reading** | books you have started; a click goes on reading at your page |
 | **Up next** | the next unread book of each series you are reading |
+| **Want to read** | the books and series you marked with the star |
 | **Recently added books**, **Recently added series**, **Recently updated series** | what is new, newest first |
 
 A row is left out while it has nothing to show. Scroll a row with its arrows, or swipe.
@@ -80,6 +81,26 @@ A row is left out while it has nothing to show. Scroll a row with its arrows, or
 - **Mark new as seen** empties the recent rows. From then on they show only what arrives later, on all your devices. **Undo**
   right after takes it back.
 - The **library button** (with more than one library) limits the whole home page to the libraries you tick.
+
+### Want to read
+
+The star on the page of a book or a series puts it on your own **Want to read** list. **Select** in a list marks many at once.
+You find the list on the home page and in the menu. A book leaves it when you have read it, a series when you have read all its
+books; a new book in that series brings it back. The × on a cover in the list takes it off at once.
+
+Read lists are something else: an admin puts them together for everyone, in the order to read them.
+
+### Set a series aside
+
+Do you not want to go on with a series now? The × on its cover under **Keep reading** or **Up next** sets the series aside, and
+so does **⋯ > Set series aside** on the page of the series. Your place in it stays. The series comes back when you read in it
+again, or with **⋯ > Take the series up again**.
+
+### Reading history
+
+**Reading history** in the menu shows what you read, day by day, with the time and the pages. Only you see it. The × removes an
+entry, and **Clear history** removes all of them; what you have read and where you stopped stays. Books you mark as read by hand
+are not in it.
 
 ### Libraries
 

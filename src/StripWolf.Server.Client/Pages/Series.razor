@@ -2,6 +2,7 @@
 @inherits AppComponent
 @inject NavHistory History
 @inject Prefs Prefs
+@inject MyMarks Marks
 
 <PageTitle>@(_series?.Metadata.Title ?? Text.Series) · @Text.AppName</PageTitle>
 
@@ -41,6 +42,7 @@ else
                 {
                     <button type="button" class="btn icon-only" aria-label="@Text.MarkUnread" title="@Text.MarkUnread" @onclick="() => MarkAsync(false)"><Icon Name="undo" /></button>
                 }
+                <WantToRead SeriesId="@_series.Id" />
                 @if (_books is { Count: > 0 })
                 {
                     <KeepOffline Books="_books" SeriesTitle="@m.Title" />
@@ -49,13 +51,17 @@ else
                 {
                     <button type="button" class="btn icon-only" aria-label="@Text.EditMetadata" title="@Text.EditMetadata" @onclick="() => _editing = true"><Icon Name="edit" /></button>
                 }
-                @if (PartlyRead || Session.IsAdmin)
+                @if (PartlyRead || IsSetAside || Session.IsAdmin)
                 {
                     <ActionMenu>
                         <ActionMenuGroup Label="@Text.Reading">
                             @if (PartlyRead)
                             {
                                 <button type="button" role="menuitem" @onclick="() => MarkAsync(false)"><Icon Name="undo" /> @Text.MarkUnread</button>
+                            }
+                            @if (PartlyRead || IsSetAside)
+                            {
+                                <button type="button" role="menuitem" title="@Text.SetAsideHint" data-testid="set-aside" @onclick="SetAsideAsync"><Icon Name="@(IsSetAside ? "play" : "pause")" /> @(IsSetAside ? Text.SetAsideUndo : Text.SetAside)</button>
                             }
                             @if (Session.IsAdmin)
                             {
@@ -277,6 +283,7 @@ else
         var token = Token;
         var series = Api.SeriesAsync(Id, token);
         var books = Api.SeriesBookRowsAsync(Id, token);
+        await Marks.LoadAsync(token);
         var loaded = await series;
         var list = loaded is null ? [] : SeriesBooks.ToBooks(await books);
         if (!token.IsCancellationRequested)
@@ -336,6 +343,7 @@ else
         {
             var series = Api.SeriesAsync(Id, token);
             var books = Api.SeriesBookRowsAsync(Id, token);
+            await Marks.LoadAsync(token);
             _series = await series;
             _notFound = _series is null;
             if (_series is null)
@@ -421,6 +429,14 @@ else
 
     /// <summary>Some books are read or begun and some are not: both marks make sense, "read" in the row and "unread" in the menu</summary>
     private bool PartlyRead => _series is { } series && series.BooksReadCount < series.BooksCount && series.BooksReadCount + series.BooksInProgressCount > 0;
+
+    private bool IsSetAside => Marks.IsSetAside(Id);
+
+    private Task SetAsideAsync()
+    {
+        var aside = !IsSetAside;
+        return TryAsync(() => Marks.SetAsideAsync(Id, aside), aside ? Text.SetAsideDone(_series!.Metadata.Title) : Text.SetAsideUndone);
+    }
 
     private async Task MarkAsync(bool read)
     {

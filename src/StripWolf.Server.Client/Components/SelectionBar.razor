@@ -1,5 +1,6 @@
 @inherits AppComponent
 @implements IAsyncDisposable
+@inject MyMarks Marks
 @* The bar of a page's selection mode: how many are selected, select all, and what can be done with them all at once.
    Put it right below the row with the page's "Select" button: it opens there and stays in sight while the page scrolls *@
 
@@ -19,6 +20,7 @@
         <div class="selection-actions">
             <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => MarkAsync(true)" title="@Text.MarkRead" aria-label="@Text.MarkRead"><Icon Name="check" /> <span class="action-label">@Text.MarkRead</span></button>
             <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _confirmUnread = true" title="@Text.MarkUnread" aria-label="@Text.MarkUnread"><Icon Name="undo" /> <span class="action-label">@Text.MarkUnread</span></button>
+            <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="WantAsync" title="@Text.WantToRead" aria-label="@Text.WantToRead" data-testid="bulk-want-to-read"><Icon Name="star-outline" /> <span class="action-label">@Text.WantToRead</span></button>
             @if (Books && Session.CanReadPages)
             {
                 <button type="button" class="btn small compare-offer" disabled="@(n != 2 || _busy)" @onclick="Compare" title="@(n == 2 ? Text.Compare : Text.CompareSelectTwo)" aria-label="@Text.Compare" data-testid="bulk-compare"><Icon Name="compare" /> <span class="action-label">@Text.Compare</span></button>
@@ -164,6 +166,17 @@
                 await (Books ? Api.MarkBooksManyAsync(chunk, read) : Api.MarkSeriesManyAsync(chunk, read));
             }
         }, Books ? Text.MarkedBooks(count, read) : Text.MarkedSeries(count, read)))
+        {
+            await DoneAsync();
+        }
+        _busy = false;
+    }
+
+    /// <summary>Puts the selected books or series on the user's "want to read" list</summary>
+    private async Task WantAsync()
+    {
+        _busy = true;
+        if (await TryAsync(() => Marks.WantAsync([.. Selection.Ids], Books, true), Text.WantToReadAdded))
         {
             await DoneAsync();
         }

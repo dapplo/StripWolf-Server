@@ -2,7 +2,7 @@
 @* A titled horizontal row of cards with scroll buttons; with HasMore it loads the next cards when its end comes near *@
 <section class="shelf" aria-labelledby="@_id">
     <div class="shelf-head">
-        <h2 id="@_id">@Title @if (Note is not null) { <span class="chip">@Note</span> }</h2>
+        <h2 id="@_id">@if (Href is not null) { <a href="@Href">@Title</a> } else { @Title } @if (Note is not null) { <span class="chip">@Note</span> }</h2>
         <button type="button" class="icon-btn" aria-label="@Text.ScrollLeft" @onclick="() => Scroll(-1)"><Icon Name="chevron-left" /></button>
         <button type="button" class="icon-btn" aria-label="@Text.ScrollRight" @onclick="() => Scroll(1)"><Icon Name="chevron-right" /></button>
     </div>
@@ -22,6 +22,9 @@
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The page with everything of the row, linked by its title</summary>
+    [Parameter] public string? Href { get; set; }
 
     /// <summary>A short note behind the title, such as "12 new"</summary>
     [Parameter] public string? Note { get; set; }

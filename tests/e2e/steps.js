@@ -801,6 +801,68 @@ step('comicinfo-reader', async (state) => {
   await mobile.context().close();
 });
 
+step('want-to-read-and-history', async (state) => {
+  const { page } = state;
+  const V1 = '/api/stripwolf/v1/';
+  const series = (await api(page, 'GET', V1 + 'series?size=100')).json.content.find((s) => s.metadata.title === 'Quiet Harbor');
+  const book = (await api(page, 'GET', `${V1}series/${series.id}/books`)).json.content[0];
+  await api(page, 'DELETE', `${V1}books/${book.id}/read-progress`);
+  await api(page, 'DELETE', V1 + 'reading-history');
+  const star = page.getByTestId('want-to-read');
+  for (const path of [`/book/${book.id}`, `/series/${series.id}`]) {
+    await page.goto(path);
+    await star.click();
+    await page.locator('[data-testid="want-to-read"][aria-pressed="true"]').waitFor();
+  }
+  await shot(page, 'want-to-read-series');
+  const row = (title) => page.locator('.shelf').filter({ has: page.getByRole('heading', { name: title }) });
+  await page.goto('/');
+  await waitFor(async () => await row('Want to read').locator('.card').count() === 2, 'the book and the series on the home page');
+  await shot(page, 'home-want-to-read');
+  await row('Want to read').getByRole('link', { name: 'Want to read' }).click();
+  const list = page.getByTestId('want-to-read-list');
+  await list.locator('.card').nth(1).waitFor();
+  await shot(page, 'want-to-read');
+  await list.getByRole('button', { name: `Remove from “Want to read”: ${series.metadata.title}` }).click();
+  await waitFor(async () => await list.locator('.card').count() === 1, 'the series to leave the list');
+
+  // set aside: gone from "Keep reading", back with Undo, gone again and back by the series page
+  await api(page, 'PATCH', `${V1}books/${book.id}/read-progress`, { page: 2 });
+  await page.goto('/');
+  const reading = row('Keep reading').locator('.card').filter({ hasText: 'Quiet Harbor' });
+  const aside = reading.getByTestId('card-dismiss');
+  await reading.first().hover();
+  await shot(page, 'home-set-aside');
+  await aside.first().click();
+  await page.getByTestId('set-aside-notice').waitFor();
+  await waitFor(async () => await reading.count() === 0, 'the series to leave "Keep reading"');
+  await shot(page, 'home-set-aside-notice');
+  await page.getByTestId('set-aside-notice').getByRole('button', { name: 'Undo' }).click();
+  await reading.first().waitFor();
+  await page.goto(`/series/${series.id}`);
+  for (const name of ['Set series aside', 'Take the series up again']) {
+    await openMore(page);
+    await shot(page, 'series-set-aside-menu');
+    await page.getByRole('menuitem', { name }).click();
+    await page.getByRole('menu', { name: 'More' }).waitFor({ state: 'detached' });
+  }
+
+  // finishing the book takes it off the list; the history has it
+  await api(page, 'PATCH', `${V1}books/${book.id}/read-progress`, { page: book.media.pagesCount });
+  await page.goto('/want-to-read');
+  await page.getByText('Nothing here yet').waitFor();
+  await page.getByRole('link', { name: 'Reading history' }).first().click();
+  const entry = page.getByTestId('history-entry');
+  await entry.getByText('Finished').waitFor();
+  await page.getByRole('heading', { name: 'Today' }).waitFor();
+  assert.equal(await entry.count(), 1);
+  await shot(page, 'reading-history');
+  await page.getByTestId('clear-history').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear history' }).click();
+  await page.getByText('From now on, this page shows').waitFor();
+  await api(page, 'DELETE', `${V1}books/${book.id}/read-progress`);
+});
+
 step('own-bookmarks', async (state) => {
   // the reader's own bookmarks: set, note, jump, the book page, the "My bookmarks" page, and removed again
   const page = state.page;

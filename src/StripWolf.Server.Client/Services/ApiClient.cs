@@ -360,6 +360,31 @@ public sealed class ApiClient(HttpClient http)
 
     private static string BookmarksUrl(string bookId) => $"api/stripwolf/v1/books/{Esc(bookId)}/bookmarks";
 
+    // ---------- want to read, set aside and the reading history (docs/stripwolf-api.md) ----------
+
+    /// <summary>The user's marks on books and series, use <see cref="MyMarks"/></summary>
+    public Task<List<StripWolf.Server.Contracts.StripWolf.ReadingMarkDto>> ReadingMarksAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/reading-marks", StripWolfJsonContext.Default.ListReadingMarkDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.ReadingMarkBatchResponseDto> ChangeReadingMarksAsync(IReadOnlyList<StripWolf.Server.Contracts.StripWolf.ReadingMarkBatchItemDto> items) =>
+        SendAsync(HttpMethod.Put, "api/stripwolf/v1/reading-marks", new StripWolf.Server.Contracts.StripWolf.ReadingMarkBatchRequestDto(items),
+            StripWolfJsonContext.Default.ReadingMarkBatchRequestDto, StripWolfJsonContext.Default.ReadingMarkBatchResponseDto);
+
+    /// <summary>The books and series the user still wants to read, the one marked last first</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.WantToReadDto>> WantToReadAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/want-to-read?page={page}&size={size}" + LibraryQuery(libraryIds), StripWolfJsonContext.Default.KomgaPageWantToReadDto, ct);
+
+    /// <summary>The books in progress, most recently read first, without the series the user set aside</summary>
+    public Task<KomgaPage<BookDto>> BooksKeepReadingAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/books/keep-reading?page={page}&size={size}" + LibraryQuery(libraryIds), Json.KomgaPageBookDto, ct);
+
+    /// <summary>What the user read and when, newest first</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.ReadingHistoryDto>> ReadingHistoryAsync(int page, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/reading-history?page={page}&size={size}", StripWolfJsonContext.Default.KomgaPageReadingHistoryDto, ct);
+
+    /// <summary>Removes an entry of the history, null: all of them</summary>
+    public Task RemoveReadingHistoryAsync(string? id) => SendAsync(HttpMethod.Delete, "api/stripwolf/v1/reading-history" + (id is null ? "" : "/" + Esc(id)));
+
     /// <summary>The books added last, newest first</summary>
     public Task<KomgaPage<BookDto>> BooksNewAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/books/new?page={page}&size={size}&deleted=false" + LibraryQuery(libraryIds), Json.KomgaPageBookDto, ct);

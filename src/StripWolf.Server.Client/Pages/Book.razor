@@ -2,6 +2,7 @@
 @inherits AppComponent
 @inject NavHistory History
 @inject Prefs Prefs
+@inject MyMarks Marks
 
 <PageTitle>@(_book?.Metadata.Title ?? Text.Books) · @Text.AppName</PageTitle>
 
@@ -71,6 +72,7 @@ else
                 {
                     <button type="button" class="btn icon-only" aria-label="@Text.MarkRead" title="@Text.MarkRead" @onclick="() => MarkAsync(true)"><Icon Name="check" /></button>
                 }
+                <WantToRead BookId="@_book.Id" />
                 <KeepOffline Books="[_book]" />
                 @if (Session.CanDownload)
                 {
@@ -504,6 +506,7 @@ else
             {
                 var token = Token;
                 var book = await Api.BookAsync(Id, token);
+                await Marks.LoadAsync(token);
                 if (!token.IsCancellationRequested)
                 {
                     _book = book;
@@ -556,6 +559,7 @@ else
             var lists = Api.BookReadListsAsync(Id, token);
             // only uploaders and admins can act on the file or need the supersede links
             var file = Session.HasUploadRole ? Api.BookFileStateAsync(Id, token) : Task.FromResult<StripWolf.Server.Contracts.StripWolf.BookFileStateDto?>(null);
+            await Marks.LoadAsync(token);
             _book = await book;
             _notFound = _book is null;
             if (_book is not null)

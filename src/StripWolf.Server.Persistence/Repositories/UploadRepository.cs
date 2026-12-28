@@ -307,6 +307,7 @@ public sealed class UploadRepository(Database database) : IUploadRepository
         }
 
         PageBookmarkRepository.Carry(session, originalId, bookId, pageCount);
+        ReadingMarkSql.CarryBook(session, originalId, bookId);
 
         var lists = session.Command("""
             INSERT INTO readlist_book (readlist_id, book_id, number)

@@ -19,8 +19,11 @@ public interface IBookRepository
     /// </summary>
     Task<ResultPage<Book>> NewAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default, DateTime? since = null);
 
-    /// <summary>"Keep reading": books in progress, most recently read first</summary>
-    Task<ResultPage<Book>> InProgressAsync(string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// "Keep reading": books in progress, most recently read first, without the series the user set aside.
+    /// <paramref name="libraryIds"/> narrows to some libraries.
+    /// </summary>
+    Task<ResultPage<Book>> InProgressAsync(string userId, LibraryAccess access, PageRequest page, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default);
 
     /// <summary>The books of a series in reading order (metadata.numberSort unless the request has its own sort)</summary>
     Task<ResultPage<Book>> OfSeriesAsync(string seriesId, SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default);
@@ -43,9 +46,10 @@ public interface IBookRepository
     /// <summary>
     /// <c>GET /api/v1/books/ondeck</c> (Komga's definition): for each series the user has read at least one book of, has no book in
     /// progress and has not finished, the first unread book by numberSort; most recently read series first.
-    /// Deleted books and series are left out. <paramref name="libraryIds"/> narrows to some libraries.
+    /// Deleted books and series are left out. <paramref name="libraryIds"/> narrows to some libraries, and without
+    /// <paramref name="withSetAside"/> the series the user set aside are left out too (Komga knows no such thing).
     /// </summary>
-    Task<ResultPage<Book>> OnDeckAsync(string userId, LibraryAccess access, PageRequest page, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default);
+    Task<ResultPage<Book>> OnDeckAsync(string userId, LibraryAccess access, PageRequest page, IReadOnlyCollection<string>? libraryIds = null, bool withSetAside = true, CancellationToken cancellationToken = default);
 
     /// <summary><c>GET /api/v1/books/{id}/previous</c> and <c>/next</c>: the neighbour in the series by numberSort (deleted books skipped)</summary>
     Task<Book?> SiblingInSeriesAsync(string bookId, bool next, string userId, LibraryAccess access, CancellationToken cancellationToken = default);

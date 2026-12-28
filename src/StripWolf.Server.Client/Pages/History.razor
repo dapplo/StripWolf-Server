@@ -1,0 +1,96 @@
+@page "/history"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+@* What the user read and when, by day, newest first *@
+
+<PageTitle>@Text.ReadingHistory · @Text.AppName</PageTitle>
+
+<div class="page-head">
+    <h1 tabindex="-1">@Text.ReadingHistory</h1>
+    @if (_entries.Count > 0)
+    {
+        <div class="actions"><button type="button" class="btn small" @onclick="() => _confirmClear = true" data-testid="clear-history"><Icon Name="delete" /> @Text.ClearHistory</button></div>
+    }
+</div>
+
+@if (_entries.Count == 0 && _more)
+{
+    <div class="skeleton block" aria-hidden="true"></div>
+}
+else if (_entries.Count == 0)
+{
+    <div class="empty">@Text.HistoryEmpty</div>
+}
+@foreach (var day in _entries.GroupBy(entry => LocalTime.ToLocal(entry.Ended.UtcDateTime).Date))
+{
+    <section class="section" @key="day.Key" data-testid="history-day">
+        <h2>@Text.Day(day.Key, LocalTime.ToLocal(DateTime.UtcNow).Date)</h2>
+        <ul class="book-list">
+            @foreach (var entry in day)
+            {
+                <li @key="entry.Id" class="history-entry" data-testid="history-entry">
+                    <a class="book-row" href="@($"book/{Uri.EscapeDataString(entry.Book.Id)}")">
+                        <CoverImg Src="@Live.Cover("books", entry.Book.Id, entry.Book.ThumbnailId)" alt="" width="48" height="72" loading="lazy" decoding="async" />
+                        <span class="ellipsis"><strong>@entry.Book.Metadata.Title</strong><br /><span class="muted small">@entry.Book.SeriesTitle<br />@Text.HistoryTimes(entry) · @Text.HistoryPages(entry.FromPage, entry.ToPage)</span></span>
+                        <span class="row-progress">@if (entry.Completed) { <span class="chip tag-ok">@Text.HistoryFinished</span> }</span>
+                    </a>
+                    <button type="button" class="icon-btn" aria-label="@($"{Text.HistoryRemove}: {entry.Book.Metadata.Title}")" title="@Text.HistoryRemove" @onclick="() => RemoveAsync(entry)"><Icon Name="close" /></button>
+                </li>
+            }
+        </ul>
+    </section>
+}
+<InfiniteSentinel HasMore="_more" Busy="_busy" OnLoadMore="LoadAsync" />
+
+@if (_confirmClear)
+{
+    <ConfirmDialog Title="@Text.ClearHistory" Message="@Text.ClearHistoryHint" ConfirmLabel="@Text.ClearHistory" OnCancel="() => _confirmClear = false" OnConfirm="ClearAsync" />
+}
+
+@code {
+    private const int PageSize = 50;
+
+    private readonly List<ReadingHistoryDto> _entries = [];
+    private bool _more = true;
+    private bool _busy;
+    private bool _confirmClear;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        var loaded = await TryAsync(async () =>
+        {
+            // by what is shown, not by a counter: removing entries moves the later ones up
+            var page = await Api.ReadingHistoryAsync(_entries.Count / PageSize, PageSize, Token);
+            var known = _entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+            _entries.AddRange(page.Content.Where(entry => !known.Contains(entry.Id)));
+            _more = !page.Last;
+        });
+        _more &= loaded;
+        _busy = false;
+    }
+
+    private async Task RemoveAsync(ReadingHistoryDto entry)
+    {
+        if (await TryAsync(() => Api.RemoveReadingHistoryAsync(entry.Id)))
+        {
+            _entries.Remove(entry);
+        }
+    }
+
+    private async Task ClearAsync()
+    {
+        _confirmClear = false;
+        if (await TryAsync(() => Api.RemoveReadingHistoryAsync(null)))
+        {
+            _entries.Clear();
+            _more = false;
+        }
+    }
+}

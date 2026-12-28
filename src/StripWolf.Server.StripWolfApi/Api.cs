@@ -41,6 +41,8 @@ public static class Api
         BookEndpoints.Map(app);
         RecentEndpoints.Map(app);
         PageBookmarkEndpoints.Map(app);
+        ReadingMarkEndpoints.Map(app);
+        ReadingHistoryEndpoints.Map(app);
         ReadListEndpoints.Map(app);
         CollectionEndpoints.Map(app);
         ShelfEndpoints.Map(app);

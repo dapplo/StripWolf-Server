@@ -3055,4 +3055,25 @@ The link works once, until {1}.</value></data>
   <data name="CompareZoomOut" xml:space="preserve"><value>Zoom out</value></data>
   <data name="ComparePixels" xml:space="preserve"><value>{0} × {1} pixels</value></data>
   <data name="CompareTooSmall" xml:space="preserve"><value>This screen is too small to compare two comics. Open this page on a tablet or a computer.</value></data>
+  <data name="WantToRead" xml:space="preserve"><value>Want to read</value></data>
+  <data name="WantToReadHint" xml:space="preserve"><value>The books and series you marked with the star</value></data>
+  <data name="WantToReadAdd" xml:space="preserve"><value>Add to “Want to read”</value></data>
+  <data name="WantToReadRemove" xml:space="preserve"><value>Remove from “Want to read”</value></data>
+  <data name="WantToReadAdded" xml:space="preserve"><value>Added to “Want to read”</value></data>
+  <data name="WantToReadRemoved" xml:space="preserve"><value>Removed from “Want to read”</value></data>
+  <data name="WantToReadEmpty" xml:space="preserve"><value>Nothing here yet. The star on the page of a book or series puts it on this list, and it leaves the list when you have read it.</value></data>
+  <data name="SetAside" xml:space="preserve"><value>Set series aside</value></data>
+  <data name="SetAsideHint" xml:space="preserve"><value>Leaves the series out of “Keep reading” and “Up next” until you read in it again</value></data>
+  <data name="SetAsideDone_1" xml:space="preserve"><value>“{0}” is set aside. It comes back when you read in it again.</value></data>
+  <data name="SetAsideUndo" xml:space="preserve"><value>Take the series up again</value></data>
+  <data name="SetAsideUndone" xml:space="preserve"><value>The series is shown again</value></data>
+  <data name="ReadingHistory" xml:space="preserve"><value>Reading history</value></data>
+  <data name="HistoryEmpty" xml:space="preserve"><value>Nothing here yet. From now on, this page shows what you read and when.</value></data>
+  <data name="HistoryFinished" xml:space="preserve"><value>Finished</value></data>
+  <data name="HistoryRemove" xml:space="preserve"><value>Remove from the history</value></data>
+  <data name="ClearHistory" xml:space="preserve"><value>Clear history</value></data>
+  <data name="ClearHistoryHint" xml:space="preserve"><value>Removes everything from your reading history. Which books you have read and where you stopped stays.</value></data>
+  <data name="HistoryPages_2" xml:space="preserve"><value>Pages {0}–{1}</value></data>
+  <data name="Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Yesterday</value></data>
 </root>

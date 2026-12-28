@@ -1,0 +1,76 @@
+@page "/want-to-read"
+@inherits AppComponent
+@inject MyMarks Marks
+@using StripWolf.Server.Contracts.StripWolf
+@* The books and series the user still wants to read, the one marked last first *@
+
+<PageTitle>@Text.WantToRead · @Text.AppName</PageTitle>
+
+<div class="page-head">
+    <h1 tabindex="-1">@Text.WantToRead</h1>
+</div>
+
+@if (_entries.Count == 0 && _more)
+{
+    <div class="grid"><SkeletonCards Count="6" /></div>
+}
+else if (_entries.Count == 0)
+{
+    <div class="empty">@Text.WantToReadEmpty</div>
+}
+else
+{
+    <div class="grid" data-testid="want-to-read-list">
+        @foreach (var entry in _entries)
+        {
+            @if (entry.Book is { } book)
+            {
+                <BookCard Book="book" ShowSeries="true" @key="book.Id" DismissLabel="@Text.WantToReadRemove" OnDismiss="() => RemoveAsync(entry)" />
+            }
+            else if (entry.Series is { } series)
+            {
+                <SeriesCard Series="series" @key="series.Id" DismissLabel="@Text.WantToReadRemove" OnDismiss="() => RemoveAsync(entry)" />
+            }
+        }
+    </div>
+}
+<InfiniteSentinel HasMore="_more" Busy="_busy" OnLoadMore="LoadAsync" />
+
+@code {
+    private const int PageSize = 60;
+
+    private readonly List<WantToReadDto> _entries = [];
+    private bool _more = true;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private static string IdOf(WantToReadDto entry) => entry.Book?.Id ?? entry.Series?.Id ?? "";
+
+    private async Task LoadAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        var loaded = await TryAsync(async () =>
+        {
+            // by what is shown, not by a counter: removing entries moves the later ones up
+            var page = await Api.WantToReadAsync(_entries.Count / PageSize, PageSize, [], Token);
+            var known = _entries.Select(IdOf).ToHashSet(StringComparer.Ordinal);
+            _entries.AddRange(page.Content.Where(entry => !known.Contains(IdOf(entry))));
+            _more = !page.Last;
+        });
+        _more &= loaded;
+        _busy = false;
+    }
+
+    private async Task RemoveAsync(WantToReadDto entry)
+    {
+        if (await TryAsync(() => Marks.WantAsync([IdOf(entry)], entry.Book is not null, false), Text.WantToReadRemoved))
+        {
+            _entries.Remove(entry);
+        }
+    }
+}

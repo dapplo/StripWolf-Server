@@ -37,14 +37,37 @@ public sealed class BookRepository(Database database) : IBookRepository
             cancellationToken);
     }
 
-    /// <summary>"Keep reading": books in progress, most recently read first</summary>
-    public Task<ResultPage<Book>> InProgressAsync(string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// "Keep reading": books in progress, most recently read first, without the series the user set aside.
+    /// <paramref name="libraryIds"/> narrows to some libraries.
+    /// </summary>
+    public Task<ResultPage<Book>> InProgressAsync(string userId, LibraryAccess access, PageRequest page, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default)
     {
-        var condition = new AllOfCondition([
-            new StringCondition(SearchField.ReadStatus, SearchOperator.Is, "IN_PROGRESS"),
-            new BooleanCondition(SearchField.Deleted, false),
-        ]);
-        return SearchAsync(new SearchRequest(condition, null), userId, access, page.WithSort(SortOrder.Desc("readProgress.lastModified")), cancellationToken);
+        return database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            var user = p.Add(userId);
+            var scoped = access.Narrow(libraryIds);
+            var from = $"""
+                FROM read_progress rp JOIN book b ON b.id = rp.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
+                WHERE rp.user_id = {user} AND rp.completed = 0 AND b.deleted_date IS NULL AND {AccessSql.Books(scoped, p)} AND {SupersedeSql.ListedFor(scoped, p)}
+                  AND NOT {ReadingMarkSql.IsSetAside(user, "b.series_id")}
+                """;
+            using var count = session.NewCommand("SELECT COUNT(*) " + from);
+            p.ApplyTo(count);
+            var total = count.ScalarLong();
+            using var command = session.NewCommand($"SELECT b.id {from} ORDER BY rp.read_date DESC, b.id LIMIT {p.Add(page.Size)} OFFSET {p.Add((long)page.Page * page.Size)}");
+            p.ApplyTo(command);
+            var ids = new List<string>();
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    ids.Add(reader.GetString(0));
+                }
+            }
+            return ResultPage.Create<Book>(ReadInOrder(session, ids, userId), page.Page, page.Size, total, true);
+        }, cancellationToken);
     }
 
     /// <summary>The books of a series in reading order (metadata.numberSort unless the request has its own sort)</summary>
@@ -143,9 +166,10 @@ public sealed class BookRepository(Database database) : IBookRepository
     /// <summary>
     /// <c>GET /api/v1/books/ondeck</c> (Komga's definition): for each series the user has read at least one book of, has no book in
     /// progress and has not finished, the first unread book by numberSort; most recently read series first.
-    /// Deleted books and series are left out. <paramref name="libraryIds"/> narrows to some libraries.
+    /// Deleted books and series are left out. <paramref name="libraryIds"/> narrows to some libraries, and without
+    /// <paramref name="withSetAside"/> the series the user set aside are left out too (Komga knows no such thing).
     /// </summary>
-    public Task<ResultPage<Book>> OnDeckAsync(string userId, LibraryAccess access, PageRequest page, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default)
+    public Task<ResultPage<Book>> OnDeckAsync(string userId, LibraryAccess access, PageRequest page, IReadOnlyCollection<string>? libraryIds = null, bool withSetAside = true, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -166,6 +190,7 @@ public sealed class BookRepository(Database database) : IBookRepository
                     JOIN series_metadata sm ON sm.series_id = s.id
                     WHERE rs.user_id = {user} AND rs.in_progress_count = 0 AND rs.read_count < s.book_count
                       AND s.deleted_date IS NULL AND {AccessSql.Series(scoped, p)}
+                      {(withSetAside ? "" : "AND NOT " + ReadingMarkSql.IsSetAside(user, "s.id"))}
                 )
                 """;
             long total;
