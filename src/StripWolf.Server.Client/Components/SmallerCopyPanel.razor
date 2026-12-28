@@ -11,7 +11,7 @@
                 @ChoicesOf(copy)
                 break;
             case SmallerCopyStates.Trying:
-                <p role="status">@Text.MakeSmallerTrying</p>
+                <p role="status">@(copy.PagesTotal == 0 ? Text.MakeSmallerTrying : Text.MakeSmallerTryingPages(copy.PagesDone, copy.PagesTotal))</p>
                 break;
             case SmallerCopyStates.Queued:
                 <p role="status">@Text.MakeSmallerQueued</p>
@@ -58,7 +58,7 @@
         : choices.Count == 0 ? @<text></text>
         : @<div class="smaller-choices">
             <fieldset>
-                <legend class="sr-only">@Text.MakeSmaller</legend>
+                <legend class="visually-hidden">@Text.MakeSmaller</legend>
                 @foreach (var choice in choices)
                 {
                     <label>

@@ -11,7 +11,21 @@ public sealed record SmallerTrialResult(bool Reduce, long Bytes, SmallerSampleIm
 
 /// <summary>A trial of a book: running while <paramref name="Results"/> is null and there is no <paramref name="Error"/></summary>
 /// <param name="SamplePage">The number of the page the samples show</param>
-public sealed record SmallerTrial(string BookId, string Stamp, int SamplePage = 0, IReadOnlyList<SmallerTrialResult>? Results = null, string? Error = null);
+public sealed record SmallerTrial(string BookId, string Stamp, int SamplePage = 0, IReadOnlyList<SmallerTrialResult>? Results = null, string? Error = null)
+{
+    /// <summary>The page images written so far, of <see cref="Total"/>; changes while the trial runs</summary>
+    public int Done => Volatile.Read(ref _done);
+
+    /// <summary>The page images to write, 0 until the pages are read</summary>
+    public int Total => Volatile.Read(ref _total);
+
+    private int _done;
+    private int _total;
+
+    internal void Expect(int total) => Volatile.Write(ref _total, total);
+
+    internal void Advance() => Interlocked.Increment(ref _done);
+}
 
 /// <summary>
 /// Tries out how small a book gets (docs/architecture.md, "Smaller copies"): writes a few pages spread over it again, with and
@@ -47,15 +61,17 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
     /// <summary>Starts a trial; nothing happens while one of the book's current file runs or when it has results</summary>
     public void Start(ReadableBook book, IReadOnlyList<BookPageInfo> pages)
     {
+        SmallerTrial trial;
         lock (_lock)
         {
             if (Find(book.Info) is { Error: null })
             {
                 return;
             }
-            Put(new SmallerTrial(book.Info.Id, StampOf(book.Info)));
+            trial = new SmallerTrial(book.Info.Id, StampOf(book.Info));
+            Put(trial);
         }
-        _ = Task.Run(() => RunAsync(book, pages, _stop.Token));
+        _ = Task.Run(() => RunAsync(trial, book, pages, _stop.Token));
     }
 
     private void Put(SmallerTrial trial)
@@ -72,9 +88,8 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
         }
     }
 
-    private async Task RunAsync(ReadableBook book, IReadOnlyList<BookPageInfo> pages, CancellationToken cancellationToken)
+    private async Task RunAsync(SmallerTrial trial, ReadableBook book, IReadOnlyList<BookPageInfo> pages, CancellationToken cancellationToken)
     {
-        var trial = new SmallerTrial(book.Info.Id, StampOf(book.Info));
         try
         {
             await _one.WaitAsync(cancellationToken);
@@ -120,9 +135,11 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
                     mayShrink = ConversionService.SmallerPagesMayShrink(archive);
                 }
                 var found = new List<SmallerTrialResult>();
-                foreach (var reduce in mayShrink && pages.Any(CanShrink) ? (bool[])[true, false] : [false])
+                bool[] kinds = mayShrink && pages.Any(CanShrink) ? [true, false] : [false];
+                trial.Expect(kinds.Length * read.Count);
+                foreach (var reduce in kinds)
                 {
-                    found.Add(Try(book.Info.FileSize, read, shown, reduce, cancellationToken));
+                    found.Add(Try(trial, book.Info.FileSize, read, shown, reduce, cancellationToken));
                 }
                 return found;
             }, cancellationToken);
@@ -140,7 +157,7 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
         }
     }
 
-    private SmallerTrialResult Try(long fileSize, Dictionary<int, PooledBufferStream> pages, int shown, bool reduce, CancellationToken cancellationToken)
+    private SmallerTrialResult Try(SmallerTrial trial, long fileSize, Dictionary<int, PooledBufferStream> pages, int shown, bool reduce, CancellationToken cancellationToken)
     {
         long before = 0;
         long after = 0;
@@ -151,6 +168,7 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
             using var written = new PooledBufferStream();
             page.Position = 0;
             var mediaType = images.WriteSmaller(page, written, reduce);
+            trial.Advance();
             before += page.Length;
             after += written.Length;
             if (number == shown)

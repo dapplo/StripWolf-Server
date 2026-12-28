@@ -48,8 +48,8 @@ public sealed record SmallerCopyChoiceDto(string Resolution, long Bytes, bool Re
 /// <param name="State">One of <see cref="SmallerCopyStates"/></param>
 /// <param name="OriginalBytes">The size of the original</param>
 /// <param name="SmallerBytes">The size of the copy, 0 until it is made</param>
-/// <param name="PagesDone">Pages written so far</param>
-/// <param name="PagesTotal">Pages of the book</param>
+/// <param name="PagesDone">Pages written so far; while pages are tried out, the page images tried</param>
+/// <param name="PagesTotal">Pages of the book; while pages are tried out, the page images to try (0 until they are read)</param>
 /// <param name="CanDeleteOriginal">The server may delete the original; false in a library it only reads, where an admin deletes it by hand</param>
 /// <param name="Error">Why the copy could not be made</param>
 /// <param name="Choices">The copies to choose from, the recommended one first; null before the pages were tried out, empty when no copy would be worth it</param>

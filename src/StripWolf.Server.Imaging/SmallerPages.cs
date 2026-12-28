@@ -321,7 +321,8 @@ internal sealed class SmallerPages(Configuration configuration, long maxImagePix
             BitDepth = PngBitDepth.Bit4,
             // two pixels per byte: the filters for photos only get in the way of the compression
             FilterMethod = PngFilterMethod.None,
-            CompressionLevel = PngCompressionLevel.BestCompression,
+            // the best one takes five times as long on screentones for 2 per cent
+            CompressionLevel = PngCompressionLevel.DefaultCompression,
             TransparentColorMode = TransparentColorMode.Preserve,
             InterlaceMethod = PngInterlaceMode.None,
         });

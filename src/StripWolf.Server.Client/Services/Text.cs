@@ -271,6 +271,7 @@ public static class Text
     public static string MakeSmallerTry => L("MakeSmallerTry");
     public static string MakeSmallerOffer(long size, int pages) => F("MakeSmallerOffer_1", Bytes(size), PagesCount(pages));
     public static string MakeSmallerTrying => L("MakeSmallerTrying");
+    public static string MakeSmallerTryingPages(int done, int total) => F("MakeSmallerTrying_1", done, total);
     public static string MakeSmallerChoose => L("MakeSmallerChoose");
     public static string MakeSmallerNothing => L("MakeSmallerNothing");
     public static string SmallerChoice(string resolution) => resolution == SmallerCopyResolutions.Reduced ? L("SmallerChoiceReduced") : L("SmallerChoiceSame");

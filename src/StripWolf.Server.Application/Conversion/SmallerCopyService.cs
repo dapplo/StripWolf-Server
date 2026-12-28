@@ -115,7 +115,7 @@ public sealed class SmallerCopyService(
         {
             null => offer with { State = SmallerCopyState.Available },
             { Error: { } error } => offer with { State = SmallerCopyState.Failed, Error = error },
-            { Results: null } => offer with { State = SmallerCopyState.Trying },
+            { Results: null } => offer with { State = SmallerCopyState.Trying, PagesDone = trial.Done, PagesTotal = trial.Total },
             _ => offer with { State = SmallerCopyState.Available, Choices = Choices(info, trial), SamplePage = trial.SamplePage },
         };
     }
