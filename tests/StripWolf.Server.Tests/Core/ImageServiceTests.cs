@@ -5,6 +5,7 @@ using SixLabors.ImageSharp.Metadata.Profiles.Exif;
 using SixLabors.ImageSharp.Metadata.Profiles.Icc;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.Threading;
 
@@ -44,7 +45,7 @@ public class ImageServiceTests
         {
             using var source = new MemoryStream(bytes);
             using var destination = new MemoryStream();
-            var smaller = service.WriteSmaller(source, destination, reduce: false) is { MediaType: "image/jpeg" };
+            var smaller = service.WriteSmaller(source, destination, SmallerPages.Same) is { MediaType: "image/jpeg" };
             return (smaller, destination.ToArray());
         }
 
@@ -83,7 +84,7 @@ public class ImageServiceTests
         using var source = new MemoryStream(page);
         using var destination = new MemoryStream();
 
-        Assert.Equal(new SmallerImage(expected, FromInks: false), service.WriteSmaller(source, destination, reduce: true));
+        Assert.Equal(new SmallerImage(expected, FromInks: false), service.WriteSmaller(source, destination, SmallerPages.Reduced));
 
         var written = destination.ToArray();
         Assert.True(written.Length < page.Length);
@@ -121,11 +122,11 @@ public class ImageServiceTests
             image.Save(source, encoder);
             source.Position = 0;
             using var destination = new MemoryStream();
-            Assert.Null(service.WriteSmaller(source, destination, reduce: true));
+            Assert.Null(service.WriteSmaller(source, destination, SmallerPages.Reduced));
             Assert.Equal(source.ToArray(), destination.ToArray());
         }
         // a long strip is read at its width: it keeps its size
-        Assert.Null(StripWolf.Server.Application.Imaging.SmallerPageSize.Of(strip.Width, strip.Height));
+        Assert.Null(StripWolf.Server.Application.Imaging.SmallerPageSize.Of(strip.Width, strip.Height, SmallerPages.Reduced));
     }
 
     [Theory]
@@ -154,7 +155,7 @@ public class ImageServiceTests
         source.Position = 0;
         using var destination = new MemoryStream();
 
-        Assert.Equal(new SmallerImage("image/jpeg", FromInks: true), service.WriteSmaller(source, destination, reduce: false));
+        Assert.Equal(new SmallerImage("image/jpeg", FromInks: true), service.WriteSmaller(source, destination, SmallerPages.Same));
 
         using var after = Image.Load<Rgb24>(destination.ToArray());
         Assert.Equal(JpegColorType.YCbCrRatio420, after.Metadata.GetJpegMetadata().ColorType);
@@ -182,7 +183,19 @@ public class ImageServiceTests
     public void Only_a_page_far_larger_than_a_scan_is_scaled_down(int width, int height, int? newWidth, int? newHeight)
     {
         (int, int)? expected = newWidth is { } w && newHeight is { } h ? (w, h) : null;
-        Assert.Equal(expected, StripWolf.Server.Application.Imaging.SmallerPageSize.Of(width, height));
+        Assert.Equal(expected, StripWolf.Server.Application.Imaging.SmallerPageSize.Of(width, height, SmallerPages.Reduced));
+    }
+
+    [Theory]
+    [InlineData(2013, 3081, 1411, 2160)] // an ordinary scan
+    [InlineData(8283, 12733, 1405, 2160)]
+    [InlineData(4026, 3081, 2823, 2160)] // a double page
+    [InlineData(4000, 40000, 1280, 12800)] // a strip keeps a width that can be read
+    [InlineData(1600, 2460, null, null)] // hardly larger
+    public void The_smallest_pages_are_as_high_as_a_4k_screen(int width, int height, int? newWidth, int? newHeight)
+    {
+        (int, int)? expected = newWidth is { } w && newHeight is { } h ? (w, h) : null;
+        Assert.Equal(expected, StripWolf.Server.Application.Imaging.SmallerPageSize.Of(width, height, SmallerPages.Smallest));
     }
 
     [Theory]

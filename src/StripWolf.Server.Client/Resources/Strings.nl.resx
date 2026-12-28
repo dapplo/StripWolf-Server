@@ -201,6 +201,8 @@
   <data name="SmallerChoiceReducedNote" xml:space="preserve"><value>Heel grote pagina's worden verkleind tot het formaat van een gewone scan. Ze verschijnen ook sneller.</value></data>
   <data name="SmallerChoiceSame" xml:space="preserve"><value>Volledige resolutie</value></data>
   <data name="SmallerChoiceSameNote" xml:space="preserve"><value>Elke pagina houdt haar formaat, om ver in te zoomen.</value></data>
+  <data name="SmallerChoiceSmallest" xml:space="preserve"><value>Kleinste bestand</value></data>
+  <data name="SmallerChoiceSmallestNote" xml:space="preserve"><value>Pagina's worden verkleind tot de hoogte van een 4K-scherm: een hele pagina blijft scherp, maar bij het inzoomen verlies je details.</value></data>
   <data name="SmallerChoiceBytes_1" xml:space="preserve"><value>ongeveer {0}</value></data>
   <data name="SmallerChoiceRecommended" xml:space="preserve"><value>aanbevolen</value></data>
   <data name="SmallerSampleOriginal_1" xml:space="preserve"><value>Pagina {0} van het origineel</value></data>

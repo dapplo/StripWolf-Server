@@ -201,6 +201,8 @@
   <data name="SmallerChoiceReducedNote" xml:space="preserve"><value>Very large pages are scaled down to the size of an ordinary scan. They also show faster.</value></data>
   <data name="SmallerChoiceSame" xml:space="preserve"><value>Full resolution</value></data>
   <data name="SmallerChoiceSameNote" xml:space="preserve"><value>Every page keeps its size, for zooming in far.</value></data>
+  <data name="SmallerChoiceSmallest" xml:space="preserve"><value>Smallest file</value></data>
+  <data name="SmallerChoiceSmallestNote" xml:space="preserve"><value>Pages are scaled down to the height of a 4K screen: a whole page stays sharp, but you lose detail when you zoom in.</value></data>
   <data name="SmallerChoiceBytes_1" xml:space="preserve"><value>about {0}</value></data>
   <data name="SmallerChoiceRecommended" xml:space="preserve"><value>recommended</value></data>
   <data name="SmallerSampleOriginal_1" xml:space="preserve"><value>Page {0} of the original</value></data>

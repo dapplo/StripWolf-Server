@@ -201,6 +201,8 @@
   <data name="SmallerChoiceReducedNote" xml:space="preserve"><value>Sehr große Seiten werden auf die Größe eines normalen Scans verkleinert. Sie erscheinen auch schneller.</value></data>
   <data name="SmallerChoiceSame" xml:space="preserve"><value>Volle Auflösung</value></data>
   <data name="SmallerChoiceSameNote" xml:space="preserve"><value>Jede Seite behält ihre Größe, um weit hineinzuzoomen.</value></data>
+  <data name="SmallerChoiceSmallest" xml:space="preserve"><value>Kleinste Datei</value></data>
+  <data name="SmallerChoiceSmallestNote" xml:space="preserve"><value>Die Seiten werden auf die Höhe eines 4K-Bildschirms verkleinert: Eine ganze Seite bleibt scharf, beim Hineinzoomen fehlen Details.</value></data>
   <data name="SmallerChoiceBytes_1" xml:space="preserve"><value>etwa {0}</value></data>
   <data name="SmallerChoiceRecommended" xml:space="preserve"><value>empfohlen</value></data>
   <data name="SmallerSampleOriginal_1" xml:space="preserve"><value>Seite {0} des Originals</value></data>

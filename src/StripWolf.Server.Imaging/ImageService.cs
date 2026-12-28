@@ -6,6 +6,7 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
+using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Imaging;
 
@@ -40,7 +41,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
     private readonly PriorityGate _workers;
     private readonly Timer _releaseTimer;
     private readonly PrintPictures _printPictures;
-    private readonly SmallerPages _smallerPages;
+    private readonly SmallerPageWriter _smallerPages;
     private readonly ReducedImages _reducedImages;
     private int _active;
     private bool _disposed;
@@ -54,7 +55,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
         _configuration = ImageSharpConfigurations.Create(_options.MemoryPoolMegabytes);
         _printPictures = new PrintPictures(_configuration, _options.MaxImagePixels);
         _reducedImages = new ReducedImages(_configuration, _options.MaxImagePixels);
-        _smallerPages = new SmallerPages(_configuration, _options.MaxImagePixels, _printPictures, _reducedImages);
+        _smallerPages = new SmallerPageWriter(_configuration, _options.MaxImagePixels, _printPictures, _reducedImages);
         _workers = _options.BackgroundConcurrency is { } concurrency ? new PriorityGate(concurrency, reservedSlots: 1) : new PriorityGate(_options.MaxConcurrency, reservedSlots: 1);
         _releaseTimer = new Timer(_ => ReleaseIfIdle(), null, Timeout.Infinite, Timeout.Infinite);
     }
@@ -505,7 +506,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
         _printPictures.Draw(jpeg, profile, inverted, minWidth, minHeight);
 
     /// <inheritdoc />
-    public SmallerImage? WriteSmaller(Stream source, Stream destination, bool reduce)
+    public SmallerImage? WriteSmaller(Stream source, Stream destination, SmallerPages pages)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
@@ -515,7 +516,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
         {
             try
             {
-                if (_smallerPages.Write(source, destination, reduce) is { } written)
+                if (_smallerPages.Write(source, destination, pages) is { } written)
                 {
                     return written;
                 }

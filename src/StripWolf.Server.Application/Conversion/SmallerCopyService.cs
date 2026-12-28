@@ -131,7 +131,7 @@ public sealed class SmallerCopyService(
     /// the browser and the app, so it is the first choice where pages are that large.
     /// </summary>
     private List<SmallerTrialResult>? Choices(BookFileInfo info, SmallerTrial? trial) => trial?.Results?.Where(result =>
-        IsWorthwhile(info.FileSize, result.Bytes, WorthwhileShare)).OrderByDescending(result => result.Reduce).ToList();
+        IsWorthwhile(info.FileSize, result.Bytes, WorthwhileShare)).ToList();
 
     private bool IsWorthwhile(long original, long smaller, double share) =>
         smaller <= original * share && original - smaller >= WorthwhileBytes;
@@ -154,7 +154,7 @@ public sealed class SmallerCopyService(
             var jpeg = page.MediaType == "image/jpeg";
             var perPixel = jpeg ? JpegBytesPerPixel : PngBytesPerPixel;
             same += Math.Max(0, size - ((double)width * height * perPixel));
-            var (newWidth, newHeight) = SmallerPageSize.Of(width, height) is { } smaller ? smaller : (width, height);
+            var (newWidth, newHeight) = SmallerPageSize.Of(width, height, SmallerPages.Reduced) is { } smaller ? smaller : (width, height);
             canShrink |= newWidth < width;
             reduced += Math.Max(0, size - ((double)newWidth * newHeight * perPixel));
         }
@@ -180,19 +180,19 @@ public sealed class SmallerCopyService(
 
     /// <summary>The sample page of a trial as it would be in the copy; null when there is no such trial (any more)</summary>
     /// <exception cref="ServiceException">404 when the book is unknown.</exception>
-    public async Task<SmallerSampleImage?> SampleAsync(string bookId, bool reduce, LibraryAccess access, CancellationToken cancellationToken)
+    public async Task<SmallerSampleImage?> SampleAsync(string bookId, SmallerPages pages, LibraryAccess access, CancellationToken cancellationToken)
     {
         var info = await books.GetFileInfoAsync(bookId, access, cancellationToken) ?? throw ServiceException.NotFound();
-        return trials.Find(info)?.Results?.FirstOrDefault(result => result.Reduce == reduce)?.Sample;
+        return trials.Find(info)?.Results?.FirstOrDefault(result => result.Pages == pages)?.Sample;
     }
 
     private static ServiceException NotOffered() =>
         new(ServiceError.Conflict, "No smaller copy can be made: the book is not oversized, is no archive, or its library has no write folder");
 
     /// <summary>Has the smaller copy made, ahead of all background work</summary>
-    /// <param name="reduce">Pages far larger than a screen get less resolution</param>
+    /// <param name="pages">How large its pages are</param>
     /// <exception cref="ServiceException">404 when the book is unknown, 409 when no smaller copy is offered.</exception>
-    public async Task<SmallerCopyStatus> StartAsync(string bookId, bool reduce, LibraryAccess access, CancellationToken cancellationToken)
+    public async Task<SmallerCopyStatus> StartAsync(string bookId, SmallerPages pages, LibraryAccess access, CancellationToken cancellationToken)
     {
         var info = await books.GetFileInfoAsync(bookId, access, cancellationToken) ?? throw ServiceException.NotFound();
         var status = await StatusAsync(info, cancellationToken);
@@ -202,7 +202,7 @@ public sealed class SmallerCopyService(
         }
         if (status.State is SmallerCopyState.Available or SmallerCopyState.Failed)
         {
-            conversion.RequestSmaller(info, reduce);
+            conversion.RequestSmaller(info, pages);
         }
         return await StatusAsync(info, cancellationToken);
     }

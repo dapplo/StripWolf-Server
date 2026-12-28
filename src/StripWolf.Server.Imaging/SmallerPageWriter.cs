@@ -6,6 +6,7 @@ using SixLabors.ImageSharp.Metadata;
 using SixLabors.ImageSharp.Metadata.Profiles.Exif;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
+using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Imaging;
 
@@ -13,7 +14,7 @@ namespace StripWolf.Server.Imaging;
 /// Writes the pages of a smaller copy (<see cref="IImageProcessor.WriteSmaller"/>; the limits were measured on real books, see
 /// docs/architecture.md, "Smaller copies")
 /// </summary>
-internal sealed class SmallerPages(Configuration configuration, long maxImagePixels, PrintPictures printPictures, ReducedImages reducedImages)
+internal sealed class SmallerPageWriter(Configuration configuration, long maxImagePixels, PrintPictures printPictures, ReducedImages reducedImages)
 {
     /// <summary>At normal and at twice the size a page looks like its original (measured on scans of quality 98)</summary>
     private const int JpegQuality = 90;
@@ -55,7 +56,7 @@ internal sealed class SmallerPages(Configuration configuration, long maxImagePix
     /// Writes the page into <paramref name="destination"/> and says what it is; null, with nothing written, when it should stay
     /// as it is. Throws ImageSharp's exceptions for damaged images.
     /// </summary>
-    public SmallerImage? Write(Stream source, Stream destination, bool reduce)
+    public SmallerImage? Write(Stream source, Stream destination, SmallerPages pages)
     {
         var start = source.Position;
         var length = source.Length - start;
@@ -70,7 +71,7 @@ internal sealed class SmallerPages(Configuration configuration, long maxImagePix
         var gray = IsGray(info.Metadata);
         var alpha = HasAlpha(info.Metadata);
         var turned = info.Metadata.ExifProfile?.TryGetValue(ExifTag.Orientation, out var orientation) == true ? orientation.Value : (ushort)1;
-        var size = reduce ? Reduced(info.Width, info.Height, turned) : null;
+        var size = Reduced(info.Width, info.Height, turned, pages);
         var divisor = size is { } smaller ? DecodeDivisor(info.Size, smaller) : 1;
         // decoded whole a page of one channel may have more pixels than a colour page: the limit is about the memory it takes
         var fitsWhole = (long)info.Width * info.Height * (gray ? 1 : alpha ? 4 : 3) <= maxImagePixels * 3;
@@ -239,13 +240,13 @@ internal sealed class SmallerPages(Configuration configuration, long maxImagePix
     }
 
     /// <summary>The new size of the stored pixels, which the EXIF orientation may turn by a quarter for the reader</summary>
-    private static Size? Reduced(int width, int height, ushort orientation)
+    private static Size? Reduced(int width, int height, ushort orientation, SmallerPages pages)
     {
         if (orientation is < 5 or > 8)
         {
-            return SmallerPageSize.Of(width, height) is var (w, h) ? new Size(w, h) : null;
+            return SmallerPageSize.Of(width, height, pages) is var (w, h) ? new Size(w, h) : null;
         }
-        return SmallerPageSize.Of(height, width) is var (turnedWidth, turnedHeight) ? new Size(turnedHeight, turnedWidth) : null;
+        return SmallerPageSize.Of(height, width, pages) is var (turnedWidth, turnedHeight) ? new Size(turnedHeight, turnedWidth) : null;
     }
 
     private static void Resize(Image image, Size? size)

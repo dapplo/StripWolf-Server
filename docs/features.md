@@ -740,6 +740,8 @@ smaller** writes a few pages again and shows what you can choose from, each with
 - **Lighter pages** (recommended, for books with very large pages): those pages are scaled down to the size of an ordinary scan. They
   also show faster in the browser and the app.
 - **Full resolution**: every page keeps its size, for zooming in far.
+- **Smallest file**: every larger page is scaled down to the height of a 4K screen. A whole page stays sharp, but you lose detail when
+  you zoom in.
 
 The server picks the format for each page: colour pages stay in colour, black and white line art is stored with 16 greys. No page gets
 larger. Pages in printing colours (CMYK, as in files made for a print shop) get screen colours: they look the same on a screen, but the
