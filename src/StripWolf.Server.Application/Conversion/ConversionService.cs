@@ -39,8 +39,8 @@ public sealed record LibraryConversionCounts(int Waiting, int Running, int Faile
 /// PDF/EPUB is converted into the cache as <c>{bookId}-{stamp}.pinned.cbz</c>. Pinned CBZs use at most
 /// <see cref="CacheFolders.PinnedBudget"/> and are never evicted for other files; when that share is full the remaining books are
 /// counted (<see cref="ConversionOverview.NotPreConverted"/>) and converted on first use instead, so nothing churns.</item>
-/// <item><b>Smaller copies</b> (<see cref="RequestSmaller"/>, an admin's "Make smaller" on an oversized book): the JPEG pages are written
-/// again at the same resolution (<see cref="IImageProcessor.WriteSmallerJpeg"/>) into a CBZ stored like that of a library conversion,
+/// <item><b>Smaller copies</b> (<see cref="RequestSmaller"/>, an admin's "Make smaller" on an oversized book): the pages are written
+/// again, those far larger than a screen with less resolution when asked (<see cref="IImageProcessor.WriteSmaller"/>), into a CBZ stored like that of a library conversion,
 /// whatever the book's format and the library's options are. The original stays; <see cref="SmallerCopyService"/> goes back to it or
 /// lets the copy take its place.</item>
 /// </list>
@@ -100,13 +100,7 @@ public sealed class ConversionService(
     /// <summary>A half-written CBZ in a write folder that old was left by a server that was killed, and is deleted</summary>
     internal static readonly TimeSpan WritingLeftoverAge = TimeSpan.FromDays(1);
 
-    /// <summary>
-    /// JPEG quality of a smaller copy: at normal and at twice the size a page looks like its original (measured on scans of quality 98,
-    /// which become a bit over a quarter of their size)
-    /// </summary>
-    private const int SmallerJpegQuality = 90;
-
-    /// <summary>A smaller copy must have at most this share of the original's size, or it is not kept</summary>
+    /// <summary>A smaller copy with the same resolution must have at most this share of the original's size, or it is not kept</summary>
     private const double SmallerShare = 0.8;
 
     /// <summary>Failures kept for the admin view</summary>
@@ -175,6 +169,9 @@ public sealed class ConversionService(
 
         /// <summary>An admin asked to try anyway: PDF pages are rendered with <see cref="PdfLimits.Raised"/></summary>
         public bool RaisedLimits;
+
+        /// <summary>A smaller copy whose very large pages get less resolution</summary>
+        public bool Reduce;
         public int PagesDone;
         public int PagesTotal;
 
@@ -408,14 +405,14 @@ public sealed class ConversionService(
         {
             return null;
         }
-        bool smaller;
+        ConversionFailure? failed;
         lock (_lock)
         {
-            smaller = _failureLog.TryGetValue(bookId, out var failed) && failed.Kind == ConversionKinds.Smaller;
+            _failureLog.TryGetValue(bookId, out failed);
         }
-        if (smaller)
+        if (failed is { Kind: ConversionKinds.Smaller })
         {
-            RequestSmaller(info);
+            RequestSmaller(info, failed.Reduce);
             return GetStatus(info);
         }
         lock (_lock)
@@ -457,7 +454,8 @@ public sealed class ConversionService(
         info.MediaStatus == "READY" && info.PageCount > 0 && !info.Deleted && !PdfPages.IsPdf(info) && !PdfPages.IsEpub(info);
 
     /// <summary>Queues the smaller copy of a book ahead of all background work; nothing happens when it waits or runs already</summary>
-    public void RequestSmaller(BookFileInfo info)
+    /// <param name="reduce">Pages far larger than a screen get less resolution (<see cref="SmallerPageSize"/>)</param>
+    public void RequestSmaller(BookFileInfo info, bool reduce)
     {
         var key = SmallerKey(info.Id);
         lock (_lock)
@@ -468,7 +466,7 @@ public sealed class ConversionService(
             }
             _failures.Remove(key);
             _failureLog.Remove(info.Id);
-            Add(new Job(key, info.Id, info.LibraryId, ConversionKinds.Smaller, ConversionPriority.Requested, _sequence++));
+            Add(new Job(key, info.Id, info.LibraryId, ConversionKinds.Smaller, ConversionPriority.Requested, _sequence++) { Reduce = reduce });
         }
     }
 
@@ -593,7 +591,7 @@ public sealed class ConversionService(
     /// Writes the book's checked panels that are not from its file into a CBZ just made for the write folder (docs/panels.md), so a
     /// stored CBZ carries them and a new conversion keeps them. Nothing happens without such panels; a failure only costs the panels.
     /// </summary>
-    private async Task AddPanelsAsync(BookFileInfo info, string cbz, CancellationToken cancellationToken)
+    private async Task AddPanelsAsync(BookFileInfo info, string cbz, bool smaller, CancellationToken cancellationToken)
     {
         var stored = await panels.GetBookPanelsAsync(info.Id, cancellationToken);
         var edits = await panels.GetPageEditsAsync(info.Id, cancellationToken);
@@ -602,7 +600,8 @@ public sealed class ConversionService(
             return;
         }
         var pages = await books.GetPageInfosAsync(info.Id, LibraryAccess.System, cancellationToken) ?? [];
-        var filePages = Panels.PanelFilePages.Of(pages, stored, edits, page => ConvertedEntryName(info, page.Number, page.MediaType));
+        var written = smaller ? await background.Run(() => ConvertedPages.Read(comicFiles, cbz, pages, cancellationToken), cancellationToken) : pages;
+        var filePages = Panels.PanelFilePages.Of(written, stored, edits, page => smaller ? page.FileName : ConvertedEntryName(info, page.Number, page.MediaType));
         var withPanels = cbz + ".panels";
         try
         {
@@ -1385,7 +1384,7 @@ public sealed class ConversionService(
                 {
                     _failures[job.Key] = (DateTime.UtcNow, reason);
                     _failureLog[job.BookId] = new ConversionFailure(job.BookId, name, job.LibraryId, job.Kind, reason, DateTime.UtcNow, source,
-                        OverLimit: exception is PdfRenderLimitException, RaisedLimits: job.RaisedLimits);
+                        OverLimit: exception is PdfRenderLimitException, RaisedLimits: job.RaisedLimits, Reduce: job.Reduce);
                     PruneFailures();
                 }
             }
@@ -1728,7 +1727,8 @@ public sealed class ConversionService(
         return await StoreCbzAsync(job, book, library, stamp, previous, async temp =>
         {
             await WriteCbzAsync(book, temp, job, cancellationToken);
-            if (new FileInfo(temp).Length > book.Info.FileSize * SmallerShare)
+            // with less resolution the pages are also lighter to show, whatever the file saves
+            if (new FileInfo(temp).Length > book.Info.FileSize * (job.Reduce ? 1 : SmallerShare))
             {
                 throw new InvalidDataException("The copy would hardly be smaller than the original");
             }
@@ -1791,7 +1791,7 @@ public sealed class ConversionService(
         try
         {
             await write(temp);
-            await AddPanelsAsync(book.Info, temp, cancellationToken);
+            await AddPanelsAsync(book.Info, temp, smaller, cancellationToken);
             comicFiles.MarkOriginal(temp, originalName);
             LibraryFiles.MoveInto(source, temp, destination, overwrite: true);
         }
@@ -2005,8 +2005,8 @@ public sealed class ConversionService(
     /// The CBZ of a solid archive: one sequential pass over it (<see cref="IComicFiles.Repack"/>), the page images copied byte for byte as
     /// <c>0001.jpg</c> … in page order (stored, not deflated), the archive's own ComicInfo.xml unchanged (or one made from the book's
     /// metadata when it has none) and its other small metadata files. Bounded like the analysis (<see cref="ArchiveLimits"/>) and in
-    /// total by 20 times the file size plus 64 MiB, the bound uploads use. A smaller copy is written the same way, but for its JPEG
-    /// pages, which are written again (<see cref="IImageProcessor.WriteSmallerJpeg"/>).
+    /// total by 20 times the file size plus 64 MiB, the bound uploads use. A smaller copy is written the same way, but for its
+    /// pages, which are written again (<see cref="IImageProcessor.WriteSmaller"/>).
     /// </summary>
     private async Task WriteSolidCbzAsync(ReadableBook book, IReadOnlyList<BookPageInfo> pages, string destination, Job job, CancellationToken cancellationToken)
     {
@@ -2022,12 +2022,16 @@ public sealed class ConversionService(
             MaxTotalBytes = (book.Info.FileSize * 20) + (64L * 1024 * 1024),
             SpillDirectory = paths.ConversionTempPath,
             FallbackComicInfo = comicFiles.WriteComicInfo(comicInfo),
-            WritePage = smaller ? WriteSmallerPage : null,
         };
         using var asked = ExemptWhenAsked(job);
         await background.Run(() =>
         {
             using var archive = comicFiles.Open(book.Path, null, format);
+            if (smaller)
+            {
+                var reduce = job.Reduce && SmallerPagesMayShrink(archive);
+                repackOptions = repackOptions with { WritePage = (page, image, target) => WriteSmallerPage(page, image, target, reduce) };
+            }
             if (!archive.IsSolid && !smaller)
             {
                 logger.LogInformation("Book {BookId} is no longer a solid archive; it is converted anyway", book.Info.Id);
@@ -2042,18 +2046,14 @@ public sealed class ConversionService(
         }, cancellationToken);
     }
 
-    /// <summary>A page of a smaller copy: a JPEG (by the name its media type gave it) is written again, everything else is copied</summary>
-    private void WriteSmallerPage(RepackPage page, Stream image, Stream target)
-    {
-        if (page.TargetName.EndsWith(".jpg", StringComparison.Ordinal))
-        {
-            images.WriteSmallerJpeg(image, target, SmallerJpegQuality);
-        }
-        else
-        {
-            image.CopyTo(target);
-        }
-    }
+    /// <summary>
+    /// The panel frames of an ACBF document are in pixels of the pages: those keep their size, so the frames keep their place
+    /// </summary>
+    internal static bool SmallerPagesMayShrink(IComicArchive archive) => !archive.Entries.Any(entry => AcbfParser.IsAcbfFileName(entry.Name));
+
+    /// <summary>Writes a page of a smaller copy and returns its entry name, which has the ending of the format it has now</summary>
+    private string WriteSmallerPage(RepackPage page, Stream image, Stream target, bool reduce) =>
+        images.WriteSmaller(image, target, reduce) is { } mediaType ? Path.GetFileNameWithoutExtension(page.TargetName) + Extension(mediaType) : page.TargetName;
 
     /// <summary>
     /// True when a file that is no book yet (a file of an import folder) is converted to CBZ before it is placed, as the library's

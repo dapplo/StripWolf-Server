@@ -55,8 +55,9 @@ public sealed record ConversionJob(string BookId, string Name, string LibraryId,
 /// <param name="Source">One of <see cref="ConversionSources"/>, "" when the book is gone</param>
 /// <param name="OverLimit">A PDF page was over a limit (image size, objects, render time): an admin may try it with raised limits</param>
 /// <param name="RaisedLimits">It failed although it was tried with raised limits</param>
+/// <param name="Reduce">It was a smaller copy with less resolution</param>
 public sealed record ConversionFailure(string BookId, string Name, string LibraryId, string Kind, string Reason, DateTime Time, string Source = "",
-    bool OverLimit = false, bool RaisedLimits = false);
+    bool OverLimit = false, bool RaisedLimits = false, bool Reduce = false);
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/conversions</c> (admins): the conversion worker at a glance.

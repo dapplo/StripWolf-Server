@@ -66,6 +66,36 @@ public static class CoreTestFiles
         return stream.ToArray();
     }
 
+    /// <summary>
+    /// A page of a digital manga: an 8-bit grey PNG that is almost only black and white dots and lines, with a little noise. With
+    /// <paramref name="shaded"/> one part of it is a soft shade instead, with <paramref name="accent"/> one has a colour.
+    /// </summary>
+    public static byte[] MangaPng(int width, int height, bool shaded = false, bool accent = false)
+    {
+        var random = new Random(7);
+        byte Grey(int x, int y)
+        {
+            if (shaded && x < width / 2 && y < height / 2)
+            {
+                return (byte)(40 + (x * 300 / width) + (y * 60 / height));
+            }
+            var dot = ((x % 16) - 8) * ((x % 16) - 8) + ((y % 16) - 8) * ((y % 16) - 8) < 8 + (40 * y / height);
+            return (byte)(dot ? random.Next(0, 6) : 255 - random.Next(0, 6));
+        }
+        using var stream = new MemoryStream();
+        using var image = new Image<Rgb24>(width, height);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var grey = Grey(x, y);
+                image[x, y] = accent && x < 200 && y < 200 ? new Rgb24(220, 20, 20) : new Rgb24(grey, grey, grey);
+            }
+        }
+        image.Save(stream, new PngEncoder { ColorType = accent ? PngColorType.Rgb : PngColorType.Grayscale, BitDepth = PngBitDepth.Bit8 });
+        return stream.ToArray();
+    }
+
     public static byte[] Png(int width, int height, Rgba32? color = null)
     {
         using var image = new Image<Rgba32>(width, height, color ?? new Rgba32(40, 60, 200, 128));

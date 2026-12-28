@@ -233,6 +233,7 @@ public static class Composition
         services.AddSingleton<OriginalReplacement>();
         services.AddSingleton<LibraryScanner>();
         services.AddSingleton<OriginalsService>();
+        services.AddSingleton<SmallerCopyTrials>();
         services.AddSingleton<SmallerCopyService>();
         // file watchers of the libraries with watchForChanges (started and checked by the Scheduler)
         services.AddSingleton<LibraryWatcher>();

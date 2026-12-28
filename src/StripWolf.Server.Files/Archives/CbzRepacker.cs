@@ -57,6 +57,8 @@ public static class CbzRepacker
             list.Add(i);
         }
         var metadata = SelectMetadata(archive, positions, options);
+        // the pages with the names they get in the CBZ
+        var renamed = pages.ToArray();
 
         var spillFolder = Path.Join(options.SpillDirectory, "repack-" + Guid.NewGuid().ToString("N"));
         var spilled = new Dictionary<int, string>();
@@ -71,16 +73,27 @@ public static class CbzRepacker
 
             void WritePage(int position, Stream source)
             {
-                using var target = zip.CreateEntry(pages[position].TargetName, CompressionLevel.NoCompression).Open();
-                if (options.WritePage is not { } write)
+                if (options.WritePage is { } write)
                 {
-                    Copy(source, target);
+                    using var image = new PooledBufferStream();
+                    Copy(source, image);
+                    image.Position = 0;
+                    WriteAnew(position, image, write);
                     return;
                 }
-                using var image = new PooledBufferStream();
-                Copy(source, image);
-                image.Position = 0;
-                write(pages[position], image, target);
+                using var target = zip.CreateEntry(pages[position].TargetName, CompressionLevel.NoCompression).Open();
+                Copy(source, target);
+            }
+
+            void WriteAnew(int position, Stream image, Func<RepackPage, Stream, Stream, string> write)
+            {
+                // its name is known only once it is written
+                using var written = new PooledBufferStream();
+                var name = write(pages[position], image, written);
+                renamed[position] = pages[position] with { TargetName = name };
+                written.Position = 0;
+                using var target = zip.CreateEntry(name, CompressionLevel.NoCompression).Open();
+                written.CopyTo(target);
             }
 
             void Copy(Stream source, Stream target)
@@ -102,15 +115,15 @@ public static class CbzRepacker
                 while (next < pages.Count && spilled.TryGetValue(next, out var file))
                 {
                     using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan))
-                    using (var target = zip.CreateEntry(pages[next].TargetName, CompressionLevel.NoCompression).Open())
                     {
                         // already counted against the total when it was spilled
                         if (options.WritePage is { } write)
                         {
-                            write(pages[next], stream, target);
+                            WriteAnew(next, stream, write);
                         }
                         else
                         {
+                            using var target = zip.CreateEntry(pages[next].TargetName, CompressionLevel.NoCompression).Open();
                             stream.CopyTo(target, buffer.Length);
                         }
                     }
@@ -133,7 +146,7 @@ public static class CbzRepacker
                     if (ReadSmall(stream, isAcbf ? options.MaxAcbfBytes : options.MaxMetadataFileBytes) is { } bytes)
                     {
                         total += bytes.Length;
-                        metadataBytes[entry.Index] = isAcbf ? RenamePages(bytes, entry.Name, pages, options) : bytes;
+                        metadataBytes[entry.Index] = bytes;
                     }
                     return;
                 }
@@ -180,14 +193,15 @@ public static class CbzRepacker
             {
                 if (metadataBytes.TryGetValue(index, out var bytes))
                 {
-                    WriteSmall(zip, name, bytes);
+                    // after the pages: their names are final now
+                    WriteSmall(zip, name, AcbfParser.IsAcbfFileName(name) ? RenamePages(bytes, archive.Entries.First(entry => entry.Index == index).Name, renamed, options) : bytes);
                     kept.Add(name);
                 }
             }
             if (archive is AcbfBookArchive acbf)
             {
                 var names = new Dictionary<string, string>(StringComparer.Ordinal);
-                foreach (var page in pages)
+                foreach (var page in renamed)
                 {
                     names.TryAdd(page.EntryName, page.TargetName);
                 }

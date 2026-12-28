@@ -40,6 +40,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
     private readonly PriorityGate _workers;
     private readonly Timer _releaseTimer;
     private readonly PrintPictures _printPictures;
+    private readonly SmallerPages _smallerPages;
     private int _active;
     private bool _disposed;
 
@@ -51,6 +52,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxImagePixels, 1, nameof(options));
         _configuration = ImageSharpConfigurations.Create(_options.MemoryPoolMegabytes);
         _printPictures = new PrintPictures(_configuration, _options.MaxImagePixels);
+        _smallerPages = new SmallerPages(_configuration, _options.MaxImagePixels);
         _workers = _options.BackgroundConcurrency is { } concurrency ? new PriorityGate(concurrency, reservedSlots: 1) : new PriorityGate(_options.MaxConcurrency, reservedSlots: 1);
         _releaseTimer = new Timer(_ => ReleaseIfIdle(), null, Timeout.Infinite, Timeout.Infinite);
     }
@@ -492,53 +494,29 @@ public sealed class ImageService : IImageProcessor, IDisposable
         _printPictures.Draw(jpeg, profile, inverted, minWidth, minHeight);
 
     /// <inheritdoc />
-    public bool WriteSmallerJpeg(Stream source, Stream destination, int quality)
+    public string? WriteSmaller(Stream source, Stream destination, bool reduce)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
         ObjectDisposedException.ThrowIf(_disposed, this);
         var start = source.Position;
-        var length = source.Length - start;
-        using var smaller = new PooledBufferStream();
-        if (length <= MaxSourceBytes && TryEncodeSmaller(source, smaller, quality) && smaller.Length <= length * SmallerJpegShare)
+        if (source.Length - start <= MaxSourceBytes)
         {
-            smaller.Position = 0;
-            smaller.CopyTo(destination);
-            return true;
+            try
+            {
+                if (_smallerPages.Write(source, destination, reduce) is { } mediaType)
+                {
+                    return mediaType;
+                }
+            }
+            catch (Exception exception) when (IsImageFormatException(exception))
+            {
+                // damaged, or a kind ImageSharp does not decode: copied as it is
+            }
         }
         source.Position = start;
         source.CopyTo(destination);
-        return false;
-    }
-
-    /// <summary>A JPEG written again must have at most this share of its bytes, or it stays as it is: another generation of loss for nothing</summary>
-    private const double SmallerJpegShare = 0.8;
-
-    private bool TryEncodeSmaller(Stream source, Stream destination, int quality)
-    {
-        var start = source.Position;
-        try
-        {
-            var info = Image.Identify(new DecoderOptions { Configuration = _configuration, MaxFrames = 1 }, source);
-            source.Position = start;
-            if (info.Metadata.DecodedImageFormat is not JpegFormat || (long)info.Width * info.Height > _options.MaxImagePixels
-                || info.Metadata.GetJpegMetadata().ColorType is JpegColorType.Cmyk or JpegColorType.Ycck)
-            {
-                return false;
-            }
-            var gray = info.Metadata.GetJpegMetadata().ColorType == JpegColorType.Luminance;
-            using var image = Image.Load<Rgb24>(new DecoderOptions { Configuration = _configuration, MaxFrames = 1 }, source);
-            image.Save(destination, new JpegEncoder
-            {
-                Quality = Math.Clamp(quality, 1, 100),
-                ColorType = gray ? JpegColorType.Luminance : JpegColorType.YCbCrRatio420,
-            });
-            return true;
-        }
-        catch (Exception exception) when (IsImageFormatException(exception))
-        {
-            return false;
-        }
+        return null;
     }
 
     /// <summary>

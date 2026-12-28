@@ -1,4 +1,5 @@
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
@@ -40,7 +41,7 @@ public class ImageServiceTests
         {
             using var source = new MemoryStream(bytes);
             using var destination = new MemoryStream();
-            var smaller = service.WriteSmallerJpeg(source, destination, 90);
+            var smaller = service.WriteSmaller(source, destination, reduce: false) == "image/jpeg";
             return (smaller, destination.ToArray());
         }
 
@@ -66,6 +67,78 @@ public class ImageServiceTests
         {
             Assert.Equal((false, other.Length), (Write(other).Smaller, Write(other).Written.Length));
         }
+    }
+
+    [Theory]
+    [InlineData(false, false, "image/png")] // dots and lines: 16 greys
+    [InlineData(true, false, "image/jpeg")] // a soft shade would show steps
+    [InlineData(false, true, "image/jpeg")] // a small part in colour stays in colour
+    public void A_very_large_page_gets_less_resolution_and_the_format_that_suits_it(bool shaded, bool accent, string expected)
+    {
+        using var service = new ImageService();
+        var page = CoreTestFiles.MangaPng(2880, 4608, shaded, accent);
+        using var source = new MemoryStream(page);
+        using var destination = new MemoryStream();
+
+        Assert.Equal(expected, service.WriteSmaller(source, destination, reduce: true));
+
+        var written = destination.ToArray();
+        Assert.True(written.Length < page.Length);
+        using Image<Rgb24> before = Image.Load<Rgb24>(page), after = Image.Load<Rgb24>(written);
+        Assert.Equal((1920, 3072), (after.Width, after.Height));
+        if (expected == "image/png")
+        {
+            Assert.Equal((PngColorType.Grayscale, PngBitDepth.Bit4), (after.Metadata.GetPngMetadata().ColorType, after.Metadata.GetPngMetadata().BitDepth));
+            // the middle of a dot (the original's 1448, 4488) and the paper between four of them
+            Assert.InRange(after[965, 2992].R, 0, 34);
+            Assert.InRange(after[960, 10].R, 238, 255);
+        }
+        if (accent)
+        {
+            Assert.InRange(after[60, 60].R - after[60, 60].G, 150, 255);
+        }
+        if (shaded)
+        {
+            Assert.InRange(Math.Abs(after[400, 600].R - before[600, 900].R), 0, 4);
+        }
+    }
+
+    [Fact]
+    public void A_page_that_cannot_be_written_again_faithfully_stays_as_it_is()
+    {
+        using var service = new ImageService();
+        using var strip = new Image<Rgb24>(800, 9000, new Rgb24(200, 30, 30));
+        using var transparent = new Image<Rgba32>(2880, 4608, new Rgba32(200, 30, 30, 120));
+        using var cmyk = new Image<Rgb24>(2880, 4608, new Rgb24(200, 30, 30));
+        foreach (var (image, encoder) in new (Image, SixLabors.ImageSharp.Formats.IImageEncoder)[]
+        {
+            (transparent, new PngEncoder { CompressionLevel = PngCompressionLevel.NoCompression }),
+            (cmyk, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 100, ColorType = SixLabors.ImageSharp.Formats.Jpeg.JpegColorType.Cmyk }),
+        })
+        {
+            using var source = new MemoryStream();
+            image.Save(source, encoder);
+            source.Position = 0;
+            using var destination = new MemoryStream();
+            Assert.Null(service.WriteSmaller(source, destination, reduce: true));
+            Assert.Equal(source.ToArray(), destination.ToArray());
+        }
+        // a long strip is read at its width: it keeps its size
+        Assert.Null(StripWolf.Server.Application.Imaging.SmallerPageSize.Of(strip.Width, strip.Height));
+    }
+
+    [Theory]
+    [InlineData(3840, 5513, 2140, 3072)]
+    [InlineData(7680, 5513, 4280, 3072)] // a double page
+    [InlineData(10115, 14450, 2150, 3072)]
+    [InlineData(4000, 40000, 1920, 19200)] // a strip keeps a width that can be read
+    [InlineData(2039, 3067, null, null)]
+    [InlineData(2560, 3612, null, null)] // hardly larger
+    [InlineData(0, 0, null, null)]
+    public void Only_a_page_far_larger_than_a_scan_is_scaled_down(int width, int height, int? newWidth, int? newHeight)
+    {
+        (int, int)? expected = newWidth is { } w && newHeight is { } h ? (w, h) : null;
+        Assert.Equal(expected, StripWolf.Server.Application.Imaging.SmallerPageSize.Of(width, height));
     }
 
     [Theory]

@@ -9,6 +9,9 @@ public static class SmallerCopyStates
     /// <summary>The book is oversized and a smaller copy can be made</summary>
     public const string Available = "AVAILABLE";
 
+    /// <summary>A few pages are being tried out, to say what a smaller copy would be like</summary>
+    public const string Trying = "TRYING";
+
     /// <summary>The copy waits for the conversion that runs now</summary>
     public const string Queued = "QUEUED";
 
@@ -22,15 +25,34 @@ public static class SmallerCopyStates
     public const string Failed = "FAILED";
 }
 
+/// <summary>The values of <see cref="SmallerCopyChoiceDto.Resolution"/></summary>
+public static class SmallerCopyResolutions
+{
+    /// <summary>Pages far larger than a screen shows are scaled down; the others keep their size</summary>
+    public const string Reduced = "REDUCED";
+
+    /// <summary>Every page keeps its size</summary>
+    public const string Same = "SAME";
+}
+
+/// <summary>A smaller copy to choose</summary>
+/// <param name="Resolution">One of <see cref="SmallerCopyResolutions"/></param>
+/// <param name="Bytes">Its expected size</param>
+/// <param name="Recommended">The one the server would take</param>
+public sealed record SmallerCopyChoiceDto(string Resolution, long Bytes, bool Recommended);
+
 /// <summary>
-/// <c>GET /api/stripwolf/v1/admin/books/{id}/smaller</c>: the smaller copy of an oversized book, whose JPEG pages were written again at
-/// the same resolution. <c>POST</c> makes it, <c>DELETE</c> goes back to the original, <c>POST …/smaller/keep</c> deletes the original.
+/// <c>GET /api/stripwolf/v1/admin/books/{id}/smaller</c>: the smaller copy of an oversized book, whose pages were written again with
+/// fewer bytes. <c>POST …/smaller/samples</c> tries out a few pages for the choices, <c>POST</c> makes it, <c>DELETE</c> goes back to the original, <c>POST …/smaller/keep</c> deletes the original.
 /// </summary>
 /// <param name="State">One of <see cref="SmallerCopyStates"/></param>
 /// <param name="OriginalBytes">The size of the original</param>
-/// <param name="SmallerBytes">The size of the copy, before it is made an estimate; 0 when none is offered</param>
+/// <param name="SmallerBytes">The size of the copy, 0 until it is made</param>
 /// <param name="PagesDone">Pages written so far</param>
 /// <param name="PagesTotal">Pages of the book</param>
 /// <param name="CanDeleteOriginal">The server may delete the original; false in a library it only reads, where an admin deletes it by hand</param>
 /// <param name="Error">Why the copy could not be made</param>
-public sealed record SmallerCopyDto(string State, long OriginalBytes, long SmallerBytes, int PagesDone, int PagesTotal, bool CanDeleteOriginal, string? Error = null);
+/// <param name="Choices">The copies to choose from, the recommended one first; null before the pages were tried out, empty when no copy would be worth it</param>
+/// <param name="SamplePage">The page <c>GET …/smaller/samples/{resolution}</c> shows, 0 without choices</param>
+public sealed record SmallerCopyDto(string State, long OriginalBytes, long SmallerBytes, int PagesDone, int PagesTotal, bool CanDeleteOriginal, string? Error = null,
+    IReadOnlyList<SmallerCopyChoiceDto>? Choices = null, int SamplePage = 0);

@@ -139,9 +139,9 @@ public sealed class PageFiles(
             {
                 var file = new FileInfo(cbz);
                 var converted = await archives.AcquireAsync(cbz, file.Length, file.LastWriteTimeUtc, BookFormat.Cbz, cancellationToken);
-                if (converted.Archive.FindEntry(ConversionService.PageEntryName(page.Number, page.MediaType)) is { } convertedEntry)
+                if (ConvertedPages.Find(converted.Archive, page.Number, page.MediaType) is { } found)
                 {
-                    return (converted, convertedEntry);
+                    return (converted, found.Entry);
                 }
                 converted.Dispose();
             }
@@ -158,6 +158,28 @@ public sealed class PageFiles(
         }
         lease.Dispose();
         throw ServiceException.NotFound("Book analysis failed");
+    }
+
+    /// <summary>The page with the media type it is read with: in a book's smaller copy it may have another format than in the original</summary>
+    public async Task<BookPageInfo> AsReadAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
+    {
+        if (!book.Info.Smaller)
+        {
+            return page;
+        }
+        try
+        {
+            var (lease, entry) = await OpenPageAsync(book, page, cancellationToken);
+            using (lease)
+            {
+                return ConvertedPages.Find(lease.Archive, page.Number, page.MediaType) is { } found && found.Entry.Name == entry.Name ? page with { MediaType = found.MediaType } : page;
+            }
+        }
+        catch (Exception exception) when (exception is ArchiveException or InvalidDataException or NotSupportedException or IOException)
+        {
+            // reading the page reports it
+            return page;
+        }
     }
 
     /// <summary>The CBZ the pages are read from in place of the book's own file: its smaller copy, or the converted CBZ of a solid archive or ACBF</summary>

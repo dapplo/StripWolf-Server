@@ -67,13 +67,15 @@ public interface IImageProcessor
     Task<ImageDetails> EncodeAsJpegAsync(PdfPageImage page, int quality, Stream destination, CancellationToken cancellationToken = default, WorkPriority priority = WorkPriority.Interactive);
 
     /// <summary>
-    /// Writes a JPEG again with <paramref name="quality"/> and halved colour planes (4:2:0) at the same resolution, with its colour
-    /// profile and orientation: scans are often stored with far more bytes than anyone can see. Writes the image unchanged when the
-    /// new one is not at least a fifth smaller, or when it is not a plain JPEG (<see cref="IsPlainJpeg"/>) or cannot be decoded. Runs on
-    /// the calling thread without a worker slot. <paramref name="source"/> must be seekable and is read from its position.
+    /// Writes a page image with fewer bytes (docs/architecture.md, "Smaller copies"), in the format that suits it: a page without
+    /// colour and without soft shading (line art, screentones) as a PNG of 16 greys, every other one as a JPEG of quality 90 with halved
+    /// colour planes. With <paramref name="reduce"/> a page far larger than a screen shows is scaled down first
+    /// (<see cref="SmallerPageSize"/>). The image is written unchanged when the new one would hardly be smaller, or when it cannot be written
+    /// again faithfully: printing inks (CMYK), transparency, an animation, too many pixels, damaged data. Runs on the calling
+    /// thread without a worker slot. <paramref name="source"/> must be seekable and is read from its position.
     /// </summary>
-    /// <returns>True when the smaller image was written, false when the image was copied unchanged.</returns>
-    bool WriteSmallerJpeg(Stream source, Stream destination, int quality);
+    /// <returns>The media type of the new image (<c>image/jpeg</c> or <c>image/png</c>), null when the image was copied unchanged.</returns>
+    string? WriteSmaller(Stream source, Stream destination, bool reduce);
 
     /// <summary>
     /// The picture of a print PDF, a sequential JPEG of the four printing inks (CMYK or YCCK) with their colour profile, in

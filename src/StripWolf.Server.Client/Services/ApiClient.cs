@@ -1395,8 +1395,15 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>The smaller copy of an oversized book: offered, being made or in use (admins)</summary>
     public Task<SmallerCopyDto> SmallerCopyAsync(string bookId, CancellationToken ct = default) => GetAsync(SmallerUrl(bookId), AdminJsonContext.Default.SmallerCopyDto, ct);
 
+    /// <summary>Tries out a few pages in the background: what the smaller copies to choose from would be like (admins)</summary>
+    public Task<SmallerCopyDto> TrySmallerAsync(string bookId) => PostJsonTextAsync(SmallerUrl(bookId) + "/samples", "{}", AdminJsonContext.Default.SmallerCopyDto);
+
+    /// <summary>The page tried out as it would be in the smaller copy of this resolution (admins)</summary>
+    public string SmallerSampleUrl(string bookId, string resolution) => $"{SmallerUrl(bookId)}/samples/{Esc(resolution)}";
+
     /// <summary>Has the smaller copy made in the background (admins)</summary>
-    public Task<SmallerCopyDto> MakeSmallerAsync(string bookId) => PostJsonTextAsync(SmallerUrl(bookId), "{}", AdminJsonContext.Default.SmallerCopyDto);
+    /// <param name="resolution">One of <see cref="SmallerCopyResolutions"/></param>
+    public Task<SmallerCopyDto> MakeSmallerAsync(string bookId, string resolution) => PostJsonTextAsync($"{SmallerUrl(bookId)}?resolution={Esc(resolution)}", "{}", AdminJsonContext.Default.SmallerCopyDto);
 
     /// <summary>Back to the original: the smaller copy is deleted, or taken off the queue (admins)</summary>
     public Task DiscardSmallerAsync(string bookId) => SendAsync(HttpMethod.Delete, SmallerUrl(bookId));

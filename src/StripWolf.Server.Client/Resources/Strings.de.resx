@@ -191,7 +191,19 @@
   <data name="CbzFailed" xml:space="preserve"><value>Die Umwandlung in CBZ ist fehlgeschlagen.</value></data>
   <data name="ConvertedNote" xml:space="preserve"><value>Der Server hat dieses Buch in CBZ umgewandelt und im Schreibordner der Bibliothek gespeichert: Seiten und CBZ-Downloads kommen von dort. Die Originaldatei ist unverändert.</value></data>
   <data name="MakeSmaller" xml:space="preserve"><value>Kleiner machen</value></data>
-  <data name="MakeSmallerOffer_1" xml:space="preserve"><value>Diese Datei ist ungewöhnlich groß: {0} für {1}. Eine kleinere Kopie mit derselben Auflösung bräuchte etwa {2}. Das Original bleibt, bis du es löschst.</value></data>
+  <data name="MakeSmallerTry" xml:space="preserve"><value>Verkleinern ausprobieren</value></data>
+  <data name="MakeSmallerOffer_1" xml:space="preserve"><value>Diese Datei ist ungewöhnlich groß: {0} für {1}.</value></data>
+  <data name="MakeSmallerTrying" xml:space="preserve"><value>Ein paar Seiten werden ausprobiert…</value></data>
+  <data name="MakeSmallerChoose" xml:space="preserve"><value>Wähle eine kleinere Kopie. Das Original bleibt, bis du es löschst.</value></data>
+  <data name="MakeSmallerNothing" xml:space="preserve"><value>Ein paar Seiten wurden ausprobiert: Eine kleinere Kopie würde kaum etwas sparen.</value></data>
+  <data name="SmallerChoiceReduced" xml:space="preserve"><value>Leichtere Seiten</value></data>
+  <data name="SmallerChoiceReducedNote" xml:space="preserve"><value>Sehr große Seiten werden auf die Größe eines normalen Scans verkleinert. Sie erscheinen auch schneller.</value></data>
+  <data name="SmallerChoiceSame" xml:space="preserve"><value>Volle Auflösung</value></data>
+  <data name="SmallerChoiceSameNote" xml:space="preserve"><value>Jede Seite behält ihre Größe, um weit hineinzuzoomen.</value></data>
+  <data name="SmallerChoiceBytes_1" xml:space="preserve"><value>etwa {0}</value></data>
+  <data name="SmallerChoiceRecommended" xml:space="preserve"><value>empfohlen</value></data>
+  <data name="SmallerSampleOriginal_1" xml:space="preserve"><value>Seite {0} des Originals</value></data>
+  <data name="SmallerSampleCopy" xml:space="preserve"><value>Dieselbe Seite in der kleineren Kopie</value></data>
   <data name="MakeSmallerQueued" xml:space="preserve"><value>Die kleinere Kopie wird erstellt, sobald die laufende Umwandlung fertig ist.</value></data>
   <data name="MakeSmallerRunning_1" xml:space="preserve"><value>Kleinere Kopie wird erstellt: {0} von {1} Seiten…</value></data>
   <data name="MakeSmallerFailed_1" xml:space="preserve"><value>Die kleinere Kopie konnte nicht erstellt werden, das Original ist unverändert. {0}</value></data>

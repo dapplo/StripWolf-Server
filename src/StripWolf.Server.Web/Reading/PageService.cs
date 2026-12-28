@@ -74,6 +74,7 @@ public sealed class PageService(
             await WritePdfPageAsync(context, book, page, target == ImageTargetFormat.Png);
             return;
         }
+        page = await files.AsReadAsync(book, page, context.RequestAborted);
         if (target is null && contentNegotiation)
         {
             target = Negotiate(context.Request, page.MediaType);

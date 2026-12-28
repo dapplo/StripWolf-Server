@@ -130,6 +130,8 @@ public sealed class PanelService(
         }
         var pages = names is not null
             ? PanelFilePages.Of(pageList, stored, edits, page => names[page.Number])
+            : info.Smaller
+            ? PanelFilePages.Of(ConvertedPages.Read(comicFiles, target.Path!, pageList, cancellationToken), stored, edits, page => page.FileName)
             : PanelFilePages.Of(pageList, stored, edits, page => ConversionService.ConvertedEntryName(info, page.Number, page.MediaType));
 
         PanelFileResult result;

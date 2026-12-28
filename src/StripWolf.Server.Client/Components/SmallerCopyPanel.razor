@@ -7,10 +7,11 @@
         @switch (copy.State)
         {
             case SmallerCopyStates.Available:
-                <p>@Text.MakeSmallerOffer(copy.OriginalBytes, copy.PagesTotal, copy.SmallerBytes)</p>
-                <div class="btn-row">
-                    <button type="button" class="btn small" disabled="@_busy" data-testid="make-smaller" @onclick="MakeAsync">@Text.MakeSmaller</button>
-                </div>
+                <p>@Text.MakeSmallerOffer(copy.OriginalBytes, copy.PagesTotal) @(copy.Choices is null ? "" : copy.Choices.Count == 0 ? Text.MakeSmallerNothing : Text.MakeSmallerChoose)</p>
+                @ChoicesOf(copy)
+                break;
+            case SmallerCopyStates.Trying:
+                <p role="status">@Text.MakeSmallerTrying</p>
                 break;
             case SmallerCopyStates.Queued:
                 <p role="status">@Text.MakeSmallerQueued</p>
@@ -23,9 +24,7 @@
                 break;
             case SmallerCopyStates.Failed:
                 <p role="status">@Text.MakeSmallerFailed(copy.Error ?? "")</p>
-                <div class="btn-row">
-                    <button type="button" class="btn small" disabled="@_busy" data-testid="make-smaller" @onclick="MakeAsync">@Text.MakeSmaller</button>
-                </div>
+                @ChoicesOf(copy)
                 break;
             case SmallerCopyStates.Ready:
                 <p>@Text.SmallerCopyReady(copy.SmallerBytes, copy.OriginalBytes) @(copy.CanDeleteOriginal ? Text.SmallerCopyCheck : Text.SmallerCopyReadOnly)</p>
@@ -51,6 +50,48 @@
 }
 
 @code {
+    /// <summary>The button that tries out a few pages; afterwards the copies to choose from, with a page beside its original</summary>
+    private RenderFragment ChoicesOf(SmallerCopyDto copy) => copy.Choices is not { } choices
+        ? @<div class="btn-row">
+            <button type="button" class="btn small" disabled="@_busy" data-testid="try-smaller" @onclick="TryOutAsync">@Text.MakeSmallerTry</button>
+        </div>
+        : choices.Count == 0 ? @<text></text>
+        : @<div class="smaller-choices">
+            <fieldset>
+                <legend class="sr-only">@Text.MakeSmaller</legend>
+                @foreach (var choice in choices)
+                {
+                    <label>
+                        <input type="radio" name="smaller-copy" checked="@(choice.Resolution == Chosen(choices))" data-testid="smaller-choice-@choice.Resolution"
+                               @onchange="() => _chosen = choice.Resolution" />
+                        <span>
+                            <strong>@Text.SmallerChoice(choice.Resolution)</strong> · @Text.SmallerChoiceBytes(choice.Bytes)@if (choice.Recommended && choices.Count > 1) {<text> · @Text.SmallerChoiceRecommended</text>}
+                            <br />@Text.SmallerChoiceNote(choice.Resolution)
+                        </span>
+                    </label>
+                }
+            </fieldset>
+            @if (Session.CanReadPages)
+            {
+                <div class="smaller-samples">
+                    <figure>
+                        <div class="sample"><img src="@PageImages.Url(Book.Id, copy.SamplePage, null, version: PageImages.Version(Book), original: true)" alt="" /></div>
+                        <figcaption>@Text.SmallerSampleOriginal(copy.SamplePage)</figcaption>
+                    </figure>
+                    <figure>
+                        <div class="sample"><img src="@Api.SmallerSampleUrl(Book.Id, Chosen(choices))" alt="" data-testid="smaller-sample" /></div>
+                        <figcaption>@Text.SmallerSampleCopy</figcaption>
+                    </figure>
+                </div>
+            }
+            <div class="btn-row">
+                <button type="button" class="btn small primary" disabled="@_busy" data-testid="make-smaller" @onclick="() => MakeAsync(Chosen(choices))">@Text.MakeSmaller</button>
+            </div>
+        </div>;
+
+    /// <summary>The copy picked, the recommended one until then</summary>
+    private string Chosen(IReadOnlyList<SmallerCopyChoiceDto> choices) => choices.Any(choice => choice.Resolution == _chosen) ? _chosen! : choices[0].Resolution;
+
     [Parameter, EditorRequired] public BookDto Book { get; set; } = default!;
 
     /// <summary>The book's pages or its file changed: the page loads it again</summary>
@@ -62,6 +103,7 @@
     private SmallerCopyDto? _copy;
     private bool _busy;
     private bool _confirming;
+    private string? _chosen;
     private string? _loaded;
 
     protected override async Task OnParametersSetAsync()
@@ -75,6 +117,7 @@
         if (_loaded?.StartsWith(Book.Id + "|", StringComparison.Ordinal) == false)
         {
             _copy = null;
+            _chosen = null;
         }
         _loaded = key;
         // ends the following of the state before
@@ -100,13 +143,13 @@
         await OnState.InvokeAsync(copy.State);
     }
 
-    /// <summary>Asks for the state every two seconds until the copy is made (or the page changes), then shows the book from it</summary>
+    /// <summary>Asks for the state every two seconds until the pages are tried out or the copy is made (or the page changes), then shows the book from it</summary>
     private async Task FollowAsync(CancellationToken token)
     {
         try
         {
             var followed = false;
-            while (_copy is { State: SmallerCopyStates.Queued or SmallerCopyStates.Running } && !token.IsCancellationRequested)
+            while (_copy is { State: SmallerCopyStates.Trying or SmallerCopyStates.Queued or SmallerCopyStates.Running } && !token.IsCancellationRequested)
             {
                 followed = true;
                 StateHasChanged();
@@ -124,9 +167,17 @@
         }
     }
 
-    private async Task MakeAsync()
+    private async Task TryOutAsync()
     {
-        if (await RunAsync(async () => await ShowAsync(await Api.MakeSmallerAsync(Book.Id))))
+        if (await RunAsync(async () => await ShowAsync(await Api.TrySmallerAsync(Book.Id))))
+        {
+            await FollowAsync(Token);
+        }
+    }
+
+    private async Task MakeAsync(string resolution)
+    {
+        if (await RunAsync(async () => await ShowAsync(await Api.MakeSmallerAsync(Book.Id, resolution))))
         {
             await FollowAsync(Token);
         }
