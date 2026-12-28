@@ -41,6 +41,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
     private readonly Timer _releaseTimer;
     private readonly PrintPictures _printPictures;
     private readonly SmallerPages _smallerPages;
+    private readonly ReducedImages _reducedImages;
     private int _active;
     private bool _disposed;
 
@@ -52,7 +53,8 @@ public sealed class ImageService : IImageProcessor, IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxImagePixels, 1, nameof(options));
         _configuration = ImageSharpConfigurations.Create(_options.MemoryPoolMegabytes);
         _printPictures = new PrintPictures(_configuration, _options.MaxImagePixels);
-        _smallerPages = new SmallerPages(_configuration, _options.MaxImagePixels, _printPictures);
+        _reducedImages = new ReducedImages(_configuration, _options.MaxImagePixels);
+        _smallerPages = new SmallerPages(_configuration, _options.MaxImagePixels, _printPictures, _reducedImages);
         _workers = _options.BackgroundConcurrency is { } concurrency ? new PriorityGate(concurrency, reservedSlots: 1) : new PriorityGate(_options.MaxConcurrency, reservedSlots: 1);
         _releaseTimer = new Timer(_ => ReleaseIfIdle(), null, Timeout.Infinite, Timeout.Infinite);
     }
@@ -88,6 +90,15 @@ public sealed class ImageService : IImageProcessor, IDisposable
             // A crop is decoded large enough that the part still fills the box: the box grows by the part's share of the image
             var (boxWidth, boxHeight) = crop is null ? (maxWidth, maxHeight) : CropBox(maxWidth, maxHeight, crop);
 
+            if ((long)info.Width * info.Height > _options.MaxImagePixels)
+            {
+                // too large to be decoded whole
+                var least = JpegTarget(info, boxWidth, boxHeight);
+                using var reduced = _reducedImages.Decode<Rgb24>(input, info.Width, info.Height, ReducedImages.Divisor(info.Width, info.Height, least.Width, least.Height))
+                    ?? throw TooLarge(info);
+                return SaveThumbnail(reduced, output, maxWidth, maxHeight, flatten: false, crop, alignCropToFold);
+            }
+
             // Let the decoder scale down while decoding (JPEG uses a scaled IDCT) instead of decoding a 4000x6000 scan
             // (~96 MB as Rgba32) and resizing afterwards. A square box, so an EXIF rotation can't make it too small.
             var maxSide = Math.Max(boxWidth, boxHeight);
@@ -116,7 +127,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
             }
             using var image = Image.Load<Rgba32>(decoderOptions, input);
             return SaveThumbnail(image, output, maxWidth, maxHeight, flatten: true, crop, alignCropToFold);
-        }).ConfigureAwait(false);
+        }, reduces: true).ConfigureAwait(false);
     }
 
     /// <summary>Orients, fits into the box (Lanczos3, never larger), flattens onto white when asked and writes the JPEG</summary>
@@ -589,7 +600,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
     }
 
     private Task<ImageDetails> RunAsync(Stream source, Stream destination, WorkPriority priority, CancellationToken cancellationToken,
-        Func<Stream, ImageDetails, Stream, ImageDetails> work) =>
+        Func<Stream, ImageDetails, Stream, ImageDetails> work, bool reduces = false) =>
         RunAsync(source, priority, cancellationToken, async (input, info) =>
         {
             await using var output = new PooledBufferStream();
@@ -597,13 +608,14 @@ public sealed class ImageService : IImageProcessor, IDisposable
             output.Position = 0;
             await output.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
             return result;
-        });
+        }, reduces);
 
     /// <summary>
     /// Takes a slot of the gate, makes the source seekable, identifies it and checks the limits, then runs <paramref name="work"/> with
-    /// the source positioned at its start (the work runs the decoding itself, through <see cref="Run{T}"/>)
+    /// the source positioned at its start (the work runs the decoding itself, through <see cref="Run{T}"/>). <paramref name="reduces"/>:
+    /// the work checks the pixel limit, as it can decode a larger image scaled down (<see cref="ReducedImages"/>)
     /// </summary>
-    private async Task<T> RunAsync<T>(Stream source, WorkPriority priority, CancellationToken cancellationToken, Func<Stream, ImageDetails, Task<T>> work)
+    private async Task<T> RunAsync<T>(Stream source, WorkPriority priority, CancellationToken cancellationToken, Func<Stream, ImageDetails, Task<T>> work, bool reduces = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var slot = await _workers.EnterAsync(priority, cancellationToken).ConfigureAwait(false);
@@ -616,9 +628,9 @@ public sealed class ImageService : IImageProcessor, IDisposable
             {
                 var start = input.Position;
                 var info = IdentifyCore(input, _configuration) ?? throw new InvalidDataException("The content is not a supported image.");
-                if ((long)info.Width * info.Height > _options.MaxImagePixels)
+                if (!reduces && (long)info.Width * info.Height > _options.MaxImagePixels)
                 {
-                    throw new ImageTooLargeException($"The image has {info.Width}x{info.Height} pixels, more than the limit of {_options.MaxImagePixels}.");
+                    throw TooLarge(info);
                 }
 
                 input.Position = start;
@@ -648,6 +660,9 @@ public sealed class ImageService : IImageProcessor, IDisposable
             }
         }
     }
+
+    private ImageTooLargeException TooLarge(ImageDetails info) =>
+        new($"The image has {info.Width}x{info.Height} pixels, more than the limit of {_options.MaxImagePixels}.");
 
     /// <summary>
     /// The box to decode into for a thumbnail of <paramref name="crop"/>: each side of the thumbnail box grown by the part's share of

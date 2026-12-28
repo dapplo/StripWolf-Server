@@ -424,6 +424,9 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<List<PageDto>> PagesAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/{Esc(id)}/pages", Json.ListPageDto, ct);
 
+    /// <summary>The pages as they are in the CBZ the server stored for the book (its smaller copy), with their own pixels and bytes</summary>
+    public Task<List<PageDto>> StoredPagesAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/{Esc(id)}/pages?rendition=cbz", Json.ListPageDto, ct);
+
     /// <summary>The pages of a book that have panels (docs/panels.md); empty when it has none</summary>
     public Task<StripWolf.Server.Contracts.StripWolf.BookPanelsDto> PanelsAsync(string id, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/books/{Esc(id)}/panels", StripWolfJsonContext.Default.BookPanelsDto, ct);

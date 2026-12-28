@@ -1037,7 +1037,7 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 | `HeatLimitsFile` | `/synology/scemd.xml` | Mount a Synology's `/usr/syno/etc.defaults/scemd.xml` here (read-only) to use the model's own shutdown temperature |
 | `IdentificationReadAhead` | false | While the barcode search or the OCR searches a book, the next one is read into the file cache (Linux; can help on hard disks) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
-| `MaxImagePixels` | 100 000 000 | Larger images are not decoded |
+| `MaxImagePixels` | 100 000 000 | Larger images are not decoded whole; covers and smaller copies of JPEG and PNG pages work up to 4 times as many |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library folders must be inside these |
 | `ConvertOnScan` | `true` | Convert comic PDFs/EPUBs and solid archives to CBZ after each scan |
 | `ConvertedCacheMaxBytes` | 5 GiB | Disk space for CBZs in the conversion cache |

@@ -13,7 +13,7 @@ namespace StripWolf.Server.Imaging;
 /// Writes the pages of a smaller copy (<see cref="IImageProcessor.WriteSmaller"/>; the limits were measured on real books, see
 /// docs/architecture.md, "Smaller copies")
 /// </summary>
-internal sealed class SmallerPages(Configuration configuration, long maxImagePixels, PrintPictures printPictures)
+internal sealed class SmallerPages(Configuration configuration, long maxImagePixels, PrintPictures printPictures, ReducedImages reducedImages)
 {
     /// <summary>At normal and at twice the size a page looks like its original (measured on scans of quality 98)</summary>
     private const int JpegQuality = 90;
@@ -69,38 +69,44 @@ internal sealed class SmallerPages(Configuration configuration, long maxImagePix
         var inks = IsInks(info.Metadata);
         var gray = IsGray(info.Metadata);
         var alpha = HasAlpha(info.Metadata);
-        // a page of one channel may have more pixels than a colour page: the limit is about the memory it takes
-        if ((long)info.Width * info.Height * (gray ? 1 : alpha ? 4 : 3) > maxImagePixels * 3)
+        var turned = info.Metadata.ExifProfile?.TryGetValue(ExifTag.Orientation, out var orientation) == true ? orientation.Value : (ushort)1;
+        var size = reduce ? Reduced(info.Width, info.Height, turned) : null;
+        var divisor = size is { } smaller ? DecodeDivisor(info.Size, smaller) : 1;
+        // decoded whole a page of one channel may have more pixels than a colour page: the limit is about the memory it takes
+        var fitsWhole = (long)info.Width * info.Height * (gray ? 1 : alpha ? 4 : 3) <= maxImagePixels * 3;
+        if (!fitsWhole && !reducedImages.Fits(info.Width, info.Height, divisor))
         {
             return null;
         }
-        var turned = info.Metadata.ExifProfile?.TryGetValue(ExifTag.Orientation, out var orientation) == true ? orientation.Value : (ushort)1;
-        var size = reduce ? Reduced(info.Width, info.Height, turned) : null;
 
         using var written = new PooledBufferStream();
         string mediaType;
         if (gray)
         {
-            using var image = Image.Load<L8>(options, source);
+            using var image = Decode<L8>();
+            if (image is null)
+            {
+                return null;
+            }
             Resize(image, size);
             mediaType = WriteGray(image, written, turned);
         }
         else if (alpha)
         {
-            using var image = Image.Load<Rgba32>(options, source);
-            if (!IsOpaque(image))
+            // a palette may or may not have transparent colours: only a picture without any is read scaled down
+            using var opaque = Decode<Rgb24>(whole: false) ?? Opaque();
+            if (opaque is null)
             {
                 return null;
             }
-            using var opaque = image.CloneAs<Rgb24>();
             Resize(opaque, size);
             mediaType = WriteColour(opaque, written, turned);
         }
         else
         {
             using var image = inks && info.Metadata.IccProfile is { } profile
-                ? FromInks(source, length, profile.ToByteArray())
-                : Image.Load<Rgb24>(options, source);
+                ? FromInks(source, length, profile.ToByteArray(), info.Size / divisor)
+                : Decode<Rgb24>();
             if (image is null)
             {
                 return null;
@@ -124,6 +130,41 @@ internal sealed class SmallerPages(Configuration configuration, long maxImagePix
         written.Position = 0;
         written.CopyTo(destination);
         return new SmallerImage(mediaType, inks);
+
+        // scaled down while it is decoded when it can be, else whole when it fits; null: neither
+        Image<TPixel>? Decode<TPixel>(bool whole = true)
+            where TPixel : unmanaged, IPixel<TPixel>
+        {
+            if (reducedImages.Decode<TPixel>(source, info.Width, info.Height, divisor) is { } reduced)
+            {
+                if (reduced.Metadata.IccProfile is null && !gray)
+                {
+                    reduced.Metadata.IccProfile = info.Metadata.IccProfile?.DeepClone();
+                }
+                return reduced;
+            }
+            return whole && fitsWhole ? Image.Load<TPixel>(options, source) : null;
+        }
+
+        Image<Rgb24>? Opaque()
+        {
+            if (!fitsWhole)
+            {
+                return null;
+            }
+            using var image = Image.Load<Rgba32>(options, source);
+            return IsOpaque(image) ? image.CloneAs<Rgb24>() : null;
+        }
+    }
+
+    /// <summary>
+    /// How far a page is scaled down while it is decoded: to at least twice its new size, so the last step is a good filter's; to at
+    /// least its new size when it would not fit otherwise
+    /// </summary>
+    private int DecodeDivisor(Size page, Size smaller)
+    {
+        var divisor = ReducedImages.Divisor(page.Width, page.Height, smaller.Width * 2, smaller.Height * 2);
+        return reducedImages.Fits(page.Width, page.Height, divisor) ? divisor : ReducedImages.Divisor(page.Width, page.Height, smaller.Width, smaller.Height);
     }
 
     private static bool IsInks(ImageMetadata metadata) =>
@@ -133,12 +174,12 @@ internal sealed class SmallerPages(Configuration configuration, long maxImagePix
     /// The screen colours of a page of printing inks by its colour profile; null when the profile or the JPEG is of an unusual kind. Without
     /// a profile there is nothing to go by but what browsers do, and ImageSharp decodes it like they do.
     /// </summary>
-    private Image<Rgb24>? FromInks(Stream source, long length, byte[] profile)
+    private Image<Rgb24>? FromInks(Stream source, long length, byte[] profile, Size atLeast)
     {
         using var jpeg = new NativeBuffer((int)length);
         source.ReadExactly(jpeg.GetSpan()[..(int)length]);
         // JPEG files of inks, unlike some in a PDF, store no ink as 255
-        using var picture = printPictures.Draw(jpeg.GetSpan()[..(int)length], profile, inverted: true, int.MaxValue, int.MaxValue);
+        using var picture = printPictures.Draw(jpeg.GetSpan()[..(int)length], profile, inverted: true, atLeast.Width, atLeast.Height);
         if (picture is null)
         {
             return null;

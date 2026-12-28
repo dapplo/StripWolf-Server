@@ -1,7 +1,7 @@
 namespace StripWolf.Server.Application.Conversion;
 
 /// <summary>
-/// The pages of a smaller copy: numbered like the original's, but a page may have another format, and so another ending, and fewer
+/// The pages of a CBZ the server made. Those of a smaller copy: numbered like the original's, but a page may have another format, and so another ending, and fewer
 /// pixels (docs/architecture.md, "Smaller copies"). The database describes the original's pages until the copy takes its place.
 /// </summary>
 public static class ConvertedPages
@@ -27,7 +27,7 @@ public static class ConvertedPages
     }
 
     /// <summary>
-    /// <paramref name="pages"/> as they are in the smaller copy <paramref name="cbz"/>: entry name, media type and size
+    /// <paramref name="pages"/> as they are in <paramref name="cbz"/>, a smaller copy or another CBZ a conversion made: entry name, media type and size
     /// </summary>
     /// <exception cref="IOException">The copy cannot be read or lacks a page.</exception>
     public static List<BookPageInfo> Read(IComicFiles files, string cbz, IReadOnlyList<BookPageInfo> pages, CancellationToken cancellationToken)
@@ -38,11 +38,11 @@ public static class ConvertedPages
             using var archive = files.Open(cbz, null, BookFormat.Cbz);
             return pages.Select(page => Find(archive, page.Number, page.MediaType) is { } at && found.TryGetValue(at.Entry.Name, out var written)
                 ? page with { FileName = at.Entry.Name, MediaType = written.MediaType, Width = written.Width, Height = written.Height, FileSize = at.Entry.Size }
-                : throw new IOException($"Page {page.Number} is missing from the smaller copy")).ToList();
+                : throw new IOException($"Page {page.Number} is missing from the CBZ")).ToList();
         }
         catch (Exception exception) when (exception is ArchiveException or InvalidDataException)
         {
-            throw new IOException("The smaller copy cannot be read: " + exception.Message, exception);
+            throw new IOException("The CBZ cannot be read: " + exception.Message, exception);
         }
     }
 }
