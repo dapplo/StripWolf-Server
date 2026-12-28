@@ -191,7 +191,21 @@
   <data name="CbzFailed" xml:space="preserve"><value>De omzetting naar CBZ is mislukt.</value></data>
   <data name="ConvertedNote" xml:space="preserve"><value>De server heeft dit boek omgezet naar CBZ en opgeslagen in de schrijfmap van de bibliotheek: pagina's en CBZ-downloads komen daarvandaan. Het originele bestand is ongewijzigd.</value></data>
   <data name="MakeSmaller" xml:space="preserve"><value>Kleiner maken</value></data>
-  <data name="MakeSmallerOffer_1" xml:space="preserve"><value>Dit bestand is ongewoon groot: {0} voor {1}. Een kleinere kopie met dezelfde resolutie zou ongeveer {2} innemen. Het origineel blijft staan tot je het verwijdert.</value></data>
+  <data name="MakeSmallerTry" xml:space="preserve"><value>Kleiner maken uitproberen</value></data>
+  <data name="MakeSmallerOffer_1" xml:space="preserve"><value>Dit bestand is ongewoon groot: {0} voor {1}.</value></data>
+  <data name="MakeSmallerTrying" xml:space="preserve"><value>Een paar pagina's worden uitgeprobeerd…</value></data>
+  <data name="MakeSmallerTrying_1" xml:space="preserve"><value>Een paar pagina's worden uitgeprobeerd: {0} van {1}…</value></data>
+  <data name="MakeSmallerChoose" xml:space="preserve"><value>Kies een kleinere kopie. Het origineel blijft staan tot je het verwijdert.</value></data>
+  <data name="MakeSmallerNothing" xml:space="preserve"><value>Een paar pagina's zijn uitgeprobeerd: een kleinere kopie zou nauwelijks iets besparen.</value></data>
+  <data name="SmallerChoiceReduced" xml:space="preserve"><value>Lichtere pagina's</value></data>
+  <data name="SmallerChoiceReducedNote" xml:space="preserve"><value>Heel grote pagina's worden verkleind tot het formaat van een gewone scan. Ze verschijnen ook sneller.</value></data>
+  <data name="SmallerChoiceSame" xml:space="preserve"><value>Volledige resolutie</value></data>
+  <data name="SmallerChoiceSameNote" xml:space="preserve"><value>Elke pagina houdt haar formaat, om ver in te zoomen.</value></data>
+  <data name="SmallerChoiceBytes_1" xml:space="preserve"><value>ongeveer {0}</value></data>
+  <data name="SmallerChoiceRecommended" xml:space="preserve"><value>aanbevolen</value></data>
+  <data name="SmallerSampleOriginal_1" xml:space="preserve"><value>Pagina {0} van het origineel</value></data>
+  <data name="SmallerScreenColours" xml:space="preserve"><value>Dit boek is opgeslagen in drukkleuren (CMYK). De kleinere kopie krijgt schermkleuren: op een scherm ziet die er hetzelfde uit, maar de drukinformatie staat alleen in het origineel en gaat verloren zodra je dat verwijdert.</value></data>
+  <data name="SmallerSampleCopy" xml:space="preserve"><value>Dezelfde pagina in de kleinere kopie</value></data>
   <data name="MakeSmallerQueued" xml:space="preserve"><value>De kleinere kopie wordt gemaakt zodra de huidige omzetting klaar is.</value></data>
   <data name="MakeSmallerRunning_1" xml:space="preserve"><value>Kleinere kopie wordt gemaakt: {0} van {1} pagina's…</value></data>
   <data name="MakeSmallerFailed_1" xml:space="preserve"><value>De kleinere kopie kon niet worden gemaakt, het origineel is ongewijzigd. {0}</value></data>

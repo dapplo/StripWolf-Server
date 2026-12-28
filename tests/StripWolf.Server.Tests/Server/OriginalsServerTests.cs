@@ -69,7 +69,7 @@ public class OriginalsServerTests
             [("a.jpg", CoreTestFiles.OversizedJpeg(400, 600, 1)), ("b.jpg", CoreTestFiles.OversizedJpeg(400, 600, 2))]);
         CoreTestFiles.WriteZip(Path.Combine(series, "Aldebaran 3.cbz"), [("01.jpg", CoreTestFiles.Jpeg(400, 600)), ("02.jpg", CoreTestFiles.Jpeg(400, 600))]);
         var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        server.Services.GetRequiredService<SmallerCopyService>().WorthwhileBytes = 1000;
+        SmallerCopyServerTests.OfferSmallBooks(server);
         var write = Path.Combine(server.Root, "write");
         var library = await TestServer.JsonAsync(await client.PostAsJsonAsync($"{Admin}/libraries",
             new { name = "Comics", root = server.LibraryPath, writePath = write, convertToCbz = true }, Ct));

@@ -33,6 +33,7 @@ public static partial class ContractMapper
     public static partial CollectionCreationDto ToDto(this CollectionCreation source);
     public static partial ThumbnailSeriesCollectionDto ToDto(this CollectionThumbnail source);
     public static partial CollectionUpdateDto ToDto(this CollectionUpdate source);
+    [MapperIgnoreSource(nameof(ConversionFailure.Reduce))]
     public static partial ConversionFailureDto ToDto(this ConversionFailure source);
     public static partial ConversionHistoryDto ToDto(this ConversionHistory source);
     public static partial ConversionHistoryPageDto ToDto(this ConversionHistoryPage source);
@@ -162,6 +163,7 @@ public static partial class ContractMapper
     public static partial CollectionCreation ToDomain(this CollectionCreationDto source);
     public static partial CollectionThumbnail ToDomain(this ThumbnailSeriesCollectionDto source);
     public static partial CollectionUpdate ToDomain(this CollectionUpdateDto source);
+    [MapperIgnoreTarget(nameof(ConversionFailure.Reduce))]
     public static partial ConversionFailure ToDomain(this ConversionFailureDto source);
     public static partial ConversionHistory ToDomain(this ConversionHistoryDto source);
     public static partial ConversionHistoryPage ToDomain(this ConversionHistoryPageDto source);

@@ -74,8 +74,10 @@ public sealed class OriginalReplacement(
             var hash = info.FileHash.Length == 0 ? "" : await Task.Run(() => comicFiles.ComputeHash(target, cancellationToken), cancellationToken);
             comicFiles.ForgetCachedFile(target);
             var file = new FileInfo(target);
-            await writes.TakeOriginalsPlaceAsync(copy.BookId, hash, file.Length, file.LastWriteTimeUtc,
-                pages.ToDictionary(page => page.Number, page => ConversionService.ConvertedEntryName(info, page.Number, page.MediaType)), CancellationToken.None);
+            var names = copy.Smaller
+                ? ConvertedPages.Read(comicFiles, target, pages, CancellationToken.None).ToDictionary(page => page.Number, page => page.FileName)
+                : pages.ToDictionary(page => page.Number, page => ConversionService.ConvertedEntryName(info, page.Number, page.MediaType));
+            await writes.TakeOriginalsPlaceAsync(copy.BookId, hash, file.Length, file.LastWriteTimeUtc, names, CancellationToken.None);
             // a book put in another series by hand stays in it
             if ((await looseBooks.JoinsAsync(library.Id, CancellationToken.None)).TryGetValue(copy.Url, out var series))
             {

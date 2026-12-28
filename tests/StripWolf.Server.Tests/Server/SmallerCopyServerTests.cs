@@ -3,6 +3,8 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
@@ -56,13 +58,37 @@ public class SmallerCopyServerTests
             return await response.Content.ReadAsByteArrayAsync(Ct);
         }
 
-        public async Task MakeSmallerAsync(string id)
+        /// <summary>Tries out the pages of a book and answers with the offer afterwards</summary>
+        public async Task<JsonNode> TryOutAsync(string id)
         {
-            using var started = await Client.PostAsync($"{Admin}/books/{id}/smaller", null, Ct);
+            using var started = await Client.PostAsync($"{Admin}/books/{id}/smaller/samples", null, Ct);
+            Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
+            for (var tries = 0; tries < 600; tries++)
+            {
+                var offer = await SmallerAsync(id);
+                if (offer["state"]!.GetValue<string>() != "TRYING")
+                {
+                    return offer;
+                }
+                await Task.Delay(50, Ct);
+            }
+            throw new TimeoutException("The pages were not tried out");
+        }
+
+        public async Task MakeSmallerAsync(string id, string? resolution = null)
+        {
+            using var started = await Client.PostAsync($"{Admin}/books/{id}/smaller" + (resolution is null ? "" : "?resolution=" + resolution), null, Ct);
             Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
             await DocumentTests.SettleAsync(Server);
             Assert.Equal("READY", await SmallerStateAsync(id));
         }
+    }
+
+    /// <summary>The test books are a thousand times smaller than the real ones</summary>
+    internal static void OfferSmallBooks(TestServer server)
+    {
+        var smaller = server.Services.GetRequiredService<SmallerCopyService>();
+        (smaller.LargeBookBytes, smaller.LargePageBytes, smaller.WorthwhileBytes) = (1000, 1000, 1000);
     }
 
     /// <summary>A library with the oversized "Aldebaran 1.cbr" and "Aldebaran 2.cbz", and "Aldebaran 3.cbz" of ordinary size</summary>
@@ -74,7 +100,7 @@ public class SmallerCopyServerTests
         CoreTestFiles.WriteZip(Path.Combine(series, "Aldebaran 2.cbz"), Entries());
         CoreTestFiles.WriteZip(Path.Combine(series, "Aldebaran 3.cbz"), [("01.jpg", CoreTestFiles.Jpeg(400, 600)), ("02.jpg", CoreTestFiles.Jpeg(400, 600))]);
         var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        server.Services.GetRequiredService<SmallerCopyService>().WorthwhileBytes = 1000;
+        OfferSmallBooks(server);
         var write = Path.Combine(server.Root, "write");
         var library = await TestServer.JsonAsync(await client.PostAsJsonAsync($"{Admin}/libraries",
             new { name = "Comics", root = server.LibraryPath, writable, writePath = writable ? null : write, convertToCbz }, Ct));
@@ -95,7 +121,12 @@ public class SmallerCopyServerTests
         var offer = await setup.SmallerAsync(id);
         Assert.Equal("AVAILABLE", offer["state"]!.GetValue<string>());
         Assert.Equal(bytes.Length, offer["originalBytes"]!.GetValue<long>());
-        Assert.InRange(offer["smallerBytes"]!.GetValue<long>(), 1000, bytes.Length / 2);
+        Assert.Null(offer["choices"]);
+        offer = await setup.TryOutAsync(id);
+        var choice = Assert.Single(offer["choices"]!.AsArray())!;
+        Assert.Equal(("SAME", true), (choice["resolution"]!.GetValue<string>(), choice["recommended"]!.GetValue<bool>()));
+        var expected = choice["bytes"]!.GetValue<long>();
+        Assert.InRange(expected, 1000, bytes.Length * 0.6);
         Assert.Equal(4, offer["pagesTotal"]!.GetValue<int>());
         Assert.False(offer["canDeleteOriginal"]!.GetValue<bool>());
         string etag;
@@ -134,6 +165,7 @@ public class SmallerCopyServerTests
             Assert.Equal(["0001.jpg", "0002.jpg", "0003.png", "0004.jpg", "ComicInfo.xml"], zip.Entries.Select(entry => entry.FullName));
         }
         var size = new FileInfo(cbz).Length;
+        Assert.InRange(size, expected * 0.8, expected * 1.2);
         var book = await setup.BookAsync(id);
         Assert.Equal(size, book["sizeBytes"]!.GetValue<long>());
         Assert.Equal(bytes.Length, book["original"]!["sizeBytes"]!.GetValue<long>());
@@ -287,6 +319,135 @@ public class SmallerCopyServerTests
         Assert.Equal("READY", await setup.SmallerStateAsync(ids["Aldebaran 2"]));
         Assert.Equal(moved, (await setup.BookAsync(ids["Aldebaran 2"]))["url"]!.GetValue<string>());
     }
+
+    [Fact]
+    public async Task A_manga_of_very_large_pages_keeps_its_colour_cover_and_gets_lighter_pages()
+    {
+        using var server = new TestServer();
+        var series = Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Cuckoos")).FullName;
+        var (cover, page) = (CoreTestFiles.OversizedJpeg(1000, 1500), CoreTestFiles.MangaPng(2880, 4608));
+        CoreTestFiles.WriteZip(Path.Combine(series, "Cuckoos 1.cbz"), [("a.jpg", cover), ("b.png", page), ("c.png", page)]);
+        using var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        OfferSmallBooks(server);
+        var library = await TestServer.JsonAsync(await client.PostAsJsonAsync($"{Admin}/libraries",
+            new { name = "Manga", root = server.LibraryPath, writable = true, convertToCbz = false }, Ct));
+        await DocumentTests.SettleAsync(server);
+        using var setup = new Setup(server, client, library["id"]!.GetValue<string>(), server.LibraryPath);
+        var id = (await setup.IdsAsync())["Cuckoos 1"];
+        // written into the copy while it is made: its pages have other names there
+        (await client.PutAsJsonAsync($"{Books}/{id}/pages/3/type", new { type = "Advertisement", doublePage = false }, Ct)).EnsureSuccessStatusCode();
+
+        var offer = await setup.TryOutAsync(id);
+        var choices = offer["choices"]!.AsArray();
+        Assert.Equal("REDUCED", choices[0]!["resolution"]!.GetValue<string>());
+        Assert.Equal(2, offer["samplePage"]!.GetValue<int>());
+        using (var sample = await client.GetAsync($"{Admin}/books/{id}/smaller/samples/REDUCED", Ct))
+        {
+            Assert.Equal("image/png", sample.Content.Headers.ContentType!.MediaType);
+            Assert.Equal((1920, 3072), Dimensions(await sample.Content.ReadAsByteArrayAsync(Ct)));
+        }
+        foreach (var unknown in new[] { $"{Admin}/books/{id}/smaller/samples/HUGE", $"{Admin}/books/nothing/smaller/samples/REDUCED" })
+        {
+            using var refused = await client.GetAsync(unknown, Ct);
+            Assert.Contains(refused.StatusCode, new[] { HttpStatusCode.BadRequest, HttpStatusCode.NotFound });
+        }
+
+        await setup.MakeSmallerAsync(id, "REDUCED");
+
+        foreach (var (number, type, size) in new[] { (1, "image/jpeg", (1000, 1500)), (2, "image/png", (1920, 3072)), (3, "image/png", (1920, 3072)) })
+        {
+            using var response = await client.GetAsync($"{Books}/{id}/pages/{number}", Ct);
+            Assert.Equal(type, response.Content.Headers.ContentType!.MediaType);
+            Assert.Equal(size, Dimensions(await response.Content.ReadAsByteArrayAsync(Ct)));
+        }
+        using (var original = await client.GetAsync($"{Books}/{id}/pages/2?rendition=original", Ct))
+        {
+            Assert.Equal(page, await original.Content.ReadAsByteArrayAsync(Ct));
+        }
+
+        (await client.PostAsync($"{Admin}/books/{id}/smaller/keep", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+
+        var pages = (await TestServer.JsonAsync(await client.GetAsync($"{Books}/{id}/pages", Ct))).AsArray();
+        Assert.Equal(["image/jpeg", "image/png", "image/png"], pages.Select(each => each!["mediaType"]!.GetValue<string>()));
+        Assert.Equal(1920, pages[2]!["width"]!.GetValue<int>());
+        Assert.Equal("Advertisement", pages[2]!["type"]!.GetValue<string>());
+        Assert.Equal("NONE", await setup.SmallerStateAsync(id));
+    }
+
+    [Fact]
+    public async Task A_book_in_printing_inks_says_that_its_copy_has_screen_colours()
+    {
+        using var setup = await StartAsync();
+        using var page = Image.Load<Rgb24>(Pages[0]);
+        using var inks = new MemoryStream();
+        page.SaveAsJpeg(inks, new JpegEncoder { Quality = 100, ColorType = JpegColorType.Ycck });
+        CoreTestFiles.WriteZip(Path.Combine(setup.Series, "Aldebaran 4.cbz"), [("01.jpg", Pages[1]), ("02.jpg", inks.ToArray())]);
+        await setup.ScanAsync();
+        var ids = await setup.IdsAsync();
+
+        Assert.False(Assert.Single((await setup.TryOutAsync(ids["Aldebaran 2"]))["choices"]!.AsArray())!["screenColours"]!.GetValue<bool>());
+        Assert.True(Assert.Single((await setup.TryOutAsync(ids["Aldebaran 4"]))["choices"]!.AsArray())!["screenColours"]!.GetValue<bool>());
+        await setup.MakeSmallerAsync(ids["Aldebaran 4"]);
+
+        using var read = Image.Load<Rgb24>(await setup.PageAsync(ids["Aldebaran 4"], 2));
+        Assert.Equal(JpegColorType.YCbCrRatio420, read.Metadata.GetJpegMetadata().ColorType);
+    }
+
+    [Fact]
+    public async Task Coloured_png_pages_become_jpegs_that_are_found_under_their_new_names()
+    {
+        using var server = new TestServer();
+        var series = Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Poster")).FullName;
+        byte[] page;
+        using (var scan = Image.Load(CoreTestFiles.OversizedJpeg(800, 1200)))
+        using (var png = new MemoryStream())
+        {
+            scan.SaveAsPng(png);
+            page = png.ToArray();
+        }
+        CoreTestFiles.WriteRar(Path.Combine(series, "Poster 1.cbr"), [("a.png", page), ("b.png", page)]);
+        using var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        OfferSmallBooks(server);
+        var library = await TestServer.JsonAsync(await client.PostAsJsonAsync($"{Admin}/libraries",
+            new { name = "Posters", root = server.LibraryPath, writePath = Path.Combine(server.Root, "write"), convertToCbz = true }, Ct));
+        await DocumentTests.SettleAsync(server);
+        using var setup = new Setup(server, client, library["id"]!.GetValue<string>(), Path.Combine(server.Root, "write"));
+        var id = (await setup.IdsAsync())["Poster 1"];
+        await setup.MakeSmallerAsync(id);
+
+        using (var response = await client.GetAsync($"{Books}/{id}/pages/2", Ct))
+        {
+            Assert.Equal("image/jpeg", response.Content.Headers.ContentType!.MediaType);
+            Assert.True((await response.Content.ReadAsByteArrayAsync(Ct)).Length < page.Length);
+        }
+        // whoever asks for a PNG gets one, although the page was one before
+        using (var converted = await client.GetAsync($"{Books}/{id}/pages/2?convert=png", Ct))
+        {
+            Assert.Equal("image/png", converted.Content.Headers.ContentType!.MediaType);
+            Assert.Equal((800, 1200), Dimensions(await converted.Content.ReadAsByteArrayAsync(Ct)));
+        }
+        File.Delete(Path.Combine(series, "Poster 1.cbr"));
+        await setup.ScanAsync();
+        Assert.Equal(id, (await setup.IdsAsync())["Poster 1"]);
+        Assert.Equal((800, 1200), Dimensions(await setup.PageAsync(id, 1)));
+    }
+
+    [Fact]
+    public async Task A_book_of_ordinary_size_is_not_offered_however_many_bytes_its_pages_take()
+    {
+        using var setup = await StartAsync();
+        var id = (await setup.IdsAsync())["Aldebaran 2"];
+        var smaller = setup.Server.Services.GetRequiredService<SmallerCopyService>();
+        smaller.LargeBookBytes = 300L * 1024 * 1024;
+        Assert.Equal("NONE", await setup.SmallerStateAsync(id));
+        (smaller.LargeBookBytes, smaller.LargePageBytes) = (1000, 2 * 1024 * 1024);
+        Assert.Equal("NONE", await setup.SmallerStateAsync(id));
+        using var tried = await setup.Client.PostAsync($"{Admin}/books/{id}/smaller/samples", null, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, tried.StatusCode);
+    }
+
+    private static (int Width, int Height) Dimensions(byte[] image) => Image.Identify(image) is var info ? (info.Width, info.Height) : default;
 
     [Fact]
     public async Task Nothing_is_offered_for_an_ordinary_book_and_only_admins_may_ask()

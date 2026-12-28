@@ -823,17 +823,29 @@ never). The book keeps its id and `fileHash`; `sizeBytes` and `fileLastModified`
 
 ## GET, POST and DELETE admin/books/{id}/smaller
 
-The smaller copy of an oversized comic archive (`docs/architecture.md`, "Smaller copies"; admins): its JPEG pages written again at the
-same resolution. `GET` says what there is, `POST` (no body) has the copy made ahead of all background work, `DELETE` goes back to
+The smaller copy of an oversized comic archive (`docs/architecture.md`, "Smaller copies"; admins): its pages written again with fewer
+bytes. `GET` says what there is, `POST` (no body) has the copy made ahead of all background work, `DELETE` goes back to
 the original (deletes the copy, or takes it off the queue). All three answer with:
 
 ```json
-{"state": "RUNNING", "originalBytes": 1211902883, "smallerBytes": 361758720, "pagesDone": 40, "pagesTotal": 263, "canDeleteOriginal": false}
+{"state": "AVAILABLE", "originalBytes": 961779119, "smallerBytes": 0, "pagesDone": 0, "pagesTotal": 186, "canDeleteOriginal": false,
+ "choices": [{"resolution": "REDUCED", "bytes": 204918076, "recommended": true, "screenColours": false}, {"resolution": "SAME", "bytes": 447952702, "recommended": false, "screenColours": false}], "samplePage": 78}
 ```
 
 `state` is `NONE` (nothing is offered: the book is not oversized, is no archive, or its library has no write folder or writable
-root), `AVAILABLE`, `QUEUED`, `RUNNING`, `READY` (the book is read and downloaded as the copy; the original is still there) or
-`FAILED` (with the reason in `error`; `POST` tries again). `smallerBytes` is an estimate until the state is `READY`.
+root), `AVAILABLE`, `TRYING` (a few pages are being tried out; `pagesDone` and `pagesTotal` count the page images then), `QUEUED`, `RUNNING`, `READY` (the book is read and downloaded as the
+copy; the original is still there) or `FAILED` (with the reason in `error`; it can be asked for again). `smallerBytes` is the size of
+the copy, 0 until the state is `READY`. `choices` are the copies worth making with their expected size, the recommended one first: null
+before the pages were tried out, empty when none is worth it. `screenColours`: pages stored in printing inks (CMYK) get screen colours in
+that copy, so what a printer needs is only in the original.
+
+`POST admin/books/{id}/smaller/samples` tries out a few pages (**202**, the same answer; **409** when nothing is offered); ask with `GET` until
+the state is not `TRYING` any more. `GET admin/books/{id}/smaller/samples/{resolution}` then sends page `samplePage` as it would be in
+that copy (**404** once the trial is forgotten: only the last few are kept, in memory).
+
+`POST admin/books/{id}/smaller?resolution=REDUCED` scales pages far larger than an ordinary scan down; `SAME` (the default) keeps the size of
+every page. Any other value is a **400**.
+
 `canDeleteOriginal` is false when the server only reads the original's folder.
 
 `POST admin/books/{id}/smaller/keep` deletes the original for good (**204**); the copy takes its place and stays the same book. Where

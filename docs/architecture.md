@@ -285,17 +285,45 @@ that is killed in between finishes it the next time. Meanwhile the library's pro
 
 ### Smaller copies
 
-Some scans take several times the bytes anyone can see (1 GB for 260 pages, saved at JPEG quality 98). "Make smaller" on the book
-page (`SmallerCopyService`, `docs/stripwolf-api.md`, "GET, POST and DELETE admin/books/{id}/smaller") makes a CBZ whose JPEG pages are written again **at the
-same resolution** (quality 90, 4:2:0; `IImageProcessor.WriteSmallerJpeg`). A page that would not shrink to 80 % or less, is CMYK, no
-JPEG or cannot be decoded is copied as it is; so are the ComicInfo.xml and the other entries a conversion keeps.
+Some books take several times the bytes anyone can see: scans saved at JPEG quality 98 (1 GB for 260 pages), or digital manga of
+3840 × 5513 pixels a page, which also cost a browser 85 MB of memory per page. "Make smaller" on the book page (`SmallerCopyService`,
+`docs/stripwolf-api.md`, "GET, POST and DELETE admin/books/{id}/smaller") makes a CBZ whose pages are written again
+(`IImageProcessor.WriteSmaller`). The admin picks between two copies, never a file format:
+
+- **Lighter pages** (`REDUCED`): a page far larger than an ordinary scan is scaled down to a height of 3072 pixels, but not below a
+  width of 1920 (long strips are read at their width), and only when it keeps at most 72 % of its width (`SmallerPageSize`).
+- **Full resolution** (`SAME`): every page keeps its size.
+
+**The format is decided page by page** (`SmallerPages`), so a colour cover stays in colour in front of black and white pages:
+
+| Page | Written as |
+|---|---|
+| Colour | JPEG, quality 90, 4:2:0 |
+| No colour, with soft shading (a part of the page runs through 20 or more greys without hard edges) | grey JPEG, quality 90 |
+| No colour, line art and screentones | PNG with 16 greys (or the grey JPEG when that is smaller) |
+
+On such line art a JPEG is larger than the original PNG, while 16 greys keep the edges smooth; soft shades would show steps in 16
+greys. A page is copied unchanged when the new one is not smaller (at full resolution: not below 80 % of it), and when it is
+transparent, neither JPEG nor PNG, or cannot be decoded. A book with an ACBF document keeps its resolution: the panel frames are in
+pixels. The ComicInfo.xml and the other entries a conversion keeps are copied.
+
+A page in **printing inks** (CMYK or YCCK JPEG) becomes a colour JPEG. Without a colour profile it gets the colours browsers show it in
+(on 8 pages of 4 such books an area differed by at most 3 of 255 levels in Chromium); with one, those of the profile, converted like the
+print PDFs' pictures (`Imaging/PrintPictures.cs`; a JPEG that class does not understand is copied unchanged). The inks cannot be had back
+from the screen colours, so a trial that met such a page says so (`screenColours`) before the copy is made.
 
 - **Offered** for comic archives and standalone ACBF (no PDFs or EPUBs) in a library with a write folder or a writable root, when the
-  estimate from the analysed page sizes (0.28 bytes per pixel) is at most 60 % of the file and saves at least 20 MB. Only an admin's
-  press starts it; it runs in the conversion worker, ahead of all background work.
+  file is larger than 300 MB, its pages take more than 2 MB on average, and the analysed page sizes promise that a copy is worth it.
+  Every other book shows nothing.
+- **Tried out** (`SmallerCopyTrials`): the page sizes alone do not say what a page looks like, so on request 6 pages spread over the
+  book are written both ways in the background. Their share of the bytes gives the expected size of each copy, and one of them is
+  shown beside its original. A copy is a choice when it saves at least 20 MB and takes at most 60 % of the original (lighter pages:
+  80 %, because they are also faster to show); lighter pages are the recommendation where they are one. The last 3 trials are kept in memory.
+- **Made** only on an admin's press, in the conversion worker, ahead of all background work.
 - **Stored** like the CBZ of a library conversion, in `.stripwolf-converted` and on the book (`converted_file`, `converted_source_stamp`),
   with `book.converted_smaller` = 1. So pages and downloads come from it, `?rendition=original` still sends the original (a page's too, to compare them), and the
-  original is never touched. A copy above 80 % of the original is thrown away and reported as failed. It stays when `convertToCbz`
+  original is never touched. A copy above 80 % of the original (lighter pages: 100 %) is thrown away and reported as failed. A page may have another ending than in
+  the original (`ConvertedPages`); the page list describes the original's pages until the copy takes its place. It stays when `convertToCbz`
   is off, and replaces an ordinary stored CBZ of the same book.
 - **Back to the original** deletes the copy and forgets it.
 - **The original goes**, by "Delete the original" where the server may write, or by hand in a library it only reads: then the copy

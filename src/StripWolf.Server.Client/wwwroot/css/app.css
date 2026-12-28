@@ -1491,6 +1491,17 @@ html:has(.selection-bar) { scroll-padding-top: calc(var(--appbar-h) + 120px); }
 .upload-placement label { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; margin: 0; font-weight: normal; }
 .upload-placement input[type="radio"] { width: 18px; flex: none; margin: 0; }
 .upload-placement .hint { margin-top: 2px; }
+/* book page: the smaller copies to choose from, with a part of a page of each beside its original */
+.smaller-choices fieldset { border: none; padding: 0; margin: 0 0 12px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.smaller-choices label { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-weight: normal; }
+.smaller-choices input[type="radio"] { flex: none; margin: 1px 0 0; }
+.smaller-samples { display: flex; gap: 8px; margin-bottom: 12px; }
+.smaller-samples figure { flex: 1 1 0; min-width: 0; max-width: 420px; margin: 0; }
+.smaller-samples figcaption { margin-top: 4px; color: var(--text-muted); font-size: .8rem; }
+/* both pages as wide as each other, however many pixels they have: the same part of them can be judged */
+.smaller-samples .sample { position: relative; height: 300px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
+.smaller-samples .sample img { position: absolute; top: 50%; left: 50%; width: 1100px; max-width: none; transform: translate(-50%, -50%); }
+
 #upload-series:disabled { opacity: .55; cursor: not-allowed; }
 
 /* pill input: genres, tags and labels as removable pills with a list of the values in use */

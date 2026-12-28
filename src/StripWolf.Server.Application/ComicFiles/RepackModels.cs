@@ -7,7 +7,7 @@ public sealed record RepackPage(string EntryName, string TargetName);
 
 
 /// <summary>Bounds and options of <c>CbzRepacker.Repack</c>.</summary>
-public sealed class RepackOptions
+public sealed record RepackOptions
 {
     /// <summary>Entry count, entry size and entry name bounds of the source archive.</summary>
     public ArchiveLimits Limits { get; init; } = ArchiveLimits.Default;
@@ -31,10 +31,11 @@ public sealed class RepackOptions
     public byte[]? FallbackComicInfo { get; init; }
 
     /// <summary>
-    /// Writes a page's image into the CBZ (its last argument) instead of copying it byte for byte; the image is a seekable stream,
-    /// positioned at its start. Null: every page is copied unchanged. The written bytes must stay of the page's media type.
+    /// Writes a page's image (a seekable stream, positioned at its start) into its last argument instead of copying it byte for byte,
+    /// and returns the page's entry name in the CBZ, which may differ from <see cref="RepackPage.TargetName"/> when the image got another
+    /// format. Null: every page is copied.
     /// </summary>
-    public Action<RepackPage, Stream, Stream>? WritePage { get; init; }
+    public Func<RepackPage, Stream, Stream, string>? WritePage { get; init; }
 }
 
 
