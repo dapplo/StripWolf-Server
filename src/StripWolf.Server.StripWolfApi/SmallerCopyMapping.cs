@@ -13,7 +13,7 @@ internal static class SmallerCopyMapping
         SmallerCopyState.Failed => SmallerCopyStates.Failed,
         _ => SmallerCopyStates.None,
     }, status.OriginalBytes, status.SmallerBytes, status.PagesDone, status.PagesTotal, status.CanDeleteOriginal, status.Error,
-        status.Choices?.Select((choice, index) => new SmallerCopyChoiceDto(choice.Reduce ? SmallerCopyResolutions.Reduced : SmallerCopyResolutions.Same, choice.Bytes, index == 0)).ToList(),
+        status.Choices?.Select((choice, index) => new SmallerCopyChoiceDto(choice.Reduce ? SmallerCopyResolutions.Reduced : SmallerCopyResolutions.Same, choice.Bytes, index == 0, choice.FromInks)).ToList(),
         status.SamplePage);
 
     /// <summary>True for less resolution, false for the same (also when it is not named)</summary>

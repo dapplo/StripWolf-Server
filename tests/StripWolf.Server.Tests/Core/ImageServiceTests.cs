@@ -1,5 +1,8 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Metadata.Profiles.Exif;
+using SixLabors.ImageSharp.Metadata.Profiles.Icc;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
@@ -41,7 +44,7 @@ public class ImageServiceTests
         {
             using var source = new MemoryStream(bytes);
             using var destination = new MemoryStream();
-            var smaller = service.WriteSmaller(source, destination, reduce: false) == "image/jpeg";
+            var smaller = service.WriteSmaller(source, destination, reduce: false) is { MediaType: "image/jpeg" };
             return (smaller, destination.ToArray());
         }
 
@@ -80,7 +83,7 @@ public class ImageServiceTests
         using var source = new MemoryStream(page);
         using var destination = new MemoryStream();
 
-        Assert.Equal(expected, service.WriteSmaller(source, destination, reduce: true));
+        Assert.Equal(new SmallerImage(expected, FromInks: false), service.WriteSmaller(source, destination, reduce: true));
 
         var written = destination.ToArray();
         Assert.True(written.Length < page.Length);
@@ -109,11 +112,9 @@ public class ImageServiceTests
         using var service = new ImageService();
         using var strip = new Image<Rgb24>(800, 9000, new Rgb24(200, 30, 30));
         using var transparent = new Image<Rgba32>(2880, 4608, new Rgba32(200, 30, 30, 120));
-        using var cmyk = new Image<Rgb24>(2880, 4608, new Rgb24(200, 30, 30));
         foreach (var (image, encoder) in new (Image, SixLabors.ImageSharp.Formats.IImageEncoder)[]
         {
             (transparent, new PngEncoder { CompressionLevel = PngCompressionLevel.NoCompression }),
-            (cmyk, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 100, ColorType = SixLabors.ImageSharp.Formats.Jpeg.JpegColorType.Cmyk }),
         })
         {
             using var source = new MemoryStream();
@@ -125,6 +126,49 @@ public class ImageServiceTests
         }
         // a long strip is read at its width: it keeps its size
         Assert.Null(StripWolf.Server.Application.Imaging.SmallerPageSize.Of(strip.Width, strip.Height));
+    }
+
+    [Theory]
+    [InlineData(JpegColorType.Cmyk, false)]
+    [InlineData(JpegColorType.Ycck, false)]
+    [InlineData(JpegColorType.Cmyk, true)]
+    [InlineData(JpegColorType.Ycck, true)]
+    public void A_page_in_printing_inks_gets_screen_colours(JpegColorType type, bool profiled)
+    {
+        using var service = new ImageService();
+        using var page = new Image<Rgb24>(1440, 1080, new Rgb24(200, 30, 30));
+        page.ProcessPixelRows(rows =>
+        {
+            for (var y = 0; y < rows.Height; y++)
+            {
+                // red, and blue on the right
+                rows.GetRowSpan(y)[720..].Fill(new Rgb24(40, 60, (byte)(180 + (y % 5))));
+            }
+        });
+        var turned = new ExifProfile();
+        turned.SetValue(ExifTag.Orientation, (ushort)6);
+        page.Metadata.ExifProfile = turned;
+        page.Metadata.IccProfile = profiled ? new IccProfile(PrintPictureTests.CmykProfile()) : null;
+        using var source = new MemoryStream();
+        page.SaveAsJpeg(source, new JpegEncoder { Quality = 100, ColorType = type });
+        source.Position = 0;
+        using var destination = new MemoryStream();
+
+        Assert.Equal(new SmallerImage("image/jpeg", FromInks: true), service.WriteSmaller(source, destination, reduce: false));
+
+        using var after = Image.Load<Rgb24>(destination.ToArray());
+        Assert.Equal(JpegColorType.YCbCrRatio420, after.Metadata.GetJpegMetadata().ColorType);
+        // the profile of the inks would be wrong for screen colours; the page stays turned
+        Assert.Null(after.Metadata.IccProfile);
+        Assert.True(after.Metadata.ExifProfile!.TryGetValue(ExifTag.Orientation, out var orientation));
+        Assert.Equal(6, orientation.Value);
+        var (red, blue) = (after[300, 500], after[1100, 500]);
+        // with a profile: what Little CMS makes of the same inks
+        Rgb24 expectedRed = profiled ? new(142, 92, 67) : new(200, 30, 30), expectedBlue = profiled ? new(71, 66, 89) : new(40, 60, 182);
+        Assert.True(Distance(red, expectedRed) <= 5, $"{red}");
+        Assert.True(Distance(blue, expectedBlue) <= 5, $"{blue}");
+
+        static int Distance(Rgb24 a, Rgb24 b) => Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
     }
 
     [Theory]

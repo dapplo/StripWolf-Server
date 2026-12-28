@@ -39,7 +39,8 @@ public static class SmallerCopyResolutions
 /// <param name="Resolution">One of <see cref="SmallerCopyResolutions"/></param>
 /// <param name="Bytes">Its expected size</param>
 /// <param name="Recommended">The one the server would take</param>
-public sealed record SmallerCopyChoiceDto(string Resolution, long Bytes, bool Recommended);
+/// <param name="ScreenColours">Pages stored in printing colours (CMYK) get screen colours in it: the information for printing is lost with the original</param>
+public sealed record SmallerCopyChoiceDto(string Resolution, long Bytes, bool Recommended, bool ScreenColours);
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/admin/books/{id}/smaller</c>: the smaller copy of an oversized book, whose pages were written again with

@@ -7,7 +7,8 @@ public sealed record SmallerSampleImage(byte[] Bytes, string MediaType);
 /// <param name="Reduce">Pages far larger than a screen get less resolution</param>
 /// <param name="Bytes">The expected size of the copy</param>
 /// <param name="Sample">The sample page as it would be in the copy</param>
-public sealed record SmallerTrialResult(bool Reduce, long Bytes, SmallerSampleImage Sample);
+/// <param name="FromInks">Pages stored in printing inks (CMYK) get screen colours in it</param>
+public sealed record SmallerTrialResult(bool Reduce, long Bytes, SmallerSampleImage Sample, bool FromInks);
 
 /// <summary>A trial of a book: running while <paramref name="Results"/> is null and there is no <paramref name="Error"/></summary>
 /// <param name="SamplePage">The number of the page the samples show</param>
@@ -161,13 +162,15 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
     {
         long before = 0;
         long after = 0;
+        var fromInks = false;
         SmallerSampleImage? sample = null;
         foreach (var (number, page) in pages)
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var written = new PooledBufferStream();
             page.Position = 0;
-            var mediaType = images.WriteSmaller(page, written, reduce);
+            var image = images.WriteSmaller(page, written, reduce);
+            fromInks |= image is { FromInks: true };
             trial.Advance();
             before += page.Length;
             after += written.Length;
@@ -177,10 +180,10 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
                 written.Position = 0;
                 written.CopyTo(copy);
                 var bytes = copy.ToArray();
-                sample = new SmallerSampleImage(bytes, mediaType ?? comicFiles.SniffMediaType(bytes.AsSpan(0, Math.Min(bytes.Length, comicFiles.SniffHeaderSize))) ?? "application/octet-stream");
+                sample = new SmallerSampleImage(bytes, image?.MediaType ?? comicFiles.SniffMediaType(bytes.AsSpan(0, Math.Min(bytes.Length, comicFiles.SniffHeaderSize))) ?? "application/octet-stream");
             }
         }
-        return new SmallerTrialResult(reduce, (long)(fileSize * ((double)after / Math.Max(1, before))), sample!);
+        return new SmallerTrialResult(reduce, (long)(fileSize * ((double)after / Math.Max(1, before))), sample!, fromInks);
     }
 
     /// <summary>A page that is far larger than a screen shows</summary>

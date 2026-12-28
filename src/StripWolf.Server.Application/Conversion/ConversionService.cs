@@ -2053,7 +2053,7 @@ public sealed class ConversionService(
 
     /// <summary>Writes a page of a smaller copy and returns its entry name, which has the ending of the format it has now</summary>
     private string WriteSmallerPage(RepackPage page, Stream image, Stream target, bool reduce) =>
-        images.WriteSmaller(image, target, reduce) is { } mediaType ? Path.GetFileNameWithoutExtension(page.TargetName) + Extension(mediaType) : page.TargetName;
+        images.WriteSmaller(image, target, reduce) is { } written ? Path.GetFileNameWithoutExtension(page.TargetName) + Extension(written.MediaType) : page.TargetName;
 
     /// <summary>
     /// True when a file that is no book yet (a file of an import folder) is converted to CBZ before it is placed, as the library's

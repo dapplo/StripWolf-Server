@@ -279,6 +279,7 @@ public static class Text
     public static string SmallerChoiceBytes(long bytes) => F("SmallerChoiceBytes_1", Bytes(bytes));
     public static string SmallerChoiceRecommended => L("SmallerChoiceRecommended");
     public static string SmallerSampleOriginal(int page) => F("SmallerSampleOriginal_1", page);
+    public static string SmallerScreenColours => L("SmallerScreenColours");
     public static string SmallerSampleCopy => L("SmallerSampleCopy");
     public static string MakeSmallerQueued => L("MakeSmallerQueued");
     public static string MakeSmallerRunning(int done, int total) => F("MakeSmallerRunning_1", done, total);

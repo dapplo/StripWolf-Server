@@ -829,14 +829,15 @@ the original (deletes the copy, or takes it off the queue). All three answer wit
 
 ```json
 {"state": "AVAILABLE", "originalBytes": 961779119, "smallerBytes": 0, "pagesDone": 0, "pagesTotal": 186, "canDeleteOriginal": false,
- "choices": [{"resolution": "REDUCED", "bytes": 204918076, "recommended": true}, {"resolution": "SAME", "bytes": 447952702, "recommended": false}], "samplePage": 78}
+ "choices": [{"resolution": "REDUCED", "bytes": 204918076, "recommended": true, "screenColours": false}, {"resolution": "SAME", "bytes": 447952702, "recommended": false, "screenColours": false}], "samplePage": 78}
 ```
 
 `state` is `NONE` (nothing is offered: the book is not oversized, is no archive, or its library has no write folder or writable
 root), `AVAILABLE`, `TRYING` (a few pages are being tried out; `pagesDone` and `pagesTotal` count the page images then), `QUEUED`, `RUNNING`, `READY` (the book is read and downloaded as the
 copy; the original is still there) or `FAILED` (with the reason in `error`; it can be asked for again). `smallerBytes` is the size of
 the copy, 0 until the state is `READY`. `choices` are the copies worth making with their expected size, the recommended one first: null
-before the pages were tried out, empty when none is worth it.
+before the pages were tried out, empty when none is worth it. `screenColours`: pages stored in printing inks (CMYK) get screen colours in
+that copy, so what a printer needs is only in the original.
 
 `POST admin/books/{id}/smaller/samples` tries out a few pages (**202**, the same answer; **409** when nothing is offered); ask with `GET` until
 the state is not `TRYING` any more. `GET admin/books/{id}/smaller/samples/{resolution}` then sends page `samplePage` as it would be in

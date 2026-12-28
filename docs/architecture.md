@@ -303,9 +303,14 @@ Some books take several times the bytes anyone can see: scans saved at JPEG qual
 | No colour, line art and screentones | PNG with 16 greys (or the grey JPEG when that is smaller) |
 
 On such line art a JPEG is larger than the original PNG, while 16 greys keep the edges smooth; soft shades would show steps in 16
-greys. A page is copied unchanged when the new one is not smaller (at full resolution: not below 80 % of it), and when it is CMYK,
+greys. A page is copied unchanged when the new one is not smaller (at full resolution: not below 80 % of it), and when it is
 transparent, neither JPEG nor PNG, or cannot be decoded. A book with an ACBF document keeps its resolution: the panel frames are in
 pixels. The ComicInfo.xml and the other entries a conversion keeps are copied.
+
+A page in **printing inks** (CMYK or YCCK JPEG) becomes a colour JPEG. Without a colour profile it gets the colours browsers show it in
+(on 8 pages of 4 such books an area differed by at most 3 of 255 levels in Chromium); with one, those of the profile, converted like the
+print PDFs' pictures (`Imaging/PrintPictures.cs`; a JPEG that class does not understand is copied unchanged). The inks cannot be had back
+from the screen colours, so a trial that met such a page says so (`screenColours`) before the copy is made.
 
 - **Offered** for comic archives and standalone ACBF (no PDFs or EPUBs) in a library with a write folder or a writable root, when the
   file is larger than 300 MB, its pages take more than 2 MB on average, and the analysed page sizes promise that a copy is worth it.

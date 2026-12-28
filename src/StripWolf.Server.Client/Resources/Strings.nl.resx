@@ -204,6 +204,7 @@
   <data name="SmallerChoiceBytes_1" xml:space="preserve"><value>ongeveer {0}</value></data>
   <data name="SmallerChoiceRecommended" xml:space="preserve"><value>aanbevolen</value></data>
   <data name="SmallerSampleOriginal_1" xml:space="preserve"><value>Pagina {0} van het origineel</value></data>
+  <data name="SmallerScreenColours" xml:space="preserve"><value>Dit boek is opgeslagen in drukkleuren (CMYK). De kleinere kopie krijgt schermkleuren: op een scherm ziet die er hetzelfde uit, maar de drukinformatie staat alleen in het origineel en gaat verloren zodra je dat verwijdert.</value></data>
   <data name="SmallerSampleCopy" xml:space="preserve"><value>Dezelfde pagina in de kleinere kopie</value></data>
   <data name="MakeSmallerQueued" xml:space="preserve"><value>De kleinere kopie wordt gemaakt zodra de huidige omzetting klaar is.</value></data>
   <data name="MakeSmallerRunning_1" xml:space="preserve"><value>Kleinere kopie wordt gemaakt: {0} van {1} pagina's…</value></data>

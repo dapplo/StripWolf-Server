@@ -3,6 +3,8 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
@@ -371,6 +373,25 @@ public class SmallerCopyServerTests
         Assert.Equal(1920, pages[2]!["width"]!.GetValue<int>());
         Assert.Equal("Advertisement", pages[2]!["type"]!.GetValue<string>());
         Assert.Equal("NONE", await setup.SmallerStateAsync(id));
+    }
+
+    [Fact]
+    public async Task A_book_in_printing_inks_says_that_its_copy_has_screen_colours()
+    {
+        using var setup = await StartAsync();
+        using var page = Image.Load<Rgb24>(Pages[0]);
+        using var inks = new MemoryStream();
+        page.SaveAsJpeg(inks, new JpegEncoder { Quality = 100, ColorType = JpegColorType.Ycck });
+        CoreTestFiles.WriteZip(Path.Combine(setup.Series, "Aldebaran 4.cbz"), [("01.jpg", Pages[1]), ("02.jpg", inks.ToArray())]);
+        await setup.ScanAsync();
+        var ids = await setup.IdsAsync();
+
+        Assert.False(Assert.Single((await setup.TryOutAsync(ids["Aldebaran 2"]))["choices"]!.AsArray())!["screenColours"]!.GetValue<bool>());
+        Assert.True(Assert.Single((await setup.TryOutAsync(ids["Aldebaran 4"]))["choices"]!.AsArray())!["screenColours"]!.GetValue<bool>());
+        await setup.MakeSmallerAsync(ids["Aldebaran 4"]);
+
+        using var read = Image.Load<Rgb24>(await setup.PageAsync(ids["Aldebaran 4"], 2));
+        Assert.Equal(JpegColorType.YCbCrRatio420, read.Metadata.GetJpegMetadata().ColorType);
     }
 
     [Fact]

@@ -13,7 +13,7 @@ namespace StripWolf.Server.Imaging;
 /// Writes the pages of a smaller copy (<see cref="IImageProcessor.WriteSmaller"/>; the limits were measured on real books, see
 /// docs/architecture.md, "Smaller copies")
 /// </summary>
-internal sealed class SmallerPages(Configuration configuration, long maxImagePixels)
+internal sealed class SmallerPages(Configuration configuration, long maxImagePixels, PrintPictures printPictures)
 {
     /// <summary>At normal and at twice the size a page looks like its original (measured on scans of quality 98)</summary>
     private const int JpegQuality = 90;
@@ -52,20 +52,21 @@ internal sealed class SmallerPages(Configuration configuration, long maxImagePix
     private const double NoisyPngBytesPerPixel = 0.28;
 
     /// <summary>
-    /// Writes the page into <paramref name="destination"/> and returns its media type; null, with nothing written, when it should stay
+    /// Writes the page into <paramref name="destination"/> and says what it is; null, with nothing written, when it should stay
     /// as it is. Throws ImageSharp's exceptions for damaged images.
     /// </summary>
-    public string? Write(Stream source, Stream destination, bool reduce)
+    public SmallerImage? Write(Stream source, Stream destination, bool reduce)
     {
         var start = source.Position;
         var length = source.Length - start;
         var options = new DecoderOptions { Configuration = configuration, MaxFrames = 1 };
         var info = Image.Identify(options, source);
         source.Position = start;
-        if (!CanWriteAgain(info.Metadata))
+        if (info.Metadata.DecodedImageFormat is not (JpegFormat or PngFormat))
         {
             return null;
         }
+        var inks = IsInks(info.Metadata);
         var gray = IsGray(info.Metadata);
         var alpha = HasAlpha(info.Metadata);
         // a page of one channel may have more pixels than a colour page: the limit is about the memory it takes
@@ -97,7 +98,22 @@ internal sealed class SmallerPages(Configuration configuration, long maxImagePix
         }
         else
         {
-            using var image = Image.Load<Rgb24>(options, source);
+            using var image = inks && info.Metadata.IccProfile is { } profile
+                ? FromInks(source, length, profile.ToByteArray())
+                : Image.Load<Rgb24>(options, source);
+            if (image is null)
+            {
+                return null;
+            }
+            if (inks)
+            {
+                // it describes the inks
+                image.Metadata.IccProfile = null;
+                if (turned > 1)
+                {
+                    image.Metadata.ExifProfile = info.Metadata.ExifProfile?.DeepClone();
+                }
+            }
             Resize(image, size);
             mediaType = WriteColour(image, written, turned);
         }
@@ -107,16 +123,29 @@ internal sealed class SmallerPages(Configuration configuration, long maxImagePix
         }
         written.Position = 0;
         written.CopyTo(destination);
-        return mediaType;
+        return new SmallerImage(mediaType, inks);
     }
 
-    /// <summary>A still image in the usual colours: printing inks (CMYK) look different in every viewer and are not converted here</summary>
-    private static bool CanWriteAgain(ImageMetadata metadata) => metadata.DecodedImageFormat switch
+    private static bool IsInks(ImageMetadata metadata) =>
+        metadata.DecodedImageFormat is JpegFormat && metadata.GetJpegMetadata().ColorType is JpegColorType.Cmyk or JpegColorType.Ycck;
+
+    /// <summary>
+    /// The screen colours of a page of printing inks by its colour profile; null when the profile or the JPEG is of an unusual kind. Without
+    /// a profile there is nothing to go by but what browsers do, and ImageSharp decodes it like they do.
+    /// </summary>
+    private Image<Rgb24>? FromInks(Stream source, long length, byte[] profile)
     {
-        JpegFormat => metadata.GetJpegMetadata().ColorType is not (JpegColorType.Cmyk or JpegColorType.Ycck),
-        PngFormat => true,
-        _ => false,
-    };
+        using var jpeg = new NativeBuffer((int)length);
+        source.ReadExactly(jpeg.GetSpan()[..(int)length]);
+        // JPEG files of inks, unlike some in a PDF, store no ink as 255
+        using var picture = printPictures.Draw(jpeg.GetSpan()[..(int)length], profile, inverted: true, int.MaxValue, int.MaxValue);
+        if (picture is null)
+        {
+            return null;
+        }
+        using var bgr = Image.WrapMemory<Bgr24>(configuration, picture.Pixels, picture.Width, picture.Height);
+        return bgr.CloneAs<Rgb24>();
+    }
 
     private static bool IsGray(ImageMetadata metadata)
     {

@@ -71,11 +71,12 @@ public interface IImageProcessor
     /// colour and without soft shading (line art, screentones) as a PNG of 16 greys, every other one as a JPEG of quality 90 with halved
     /// colour planes. With <paramref name="reduce"/> a page far larger than a screen shows is scaled down first
     /// (<see cref="SmallerPageSize"/>). The image is written unchanged when the new one would hardly be smaller, or when it cannot be written
-    /// again faithfully: printing inks (CMYK), transparency, an animation, too many pixels, damaged data. Runs on the calling
-    /// thread without a worker slot. <paramref name="source"/> must be seekable and is read from its position.
+    /// again faithfully: transparency, an animation, too many pixels, damaged data. Runs on the calling
+    /// thread without a worker slot. A page stored in printing inks (CMYK) gets screen colours: those of its colour profile, or without one
+    /// the ones browsers show. <paramref name="source"/> must be seekable and is read from its position.
     /// </summary>
-    /// <returns>The media type of the new image (<c>image/jpeg</c> or <c>image/png</c>), null when the image was copied unchanged.</returns>
-    string? WriteSmaller(Stream source, Stream destination, bool reduce);
+    /// <returns>The new image, null when the image was copied unchanged.</returns>
+    SmallerImage? WriteSmaller(Stream source, Stream destination, bool reduce);
 
     /// <summary>
     /// The picture of a print PDF, a sequential JPEG of the four printing inks (CMYK or YCCK) with their colour profile, in

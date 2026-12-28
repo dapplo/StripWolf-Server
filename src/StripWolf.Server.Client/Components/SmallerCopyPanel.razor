@@ -71,6 +71,10 @@
                     </label>
                 }
             </fieldset>
+            @if (choices.Any(choice => choice.ScreenColours))
+            {
+                <p data-testid="smaller-screen-colours">@Text.SmallerScreenColours</p>
+            }
             @if (Session.CanReadPages)
             {
                 <div class="smaller-samples">

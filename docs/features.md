@@ -742,7 +742,8 @@ smaller** writes a few pages again and shows what you can choose from, each with
 - **Full resolution**: every page keeps its size, for zooming in far.
 
 The server picks the format for each page: colour pages stay in colour, black and white line art is stored with 16 greys. No page gets
-larger. **Make smaller** then writes the copy, ahead of all background work, and the book is read and downloaded as that
+larger. Pages in printing colours (CMYK, as in files made for a print shop) get screen colours: they look the same on a screen, but the
+information for printing is lost once the original is deleted. The page says so before you decide. **Make smaller** then writes the copy, ahead of all background work, and the book is read and downloaded as that
 smaller copy. **The original stays** until you have checked the result: **Compare with the original** shows both side by side. Then
 
 - "Back to the original" deletes the smaller copy, or
@@ -750,7 +751,7 @@ smaller copy. **The original stays** until you have checked the result: **Compar
   file by hand; the next scan puts the smaller copy in its place in the write folder. See also "Replace the originals" below.
 
 Either way it stays the same book, with its read progress, details and lists. The library needs a write folder (or a writable
-root); PDFs and EPUBs are not offered, and pages in printing colours (CMYK) stay as they are. After a restart of the server, a copy that was still waiting has to be asked for again.
+root); PDFs and EPUBs are not offered. After a restart of the server, a copy that was still waiting has to be asked for again.
 
 ![The choices for a manga of very large pages: lighter pages or full resolution, with a page of the original beside the smaller one](images/make-smaller-choices.png)
 *What a smaller copy would be like, after a few pages were tried out.*

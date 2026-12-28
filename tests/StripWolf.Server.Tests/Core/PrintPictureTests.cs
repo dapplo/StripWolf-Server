@@ -276,7 +276,7 @@ public sealed class PrintPictureTests
     }
 
     /// <summary>A small printer's profile (ICC version 2): a table of the Lab colours of steps of a quarter of each ink</summary>
-    private static byte[] CmykProfile()
+    internal static byte[] CmykProfile()
     {
         const int steps = 5, colours = steps * steps * steps * steps;
         var table = new byte[48 + (4 * 256) + (colours * 3) + (3 * 256)];

@@ -52,7 +52,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxImagePixels, 1, nameof(options));
         _configuration = ImageSharpConfigurations.Create(_options.MemoryPoolMegabytes);
         _printPictures = new PrintPictures(_configuration, _options.MaxImagePixels);
-        _smallerPages = new SmallerPages(_configuration, _options.MaxImagePixels);
+        _smallerPages = new SmallerPages(_configuration, _options.MaxImagePixels, _printPictures);
         _workers = _options.BackgroundConcurrency is { } concurrency ? new PriorityGate(concurrency, reservedSlots: 1) : new PriorityGate(_options.MaxConcurrency, reservedSlots: 1);
         _releaseTimer = new Timer(_ => ReleaseIfIdle(), null, Timeout.Infinite, Timeout.Infinite);
     }
@@ -494,7 +494,7 @@ public sealed class ImageService : IImageProcessor, IDisposable
         _printPictures.Draw(jpeg, profile, inverted, minWidth, minHeight);
 
     /// <inheritdoc />
-    public string? WriteSmaller(Stream source, Stream destination, bool reduce)
+    public SmallerImage? WriteSmaller(Stream source, Stream destination, bool reduce)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
@@ -504,9 +504,9 @@ public sealed class ImageService : IImageProcessor, IDisposable
         {
             try
             {
-                if (_smallerPages.Write(source, destination, reduce) is { } mediaType)
+                if (_smallerPages.Write(source, destination, reduce) is { } written)
                 {
-                    return mediaType;
+                    return written;
                 }
             }
             catch (Exception exception) when (IsImageFormatException(exception))

@@ -22,3 +22,8 @@ public enum ImageTargetFormat
 
 /// <summary>Thrown when an image is refused because of its size (pixels or bytes).</summary>
 public sealed class ImageTooLargeException(string message) : IOException(message);
+
+/// <summary>A page image written with fewer bytes (<see cref="IImageProcessor.WriteSmaller"/>)</summary>
+/// <param name="MediaType"><c>image/jpeg</c> or <c>image/png</c></param>
+/// <param name="FromInks">The page was stored in printing inks (CMYK) and has screen colours now: what a printer needs is lost</param>
+public readonly record struct SmallerImage(string MediaType, bool FromInks);
