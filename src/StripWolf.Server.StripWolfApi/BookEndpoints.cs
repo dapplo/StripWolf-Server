@@ -101,6 +101,19 @@ public static class BookEndpoints
             {
                 return ApiErrorResult.NotFound();
             }
+            // ?rendition=cbz: the pages as they are in the CBZ the server stored for the book, such as its smaller copy
+            var stored = context.Request.Query["rendition"].ToString() switch
+            {
+                "" => null,
+                var rendition when string.Equals(rendition, BookRenditions.Cbz, StringComparison.OrdinalIgnoreCase) =>
+                    await reader.StoredPagesAsync(info, Http.ById(user), context.RequestAborted),
+                _ => throw ServiceException.BadRequest("Unknown rendition of the pages; use rendition=cbz"),
+            };
+            if (stored is not null)
+            {
+                var withNames = Http.Flag(context, "fileNames") == true;
+                return TypedResults.Ok(list.ToDto(page => stored.TryGetValue(page.Number, out var at) ? InCbz(page, at, withNames).ToDto() : page.ToDto()));
+            }
             // the entry names are read from the book's file (docs/architecture.md, "Page rows"), only for a client that asks for them:
             // neither the browser reader nor the app needs them
             var names = Http.Flag(context, "fileNames") == true ? await reader.EntryNamesAsync(id, context.RequestAborted) : null;
@@ -411,4 +424,15 @@ public static class BookEndpoints
 
     private static PageRequest DefaultSort(PageRequest page, SearchRequest search) =>
         string.IsNullOrWhiteSpace(search.FullTextSearch) ? page.WithDefaultSort(SortOrder.Asc("metadata.numberSort")) : page;
+
+    /// <summary>A page with the pixels, bytes and format it has in the CBZ the server stored for the book</summary>
+    private static PageDetails InCbz(PageDetails page, BookPageInfo stored, bool withName) => page with
+    {
+        FileName = withName ? stored.FileName : "",
+        MediaType = stored.MediaType,
+        Width = stored.Width ?? 0,
+        Height = stored.Height ?? 0,
+        SizeBytes = stored.FileSize ?? 0,
+        Size = StripWolf.Server.Domain.ByteSize.Format(stored.FileSize ?? 0),
+    };
 }

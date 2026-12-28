@@ -364,6 +364,17 @@ public class SmallerCopyServerTests
         {
             Assert.Equal(page, await original.Content.ReadAsByteArrayAsync(Ct));
         }
+        // the list describes the original's pages, or on request those of the copy
+        foreach (var (query, width, bytes) in new[] { ("", 2880, page.Length), ("?rendition=cbz", 1920, (await setup.PageAsync(id, 3)).Length) })
+        {
+            var listed = (await TestServer.JsonAsync(await client.GetAsync($"{Books}/{id}/pages{query}", Ct)))[2]!;
+            Assert.Equal((width, bytes, "Advertisement"), (listed["width"]!.GetValue<int>(), listed["sizeBytes"]!.GetValue<int>(), listed["type"]!.GetValue<string>()));
+            Assert.Equal("", listed["fileName"]!.GetValue<string>());
+        }
+        using (var unknown = await client.GetAsync($"{Books}/{id}/pages?rendition=original", Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        }
 
         (await client.PostAsync($"{Admin}/books/{id}/smaller/keep", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);

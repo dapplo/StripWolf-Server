@@ -104,7 +104,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `StartingPage` | `true` | While the server prepares its start (database check, restore, the copy before an upgrade, migrations), a small page on the same addresses says that it is starting and which step it is in, and opens StripWolf once it is ready; API calls get 503 with `Retry-After` (docs/backup.md, "Starting page") |
 | `ScanOnStartup` | `true` | Scan all libraries when the server starts |
 | `ThumbnailWidth`, `ThumbnailHeight` | 300 × 300 | Bounding box of generated covers: the longest edge is 300 pixels, as Komga's default thumbnail size (JPEG, quality 85, never upscaled); the height is also that of read list and collection mosaics (212 × 300, as Komga). A change applies to covers generated from then on; stored covers are kept (see "Storage") |
-| `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
+| `MaxImagePixels` | 100 000 000 | Larger pages are not decoded whole (decompression-bomb guard); for a cover or a smaller copy they are read scaled down, up to 4 times the limit (see "Smaller copies") |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations of background work (covers of a scan, conversions); requests may use one slot more and go first (see "Readers before background work") |
 | `IdentificationSpeed` | `QUIET` | How many books the barcode search and the OCR search at the same time: `QUIET` one (the default since a Synology shut itself down at 95 °C after hours of balanced searching), `BALANCED` half the processors, `FAST` all processors but one (at least two when there are two); the OCR fewer when the server may use little memory (one book per 512 MB after the first GB); one book at a time while someone reads; changed in the browser it counts at the next book (see "Barcodes") |
 | `IdentificationSlot` | (none) | A time slot of every day in which `IdentificationSlotSpeed` counts instead of `IdentificationSpeed`, written `HH:mm-HH:mm` (`23:00-07:00`: over midnight), in the server's time zone (the container's `TZ`; the image carries the time zone database); a running search changes over at its next book (`IdentificationWorkers.Speed`) |
@@ -307,6 +307,12 @@ greys. A page is copied unchanged when the new one is not smaller (at full resol
 transparent, neither JPEG nor PNG, or cannot be decoded. A book with an ACBF document keeps its resolution: the panel frames are in
 pixels. The ComicInfo.xml and the other entries a conversion keeps are copied.
 
+**Very large pages** (above `MaxImagePixels`, such as scans of 8300 x 12700 pixels) are never decoded whole: 146 megapixels would take
+440 MB. `Imaging/ReducedImages.cs` reads them at 1/2, 1/4 or 1/8 of their size while decoding: a JPEG with the scaled IDCT, a PNG row by
+row (`ReducedPng.cs`, the mean of each square of pixels). Lighter pages are read at twice their new size or more where that fits, so the
+last step is Lanczos. Page thumbnails and covers are made the same way. Up to 4 times the limit; a progressive JPEG and an interlaced or
+transparent PNG need the whole picture in memory, so they stay refused above it, as does such a page at full resolution (copied unchanged).
+
 A page in **printing inks** (CMYK or YCCK JPEG) becomes a colour JPEG. Without a colour profile it gets the colours browsers show it in
 (on 8 pages of 4 such books an area differed by at most 3 of 255 levels in Chromium); with one, those of the profile, converted like the
 print PDFs' pictures (`Imaging/PrintPictures.cs`; a JPEG that class does not understand is copied unchanged). The inks cannot be had back
@@ -323,7 +329,7 @@ from the screen colours, so a trial that met such a page says so (`screenColours
 - **Stored** like the CBZ of a library conversion, in `.stripwolf-converted` and on the book (`converted_file`, `converted_source_stamp`),
   with `book.converted_smaller` = 1. So pages and downloads come from it, `?rendition=original` still sends the original (a page's too, to compare them), and the
   original is never touched. A copy above 80 % of the original (lighter pages: 100 %) is thrown away and reported as failed. A page may have another ending than in
-  the original (`ConvertedPages`); the page list describes the original's pages until the copy takes its place. It stays when `convertToCbz`
+  the original (`ConvertedPages`); the page list describes the original's pages until the copy takes its place (`pages?rendition=cbz` the copy's). It stays when `convertToCbz`
   is off, and replaces an ordinary stored CBZ of the same book.
 - **Back to the original** deletes the copy and forgets it.
 - **The original goes**, by "Delete the original" where the server may write, or by hand in a library it only reads: then the copy

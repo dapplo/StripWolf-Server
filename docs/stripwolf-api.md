@@ -105,7 +105,9 @@ immutable`; a new cover has a new id. Pages and page thumbnails work the same wi
 
 ComicInfo data (`docs/comicinfo.md`) needs no extra endpoint: every `BookDto` (also in `sync`) carries `metadata.comicInfo`
 (`null` without ComicInfo.xml), and `GET /api/stripwolf/v1/books/{id}/pages` carries each page's `type`, `doublePage` and `bookmark`. Its `fileName` is `""`
-unless the request has `?fileNames=true`: the server then reads the names from the book's file, which takes longer.
+unless the request has `?fileNames=true`: the server then reads the names from the book's file, which takes longer. The list describes the pages of the book's own file; `?rendition=cbz` describes them as
+they are in the CBZ the server stored for it (a smaller copy, a converted PDF): `width`, `height`, `sizeBytes` and `mediaType` are read from
+that CBZ. Without one it is the list as always; any other `rendition` is a **400**, a CBZ that cannot be read a **404**.
 Pages are deliberately not part of `sync` (too large); fetch them per book when a book is opened. Books can be searched by
 `character`, `team`, `location` and `pageType` with `POST /api/stripwolf/v1/books/list`, and by file name, path, author, ISBN and
 its source, the barcode search, ComicInfo presence, manga, page count, page size, file size, format and flags
@@ -853,7 +855,7 @@ the server may not delete it (**409**), delete the file by hand: the next scan d
 
 `GET books/{id}/pages/{n}?rendition=original` sends a page of the original while there is a copy, to compare the two; without a copy it
 is the page as always. Any other `rendition` of a page is a **400**. A page of a solid archive's original can take a while: the archive
-is read from its start.
+is read from its start. `GET books/{id}/pages?rendition=cbz` lists the pages with the pixels and bytes they have in the copy.
 
 **404** for a book the user cannot see; **409** for a `POST` when the state is `NONE`, a `DELETE` while the copy is being made, or a
 `keep` without a readable copy.

@@ -20,6 +20,7 @@ public sealed class PageReader(
     ILibraryRepository libraries,
     ArchiveCache archives,
     PdfPages pdfPages,
+    IComicFiles comicFiles,
     ILogger<PageReader> logger)
 {
     /// <summary>
@@ -83,6 +84,28 @@ public sealed class PageReader(
         {
             logger.LogWarning("Page {Page} of PDF {BookId} could not be rendered: {Reason}", page.Number, book.Info.Id, exception.Message);
             throw ServiceException.NotFound("The page could not be rendered");
+        }
+    }
+
+    /// <summary>
+    /// The pages of a book as they are in the CBZ the server stored for it (a smaller copy, a converted PDF), by number: other pixels, bytes
+    /// and formats than those in the database, which describes the original. Read from the CBZ, so only for a client that asks (to compare
+    /// two books); null when the book has none. 404 <see cref="ServiceException"/> when it cannot be read.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<int, BookPageInfo>?> StoredPagesAsync(BookFileInfo info, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (PdfPages.StoredFile(info) is not { } stored || await books.GetPageInfosAsync(info.Id, access, cancellationToken) is not { } pages)
+        {
+            return null;
+        }
+        try
+        {
+            return ConvertedPages.Read(comicFiles, stored, pages, cancellationToken).ToDictionary(page => page.Number);
+        }
+        catch (IOException exception)
+        {
+            logger.LogWarning("The pages of the stored CBZ of book {BookId} could not be read: {Reason}", info.Id, exception.Message);
+            throw ServiceException.NotFound("The stored CBZ cannot be read");
         }
     }
 
