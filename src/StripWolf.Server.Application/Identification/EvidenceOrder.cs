@@ -5,7 +5,7 @@ public sealed record PendingBook(string Id, string SeriesId, bool SeriesHasCode)
 
 /// <summary>
 /// The books of a search in the order of evidence, for a search that is expensive per book and finds a code in few of them (the
-/// OCR): a code is printed in the books of a series or in none of them far more often than in some (on Robin's libraries
+/// OCR): a code is printed in the books of a series or in none of them far more often than in some (in a real collection
 /// about nine of ten OCR finds were in a series where another book had a code). So the books of series with a code come first,
 /// then <see cref="Probes"/> books of every other series (its first, middle and last waiting book: a series that got its codes
 /// late shows them in the last one), then the rest. A find (<see cref="Found"/>) in a series without a code moves the books of

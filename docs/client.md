@@ -175,7 +175,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   attributes only: no JavaScript, no style attribute (CSP). `QrCodeTests` compare it module by module with the QRCoder package
   (tests only); the e2e run decodes the rendered SVG with its own decoder (`tests/e2e/qrdecode.js`: format BCH, Reed-Solomon
   syndromes, byte mode).
-- Duplicates and barcode ISBNs (`docs/stripwolf-api.md`, "GET duplicates"; `docs/architecture.md`, "Barcodes"): the view
+- Duplicates and barcode ISBNs (`docs/stripwolf-api.md`, "GET admin/duplicates"; `docs/architecture.md`, "Barcodes"): the view
   `duplicates` of the Libraries page (`DuplicatesView.razor`; reason chips; each group with its
   reason and key, a "Why" sentence (identical bytes, the same ISBN with different files, warning when a barcode ISBN is
   involved, or the same non-ISBN barcode number, saying whether it came from ComicInfo or the back cover) and its books with library, series, path, writable/read-only library, "converted CBZ", size, format, pages and read
@@ -216,7 +216,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   reason and the proposed place. "Place" accepts the proposal, "Choose…" searches the library's series or names a new one with
   number and title, "Check again" reads the file once more, "Set aside" moves it to `.rejected`, and "Undo" (placed files,
   with a confirmation) puts the original back. It refreshes every 5 s.
-- "Change cover" (admins, book and series page; `Components/CoverDialog.razor`, API in `docs/stripwolf-api.md` "Covers"): the
+- **Covers**: "Change cover" (admins, book and series page; `Components/CoverDialog.razor`, API in `docs/stripwolf-api.md` "Covers"): the
   posters to pick from (made from a page, an image next to the files, uploads; uploads can be deleted), "Upload an image"
   (multipart through `uploadFormFile` in app.js); for a series "Automatic" and every book's cover; for a book a page picker with
   "Automatic", "Whole page" and "Part of the page", where the frame (`cropFrame` in app.js: drag to move, corners to resize, draw a

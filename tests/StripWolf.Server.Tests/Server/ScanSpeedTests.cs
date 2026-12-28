@@ -285,6 +285,9 @@ public class ScanSpeedTests
             Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
             var body = await TestServer.JsonAsync(started);
             Assert.Equal(100, body["sampleSize"]!.GetValue<int>());
+            // the answer says where the test can be read
+            using var located = await client.GetAsync(started.Headers.Location, Ct);
+            Assert.Equal(HttpStatusCode.OK, located.StatusCode);
         }
         using (var second = await client.PostAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-test", null, Ct))
         {

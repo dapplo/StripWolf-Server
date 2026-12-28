@@ -190,8 +190,8 @@ public sealed record ApplyIdentificationFileTask(string LibraryId) : ServerTask
 }
 
 /// <summary>
-/// Read the barcode on the last page of the books of a library that have no ISBN (library option importBarcodeIsbn), after its scan
-/// and conversions (see <see cref="Barcodes.BarcodeService"/>)
+/// Search the covers and indicia pages of the books of a library that have no ISBN for a barcode (library option importBarcodeIsbn),
+/// after its scan and conversions (see <see cref="Barcodes.BarcodeService"/>)
 /// </summary>
 public sealed record ReadBarcodesTask(string LibraryId) : ServerTask
 {

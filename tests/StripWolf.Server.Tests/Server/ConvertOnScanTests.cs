@@ -213,7 +213,7 @@ public class ConvertOnScanTests
     }
 
     [Fact]
-    public async Task A_failed_library_conversion_leaves_no_folder_behind()
+    public async Task A_failed_library_conversion_is_reported_and_leaves_no_folder_behind()
     {
         using var server = Server();
         server.Settings["StripWolf:MaxImagePixels"] = "20000";
@@ -221,12 +221,18 @@ public class ConvertOnScanTests
         File.WriteAllBytes(Path.Combine(server.LibraryPath, "Scans", "Scans 1.pdf"), TestPdf.RawGrayImage(200, 300));
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         var writePath = Path.Combine(server.Root, "extra");
-        await LibraryAsync(admin, new { name = "Docs", root = server.LibraryPath, writePath });
+        var libraryId = (await LibraryAsync(admin, new { name = "Docs", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
 
         Assert.Single((await OverviewAsync(admin))["failures"]!.AsArray());
         Assert.True(Directory.Exists(writePath));
         Assert.Empty(Directory.GetFileSystemEntries(writePath));
+
+        // the book says so too, with the reason
+        var book = (await BookIdsAsync(admin, libraryId))["Scans 1"];
+        var status = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{book}/conversion", Ct));
+        Assert.Equal("failed", status["state"]!.GetValue<string>());
+        Assert.Contains("limit of 20000", status["error"]!.GetValue<string>());
     }
 
     [Fact]

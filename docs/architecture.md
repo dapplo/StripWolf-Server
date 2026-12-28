@@ -2,6 +2,7 @@
 
 StripWolf Server serves a comic collection to Komga clients (through a Komga-compatible REST API), to the StripWolf app and to
 the browser (a Blazor WebAssembly reader), both through the StripWolf API. Goals, in this order: **secure, fast, small**.
+To find the place for a change, start with the [developer guide](developer-guide.md).
 
 ## Projects
 
@@ -78,11 +79,8 @@ API (`StripWolfApi.Api.MapStripWolfApi`), the client's static files, a JSON 404 
 - The **StripWolf API** is complete on its own: everything the StripWolf app and the browser client need, Komga's endpoints
   included, is under `/api/stripwolf/v1` with the StripWolf fields (`docs/stripwolf-api.md`). The browser client calls nothing
   else.
-- **Follow-up in the StripWolf app**: the app ([dapplo/StripWolf](https://github.com/dapplo/StripWolf), `KomgaApiService.cs`)
-  still calls `/api/v1` and `/api/v2`. Plain Komga use keeps working there, but the StripWolf extras it reads from the Komga API
-  (`thumbnailId`, `metadata.comicInfo`, `isbnSource`, page types, `lastUsedDate`, the StripWolf roles and search conditions,
-  `StripWolfScanProgress`) are gone from it; the app has to switch to `/api/stripwolf/v1` for them, for example whenever
-  `GET /api/stripwolf/v1/capabilities` answers 200.
+- The **StripWolf app** ([dapplo/StripWolf](https://github.com/dapplo/StripWolf)) uses the StripWolf API for every server whose
+  `GET /api/stripwolf/v1/capabilities` answers 200, and the Komga API for real Komga servers.
 
 The server is published with Native AOT into a chiseled `runtime-deps` image (no .NET runtime, no shell, non-root). See `CLAUDE.md` for the AOT rules.
 The same native build is also packed as a standalone download per platform (win-x64, linux-x64, linux-arm64, osx-arm64, osx-x64)
@@ -473,7 +471,7 @@ wider than the inner pages (trimmed or scanned without margins), so while the co
 **fold** between spine and front cover found in the pixels (`CoverCrop.AlignToFold`, in `ImageService` on the brightness of the
 page as decoded for the cover): the column between the middle of the page and 2 % past the size rule's edge that the most rows
 change brightness across (more than 20 of 255), used when that is at least 40 % of the rows and 1.5 times a typical column in the
-middle; else the size rule's edge stays. It was right on all 27 wrap-arounds of Robin's LTB series (moved the edge on one, a cover
+middle; else the size rule's edge stays. It was right on all 27 wrap-arounds of one long German series (moved the edge on one, a cover
 wider than its pages). The moved crop is kept with the cover page it was found on (table `book_cover_fold`) and answered by
 `GET books/{id}/cover` while that page is still the cover page and nobody chose a crop, so the 3D book's spine is the gap the fold
 leaves. Covers cropped before this are made again once by the start-up catch-up task (`CropWideCoversTask`: also books
@@ -710,7 +708,7 @@ everywhere, and a change on the Settings page counts at once.
 
 ### Temperature guard
 
-A small NAS cools a long stretch of full load badly: Robin's Synology shut itself down at 95 °C after hours of barcode and OCR searching
+A small NAS cools a long stretch of full load badly: a Synology shut itself down at 95 °C after hours of barcode and OCR searching
 on half its processors (2026-12-21). A NAS slows its processor and spins its fans up by itself, but that did not help there, and other
 setups (quiet fan profiles, a warm cupboard, dust) fare no better. So the server watches the processor temperature itself
 (`Infrastructure/TemperatureGuard.cs`) and takes its own load away before the machine has to:
@@ -753,8 +751,8 @@ in a queue of its own and runs at once on a second lane of the same worker (`Tas
 work is paused. It waits only for a scan of its own library (`ServerTask.ExclusiveLibrary`, one lock per library), which restores,
 moves and soft-deletes that library's books. Emptying the trash deletes in small transactions (50 trashed series with their books,
 then 500 books of live series at a time, `ScanRepository.EmptyTrashAsync`), so a trash of thousands of books never holds the write
-lock for long. `Immediate` is what a person asks for on one library, series or comic (Robin, 2026-12-18: "if I press somewhere
-to reread or do something else, directly on a comic or a series, as a user I expect this to be done as soon as possible"): Empty
+lock for long. `Immediate` is what a person asks for on one library, series or comic (what a user starts on
+a comic or a series is done as soon as possible, ahead of the background work): Empty
 trash, "Read again" of a book's OCR (`ReadBookIsbnTextTask`, one book read with its own buffer, no library lock), Analyze and
 Refresh metadata of a series or book from its page or "Check again" of one ignored file (`Asked: true` on `AnalyzeSeriesTask` and
 `RefreshSeriesMetadataTask`; the same tasks queued by a scan stay background work), and writing a
@@ -864,8 +862,7 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   front cover's shape is read first, then the pages after that one. A last page of the front cover's height (8 %) and nearly its
   width (15 %) stays first: a back cover scanned with its spine or cropped tighter. The 3D book shows the first of these pages as
   its back. An unmarked
-  added page of the same shape as the cover is not recognized. In a sample of 395 books without an ISBN on Robin's server
-  (2026-12-22) 30 of 150 German, 36 of 95 English and 7 of 150 Dutch books ended with a page of another shape.
+  added page of the same shape as the cover is not recognized. In a sample of 395 books without an ISBN in a real collection 30 of 150 German, 36 of 95 English and 7 of 150 Dutch books ended with a page of another shape.
 - **Add-on** (reader version 3): the 2- or 5-digit add-on right of the code is read with it. On a US
   comic's UPC the 5 digits are the issue (and the variant), on a book the price. Two rows must read the same add-on;
   it is measured apart from the code (another module width and bar thickness: it is often printed separately), up to 35 modules
@@ -915,8 +912,8 @@ Library option `importBarcodeIsbn` (Komga's name and default: on). Books without
   long edge stays at least `ComicBarcodes.MinLongEdge` (2400 px, `BarcodePages.MinLongEdge`): a 300 dpi scan is read at full size,
   a 600 dpi scan at half. Halving further loses codes: at about 2 px per bar module, edges that fall between pixels blur into grey
   (measured, `docs/benchmarks.md`, "Barcodes"). Up to reader version 3 the limit was 1800 px, which halved a digital album of
-  2560 × 3600 to 1800 and lost its small barcode (about 3 px per module at full size; 7 of 27 barcodes missed on Robin's server,
-  2026-12-20).
+  2560 × 3600 to 1800 and lost its small barcode (about 3 px per module at full size; 7 of 27 barcodes missed in a real
+  collection).
 - **Memory**: one grey buffer per `ImageService`, reused from book to book (not the shared array pool, which would keep one per
   background thread) and dropped with ImageSharp's pool when the service is idle or the idle trimmer runs; the page is never
   copied again, also not for the pass that reads it turned by 90 degrees (a view over its columns). About 50 KB of small
@@ -1355,7 +1352,7 @@ first-chance exceptions of a browse session (none).
 
 Blazor WebAssembly, served as static files by the server, talking only to the StripWolf API (`/api/stripwolf/v1`) with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, up next, recently added and updated; each user chooses the rows), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash, and the progress of a running scan; users; server info;
 ignored files; conversions), account (password, API keys, pairing). Pages follow the server's events (`Services/LiveUpdates.cs`, `wwwroot/js/events.js`, see
-"Live updates"). User guide with screenshots: `docs/features.md`.
+"Live updates"). User guide with screenshots: `docs/user-guide.md`.
 
 **UI texts and languages.** Every text the UI shows is a property or method of `Services/Text.cs` (and the library card's
 `Logic/LibraryCardView.cs`), which looks it up in `Resources/Strings.resx` (English) or its translations `Strings.de.resx` and

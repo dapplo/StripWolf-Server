@@ -5,9 +5,6 @@ namespace StripWolf.Server.StripWolfApi;
 /// <summary>Claim, sign-in/out, the current user, API keys, user administration and actuator info (see docs/api-auth.md)</summary>
 public static class UserEndpoints
 {
-    /// <summary>The server version (assembly informational version, e.g. <c>1.2.0</c> or <c>dev</c>)</summary>
-
-
     public static void Map(IEndpointRouteBuilder app)
     {
         app.MapGet("/api/stripwolf/v1/claim", async (IUserRepository users, CancellationToken ct) =>

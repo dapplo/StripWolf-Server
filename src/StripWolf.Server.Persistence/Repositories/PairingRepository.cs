@@ -153,10 +153,10 @@ public sealed class PairingRepository(Database database) : IPairingRepository
         }, cancellationToken);
     }
 
-    /// <summary>Deletes the user's unused pairings (password change, "log out everywhere"); call inside the write that changes the stamp</summary>
     /// <summary>See <see cref="PairingNames.DeviceName"/></summary>
     public static string? DeviceName(string? name) => PairingNames.DeviceName(name);
 
+    /// <summary>Deletes the user's unused pairings (password change, "log out everywhere"); call inside the write that changes the stamp</summary>
     public static void DeletePending(DbSession session, string userId)
     {
         var command = session.Command("DELETE FROM pairing WHERE user_id = $u AND redeemed_date IS NULL");

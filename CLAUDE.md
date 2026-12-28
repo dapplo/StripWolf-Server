@@ -1,6 +1,6 @@
 # StripWolf Server
 
-Self-hosted comic server: a Komga-compatible replacement for the [StripWolf](https://github.com/dapplo/StripWolf) client, plus a browser reader. Runs as a small Docker image (Native AOT) on a NAS. Read `docs/architecture.md` before changing anything.
+Self-hosted comic server: a Komga-compatible replacement for the [StripWolf](https://github.com/dapplo/StripWolf) client, plus a browser reader. Runs as a small Docker image (Native AOT) on a NAS. Read `docs/architecture.md` before changing anything; `docs/developer-guide.md` lists the files to change per area and the steps for common changes (keep it current).
 
 - All code, comments, docs and CI are in English.
 - .NET 11. The server is published with **Native AOT**: no reflection-based serialization, no EF Core, no MVC controllers, no runtime code generation. JSON goes through source-generated `JsonSerializerContext`s; endpoints are Minimal APIs. A trim/AOT warning is a build error (`TreatWarningsAsErrors`), never suppress one without a comment that proves it is safe.

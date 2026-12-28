@@ -183,7 +183,7 @@ Within the noise of this VM (the same binary varies by 3 s between runs).
   "before" numbers would have been lower between collections, but the budget may still grow to 200 MiB when little survives. With the
   limit both behave the same.
 - The trimmer works when the server is idle. A client that sends a request more often than every `IdleTrimSeconds` (an open
-  browser tab, an app, a proxy's health check) used to keep it from ever trimming: on Robin's NAS the server sat at 416 MB for
+  browser tab, an app, a proxy's health check) used to keep it from ever trimming: on a Synology NAS the server sat at 416 MB for
   10 hours and went to 112 MB with "Free memory now". Now, when no background work has run for `IdleTrimSeconds` and nothing is
   in flight, it trims anyway, at most once every ten `IdleTrimSeconds`.
 
@@ -326,7 +326,7 @@ bar is what loses codes below 1800 (a bar edge between two pixels turns into gre
 detection, a third of the time at p95. Without the three-row consensus (ZXing.Net decoding a row on its own) one page in about
 a hundred gave a wrong code with a valid check digit; with it none did.
 
-**An own decoder (reader version 6, 2026-12-22).** Pages of Robin's server (4-core VM, two pages at a time, decoding of the
+**An own decoder (reader version 6, 2026-12-22).** Pages of a real collection (4-core VM, two pages at a time, decoding of the
 image not included): 159 back covers whose barcode versions 1 to 5 had missed while the OCR read the ISBN (about half show a
 barcode at all), 77 back covers read before, 236 covers of books without an ISBN, 70 inner pages.
 
@@ -348,7 +348,7 @@ a close-up 18 KB instead of 2.2 MB (they share one pooled buffer): no new array 
 
 **Front covers the OCR need not read (2026-12-22).** Reading the front cover as text was 17 % of the processor time of barcode search and
 OCR together on 15 books without an ISBN (23 % on the English ones). `BarcodeBox.MayShow` skips the covers with nothing like a
-barcode. Measured on front covers of Robin's server, decoded as for the OCR (long edge at least 1600 px):
+barcode. Measured on front covers of a real collection, decoded as for the OCR (long edge at least 1600 px):
 
 | Front covers | Something like bars, `MayShow` | An area to read from close up, `Find` |
 |---|---|---|
@@ -360,7 +360,7 @@ barcode. Measured on front covers of Robin's server, decoded as for the OCR (lon
 is well filled, to say where the barcode is, and bars of 1 px on scans of 800 px width are too ragged for that.
 
 **Large pages (reader version 4, 2026-12-20).** The generated pages do not show what real ones did: on 270 real covers from
-Robin's server, 1800 px found none of the 7 barcodes on pages of 3600 to 3999 px (digital albums of 2560 × 3600, bars of about
+one collection, 1800 px found none of the 7 barcodes on pages of 3600 to 3999 px (digital albums of 2560 × 3600, bars of about
 3 px at full size, 1.5 px halved); 2400 px and full size found all 7, in the same total time (22.9 s against 23.4 s for the 270
 pages). Hence 2400: the same detection and time on the generated pages, and such pages are no longer halved.
 

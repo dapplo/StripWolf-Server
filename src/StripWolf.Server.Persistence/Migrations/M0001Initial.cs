@@ -674,14 +674,6 @@ internal static class M0001Initial
         """);
 
     /// <summary>
-    /// The conversion history (added in place before the first release; <see cref="MigrationRunner"/> also runs it on databases made
-    /// before it existed, so it must stay idempotent)
-    /// </summary>
-    /// <summary>
-    /// The copy an admin keeps per group of duplicates (added in place before the first release; <see cref="MigrationRunner"/> also
-    /// runs it on databases made before it existed, so it must stay idempotent)
-    /// </summary>
-    /// <summary>
     /// The pages of the books: the largest table (millions of rows), so a row holds nothing the server can get elsewhere. Also used by
     /// <see cref="SlimMediaPages"/>.
     /// </summary>
@@ -1057,6 +1049,10 @@ internal static class M0001Initial
         ) WITHOUT ROWID;
         """;
 
+    /// <summary>
+    /// The copy an admin keeps per group of duplicates (added in place before the first release; <see cref="MigrationRunner"/> also
+    /// runs it on databases made before it existed, so it must stay idempotent)
+    /// </summary>
     internal const string DuplicateChoiceSql = """
         -- per group of GET duplicates (reason FILE: key = file hash, ISBN: key = ISBN-13, GTIN: key = Gtin.DuplicateKey) the book an admin keeps; the other books of
         -- the group are the copies to clean up. Only a hint: nothing is hidden or deleted because of it. A choice whose book is no
@@ -1562,6 +1558,10 @@ internal static class M0001Initial
         CREATE INDEX IF NOT EXISTS ix_access_attempt_last_seen ON access_attempt (last_seen);
         """;
 
+    /// <summary>
+    /// The conversion history (added in place before the first release; <see cref="MigrationRunner"/> also runs it on databases made
+    /// before it existed, so it must stay idempotent)
+    /// </summary>
     internal const string ConversionHistorySql = """
         -- the latest finished conversions to CBZ (ConversionHistoryRepository keeps the newest 2,000): what was converted, why, where
         -- the CBZ went, how long it took, or why it failed; ids and names are copies (no foreign keys: the history outlives the book)
@@ -1584,10 +1584,6 @@ internal static class M0001Initial
         );
         """;
 
-    /// <summary>
-    /// The background tasks that were queued or running when the server stopped (added in place before the first release, run on
-    /// every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent)
-    /// </summary>
     /// <summary>
     /// The panels of book pages (docs/panels.md; added in place before the first release, run on every open like
     /// <see cref="ConversionHistorySql"/>, so it must stay idempotent)
@@ -1626,6 +1622,10 @@ internal static class M0001Initial
         ) WITHOUT ROWID;
         """;
 
+    /// <summary>
+    /// The background tasks that were queued or running when the server stopped (added in place before the first release, run on
+    /// every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent)
+    /// </summary>
     internal const string PendingTaskSql = """
         -- tasks an admin, a schedule or the file watcher asked for that had not finished when the server stopped
         -- (PendingTaskRepository): written at shutdown, queued again and deleted at the next start; no foreign keys, a task whose
@@ -1691,10 +1691,6 @@ internal static class M0001Initial
         """;
 
     /// <summary>
-    /// Covers a person chose (docs/architecture.md, "Covers"); added in place before the first release and run on every open like
-    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent
-    /// </summary>
-    /// <summary>
     /// Setup links (added in place before the first release; <see cref="MigrationRunner"/> runs it on every open, so it must stay
     /// idempotent)
     /// </summary>
@@ -1713,6 +1709,10 @@ internal static class M0001Initial
 
         """;
 
+    /// <summary>
+    /// Covers a person chose (docs/architecture.md, "Covers"); added in place before the first release and run on every open like
+    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
     internal const string CoverChoiceSql = """
         -- the part of a book's cover page its generated cover is made from, chosen by a person: fractions of the page (EXIF
         -- orientation applied); all four NULL = the whole page. No row: the automatic choice (a wrap-around scan's front cover)

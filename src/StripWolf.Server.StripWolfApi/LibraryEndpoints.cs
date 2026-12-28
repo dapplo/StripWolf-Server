@@ -240,7 +240,7 @@ public static class LibraryEndpoints
             var request = context.Request.ContentLength is > 0 ? await Http.ReadJsonAsync<ScanTestRequestDto>(context) : new ScanTestRequestDto();
             var size = ValidateSampleSize(request.SampleSize);
             var test = tests.Start(library, size) ?? throw new ServiceException(ServiceError.Conflict, "A scan test is queued or running already");
-            return TypedResults.Accepted($"/api/stripwolf/v1/libraries/{id}/scan-test", test.ToDto());
+            return TypedResults.Accepted($"/api/stripwolf/v1/admin/libraries/{id}/scan-test", test.ToDto());
         });
 
         admin.MapDelete("/{id}/scan-test", async (string id, HttpContext context, ILibraryRepository libraries, ScanTestService tests) =>

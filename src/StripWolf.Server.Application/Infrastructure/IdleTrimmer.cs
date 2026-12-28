@@ -109,8 +109,8 @@ public sealed class IdleTrimmer : BackgroundService
     /// Lets the operating system drop the thumbnails and the disk caches from its cache: once the server is idle they are only memory
     /// that Docker and Synology charge to the container (on a NAS with no memory limit for it, the kernel never needs to take that
     /// memory back). Dirty pages are written first and stay until written. Returns how many files were dropped.
-    /// The database and its write-ahead log stay cached unless <see cref="StripWolfOptions.KeepDatabaseCached"/> is off: on Robin's
-    /// NAS (2026-12-16) the database disk read about 2 MB/s at random, so the first admin page after each idle trim waited 70 to 90 s
+    /// The database and its write-ahead log stay cached unless <see cref="StripWolfOptions.KeepDatabaseCached"/> is off: on a
+    /// Synology NAS the database disk read about 2 MB/s at random, so the first admin page after each idle trim waited 70 to 90 s
     /// for its counts while the dropped database was read back.
     /// </summary>
     public int ForgetDataFiles()

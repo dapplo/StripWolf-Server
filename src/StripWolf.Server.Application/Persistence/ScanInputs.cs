@@ -52,7 +52,7 @@ public sealed record HashTakeOver(string KeptBookId, IReadOnlyList<string> Remov
 public sealed record SavedAnalysis(string? IgnoredReason);
 
 
-/// <summary>Result of analyzing a book file (Core's archive reader), stored by <see cref="IScanRepository.SaveAnalysisAsync"/></summary>
+/// <summary>Result of analyzing a book file (<see cref="ComicFiles.IComicFiles"/>), stored by <see cref="IScanRepository.SaveAnalysisAsync"/></summary>
 /// <param name="Status">READY, ERROR or UNSUPPORTED</param>
 /// <param name="MediaType">Detected media type, e.g. application/zip</param>
 /// <param name="Comment">Error details for ERROR/UNSUPPORTED ("" otherwise)</param>

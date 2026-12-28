@@ -23,9 +23,8 @@ internal static class SeriesSql
     /// </summary>
     public static string CoverColumn(string userParam) => ", " + ThumbnailSql.SeriesCoverIdExpression(userParam);
 
-    /// <summary>FROM clause; <paramref name="userParam"/> is the parameter holding the user id</summary>
     /// <summary>
-    /// FROM clause; with <paramref name="first"/> (a source aliased <c>fts</c> with an <c>id</c> column, see
+    /// FROM clause; <paramref name="userParam"/> is the parameter holding the user id; with <paramref name="first"/> (a source aliased <c>fts</c> with an <c>id</c> column, see
     /// <see cref="FullText.Source"/>) only its series, read in its order.
     /// </summary>
     public static string From(string userParam, string? first = null) => $"""

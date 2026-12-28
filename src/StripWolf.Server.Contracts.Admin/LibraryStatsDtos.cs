@@ -119,7 +119,7 @@ public sealed record OcrPageSlotDto(string Side, int Offset, int Count);
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/admin/books/{id}/barcode</c>: the barcode the barcode search found in the book (docs/stripwolf-api.md,
-/// "Barcodes"), else the barcode number the OCR read; 404 when neither found one
+/// "GET admin/books/{id}/barcode"), else the barcode number the OCR read; 404 when neither found one
 /// </summary>
 /// <param name="Code">The EAN-13 (or UPC-A with a leading 0), then a space and the 2- or 5-digit add-on when the barcode has one</param>
 /// <param name="Page">The page it was read on (1-based)</param>

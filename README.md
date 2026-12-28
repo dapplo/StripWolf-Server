@@ -41,6 +41,7 @@ How to use it: the [user guide](docs/user-guide.md). Everything it does: [docs/f
 - [Installation](docs/install.md): the folders (`/data`, `/comics`, `/library`, `/import`, `/backups`) and what each is for, Docker and
   Synology step by step, Tailscale Serve and Funnel, backups, updating, troubleshooting; standalone downloads for Windows, macOS and
   Linux, running as a service.
+- [Developer guide](docs/developer-guide.md): where to make a change, and the steps for common ones.
 - [Architecture](docs/architecture.md): projects (ports and adapters), configuration settings, storage, scanning, reading, conversions, security.
 - [Komga compatibility](docs/komga-compatibility.md): the Komga API (`/api/v1`): which Komga endpoints are implemented, and the deliberate differences.
 - [StripWolf API](docs/stripwolf-api.md): the `/api/stripwolf/v1` endpoints (Komga's mirrored plus the StripWolf extras) with wire formats and examples.
@@ -95,7 +96,7 @@ needed, and the server runs on its own http profile, <http://localhost:25600>. T
 ASP.NET Core development certificate; create and trust it once with `dotnet dev-certs https --trust` (on Linux, see
 `dotnet dev-certs https --help` for trusting it), otherwise the dashboard cannot reach the resource service ("UntrustedRoot").
 
-See [docs/architecture.md](docs/architecture.md).
+Where to make a change: [docs/developer-guide.md](docs/developer-guide.md). The design: [docs/architecture.md](docs/architecture.md).
 
 ## Without Docker
 

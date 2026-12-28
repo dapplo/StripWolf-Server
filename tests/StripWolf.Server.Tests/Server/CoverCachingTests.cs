@@ -5,7 +5,7 @@ namespace StripWolf.Server.Tests.Server;
 
 /// <summary>
 /// Versioned covers and pages: the DTOs carry <c>thumbnailId</c>; a cover URL with <c>?v=</c> that id, and a page URL with the book's
-/// page version, are cacheable for a year; every other URL is revalidated as in Komga (docs/komga-compatibility.md, "Caching").
+/// page version, are cacheable for a year; every other URL is revalidated as in Komga (docs/architecture.md, "Caching of covers and pages").
 /// </summary>
 public class CoverCachingTests
 {
