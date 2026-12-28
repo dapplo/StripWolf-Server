@@ -4,6 +4,7 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Imaging;
 
 namespace StripWolf.Server.Tests.Core;
@@ -172,7 +173,7 @@ public class ReducedImagesTests
         using var service = new ImageService(new ImageServiceOptions { MaxImagePixels = 7_000_000 });
         using var destination = new MemoryStream();
 
-        Assert.Equal(new SmallerImage("image/jpeg", FromInks: false), service.WriteSmaller(new MemoryStream(page), destination, reduce: true));
+        Assert.Equal(new SmallerImage("image/jpeg", FromInks: false), service.WriteSmaller(new MemoryStream(page), destination, SmallerPages.Reduced));
 
         using var after = Image.Load<Rgb24>(destination.ToArray());
         Assert.Equal((1955, 3072), (after.Width, after.Height));
@@ -183,7 +184,7 @@ public class ReducedImagesTests
         }
         // at its own size it would have to be decoded whole
         destination.SetLength(0);
-        Assert.Null(service.WriteSmaller(new MemoryStream(page), destination, reduce: false));
+        Assert.Null(service.WriteSmaller(new MemoryStream(page), destination, SmallerPages.Same));
         Assert.Equal(page, destination.ToArray());
     }
 
@@ -197,7 +198,7 @@ public class ReducedImagesTests
         using var service = new ImageService(new ImageServiceOptions { MaxImagePixels = 7_000_000 });
         using var destination = new MemoryStream();
 
-        Assert.Equal(new SmallerImage("image/png", FromInks: false), service.WriteSmaller(file, destination, reduce: true));
+        Assert.Equal(new SmallerImage("image/png", FromInks: false), service.WriteSmaller(file, destination, SmallerPages.Reduced));
         Assert.Equal(PngBitDepth.Bit4, Image.Identify(destination.ToArray()).Metadata.GetPngMetadata().BitDepth);
     }
 }

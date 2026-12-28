@@ -302,14 +302,14 @@ public static class BookEndpoints
         // the sample page as it would be in the copy
         admin.MapGet("/{id}/smaller/samples/{resolution}", async (string id, string resolution, HttpContext context, SmallerCopyService smaller) =>
         {
-            var sample = await smaller.SampleAsync(id, SmallerCopyMapping.Reduces(resolution), context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var sample = await smaller.SampleAsync(id, SmallerCopyMapping.PagesOf(resolution), context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             context.Response.Headers.CacheControl = "no-store";
             return Results.Bytes(sample.Bytes, sample.MediaType);
         }).RequireAuthorization(Policies.Admin);
 
         // makes the copy in the background (202); 409 when it would not be worth it or cannot be made
         admin.MapPost("/{id}/smaller", async (string id, HttpContext context, SmallerCopyService smaller) =>
-            TypedResults.Accepted((string?)null, (await smaller.StartAsync(id, SmallerCopyMapping.Reduces(context.Request.Query["resolution"]), context.CurrentUser().Access, context.RequestAborted)).ToDto()))
+            TypedResults.Accepted((string?)null, (await smaller.StartAsync(id, SmallerCopyMapping.PagesOf(context.Request.Query["resolution"]), context.CurrentUser().Access, context.RequestAborted)).ToDto()))
             .RequireAuthorization(Policies.Admin);
 
         // back to the original: the copy is deleted

@@ -831,7 +831,8 @@ the original (deletes the copy, or takes it off the queue). All three answer wit
 
 ```json
 {"state": "AVAILABLE", "originalBytes": 961779119, "smallerBytes": 0, "pagesDone": 0, "pagesTotal": 186, "canDeleteOriginal": false,
- "choices": [{"resolution": "REDUCED", "bytes": 204918076, "recommended": true, "screenColours": false}, {"resolution": "SAME", "bytes": 447952702, "recommended": false, "screenColours": false}], "samplePage": 78}
+ "choices": [{"resolution": "REDUCED", "bytes": 204918076, "recommended": true, "screenColours": false}, {"resolution": "SAME", "bytes": 447952702, "recommended": false, "screenColours": false},
+             {"resolution": "SMALLEST", "bytes": 118300211, "recommended": false, "screenColours": false}], "samplePage": 78}
 ```
 
 `state` is `NONE` (nothing is offered: the book is not oversized, is no archive, or its library has no write folder or writable
@@ -845,7 +846,8 @@ that copy, so what a printer needs is only in the original.
 the state is not `TRYING` any more. `GET admin/books/{id}/smaller/samples/{resolution}` then sends page `samplePage` as it would be in
 that copy (**404** once the trial is forgotten: only the last few are kept, in memory).
 
-`POST admin/books/{id}/smaller?resolution=REDUCED` scales pages far larger than an ordinary scan down; `SAME` (the default) keeps the size of
+`POST admin/books/{id}/smaller?resolution=REDUCED` scales pages far larger than an ordinary scan down; `SMALLEST` scales
+pages down to the height of a 4K screen (2160 pixels), ordinary scans too; `SAME` (the default) keeps the size of
 every page. Any other value is a **400**.
 
 `canDeleteOriginal` is false when the server only reads the original's folder.

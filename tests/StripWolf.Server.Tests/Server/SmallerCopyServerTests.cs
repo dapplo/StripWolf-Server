@@ -321,6 +321,28 @@ public class SmallerCopyServerTests
     }
 
     [Fact]
+    public async Task The_smallest_file_also_scales_ordinary_scans_down()
+    {
+        using var server = new TestServer();
+        var series = Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Manga")).FullName;
+        var page = CoreTestFiles.OversizedJpeg(2013, 3081);
+        CoreTestFiles.WriteZip(Path.Combine(series, "Manga 1.cbz"), [("a.jpg", page), ("b.jpg", page)]);
+        using var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        OfferSmallBooks(server);
+        var library = await TestServer.JsonAsync(await client.PostAsJsonAsync($"{Admin}/libraries",
+            new { name = "Manga", root = server.LibraryPath, writable = true, convertToCbz = false }, Ct));
+        await DocumentTests.SettleAsync(server);
+        using var setup = new Setup(server, client, library["id"]!.GetValue<string>(), server.LibraryPath);
+        var id = (await setup.IdsAsync())["Manga 1"];
+
+        var choices = (await setup.TryOutAsync(id))["choices"]!.AsArray();
+        Assert.Equal(["SAME", "SMALLEST"], choices.Select(choice => choice!["resolution"]!.GetValue<string>()));
+
+        await setup.MakeSmallerAsync(id, "SMALLEST");
+        Assert.Equal((1411, 2160), Dimensions(await setup.PageAsync(id, 1)));
+    }
+
+    [Fact]
     public async Task A_manga_of_very_large_pages_keeps_its_colour_cover_and_gets_lighter_pages()
     {
         using var server = new TestServer();
@@ -340,11 +362,18 @@ public class SmallerCopyServerTests
         var offer = await setup.TryOutAsync(id);
         var choices = offer["choices"]!.AsArray();
         Assert.Equal("REDUCED", choices[0]!["resolution"]!.GetValue<string>());
+        Assert.Equal("SMALLEST", choices[^1]!["resolution"]!.GetValue<string>());
+        Assert.Equal([true, .. Enumerable.Repeat(false, choices.Count - 1)], choices.Select(choice => choice!["recommended"]!.GetValue<bool>()));
+        Assert.True(choices[^1]!["bytes"]!.GetValue<long>() < choices[0]!["bytes"]!.GetValue<long>());
         Assert.Equal(2, offer["samplePage"]!.GetValue<int>());
         using (var sample = await client.GetAsync($"{Admin}/books/{id}/smaller/samples/REDUCED", Ct))
         {
             Assert.Equal("image/png", sample.Content.Headers.ContentType!.MediaType);
             Assert.Equal((1920, 3072), Dimensions(await sample.Content.ReadAsByteArrayAsync(Ct)));
+        }
+        using (var smallest = await client.GetAsync($"{Admin}/books/{id}/smaller/samples/SMALLEST", Ct))
+        {
+            Assert.Equal((1350, 2160), Dimensions(await smallest.Content.ReadAsByteArrayAsync(Ct)));
         }
         foreach (var unknown in new[] { $"{Admin}/books/{id}/smaller/samples/HUGE", $"{Admin}/books/nothing/smaller/samples/REDUCED" })
         {
@@ -442,6 +471,46 @@ public class SmallerCopyServerTests
         await setup.ScanAsync();
         Assert.Equal(id, (await setup.IdsAsync())["Poster 1"]);
         Assert.Equal((800, 1200), Dimensions(await setup.PageAsync(id, 1)));
+    }
+
+    [Theory]
+    [InlineData(95, true)] // about a quarter less
+    [InlineData(91, false)] // hardly anything
+    public async Task A_trial_offers_what_it_found_also_when_it_is_less_than_expected(int quality, bool offered)
+    {
+        using var setup = await StartAsync();
+        // coarse grain takes many bytes in any JPEG
+        var random = new Random(7);
+        using var page = new Image<Rgb24>(400, 600);
+        page.ProcessPixelRows(rows =>
+        {
+            for (var y = 0; y < rows.Height; y++)
+            {
+                foreach (ref var pixel in rows.GetRowSpan(y))
+                {
+                    var grain = random.Next(-45, 46);
+                    pixel = new Rgb24((byte)(130 + grain), (byte)(110 + grain), (byte)(90 + grain));
+                }
+            }
+        });
+        using var jpeg = new MemoryStream();
+        page.SaveAsJpeg(jpeg, new JpegEncoder { Quality = quality, ColorType = JpegColorType.YCbCrRatio420 });
+        CoreTestFiles.WriteZip(Path.Combine(setup.Series, "Aldebaran 4.cbz"), [("01.jpg", jpeg.ToArray()), ("02.jpg", jpeg.ToArray())]);
+        await setup.ScanAsync();
+        var id = (await setup.IdsAsync())["Aldebaran 4"];
+
+        var offer = await setup.TryOutAsync(id);
+
+        Assert.Equal("AVAILABLE", offer["state"]!.GetValue<string>());
+        var choices = offer["choices"]!.AsArray();
+        if (!offered)
+        {
+            Assert.Empty(choices);
+            return;
+        }
+        var share = Assert.Single(choices)!["bytes"]!.GetValue<double>() / offer["originalBytes"]!.GetValue<double>();
+        Assert.InRange(share, 0.6, 0.8);
+        await setup.MakeSmallerAsync(id);
     }
 
     [Fact]

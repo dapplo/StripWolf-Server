@@ -13,15 +13,21 @@ internal static class SmallerCopyMapping
         SmallerCopyState.Failed => SmallerCopyStates.Failed,
         _ => SmallerCopyStates.None,
     }, status.OriginalBytes, status.SmallerBytes, status.PagesDone, status.PagesTotal, status.CanDeleteOriginal, status.Error,
-        status.Choices?.Select((choice, index) => new SmallerCopyChoiceDto(choice.Reduce ? SmallerCopyResolutions.Reduced : SmallerCopyResolutions.Same, choice.Bytes, index == 0, choice.FromInks)).ToList(),
+        status.Choices?.Select((choice, index) => new SmallerCopyChoiceDto(choice.Pages switch
+        {
+            SmallerPages.Reduced => SmallerCopyResolutions.Reduced,
+            SmallerPages.Smallest => SmallerCopyResolutions.Smallest,
+            _ => SmallerCopyResolutions.Same,
+        }, choice.Bytes, index == 0, choice.FromInks)).ToList(),
         status.SamplePage);
 
-    /// <summary>True for less resolution, false for the same (also when it is not named)</summary>
+    /// <summary>How large the pages of the named copy are; the same as now when none is named</summary>
     /// <exception cref="ServiceException">400 for any other value.</exception>
-    public static bool Reduces(string? resolution) => resolution switch
+    public static SmallerPages PagesOf(string? resolution) => resolution switch
     {
-        SmallerCopyResolutions.Reduced => true,
-        SmallerCopyResolutions.Same or null or "" => false,
+        SmallerCopyResolutions.Reduced => SmallerPages.Reduced,
+        SmallerCopyResolutions.Smallest => SmallerPages.Smallest,
+        SmallerCopyResolutions.Same or null or "" => SmallerPages.Same,
         _ => throw ServiceException.BadRequest("Unknown resolution: " + resolution),
     };
 }

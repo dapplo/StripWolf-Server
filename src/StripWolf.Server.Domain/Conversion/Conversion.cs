@@ -55,9 +55,9 @@ public sealed record ConversionJob(string BookId, string Name, string LibraryId,
 /// <param name="Source">One of <see cref="ConversionSources"/>, "" when the book is gone</param>
 /// <param name="OverLimit">A PDF page was over a limit (image size, objects, render time): an admin may try it with raised limits</param>
 /// <param name="RaisedLimits">It failed although it was tried with raised limits</param>
-/// <param name="Reduce">It was a smaller copy with less resolution</param>
+/// <param name="PageSize">The pages of the smaller copy it was</param>
 public sealed record ConversionFailure(string BookId, string Name, string LibraryId, string Kind, string Reason, DateTime Time, string Source = "",
-    bool OverLimit = false, bool RaisedLimits = false, bool Reduce = false);
+    bool OverLimit = false, bool RaisedLimits = false, SmallerPages PageSize = SmallerPages.Same);
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/conversions</c> (admins): the conversion worker at a glance.
@@ -137,4 +137,17 @@ public static class ConversionTargetCodes
 
     /// <summary>Its write folder does not exist</summary>
     public const string WriteFolderMissing = "WRITE_FOLDER_MISSING";
+}
+
+/// <summary>How large the pages of a smaller copy are (docs/architecture.md, "Smaller copies")</summary>
+public enum SmallerPages
+{
+    /// <summary>Every page keeps its size</summary>
+    Same,
+
+    /// <summary>Pages far larger than an ordinary scan get its size</summary>
+    Reduced,
+
+    /// <summary>Pages fill the height of a 4K screen and no more: for the smallest file</summary>
+    Smallest,
 }

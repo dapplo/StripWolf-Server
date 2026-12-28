@@ -274,8 +274,10 @@ public static class Text
     public static string MakeSmallerTryingPages(int done, int total) => F("MakeSmallerTrying_1", done, total);
     public static string MakeSmallerChoose => L("MakeSmallerChoose");
     public static string MakeSmallerNothing => L("MakeSmallerNothing");
-    public static string SmallerChoice(string resolution) => resolution == SmallerCopyResolutions.Reduced ? L("SmallerChoiceReduced") : L("SmallerChoiceSame");
-    public static string SmallerChoiceNote(string resolution) => resolution == SmallerCopyResolutions.Reduced ? L("SmallerChoiceReducedNote") : L("SmallerChoiceSameNote");
+    public static string SmallerChoice(string resolution) => resolution == SmallerCopyResolutions.Reduced ? L("SmallerChoiceReduced")
+        : resolution == SmallerCopyResolutions.Smallest ? L("SmallerChoiceSmallest") : L("SmallerChoiceSame");
+    public static string SmallerChoiceNote(string resolution) => resolution == SmallerCopyResolutions.Reduced ? L("SmallerChoiceReducedNote")
+        : resolution == SmallerCopyResolutions.Smallest ? L("SmallerChoiceSmallestNote") : L("SmallerChoiceSameNote");
     public static string SmallerChoiceBytes(long bytes) => F("SmallerChoiceBytes_1", Bytes(bytes));
     public static string SmallerChoiceRecommended => L("SmallerChoiceRecommended");
     public static string SmallerSampleOriginal(int page) => F("SmallerSampleOriginal_1", page);

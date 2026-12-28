@@ -100,8 +100,9 @@ public sealed class ConversionService(
     /// <summary>A half-written CBZ in a write folder that old was left by a server that was killed, and is deleted</summary>
     internal static readonly TimeSpan WritingLeftoverAge = TimeSpan.FromDays(1);
 
-    /// <summary>A smaller copy with the same resolution must have at most this share of the original's size, or it is not kept</summary>
-    private const double SmallerShare = 0.8;
+    /// <summary>A smaller copy with the same resolution must have at most this share of the original's size, or it is not kept (a little more than a
+    /// trial may promise: it tries only a few pages)</summary>
+    private const double SmallerShare = 0.9;
 
     /// <summary>Failures kept for the admin view</summary>
     private const int FailureLogMax = 200;
@@ -171,7 +172,7 @@ public sealed class ConversionService(
         public bool RaisedLimits;
 
         /// <summary>A smaller copy whose very large pages get less resolution</summary>
-        public bool Reduce;
+        public SmallerPages PageSize;
         public int PagesDone;
         public int PagesTotal;
 
@@ -412,7 +413,7 @@ public sealed class ConversionService(
         }
         if (failed is { Kind: ConversionKinds.Smaller })
         {
-            RequestSmaller(info, failed.Reduce);
+            RequestSmaller(info, failed.PageSize);
             return GetStatus(info);
         }
         lock (_lock)
@@ -454,8 +455,8 @@ public sealed class ConversionService(
         info.MediaStatus == "READY" && info.PageCount > 0 && !info.Deleted && !PdfPages.IsPdf(info) && !PdfPages.IsEpub(info);
 
     /// <summary>Queues the smaller copy of a book ahead of all background work; nothing happens when it waits or runs already</summary>
-    /// <param name="reduce">Pages far larger than a screen get less resolution (<see cref="SmallerPageSize"/>)</param>
-    public void RequestSmaller(BookFileInfo info, bool reduce)
+    /// <param name="pages">How large its pages are (<see cref="SmallerPageSize"/>)</param>
+    public void RequestSmaller(BookFileInfo info, SmallerPages pages)
     {
         var key = SmallerKey(info.Id);
         lock (_lock)
@@ -466,7 +467,7 @@ public sealed class ConversionService(
             }
             _failures.Remove(key);
             _failureLog.Remove(info.Id);
-            Add(new Job(key, info.Id, info.LibraryId, ConversionKinds.Smaller, ConversionPriority.Requested, _sequence++) { Reduce = reduce });
+            Add(new Job(key, info.Id, info.LibraryId, ConversionKinds.Smaller, ConversionPriority.Requested, _sequence++) { PageSize = pages });
         }
     }
 
@@ -1384,7 +1385,7 @@ public sealed class ConversionService(
                 {
                     _failures[job.Key] = (DateTime.UtcNow, reason);
                     _failureLog[job.BookId] = new ConversionFailure(job.BookId, name, job.LibraryId, job.Kind, reason, DateTime.UtcNow, source,
-                        OverLimit: exception is PdfRenderLimitException, RaisedLimits: job.RaisedLimits, Reduce: job.Reduce);
+                        OverLimit: exception is PdfRenderLimitException, RaisedLimits: job.RaisedLimits, PageSize: job.PageSize);
                     PruneFailures();
                 }
             }
@@ -1728,7 +1729,7 @@ public sealed class ConversionService(
         {
             await WriteCbzAsync(book, temp, job, cancellationToken);
             // with less resolution the pages are also lighter to show, whatever the file saves
-            if (new FileInfo(temp).Length > book.Info.FileSize * (job.Reduce ? 1 : SmallerShare))
+            if (new FileInfo(temp).Length > book.Info.FileSize * (job.PageSize == SmallerPages.Same ? SmallerShare : 1))
             {
                 throw new InvalidDataException("The copy would hardly be smaller than the original");
             }
@@ -2029,8 +2030,8 @@ public sealed class ConversionService(
             using var archive = comicFiles.Open(book.Path, null, format);
             if (smaller)
             {
-                var reduce = job.Reduce && SmallerPagesMayShrink(archive);
-                repackOptions = repackOptions with { WritePage = (page, image, target) => WriteSmallerPage(page, image, target, reduce) };
+                var size = SmallerPagesMayShrink(archive) ? job.PageSize : SmallerPages.Same;
+                repackOptions = repackOptions with { WritePage = (page, image, target) => WriteSmallerPage(page, image, target, size) };
             }
             if (!archive.IsSolid && !smaller)
             {
@@ -2052,8 +2053,8 @@ public sealed class ConversionService(
     internal static bool SmallerPagesMayShrink(IComicArchive archive) => !archive.Entries.Any(entry => AcbfParser.IsAcbfFileName(entry.Name));
 
     /// <summary>Writes a page of a smaller copy and returns its entry name, which has the ending of the format it has now</summary>
-    private string WriteSmallerPage(RepackPage page, Stream image, Stream target, bool reduce) =>
-        images.WriteSmaller(image, target, reduce) is { } written ? Path.GetFileNameWithoutExtension(page.TargetName) + Extension(written.MediaType) : page.TargetName;
+    private string WriteSmallerPage(RepackPage page, Stream image, Stream target, SmallerPages size) =>
+        images.WriteSmaller(image, target, size) is { } written ? Path.GetFileNameWithoutExtension(page.TargetName) + Extension(written.MediaType) : page.TargetName;
 
     /// <summary>
     /// True when a file that is no book yet (a file of an import folder) is converted to CBZ before it is placed, as the library's

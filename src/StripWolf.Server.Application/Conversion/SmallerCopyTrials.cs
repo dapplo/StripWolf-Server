@@ -4,11 +4,11 @@ namespace StripWolf.Server.Application.Conversion;
 public sealed record SmallerSampleImage(byte[] Bytes, string MediaType);
 
 /// <summary>What a trial found for one kind of smaller copy</summary>
-/// <param name="Reduce">Pages far larger than a screen get less resolution</param>
+/// <param name="Pages">How large its pages are</param>
 /// <param name="Bytes">The expected size of the copy</param>
 /// <param name="Sample">The sample page as it would be in the copy</param>
 /// <param name="FromInks">Pages stored in printing inks (CMYK) get screen colours in it</param>
-public sealed record SmallerTrialResult(bool Reduce, long Bytes, SmallerSampleImage Sample, bool FromInks);
+public sealed record SmallerTrialResult(SmallerPages Pages, long Bytes, SmallerSampleImage Sample, bool FromInks);
 
 /// <summary>A trial of a book: running while <paramref name="Results"/> is null and there is no <paramref name="Error"/></summary>
 /// <param name="SamplePage">The number of the page the samples show</param>
@@ -136,16 +136,21 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
                     mayShrink = ConversionService.SmallerPagesMayShrink(archive);
                 }
                 var found = new List<SmallerTrialResult>();
-                bool[] kinds = mayShrink && pages.Any(CanShrink) ? [true, false] : [false];
-                trial.Expect(kinds.Length * read.Count);
-                foreach (var reduce in kinds)
+                // the recommended one first
+                List<SmallerPages> kinds = mayShrink && CanShrink(pages, SmallerPages.Reduced) ? [SmallerPages.Reduced, SmallerPages.Same] : [SmallerPages.Same];
+                if (mayShrink && CanShrink(pages, SmallerPages.Smallest))
                 {
-                    found.Add(Try(trial, book.Info.FileSize, read, shown, reduce, cancellationToken));
+                    kinds.Add(SmallerPages.Smallest);
+                }
+                trial.Expect(kinds.Count * read.Count);
+                foreach (var kind in kinds)
+                {
+                    found.Add(Try(trial, book.Info.FileSize, read, shown, kind, cancellationToken));
                 }
                 return found;
             }, cancellationToken);
             logger.LogInformation("Book {BookId} ({Bytes} bytes) tried out with {Pages} pages: {Results}", book.Info.Id, book.Info.FileSize, read.Count,
-                string.Join(", ", results.Select(result => $"{(result.Reduce ? "less" : "the same")} resolution {result.Bytes} bytes")));
+                string.Join(", ", results.Select(result => $"{result.Pages} pages {result.Bytes} bytes")));
             return trial with { SamplePage = shown, Results = results };
         }
         finally
@@ -158,7 +163,7 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
         }
     }
 
-    private SmallerTrialResult Try(SmallerTrial trial, long fileSize, Dictionary<int, PooledBufferStream> pages, int shown, bool reduce, CancellationToken cancellationToken)
+    private SmallerTrialResult Try(SmallerTrial trial, long fileSize, Dictionary<int, PooledBufferStream> pages, int shown, SmallerPages kind, CancellationToken cancellationToken)
     {
         long before = 0;
         long after = 0;
@@ -169,7 +174,7 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
             cancellationToken.ThrowIfCancellationRequested();
             using var written = new PooledBufferStream();
             page.Position = 0;
-            var image = images.WriteSmaller(page, written, reduce);
+            var image = images.WriteSmaller(page, written, kind);
             fromInks |= image is { FromInks: true };
             trial.Advance();
             before += page.Length;
@@ -183,11 +188,12 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
                 sample = new SmallerSampleImage(bytes, image?.MediaType ?? comicFiles.SniffMediaType(bytes.AsSpan(0, Math.Min(bytes.Length, comicFiles.SniffHeaderSize))) ?? "application/octet-stream");
             }
         }
-        return new SmallerTrialResult(reduce, (long)(fileSize * ((double)after / Math.Max(1, before))), sample!, fromInks);
+        return new SmallerTrialResult(kind, (long)(fileSize * ((double)after / Math.Max(1, before))), sample!, fromInks);
     }
 
-    /// <summary>A page that is far larger than a screen shows</summary>
-    internal static bool CanShrink(BookPageInfo page) => SmallerPageSize.Of(page.Width ?? 0, page.Height ?? 0) is not null;
+    /// <summary>Whether any of the pages would be scaled down</summary>
+    private static bool CanShrink(IReadOnlyList<BookPageInfo> pages, SmallerPages kind) =>
+        pages.Any(page => SmallerPageSize.Of(page.Width ?? 0, page.Height ?? 0, kind) is not null);
 
     /// <summary>Pages spread evenly over the book; not its first and last one, which are often unlike the others</summary>
     internal static List<BookPageInfo> Pick(IReadOnlyList<BookPageInfo> pages) => pages.Count <= SamplePages

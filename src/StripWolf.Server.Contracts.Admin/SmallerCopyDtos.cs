@@ -33,6 +33,9 @@ public static class SmallerCopyResolutions
 
     /// <summary>Every page keeps its size</summary>
     public const string Same = "SAME";
+
+    /// <summary>Pages are scaled down to the height of a 4K screen, ordinary scans too: the smallest file</summary>
+    public const string Smallest = "SMALLEST";
 }
 
 /// <summary>A smaller copy to choose</summary>
