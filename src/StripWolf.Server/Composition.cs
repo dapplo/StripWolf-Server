@@ -273,6 +273,7 @@ public static class Composition
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
         services.AddSingleton<EventHub>();
+        services.AddSingleton<StripWolf.Server.Application.Libraries.ILibraryEvents>(provider => provider.GetRequiredService<EventHub>());
         StripWolf.Server.StripWolfApi.Api.AddStripWolfApi(services);
 
         // Uploads into writable libraries
@@ -303,6 +304,7 @@ public static class Composition
         services.AddSingleton<StripWolf.Server.Application.MissingBooks.MissingBooksService>();
         // What waits for an admin on the browser's Libraries page
         services.AddSingleton<StripWolf.Server.Application.Libraries.LibraryAttentionService>();
+        services.AddSingleton<StripWolf.Server.Application.Libraries.LibraryAdministration>();
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());

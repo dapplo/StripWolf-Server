@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading.Channels;
+using StripWolf.Server.Application.Libraries;
 
 namespace StripWolf.Server.Web.Events;
 
@@ -63,7 +64,7 @@ public sealed class EventSubscriber : IDisposable
 /// adding thousands of books), book events become one <c>SeriesChanged</c> per series and, if that is still too many, series events
 /// become one <c>LibraryChanged</c> per library. See docs/architecture.md, "Live updates".
 /// </summary>
-public sealed class EventHub : IDisposable
+public sealed class EventHub : ILibraryEvents, IDisposable
 {
     /// <summary>Change log rows read per flush at most (a larger backlog continues in the next flush)</summary>
     public const int MaxRowsPerRead = 5000;
@@ -203,8 +204,14 @@ public sealed class EventHub : IDisposable
         }
     }
 
+    public void LibraryAdded(string libraryId) => PublishLibrary(SseEventNames.LibraryAdded, libraryId);
+
+    public void LibraryChanged(string libraryId) => PublishLibrary(SseEventNames.LibraryChanged, libraryId);
+
+    public void LibraryDeleted(string libraryId) => PublishLibrary(SseEventNames.LibraryDeleted, libraryId);
+
     /// <summary>Komga's <c>LibraryAdded</c>, <c>LibraryChanged</c>, <c>LibraryDeleted</c> to everyone who can see the library</summary>
-    public void PublishLibrary(string name, string libraryId)
+    private void PublishLibrary(string name, string libraryId)
     {
         if (Count == 0)
         {

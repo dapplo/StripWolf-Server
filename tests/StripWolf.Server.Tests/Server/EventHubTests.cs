@@ -104,7 +104,7 @@ public sealed class EventHubTests
         Assert.Contains(Drain(reader), m => m.Name == SseEventNames.SeriesChanged && Field(m, "seriesId") == gamma.SeriesId);
 
         // library events by access as well
-        s.Hub.PublishLibrary(SseEventNames.LibraryChanged, s.Comics.Id);
+        s.Hub.LibraryChanged(s.Comics.Id);
         Assert.Single(Drain(admin), m => m.Name == SseEventNames.LibraryChanged);
         Assert.Empty(Drain(reader));
     }

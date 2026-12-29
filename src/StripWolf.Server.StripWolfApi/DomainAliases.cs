@@ -7,4 +7,3 @@ global using PairingStates = StripWolf.Server.Domain.PairingStates;
 global using StripWolfFeatures = StripWolf.Server.Domain.StripWolfFeatures;
 global using SyncTriggers = StripWolf.Server.Domain.SyncTriggers;
 global using UserRoles = StripWolf.Server.Domain.UserRoles;
-global using SseEventNames = StripWolf.Server.Web.Events.SseEventNames;
