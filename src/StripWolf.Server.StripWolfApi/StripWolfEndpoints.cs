@@ -153,21 +153,11 @@ public static class StripWolfEndpoints
         }).RequireAuthorization(Policies.Admin);
 
         // the book's last ISBN lookup: what was filled from which catalogue (docs/stripwolf-api.md, "ISBN lookup"); 204 when never looked up
-        group.MapGet("/books/{id}/isbn-lookup", async Task<IResult> (string id, HttpContext context, IBookRepository books, IIsbnLookupRepository lookups, IsbnLookupService isbnLookup) =>
+        group.MapGet("/books/{id}/isbn-lookup", async Task<IResult> (string id, HttpContext context, IBookRepository books) =>
         {
             _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             context.Response.Headers.CacheControl = "no-store";
-            if (await lookups.GetBookLookupAsync(id, context.RequestAborted) is not { } lookup)
-            {
-                return TypedResults.NoContent();
-            }
-            var unavailable = lookup.Result is IsbnLookupResults.Partial or IsbnLookupResults.Failed
-                ? await isbnLookup.UnavailableAsync(lookup.Isbn, context.RequestAborted) : [];
-            return TypedResults.Ok(new BookIsbnLookupDto(lookup.Isbn, lookup.Result, lookup.LookedUp,
-                lookup.Fields.Select(f => new IsbnFilledFieldDto(f.Field, f.Sources)).ToList())
-            {
-                Unavailable = unavailable.Select(UnavailableDto).ToList(),
-            });
+            return await BookIdentification.IsbnLookupAsync(id, context) is { } lookup ? TypedResults.Ok(lookup) : TypedResults.NoContent();
         }).RequireAuthorization(Policies.Admin);
 
         // "Fetch details": the editions of the book's album its language's national library knows, by title (docs/stripwolf-api.md,
@@ -222,60 +212,20 @@ public static class StripWolfEndpoints
         }).RequireAuthorization(Policies.Admin);
 
         // the barcode the barcode search found in a book, and what its first digits say (docs/stripwolf-api.md, "GET admin/books/{id}/barcode")
-        admin.MapGet("/books/{id}/barcode", async Task<IResult> (string id, HttpContext context, IBookRepository books, IBarcodeRepository barcodes,
-            IOcrRepository ocr) =>
+        admin.MapGet("/books/{id}/barcode", async Task<IResult> (string id, HttpContext context, IBookRepository books) =>
         {
             var file = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             context.Response.Headers.CacheControl = "no-store";
-            // the barcode read by the barcode search, else its numbers read by the OCR (docs/ocr.md, "Finding UPCs")
-            var source = "BARCODE";
-            if (await barcodes.GetFoundAsync(id, context.RequestAborted) is not { } found)
-            {
-                if (await ocr.GetAsync(id, context.RequestAborted, file.FileSize, file.FileLastModified) is not { Code: { } code, CodePage: { } codePage })
-                {
-                    return TypedResults.NotFound();
-                }
-                found = (code, codePage);
-                source = "OCR";
-            }
-            var main = found.Code.Split(' ')[0];
-            var prefix = global::StripWolf.Formats.Identifiers.Gtin.Kind(main);
-            return TypedResults.Ok(new BookBarcodeDto(found.Code, found.Page, prefix,
-                prefix == "EAN" ? global::StripWolf.Formats.Identifiers.Gtin.Country(main) : null, source));
+            return await BookIdentification.BarcodeAsync(file, context) is { } barcode ? TypedResults.Ok(barcode) : TypedResults.NotFound();
         });
 
         // the stored OCR search of a book: what it read and found, so one can see why a book has no ISBN (docs/ocr.md, "A book's search")
-        admin.MapGet("/books/{id}/ocr", async Task<IResult> (string id, HttpContext context, IBookRepository books, IOcrRepository ocr,
-            ILibraryRepository libraries, ITextRecognition engine, TaskQueue queue, IBarcodeRepository barcodes) =>
+        admin.MapGet("/books/{id}/ocr", async Task<IResult> (string id, HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();
             var book = await books.GetAsync(id, user.Id, Http.ById(user), context.RequestAborted) ?? throw ServiceException.NotFound();
             context.Response.Headers.CacheControl = "no-store";
-            var key = ReadBookIsbnTextTask.BookKey(id);
-            var reading = queue.IsRunning(key) ? "RUNNING" : queue.IsQueued(key) ? "QUEUED" : null;
-            var library = await libraries.GetAsync(book.LibraryId, LibraryAccess.All, context.RequestAborted);
-            var canReadAgain = library is { Unavailable: false, ImportOcrIsbn: true } && engine.IsAvailable && !book.Metadata.IsbnLock
-                && (book.Metadata.Isbn.Length == 0 || book.Metadata.IsbnSource == IsbnSources.Matched);
-            if (await ocr.GetAsync(id, context.RequestAborted) is not { } state)
-            {
-                // not searched (yet, or its search was forgotten): still offer to read it, else the book page has no button for it
-                return reading is null && !canReadAgain
-                    ? TypedResults.NotFound()
-                    : TypedResults.Ok(new BookOcrDto(null, null, 0, false, 0, 0, [], [], CanReadAgain: canReadAgain, Reading: reading));
-            }
-            var file = await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            // a book its barcode names (a UPC, a press code with its issue add-on) is not read again by a newer search
-            var named = await barcodes.GetFoundAsync(id, context.RequestAborted) is { } barcode
-                && global::StripWolf.Formats.Identifiers.Gtin.DuplicateKey(barcode.Code) is not null;
-            var current = await ocr.GetAsync(id, context.RequestAborted, file.FileSize, file.FileLastModified) is not null
-                && (state.ReaderVersion >= ImprintPages.Version || state.Result == OcrResults.Found || named
-                    // the versions before read the same pages of a book without a barcode the barcode search could not read, and that
-                    // ends with its back cover (IOcrRepository's list agrees)
-                    || (state.ReaderVersion >= ImprintPages.AddedPagesVersion - 1
-                        && await barcodes.GetUnreadPageAsync(id, file.FileSize, file.FileLastModified, context.RequestAborted) is null
-                        && (state.ReaderVersion == ImprintPages.AddedPagesVersion || await EndsWithBackCoverAsync(books, id, user, context.RequestAborted))));
-            return TypedResults.Ok(new BookOcrDto(state.Result, state.ScannedDate, state.ReaderVersion, current, state.Pages, Math.Round(state.Seconds, 2),
-                [.. state.ReadPages], [.. state.FailedPages], state.Isbn, state.Page, state.Line, canReadAgain, reading));
+            return await BookIdentification.OcrAsync(book, context) is { } search ? TypedResults.Ok(search) : TypedResults.NotFound();
         }).RequireAuthorization(Policies.Admin);
 
         // reads a book's imprint pages again: forgets its stored search and queues its library's (docs/ocr.md, "A book's search")
@@ -479,13 +429,8 @@ public static class StripWolfEndpoints
         };
     }
 
-    private static IsbnUnavailableCatalogueDto UnavailableDto(UnavailableCatalogue catalogue) =>
+    internal static IsbnUnavailableCatalogueDto UnavailableDto(UnavailableCatalogue catalogue) =>
         new(catalogue.Source, catalogue.Reason, catalogue.Problem, catalogue.Until);
-
-    /// <summary>The book's last page is taken for its back cover: no page a scanner added follows it, as far as can be told</summary>
-    private static async Task<bool> EndsWithBackCoverAsync(IBookRepository books, string id, AuthenticatedUser user, CancellationToken cancellationToken) =>
-        await books.GetPageInfosAsync(id, user.Access, cancellationToken) is { } pages
-        && global::StripWolf.Formats.Images.BookCovers.BackCoverCandidates(pages.ConvertAll(page => page.Shape)) is [var back] && back == pages.Count;
 
     /// <summary>
     /// Strong ETag of a library's row list for one user: it covers everything the rows depend on (the library's change cursor,

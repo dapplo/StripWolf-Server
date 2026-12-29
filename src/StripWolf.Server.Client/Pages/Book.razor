@@ -22,8 +22,8 @@ else
         <a class="icon-btn" href="@BackHref" aria-label="@Text.Back" title="@Text.Back"><Icon Name="back" /></a>
         <a class="btn ghost series-link" href="@SeriesHref" title="@Text.SeriesOf(_book.SeriesTitle)"><Icon Name="library" /> <span class="ellipsis">@_book.SeriesTitle</span></a>
         <span class="spacer"></span>
-        <a class="btn ghost @(_previous is null ? "hidden" : "")" href="@(_previous is null ? null : BookHref(_previous))" aria-label="@Text.PreviousBook"><Icon Name="chevron-left" /> <span class="nowrap">@Text.PreviousBook</span></a>
-        <a class="btn ghost @(_next is null ? "hidden" : "")" href="@(_next is null ? null : BookHref(_next))" aria-label="@Text.NextBook"><span class="nowrap">@Text.NextBook</span> <Icon Name="chevron-right" /></a>
+        <a class="btn ghost @(_previousId is null ? "hidden" : "")" href="@(_previousId is null ? null : BookHref(_previousId))" aria-label="@Text.PreviousBook"><Icon Name="chevron-left" /> <span class="nowrap">@Text.PreviousBook</span></a>
+        <a class="btn ghost @(_nextId is null ? "hidden" : "")" href="@(_nextId is null ? null : BookHref(_nextId))" aria-label="@Text.NextBook"><span class="nowrap">@Text.NextBook</span> <Icon Name="chevron-right" /></a>
     </nav>
     @if (_coverOpen)
     {
@@ -386,9 +386,8 @@ else
     [SupplyParameterFromQuery(Name = "readlist")] public string? ReadListId { get; set; }
 
     private BookDto? _book;
-    private BookDto? _previous;
-    private BookDto? _next;
-    private List<ReadListDto> _readLists = [];
+    private string? _previousId, _nextId;
+    private IReadOnlyList<StripWolf.Server.Contracts.StripWolf.BookReadListDto> _readLists = [];
     /// <summary>The user's own bookmarks, those on pages the book has</summary>
     private IReadOnlyList<StripWolf.Server.Contracts.StripWolf.PageBookmarkDto> _bookmarks = [];
     private bool _notFound;
@@ -543,6 +542,16 @@ else
         _book = null;
         _seriesDirection = "";
         _seriesMetadata = null;
+        _previousId = _nextId = null;
+        _readLists = [];
+        _bookmarks = [];
+        _file = null;
+        _conversion = null;
+        _cover = null;
+        _isbnLookup = null;
+        _barcode = null;
+        _ocr = null;
+        _fileDetails = null;
         _notFound = false;
         RestartToken();
         await LoadAsync();
@@ -553,45 +562,51 @@ else
         var token = Token;
         await TryAsync(async () =>
         {
-            var book = Api.BookAsync(Id, token);
-            var previous = Api.SiblingAsync(Id, false, ReadListId, token);
-            var next = Api.SiblingAsync(Id, true, ReadListId, token);
-            var lists = Api.BookReadListsAsync(Id, token);
-            // only uploaders and admins can act on the file or need the supersede links
-            var file = Session.HasUploadRole ? Api.BookFileStateAsync(Id, token) : Task.FromResult<StripWolf.Server.Contracts.StripWolf.BookFileStateDto?>(null);
-            await Marks.LoadAsync(token);
-            _book = await book;
-            _notFound = _book is null;
-            if (_book is not null)
+            // what only admins see reads the book's file and may take longer: the page shows without it first
+            var admin = Session.IsAdmin ? Api.AdminBookOverviewAsync(Id, token) : null;
+            var overview = await Api.BookOverviewAsync(Id, ReadListId, token);
+            _book = overview?.Book;
+            _notFound = overview is null;
+            if (overview is not null)
             {
-                _seriesMetadata = (await Api.SeriesAsync(_book.SeriesId, token))?.Metadata;
-                _seriesDirection = _seriesMetadata?.ReadingDirection ?? "";
-                History.SetParent($"book/{Esc(Id)}", SeriesHref);
+                Show(overview);
+                StateHasChanged();
+                await LoadWrapAsync(token);
+                StateHasChanged();
             }
-            _previous = await previous;
-            _next = await next;
-            _readLists = await lists;
-            _bookmarks = _book is { } shown && Readable && Session.CanReadPages ? (await Api.BookmarksAsync(Id, token)).Where(mark => mark.Page <= shown.Media.PagesCount).ToList() : [];
-            _file = await file;
+            var details = admin is null ? null : await admin;
             // also without an ISBN: a comic may have been looked up by the UPC of its barcode
-            _isbnLookup = Session.IsAdmin && _book is not null ? await Api.BookIsbnLookupAsync(Id, token) : null;
-            _barcode = Session.IsAdmin && _book is not null ? await Api.BookBarcodeAsync(Id, token) : null;
-            _ocr = Session.IsAdmin && _book is not null ? await Api.BookOcrAsync(Id, token) : null;
-            _fileDetails = Session.IsAdmin && _book is not null ? await Api.FileDetailsAsync(Id, token) : null;
-            _originalTitle = _file?.Supersedes is { } originalId ? (await Api.BookAsync(originalId, token))?.Metadata.Title : null;
-            _replacementTitle = _file?.SupersededBy is { } replacementId ? (await Api.BookAsync(replacementId, token))?.Metadata.Title : null;
-            // the state is readable by everyone who can see the book; a solid archive shows it in its format line
-            _conversion = Convertible && (Session.CanDownload || IsSolid) ? await Api.ConversionAsync(Id, token) : null;
+            _isbnLookup = details?.IsbnLookup;
+            _barcode = details?.Barcode;
+            _ocr = details?.Ocr;
+            _fileDetails = details?.FileDetails;
         });
         if (_conversion is { State: "queued" or "running" })
         {
             _ = PollConversionAsync(token);
         }
-        await LoadWrapAsync(token);
         if (_ocr is { Reading: not null })
         {
             _ = PollOcrAsync(token);
         }
+    }
+
+    private void Show(StripWolf.Server.Contracts.StripWolf.BookOverviewDto overview)
+    {
+        _seriesMetadata = overview.SeriesMetadata;
+        _seriesDirection = _seriesMetadata?.ReadingDirection ?? "";
+        History.SetParent($"book/{Esc(Id)}", SeriesHref);
+        _previousId = overview.PreviousId;
+        _nextId = overview.NextId;
+        _readLists = overview.ReadLists;
+        _bookmarks = CanRead ? [.. overview.Bookmarks.Where(mark => mark.Page <= overview.Book.Media.PagesCount)] : [];
+        Marks.Show(overview.Marks);
+        _file = overview.File;
+        _originalTitle = overview.SupersedesTitle;
+        _replacementTitle = overview.SupersededByTitle;
+        // a solid archive shows its state in its format line, also to who may not download
+        _conversion = Convertible && (Session.CanDownload || IsSolid) ? overview.Conversion : null;
+        _cover = overview.Cover;
     }
 
     /// <summary>Forgets the book's OCR search and reads it again at once, then follows the read until it is done</summary>
@@ -664,9 +679,10 @@ else
     /// <summary>
     /// The cover page as a wrap-around scan (back cover, spine, front cover) whose parts the 3D book shows: only with the 3D option,
     /// when the user may see pages, and when the cover is made from a part of its page (<c>GET books/{id}/cover</c>), not from a
-    /// poster. Null for every other book (most books: their cover is a whole page, which needs one small request to know).
+    /// poster. Null for every other book (most books: their cover is a whole page).
     /// </summary>
     private WrapAroundCover? _wrap;
+    private StripWolf.Server.Contracts.StripWolf.BookCoverDto? _cover;
     private bool _wrapLoaded;
 
     private async Task LoadWrapAsync(CancellationToken token)
@@ -676,8 +692,7 @@ else
         {
             try
             {
-                var cover = await Api.BookCoverAsync(book.Id, ct: token);
-                if (cover.Crop is { } crop && CoverPreview.Poster(await Api.BookThumbnailsAsync(book.Id, token)) is null)
+                if (_cover is { Crop: { } crop } cover && CoverPreview.Poster(await Api.BookThumbnailsAsync(book.Id, token)) is null)
                 {
                     var pages = await Api.PagesAsync(book.Id, token);
                     wrap = WrapAroundCover.From(pages.FirstOrDefault(page => page.Number == cover.Page), crop);
@@ -826,7 +841,7 @@ else
     /// <summary>Where the back button goes: the page the user came from, or the book's series when the book was opened directly</summary>
     private string BackHref => History.Previous(IsThisBook) ?? SeriesHref;
 
-    private string BookHref(BookDto b) => $"book/{Esc(b.Id)}" + (Context.Length > 0 ? "?" + Context : "");
+    private string BookHref(string id) => $"book/{Esc(id)}" + (Context.Length > 0 ? "?" + Context : "");
 
     private string ReaderHref(int? page)
     {

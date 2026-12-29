@@ -18,7 +18,7 @@ public static class ReadingMarkEndpoints
             var user = context.CurrentUser();
             var list = await marks.ListAsync(user.Id, user.Access, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(list.ToDto(mark => new ReadingMarkDto(mark.Kind == ReadingMarkKind.WantToRead ? ReadingMarks.WantToRead : ReadingMarks.SetAside, mark.SeriesId, mark.BookId, mark.Date)));
+            return TypedResults.Ok(list.ToDto(ToDto));
         });
 
         group.MapPut("/reading-marks", async (HttpContext context, IReadingMarkRepository marks, TimeProvider clock) =>
@@ -52,6 +52,9 @@ public static class ReadingMarkEndpoints
                 entry.Added)));
         });
     }
+
+    internal static ReadingMarkDto ToDto(ReadingMark mark) =>
+        new(mark.Kind == ReadingMarkKind.WantToRead ? ReadingMarks.WantToRead : ReadingMarks.SetAside, mark.SeriesId, mark.BookId, mark.Date);
 
     private static ReadingMarkChange Change(ReadingMarkBatchItemDto? item, DateTime now)
     {

@@ -394,6 +394,17 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<BookDto?> BookAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/books/{Esc(id)}", Json.BookDto, ct);
 
+    /// <summary>
+    /// What the book page shows, in one answer (<c>books/{id}/overview</c>); the neighbours are those in the read list when
+    /// <paramref name="readListId"/> is set. Null when there is no such book for the user.
+    /// </summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.BookOverviewDto?> BookOverviewAsync(string id, string? readListId, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/books/{Esc(id)}/overview" + (readListId is null ? "" : $"?readlist_id={Esc(readListId)}"), StripWolfJsonContext.Default.BookOverviewDto, ct);
+
+    /// <summary>What the book page shows only to admins (<c>admin/books/{id}/overview</c>)</summary>
+    public Task<AdminBookOverviewDto?> AdminBookOverviewAsync(string id, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/admin/books/{Esc(id)}/overview", AdminJsonContext.Default.AdminBookOverviewDto, ct);
+
     /// <summary>The previous/next book in the series, or in the read list when <paramref name="readListId"/> is set; null at the ends</summary>
     public Task<BookDto?> SiblingAsync(string bookId, bool next, string? readListId, CancellationToken ct = default) =>
         GetOrNullAsync(readListId is null
@@ -468,8 +479,6 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<StripWolf.Server.Contracts.StripWolf.PanelFileDto> WritePanelFileAsync(string id) =>
         PostJsonTextAsync($"api/stripwolf/v1/books/{Esc(id)}/panels/file", "{}", StripWolfJsonContext.Default.PanelFileDto);
-
-    public Task<List<ReadListDto>> BookReadListsAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/{Esc(id)}/readlists", Json.ListReadListDto, ct);
 
     public Task MarkBookReadAsync(string id) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/books/{Esc(id)}/read-progress", new ReadProgressUpdateDto(null, true), Json.ReadProgressUpdateDto);
 
@@ -1374,10 +1383,6 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(Sw.CatalogueDetailsDto, ct))!;
     }
 
-    /// <summary>The barcode the barcode search found in a book (admins); null when it found none</summary>
-    public Task<BookBarcodeDto?> BookBarcodeAsync(string bookId, CancellationToken ct = default) =>
-        GetOrNullAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/barcode", AdminJsonContext.Default.BookBarcodeDto, ct);
-
     /// <summary>The stored OCR search of a book's imprint pages (admins); null when it was never searched</summary>
     public Task<BookOcrDto?> BookOcrAsync(string bookId, CancellationToken ct = default) =>
         GetOrNullAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/ocr", AdminJsonContext.Default.BookOcrDto, ct);
@@ -1389,18 +1394,6 @@ public sealed class ApiClient(HttpClient http)
         await EnsureSuccessAsync(response, ct);
     }
 
-    /// <summary>The book's last ISBN lookup with the catalogue of each filled field (admins), or null when never looked up</summary>
-    public async Task<StripWolf.Server.Contracts.StripWolf.BookIsbnLookupDto?> BookIsbnLookupAsync(string bookId, CancellationToken ct = default)
-    {
-        using var response = await http.GetAsync($"api/stripwolf/v1/books/{Esc(bookId)}/isbn-lookup", ct);
-        if (response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-        await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync(Sw.BookIsbnLookupDto, ct);
-    }
-
     /// <summary>How each online catalogue of the ISBN lookup has answered since the server started (admins)</summary>
     public Task<List<OcrPageOrderDto>> OcrPageOrderAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/ocr/page-order", AdminJsonContext.Default.ListOcrPageOrderDto, ct);
@@ -1410,10 +1403,6 @@ public sealed class ApiClient(HttpClient http)
 
     /// <summary>Queues a new analysis of one book (admins), e.g. after its file was repaired with the same size and date</summary>
     public Task AnalyzeBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/books/{Esc(bookId)}/analyze");
-
-    /// <summary>Whether the book's details can go into its file and which ComicInfo.xml elements it lacks (admins)</summary>
-    public Task<FileDetailsDto> FileDetailsAsync(string bookId, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/file-details", AdminJsonContext.Default.FileDetailsDto, ct);
 
     /// <summary>Writes the book's details into its file (admins); the answer lists the elements written</summary>
     public Task<FileDetailsDto> WriteFileDetailsAsync(string bookId) =>

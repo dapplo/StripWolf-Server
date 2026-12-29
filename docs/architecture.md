@@ -1300,6 +1300,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `GET sync`: without a cursor a paged full pass over everything the user can see; with `since={cursor}` every series, book, read-progress change and deletion since the cursor, with the next cursor (replaces one `GET /books/{id}` per book). A too old cursor or an access change answers `resync`.
   - `GET libraries/{id}/series`: the whole library as compact rows (id, title, sort title, counts, cover ETag) in one compressed response.
   - `GET series/{id}/book-rows`: the books of a series as compact rows (number, title, pages, the caller's progress, cover ETag); the browser's series page uses it.
+  - `GET books/{id}/overview`, `GET admin/books/{id}/overview`: what the book page shows in one answer, and what it shows only to admins.
   - `POST thumbnails`: several covers by id in one streamed binary response (skipping the ones whose ETag the client already has).
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
   - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file-state`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role; replacing also needs `BOOK_REPLACE`).
@@ -1315,6 +1316,14 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **Server-sent events**: `GET /api/stripwolf/v1/events` and Komga's `GET /sse/v1/events`, see "Live updates".
 - **OPDS**: later.
+
+### Compression of answers
+
+JSON answers of both APIs are compressed with Brotli or gzip (`Composition.cs`), whichever the client takes; images and book files are
+compressed already. The serializer sends an answer in pieces of a few KB and each piece is flushed, and Brotli's fastest level finds
+repetitions only within a piece. The level is therefore `Optimal`, not `Fastest`. Measured with a list of 500 real books (769 KB of
+JSON): Brotli 85 KB instead of 238 KB, gzip 92 KB instead of 132 KB, for about the same processor time per request (28 ms against 34 ms, and 18 ms against
+16 ms, on a development machine). `BookOverviewTests` guard it.
 
 ### Caching of covers and pages
 
@@ -1374,3 +1383,5 @@ The client runs in the browser's WebAssembly interpreter, where parsing JSON cos
 ComicInfo, authors and links) and rendering a card well under a millisecond: lists the client loads whole must be compact. The series
 page therefore shows its header as soon as the series is loaded, takes its books from `GET /api/stripwolf/v1/series/{id}/book-rows`
 (compact rows) and renders 60 cards first, 120 more each time the end of the list comes into view (`Logic/SeriesBooks.cs`).
+The book page takes everything it shows from `GET books/{id}/overview`; an admin's page adds `GET admin/books/{id}/overview`, asked at the
+same time, once it arrives, because that one reads the book's file.

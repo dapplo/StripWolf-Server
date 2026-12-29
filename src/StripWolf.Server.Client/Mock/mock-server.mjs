@@ -545,6 +545,20 @@ async function route(req, res, p, q, user) {
         return json(res, 200, pageOf(out, q));
     }
     if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)$/.exec(p)) && M === 'GET') { const b = findBook(m[1]); return b ? json(res, 200, bookDto(b, user)) : error(res, 404, '', p); }
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/overview$/.exec(p))) {
+        const b = findBook(m[1]);
+        if (!b) return error(res, 404, '', p);
+        const list = readlists.find(r => r.id === q.get('readlist_id'));
+        const order = list ? list.bookIds : books.filter(x => x.seriesId === b.seriesId).sort((x, y) => x.number - y.number).map(x => x.id);
+        const at = order.indexOf(b.id);
+        return json(res, 200, {
+            book: bookDto(b, user), seriesMetadata: seriesDto(series.find(s => s.id === b.seriesId), user).metadata,
+            previousId: order[at - 1] ?? null, nextId: order[at + 1] ?? null,
+            readLists: readlists.filter(r => r.bookIds.includes(b.id)).map(r => ({ id: r.id, name: r.name })), bookmarks: [], marks: [],
+            cover: { page: 1, mode: 'AUTOMATIC', crop: null, automaticCrop: null }, conversion: null, file: null, supersedesTitle: null, supersededByTitle: null,
+        });
+    }
+    if (/^\/api\/stripwolf\/v1\/admin\/books\/[^/]+\/overview$/.test(p)) return json(res, 200, { isbnLookup: null, barcode: null, ocr: null, fileDetails: null });
     if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/(next|previous)$/.exec(p))) {
         const b = findBook(m[1]);
         if (!b) return error(res, 404, '', p);

@@ -52,7 +52,7 @@ in the Komga API; `authors` here is Komga's v2 list. All paths below are relativ
 | Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST admin/users`, `PATCH`/`DELETE admin/users/{id}`, `PATCH admin/users/{id}/password` (admins: any user's; a user changes their own with `users/me/password`); StripWolf: `POST admin/users` without a password, `GET admin/users/setup-links`, `POST`/`DELETE admin/users/{id}/setup-link`, `POST account-setup/check` and `POST account-setup` (anonymous): setup links, with which a user chooses their own password (`docs/api-auth.md`, "Setup links") |
 | Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `POST admin/libraries/{id}/analyze`, `POST admin/libraries/{id}/metadata/refresh` (and `admin/libraries/{id}/refresh-metadata`), `POST admin/libraries/{id}/empty-trash`, `POST admin/filesystem` (the folder picker) |
 | Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `POST admin/series/{id}/metadata/refresh`, `POST admin/series/{id}/file-details` |
-| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck` (without the series set aside), StripWolf's `GET books/new` ("Recent lists" below) and `GET books/keep-reading` ("Want to read and set aside"), `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `POST admin/books/{id}/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details`, `GET`/`POST`/`DELETE admin/books/{id}/smaller`, `POST admin/books/{id}/smaller/keep` |
+| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck` (without the series set aside), StripWolf's `GET books/new` ("Recent lists" below) and `GET books/keep-reading` ("Want to read and set aside"), `GET books/{id}`, `/previous`, `/next`, `/readlists`, StripWolf's `GET books/{id}/overview` and `GET admin/books/{id}/overview`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `POST admin/books/{id}/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details`, `GET`/`POST`/`DELETE admin/books/{id}/smaller`, `POST admin/books/{id}/smaller/keep` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
 | Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
 | Thumbnails | `GET .../thumbnail` of `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`; their posters: `GET`/`POST books/{id}/thumbnails`, `GET`/`DELETE books/{id}/thumbnails/{thumbnailId}`, `PUT books/{id}/thumbnails/{thumbnailId}/selected`, `GET`/`POST series/{id}/thumbnails`, `GET`/`DELETE series/{id}/thumbnails/{thumbnailId}`, `PUT series/{id}/thumbnails/{thumbnailId}/selected`, `GET`/`POST readlists/{id}/thumbnails`, `GET`/`DELETE readlists/{id}/thumbnails/{thumbnailId}`, `PUT readlists/{id}/thumbnails/{thumbnailId}/selected`, `GET`/`POST collections/{id}/thumbnails`, `GET`/`DELETE collections/{id}/thumbnails/{thumbnailId}`, `PUT collections/{id}/thumbnails/{thumbnailId}/selected`. Changes are for admins: an upload is multipart (`file`, optional `selected`, default true), at most `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415) and stored unchanged; select and delete answer 202; generated covers and local artwork cannot be deleted (400, as Komga). `GET readlists/{id}/thumbnail` and `collections/{id}/thumbnail` answer 404 when no poster is selected and no member has a cover (Komga sends an all-black mosaic) |
@@ -897,6 +897,47 @@ X-API-Key: 4f0c...
 - `coverETag` is the id of the book's selected thumbnail (null before the first cover exists), the ETag that
   `GET /api/stripwolf/v1/books/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
 - 404 when the series does not exist or the caller cannot see it.
+
+## GET books/{id}/overview
+
+What a book screen shows, in one answer instead of one request for each part (the browser's book page asked up to 14 times, partly
+one after another). The parts are the answers of their own endpoints, which stay for a client that needs just one.
+
+```http
+GET /api/stripwolf/v1/books/0SFXV9B3C4D5E/overview
+X-API-Key: 4f0c...
+```
+```json
+{
+  "book": { "id": "0SFXV9B3C4D5E", "seriesId": "0SFXV9A0B1C2D", "metadata": { ... }, ... },
+  "seriesMetadata": { "title": "Alpha Saga", "readingDirection": "LEFT_TO_RIGHT", "publisher": "...", ... },
+  "previousId": null,
+  "nextId": "0SFXV9B3C4D5F",
+  "readLists": [ { "id": "0SFXVB1C2D3E4", "name": "Summer" } ],
+  "bookmarks": [ { "page": 7, "note": "the storm", "created": "...", "lastModified": "..." } ],
+  "marks": [ { "mark": "wantToRead", "seriesId": null, "bookId": "0SFXV9B3C4D5E", ... } ],
+  "cover": { "page": 1, "mode": "AUTOMATIC", "crop": null, "automaticCrop": null },
+  "conversion": null,
+  "file": null,
+  "supersedesTitle": null,
+  "supersededByTitle": null
+}
+```
+
+- `book` is `GET books/{id}`, `seriesMetadata` the `metadata` of `GET series/{id}`, `bookmarks` `GET books/{id}/bookmarks`.
+- `previousId` and `nextId` are the neighbours in the series (null at the ends); with `?readlist_id=` those in that read list.
+- `marks` are the caller's marks on this book and on its series (see "Want to read and set aside").
+- `cover` is `GET books/{id}/cover` (null for a book without pages), `conversion` is `GET books/{id}/conversion` (null for a book that
+  is not converted, such as a CBZ).
+- `file` is `GET books/{id}/file-state` for a caller with the `UPLOAD` role, else null; `supersedesTitle` and `supersededByTitle` are the
+  titles of the books its `supersedes` and `supersededBy` name.
+- Never cached (`Cache-Control: no-store`). 404 when the book does not exist or the caller cannot see it.
+
+### GET admin/books/{id}/overview
+
+What the same screen shows only to admins: `{ "isbnLookup", "barcode", "ocr", "fileDetails" }`, the answers of `GET books/{id}/isbn-lookup`,
+`GET admin/books/{id}/barcode`, `GET admin/books/{id}/ocr` and `GET admin/books/{id}/file-details`, each null when there is none. It is a
+request of its own because it reads the book's file, which can take a moment on a sleeping disk: show the book first.
 
 ## Covers
 
