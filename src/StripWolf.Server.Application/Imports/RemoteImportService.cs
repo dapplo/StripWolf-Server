@@ -39,7 +39,7 @@ public sealed record RemoteBookChoice(RemoteBook Book, string Status, RemoteImpo
 /// Imports books an admin picks on a remote Komga or StripWolf Server (docs/imports.md, "Import from a remote server"). The admin
 /// browses the remote's series through this server (the key never reaches the browser), ticks books and a library with an import
 /// folder; each book is downloaded, one at a time and at most at the download speed limit (shared with the sync), into that import
-/// folder, into a folder named after its series. From there it is an import like any other (<see cref="ImportService"/>): checked,
+/// folder, into a folder named after its series. From there it is an import like any other (<see cref="ImportWorker"/>): checked,
 /// converted when the library converts, identified, compared with the library, placed when the server is sure (or offered), and
 /// undone the same way. Downloads wait while the background work is paused; a stopped server resumes them where they broke off.
 /// Only books this server does not have are picked by default (the Import page marks the others), but an admin may take one anyway.
@@ -51,7 +51,8 @@ public sealed class RemoteImportService(
     ILibraryRepository libraries,
     RemoteServerService remoteServers,
     RemoteDownloader downloader,
-    ImportService importService,
+    ImportFolders importFolders,
+    ImportTurns importTurns,
     BackgroundPause pause,
     DiskSpace disk,
     StripWolfOptions options,
@@ -80,7 +81,7 @@ public sealed class RemoteImportService(
     public async Task<List<RemoteImportTarget>> TargetsAsync(CancellationToken cancellationToken)
     {
         var all = (await libraries.ListAsync(LibraryAccess.All, cancellationToken)).ToDictionary(library => library.Id, StringComparer.Ordinal);
-        var overview = await importService.FoldersAsync(cancellationToken);
+        var overview = await importFolders.ListAsync(cancellationToken);
         return overview.Where(folder => all.ContainsKey(folder.Folder.LibraryId))
             .Select(folder => new RemoteImportTarget(folder.Folder.LibraryId, folder.LibraryName, folder.Problem))
             .ToList();
@@ -375,7 +376,7 @@ public sealed class RemoteImportService(
             await repository.UpdateAsync(import with { State = RemoteImportStates.Downloaded, Path = relative, EndedDate = clock.GetUtcNow().UtcDateTime }, CancellationToken.None);
             logger.LogInformation("Downloaded {File} from a remote server into the import folder of library {Library} ({Path})", import.FileName, import.LibraryId, relative);
             _keys = null;
-            importService.Wake();
+            importTurns.Wake();
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
         {

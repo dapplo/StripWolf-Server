@@ -95,6 +95,23 @@ In `Application/Conversion/`, each part of a conversion to CBZ has its class:
 | Making oversized books smaller | `SmallerCopyService`, `SmallerCopyTrials` |
 | Replacing the originals by their CBZs | `OriginalsService`, `OriginalReplacement` |
 
+In `Application/Imports/`, each part of the import folders has its class:
+
+| Question | Class |
+|---|---|
+| The import folder of a library, and why it cannot be used | `ImportFolders` |
+| The loop in the background: walks the folders, takes the files one by one | `ImportWorker` |
+| Which files of the folder count, paths, moving a file aside | `ImportFiles` |
+| What is this file, and is the server sure where it goes | `ImportChecker`, `BookIdentifier` (the clues) |
+| The library has the book already: is this file better | `ImportDuplicates` |
+| Into the library | `ImportPlacer`, `PlacedComicInfo` (what is filled in) |
+| Out of the library again | `ImportUndo` |
+| An admin places, sets aside, deletes or checks again | `ImportService` |
+| The CBZ a file is converted to before it is placed | `ImportWorkFiles` |
+| No comics, kept originals, empty folders | `ImportCleaner` |
+| Keeping the background work and an admin apart | `ImportTurns` |
+| Books picked on a remote server | `RemoteImportService` |
+
 In `StripWolfApi`, most endpoints are in the file named after their subject. `StripWolfEndpoints.cs` holds the rest: capabilities,
 sync, library statistics, ISBN lookup, barcodes, OCR, duplicates, batches of covers and of read progress.
 

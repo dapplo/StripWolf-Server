@@ -301,12 +301,21 @@ public static class Composition
         services.AddSingleton<RemoteDownloader>();
         services.AddSingleton<RemoteSyncService>();
         services.AddHostedService(provider => provider.GetRequiredService<RemoteSyncService>());
-        // Import folders (docs/imports.md): walked every 15 seconds, one file at a time
+        // Import folders (docs/imports.md): walked every 15 seconds, one file at a time (ImportService names the parts)
         services.AddSingleton<BookMoveService>();
         services.AddSingleton<LooseBookService>();
+        services.AddSingleton<ImportTurns>();
+        services.AddSingleton<ImportFolders>();
+        services.AddSingleton<ImportWorkFiles>();
+        services.AddSingleton<ImportCleaner>();
+        services.AddSingleton<ImportPlacer>();
+        services.AddSingleton<ImportDuplicates>();
+        services.AddSingleton<ImportChecker>();
+        services.AddSingleton<ImportUndo>();
         services.AddSingleton<ImportService>();
+        services.AddSingleton<ImportWorker>();
         services.AddSingleton<StripWolf.Server.Application.Duplicates.SameNameSeriesService>();
-        services.AddHostedService(provider => provider.GetRequiredService<ImportService>());
+        services.AddHostedService(provider => provider.GetRequiredService<ImportWorker>());
         // Books picked on remote servers (docs/imports.md): downloaded one at a time into import folders
         services.AddSingleton<RemoteImportService>();
         services.AddHostedService(provider => provider.GetRequiredService<RemoteImportService>());

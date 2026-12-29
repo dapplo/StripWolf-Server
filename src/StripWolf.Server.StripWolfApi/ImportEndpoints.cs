@@ -16,23 +16,23 @@ public static class ImportEndpoints
     {
         var group = app.MapGroup(Api.AdminPrefix + "/imports").RequireAuthorization(Policies.Admin);
 
-        group.MapGet("/folders", async (HttpContext context, ImportService imports, StripWolfOptions options) =>
+        group.MapGet("/folders", async (HttpContext context, ImportFolders folders, StripWolfOptions options) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok((await imports.FoldersAsync(context.RequestAborted)).Select(folder => ToDto(folder, options)).ToList());
+            return TypedResults.Ok((await folders.ListAsync(context.RequestAborted)).Select(folder => ToDto(folder, options)).ToList());
         });
 
-        group.MapPut("/folders/{libraryId}", async (string libraryId, HttpContext context, ImportService imports, StripWolfOptions options) =>
+        group.MapPut("/folders/{libraryId}", async (string libraryId, HttpContext context, ImportFolders folders, StripWolfOptions options) =>
         {
             var body = await Http.ReadJsonAsync<ImportFolderRequestDto>(context);
-            await imports.SaveFolderAsync(libraryId, body.Path, body.Mode, body.CleanUp, context.RequestAborted);
-            var saved = (await imports.FoldersAsync(context.RequestAborted)).First(folder => folder.Folder.LibraryId == libraryId);
+            await folders.SaveAsync(libraryId, body.Path, body.Mode, body.CleanUp, context.RequestAborted);
+            var saved = (await folders.ListAsync(context.RequestAborted)).First(folder => folder.Folder.LibraryId == libraryId);
             return TypedResults.Ok(ToDto(saved, options));
         });
 
-        group.MapDelete("/folders/{libraryId}", async (string libraryId, HttpContext context, ImportService imports) =>
+        group.MapDelete("/folders/{libraryId}", async (string libraryId, HttpContext context, ImportFolders folders) =>
         {
-            await imports.DeleteFolderAsync(libraryId, context.RequestAborted);
+            await folders.DeleteAsync(libraryId, context.RequestAborted);
             return TypedResults.NoContent();
         });
 
@@ -45,15 +45,15 @@ public static class ImportEndpoints
             return TypedResults.Ok(items.Select(ToDto).ToList());
         });
 
-        group.MapPost("/check-now", (ImportService imports) =>
+        group.MapPost("/check-now", (ImportTurns turns) =>
         {
-            imports.Wake();
+            turns.Wake();
             return TypedResults.Accepted((string?)null);
         });
 
-        group.MapPost("/originals/delete", async (HttpContext context, ImportService imports, string? libraryId) =>
+        group.MapPost("/originals/delete", async (HttpContext context, ImportCleaner cleaner, string? libraryId) =>
         {
-            var deleted = await imports.DeleteOriginalsAsync(string.IsNullOrEmpty(libraryId) ? null : libraryId, context.RequestAborted);
+            var deleted = await cleaner.DeleteOriginalsAsync(string.IsNullOrEmpty(libraryId) ? null : libraryId, context.RequestAborted);
             return TypedResults.Ok(new ImportOriginalsDeletedDto(deleted));
         });
 
@@ -108,8 +108,8 @@ public static class ImportEndpoints
         group.MapPost("/{id:long}/check-again", async (long id, HttpContext context, ImportService imports) =>
             TypedResults.Ok(ToDto(await imports.CheckAgainAsync(id, context.RequestAborted))));
 
-        group.MapPost("/{id:long}/undo", async (long id, HttpContext context, ImportService imports) =>
-            TypedResults.Ok(ToDto(await imports.UndoAsync(id, context.RequestAborted))));
+        group.MapPost("/{id:long}/undo", async (long id, HttpContext context, ImportUndo undo) =>
+            TypedResults.Ok(ToDto(await undo.UndoAsync(id, context.RequestAborted))));
     }
 
     private static ImportFolderDto ToDto(ImportFolderOverview overview, StripWolfOptions options) => new(
