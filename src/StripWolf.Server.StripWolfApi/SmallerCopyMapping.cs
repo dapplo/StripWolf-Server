@@ -18,7 +18,8 @@ internal static class SmallerCopyMapping
             SmallerPages.Reduced => SmallerCopyResolutions.Reduced,
             SmallerPages.Smallest => SmallerCopyResolutions.Smallest,
             _ => SmallerCopyResolutions.Same,
-        }, choice.Bytes, index == 0, choice.FromInks)).ToList(),
+        }, choice.Bytes, index == 0, choice.FromInks,
+            [.. choice.Samples.Select(page => new SmallerSamplePageDto(page.Number, page.Width, page.Height, page.Bytes))])).ToList(),
         status.SamplePage);
 
     /// <summary>How large the pages of the named copy are; the same as now when none is named</summary>

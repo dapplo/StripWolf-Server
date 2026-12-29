@@ -6,7 +6,7 @@
 
 @* Two books side by side (docs/client.md, "Comparing two books"): both turn, zoom and move together (wwwroot/js/compare.js). It is no
    reading: no progress is saved. "original" in place of an id is the other side's book, read from its own file instead of its
-   smaller copy. *@
+   smaller copy. With "copy" in the address that book has no smaller copy yet: the pages tried out for one stand beside their originals. *@
 
 <PageTitle>@Text.Compare@(_sides is [var l, var r] ? $": {l.Title} · {r.Title}" : "") · @Text.AppName</PageTitle>
 
@@ -38,6 +38,17 @@
             <button type="button" class="icon-btn" aria-label="@Text.CompareSwap" title="@Text.CompareSwap (X)" data-testid="compare-swap" @onclick="Swap"><Icon Name="swap" /></button>
             <button type="button" class="icon-btn" aria-label="@Text.Fullscreen" title="@Text.Fullscreen (F)" @onclick="ToggleFullscreenAsync"><Icon Name="fullscreen" /></button>
         </header>
+        @if (_trial?.Choices is { Count: > 0 } choices)
+        {
+            <div class="compare-bar compare-choices" role="group" aria-label="@Text.MakeSmaller">
+                @foreach (var choice in choices)
+                {
+                    <button type="button" class="btn small" aria-pressed="@(choice.Resolution == _copy ? "true" : "false")" title="@Text.SmallerChoiceNote(choice.Resolution)"
+                            data-testid="compare-choice-@choice.Resolution" @onclick="() => Choose(choice)">@Text.SmallerChoice(choice.Resolution) · @Text.SmallerChoiceBytes(choice.Bytes)</button>
+                }
+                <button type="button" class="btn small primary" disabled="@_busy" data-testid="compare-make-smaller" @onclick="MakeAsync">@Text.MakeSmaller</button>
+            </div>
+        }
         <div class="compare-sides">
             @SideView(left, _at.Left, _at.HasLeft, _at.TurnLeft, "left")
             @SideView(right, _at.Right, _at.HasRight, _at.TurnRight, "right")
@@ -55,17 +66,28 @@
 
     /// <summary>One of the two books</summary>
     /// <param name="Label">"Original" or "Smaller copy", null for two books</param>
-    private sealed record Side(BookDto Book, List<PageDto> Pages, bool Original, string? Label, string Format, long Bytes)
+    private sealed record Side(BookDto Book, List<PageDto> Pages, bool Original, string? Label, string Format, string Bytes)
     {
         public string Title => Book.Metadata.Title;
 
-        public string Url(PageDto page) => PageImages.Url(Book.Id, page.Number, page.MediaType, version: PageImages.Version(Book), original: Original);
+        /// <summary>The kind of smaller copy the pages were tried out for, null for a book's own pages</summary>
+        public string? Trial { get; init; }
+
+        /// <summary>The pages of the book: more than <see cref="Pages"/> when those are the ones tried out</summary>
+        public int Count { get; init; } = Pages.Count;
+
+        /// <summary>"Page 3 of 20", for one of <see cref="Pages"/> (1-based)</summary>
+        public string PageOf(int number) => Text.PageOf(Pages[number - 1].Number, Count);
+
+        public string Url(PageDto page) => Trial is not null ? ApiClient.SmallerSampleUrl(Book.Id, Trial, page.Number, PageImages.Version(Book)) : PageImages.Url(Book.Id, page.Number, page.MediaType, version: PageImages.Version(Book), original: Original);
     }
 
     [Parameter] public string Left { get; set; } = "";
     [Parameter] public string Right { get; set; } = "";
     [SupplyParameterFromQuery(Name = "page")] public int? Page { get; set; }
     [SupplyParameterFromQuery(Name = "shift")] public int? Shift { get; set; }
+
+    [SupplyParameterFromQuery(Name = "copy")] public string? Copy { get; set; }
 
     private ElementReference _root;
     private IJSObjectReference? _module;
@@ -76,6 +98,10 @@
 
     private IReadOnlyList<Side>? _sides;
     private PageComparison _at;
+    /// <summary>What was tried out, and the kind of copy shown of it; null for two books</summary>
+    private SmallerCopyDto? _trial;
+    private string? _copy;
+    private bool _busy;
     private string? _error;
     private string? _loadedKey;
     private int _zoom = 100;
@@ -85,7 +111,7 @@
 
     private string BackHref => History.Previous(CompareLinks.IsComparison) ?? $"book/{Uri.EscapeDataString(Left == CompareLinks.Original ? Right : Left)}";
 
-    private string SliderText => _at.HasLeft ? Text.PageOf(_at.Left, _at.LeftCount) : Text.PageOf(_at.Right, _at.RightCount);
+    private string SliderText => _sides is not [var left, var right] ? "" : _at.HasLeft ? left.PageOf(_at.Left) : right.PageOf(_at.Right);
 
     private RenderFragment SideView(Side side, int number, bool there, Func<int, PageComparison> turn, string name) => __builder =>
     {
@@ -94,7 +120,7 @@
         <section class="compare-side" aria-label="@(side.Label ?? side.Title)" data-testid="@($"compare-{name}")">
             <div class="compare-info">
                 <a class="ellipsis" href="@($"book/{Uri.EscapeDataString(side.Book.Id)}")" title="@side.Book.Name"><strong>@(side.Label ?? side.Title)</strong></a>
-                <span class="ellipsis small" title="@side.Book.Name" data-testid="compare-file">@side.Format · @Text.Bytes(side.Bytes) · @(side.Label is null ? side.Book.Name : side.Title)</span>
+                <span class="ellipsis small" title="@side.Book.Name" data-testid="compare-file">@side.Format · @side.Bytes · @(side.Label is null ? side.Book.Name : side.Title)</span>
             </div>
             <div class="compare-pane">
                 <div class="compare-sheet">
@@ -111,7 +137,7 @@
                             {
                                 <div class="spinner"></div>
                             }
-                            <img @key="url" src="@url" class="@(_shown.Contains(url) ? "" : "loading")" alt="@($"{side.Title}, {Text.PageOf(number, count)}")" draggable="false"
+                            <img @key="url" src="@url" class="@(_shown.Contains(url) ? "" : "loading")" alt="@($"{side.Title}, {side.PageOf(number)}")" draggable="false"
                                  @onload="() => Loaded(url)" @onerror="() => _failed.Add(url)" />
                         }
                     }
@@ -122,30 +148,37 @@
                 </div>
             </div>
             <div class="compare-page">
-                <button type="button" class="icon-btn" aria-label="@Text.CompareOnlyBack" title="@Text.CompareOnlyBack" disabled="@(number <= 1)" data-testid="compare-back-one" @onclick="() => Show(turn(-1))"><Icon Name="chevron-left" /></button>
-                <span class="small"><span class="nowrap" data-testid="compare-page">@(there ? Text.PageOf(number, count) : "–")</span>@if (page is { Width: > 0, Height: > 0 }) { <span class="compare-pixels">@Text.ComparePixels(page.Width, page.Height)@(page.SizeBytes > 0 ? " · " + Text.Bytes(page.SizeBytes) : "")</span> }</span>
-                <button type="button" class="icon-btn" aria-label="@Text.CompareOnlyForward" title="@Text.CompareOnlyForward" disabled="@(number >= count)" data-testid="compare-on-one" @onclick="() => Show(turn(1))"><Icon Name="chevron-right" /></button>
+                @if (_trial is null)
+                {
+                    <button type="button" class="icon-btn" aria-label="@Text.CompareOnlyBack" title="@Text.CompareOnlyBack" disabled="@(number <= 1)" data-testid="compare-back-one" @onclick="() => Show(turn(-1))"><Icon Name="chevron-left" /></button>
+                }
+                <span class="small"><span class="nowrap" data-testid="compare-page">@(there ? side.PageOf(number) : "–")</span>@if (page is { Width: > 0, Height: > 0 }) { <span class="compare-pixels">@Text.ComparePixels(page.Width, page.Height)@(page.SizeBytes > 0 ? " · " + Text.Bytes(page.SizeBytes) : "")</span> }</span>
+                @if (_trial is null)
+                {
+                    <button type="button" class="icon-btn" aria-label="@Text.CompareOnlyForward" title="@Text.CompareOnlyForward" disabled="@(number >= count)" data-testid="compare-on-one" @onclick="() => Show(turn(1))"><Icon Name="chevron-right" /></button>
+                }
             </div>
         </section>
     };
 
     protected override async Task OnParametersSetAsync()
     {
-        var key = Left + "|" + Right;
+        var key = KeyOf(Left, Right, Copy);
         if (key == _loadedKey)
         {
             return; // only the page in the address changed: this page did that
         }
         _loadedKey = key;
         _sides = null;
+        _trial = null;
         _error = null;
         var token = RestartToken();
         try
         {
-            var sides = await LoadAsync(token);
+            var sides = Copy is null ? await LoadAsync(token) : await LoadTrialAsync(Copy, token);
             if (!token.IsCancellationRequested && sides is not null)
             {
-                _at = PageComparison.Open(sides[0].Pages.Count, sides[1].Pages.Count, Page ?? 1, Shift ?? 0);
+                _at = PageComparison.Open(sides[0].Pages.Count, sides[1].Pages.Count, Page ?? 1, Copy is null ? Shift ?? 0 : 0);
                 _sides = sides;
             }
         }
@@ -192,14 +225,94 @@
         return [SideOf(left, await leftPages, Left, withOriginal), SideOf(right, await rightPages, Right, withOriginal)];
     }
 
+    private static string KeyOf(string left, string right, string? copy) => left + "|" + right + "|" + copy;
+
+    /// <summary>The pages tried out beside their originals; null after <see cref="_error"/> was set</summary>
+    private async Task<Side[]?> LoadTrialAsync(string copy, CancellationToken token)
+    {
+        if (!Session.CanReadPages)
+        {
+            _error = Text.NoPageStreaming;
+            return null;
+        }
+        var id = Left == CompareLinks.Original ? Right : Left;
+        var loading = (Book: Api.BookAsync(id, token), Pages: Api.PagesAsync(id, token), Trial: Api.SmallerCopyAsync(id, token));
+        await Task.WhenAll(loading.Book, loading.Pages, loading.Trial);
+        var (book, pages, trial) = (await loading.Book, await loading.Pages, await loading.Trial);
+        if (book is null || trial.Choices is not { Count: > 0 } choices || pages.Count == 0)
+        {
+            _error = Text.CompareNoTrial;
+            return null;
+        }
+        var choice = choices.FirstOrDefault(choice => choice.Resolution == copy) ?? choices[0];
+        var tried = choice.Samples.Select(sample => pages.Find(page => page.Number == sample.Number)).OfType<PageDto>().ToList();
+        if (tried.Count == 0)
+        {
+            _error = Text.CompareNoTrial;
+            return null;
+        }
+        _trial = trial;
+        _copy = choice.Resolution;
+        var original = new Side(book, tried, true, Text.CompareOriginal, Text.FileFormat(book.Media.MediaType), Text.Bytes(trial.OriginalBytes)) { Count = pages.Count };
+        return Left == CompareLinks.Original ? [original, CopySide(original, choice)] : [CopySide(original, choice), original];
+    }
+
+    /// <summary>The pages of the original as they would be in a copy</summary>
+    private static Side CopySide(Side original, SmallerCopyChoiceDto choice) => original with
+    {
+        Original = false,
+        Label = Text.SmallerChoice(choice.Resolution),
+        Format = "CBZ",
+        Bytes = Text.SmallerChoiceBytes(choice.Bytes),
+        Trial = choice.Resolution,
+        Pages = original.Pages.ConvertAll(page => choice.Samples.FirstOrDefault(sample => sample.Number == page.Number) is { } sample
+            ? page with { Width = sample.Width, Height = sample.Height, SizeBytes = sample.Bytes }
+            : page),
+    };
+
+    /// <summary>Shows the pages of another kind of copy; page and zoom stay</summary>
+    private void Choose(SmallerCopyChoiceDto choice)
+    {
+        if (_sides is not [var left, var right] || choice.Resolution == _copy)
+        {
+            return;
+        }
+        _copy = choice.Resolution;
+        _sides = left.Original ? [left, CopySide(left, choice)] : [CopySide(right, choice), right];
+        _failed.Clear();
+        Navigate(Left, Right);
+    }
+
+    /// <summary>Has the copy made that is shown; the book page follows it</summary>
+    private async Task MakeAsync()
+    {
+        if (_sides is not [var side, _] || _copy is not { } copy)
+        {
+            return;
+        }
+        _busy = true;
+        if (await TryAsync(() => Api.MakeSmallerAsync(side.Book.Id, copy)))
+        {
+            Nav.NavigateTo($"book/{Uri.EscapeDataString(side.Book.Id)}", new NavigationOptions { ReplaceHistoryEntry = true });
+        }
+        _busy = false;
+    }
+
+    /// <summary>Notes what is shown in the address, so a reload or a shared link shows the same</summary>
+    private void Navigate(string left, string right)
+    {
+        _loadedKey = KeyOf(left, right, _trial is null ? null : _copy);
+        Nav.NavigateTo(CompareLinks.Books(left, right, _at.Left, _at.Shift, _trial is null ? null : _copy), new NavigationOptions { ReplaceHistoryEntry = true });
+    }
+
     /// <summary>The pages with the pixels and bytes of the file they are shown from: the original's, or those of the CBZ made from it</summary>
     private Task<List<PageDto>> PagesAsync(BookDto book, string id, CancellationToken token) =>
         id == CompareLinks.Original || book.Original is null ? Api.PagesAsync(book.Id, token) : Api.StoredPagesAsync(book.Id, token);
 
     private static Side SideOf(BookDto book, List<PageDto> pages, string id, bool withOriginal) =>
         id == CompareLinks.Original && book.Original is { } original
-            ? new Side(book, pages, true, Text.CompareOriginal, Text.FileFormat(original.MediaType), original.SizeBytes)
-            : new Side(book, pages, false, withOriginal ? Text.CompareSmaller : null, Text.FileFormat(book.Media.MediaType), book.SizeBytes);
+            ? new Side(book, pages, true, Text.CompareOriginal, Text.FileFormat(original.MediaType), Text.Bytes(original.SizeBytes))
+            : new Side(book, pages, false, withOriginal ? Text.CompareSmaller : null, Text.FileFormat(book.Media.MediaType), Text.Bytes(book.SizeBytes));
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -228,7 +341,7 @@
         }
     }
 
-    /// <summary>Shows other pages and notes them in the address, so a reload or a shared link shows the same</summary>
+    /// <summary>Shows other pages</summary>
     private void Show(PageComparison at)
     {
         if (at == _at || _sides is null)
@@ -237,7 +350,7 @@
         }
         _at = at;
         _failed.Clear(); // a page that failed is asked for again when it is shown again
-        Nav.NavigateTo(CompareLinks.Books(Left, Right, at.Left, at.Shift), new NavigationOptions { ReplaceHistoryEntry = true });
+        Navigate(Left, Right);
     }
 
     private void SliderChanged(ChangeEventArgs e)
@@ -257,9 +370,7 @@
         // the books are here already: only the sides change
         _sides = [right, left];
         _at = _at.Swap();
-        (var newLeft, var newRight) = (Right, Left);
-        _loadedKey = newLeft + "|" + newRight;
-        Nav.NavigateTo(CompareLinks.Books(newLeft, newRight, _at.Left, _at.Shift), new NavigationOptions { ReplaceHistoryEntry = true });
+        Navigate(Right, Left);
     }
 
     /// <summary>A page is on screen: once both are, the browser fetches the next ones</summary>

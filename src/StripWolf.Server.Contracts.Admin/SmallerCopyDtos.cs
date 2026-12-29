@@ -43,7 +43,15 @@ public static class SmallerCopyResolutions
 /// <param name="Bytes">Its expected size</param>
 /// <param name="Recommended">The one the server would take</param>
 /// <param name="ScreenColours">Pages stored in printing colours (CMYK) get screen colours in it: the information for printing is lost with the original</param>
-public sealed record SmallerCopyChoiceDto(string Resolution, long Bytes, bool Recommended, bool ScreenColours);
+/// <param name="Samples">The pages tried out, by number: <c>GET …/smaller/samples/{resolution}?page={number}</c> shows them</param>
+public sealed record SmallerCopyChoiceDto(string Resolution, long Bytes, bool Recommended, bool ScreenColours, IReadOnlyList<SmallerSamplePageDto> Samples);
+
+/// <summary>A page tried out, as it would be in the copy</summary>
+/// <param name="Number">The page of the book (1-based)</param>
+/// <param name="Width">In pixels, 0 when unknown</param>
+/// <param name="Height">In pixels, 0 when unknown</param>
+/// <param name="Bytes">The size of its image</param>
+public sealed record SmallerSamplePageDto(int Number, int Width, int Height, long Bytes);
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/admin/books/{id}/smaller</c>: the smaller copy of an oversized book, whose pages were written again with
@@ -57,6 +65,6 @@ public sealed record SmallerCopyChoiceDto(string Resolution, long Bytes, bool Re
 /// <param name="CanDeleteOriginal">The server may delete the original; false in a library it only reads, where an admin deletes it by hand</param>
 /// <param name="Error">Why the copy could not be made</param>
 /// <param name="Choices">The copies to choose from, the recommended one first; null before the pages were tried out, empty when no copy would be worth it</param>
-/// <param name="SamplePage">The page <c>GET …/smaller/samples/{resolution}</c> shows, 0 without choices</param>
+/// <param name="SamplePage">The page tried out to show first, 0 without choices</param>
 public sealed record SmallerCopyDto(string State, long OriginalBytes, long SmallerBytes, int PagesDone, int PagesTotal, bool CanDeleteOriginal, string? Error = null,
     IReadOnlyList<SmallerCopyChoiceDto>? Choices = null, int SamplePage = 0);

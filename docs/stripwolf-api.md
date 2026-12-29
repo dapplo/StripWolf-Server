@@ -830,8 +830,8 @@ the original (deletes the copy, or takes it off the queue). All three answer wit
 
 ```json
 {"state": "AVAILABLE", "originalBytes": 961779119, "smallerBytes": 0, "pagesDone": 0, "pagesTotal": 186, "canDeleteOriginal": false,
- "choices": [{"resolution": "REDUCED", "bytes": 204918076, "recommended": true, "screenColours": false}, {"resolution": "SAME", "bytes": 447952702, "recommended": false, "screenColours": false},
-             {"resolution": "SMALLEST", "bytes": 118300211, "recommended": false, "screenColours": false}], "samplePage": 78}
+ "choices": [{"resolution": "REDUCED", "bytes": 204918076, "recommended": true, "screenColours": false, "samples": […]}, {"resolution": "SAME", "bytes": 447952702, "recommended": false, "screenColours": false, "samples": […]},
+             {"resolution": "SMALLEST", "bytes": 118300211, "recommended": false, "screenColours": false, "samples": […]}], "samplePage": 78}
 ```
 
 `state` is `NONE` (nothing is offered: the book is not oversized, is no archive, or its library has no write folder or writable
@@ -839,11 +839,13 @@ root), `AVAILABLE`, `TRYING` (a few pages are being tried out; `pagesDone` and `
 copy; the original is still there) or `FAILED` (with the reason in `error`; it can be asked for again). `smallerBytes` is the size of
 the copy, 0 until the state is `READY`. `choices` are the copies worth making with their expected size, the recommended one first: null
 before the pages were tried out, empty when none is worth it. `screenColours`: pages stored in printing inks (CMYK) get screen colours in
-that copy, so what a printer needs is only in the original.
+that copy, so what a printer needs is only in the original. `samples`: the pages tried out as they would be in that copy, such as
+`{"number": 78, "width": 1920, "height": 3072, "bytes": 1101004}`.
 
 `POST admin/books/{id}/smaller/samples` tries out a few pages (**202**, the same answer; **409** when nothing is offered); ask with `GET` until
-the state is not `TRYING` any more. `GET admin/books/{id}/smaller/samples/{resolution}` then sends page `samplePage` as it would be in
-that copy (**404** once the trial is forgotten: only the last few are kept, in memory).
+the state is not `TRYING` any more. `GET admin/books/{id}/smaller/samples/{resolution}?page=78` then sends a page of `samples` as it would
+be in that copy, without `page` the one in `samplePage` (**404** for a page that was not tried out, and once the trial is forgotten: only
+the last few are kept, until the server stops).
 
 `POST admin/books/{id}/smaller?resolution=REDUCED` scales pages far larger than an ordinary scan down; `SMALLEST` scales
 pages down to the height of a 4K screen (2160 pixels), ordinary scans too; `SAME` (the default) keeps the size of
