@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Data.Sqlite;
 using StripWolf.Server.Domain;
 
@@ -35,6 +36,34 @@ internal static class BookSql
         LEFT JOIN read_progress r ON r.book_id = b.id AND r.user_id = {userParam}
         LEFT JOIN book_comicinfo bc ON bc.book_id = b.id
         """;
+
+    /// <summary>
+    /// <see cref="From"/> with only the tables that <paramref name="expressions"/> (the condition, the sort) mention, for counting the
+    /// books of a search or sorting their ids. The result is the same, as every book has exactly one row in each joined table, but the
+    /// rows of the other tables are not looked up for every book, and SQLite can read the books in the order of an index of their own.
+    /// </summary>
+    public static string FromFor(string userParam, string? first, params ReadOnlySpan<string> expressions)
+    {
+        var from = new StringBuilder(first is null ? "FROM book b" : $"FROM {first}\nCROSS JOIN book b ON b.id = fts.id");
+        AppendJoin(from, "bm", "JOIN book_metadata bm ON bm.book_id = b.id", expressions);
+        AppendJoin(from, "md", "JOIN media md ON md.book_id = b.id", expressions);
+        AppendJoin(from, "sm", "JOIN series_metadata sm ON sm.series_id = b.series_id", expressions);
+        AppendJoin(from, "r", $"LEFT JOIN read_progress r ON r.book_id = b.id AND r.user_id = {userParam}", expressions);
+        AppendJoin(from, "bc", "LEFT JOIN book_comicinfo bc ON bc.book_id = b.id", expressions);
+        return from.ToString();
+    }
+
+    private static void AppendJoin(StringBuilder from, string alias, string join, ReadOnlySpan<string> expressions)
+    {
+        foreach (var expression in expressions)
+        {
+            if (Db.Mentions(expression, alias))
+            {
+                from.Append('\n').Append(join);
+                return;
+            }
+        }
+    }
 
     /// <summary>
     /// The book of the row; one with a CBZ the server stored for its current file (library option <c>convertToCbz</c>) is presented as

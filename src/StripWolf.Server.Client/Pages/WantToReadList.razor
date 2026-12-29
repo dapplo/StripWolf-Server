@@ -39,13 +39,13 @@ else
 @code {
     private const int PageSize = 60;
 
-    private readonly List<WantToReadDto> _entries = [];
+    private readonly List<WantToReadRowDto> _entries = [];
     private bool _more = true;
     private bool _busy;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    private static string IdOf(WantToReadDto entry) => entry.Book?.Id ?? entry.Series?.Id ?? "";
+    private static string IdOf(WantToReadRowDto entry) => entry.Book?.Id ?? entry.Series?.Id ?? "";
 
     private async Task LoadAsync()
     {
@@ -59,14 +59,14 @@ else
             // by what is shown, not by a counter: removing entries moves the later ones up
             var page = await Api.WantToReadAsync(_entries.Count / PageSize, PageSize, [], Token);
             var known = _entries.Select(IdOf).ToHashSet(StringComparer.Ordinal);
-            _entries.AddRange(page.Content.Where(entry => !known.Contains(IdOf(entry))));
-            _more = !page.Last;
+            _entries.AddRange(page.Rows.Where(entry => !known.Contains(IdOf(entry))));
+            _more = page.HasMore;
         });
         _more &= loaded;
         _busy = false;
     }
 
-    private async Task RemoveAsync(WantToReadDto entry)
+    private async Task RemoveAsync(WantToReadRowDto entry)
     {
         if (await TryAsync(() => Marks.WantAsync([IdOf(entry)], entry.Book is not null, false), Text.WantToReadRemoved))
         {

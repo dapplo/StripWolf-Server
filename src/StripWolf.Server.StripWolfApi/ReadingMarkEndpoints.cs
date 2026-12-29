@@ -43,14 +43,22 @@ public static class ReadingMarkEndpoints
         group.MapGet("/want-to-read", async (HttpContext context, IReadingMarkRepository marks) =>
         {
             var user = context.CurrentUser();
-            var libraryIds = Http.Values(context, "library_id");
-            var page = await marks.WantToReadAsync(user.Id, user.Access, Http.Paging(context, withSort: false), libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted);
-            context.Response.Headers.CacheControl = "no-store";
+            var page = await WantToReadAsync(context, marks, Http.Paging(context, withSort: false));
             return TypedResults.Ok(page.ToDto(entry => new WantToReadDto(
                 entry.Book is { } book ? Http.Restrict(book, user) : null,
                 entry.Series is { } series ? Http.Restrict(series, user) : null,
                 entry.Added)));
         });
+        group.MapGet("/want-to-read/rows", async (HttpContext context, IReadingMarkRepository marks) =>
+            TypedResults.Ok((await WantToReadAsync(context, marks, ListRows.Paging(context, withSort: false))).ToRows()));
+    }
+
+    private static async Task<ResultPage<WantToReadEntry>> WantToReadAsync(HttpContext context, IReadingMarkRepository marks, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        var libraryIds = Http.Values(context, "library_id");
+        context.Response.Headers.CacheControl = "no-store";
+        return await marks.WantToReadAsync(user.Id, user.Access, paging, libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted);
     }
 
     internal static ReadingMarkDto ToDto(ReadingMark mark) =>

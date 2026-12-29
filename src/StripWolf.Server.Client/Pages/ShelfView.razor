@@ -43,8 +43,8 @@ else
             @foreach (var s in _series)
             {
                 <li @key="s.Id">
-                    <CoverImg Src="@LiveUpdates.CoverUrl("series", s.Id, s.ThumbnailId)" alt="" width="36" height="54" loading="lazy" />
-                    <span class="grow ellipsis">@s.Metadata.Title</span>
+                    <CoverImg Src="@LiveUpdates.CoverUrl("series", s.Id, s.CoverETag)" alt="" width="36" height="54" loading="lazy" />
+                    <span class="grow ellipsis">@s.Title</span>
                     <button type="button" class="btn small" @onclick="() => TakeOffAsync(s)"><Icon Name="close" /> @Text.TakeOffShelf</button>
                 </li>
             }
@@ -86,7 +86,7 @@ else
     [Parameter] public string Id { get; set; } = "";
 
     private ShelfDto? _shelf;
-    private List<SeriesDto>? _series;
+    private List<LibrarySeriesRowDto>? _series;
     private List<GoneSeriesDto>? _gone;
     private bool _notFound, _editing, _managing;
 
@@ -114,7 +114,7 @@ else
         {
             _shelf = await Api.ShelfAsync(Id, token);
             _notFound = _shelf is null;
-            _series = _shelf is null ? [] : [.. (await Api.ShelfSeriesAsync(Id, 0, 2000, token)).Content];
+            _series = _shelf is null ? [] : [.. (await Api.ShelfSeriesAsync(Id, 0, 2000, token)).Rows];
             _gone = _shelf is not null && Session.IsAdmin ? await Api.ShelfGoneAsync(Id, token) : null;
         });
     }
@@ -127,7 +127,7 @@ else
         }
     }
 
-    private async Task TakeOffAsync(SeriesDto series)
+    private async Task TakeOffAsync(LibrarySeriesRowDto series)
     {
         if (await TryAsync(() => Api.RemoveFromShelfAsync(Id, [series.Id]), Text.Removed))
         {

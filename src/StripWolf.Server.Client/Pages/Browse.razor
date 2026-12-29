@@ -1,6 +1,7 @@
 @page "/series"
 @page "/libraries/{LibraryId}"
 @inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
 @inject LanguageChoice Languages
 @inject NavHistory History
 
@@ -106,7 +107,7 @@
     private string? _stateKey;
     /// <summary>The library whose filter values are loaded (null: all libraries, empty: none loaded yet)</summary>
     private string? _referentialFor = "";
-    private readonly List<SeriesDto> _items = [];
+    private readonly List<LibrarySeriesRowDto> _items = [];
     private int? _nextPage;
     private long? _total;
     private bool _loading = true;
@@ -149,12 +150,12 @@
         {
             var token = Token;
             var key = _stateKey;
-            var (items, last) = await FetchPagesAsync(Math.Max(1, LoadedPages.PagesFor(_items.Count, PageSize)), token);
+            var (items, total, nextPage) = await FetchPagesAsync(Math.Max(1, LoadedPages.PagesFor(_items.Count, PageSize)), token);
             if (token.IsCancellationRequested || key != _stateKey || _busy)
             {
                 return;
             }
-            ShowPages(items, last);
+            ShowPages(items, total, nextPage);
             // the series changed: their letters may have too
             _lettersFor = null;
             await LoadLettersAsync(token);
@@ -198,12 +199,12 @@
             // the place the user left may be many pages down: load every page that was loaded then, so it exists again
             await TryAsync(async () =>
             {
-                var (items, last) = await FetchPagesAsync(pages, token);
+                var (items, total, nextPage) = await FetchPagesAsync(pages, token);
                 if (token.IsCancellationRequested)
                 {
                     return;
                 }
-                ShowPages(items, last);
+                ShowPages(items, total, nextPage);
                 _restoreScroll = true;
             });
         }
@@ -252,37 +253,26 @@
 
     /// <summary>
     /// Loads the first <paramref name="count"/> pages at once, all requests together; stops at the end of
-    /// the list. Returns the series in order and the last page that has any (or the first one when the list is empty).
+    /// the list. Returns the series in order, how many the whole list has, and the page that follows (null at the end).
     /// </summary>
-    private async Task<(List<SeriesDto> Items, KomgaPage<SeriesDto> Last)> FetchPagesAsync(int count, CancellationToken token)
+    private async Task<(List<LibrarySeriesRowDto> Items, long? Total, int? NextPage)> FetchPagesAsync(int count, CancellationToken token)
     {
+        // one of the requests counts for them all
         var pages = await Task.WhenAll(Enumerable.Range(0, count)
-            .Select(page => Api.SeriesListAsync(_body, page, PageSize, _query.KomgaSort, token)));
-        var items = new List<SeriesDto>();
-        var last = pages[0];
-        foreach (var page in pages)
-        {
-            if (page.Content.Count == 0)
-            {
-                break;
-            }
-            items.AddRange(page.Content);
-            last = page;
-            if (page.Last)
-            {
-                break;
-            }
-        }
-        return (items, last);
+            .Select(page => Api.SeriesRowsAsync(_body, page, PageSize, _query.KomgaSort, total: page == 0, token)));
+        // a page that ends the list is the last one with anything to show
+        var end = Array.FindIndex(pages, page => !page.HasMore);
+        var shown = end < 0 ? pages : pages[..(end + 1)];
+        return ([.. shown.SelectMany(page => page.Rows)], pages[0].Total, end < 0 ? count : null);
     }
 
-    /// <summary>Shows <paramref name="items"/> (the first pages, up to <paramref name="last"/>) in place of what was loaded</summary>
-    private void ShowPages(List<SeriesDto> items, KomgaPage<SeriesDto> last)
+    /// <summary>Shows <paramref name="items"/> (the first pages, up to <paramref name="nextPage"/>) in place of what was loaded</summary>
+    private void ShowPages(List<LibrarySeriesRowDto> items, long? total, int? nextPage)
     {
         _items.Clear();
         _items.AddRange(items);
-        _total = last.TotalElements;
-        _nextPage = last.Last || last.Content.Count == 0 ? null : last.Number + 1;
+        _total = total;
+        _nextPage = nextPage;
         RememberPages();
     }
 
@@ -318,14 +308,15 @@
     {
         try
         {
-            var result = await Api.SeriesListAsync(_body, page, PageSize, _query.KomgaSort, token);
+            // the first page brings the total for the whole list
+            var result = await Api.SeriesRowsAsync(_body, page, PageSize, _query.KomgaSort, total: page == 0, token);
             if (token.IsCancellationRequested)
             {
                 return;
             }
-            _total = result.TotalElements;
-            _items.AddRange(result.Content);
-            _nextPage = result.Last || result.Content.Count == 0 ? null : page + 1;
+            _total = result.Total ?? _total;
+            _items.AddRange(result.Rows);
+            _nextPage = result.HasMore ? page + 1 : null;
             RememberPages();
         }
         catch (OperationCanceledException)
@@ -408,9 +399,9 @@
         var ids = new List<string>();
         for (var page = 0; ; page++)
         {
-            var result = await Api.SeriesListAsync(_body, page, 500, _query.KomgaSort, token);
-            ids.AddRange(result.Content.Select(series => series.Id));
-            if (result.Last || result.Content.Count == 0)
+            var result = await Api.SeriesRowsAsync(_body, page, 500, _query.KomgaSort, total: false, token);
+            ids.AddRange(result.Rows.Select(series => series.Id));
+            if (!result.HasMore)
             {
                 return ids;
             }

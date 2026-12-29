@@ -1300,6 +1300,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `GET sync`: without a cursor a paged full pass over everything the user can see; with `since={cursor}` every series, book, read-progress change and deletion since the cursor, with the next cursor (replaces one `GET /books/{id}` per book). A too old cursor or an access change answers `resync`.
   - `GET libraries/{id}/series`: the whole library as compact rows (id, title, sort title, counts, cover ETag) in one compressed response.
   - `GET series/{id}/book-rows`: the books of a series as compact rows (number, title, pages, the caller's progress, cover ETag); the browser's series page uses it.
+  - `POST books/list/rows`, `POST series/list/rows`, `GET series/new/rows` and the `/rows` of the other lists: the same items as the list, with only what a card shows and the total only when asked for; the browser's lists use them (`ListRows.cs`).
   - `GET books/{id}/overview`, `GET admin/books/{id}/overview`: what the book page shows in one answer, and what it shows only to admins.
   - `POST thumbnails`: several covers by id in one streamed binary response (skipping the ones whose ETag the client already has).
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
@@ -1316,6 +1317,15 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **Server-sent events**: `GET /api/stripwolf/v1/events` and Komga's `GET /sse/v1/events`, see "Live updates".
 - **OPDS**: later.
+
+### Searching long lists
+
+`BookRepository.Search` answers a page with up to three queries: the total, the ids of the page, the rows of those ids. The first two join
+only the tables that the condition and the sort mention (`BookSql.FromFor`): with every table of the row query they looked up five other
+tables for each book, and SQLite began at the series and sorted all books instead of reading the page from the index on the date. The total
+is left out for a caller that does not want it (`PageRequest.WithTotal`); the id query then asks for one id more to know whether another
+page follows. In a test library of 50,000 books, 60 books by date: 0.1 ms instead of 47 ms for the ids, 11 ms instead of 49 ms for
+the total.
 
 ### Compression of answers
 

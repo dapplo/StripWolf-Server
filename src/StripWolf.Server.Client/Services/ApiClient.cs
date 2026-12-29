@@ -282,17 +282,20 @@ public sealed class ApiClient(HttpClient http)
 
     // ---------- series ----------
 
-    public Task<KomgaPage<SeriesDto>> SeriesListAsync(string searchJson, int page, int size, string? sort, CancellationToken ct = default) =>
-        PostJsonTextAsync($"api/stripwolf/v1/series/list?page={page}&size={size}" + SortQuery(sort), searchJson, Json.KomgaPageSeriesDto, ct);
+    // The lists as compact rows (docs/stripwolf-api.md, "List rows"): what the cards show, a tenth of the JSON of the full lists. The
+    // server counts the total only for the callers that show it; HasMore is always there.
+
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.LibrarySeriesRowDto>> SeriesRowsAsync(string searchJson, int page, int size, string? sort, bool total, CancellationToken ct = default) =>
+        PostJsonTextAsync($"api/stripwolf/v1/series/list/rows?page={page}&size={size}" + TotalQuery(total) + SortQuery(sort), searchJson, StripWolfJsonContext.Default.RowPageDtoLibrarySeriesRowDto, ct);
 
     public Task<List<GroupCountDto>> SeriesAlphabeticalGroupsAsync(string searchJson, CancellationToken ct = default) =>
         PostJsonTextAsync("api/stripwolf/v1/series/list/alphabetical-groups", searchJson, Json.ListGroupCountDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> SeriesNewAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/series/new?page={page}&size={size}&deleted=false" + LibraryQuery(libraryIds), Json.KomgaPageSeriesDto, ct);
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.LibrarySeriesRowDto>> SeriesNewAsync(int page, int size, IReadOnlyList<string> libraryIds, bool total, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/series/new/rows?page={page}&size={size}&deleted=false" + TotalQuery(total) + LibraryQuery(libraryIds), StripWolfJsonContext.Default.RowPageDtoLibrarySeriesRowDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> SeriesUpdatedAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/series/updated?page={page}&size={size}&deleted=false" + LibraryQuery(libraryIds), Json.KomgaPageSeriesDto, ct);
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.LibrarySeriesRowDto>> SeriesUpdatedAsync(int page, int size, IReadOnlyList<string> libraryIds, bool total, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/series/updated/rows?page={page}&size={size}&deleted=false" + TotalQuery(total) + LibraryQuery(libraryIds), StripWolfJsonContext.Default.RowPageDtoLibrarySeriesRowDto, ct);
 
     public Task<SeriesDto?> SeriesAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/series/{Esc(id)}", Json.SeriesDto, ct);
 
@@ -330,6 +333,10 @@ public sealed class ApiClient(HttpClient http)
     public Task PatchSeriesMetadataAsync(string id, SeriesMetadataUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/series/{Esc(id)}/metadata", body, Json.SeriesMetadataUpdateDto);
 
     // ---------- books ----------
+
+    /// <summary>The books of a search as compact rows; <see cref="BooksListAsync"/> has every detail, for the pages that show more than a card</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.BookRowDto>> BookRowsAsync(string searchJson, int page, int size, string? sort, bool total, CancellationToken ct = default) =>
+        PostJsonTextAsync($"api/stripwolf/v1/books/list/rows?page={page}&size={size}" + TotalQuery(total) + SortQuery(sort), searchJson, StripWolfJsonContext.Default.RowPageDtoBookRowDto, ct);
 
     public Task<KomgaPage<BookDto>> BooksListAsync(string searchJson, int page, int size, string? sort, CancellationToken ct = default) =>
         PostJsonTextAsync($"api/stripwolf/v1/books/list?page={page}&size={size}" + SortQuery(sort), searchJson, Json.KomgaPageBookDto, ct);
@@ -371,12 +378,12 @@ public sealed class ApiClient(HttpClient http)
             StripWolfJsonContext.Default.ReadingMarkBatchRequestDto, StripWolfJsonContext.Default.ReadingMarkBatchResponseDto);
 
     /// <summary>The books and series the user still wants to read, the one marked last first</summary>
-    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.WantToReadDto>> WantToReadAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/want-to-read?page={page}&size={size}" + LibraryQuery(libraryIds), StripWolfJsonContext.Default.KomgaPageWantToReadDto, ct);
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.WantToReadRowDto>> WantToReadAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/want-to-read/rows?page={page}&size={size}" + LibraryQuery(libraryIds), StripWolfJsonContext.Default.RowPageDtoWantToReadRowDto, ct);
 
     /// <summary>The books in progress, most recently read first, without the series the user set aside</summary>
-    public Task<KomgaPage<BookDto>> BooksKeepReadingAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/books/keep-reading?page={page}&size={size}" + LibraryQuery(libraryIds), Json.KomgaPageBookDto, ct);
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.BookRowDto>> BooksKeepReadingAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/books/keep-reading/rows?page={page}&size={size}" + LibraryQuery(libraryIds), StripWolfJsonContext.Default.RowPageDtoBookRowDto, ct);
 
     /// <summary>What the user read and when, newest first</summary>
     public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.ReadingHistoryDto>> ReadingHistoryAsync(int page, int size, CancellationToken ct = default) =>
@@ -386,11 +393,11 @@ public sealed class ApiClient(HttpClient http)
     public Task RemoveReadingHistoryAsync(string? id) => SendAsync(HttpMethod.Delete, "api/stripwolf/v1/reading-history" + (id is null ? "" : "/" + Esc(id)));
 
     /// <summary>The books added last, newest first</summary>
-    public Task<KomgaPage<BookDto>> BooksNewAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/books/new?page={page}&size={size}&deleted=false" + LibraryQuery(libraryIds), Json.KomgaPageBookDto, ct);
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.BookRowDto>> BooksNewAsync(int page, int size, IReadOnlyList<string> libraryIds, bool total, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/books/new/rows?page={page}&size={size}&deleted=false" + TotalQuery(total) + LibraryQuery(libraryIds), StripWolfJsonContext.Default.RowPageDtoBookRowDto, ct);
 
-    public Task<KomgaPage<BookDto>> BooksOnDeckAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/books/ondeck?page={page}&size={size}" + LibraryQuery(libraryIds), Json.KomgaPageBookDto, ct);
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.BookRowDto>> BooksOnDeckAsync(int page, int size, IReadOnlyList<string> libraryIds, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/books/ondeck/rows?page={page}&size={size}" + LibraryQuery(libraryIds), StripWolfJsonContext.Default.RowPageDtoBookRowDto, ct);
 
     public Task<BookDto?> BookAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/books/{Esc(id)}", Json.BookDto, ct);
 
@@ -500,7 +507,7 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<CollectionDto?> CollectionAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/collections/{Esc(id)}", Json.CollectionDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> CollectionSeriesAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/collections/{Esc(id)}/series?unpaged=true", Json.KomgaPageSeriesDto, ct);
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.LibrarySeriesRowDto>> CollectionSeriesAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/collections/{Esc(id)}/series/rows?unpaged=true", StripWolfJsonContext.Default.RowPageDtoLibrarySeriesRowDto, ct);
 
     public Task<CollectionDto> CreateCollectionAsync(CollectionCreationDto body) => SendAsync(HttpMethod.Post, "api/stripwolf/v1/collections", body, Json.CollectionCreationDto, Json.CollectionDto);
 
@@ -516,7 +523,7 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<ReadListDto?> ReadListAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/readlists/{Esc(id)}", Json.ReadListDto, ct);
 
-    public Task<KomgaPage<BookDto>> ReadListBooksAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/readlists/{Esc(id)}/books?unpaged=true", Json.KomgaPageBookDto, ct);
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.BookRowDto>> ReadListBooksAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/readlists/{Esc(id)}/books/rows?unpaged=true", StripWolfJsonContext.Default.RowPageDtoBookRowDto, ct);
 
     public Task<ReadListDto> CreateReadListAsync(ReadListCreationDto body) => SendAsync(HttpMethod.Post, "api/stripwolf/v1/readlists", body, Json.ReadListCreationDto, Json.ReadListDto);
 
@@ -618,8 +625,8 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.ShelfDto?> ShelfAsync(string id, CancellationToken ct = default) =>
         GetOrNullAsync($"api/stripwolf/v1/shelves/{Esc(id)}", StripWolfJsonContext.Default.ShelfDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> ShelfSeriesAsync(string id, int page, int size, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/shelves/{Esc(id)}/series?page={page}&size={size}", Json.KomgaPageSeriesDto, ct);
+    public Task<StripWolf.Server.Contracts.StripWolf.RowPageDto<StripWolf.Server.Contracts.StripWolf.LibrarySeriesRowDto>> ShelfSeriesAsync(string id, int page, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/shelves/{Esc(id)}/series/rows?page={page}&size={size}", StripWolfJsonContext.Default.RowPageDtoLibrarySeriesRowDto, ct);
 
     public Task<StripWolf.Server.Contracts.StripWolf.ShelfDto> CreateShelfAsync(ShelfCreationDto body) =>
         SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/shelves", body, AdminJsonContext.Default.ShelfCreationDto, StripWolfJsonContext.Default.ShelfDto);
@@ -1444,6 +1451,9 @@ public sealed class ApiClient(HttpClient http)
 
     /// <summary>Narrows a list to some libraries; empty: all of them</summary>
     private static string LibraryQuery(IReadOnlyList<string> libraryIds) => string.Concat(libraryIds.Select(id => "&library_id=" + Esc(id)));
+
+    /// <summary>The <c>total</c> parameter of a rows list: without it the server leaves the counting of the whole list out</summary>
+    private static string TotalQuery(bool total) => total ? "" : "&total=false";
 
     /// <summary>"metadata.titleSort,asc" (one Komga sort parameter)</summary>
     // several sorts are separated by ';' ("series,asc;metadata.numberSort,asc")

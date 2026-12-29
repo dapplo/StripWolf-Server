@@ -185,11 +185,19 @@ const userDto = u => ({ id: u.id, email: u.email, roles: [...u.roles, 'USER'], s
 const collectionDto = c => ({ id: c.id, name: c.name, ordered: c.ordered, seriesIds: c.seriesIds, createdDate: c.created, lastModifiedDate: c.lastModified, filtered: false });
 const readListDto = r => ({ id: r.id, name: r.name, summary: r.summary, ordered: r.ordered, bookIds: r.bookIds, createdDate: r.created, lastModifiedDate: r.lastModified, filtered: false });
 
+// an item of a compact list (GET …/rows): a book has a series title, a series does not
+const cardRow = x => 'seriesTitle' in x
+    ? { id: x.id, seriesId: x.seriesId, seriesTitle: x.seriesTitle, number: x.metadata.number, title: x.metadata.title, pages: x.media.pagesCount,
+        readPage: x.readProgress?.page ?? null, completed: !!x.readProgress?.completed, coverETag: x.thumbnailId ?? null }
+    : { id: x.id, title: x.metadata.title, titleSort: x.metadata.titleSort, books: x.booksCount, read: x.booksReadCount, inProgress: x.booksInProgressCount,
+        lastModified: x.lastModified, coverETag: x.thumbnailId ?? null, oneshot: x.oneshot };
+
 function pageOf(list, q) {
     const unpaged = q.get('unpaged') === 'true';
     const size = unpaged ? Math.max(list.length, 20) : Math.min(Math.max(Number(q.get('size') || 20) || 20, 1), 2000);
     const number = unpaged ? 0 : Math.max(Number(q.get('page') || 0) || 0, 0);
     const content = list.slice(number * size, number * size + size);
+    if (q.get('rows') === 'true') return { rows: content.map(cardRow), hasMore: (number + 1) * size < list.length, total: q.get('total') === 'false' ? null : list.length };
     const totalPages = Math.max(1, Math.ceil(list.length / size));
     const sort = { sorted: false, unsorted: true, empty: true };
     return {
@@ -339,8 +347,11 @@ const log = [];
 const server = http.createServer(async (req, res) => {
     baseHeaders(res);
     const url = new URL(req.url, 'http://localhost');
-    const p = url.pathname;
     const q = url.searchParams;
+    // the compact form of a list answers from the list itself (cardRow)
+    const rows = url.pathname.endsWith('/rows');
+    if (rows) q.set('rows', 'true');
+    const p = rows ? url.pathname.slice(0, -'/rows'.length) : url.pathname;
     if (!p.startsWith('/api/')) return serveStatic(req, res, p === '/' ? '/index.html' : p);
     log.push(`${req.method} ${p}${url.search}`);
     try {

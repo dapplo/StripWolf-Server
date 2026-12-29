@@ -109,6 +109,9 @@ The e2e steps `reader-offline` and `offline-downloads` run the client through a 
 All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints (`docs/stripwolf-api.md`, "Komga endpoints under
 /api/stripwolf/v1") the client uses:
 
+- `…/rows` of every list of cards (`docs/stripwolf-api.md`, "List rows"): Home, the series lists, search and its suggestions, shelves, collections,
+  read lists and "Want to read" take `BookRowDto` and `LibrarySeriesRowDto`, which `BookCard` and `SeriesCard` show. Only the first page of
+  a list asks for the total. "Find books" keeps the full books, since its table shows their file, ISBN and size
 - `GET /api/stripwolf/v1/books/{id}/overview` (the book page, in one answer) and, for admins, `GET /api/stripwolf/v1/admin/books/{id}/overview`
 - `GET /api/stripwolf/v1/books/{id}/pages/{n}/thumbnail` (reader thumbnail strip)
 - `GET /api/stripwolf/v1/books/{id}/pages/{n}?convert=jpeg` for pages browsers cannot show; `retry=N` is a cache-buster that must be ignored

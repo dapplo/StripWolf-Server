@@ -76,7 +76,7 @@ else
         {
             continue;
         }
-        <Shelf Title="@Text.HomeRowTitle(row)" Note="@(row.IsRecent() && _recent?.Since is not null ? Text.CountNew(content.Total) : null)"
+        <Shelf Title="@Text.HomeRowTitle(row)" Note="@(row.IsRecent() && _recent?.Since is not null ? Text.CountNew(content.Total ?? content.Count) : null)"
                Href="@(row == HomeRow.WantToRead ? "want-to-read" : null)" HasMore="content.HasMore" Busy="_loadingMore.Contains(row)" OnLoadMore="() => LoadMoreAsync(row)" @key="row">
             @foreach (var card in content.Cards)
             {
@@ -127,31 +127,29 @@ else
     private RecentStateDto? _undo;
 
     /// <summary>The book whose series was just set aside, for the undo</summary>
-    private BookDto? _aside;
+    private BookRowDto? _aside;
 
     /// <summary>A card: a book or a series</summary>
-    private sealed record Card(BookDto? Book, SeriesDto? Series)
+    private sealed record Card(BookRowDto? Book, LibrarySeriesRowDto? Series)
     {
         public string Id => Book?.Id ?? Series?.Id ?? "";
     }
 
-    /// <summary>The cards of a row, out of <paramref name="Total"/></summary>
-    private sealed record RowContent(IReadOnlyList<Card> Cards, long Total)
+    /// <summary>The cards of a row, out of <paramref name="Total"/> (known from its first page on)</summary>
+    private sealed record RowContent(IReadOnlyList<Card> Cards, bool HasMore, long? Total)
     {
-        public static RowContent Empty { get; } = new([], 0);
+        public static RowContent Empty { get; } = new([], false, 0);
 
         public int Count => Cards.Count;
 
         public bool IsEmpty => Count == 0;
 
-        public bool HasMore => Count < Total;
-
         /// <summary>This row with the cards of its next page (a card that moved down a page meanwhile is already there)</summary>
         public RowContent With(RowContent next)
         {
-            var all = new RowContent([.. Cards.Concat(next.Cards).DistinctBy(card => card.Id)], next.Total);
+            var all = new RowContent([.. Cards.Concat(next.Cards).DistinctBy(card => card.Id)], next.HasMore, next.Total ?? Total);
             // nothing further came (it failed, or everything moved down a page): enough until the row is loaded again
-            return all.Count > Count ? all : this with { Total = Count };
+            return all.Count > Count ? all : this with { HasMore = false };
         }
     }
 
@@ -260,7 +258,7 @@ else
     }
 
     /// <summary>Leaves the book's series out of "Keep reading" and "Up next", or takes that back</summary>
-    private async Task SetAsideAsync(BookDto book, bool aside)
+    private async Task SetAsideAsync(BookRowDto book, bool aside)
     {
         _marking = true;
         if (await TryAsync(() => Marks.SetAsideAsync(book.SeriesId, aside)))
@@ -324,6 +322,8 @@ else
 
     private async Task<RowContent> LoadRowAsync(HomeRow row, int page, int size)
     {
+        // only the first page brings the number of new books or series the row's title shows
+        var total = page == 0;
         try
         {
             return row switch
@@ -331,9 +331,9 @@ else
                 HomeRow.KeepReading => Books(await Api.BooksKeepReadingAsync(page, size, _filter, Token)),
                 HomeRow.OnDeck => Books(await Api.BooksOnDeckAsync(page, size, _filter, Token)),
                 HomeRow.WantToRead => Wanted(await Api.WantToReadAsync(page, size, _filter, Token)),
-                HomeRow.RecentlyAddedBooks => Books(await Api.BooksNewAsync(page, size, _filter, Token)),
-                HomeRow.RecentlyAddedSeries => Series(await Api.SeriesNewAsync(page, size, _filter, Token)),
-                HomeRow.RecentlyUpdatedSeries => Series(await Api.SeriesUpdatedAsync(page, size, _filter, Token)),
+                HomeRow.RecentlyAddedBooks => Books(await Api.BooksNewAsync(page, size, _filter, total, Token)),
+                HomeRow.RecentlyAddedSeries => Series(await Api.SeriesNewAsync(page, size, _filter, total, Token)),
+                HomeRow.RecentlyUpdatedSeries => Series(await Api.SeriesUpdatedAsync(page, size, _filter, total, Token)),
                 _ => RowContent.Empty,
             };
         }
@@ -347,9 +347,9 @@ else
         }
     }
 
-    private static RowContent Books(KomgaPage<BookDto> page) => new([.. page.Content.Select(book => new Card(book, null))], page.TotalElements);
+    private static RowContent Books(RowPageDto<BookRowDto> page) => new([.. page.Rows.Select(book => new Card(book, null))], page.HasMore, page.Total);
 
-    private static RowContent Series(KomgaPage<SeriesDto> page) => new([.. page.Content.Select(series => new Card(null, series))], page.TotalElements);
+    private static RowContent Series(RowPageDto<LibrarySeriesRowDto> page) => new([.. page.Rows.Select(series => new Card(null, series))], page.HasMore, page.Total);
 
-    private static RowContent Wanted(KomgaPage<WantToReadDto> page) => new([.. page.Content.Select(entry => new Card(entry.Book, entry.Series))], page.TotalElements);
+    private static RowContent Wanted(RowPageDto<WantToReadRowDto> page) => new([.. page.Rows.Select(entry => new Card(entry.Book, entry.Series))], page.HasMore, page.Total);
 }

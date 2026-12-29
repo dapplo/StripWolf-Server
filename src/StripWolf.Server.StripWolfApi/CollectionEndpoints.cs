@@ -25,16 +25,9 @@ public static class CollectionEndpoints
 
         // Komga ignores the sort parameter here: ordered collections by their order, the others by title
         group.MapGet("/{id}/series", async (string id, HttpContext context, ICollectionRepository collections, ISeriesRepository series) =>
-        {
-            var user = context.CurrentUser();
-            var collection = await collections.GetAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            var filters = QueryConditions.Series(context);
-            var condition = new AllOfCondition([new StringCondition(SearchField.CollectionId, SearchOperator.Is, collection.Id), filters.Condition!]);
-            var sort = collection.Ordered ? SortOrder.Asc("collection.number") : SortOrder.Asc("metadata.titleSort");
-            var page = Http.Paging(context, withSort: false).WithSort(sort);
-            var result = await series.SearchAsync(new SearchRequest(condition, null), user.Id, user.Access, page, context.RequestAborted);
-            return TypedResults.Ok(Http.Restrict(result, user));
-        });
+            TypedResults.Ok(Http.Restrict(await SeriesAsync(id, context, collections, series, Http.Paging(context, withSort: false)), context.CurrentUser())));
+        group.MapGet("/{id}/series/rows", async (string id, HttpContext context, ICollectionRepository collections, ISeriesRepository series) =>
+            TypedResults.Ok((await SeriesAsync(id, context, collections, series, ListRows.Paging(context, withSort: false))).ToRows()));
 
         group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, ICollectionRepository collections, IThumbnailRepository thumbnails) =>
         {
@@ -80,6 +73,17 @@ public static class CollectionEndpoints
             files.Delete(removed);
             return TypedResults.NoContent();
         });
+    }
+
+    private static async Task<ResultPage<Series>> SeriesAsync(string id, HttpContext context, ICollectionRepository collections, ISeriesRepository series, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        var collection = await collections.GetAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+        var filters = QueryConditions.Series(context);
+        var condition = new AllOfCondition([new StringCondition(SearchField.CollectionId, SearchOperator.Is, collection.Id), filters.Condition!]);
+        var sort = collection.Ordered ? SortOrder.Asc("collection.number") : SortOrder.Asc("metadata.titleSort");
+        var page = paging.WithSort(sort);
+        return await series.SearchAsync(new SearchRequest(condition, null), user.Id, user.Access, page, context.RequestAborted);
     }
 
     private static void ValidateName(string? name)

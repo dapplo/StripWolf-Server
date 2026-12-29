@@ -1,6 +1,7 @@
 using StripWolf.Server.StripWolfApi;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Search;
+using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -65,6 +66,40 @@ public sealed class QueryTests
         var page = await s.Db.Books.SearchAsync(new SearchRequest(condition, null), s.UserId, LibraryAccess.All,
             PageRequest.Of(0, 100, SortOrder.Asc("series"), SortOrder.Asc("metadata.numberSort")), Ct);
         return page.Content.Select(x => x.SeriesTitle + "/" + x.Name).ToList();
+    }
+
+    [Fact]
+    public async Task A_page_without_the_total_has_the_same_items_and_knows_whether_more_follow()
+    {
+        var seeded = await SeedAsync();
+        await using var db = seeded.Db;
+        foreach (var sort in new[] { "metadata.numberSort", "metadata.title", "createdDate", "lastModifiedDate", "series", "media.pagesCount", "readProgress.readDate", "fileSize" })
+        {
+            for (var number = 0; number < 6; number++)
+            {
+                var page = PageRequest.Of(number, 3, SortOrder.Desc(sort));
+                var counted = await db.Books.SearchAsync(SearchRequest.Empty, seeded.UserId, LibraryAccess.All, page, Ct);
+                var uncounted = await db.Books.SearchAsync(SearchRequest.Empty, seeded.UserId, LibraryAccess.All, page with { WithTotal = false }, Ct);
+                Assert.Equal(9, counted.TotalElements);
+                Assert.Null(uncounted.Total);
+                Assert.Equal(counted.Content.Select(book => book.Id), uncounted.Content.Select(book => book.Id));
+                Assert.Equal((number < 2, number < 2), (counted.HasMore, uncounted.HasMore));
+            }
+        }
+        var series = await db.Series.SearchAsync(SearchRequest.Empty, seeded.UserId, LibraryAccess.All, PageRequest.Of(0, 5) with { WithTotal = false }, Ct);
+        Assert.Equal((5, false, null), (series.Content.Count, series.HasMore, series.Total));
+        Assert.Throws<InvalidOperationException>(() => series.TotalElements);
+    }
+
+    [Fact]
+    public void A_search_joins_only_the_tables_its_condition_and_sort_mention()
+    {
+        Assert.Equal("FROM book b", BookSql.FromFor("$p0", null, "b.ignored_reason IS NULL AND nbm.title = 'x' AND supm.age_rating < 3"));
+        var from = BookSql.FromFor("$p0", null, "(sm.age_rating < 12)", "bm.number_sort, b.id");
+        Assert.Contains("JOIN series_metadata sm ", from, StringComparison.Ordinal);
+        Assert.Contains("JOIN book_metadata bm ", from, StringComparison.Ordinal);
+        Assert.DoesNotContain("JOIN media ", from, StringComparison.Ordinal);
+        Assert.Contains("r.user_id = $p0", BookSql.FromFor("$p0", null, "r.completed = 1"), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -13,12 +13,9 @@ public static class SeriesEndpoints
         var admin = app.MapGroup(Api.AdminPrefix + "/series");
 
         group.MapPost("/list", async (HttpContext context, ISeriesRepository series, IShelfRepository shelves) =>
-        {
-            var user = context.CurrentUser();
-            var search = await ShelfEndpoints.ResolveAsync(SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Series), context, shelves);
-            var page = await series.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted);
-            return TypedResults.Ok(Http.Restrict(page, user));
-        });
+            TypedResults.Ok(Http.Restrict(await ListAsync(context, series, shelves, Http.Paging(context)), context.CurrentUser())));
+        group.MapPost("/list/rows", async (HttpContext context, ISeriesRepository series, IShelfRepository shelves) =>
+            TypedResults.Ok((await ListAsync(context, series, shelves, ListRows.Paging(context))).ToRows()));
 
         group.MapPost("/list/alphabetical-groups", async (HttpContext context, ISeriesRepository series, IShelfRepository shelves) =>
         {
@@ -43,20 +40,14 @@ public static class SeriesEndpoints
         });
 
         group.MapGet("/new", async (HttpContext context, ISeriesRepository series, RecentLists recent) =>
-        {
-            var user = context.CurrentUser();
-            var page = await series.NewAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted,
-                await recent.SinceAsync(user.Id, context.RequestAborted));
-            return TypedResults.Ok(Http.Restrict(page, user));
-        });
+            TypedResults.Ok(Http.Restrict(await NewAsync(context, series, recent, Http.Paging(context, withSort: false)), context.CurrentUser())));
+        group.MapGet("/new/rows", async (HttpContext context, ISeriesRepository series, RecentLists recent) =>
+            TypedResults.Ok((await NewAsync(context, series, recent, ListRows.Paging(context, withSort: false))).ToRows()));
 
         group.MapGet("/updated", async (HttpContext context, ISeriesRepository series, RecentLists recent) =>
-        {
-            var user = context.CurrentUser();
-            var page = await series.UpdatedAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted,
-                await recent.SinceAsync(user.Id, context.RequestAborted));
-            return TypedResults.Ok(Http.Restrict(page, user));
-        });
+            TypedResults.Ok(Http.Restrict(await UpdatedAsync(context, series, recent, Http.Paging(context, withSort: false)), context.CurrentUser())));
+        group.MapGet("/updated/rows", async (HttpContext context, ISeriesRepository series, RecentLists recent) =>
+            TypedResults.Ok((await UpdatedAsync(context, series, recent, ListRows.Paging(context, withSort: false))).ToRows()));
 
         group.MapGet("/{id}", async Task<IResult> (string id, HttpContext context, ISeriesRepository series) =>
         {
@@ -157,6 +148,27 @@ public static class SeriesEndpoints
             patch = patch with { Genres = Http.Lower(patch.Genres), Tags = Http.Lower(patch.Tags), SharingLabels = Http.Lower(patch.SharingLabels) };
             return await metadata.PatchSeriesAsync(id, patch, LibraryAccess.All, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         }).RequireAuthorization(Policies.Admin);
+    }
+
+    private static async Task<ResultPage<Series>> ListAsync(HttpContext context, ISeriesRepository series, IShelfRepository shelves, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        var search = await ShelfEndpoints.ResolveAsync(SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Series), context, shelves);
+        return await series.SearchAsync(search, user.Id, user.Access, DefaultSort(paging, search), context.RequestAborted);
+    }
+
+    private static async Task<ResultPage<Series>> NewAsync(HttpContext context, ISeriesRepository series, RecentLists recent, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        return await series.NewAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, paging, context.RequestAborted,
+            await recent.SinceAsync(user.Id, context.RequestAborted));
+    }
+
+    private static async Task<ResultPage<Series>> UpdatedAsync(HttpContext context, ISeriesRepository series, RecentLists recent, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        return await series.UpdatedAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, paging, context.RequestAborted,
+            await recent.SinceAsync(user.Id, context.RequestAborted));
     }
 
     /// <summary>Komga's default: by title sort, unless a full-text search ranks by relevance</summary>

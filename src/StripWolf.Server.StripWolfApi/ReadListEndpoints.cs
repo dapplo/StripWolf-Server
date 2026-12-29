@@ -24,18 +24,9 @@ public static class ReadListEndpoints
             TypedResults.Ok((await readLists.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound()).ToDto()));
 
         group.MapGet("/{id}/books", async (string id, HttpContext context, IReadListRepository readLists, IBookRepository books) =>
-        {
-            var user = context.CurrentUser();
-            if (await readLists.GetAsync(id, user.Access, context.RequestAborted) is null)
-            {
-                throw ServiceException.NotFound();
-            }
-            var filter = QueryConditions.SeriesBooks(context);
-            var libraryIds = Http.Values(context, "library_id");
-            var access = user.Access.Narrow(libraryIds.Count > 0 ? libraryIds : null);
-            var page = await books.OfReadListAsync(id, filter, user.Id, access, Http.Paging(context), context.RequestAborted);
-            return TypedResults.Ok(Http.Restrict(page, user));
-        });
+            TypedResults.Ok(Http.Restrict(await BooksAsync(id, context, readLists, books, Http.Paging(context)), context.CurrentUser())));
+        group.MapGet("/{id}/books/rows", async (string id, HttpContext context, IReadListRepository readLists, IBookRepository books) =>
+            TypedResults.Ok((await BooksAsync(id, context, readLists, books, ListRows.Paging(context))).ToRows()));
 
         group.MapGet("/{id}/books/{bookId}/previous", (string id, string bookId, HttpContext context, IBookRepository books) => Sibling(id, bookId, false, context, books));
         group.MapGet("/{id}/books/{bookId}/next", (string id, string bookId, HttpContext context, IBookRepository books) => Sibling(id, bookId, true, context, books));
@@ -70,6 +61,19 @@ public static class ReadListEndpoints
             files.Delete(removed);
             return TypedResults.NoContent();
         });
+    }
+
+    private static async Task<ResultPage<Book>> BooksAsync(string id, HttpContext context, IReadListRepository readLists, IBookRepository books, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        if (await readLists.GetAsync(id, user.Access, context.RequestAborted) is null)
+        {
+            throw ServiceException.NotFound();
+        }
+        var filter = QueryConditions.SeriesBooks(context);
+        var libraryIds = Http.Values(context, "library_id");
+        var access = user.Access.Narrow(libraryIds.Count > 0 ? libraryIds : null);
+        return await books.OfReadListAsync(id, filter, user.Id, access, paging, context.RequestAborted);
     }
 
     /// <summary>The selected read list poster, otherwise Komga's mosaic of the first four books' covers</summary>

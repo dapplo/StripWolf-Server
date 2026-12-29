@@ -25,6 +25,51 @@ internal static class Db
 
     public static string Date(DateOnly value) => value.ToString(DateFormat, CultureInfo.InvariantCulture);
 
+    /// <summary>Whether generated SQL uses a column of the table alias <paramref name="alias"/> (<c>bm.</c>, but not the <c>nbm.</c> of another alias)</summary>
+    public static bool Mentions(string sql, string alias)
+    {
+        for (var at = sql.IndexOf(alias, StringComparison.Ordinal); at >= 0; at = sql.IndexOf(alias, at + 1, StringComparison.Ordinal))
+        {
+            var end = at + alias.Length;
+            if (end < sql.Length && sql[end] == '.' && (at == 0 || !(char.IsLetterOrDigit(sql[at - 1]) || sql[at - 1] == '_')))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The ids of one page: <paramref name="select"/> (a select of ids with its order) limited to the page. When the caller does not want
+    /// the total, one id more is asked for to know whether another page follows.
+    /// </summary>
+    public static (List<string> Ids, bool HasMore) PageIds(DbSession session, SqlParams p, string select, PageRequest page, long? total)
+    {
+        var offset = (long)page.Page * page.Size;
+        var ids = new List<string>(Math.Min(page.Size, 100));
+        if (offset >= total)
+        {
+            return (ids, false);
+        }
+        using var command = session.NewCommand($"{select} LIMIT {(total is null ? page.Size + 1 : page.Size)} OFFSET {offset}");
+        p.ApplyTo(command);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            ids.Add(reader.GetString(0));
+        }
+        if (total is { } known)
+        {
+            return (ids, offset + page.Size < known);
+        }
+        var more = ids.Count > page.Size;
+        if (more)
+        {
+            ids.RemoveAt(page.Size);
+        }
+        return (ids, more);
+    }
+
     /// <summary>Reads the rows (library id, count) of <paramref name="command"/>; the row without a library id holds the count of them all</summary>
     public static LibraryTally Tally(SqliteCommand command)
     {

@@ -35,19 +35,9 @@ public static class ShelfEndpoints
 
         // the shelf's series the caller may see, with the series filters of GET series (sorted by title unless asked otherwise)
         group.MapGet("/{id}/series", async (string id, HttpContext context, IShelfRepository shelves, ISeriesRepository series) =>
-        {
-            var user = context.CurrentUser();
-            var shelf = await GetVisibleAsync(id, user, shelves, context.RequestAborted);
-            var filters = QueryConditions.Series(context);
-            var condition = new AllOfCondition([Condition(shelf), filters.Condition!]);
-            var page = Http.Paging(context);
-            if (page.Sort.Count == 0)
-            {
-                page = page.WithSort(SortOrder.Asc("metadata.titleSort"));
-            }
-            var result = await series.SearchAsync(new SearchRequest(condition, filters.FullTextSearch), user.Id, user.Access, page, context.RequestAborted);
-            return TypedResults.Ok(Http.Restrict(result, user));
-        });
+            TypedResults.Ok(Http.Restrict(await SeriesAsync(id, context, shelves, series, Http.Paging(context)), context.CurrentUser())));
+        group.MapGet("/{id}/series/rows", async (string id, HttpContext context, IShelfRepository shelves, ISeriesRepository series) =>
+            TypedResults.Ok((await SeriesAsync(id, context, shelves, series, ListRows.Paging(context))).ToRows()));
 
         var admin = app.MapGroup(Api.AdminPrefix + "/shelves").RequireAuthorization(Policies.Admin);
 
@@ -137,6 +127,16 @@ public static class ShelfEndpoints
             await AccessChangedAsync([userId], sync, events, context.RequestAborted);
             return Results.NoContent();
         });
+    }
+
+    private static async Task<ResultPage<Series>> SeriesAsync(string id, HttpContext context, IShelfRepository shelves, ISeriesRepository series, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        var shelf = await GetVisibleAsync(id, user, shelves, context.RequestAborted);
+        var filters = QueryConditions.Series(context);
+        var condition = new AllOfCondition([Condition(shelf), filters.Condition!]);
+        var page = paging.WithDefaultSort(SortOrder.Asc("metadata.titleSort"));
+        return await series.SearchAsync(new SearchRequest(condition, filters.FullTextSearch), user.Id, user.Access, page, context.RequestAborted);
     }
 
     /// <summary>

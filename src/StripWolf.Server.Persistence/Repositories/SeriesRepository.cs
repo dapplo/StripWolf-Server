@@ -247,43 +247,25 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
         var sorted = orderBy.Count > 0;
         orderBy.Add("s.id");
 
-        long total;
-        using (var count = session.NewCommand($"SELECT COUNT(*) {from} WHERE {where}"))
+        var ordering = string.Join(", ", orderBy);
+
+        if (page.Unpaged)
         {
+            var coverUser = p.Add(userId);
+            using var command = session.NewCommand($"SELECT {SeriesSql.Columns}{SeriesSql.CoverColumn(coverUser)} {from} WHERE {where} ORDER BY {ordering}");
+            p.ApplyTo(command);
+            return ResultPage.Everything(SeriesSql.ReadAll(session, command), sorted);
+        }
+        long? total = null;
+        if (page.WithTotal)
+        {
+            using var count = session.NewCommand($"SELECT COUNT(*) {from} WHERE {where}");
             p.ApplyTo(count);
             total = count.ScalarLong();
         }
-        var limit = page.Unpaged ? "" : $" LIMIT {page.Size} OFFSET {(long)page.Page * page.Size}";
-        List<Series> content;
-        if (!page.Unpaged && (long)page.Page * page.Size >= total)
-        {
-            content = [];
-        }
-        else if (page.Unpaged)
-        {
-            var coverUser = p.Add(userId);
-            using var command = session.NewCommand($"SELECT {SeriesSql.Columns}{SeriesSql.CoverColumn(coverUser)} {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)}");
-            p.ApplyTo(command);
-            content = SeriesSql.ReadAll(session, command);
-        }
-        else
-        {
-            // the page's ids first, then their rows: SQLite works out the selected columns (the cover subquery among them) for every
-            // row it skips with OFFSET too, so a single query got slower the further a client paged
-            var ids = new List<string>(page.Size);
-            using (var command = session.NewCommand($"SELECT s.id {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)}{limit}"))
-            {
-                p.ApplyTo(command);
-                using var reader = command.ExecuteReader();
-                while (reader.Read())
-                {
-                    ids.Add(reader.GetString(0));
-                }
-            }
-            content = ReadInOrder(session, ids, userId);
-        }
-        return page.Unpaged
-            ? ResultPage.Create<Series>(content, 0, (int)Math.Max(total, 20), total, sorted)
-            : ResultPage.Create<Series>(content, page.Page, page.Size, total, sorted);
+        // the page's ids first, then their rows: SQLite works out the selected columns (the cover subquery among them) for every
+        // row it skips with OFFSET too, so a single query got slower the further a client paged
+        var (ids, more) = Db.PageIds(session, p, $"SELECT s.id {from} WHERE {where} ORDER BY {ordering}", page, total);
+        return new ResultPage<Series>(ReadInOrder(session, ids, userId), page.Page, page.Size, total, sorted) { HasMore = more };
     }
 }

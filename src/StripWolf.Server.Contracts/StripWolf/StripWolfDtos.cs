@@ -120,6 +120,9 @@ public static class StripWolfFeatures
 
     /// <summary>What the caller read and when: <c>reading-history</c> (docs/stripwolf-api.md, "Reading history")</summary>
     public const string ReadingHistory = "readingHistory";
+
+    /// <summary>The series and book lists as compact rows: <c>books/list/rows</c>, <c>series/new/rows</c>, ... (docs/stripwolf-api.md, "List rows")</summary>
+    public const string ListRows = "listRows";
 }
 
 /// <summary>
@@ -262,6 +265,41 @@ public sealed record SeriesBookRowDto(
     bool Completed,
     bool Deleted,
     string? CoverETag);
+
+/// <summary>
+/// One page of a list in compact form: <c>POST books/list/rows</c>, <c>GET series/new/rows</c> and the other <c>…/rows</c> endpoints
+/// (docs/stripwolf-api.md, "List rows")
+/// </summary>
+/// <param name="Rows">The items of the page</param>
+/// <param name="HasMore">Another page follows</param>
+/// <param name="Total">Number of items on all pages; null when it was not counted (<c>total=false</c>)</param>
+public sealed record RowPageDto<T>(IReadOnlyList<T> Rows, bool HasMore, long? Total);
+
+/// <summary>
+/// One book of a list that mixes series, in compact form: what a card shows.
+/// </summary>
+/// <param name="Id">Book id</param>
+/// <param name="SeriesId">seriesId</param>
+/// <param name="SeriesTitle">seriesTitle</param>
+/// <param name="Number">metadata.number</param>
+/// <param name="Title">metadata.title</param>
+/// <param name="Pages">media.pagesCount</param>
+/// <param name="ReadPage">readProgress.page of the caller, null without read progress</param>
+/// <param name="Completed">readProgress.completed of the caller (false without read progress)</param>
+/// <param name="CoverETag">ETag of the cover thumbnail (the thumbnail id), null when there is none yet</param>
+public sealed record BookRowDto(
+    string Id,
+    string SeriesId,
+    string SeriesTitle,
+    string Number,
+    string Title,
+    int Pages,
+    int? ReadPage,
+    bool Completed,
+    string? CoverETag);
+
+/// <summary><c>GET want-to-read/rows</c>: a book or a series the caller still wants to read, and since when</summary>
+public sealed record WantToReadRowDto(BookRowDto? Book, LibrarySeriesRowDto? Series, DateTimeOffset Added);
 
 /// <summary><c>PUT /api/stripwolf/v1/read-progress</c>: several progress updates; each wins only if its timestamp is newer (last writer wins)</summary>
 public sealed record ReadProgressBatchRequestDto(IReadOnlyList<ReadProgressBatchItemDto> Items);

@@ -109,6 +109,9 @@ public static class StripWolfFeatures
 
     /// <summary>What the caller read and when (docs/stripwolf-api.md, "Reading history")</summary>
     public const string ReadingHistory = "readingHistory";
+
+    /// <summary>The series and book lists as compact rows: <c>books/list/rows</c>, <c>series/new/rows</c>, ... (docs/stripwolf-api.md, "List rows")</summary>
+    public const string ListRows = "listRows";
 }
 
 /// <summary>
