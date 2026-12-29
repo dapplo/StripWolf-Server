@@ -375,13 +375,13 @@
     /// </summary>
     private bool CanHideBorders => _settings.Mode != ReaderMode.Continuous && !PanelViewOn;
 
-    /// <summary>The panels of the page on screen while reading panel by panel, else null</summary>
     /// <summary>A frame that is not a rectangle as "x,y x,y ..." (page fractions) for reader.js, else null</summary>
     private static string? PanelOutline(PanelDto panel) =>
         panel.Points is { Count: >= 3 } points
             ? string.Join(' ', points.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X:0.#####},{p.Y:0.#####}")))
             : null;
 
+    /// <summary>The panels of the page on screen while reading panel by panel, else null</summary>
     private IReadOnlyList<PanelDto>? CurrentPanels => PanelViewOn && _panelPages.TryGetValue(CurrentPage, out var list) ? list : null;
 
     private bool IsWide(int n) => n >= 1 && n <= _layout.Count && _layout[n - 1].IsSpread;

@@ -347,7 +347,7 @@ public class BackupService(
 
     /// <summary>
     /// Restores a backup: checks it, notes it in the data folder and restarts the server, which then saves the current database aside,
-    /// puts the backup in its place and starts on it (docs/backup.md, "Restoring").
+    /// puts the backup in its place and starts on it (docs/backup.md, "Recovering").
     /// </summary>
     public async Task RequestRestoreAsync(string name, CancellationToken cancellationToken = default)
     {

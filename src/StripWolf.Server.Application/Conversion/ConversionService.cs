@@ -332,16 +332,20 @@ public sealed class ConversionService(
         }
         lock (_lock)
         {
-            foreach (var key in new[] { CacheKey(info.Id), LibraryKey(info.Id) })
+            string[] keys = [CacheKey(info.Id), LibraryKey(info.Id)];
+            foreach (var key in keys)
             {
                 if (_jobs.TryGetValue(key, out var job))
                 {
                     return new ConversionStatus(info.Id, job.Converting ? StateRunning : StateQueued, job.PagesDone, job.PagesTotal > 0 ? job.PagesTotal : info.PageCount);
                 }
             }
-            if (_failures.TryGetValue(CacheKey(info.Id), out var failure) && DateTime.UtcNow - failure.Time < FailureMemory)
+            foreach (var key in keys)
             {
-                return new ConversionStatus(info.Id, StateFailed, 0, info.PageCount, null, failure.Reason);
+                if (_failures.TryGetValue(key, out var failure) && DateTime.UtcNow - failure.Time < FailureMemory)
+                {
+                    return new ConversionStatus(info.Id, StateFailed, 0, info.PageCount, null, failure.Reason);
+                }
             }
         }
         return new ConversionStatus(info.Id, StateNone, 0, info.PageCount);
@@ -1404,7 +1408,7 @@ public sealed class ConversionService(
                     }
                 }
                 // PDFium, the image encoder and the archive reader leave their freed working memory in the C heap. The idle trimmer gives
-                // it back, but not while one book follows the other: after an hour of PDFs in a row Robin's NAS held 2.4 GB that one trim gave back (2026-12-22)
+                // it back, but not while one book follows the other: after an hour of PDFs in a row a NAS held 2.4 GB that one trim gave back
                 NativeHeap.Trim();
             }
             if (heldBack)
@@ -1534,7 +1538,6 @@ public sealed class ConversionService(
         logger.LogInformation("Conversions go on: there is enough free disk space again");
     }
 
-    /// <summary>Waits before the space is checked again; false when the server stops</summary>
     /// <summary>After an admin resumed the background work: wakes the worker for each job the pause held back</summary>
     private void OnPauseChanged()
     {
@@ -1553,6 +1556,7 @@ public sealed class ConversionService(
         }
     }
 
+    /// <summary>Waits before the space is checked again; false when the server stops</summary>
     private async Task<bool> WaitForSpaceAsync(CancellationToken stoppingToken)
     {
         try

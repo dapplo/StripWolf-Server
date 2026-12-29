@@ -5,7 +5,7 @@ using StripWolf.Server.Persistence;
 namespace StripWolf.Server.Recovery;
 
 /// <summary>
-/// Puts a backup in the place of the database before the server opens it (docs/backup.md, "Restoring"): the backup is unpacked and
+/// Puts a backup in the place of the database before the server opens it (docs/backup.md, "Recovering"): the backup is unpacked and
 /// checked first; a readable current database is backed up (<c>before-restore</c>), a damaged one is moved into a
 /// <c>damaged-&lt;time&gt;</c> folder of the data folder (never deleted); then the backup's database and secret take their places and
 /// the restored file is prepared (<see cref="DatabaseFiles.PrepareRestored"/>).

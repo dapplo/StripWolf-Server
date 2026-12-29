@@ -219,7 +219,7 @@ public static class StripWolfEndpoints
             return TypedResults.Ok(DetailsDto(details));
         }).RequireAuthorization(Policies.Admin);
 
-        // the barcode the barcode search found in a book, and what its first digits say (docs/stripwolf-api.md, "Barcodes")
+        // the barcode the barcode search found in a book, and what its first digits say (docs/stripwolf-api.md, "GET admin/books/{id}/barcode")
         admin.MapGet("/books/{id}/barcode", async Task<IResult> (string id, HttpContext context, IBookRepository books, IBarcodeRepository barcodes,
             IOcrRepository ocr) =>
         {
@@ -466,10 +466,6 @@ public static class StripWolfEndpoints
         return ids;
     }
 
-    /// <summary>
-    /// Strong ETag of a library's row list for one user: it covers everything the rows depend on (the library's change cursor,
-    /// which includes the user's progress, the series cover setting and the user's access), so equal tags mean equal bodies.
-    /// </summary>
     private static CatalogueDetailsDto DetailsDto(CatalogueDetails details)
     {
         var r = details.Record;
@@ -489,6 +485,10 @@ public static class StripWolfEndpoints
         await books.GetPageInfosAsync(id, user.Access, cancellationToken) is { } pages
         && global::StripWolf.Formats.Images.BookCovers.BackCoverCandidates(pages.ConvertAll(page => page.Shape)) is [var back] && back == pages.Count;
 
+    /// <summary>
+    /// Strong ETag of a library's row list for one user: it covers everything the rows depend on (the library's change cursor,
+    /// which includes the user's progress, the series cover setting and the user's access), so equal tags mean equal bodies.
+    /// </summary>
     private static string LibraryETag(string libraryId, long cursor, string seriesCover, AuthenticatedUser user)
     {
         var key = string.Create(CultureInfo.InvariantCulture, $"v1|{libraryId}|{cursor}|{seriesCover}|{user.Id}|{user.IsAdmin}|{user.Access.Fingerprint()}");

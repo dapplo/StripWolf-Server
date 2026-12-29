@@ -16,12 +16,10 @@ It has two parts:
   scans and other tasks, conversions, ignored files, duplicates, repeated pages, imports, syncs from other servers, server status
   and settings, the folder picker). Only the browser's admin pages use it, never an app. Every endpoint needs the `ADMIN` role
   (403 otherwise); its JSON contracts are in the project `StripWolf.Server.Contracts.Admin`, which is not published, so they can
-  change with any server version. Its reads never slow a scan down (`docs/architecture.md`, "Scans and readers").
+  change with any server version. Its reads never slow a scan down (`docs/architecture.md`, "Readers before background work").
 
-**Note for the StripWolf app**: the app ([dapplo/StripWolf](https://github.com/dapplo/StripWolf), `KomgaApiService.cs`) still
-calls `/api/v1` and `/api/v2`. Plain Komga use keeps working there, but the extras (`thumbnailId`, `metadata.comicInfo`,
-`isbnSource`, page types, the StripWolf roles and search conditions, `StripWolfScanProgress`) are only here now; the app needs a
-follow-up change to call `/api/stripwolf/v1` for them (for example whenever `GET /api/stripwolf/v1/capabilities` answers 200).
+**The StripWolf app** ([dapplo/StripWolf](https://github.com/dapplo/StripWolf)) asks `GET /api/stripwolf/v1/capabilities` first: a
+server that answers 200 is a StripWolf Server, and the app then calls only `/api/stripwolf/v1`. The Komga API is for Komga clients.
 
 Common rules:
 
@@ -64,7 +62,7 @@ What these endpoints add to Komga's:
 
 - **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
   `metadata.comicInfo`, `metadata.isbnSource` and `metadata.otherIsbns` (the book's ISBNs beside `isbn`, read-only;
-  `docs/isbn-lookup.md`, "Several ISBNs"; `docs/comicinfo.md`, "ISBN lookup" and "Uploads" below), `metadata.readingDirection` and
+  `docs/isbn-lookup.md`, "Several ISBNs"; see "ISBN lookup" and "Uploads" below), `metadata.readingDirection` and
   `metadata.readingDirectionLock` (the book's own reading direction in Komga's names, from its file's ComicInfo `Manga` or an EPUB's
   `page-progression-direction`, or edited; "" when the series' `readingDirection` applies; `PATCH books/{id}/metadata` takes both,
   `"readingDirection": null` clears it), `metadata.publisher` and `metadata.publisherLock` (the book's own publisher; "" when the

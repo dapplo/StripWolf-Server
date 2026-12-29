@@ -1308,7 +1308,6 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>Removes the admin's decision for the file (back to automatic)</summary>
     public Task ResetFileAsync(string bookId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/ignored/{Esc(bookId)}/include");
 
-    /// <summary>Puts a book on the ignored files list</summary>
     /// <summary>Fills the book's empty details from the online catalogues by its ISBN now (admins)</summary>
     public async Task<StripWolf.Server.Contracts.StripWolf.IsbnLookupResultDto> LookupIsbnAsync(string bookId, CancellationToken ct = default)
     {
@@ -1350,7 +1349,6 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(Sw.CatalogueDetailsDto, ct))!;
     }
 
-    /// <summary>The book's last ISBN lookup with the catalogue of each filled field (admins), or null when never looked up</summary>
     /// <summary>The barcode the barcode search found in a book (admins); null when it found none</summary>
     public Task<BookBarcodeDto?> BookBarcodeAsync(string bookId, CancellationToken ct = default) =>
         GetOrNullAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/barcode", AdminJsonContext.Default.BookBarcodeDto, ct);
@@ -1366,6 +1364,7 @@ public sealed class ApiClient(HttpClient http)
         await EnsureSuccessAsync(response, ct);
     }
 
+    /// <summary>The book's last ISBN lookup with the catalogue of each filled field (admins), or null when never looked up</summary>
     public async Task<StripWolf.Server.Contracts.StripWolf.BookIsbnLookupDto?> BookIsbnLookupAsync(string bookId, CancellationToken ct = default)
     {
         using var response = await http.GetAsync($"api/stripwolf/v1/books/{Esc(bookId)}/isbn-lookup", ct);
@@ -1419,6 +1418,7 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>Queues the writing of the details of every book of a series into its file (admins)</summary>
     public Task WriteSeriesFileDetailsAsync(string seriesId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/series/{Esc(seriesId)}/file-details");
 
+    /// <summary>Puts a book on the ignored files list</summary>
     public Task IgnoreBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/books/{Esc(bookId)}/ignore");
 
     /// <summary>The default download of a book: the CBZ the server stored for it, else its own file (admins also reach ignored files)</summary>

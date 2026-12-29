@@ -46,7 +46,7 @@ public sealed class OcrRepository(Database database) : IOcrRepository
 
     /// <summary>
     /// The book is identified by a code from its barcode or ComicInfo.xml (a UPC, a magazine's press code with its issue add-on, a
-    /// shop's EAN-13; Robin, 2026-12-19: "If there is a barcode, why should an imprint scan be done?"): the OCR skips it (aliases b)
+    /// shop's EAN-13), so its imprint page has nothing to add: the OCR skips it (aliases b)
     /// </summary>
     private static readonly string OtherCode = UpcSql.BookHasCode($"g.source <> '{IsbnSources.Ocr}'");
 

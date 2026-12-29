@@ -14,7 +14,7 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// </list>
 /// The limit is the lowest of: the processor temperature at which a Synology shuts down (its <c>scemd.xml</c>, when mounted; 95 °C on
 /// the models we know), the critical temperature the sensor reports, and 95 °C. A NAS throttles its processor and spins its fans up by
-/// itself, but that does not always help (Robin's Synology shut down at 95 °C after hours of barcode and OCR searching): the guard
+/// itself, but that does not always help (a Synology shut down at 95 °C after hours of barcode and OCR searching): the guard
 /// takes the load away before that. Without a readable sensor it does nothing and says so.
 /// </summary>
 public sealed class TemperatureGuard(ITemperatureSensors sensors, BackgroundPause pause, StripWolfOptions options, TimeProvider clock,

@@ -12,9 +12,9 @@ public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch, boo
 public readonly record struct ScanMeasure(long Bytes, TimeSpan Read, TimeSpan Analysis, TimeSpan Cover);
 
 /// <summary>
-/// The per-book steps of a scan: analyze the file (Core's <c>BookAnalyzer</c>), store media and pages, apply ComicInfo
+/// The per-book steps of a scan: analyze the file (<see cref="IComicFiles"/>), store media and pages, apply ComicInfo
 /// to the book (unless locked, honouring the library's import flags), add it to read lists, generate the cover thumbnail.
-/// Runs on the single background worker, one book at a time.
+/// A scan runs these steps for several books at once (<see cref="ScanSettings"/>), so this class keeps no state per book.
 /// </summary>
 public sealed class BookProcessor(
     IComicFiles comicFiles,

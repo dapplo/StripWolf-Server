@@ -37,7 +37,7 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
    **Added pages.** Many scans end with a page the scanner added (a credit, often a landscape picture) after the real back cover.
    The back cover is found by the rule the barcode search uses too (`BookCovers.BackCoverCandidates`, see "Barcodes" in
    `docs/architecture.md`), and the plan is that of a book which ends there; the pages after it are read as a whole too, last.
-   Search version 7 (`ImprintPages.AddedPagesVersion`, after Robin's Cyann 1, 2026-12-22) added this and reads again only the books
+   Search version 7 (`ImprintPages.AddedPagesVersion`) added this and reads again only the books
    whose last page is marked or has another shape than page 1.
    In the learned order, a find on such a back cover is counted by its page number in the file, so as the last inner page.
 
@@ -48,12 +48,12 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
    and looks at it in 16 × 16 px tiles: a page of text only is at least 80 % plain paper, at most 15 % ink, at most 6 % of its tiles
    are mostly ink or grey (a small logo or vignette is fine, a panel is not), and at least 4 tiles have some ink (not a blank page).
    The paper may be of any shade, so light text on a dark page works too. The page's outer 4 % are left out (a scanner's dark edge).
-   **One picture beside the text** is allowed (search version 6, after Robin's Aglaya 2, 2026-12-19: a photo of the two authors
+   **One picture beside the text** is allowed (search version 6, for example a photo of the two authors
    above their biographies and the imprint with "ISBN 90 343 2266 1"): when the page fails as a whole, the largest group of
    mostly-ink tiles that touch at their sides is taken as a picture if its bounding box covers at most half the page and the
    tiles fill at least 70 % of it (panels with white gutters fill less, and a second picture stays in the count); the rest of the
    page must then pass the same test, with at least 30 tiles with some ink (a caption under a drawing is no imprint). On 360 real
-   pages from Robin's libraries (the first five and last four pages of 40 books) this let 11 more pages through: mostly title
+   pages from a real collection (the first five and last four pages of 40 books) this let 11 more pages through: mostly title
    and imprint pages with a picture (Agatha Christie 5 page 2 holds its imprint beside a portrait), a few pages of art with some
    text, each costing one OCR page for nothing.
    This costs a few milliseconds per page; only pages that pass are read by OCR.
@@ -63,7 +63,7 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
    an imprint page is not rotated, and a slightly skewed scan still fits.
 4. **Read the lines.** Each box is cut out of the page at its own resolution, scaled to 48 px high, and read by the recognition
    model (PP-OCRv6 tiny, CTC), six lines per run; lines whose characters are on average less likely than 0.5 are dropped.
-5. **Find the ISBN.** `IsbnText` looks for runs of 10 to 13 digits with hyphens, spaces or dots, reading the usual OCR confusions
+5. **Finding the ISBN.** `IsbnText` looks for runs of 10 to 13 digits with hyphens, spaces or dots, reading the usual OCR confusions
    inside a run (`O`/`o` as 0, `I`/`l`/`|` as 1, `S` as 5, `B` as 8, `Z` as 2). A run counts when it is a valid ISBN-13 with 978 or
    979, or a valid ISBN-10 (converted to ISBN-13). The number is what counts; the label only helps:
    - A valid ISBN-13 is taken with or without "ISBN" in front of it: 978/979 and the check digit together are rare enough.
@@ -76,12 +76,12 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
      front of the number name "PDF", "E-Book", "eISBN", "EPUB", "digital", "Kindle", "numérique"), a labelled one before a bare
      one, then the first in reading order (the imprint of the book itself comes before the ones of other editions). A digital
      album (Splitter's PDFs print "ISBN (PDF): …" above "ISBN der Printausgabe: …") so gets the print ISBN, which the catalogues
-     describe best and paper scans of the same album carry (Robin's choice, 2026-12-18).
+     describe best and paper scans of the same album carry.
    - The page's other ISBNs are kept as the book's other ISBNs (`book_isbn`): the lookup tries them and keeps the one the
      catalogues know best, the duplicates match them (`docs/isbn-lookup.md`, "Several ISBNs").
    - Search version 4 (`ImprintPages.Version`) made the number count without a label and added the edition labels: before it,
      a page with two such ISBNs gave none, so books without an ISBN are read again.
-   - Search version 5 reads layouts found in Robin's Dutch albums: "ISBN" as a line of its own above a number that starts with a
+   - Search version 5 reads layouts found in Dutch albums: "ISBN" as a line of its own above a number that starts with a
      colon ("ISBN" / ":90-5033-018-5"), a word after a slash and a full-width colon ("ISBN/CIP：90-6793-582-4"), and a number run
      straight into the word before it ("ISBN SOFTCOVER9789088862847", "ISBN9050560148"). A run glued to a word is taken only
      with real digits (a confusable letter there is the end of the word), as an ISBN-13, or as an ISBN-10 when the word is "ISBN".
@@ -123,8 +123,8 @@ and keep their pages from then on. The time of a search that builds on kept page
 ### A book's search
 
 The book page shows admins what the OCR did with the comic ("Imprint OCR", `GET admin/books/{id}/ocr`): the result, the pages it
-read and could not read, when, and how long it took, so one can see why a comic with a readable ISBN has none (Robin's Adrianus 2,
-2026-12-18: page 4 holds "ISBN 9050560148", which the same search reads on any other machine). "Read again"
+read and could not read, when, and how long it took, so one can see why a comic with a readable ISBN has none (in one
+case page 4 holds "ISBN 9050560148", which the same search reads on any other machine). "Read again"
 (`POST admin/books/{id}/ocr`) forgets the stored search and reads the book once more at once, on the quick lane ahead of the
 background work and also while it is paused (`ReadBookIsbnTextTask`, `docs/architecture.md`); the row shows "waiting" or "being
 read" meanwhile and the result afterwards, and a found ISBN is looked up in the catalogues like any other. It is
@@ -137,13 +137,13 @@ US comics have no ISBN: their barcode is a UPC-A with a 5-digit add-on (issue, c
 (`docs/architecture.md`, "Duplicates") and the UPC lookup at Metron (`docs/isbn-lookup.md`, "UPC lookup") need. The barcode search
 reads it from the bars (back cover, front cover, pages 2 and 3, in any direction); the OCR reads the digits printed with it, so
 that a barcode the barcode search could not read (too small, blurred, damaged) is not lost. Search version 3
-(`ImprintPages.Version`); added after Robin asked "else we are losing valuable information".
+(`ImprintPages.Version`) added this.
 
 - **Which pages.** Only the pages a barcode is printed on (`BarcodePages`: the covers and pages 2 and 3), so that other numbers
   of a comic are never taken for a UPC. The pages the ISBN search reads anyway (the back cover, pages 2 and 3 when they are text
   pages) cost nothing more. The **front cover** is read as a whole at the end, but only when the book got no ISBN and the barcode
   search found no barcode at all in it (one OCR page, about 1 s on the 4-core VM), and only when something on it may be the bars of
-  a barcode (`BarcodeBox.MayShow`, under 1 ms). On 441 front covers of Robin's server with a code (17 of them only the OCR can
+  a barcode (`BarcodeBox.MayShow`, under 1 ms). On 441 front covers of a real collection with a code (17 of them only the OCR can
   read) that is always so; of 154 covers without one it skips 86 (`docs/benchmarks.md`, "Barcodes"). A code with its add-on ends
   the search.
 - **Sideways.** UPC boxes on covers are often printed sideways. The reader reads every box that is at least 1.5 times as high as
@@ -158,7 +158,7 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
   page at 1280 px at most; the add-on is printed larger and is found. When a page has an add-on line but no code with it, the
   part around it (3.5 times its length every way) is cut out, enlarged until the add-on is about 90 px high (at most 5 times, at
   most 1280 px) and read again.
-- **Completed from the series.** On Robin's real UPC boxes (`Fixtures/front-cover-upc.png`, `indicia-upc.png`) the OCR reads the
+- **Completed from the series.** On real UPC boxes (`Fixtures/front-cover-upc.png`, `indicia-upc.png`) the OCR reads the
   add-on and the ten digits under the bars well, but not the two small digits outside them (number system and check digit),
   which are a third smaller and separate. Every issue of a series has the same twelve digits (only the add-on differs), so ten
   digits that match the middle of exactly one UPC already known in the library (from the barcode search, ComicInfo or an earlier
@@ -174,7 +174,7 @@ that a barcode the barcode search could not read (too small, blurred, damaged) i
 
 ## Close-up of a barcode
 
-Some barcodes cannot be read as bars: too blurred, cut off, or broken in the scan (Robin's Echo 03, 2026-12-22: two of the 59 bars and
+Some barcodes cannot be read as bars: too blurred, cut off, or broken in the scan (in one scan two of the 59 bars and
 gaps are missing), while the digits under them are fine, only too small or printed sideways for the text detection of a whole page. The
 barcode search notes the first page that shows such a barcode (`book_barcode.unread_page`, found by `BarcodeBox`), and the OCR
 starts with it (search version 8, `BarcodeCloseUp`):
@@ -200,7 +200,7 @@ A new search version reads again only the books with an `unread_page` (`OcrRepos
   barcode search that names the issue (`UpcSql.BookHasCode`, the codes kept in `book_gtin`: a UPC, a magazine's press code or ISSN
   with its issue add-on, a shop's EAN-13; a US single issue carries no ISBN, its UPC is its number and the UPC lookup at Metron
   gives its details, and a German kiosk issue such as "4192225109951 10" is named by its press code and issue; reading their pages
-  would cost hours for nothing, Robin 2026-12-19: "If there is a barcode, why should an imprint scan be done?"; such books are not
+  would cost hours for nothing; such books are not
   counted in the OCR's progress either), and only after the
   barcode search is done with the book when the library reads barcodes (the barcode is cheaper and more reliable): done by the
   current barcode reader, so when `ComicBarcodes.Version` grows the books it retries wait for that retry first. Books whose
@@ -215,7 +215,7 @@ A new search version reads again only the books with an `unread_page` (`OcrRepos
   barcodes are read first (about 0.05 s a book against 0.85 s for OCR). A found ISBN
   queues the ISBN lookup when the library has it on; the lookup runs on its own network lane beside the OCR, which never stops for it.
 - **In which order** (`EvidenceOrder`): a code is printed in the books of a series or in none of them far more often than in
-  some: on Robin's libraries about nine of ten ISBNs the OCR found were in a series where another book had an ISBN already (93 %
+  some: in a real collection about nine of ten ISBNs the OCR found were in a series where another book had an ISBN already (93 %
   of the English, 88 % of the Dutch, 89 % of the German finds). So a run reads the books of **series with a code** first (a book
   of the series has an ISBN that is not a guess from a title search, or a barcode number in `book_gtin`), then **three books of
   every other series** (its first, middle and last waiting book: a series that got its codes late shows them in the last one),

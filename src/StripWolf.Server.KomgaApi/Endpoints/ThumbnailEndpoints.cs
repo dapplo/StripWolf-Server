@@ -201,7 +201,7 @@ public static class ThumbnailEndpoints
     /// Reads a <c>multipart/form-data</c> body with one file part named <c>file</c> (at most <paramref name="maxBytes"/>) and an
     /// optional <c>selected</c> field. The request body limit is raised for this request only.
     /// </summary>
-    /// <summary>The poster's bytes in a pooled buffer (the caller disposes it) and the <c>selected</c> flag</summary>
+    /// <returns>The poster's bytes in a pooled buffer (the caller disposes it) and the <c>selected</c> flag</returns>
     private static async Task<(PooledBufferStream Data, bool Selected)> ReadUploadAsync(HttpContext context, long maxBytes)
     {
         if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)

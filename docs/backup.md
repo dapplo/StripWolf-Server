@@ -38,7 +38,7 @@ A backup is the whole database. To set up a server afresh without hours of barco
   the start only copies the database to `.pending-upgrade-<time>.db` in the backup folder: a copy-on-write clone (Linux `FICLONE`,
   like `cp --reflink`) when the last stop closed it cleanly and the file system can (btrfs, Synology's default; XFS), which takes a
   moment whatever the size, otherwise `VACUUM INTO` after reading the file ahead. On btrfs a database that changes all day ends up in
-  thousands of pieces (copy-on-write), so reading it through can take minutes on spinning disks (530 MB: 126 s on Robin's NAS);
+  thousands of pieces (copy-on-write), so reading it through can take minutes on spinning disks (530 MB: 126 s on a Synology NAS);
   `btrfs filesystem defragment` on the stopped database file fixes that (docs/install.md); once the server runs, the backup schedule zips it with the secret and applies the retention, like any other backup. A copy
   left by a stop is finished at the next start; one that cannot be read is deleted and the failure shows on the Backups page. While an admin paused the background work, the copy waits on disk and is finished after the resume. The checksum
   and the zip run on a thread of their own at the background priority (nice 10), as every backup's do.

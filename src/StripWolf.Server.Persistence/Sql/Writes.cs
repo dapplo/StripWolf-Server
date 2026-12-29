@@ -54,7 +54,6 @@ internal static class Writes
         insert.ExecuteNonQuery();
     }
 
-    /// <summary>Re-indexes a book for full-text search (title, file name, number, ISBN, tags, authors; ComicInfo characters, teams, locations, story arc)</summary>
     /// <summary>
     /// Stores the duplicate key of a book's non-ISBN barcode number from <paramref name="source"/> (<c>COMICINFO</c> or <c>BARCODE</c>)
     /// in <c>book_gtin</c>, or removes it when <paramref name="code"/> has none (<see cref="Gtin.DuplicateKey"/>)
@@ -107,6 +106,7 @@ internal static class Writes
         return true;
     }
 
+    /// <summary>Re-indexes a book for full-text search (title, file name, number, ISBN, tags, authors; ComicInfo characters, teams, locations, story arc)</summary>
     public static void IndexBook(DbSession session, string bookId)
     {
         var doc = EnsureDoc(session, "book", bookId);

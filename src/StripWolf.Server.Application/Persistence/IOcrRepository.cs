@@ -29,15 +29,15 @@ public interface IOcrRepository
     Task<List<OcrTimes>> TimesAsync(string libraryId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The stored search of a book, null when it was never searched; with a file state, only a search of that state (null when the
-    /// file changed since)
-    /// </summary>
-    /// <summary>
     /// The UPCs (13 digits with the leading 0) known in a library from barcodes read by the barcode search and from GTINs of every
     /// source, without add-on and each once: the series codes that ten digits read under the bars can be completed from
     /// </summary>
     Task<List<string>> KnownUpcsAsync(string libraryId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The stored search of a book, null when it was never searched; with a file state, only a search of that state (null when the
+    /// file changed since)
+    /// </summary>
     Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default, long? fileSize = null, DateTime? fileLastModified = null);
 
     /// <summary>

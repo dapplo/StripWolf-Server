@@ -95,7 +95,7 @@ public sealed class SyncRepository(Database database) : ISyncRepository
     /// Deletes change rows older than <paramref name="maxAge"/> and keeps at most <paramref name="maxRows"/>; clients with an older
     /// cursor will be told to resync. Before that, rows older than <see cref="SupersededAge"/> that a later row of the same entity
     /// supersedes are deleted: every reader takes only the last row of an entity after its cursor, so they change no answer (a scan
-    /// of a large library logs each book many times: on Robin's NAS 1.4 million rows for 162,000 entities, 111 MB of the database).
+    /// of a large library logs each book many times: in one collection 1.4 million rows for 162,000 entities, 111 MB of the database).
     /// Returns the number of deleted rows.
     /// </summary>
     public Task<int> PruneAsync(TimeSpan maxAge, int maxRows = 1_000_000, CancellationToken cancellationToken = default)

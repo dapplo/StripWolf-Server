@@ -60,7 +60,7 @@ Nothing to do by hand: no tags, no button.
 
 1. A pull request that changes a package's files raises that package's `<Version>` in its project file (SemVer, rules above).
    The `NuGet packages` workflow (`.github/workflows/packages.yml`) fails the pull request when the files changed but the version
-   is already on nuget.org. It also packs both packages (version `0.0.0-ci.<run>`) and keeps them as a workflow artifact for
+   is already on nuget.org. It also packs the packages (version `0.0.0-ci.<run>`) and keeps them as a workflow artifact for
    trying them out locally.
 2. After the merge, the workflow runs on `main`: for each package whose version is not on nuget.org yet it runs the tests, packs
    the package (plus symbols, `.snupkg`) and pushes it. nuget.org then validates and indexes it, which takes up to an hour

@@ -4,7 +4,7 @@
 
 @* The progress of one library scan or analysis (running, or the last one finished), from LiveUpdates.Scans; shown in the
    "Last scan" / "Scanning now" row of a library card, which names it *@
-@* Counts show what is left (Robin, 2026-12-15): "3,766 of 5,000 books left"; the bar still fills up *@
+@* Counts show what is left: "3,766 of 5,000 books left"; the bar still fills up *@
 <div class="scan-progress @(Scan.Running ? "running" : "ended")" data-testid="scan-progress" data-phase="@Scan.Phase">
     <div class="scan-progress-head">
         <strong data-testid="scan-kind">@Text.ScanKind(Scan.Kind)</strong>
@@ -135,7 +135,7 @@
     @if (Scan.Maintenance is { } maintenance && Scan.MaintenanceTotal is > 0 and var maintenanceTotal)
     {
         @* the catch-up tasks (repeated pages, ACBF panels) run for hours on a large library analyzed before they existed: shown, so
-           the barcode and OCR counts that wait behind them do not look stuck (Robin, 2026-12-16) *@
+           the barcode and OCR counts that wait behind them do not look stuck *@
         <ul class="chips scan-maintenance" data-testid="scan-maintenance" title="@(maintenance == MaintenanceTasks.CheckAgain ? Text.CheckAllAgainHint : Text.MaintenanceHint)">
             <li class="chip" data-testid="scan-maintenance-task">@Text.Maintenance(maintenance, Scan.MaintenanceDone, maintenanceTotal)</li>
             @if (Scan.MaintenanceEtaSeconds is { } maintenanceLeft) { <li class="chip" data-testid="scan-maintenance-eta">@Text.TimeLeft(maintenanceLeft)</li> }
