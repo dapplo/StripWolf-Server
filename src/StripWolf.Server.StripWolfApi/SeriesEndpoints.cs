@@ -68,6 +68,12 @@ public static class SeriesEndpoints
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
+        group.MapGet("/{id}/book-rows", async (string id, HttpContext context, IBookRepository books) =>
+        {
+            var user = context.CurrentUser();
+            return TypedResults.Ok((await books.SeriesRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound()).ToDto());
+        });
+
         group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, IThumbnailRepository thumbnails) =>
         {
             var user = context.CurrentUser();
@@ -102,7 +108,7 @@ public static class SeriesEndpoints
         {
             var user = context.CurrentUser();
             var request = (await Http.ReadJsonAsync<SeriesReadProgressBulkDto>(context)).ToDomain();
-            var ids = StripWolfEndpoints.BulkIds(request.SeriesIds, "seriesIds");
+            var ids = Http.BulkIds(request.SeriesIds, "seriesIds");
             await progress.MarkSeriesManyAsync(user.Id, ids, request.Completed, user.Access, context.RequestAborted);
             return Results.NoContent();
         });
@@ -111,7 +117,7 @@ public static class SeriesEndpoints
         group.MapPost("/metadata/bulk", async (HttpContext context, IMetadataRepository metadata) =>
         {
             var edit = (await Http.ReadJsonAsync<SeriesBulkEditDto>(context)).ToDomain();
-            var ids = StripWolfEndpoints.BulkIds(edit.SeriesIds, "seriesIds");
+            var ids = Http.BulkIds(edit.SeriesIds, "seriesIds");
             if (edit.AgeRating is < 0)
             {
                 throw ServiceException.BadRequest("ageRating must be positive or zero");

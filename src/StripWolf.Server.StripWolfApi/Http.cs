@@ -31,4 +31,17 @@ public static class Http
     /// <summary>Komga stores genres, tags and sharing labels lowercased (<c>lowerNotBlank</c>)</summary>
     public static Optional<IReadOnlyList<string>?> Lower(Optional<IReadOnlyList<string>?> values) =>
         values.IsSet && values.Value is { } list ? new Optional<IReadOnlyList<string>?>(list.Select(value => value.ToLowerInvariant()).ToList()) : values;
+
+    /// <summary>Ids per bulk edit or bulk read-progress request (<c>series/metadata/bulk</c>, <c>books/metadata/bulk</c>, <c>series/read-progress</c>)</summary>
+    public const int BulkMaxItems = 1000;
+
+    /// <summary>The ids of a bulk request: 1 to <see cref="BulkMaxItems"/> non-empty ids, else 400</summary>
+    public static IReadOnlyList<string> BulkIds(IReadOnlyList<string>? ids, string field)
+    {
+        if (ids is null || ids.Count == 0 || ids.Count > BulkMaxItems || ids.Any(id => string.IsNullOrEmpty(id) || id.Length > 64))
+        {
+            throw ServiceException.BadRequest($"{field} must be a list of 1 to {BulkMaxItems} ids");
+        }
+        return ids;
+    }
 }

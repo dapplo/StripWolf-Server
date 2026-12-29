@@ -50,7 +50,14 @@ public static class Api
         ReferentialEndpoints.Map(app);
         ThumbnailEndpoints.Map(app);
         CoverEndpoints.Map(app);
-        StripWolfEndpoints.Map(app);
+        CapabilitiesEndpoints.Map(app);
+        SyncEndpoints.Map(app);
+        ReadProgressEndpoints.Map(app);
+        ThumbnailBatchEndpoints.Map(app);
+        LibraryStatsEndpoints.Map(app);
+        CatalogueEndpoints.Map(app);
+        BarcodeAndOcrEndpoints.Map(app);
+        DuplicateEndpoints.Map(app);
         UploadEndpoints.Map(app);
         ConversionEndpoints.Map(app);
         IgnoredEndpoints.Map(app);

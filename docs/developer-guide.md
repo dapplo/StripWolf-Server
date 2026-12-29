@@ -112,8 +112,9 @@ In `Application/Imports/`, each part of the import folders has its class:
 | Keeping the background work and an admin apart | `ImportTurns` |
 | Books picked on a remote server | `RemoteImportService` |
 
-In `StripWolfApi`, most endpoints are in the file named after their subject. `StripWolfEndpoints.cs` holds the rest: capabilities,
-sync, library statistics, ISBN lookup, barcodes, OCR, duplicates, batches of covers and of read progress.
+In `StripWolfApi`, the endpoints are in the file named after their subject. Less obvious ones: `CatalogueEndpoints` (ISBN lookup and
+"Fetch details"), `BarcodeAndOcrEndpoints` (what the searches found in a book), and for the app `SyncEndpoints`,
+`ReadProgressEndpoints` (many books at once) and `ThumbnailBatchEndpoints` (many covers in one answer).
 
 ## Steps for common changes
 
