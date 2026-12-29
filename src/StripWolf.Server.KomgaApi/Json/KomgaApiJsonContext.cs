@@ -52,5 +52,4 @@ namespace StripWolf.Server.KomgaApi.Json;
 [JsonSerializable(typeof(List<ThumbnailReadListDto>))]
 [JsonSerializable(typeof(ThumbnailSeriesCollectionDto))]
 [JsonSerializable(typeof(List<ThumbnailSeriesCollectionDto>))]
-[JsonSerializable(typeof(ClaimStatusDto))]
 public sealed partial class KomgaApiJsonContext : JsonSerializerContext;

@@ -12,8 +12,5 @@ public sealed record WebLinkDto(string Label, string Url);
 /// <summary>An alternate title of a series</summary>
 public sealed record AlternateTitleDto(string Label, string Title);
 
-/// <summary>Body of <c>GET /api/v1/claim</c></summary>
-public sealed record ClaimStatusDto(bool IsClaimed);
-
 /// <summary>Count of series per first character (<c>POST /api/v1/series/list/alphabetical-groups</c>)</summary>
 public sealed record GroupCountDto(string Group, int Count);

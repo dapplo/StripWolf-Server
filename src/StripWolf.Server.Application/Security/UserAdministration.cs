@@ -34,7 +34,7 @@ public sealed partial class UserAdministration(
         }
     }
 
-    /// <summary><c>POST /api/v1/claim</c>: creates the first admin, only while there is no user</summary>
+    /// <summary><c>POST /api/stripwolf/v1/claim</c>: creates the first admin, only while there is no user</summary>
     public async Task<User> ClaimAsync(string? email, string? password, CancellationToken cancellationToken)
     {
         var validEmail = ValidateEmail(email);

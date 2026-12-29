@@ -7,8 +7,7 @@ Komga's JSON field names and nothing more, the Spring `Page` shape, the sort syn
 
 Everything StripWolf adds (fields, roles, search conditions, events, endpoints) lives only in the StripWolf API under
 `/api/stripwolf/v1/...` (`docs/stripwolf-api.md`), which mirrors every Komga endpoint below with the StripWolf fields and has Komga's administration too. The
-StripWolf app and the browser client use that API. (The StripWolf app still calls `/api/v1` today and needs a follow-up change
-for the extras, see `docs/architecture.md`, "The two APIs".)
+StripWolf app and the browser client use that API.
 
 State columns:
 
@@ -21,8 +20,8 @@ State columns:
 
 The Komga API is for browsing, reading, read progress and the user's own account (password and API keys). Komga's endpoints for
 administrators are left out on purpose: creating, changing, deleting and scanning libraries, users, the folder picker, page hashes,
-`actuator/info`, analyzing and refreshing series and books, and changing metadata, posters, collections and read lists. They answer
-404 or 405, also to an admin. All of them are in the StripWolf API (`docs/stripwolf-api.md`), so each rule exists once and a
+`actuator/info`, analyzing and refreshing series and books, and changing metadata, posters, collections and read lists. So is
+`claim`, which creates the first admin of a new server. They answer 404 or 405, also to an admin. All of them are in the StripWolf API (`docs/stripwolf-api.md`), so each rule exists once and a
 Komga client cannot change the server. `KomgaApiTests` checks that no endpoint for administrators comes back.
 
 ## Conventions
@@ -149,7 +148,6 @@ the number in the file name instead of the position. Locked fields and ComicInfo
 
 | Endpoint | DTOs/Repository | Endpoint | Notes |
 |---|---|---|---|
-| `GET /api/v1/claim`, `POST /api/v1/claim` | `ClaimStatusDto`, `UserRepository.CountAsync/CreateAsync` | done | |
 | `GET /api/v2/users/me` | `UserDto`, `UserRepository.GetAsync` | done | issues the browser session cookie (`docs/api-auth.md`) |
 | `POST /api/v1/users/logout`, `POST /api/logout` | - | done | ends the cookie session |
 | `PATCH /api/v2/users/me/password` | `PasswordUpdateDto`, `UpdatePasswordAsync` | done | hashed by `UserAdministration` |

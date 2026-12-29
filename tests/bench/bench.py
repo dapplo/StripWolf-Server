@@ -209,6 +209,7 @@ class Server:
 
 
 class StripWolf(Server):
+    claim = "/api/stripwolf/v1/claim"
     libraries = "/api/stripwolf/v1/admin/libraries"  # where an admin creates and scans libraries
 
     marker = "Scanned library"
@@ -257,6 +258,7 @@ class StripWolf(Server):
 
 
 class Komga(Server):
+    claim = "/api/v1/claim"
     libraries = "/api/v1/libraries"  # where an admin creates and scans libraries
 
     marker = "Library updated in"
@@ -371,7 +373,7 @@ class Bench:
             if self.proc.poll() is not None:
                 sys.exit(f"server exited with {self.proc.returncode}, see {self.log_path}")
             try:
-                if requests.get(self.server.base + "/api/v1/claim", timeout=2).status_code == 200:
+                if requests.get(self.server.base + self.server.claim, timeout=2).status_code == 200:
                     break
             except requests.RequestException:
                 pass
@@ -386,7 +388,7 @@ class Bench:
         self.snapshot("restart_10s" if keep_data else "startup_10s", settle=0)
         if keep_data:
             return
-        r = requests.post(self.server.base + "/api/v1/claim", headers={"X-Komga-Email": EMAIL, "X-Komga-Password": PASSWORD}, timeout=60)
+        r = requests.post(self.server.base + self.server.claim, headers={"X-Komga-Email": EMAIL, "X-Komga-Password": PASSWORD}, timeout=60)
         r.raise_for_status()
         if self.args.komga_task_pool:
             requests.patch(self.server.base + "/api/v1/settings", json={"taskPoolSize": self.args.komga_task_pool},

@@ -112,6 +112,7 @@ public class KomgaApiTests(ScannedServer server) : IClassFixture<ScannedServer>
             .ToList();
         Assert.NotEmpty(endpoints);
         Assert.DoesNotContain(endpoints, e => e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(data => data.Policy == Policies.Admin));
+        Assert.DoesNotContain(endpoints, e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null);
 
         var writes = endpoints.SelectMany(e => e.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods
             .Where(method => method != "GET").Select(method => $"{method} {e.RoutePattern.RawText!.TrimEnd('/')}"));
@@ -123,7 +124,6 @@ public class KomgaApiTests(ScannedServer server) : IClassFixture<ScannedServer>
             "PATCH /api/v1/books/{id}/read-progress",
             "PATCH /api/v2/users/me/password",
             "POST /api/v1/books/list", // a search
-            "POST /api/v1/claim", // only while the server has no user
             "POST /api/v1/series/list",
             "POST /api/v1/series/list/alphabetical-groups",
             "POST /api/v1/series/{id}/read-progress",

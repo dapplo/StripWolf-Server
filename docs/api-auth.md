@@ -8,9 +8,9 @@ How clients sign in to StripWolf Server. Three credentials are accepted on every
 | Basic | `Authorization: Basic base64(email:password)` | Komga clients, the browser sign-in request |
 | Session cookie | `Cookie: stripwolf_session=...` | the browser client after sign-in |
 
-Public without credentials: `/health`, `/alive`, the static client files (and `index.html` for client routes), `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists). Everything else answers **401** without valid credentials.
+Public without credentials: `/health`, `/alive`, the static client files (and `index.html` for client routes), `GET` and `POST /api/stripwolf/v1/claim` (`POST` only while no user exists). Everything else answers **401** without valid credentials.
 
-The examples use `https://comics.example` as the server and the StripWolf API (`/api/stripwolf/v1`, what the browser client uses). Komga clients do the same through the Komga API: `/api/v1/claim`, `GET /api/v2/users/me`, `POST /api/logout` (or `/api/v1/users/logout`), `/api/v2/users/me/...` for their password and API keys.
+The examples use `https://comics.example` as the server and the StripWolf API (`/api/stripwolf/v1`, what the browser client uses). Komga clients do the same through the Komga API, except creating the first admin: `GET /api/v2/users/me`, `POST /api/logout` (or `/api/v1/users/logout`), `/api/v2/users/me/...` for their password and API keys.
 
 ## First start: claim
 

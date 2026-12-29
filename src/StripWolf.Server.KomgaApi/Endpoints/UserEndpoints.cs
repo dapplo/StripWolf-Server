@@ -1,20 +1,10 @@
 namespace StripWolf.Server.KomgaApi.Endpoints;
 
-/// <summary>Claim, sign-in/out, the current user with their password and API keys (see docs/api-auth.md)</summary>
+/// <summary>Sign-in/out, the current user with their password and API keys (see docs/api-auth.md)</summary>
 public static class UserEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/claim", async (IUserRepository users, CancellationToken ct) =>
-            TypedResults.Ok(new ClaimStatusDto(await users.CountAsync(ct) > 0))).AllowAnonymous();
-
-        app.MapPost("/api/v1/claim", async (HttpContext context, UserAdministration administration) =>
-        {
-            var email = context.Request.Headers["X-Komga-Email"].ToString();
-            var password = context.Request.Headers["X-Komga-Password"].ToString();
-            return TypedResults.Ok((await administration.ClaimAsync(email, password, context.RequestAborted)).ToDto());
-        }).AllowAnonymous();
-
         app.MapGet("/api/v2/users/me", (HttpContext context, SessionTokens sessions) =>
         {
             var user = context.CurrentUser();
