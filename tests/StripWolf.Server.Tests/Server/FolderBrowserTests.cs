@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace StripWolf.Server.Tests.Server;
 
-/// <summary>The folder browser of the library editor: <c>POST /api/v1/filesystem</c> and its StripWolf mirror (<c>FolderBrowser</c>)</summary>
+/// <summary>The folder browser of the library editor: <c>POST admin/filesystem</c> (<c>FolderBrowser</c>)</summary>
 public class FolderBrowserTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -81,13 +81,13 @@ public class FolderBrowserTests
     }
 
     [Fact]
-    public async Task The_komga_endpoint_has_komgas_shape_and_status_codes()
+    public async Task The_endpoint_keeps_komgas_status_codes_and_is_for_admins()
     {
         using var server = new TestServer();
         using var admin = await AdminAsync(server, withReader: true);
 
         // no body: the file-system roots, without a parent
-        using (var top = await admin.PostAsync("/api/v1/filesystem", null, Ct))
+        using (var top = await admin.PostAsync("/api/stripwolf/v1/admin/filesystem", null, Ct))
         {
             var listing = await TestServer.JsonAsync(top);
             Assert.Null(listing["parent"]);
@@ -95,27 +95,26 @@ public class FolderBrowserTests
             Assert.Contains(listing["directories"]!.AsArray(), entry => entry!["path"]!.GetValue<string>() == Path.GetPathRoot(server.Root));
         }
 
-        var komga = await TestServer.JsonAsync(await ListAsync(admin, server.Root, "/api/v1/filesystem"));
-        Assert.Equal(["comics", "other"], Names(komga));
-        var entry = komga["directories"]![0]!.AsObject();
-        Assert.Equal(["type", "name", "path"], entry.Select(property => property.Key).ToList());
-        Assert.False(komga.AsObject().ContainsKey("truncated"));
+        var listed = await TestServer.JsonAsync(await ListAsync(admin, server.Root, "/api/stripwolf/v1/admin/filesystem"));
+        Assert.Equal(["comics", "other"], Names(listed));
+        var entry = listed["directories"]![0]!.AsObject();
+        Assert.Equal(["type", "name", "path"], entry.Select(property => property.Key).Take(3));
 
-        using (var relative = await admin.PostAsync("/api/v1/filesystem", new StringContent("\".\"", Encoding.UTF8, "application/json"), Ct))
+        using (var relative = await admin.PostAsync("/api/stripwolf/v1/admin/filesystem", new StringContent("\".\"", Encoding.UTF8, "application/json"), Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, relative.StatusCode);
         }
-        using (var notAbsolute = await ListAsync(admin, "comics", "/api/v1/filesystem"))
+        using (var notAbsolute = await ListAsync(admin, "comics", "/api/stripwolf/v1/admin/filesystem"))
         {
             Assert.Equal(HttpStatusCode.BadRequest, notAbsolute.StatusCode);
         }
-        using (var missing = await ListAsync(admin, Path.Join(server.Root, "missing"), "/api/v1/filesystem"))
+        using (var missing = await ListAsync(admin, Path.Join(server.Root, "missing"), "/api/stripwolf/v1/admin/filesystem"))
         {
             Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
         }
         using var reader = server.WithBasic(ReaderEmail, ReaderPassword);
-        foreach (var api in new[] { "/api/v1/filesystem", "/api/stripwolf/v1/admin/filesystem" })
         {
+            const string api = "/api/stripwolf/v1/admin/filesystem";
             using (var forbidden = await ListAsync(reader, server.Root, api))
             {
                 Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);

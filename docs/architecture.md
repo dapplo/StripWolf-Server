@@ -77,6 +77,7 @@ API (`StripWolfApi.Api.MapStripWolfApi`), the client's static files, a JSON 404 
 
 - The **Komga API** is for Komga clients and stays exactly Komga: no StripWolf field, role, search condition or event leaks into
   it (`tests/StripWolf.Server.Tests/Server/KomgaApiTests.cs`). What it does differently from Komga: `docs/komga-compatibility.md`.
+  It has no endpoint for administrators: administration and editing are only in the StripWolf API.
 - The **StripWolf API** is complete on its own: everything the StripWolf app and the browser client need, Komga's endpoints
   included, is under `/api/stripwolf/v1` with the StripWolf fields (`docs/stripwolf-api.md`). The browser client calls nothing
   else.
@@ -222,8 +223,8 @@ A folder that exists but that the server may not read (or behind a folder it may
 permission problem, not as missing (`FolderBrowser.Probe`: `File.GetAttributes` fails with "access denied" rather than "not
 found", and opening the folder shows a missing read permission).
 
-**Folder picker.** The library editor's "Browse" buttons use `POST /api/stripwolf/v1/admin/filesystem` (Komga's `POST /api/v1/filesystem`,
-admins only; `Application/Scanning/FolderBrowser.cs`). It lists only folders a root could be: inside `LibraryRoots` when set
+**Folder picker.** The library editor's "Browse" buttons use `POST /api/stripwolf/v1/admin/filesystem`
+(admins only; `Application/Scanning/FolderBrowser.cs`). It lists only folders a root could be: inside `LibraryRoots` when set
 (they are then the top level, and every path, links resolved, must stay inside them), never the data folder or anything in it (a
 link to it is left out), no dot folders or `@eaDir`, at most 2,000 entries. Folders the server may not read are listed with
 `readable: false` instead of being hidden, so a permission problem is visible where the folder is picked. Picking only fills the
@@ -397,7 +398,7 @@ paused. It is not saved at a stop: what is left has to be asked for again.
 - **Brute force**: failed logins are rate limited per client address (IPv6 per /64) and per account, in memory and bounded: 5 free attempts, then an exponential delay (at most 15 minutes per address, 1 minute per account). A blocked client gets 429 with `Retry-After` and its credentials are not checked. Unknown emails cost the same PBKDF2 work as wrong passwords.
 - **Access log**: requests without a signed-in user (sign-in page, wrong passwords and API keys, scanners) are noted per address and day by `AccessLogMiddleware` right after the authentication, counted in memory and written once a minute, bounded in rows, paths and days; signed-in requests only mark their address. Admin page **Access attempts**, off with `AccessLog:Enabled=false` (docs/access-log.md).
 - **CSRF**: cookie-authenticated unsafe methods must carry the header `X-Requested-With: XMLHttpRequest`; API-key and Basic requests are not affected.
-- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above), `POST /api/stripwolf/v1/helper/pair` (a one-time code for a helper; limited the same way), `GET` and `POST /api/stripwolf/v1/helper-mode` (`GET` only says whether a new server may become a helper; `POST` makes it one, only on the server's own computer and while no user exists, docs/helpers.md), `POST /api/stripwolf/v1/account-setup/check` and `POST /api/stripwolf/v1/account-setup` (a one-time setup link with which a user chooses their own password; rate limited, see "Setup links" below), and `GET` and `POST /api/stripwolf/v1/password-reset` (`GET` only says whether a reset is possible; `POST` answers 404 unless `ResetAdminPassword` made a code at this start, needs that code and is rate limited). While the database is
+- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET` and `POST /api/stripwolf/v1/claim` (`POST` only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above), `POST /api/stripwolf/v1/helper/pair` (a one-time code for a helper; limited the same way), `GET` and `POST /api/stripwolf/v1/helper-mode` (`GET` only says whether a new server may become a helper; `POST` makes it one, only on the server's own computer and while no user exists, docs/helpers.md), `POST /api/stripwolf/v1/account-setup/check` and `POST /api/stripwolf/v1/account-setup` (a one-time setup link with which a user chooses their own password; rate limited, see "Setup links" below), and `GET` and `POST /api/stripwolf/v1/password-reset` (`GET` only says whether a reset is possible; `POST` answers 404 unless `ResetAdminPassword` made a code at this start, needs that code and is rate limited). While the database is
   missing or damaged at start, a separate recovery server runs instead (docs/backup.md, "Recovery page"): its page and
   `GET /api/stripwolf/v1/recovery/status` are public, its other calls need the recovery code or the container's admin, every other API
   path answers 503. While the server prepares its start, a separate starting page runs (docs/backup.md, "Starting page"): its page and
@@ -551,7 +552,7 @@ scan, and the next scan stopped at the same book again). Hashing and analysis of
 artwork is logged and counted as a scan error; the folder is kept as it was and the rest of the scan, analysis included, goes on.
 Cover generation failures leave the book READY without a cover (logged).
 
-One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/stripwolf/v1/admin/libraries/{id}/scan`, Komga's `POST /api/v1/libraries/{id}/scan`), on each library's interval, and for the changed folders when the file watcher saw changes (see "Watching libraries").
+One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/stripwolf/v1/admin/libraries/{id}/scan`), on each library's interval, and for the changed folders when the file watcher saw changes (see "Watching libraries").
 
 ### Stopping and starting again
 
@@ -1026,7 +1027,7 @@ changed: `GetPageInfosAsync` marks a page `Skip` when its hash has a skipping de
 (`PageHashSql.Skipped`, the primary key and `ix_media_page_hash`), unless every page of the book would be skipped. The StripWolf API
 sends it as the page field `skip`; the browser reader skips it like a ComicInfo `Deleted` page; a cover is not made from it (see "Covers"); the page keeps its number, is
 still served, and read progress counts it as before. Turning the option off stops the skipping and the hashing; the stored hashes
-stay. Endpoints: `docs/stripwolf-api.md`, "Repeated pages", and Komga's `/api/v1/page-hashes`.
+stay. Endpoints: `docs/stripwolf-api.md`, "Repeated pages".
 
 ### Panels
 
@@ -1293,8 +1294,8 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
 
 ## APIs
 
-- **Komga API** (`StripWolf.Server.KomgaApi`): `/api/v1/...`, `/api/v2/...`, `/sse/v1/events` and `/api/logout`, strictly Komga's field names, paging object, sort syntax (`sort=metadata.titleSort,asc`) and search conditions (`POST /api/v1/series/list`, `POST /api/v1/books/list`). `docs/komga-compatibility.md` lists every endpoint and its state. `GET /api/v1/actuator/info` returns `build.version`.
-- **StripWolf API** (`StripWolf.Server.StripWolfApi`), everything under `/api/stripwolf/v1/`: every Komga endpoint again (the former `/api/v1/X` and `/api/v2/X` are both `/api/stripwolf/v1/X`; `logout` and `events` replace `/api/logout` and `/sse/v1/events`) with the StripWolf fields, plus the extensions, designed for few round trips and small payloads:
+- **Komga API** (`StripWolf.Server.KomgaApi`): `/api/v1/...`, `/api/v2/...`, `/sse/v1/events` and `/api/logout`, strictly Komga's field names, paging object, sort syntax (`sort=metadata.titleSort,asc`) and search conditions (`POST /api/v1/series/list`, `POST /api/v1/books/list`). `docs/komga-compatibility.md` lists every endpoint and its state.
+- **StripWolf API** (`StripWolf.Server.StripWolfApi`), everything under `/api/stripwolf/v1/`: every endpoint of the Komga API again (the former `/api/v1/X` and `/api/v2/X` are both `/api/stripwolf/v1/X`; `logout` and `events` replace `/api/logout` and `/sse/v1/events`) with the StripWolf fields, plus the extensions, designed for few round trips and small payloads:
   - `GET capabilities`: server version, feature flags and limits, so the client can detect this server.
   - `GET sync`: without a cursor a paged full pass over everything the user can see; with `since={cursor}` every series, book, read-progress change and deletion since the cursor, with the next cursor (replaces one `GET /books/{id}` per book). A too old cursor or an access change answers `resync`.
   - `GET libraries/{id}/series`: the whole library as compact rows (id, title, sort title, counts, cover ETag) in one compressed response.

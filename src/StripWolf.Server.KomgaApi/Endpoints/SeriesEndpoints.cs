@@ -99,27 +99,6 @@ public static class SeriesEndpoints
             var user = context.CurrentUser();
             return await progress.MarkSeriesUnreadAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         });
-
-        group.MapPost("/{id}/analyze", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
-        {
-            var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new AnalyzeSeriesTask(libraryId, id, Asked: true));
-            return Results.Accepted();
-        }).RequireAuthorization(Policies.Admin);
-
-        group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
-        {
-            var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new RefreshSeriesMetadataTask(libraryId, id, Asked: true));
-            return Results.Accepted();
-        }).RequireAuthorization(Policies.Admin);
-
-        group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, IMetadataRepository metadata) =>
-        {
-            var patch = (await Http.ReadJsonAsync<SeriesMetadataUpdateDto>(context)).ToDomain();
-            patch = patch with { Genres = Http.Lower(patch.Genres), Tags = Http.Lower(patch.Tags), SharingLabels = Http.Lower(patch.SharingLabels) };
-            return await metadata.PatchSeriesAsync(id, patch, LibraryAccess.All, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
-        }).RequireAuthorization(Policies.Admin);
     }
 
     /// <summary>Komga's default: by title sort, unless a full-text search ranks by relevance</summary>

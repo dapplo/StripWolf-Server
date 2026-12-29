@@ -23,7 +23,7 @@ public interface IUserRepository
     /// <summary>All users sorted by email</summary>
     Task<List<User>> ListAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Applies <c>PATCH /api/v2/users/{id}</c>; null when the user does not exist</summary>
+    /// <summary>Changes the given fields of a user; null when the user does not exist</summary>
     Task<User?> UpdateAsync(string userId, UserUpdate update, CancellationToken cancellationToken = default);
 
     /// <summary>Replaces the password hash; false when the user does not exist</summary>

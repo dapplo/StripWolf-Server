@@ -39,7 +39,7 @@ public sealed class LibraryPriorityServerTests
         Assert.Null(komga["backgroundPriority"]);
         await server.WaitForIdleAsync();
 
-        (await client.DeleteAsync($"/api/v1/libraries/{id}", Ct)).EnsureSuccessStatusCode();
+        (await client.DeleteAsync($"/api/stripwolf/v1/admin/libraries/{id}", Ct)).EnsureSuccessStatusCode();
         Assert.Equal(LibraryPriority.Normal, priorities.Of(id));
     }
 }

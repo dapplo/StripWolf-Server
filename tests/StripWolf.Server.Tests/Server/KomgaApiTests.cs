@@ -1,5 +1,9 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using StripWolf.Server.Web.Security;
 
 namespace StripWolf.Server.Tests.Server;
 
@@ -89,7 +93,7 @@ public class KomgaApiTests(ScannedServer server) : IClassFixture<ScannedServer>
     }
 
     [Fact]
-    public async Task User_roles_are_Komga_roles_and_StripWolf_roles_survive_a_Komga_patch()
+    public async Task User_roles_are_Komga_roles()
     {
         using var admin = server.Admin();
         var me = await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users/me", Ct));
@@ -97,29 +101,51 @@ public class KomgaApiTests(ScannedServer server) : IClassFixture<ScannedServer>
         Assert.Contains("ADMIN", roles);
         Assert.DoesNotContain("UPLOAD", roles);
         Assert.DoesNotContain("BOOK_REPLACE", roles);
+    }
 
-        // give the reader UPLOAD through the StripWolf API, then patch its roles through Komga's
-        var patch = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/users/{server.ReaderId}", new { roles = new[] { "PAGE_STREAMING", "UPLOAD" } }, Ct);
-        Assert.True(patch.IsSuccessStatusCode, await patch.Content.ReadAsStringAsync(Ct));
-        try
+    /// <summary>Komga's administration and editing live only in the StripWolf API: here everything that writes is the caller's own</summary>
+    [Fact]
+    public void Nothing_but_the_callers_own_account_and_progress_can_be_changed()
+    {
+        var endpoints = server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText is { } path && (path.StartsWith("/api/v1/", StringComparison.Ordinal) || path.StartsWith("/api/v2/", StringComparison.Ordinal)))
+            .ToList();
+        Assert.NotEmpty(endpoints);
+        Assert.DoesNotContain(endpoints, e => e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(data => data.Policy == Policies.Admin));
+        Assert.DoesNotContain(endpoints, e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null);
+
+        var writes = endpoints.SelectMany(e => e.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods
+            .Where(method => method != "GET").Select(method => $"{method} {e.RoutePattern.RawText!.TrimEnd('/')}"));
+        Assert.Equal(new[]
         {
-            var komgaPatch = await admin.PatchAsJsonAsync($"/api/v2/users/{server.ReaderId}", new { roles = new[] { "PAGE_STREAMING", "FILE_DOWNLOAD" } }, Ct);
-            Assert.True(komgaPatch.IsSuccessStatusCode, await komgaPatch.Content.ReadAsStringAsync(Ct));
+            "DELETE /api/v1/books/{id}/read-progress",
+            "DELETE /api/v1/series/{id}/read-progress",
+            "DELETE /api/v2/users/me/api-keys/{keyId}",
+            "PATCH /api/v1/books/{id}/read-progress",
+            "PATCH /api/v2/users/me/password",
+            "POST /api/v1/books/list", // a search
+            "POST /api/v1/series/list",
+            "POST /api/v1/series/list/alphabetical-groups",
+            "POST /api/v1/series/{id}/read-progress",
+            "POST /api/v1/users/logout",
+            "POST /api/v2/users/me/api-keys",
+        }, writes.Order(StringComparer.Ordinal));
+    }
 
-            var komgaUsers = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users", Ct))).AsArray();
-            var komgaReader = komgaUsers.First(user => user!["id"]!.GetValue<string>() == server.ReaderId)!;
-            Assert.Equal(["FILE_DOWNLOAD", "PAGE_STREAMING", "USER"], komgaReader["roles"]!.AsArray().Select(r => r!.GetValue<string>()).Order());
-
-            var users = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/users", Ct))).AsArray();
-            var reader = users.First(user => user!["id"]!.GetValue<string>() == server.ReaderId)!;
-            var all = reader["roles"]!.AsArray().Select(r => r!.GetValue<string>()).ToList();
-            Assert.Contains("UPLOAD", all);
-            Assert.Contains("FILE_DOWNLOAD", all);
-        }
-        finally
-        {
-            await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/users/{server.ReaderId}", new { roles = new[] { "PAGE_STREAMING" } }, Ct);
-        }
+    [Theory]
+    [InlineData("DELETE", "/api/v1/libraries/{0}")]
+    [InlineData("POST", "/api/v1/libraries/{0}/scan")]
+    [InlineData("POST", "/api/v1/collections")]
+    [InlineData("GET", "/api/v2/users")]
+    public async Task Administration_is_refused_even_to_an_admin(string method, string template)
+    {
+        using var admin = server.Admin();
+        var library = (await TestServer.JsonAsync(await admin.GetAsync("/api/v1/libraries", Ct)))[0]!["id"]!.GetValue<string>();
+        using var request = new HttpRequestMessage(new HttpMethod(method), string.Format(template, library));
+        using var response = await admin.SendAsync(request, Ct);
+        Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, response.StatusCode.ToString());
+        using var still = await admin.GetAsync($"/api/v1/libraries/{library}", Ct);
+        Assert.Equal(HttpStatusCode.OK, still.StatusCode);
     }
 
     [Fact]

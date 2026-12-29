@@ -36,8 +36,8 @@ python3 report.py --chart chart.png --chart-runs komga-large-1,sw-large-1 --char
 
 1. Restores the library (`genlib.py restore`), drops the page cache, starts the server with an empty data directory and
    samples `/proc/<pid>` every 0.25 s (RSS, CPU time = utime + stime + cutime + cstime of all threads, I/O).
-2. **Startup**: time until `GET /api/v1/claim` answers 200; idle RSS 10 s later. Claims the server (`POST /api/v1/claim`).
-3. **First scan**: creates the library with `POST /api/v1/libraries` (`{"name", "root"}`, every other option at the server's
+2. **Startup**: time until `GET /api/v1/claim` (StripWolf: `/api/stripwolf/v1/claim`) answers 200; idle RSS 10 s later. Claims the server (`POST` to the same address).
+3. **First scan**: creates the library with `POST /api/v1/libraries` (StripWolf: `/api/stripwolf/v1/admin/libraries`; `{"name", "root"}`, every other option at the server's
    default; both servers start a scan on creation) and polls until the server is **done** (below). Then records the CPU time of
    the next 10 s (should be about zero), waits 20 s and records the settled RSS and the data directory size.
 4. **Rescan, nothing changed**: drops the page cache, `POST /api/v1/libraries/{id}/scan`, waits for the scan's log line

@@ -946,7 +946,8 @@ little. Details: [missing-books.md](missing-books.md).
 ## For API clients
 
 The **Komga API** (`/api/v1/...`, `/api/v2/...`) is strictly Komga: Komga's field names, paging and sorting, search conditions
-and status codes, and nothing more, so Komga clients work against it. Authentication is an `X-API-Key` header, HTTP Basic, or the
+and status codes, and nothing more, so Komga clients can browse and read with it. It has no administration and no editing: libraries,
+users, details, covers, collections and read lists are changed in the browser or through the StripWolf API. Authentication is an `X-API-Key` header, HTTP Basic, or the
 browser's session cookie. The remaining deliberate differences are listed in [komga-compatibility.md](komga-compatibility.md);
 sign-in in [api-auth.md](api-auth.md).
 
@@ -1147,7 +1148,7 @@ settings stay in the container's configuration.
   are download only.
 - **Kobo and KOReader sync** are not implemented (the roles exist only for Komga compatibility).
 - Komga's library options **Mylar series.json**, **KOReader hashes** and **repair extensions** are
-  accepted and stored (Komga clients send them) but have no effect; the library editor does not show them.
+  accepted and stored by the API but have no effect; the library editor does not show them.
 - **Age restrictions** per user are enforced by the server but can only be set through the API, not in the browser's user
   editor (shelves are the browser's way to limit what a user sees).
 - Komga's v2 referential lists other than authors (`/api/v2/genres`, …) are not implemented.

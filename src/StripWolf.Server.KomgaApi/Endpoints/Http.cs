@@ -25,8 +25,4 @@ public static class Http
     public static KomgaPage<SeriesDto> Restrict(ResultPage<Series> page, AuthenticatedUser user) => page.ToDto(series => Restrict(series, user));
 
     public static KomgaPage<BookDto> Restrict(ResultPage<Book> page, AuthenticatedUser user) => page.ToDto(book => Restrict(book, user));
-
-    /// <summary>Komga stores genres, tags and sharing labels lowercased (<c>lowerNotBlank</c>)</summary>
-    public static Domain.Optional<IReadOnlyList<string>?> Lower(Domain.Optional<IReadOnlyList<string>?> values) =>
-        values.IsSet && values.Value is { } list ? new Domain.Optional<IReadOnlyList<string>?>(list.Select(value => value.ToLowerInvariant()).ToList()) : values;
 }

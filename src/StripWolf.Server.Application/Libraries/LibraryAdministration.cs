@@ -4,8 +4,7 @@ namespace StripWolf.Server.Application.Libraries;
 
 /// <summary>
 /// An admin's changes to the libraries: creating, changing and deleting one, with the rules for their settings and the work that
-/// follows. Both APIs use it, so a library behaves the same whichever API changed it; an API that does not know a setting leaves it
-/// at its default or as it is.
+/// follows
 /// </summary>
 public sealed class LibraryAdministration(
     ILibraryRepository libraries,
