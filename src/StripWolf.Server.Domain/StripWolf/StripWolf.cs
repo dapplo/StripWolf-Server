@@ -103,6 +103,12 @@ public static class StripWolfFeatures
 
     /// <summary>The caller's own bookmarks on pages (docs/stripwolf-api.md, "Page bookmarks"), also in <c>sync</c></summary>
     public const string PageBookmarks = "pageBookmarks";
+
+    /// <summary>What the caller still wants to read and the series they set aside (docs/stripwolf-api.md, "Want to read and set aside")</summary>
+    public const string ReadingMarks = "readingMarks";
+
+    /// <summary>What the caller read and when (docs/stripwolf-api.md, "Reading history")</summary>
+    public const string ReadingHistory = "readingHistory";
 }
 
 /// <summary>

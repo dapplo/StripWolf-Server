@@ -208,6 +208,9 @@ public sealed class ScanTests
         await db.Scan.ApplySeriesMetadataAsync(whole.SeriesId, new SeriesMetadataInput { SharingLabels = ["kids"] }, Ct);
         var other = await db.AddSeriesAsync(library, "Fantasio", 5, "55555");
         await db.Scan.ApplySeriesMetadataAsync(other.SeriesId, new SeriesMetadataInput { SharingLabels = ["family"] }, Ct);
+        // what a user marked goes the same way
+        var user = (await db.AddUserAsync()).Id;
+        await db.Marks.ApplyAsync(user, [new ReadingMarkChange(ReadingMarkKind.WantToRead, other.SeriesId, null, true, T0)], LibraryAccess.All, Ct);
         var url = library.Root + "/Spirou";
         var gone = new HashSet<string>(StringComparer.Ordinal);
 
@@ -224,6 +227,7 @@ public sealed class ScanTests
         var fantasio = library.Root + "/Fantasio";
         gone.Add($"{fantasio}/55555.cbz");
         await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(split, "Spirou Spezial", T0), Books(split, "333", "4444", "55555"), Ct, gone.Contains);
+        Assert.Contains(await db.Marks.ListAsync(user, LibraryAccess.All, Ct), mark => mark.SeriesId == half.SeriesId);
         Assert.Equal(["family", "kids"], (await LabelsAsync(db, half.SeriesId)).Order(StringComparer.Ordinal));
 
         // a new book among moved ones: a new series without labels, as before

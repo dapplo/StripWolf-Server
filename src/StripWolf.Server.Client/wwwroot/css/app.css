@@ -373,6 +373,15 @@ progress::-moz-progress-bar { background: var(--accent); }
 
 /* shelves (horizontal rows on home) */
 .shelf { margin-bottom: 28px; }
+/* takes a card out of its list (CardDismiss.razor); the tick of the selection has the same place, no list has both */
+.card-dismiss {
+    position: absolute; top: 6px; left: 6px; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+    border: 0; border-radius: 50%; color: #fff; background: rgb(0 0 0 / 62%); cursor: pointer;
+}
+.card-dismiss:hover { background: rgb(0 0 0 / 85%); }
+.card-dismiss svg { width: 18px; height: 18px; }
+@media (hover: hover) { .card-dismiss { opacity: 0; } .card:hover .card-dismiss, .card-dismiss:focus-visible { opacity: 1; } }
+.shelf-head h2 a { color: inherit; }
 .shelf-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
 .shelf-head h2 { margin: 0; flex: 1; }
 .shelf-head h2 .chip { margin-left: 8px; vertical-align: middle; font-weight: 500; }
@@ -505,7 +514,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .detail .btn-row + .panel { margin-top: 16px; }
 /* the action row of a book or series: icons, a menu at the end (Components/ActionMenu.razor), and what is going on after it */
 .btn.icon-only { width: 40px; padding: 0; }
-.btn.icon-only.kept { color: var(--accent); }
+.btn.icon-only.kept, .btn.icon-only.on { color: var(--accent); }
 .row-note { order: 1; }
 .phone-only { display: none !important; }
 .more-actions .menu-popup { width: 290px; }
@@ -545,8 +554,8 @@ progress::-moz-progress-bar { background: var(--accent); }
 .book-row:hover { background: var(--bg-hover); text-decoration: none; }
 .book-row img { width: 48px; height: 72px; object-fit: contain; border-radius: 4px; background: var(--bg-sunken); }
 .book-row .row-progress { width: 120px; }
-.offline-book { display: flex; align-items: center; gap: 4px; }
-.offline-book .book-row { flex: 1; min-width: 0; }
+.offline-book, .history-entry { display: flex; align-items: center; gap: 4px; }
+:is(.offline-book, .history-entry) .book-row { flex: 1; min-width: 0; }
 @media (max-width: 600px) { .book-row .row-progress { width: 60px; } }
 
 /* ---------- tables (administration) ---------- */

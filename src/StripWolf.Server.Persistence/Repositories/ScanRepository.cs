@@ -383,7 +383,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
     /// <summary>
     /// Labels follow books that came into <paramref name="seriesId"/> from other series: every one of those series that has no live
     /// book left hands its labels on (a series merged into another), and with <paramref name="onlyMoved"/> (a new series made only of
-    /// such books, a split) all of them do. Labels are never removed here.
+    /// such books, a split) all of them do. Labels are never removed here. What users marked the series as goes along the same way.
     /// </summary>
     private static void InheritLabels(DbSession session, string seriesId, IEnumerable<string> sources, bool onlyMoved, DateTime now)
     {
@@ -404,6 +404,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 """);
             copy.P("$to", seriesId).P("$from", source);
             copied += copy.ExecuteNonQuery();
+            ReadingMarkSql.CarrySeries(session, source, seriesId);
         }
         if (copied > 0)
         {
@@ -847,7 +848,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
 
     /// <summary>
     /// A new book whose file hash equals the hash of a book in the trash (a copy to another place that changed the file time, then the
-    /// original deleted): when no other live book has that hash and the new book has no state of its own yet (no read progress, page bookmark, read
+    /// original deleted): when no other live book has that hash and the new book has no state of its own yet (no read progress, page bookmark, mark, read
     /// list, edited metadata, upload or replacement), the trashed book takes over the new file (path, library, series, name) and is
     /// restored, keeping its id, read progress, metadata, covers and lists; the new book row is removed. Labels follow as in a scan
     /// (an emptied series hands its labels on). Null when nothing was taken over, else the kept book and the thumbnail files of the
@@ -865,6 +866,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                   AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id)
                   AND NOT EXISTS (SELECT 1 FROM read_progress rp WHERE rp.book_id = b.id)
                   AND NOT EXISTS (SELECT 1 FROM page_bookmark pb WHERE pb.book_id = b.id AND pb.deleted = 0)
+                  AND NOT EXISTS (SELECT 1 FROM reading_mark_book mb WHERE mb.book_id = b.id AND mb.set_date IS NOT NULL)
                   AND NOT EXISTS (SELECT 1 FROM readlist_book rb WHERE rb.book_id = b.id)
                   AND NOT EXISTS (SELECT 1 FROM book_metadata m WHERE m.book_id = b.id AND (m.title_lock OR m.summary_lock OR m.number_lock OR m.number_sort_lock
                       OR m.release_date_lock OR m.authors_lock OR m.tags_lock OR m.isbn_lock OR m.links_lock))

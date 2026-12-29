@@ -36,7 +36,7 @@ public static class BookEndpoints
         {
             var user = context.CurrentUser();
             var libraryIds = Http.Values(context, "library_id");
-            var page = await books.OnDeckAsync(user.Id, user.Access, Http.Paging(context, withSort: false), libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted);
+            var page = await books.OnDeckAsync(user.Id, user.Access, Http.Paging(context, withSort: false), libraryIds.Count > 0 ? libraryIds : null, cancellationToken: context.RequestAborted);
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 

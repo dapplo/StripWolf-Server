@@ -683,6 +683,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
 
         using var client = server.Uploader();
         Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.PatchAsJsonAsync($"/api/stripwolf/v1/books/{originalId}/read-progress", new { page = 2 }, Ct)));
+        Assert.Equal(HttpStatusCode.OK, await StatusOfAsync(client.PutAsJsonAsync("/api/stripwolf/v1/reading-marks", new { items = new[] { new { mark = "wantToRead", set = true, bookId = originalId } } }, Ct)));
         var cursor = await CursorAsync(client);
 
         // A read-only original needs a writable target library
@@ -698,6 +699,10 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.True(File.Exists(Path.Combine(server.UploadsPath, "Alpha", "Alpha 001 (fixed).cbz")));
         Assert.Equal(originalBytes, await File.ReadAllBytesAsync(originalPath, Ct));
         Assert.Equal(2, replacement["readProgress"]!["page"]!.GetValue<int>());
+        // what the reader marked and read goes along too
+        var newId = replacement["id"]!.GetValue<string>();
+        Assert.Equal(newId, (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/reading-marks", Ct)))[0]!["bookId"]!.GetValue<string>());
+        Assert.Equal(newId, (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/reading-history", Ct)))["content"]![0]!["book"]!["id"]!.GetValue<string>());
         var carried = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{replacement["id"]!.GetValue<string>()}/bookmarks", Ct));
         Assert.Equal("end", Assert.Single(carried.AsArray())!["note"]!.GetValue<string>());
 

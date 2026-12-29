@@ -51,7 +51,7 @@ in the Komga API; `authors` here is Komga's v2 list. All paths below are relativ
 | Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST admin/users`, `PATCH`/`DELETE admin/users/{id}`, `PATCH admin/users/{id}/password` (admins: any user's; a user changes their own with `users/me/password`); StripWolf: `POST admin/users` without a password, `GET admin/users/setup-links`, `POST`/`DELETE admin/users/{id}/setup-link`, `POST account-setup/check` and `POST account-setup` (anonymous): setup links, with which a user chooses their own password (`docs/api-auth.md`, "Setup links") |
 | Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash`, `POST admin/filesystem` (the folder picker) |
 | Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `/metadata/refresh`, `POST admin/series/{id}/file-details` |
-| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, StripWolf's `GET books/new` ("Recent lists" below), `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details`, `GET`/`POST`/`DELETE admin/books/{id}/smaller`, `POST admin/books/{id}/smaller/keep` |
+| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck` (without the series set aside), StripWolf's `GET books/new` ("Recent lists" below) and `GET books/keep-reading` ("Want to read and set aside"), `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details`, `GET`/`POST`/`DELETE admin/books/{id}/smaller`, `POST admin/books/{id}/smaller/keep` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
 | Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
 | Thumbnails | for `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`: `GET .../thumbnail`, `GET`/`POST .../thumbnails`, `GET`/`DELETE .../thumbnails/{thumbnailId}`, `PUT .../thumbnails/{thumbnailId}/selected`; `GET readlists/{id}/thumbnail` and `collections/{id}/thumbnail` answer 404 when no poster is selected and no member has a cover (Komga sends an all-black mosaic) |
@@ -122,7 +122,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers", "recentLists", "pageBookmarks"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers", "recentLists", "pageBookmarks", "readingMarks", "readingHistory"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -161,7 +161,7 @@ from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fie
 only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below. `serverSync`: "Sync source" below. `imports`: "Import folders" below.
 `repeatedPages`: pages carry `skip` and `page-hashes` exists (see "Repeated pages"). `uploadCheck`: `POST uploads/check` exists (see
 "Checking for duplicates before an upload"). `covers`: `books/{id}/cover` and `series/{id}/cover` (see "Covers"). `pageBookmarks`: the endpoints
-of "Page bookmarks" below, and `bookmarks` in `sync`.
+of "Page bookmarks" below, and `bookmarks` in `sync`. `readingMarks`: "Want to read and set aside". `readingHistory`: "Reading history".
 
 ## GET sync
 
@@ -1095,6 +1095,56 @@ PUT /api/stripwolf/v1/bookmarks
 The batch works like `PUT read-progress` (at most 1000 items, the same `status` values, the newest change of a page wins, future
 timestamps count as now). The server remembers removals too, so an older bookmark another device made offline does not come back:
 it is `stale` with `current: null`. An absent `note` keeps the note.
+
+## Want to read and set aside
+
+Two marks of a user's own. `wantToRead` on a book or a series: what they still want to read. `setAside` on a series: they do not go on
+with it now, so it stays out of `GET books/keep-reading` and this API's `GET books/ondeck`. Nobody else sees them, admins included, and the
+Komga API knows nothing of them (its `ondeck` stays Komga's). Feature: `readingMarks`.
+
+| Endpoint | |
+|---|---|
+| `GET /api/stripwolf/v1/reading-marks` | the caller's marks: a list of `{"mark": "wantToRead", "seriesId": null, "bookId": "...", "created": "..."}` |
+| `PUT /api/stripwolf/v1/reading-marks` | sets and takes away marks, one or a batch made offline |
+| `GET /api/stripwolf/v1/want-to-read?library_id=&page=&size=` | the books and series the caller wants to read, the one marked last first: a page of `{"book": BookDto or null, "series": SeriesDto or null, "added": "..."}` |
+| `GET /api/stripwolf/v1/books/keep-reading?library_id=&page=&size=` | the books in progress, the one read last first, without the series set aside |
+
+Reading ends a mark by itself, nobody has to clean up:
+
+- a book leaves "want to read" when it is read to the end after it was marked; marking a finished book means reading it again
+- a series leaves it when all its books are read; it is back when a new book arrives or one is marked unread
+- a series is no longer set aside once the caller reads in it again
+
+```http
+PUT /api/stripwolf/v1/reading-marks
+{"items":[
+  {"mark":"wantToRead","set":true,"bookId":"0SFXZ4M8W2K7T"},
+  {"mark":"setAside","set":true,"seriesId":"0SFXZ9Q8R7S6T","timestamp":"2026-12-28T21:12:00Z"}
+]}
+```
+```json
+{"results":["applied","stale"]}
+```
+
+At most 500 items, each with exactly one of `seriesId` and `bookId` (`setAside` only with a series; otherwise 400). The newest change
+of a mark wins, removals included; `timestamp` is for changes made offline (absent or in the future: now). `stale`: the server has a
+newer change; `notFound`: no such book or series for this user. Marks are not part of `GET sync`: a client reads `GET reading-marks`
+after sending its own changes.
+
+## Reading history
+
+What the caller read and when. Feature: `readingHistory`.
+
+| Endpoint | |
+|---|---|
+| `GET /api/stripwolf/v1/reading-history?page=&size=` | a page of entries, newest first |
+| `DELETE /api/stripwolf/v1/reading-history/{id}` | removes one, **204**; **404** when the caller has no such entry |
+| `DELETE /api/stripwolf/v1/reading-history` | removes all of the caller's |
+
+An entry is `{"id", "book": BookDto, "started", "ended", "fromPage", "toPage", "completed"}`. The server writes it from the reading
+progress it gets, from any client: progress in the same book within 3 hours belongs to the same entry, after that a new one begins.
+Marking books or series as read by hand is no reading and leaves no entry. Removing entries changes no reading progress.
+Reading from before the server had a history is not in it.
 
 ## Bulk actions
 

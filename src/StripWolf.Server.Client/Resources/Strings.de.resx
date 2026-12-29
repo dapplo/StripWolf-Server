@@ -3055,4 +3055,25 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="CompareZoomOut" xml:space="preserve"><value>Verkleinern</value></data>
   <data name="ComparePixels" xml:space="preserve"><value>{0} × {1} Pixel</value></data>
   <data name="CompareTooSmall" xml:space="preserve"><value>Dieser Bildschirm ist zu klein, um zwei Comics zu vergleichen. Öffne diese Seite auf einem Tablet oder Computer.</value></data>
+  <data name="WantToRead" xml:space="preserve"><value>Will ich lesen</value></data>
+  <data name="WantToReadHint" xml:space="preserve"><value>Die Bücher und Serien, die du mit dem Stern markiert hast</value></data>
+  <data name="WantToReadAdd" xml:space="preserve"><value>Zu „Will ich lesen“ hinzufügen</value></data>
+  <data name="WantToReadRemove" xml:space="preserve"><value>Aus „Will ich lesen“ entfernen</value></data>
+  <data name="WantToReadAdded" xml:space="preserve"><value>Zu „Will ich lesen“ hinzugefügt</value></data>
+  <data name="WantToReadRemoved" xml:space="preserve"><value>Aus „Will ich lesen“ entfernt</value></data>
+  <data name="WantToReadEmpty" xml:space="preserve"><value>Noch nichts hier. Der Stern auf der Seite eines Buchs oder einer Serie setzt es auf diese Liste, und wenn du es gelesen hast, verschwindet es von ihr.</value></data>
+  <data name="SetAside" xml:space="preserve"><value>Serie zurückstellen</value></data>
+  <data name="SetAsideHint" xml:space="preserve"><value>Lässt die Serie aus „Weiterlesen“ und „Als Nächstes“ weg, bis du wieder darin liest</value></data>
+  <data name="SetAsideDone_1" xml:space="preserve"><value>„{0}“ ist zurückgestellt. Die Serie kommt wieder, wenn du darin weiterliest.</value></data>
+  <data name="SetAsideUndo" xml:space="preserve"><value>Serie wieder aufnehmen</value></data>
+  <data name="SetAsideUndone" xml:space="preserve"><value>Die Serie wird wieder angezeigt</value></data>
+  <data name="ReadingHistory" xml:space="preserve"><value>Leseverlauf</value></data>
+  <data name="HistoryEmpty" xml:space="preserve"><value>Noch nichts hier. Ab jetzt zeigt diese Seite, was du wann gelesen hast.</value></data>
+  <data name="HistoryFinished" xml:space="preserve"><value>Zu Ende gelesen</value></data>
+  <data name="HistoryRemove" xml:space="preserve"><value>Aus dem Verlauf entfernen</value></data>
+  <data name="ClearHistory" xml:space="preserve"><value>Verlauf löschen</value></data>
+  <data name="ClearHistoryHint" xml:space="preserve"><value>Entfernt alles aus deinem Leseverlauf. Welche Bücher du gelesen hast und wo du stehst, bleibt.</value></data>
+  <data name="HistoryPages_2" xml:space="preserve"><value>Seiten {0}–{1}</value></data>
+  <data name="Today" xml:space="preserve"><value>Heute</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Gestern</value></data>
 </root>

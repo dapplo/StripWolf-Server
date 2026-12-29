@@ -204,6 +204,11 @@ public sealed class ReadProgressRepository(Database database) : IReadProgressRep
             }
         }
 
+        // where they were: the page a new entry of the reading history begins at (a finished book begins again)
+        var before = session.Command("SELECT page FROM read_progress WHERE user_id = $u AND book_id = $b AND completed = 0");
+        before.P("$u", userId).P("$b", bookId);
+        var fromPage = before.ExecuteScalar() is long stood ? (int)stood : 1;
+
         var upsert = session.Command("""
             INSERT INTO read_progress (user_id, book_id, page, completed, read_date, device_id, device_name, created_date, last_modified_date)
             VALUES ($u, $b, $page, $completed, $t, $device, $deviceName, $t, $t)
@@ -213,6 +218,8 @@ public sealed class ReadProgressRepository(Database database) : IReadProgressRep
         upsert.P("$u", userId).P("$b", bookId).P("$page", page).P("$completed", completed).P("$t", timestamp)
             .P("$device", update.DeviceId).P("$deviceName", update.DeviceName);
         upsert.ExecuteNonQuery();
+        // only a completion without a page and a device is a "mark as read" without reading
+        ReadingHistoryRepository.Record(session, userId, bookId, fromPage, page, completed, timestamp, byHand: update.Page is null && update.DeviceId.Length == 0);
         Finish(session, userId, seriesId, [bookId]);
         return new ReadProgressResult(ReadProgressOutcome.Applied, Get(session, userId, bookId, LibraryAccess.All));
     }

@@ -23,6 +23,7 @@ builder.Services.AddScoped<Session>();
 builder.Services.AddScoped<Toaster>();
 builder.Services.AddScoped<Interop>();
 builder.Services.AddScoped<Prefs>();
+builder.Services.AddScoped<MyMarks>();
 builder.Services.AddScoped<OfflineBooks>();
 // The UI language is chosen in js/language.js before Blazor starts (Blazor.start applicationCulture)
 builder.Services.AddScoped<LanguageChoice>();

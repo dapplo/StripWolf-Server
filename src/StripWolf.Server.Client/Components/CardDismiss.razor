@@ -1,0 +1,12 @@
+@* The small button on a card's cover that takes the card out of its list *@
+<button type="button" class="card-dismiss" aria-label="@($"{Label}: {Title}")" title="@Label" @onclick="OnDismiss" data-testid="card-dismiss"><Icon Name="close" /></button>
+
+@code {
+    /// <summary>What it does, such as "Set aside"</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The book or series of the card</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter] public EventCallback OnDismiss { get; set; }
+}

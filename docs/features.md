@@ -582,6 +582,11 @@ on they show how many comics and series are new since, on every device you sign 
 takes it back). An admin can also clear them for everyone under Customize (useful after the first scan) and undo that. No
 books are deleted, and the Komga API's lists stay as Komga's.
 
+**Want to read** is each user's own list: the star on a book's or series' page, or "Want to read" for a selection, puts it there. It is
+a row on the home page and a page in the menu, and reading ends it by itself. A series can be **set aside**: it stays out of
+"Keep reading" and "Up next" until you read in it again. **Reading history** lists what you read and when, by day; you can remove
+entries or clear it. All three are private to the user and part of the StripWolf API; the Komga API does not have them.
+
 The library button next to **Customize** (with more than one library) narrows the whole home page, every row, to the libraries you
 tick; **Only** keeps just one. The choice is saved per user in the browser, and a library added later is shown until you untick it.
 **Mark new as seen** still counts for every library, also those not shown.

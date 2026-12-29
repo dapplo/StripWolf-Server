@@ -21,8 +21,8 @@ public class HomeLayoutTests
     {
         var layout = HomeLayout.Default.With(HomeRow.RecentlyUpdatedSeries, false).Moved(HomeRow.OnDeck, -1);
         Assert.False(layout.IsDefault);
-        Assert.Equal([HomeRow.OnDeck, HomeRow.KeepReading, HomeRow.RecentlyAddedBooks, HomeRow.RecentlyAddedSeries], layout.Shown);
-        Assert.Equal("OnDeck,KeepReading,RecentlyAddedBooks,RecentlyAddedSeries,-RecentlyUpdatedSeries", layout.ToString());
+        Assert.Equal([HomeRow.OnDeck, HomeRow.KeepReading, HomeRow.WantToRead, HomeRow.RecentlyAddedBooks, HomeRow.RecentlyAddedSeries], layout.Shown);
+        Assert.Equal("OnDeck,KeepReading,WantToRead,RecentlyAddedBooks,RecentlyAddedSeries,-RecentlyUpdatedSeries", layout.ToString());
         Assert.Equal(layout.Rows, HomeLayout.Parse(layout.ToString()).Rows);
     }
 
@@ -32,7 +32,7 @@ public class HomeLayoutTests
         var layout = HomeLayout.Parse("RecentlyAddedSeries,-KeepReading,GoneRow,KeepReading");
         Assert.Equal(new HomeRowChoice(HomeRow.RecentlyAddedSeries, true), layout.Rows[0]);
         Assert.Equal(new HomeRowChoice(HomeRow.KeepReading, false), layout.Rows[1]);
-        Assert.Equal([HomeRow.RecentlyAddedSeries, HomeRow.OnDeck, HomeRow.RecentlyAddedBooks, HomeRow.RecentlyUpdatedSeries], layout.Shown);
+        Assert.Equal([HomeRow.RecentlyAddedSeries, HomeRow.OnDeck, HomeRow.WantToRead, HomeRow.RecentlyAddedBooks, HomeRow.RecentlyUpdatedSeries], layout.Shown);
     }
 
     [Fact]

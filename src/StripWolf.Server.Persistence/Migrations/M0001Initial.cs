@@ -1935,6 +1935,53 @@ internal static class M0001Initial
         """;
 
     /// <summary>
+    /// What the users still want to read and which series they set aside (docs/stripwolf-api.md, "Want to read and set aside"); added in
+    /// place before the first release and run on every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string ReadingMarkSql = """
+        -- mark: WANT_TO_READ or SET_ASIDE. set_date NULL: taken away again, kept so that an older change a device made offline does
+        -- not bring it back. Whether a mark still counts depends on what was read since (Sql/ReadingMarkSql.cs)
+        CREATE TABLE IF NOT EXISTS reading_mark_series (
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            mark TEXT NOT NULL,
+            set_date TEXT NULL,
+            changed_date TEXT NOT NULL,
+            PRIMARY KEY (user_id, series_id, mark)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_reading_mark_series_series ON reading_mark_series (series_id);
+        CREATE TABLE IF NOT EXISTS reading_mark_book (
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            mark TEXT NOT NULL,
+            set_date TEXT NULL,
+            changed_date TEXT NOT NULL,
+            PRIMARY KEY (user_id, book_id, mark)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_reading_mark_book_book ON reading_mark_book (book_id);
+        """;
+
+    /// <summary>
+    /// What the users read and when (docs/stripwolf-api.md, "Reading history"); added in place before the first release and run on every
+    /// open like <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string ReadingHistorySql = """
+        -- one row per time a user read in a book: progress saved without a long pause in between
+        CREATE TABLE IF NOT EXISTS reading_history (
+            id TEXT PRIMARY KEY NOT NULL,
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            started_date TEXT NOT NULL,
+            ended_date TEXT NOT NULL,
+            from_page INTEGER NOT NULL,
+            to_page INTEGER NOT NULL,
+            completed INTEGER NOT NULL
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_reading_history_user ON reading_history (user_id, ended_date);
+        CREATE INDEX IF NOT EXISTS ix_reading_history_book ON reading_history (book_id, user_id, ended_date);
+        """;
+
+    /// <summary>
     /// The damaged pages (docs/architecture.md, "Damaged pages"); added in place before the first release and run on every open like
     /// <see cref="ConversionHistorySql"/>, so it must stay idempotent
     /// </summary>

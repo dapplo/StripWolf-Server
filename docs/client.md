@@ -309,6 +309,8 @@ closing a section keeps them. The e2e steps open a section with `openLibrarySect
 - The user's own bookmarks (`docs/stripwolf-api.md`, "Page bookmarks") are in the same panel (`ReaderBookmarks`), loaded after the
   pages so they never delay the first one, and asked again when the panel opens. `Logic/OwnBookmarks.cs` keeps the list;
   `BookmarkStrip` shows a book's bookmarked pages on the book page and on `/bookmarks`.
+- "Want to read" and "Set series aside" (`docs/stripwolf-api.md`) go through `Services/MyMarks.cs`; pages load the marks with what they
+  show, because reading ends a mark on the server. `/want-to-read` and `/history` are the lists behind them.
 - The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
   `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
 - The search in the app bar has a "Search in" choice at its right end (shown when the user sees more than one library or any

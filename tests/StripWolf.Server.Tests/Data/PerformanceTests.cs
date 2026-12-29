@@ -183,7 +183,7 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         Assert.Equal(100, (await Timed("new series since", () => db.Series.NewAsync(null, user.Id, all, PageRequest.Of(0, 20), Ct, since))).TotalElements);
         await Timed("updated series since", () => db.Series.UpdatedAsync(null, user.Id, all, PageRequest.Of(0, 20), Ct, since));
 
-        var reading = await Timed("in progress", () => db.Books.InProgressAsync(user.Id, all, PageRequest.Of(0, 20), Ct));
+        var reading = await Timed("in progress", () => db.Books.InProgressAsync(user.Id, all, PageRequest.Of(0, 20), cancellationToken: Ct));
         Assert.Equal(200, reading.TotalElements);
 
         var unread = await Timed("unread series count", () => db.Series.SearchAsync(new SearchRequest(new StringCondition(SearchField.ReadStatus, SearchOperator.Is, "UNREAD"), null),

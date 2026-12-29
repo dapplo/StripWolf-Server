@@ -9,6 +9,9 @@ public enum HomeRow
     /// <summary>The next unread book of each series the user has started ("on deck" in Komga)</summary>
     OnDeck,
 
+    /// <summary>The books and series the user still wants to read</summary>
+    WantToRead,
+
     /// <summary>The books added last</summary>
     RecentlyAddedBooks,
 

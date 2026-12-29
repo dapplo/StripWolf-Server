@@ -40,7 +40,7 @@ public sealed class AccessTests
         var search = new SearchRequest(new StringCondition(SearchField.LibraryId, SearchOperator.Is, secret.Id), null);
         Assert.Empty((await db.Series.SearchAsync(search, user.Id, access, PageRequest.Of(0, 20), Ct)).Content);
         Assert.Empty((await db.Books.SearchAsync(search, user.Id, access, PageRequest.Of(0, 20), Ct)).Content);
-        Assert.Empty((await db.Books.OnDeckAsync(user.Id, access, PageRequest.Of(0, 20), [secret.Id], Ct)).Content);
+        Assert.Empty((await db.Books.OnDeckAsync(user.Id, access, PageRequest.Of(0, 20), [secret.Id], cancellationToken: Ct)).Content);
         var all = await db.Series.SearchAsync(SearchRequest.Empty, user.Id, access, PageRequest.Of(0, 20), Ct);
         Assert.Equal([visible.SeriesId], all.Content.Select(s => s.Id));
 

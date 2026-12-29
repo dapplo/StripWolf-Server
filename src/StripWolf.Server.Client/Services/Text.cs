@@ -118,6 +118,7 @@ public static class Text
     {
         HomeRow.KeepReading => KeepReading,
         HomeRow.OnDeck => OnDeck,
+        HomeRow.WantToRead => WantToRead,
         HomeRow.RecentlyAddedBooks => RecentlyAddedBooks,
         HomeRow.RecentlyAddedSeries => RecentlyAddedSeries,
         _ => RecentlyUpdatedSeries,
@@ -128,11 +129,45 @@ public static class Text
     {
         HomeRow.KeepReading => L("KeepReadingHint"),
         HomeRow.OnDeck => L("OnDeckHint"),
+        HomeRow.WantToRead => L("WantToReadHint"),
         HomeRow.RecentlyAddedBooks => L("RecentlyAddedBooksHint"),
         HomeRow.RecentlyAddedSeries => L("RecentlyAddedSeriesHint"),
         _ => L("RecentlyUpdatedSeriesHint"),
     };
     public static string RecentlyAddedSeries => L("RecentlyAddedSeries");
+
+    // want to read, set aside and the reading history
+    public static string WantToRead => L("WantToRead");
+    public static string WantToReadAdd => L("WantToReadAdd");
+    public static string WantToReadRemove => L("WantToReadRemove");
+    public static string WantToReadAdded => L("WantToReadAdded");
+    public static string WantToReadRemoved => L("WantToReadRemoved");
+    public static string WantToReadEmpty => L("WantToReadEmpty");
+    public static string SetAside => L("SetAside");
+    public static string SetAsideHint => L("SetAsideHint");
+    public static string SetAsideDone(string series) => F("SetAsideDone_1", series);
+    public static string SetAsideUndo => L("SetAsideUndo");
+    public static string SetAsideUndone => L("SetAsideUndone");
+    public static string ReadingHistory => L("ReadingHistory");
+    public static string HistoryEmpty => L("HistoryEmpty");
+    public static string HistoryFinished => L("HistoryFinished");
+    public static string HistoryRemove => L("HistoryRemove");
+    public static string ClearHistory => L("ClearHistory");
+    public static string ClearHistoryHint => L("ClearHistoryHint");
+    public static string HistoryPages(int from, int to) => from == to ? PageAlt(to) : F("HistoryPages_2", from, to);
+
+    /// <summary>When it was read: "20:15 – 21:02", or one time when it began and ended in the same minute</summary>
+    public static string HistoryTimes(StripWolf.Server.Contracts.StripWolf.ReadingHistoryDto entry)
+    {
+        var (from, to) = (Time(entry.Started), Time(entry.Ended));
+        return from == to ? to : $"{from} – {to}";
+
+        static string Time(DateTimeOffset value) => LocalTime.ToLocal(value.UtcDateTime).ToString("HH:mm", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>A day's heading: today, yesterday, or its date (both local)</summary>
+    public static string Day(DateTime day, DateTime today) =>
+        day == today ? L("Today") : day == today.AddDays(-1) ? L("Yesterday") : day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     public static string RecentlyUpdatedSeries => L("RecentlyUpdatedSeries");
     public static string ScrollLeft => L("ScrollLeft");
     public static string ScrollRight => L("ScrollRight");
