@@ -238,7 +238,7 @@ CBZ, and `LibraryFiles.Replace` writes a CBZ with new panels over itself where i
 **No empty folders are left behind** (`Infrastructure/FolderLease.cs`). A folder for a new file is opened as a lease, which removes the
 folders it created again when nothing was stored in them (a failed conversion, upload, import or download); deleting a file removes
 the folders this leaves empty. What is left otherwise (a series renamed in the root, files moved away by hand, folders of older
-versions) is swept once an hour by `ImportService`: the empty folders of the import folders and the write folders, `.stripwolf-converted`
+versions) is swept once an hour by `ImportCleaner`: the empty folders of the import folders and the write folders, `.stripwolf-converted`
 included, that have not changed for an hour. Of a writable root only `.stripwolf-converted` is swept: its other folders are the admin's own.
 Never touched: the write or import folder itself, a read-only root, links, other hidden folders, NAS system folders (`@eaDir`), a
 folder in use, and any folder with something in it. Nothing is swept while background work is paused.

@@ -63,8 +63,8 @@ public sealed class RemoteImportTests
         var libraryId = library["id"]!.GetValue<string>();
         (await admin.PostAsync($"{Base}/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await local.WaitForIdleAsync();
-        // the test drives the rounds itself (ImportService.RunOnceAsync): the server's own loop, which saving the folder wakes, would run beside it
-        await local.Services.GetRequiredService<ImportService>().StopAsync(Ct);
+        // the test drives the rounds itself (ImportWorker.RunOnceAsync): the server's own loop, which saving the folder wakes, would run beside it
+        await local.Services.GetRequiredService<ImportWorker>().StopAsync(Ct);
         var importPath = Path.Combine(local.Root, "inbox");
         await TestServer.JsonAsync(await admin.PutAsJsonAsync($"{Base}/admin/imports/folders/{libraryId}", new { path = importPath, mode = "WHEN_SURE" }, Ct));
         return (local, admin, libraryId, importPath);
@@ -207,7 +207,7 @@ public sealed class RemoteImportTests
         Assert.Empty(Directory.EnumerateFiles(importPath, "*.part", SearchOption.AllDirectories));
 
         // from here it is an import like any other
-        await local.Services.GetRequiredService<ImportService>().RunOnceAsync(Ct);
+        await local.Services.GetRequiredService<ImportWorker>().RunOnceAsync(Ct);
         await local.WaitForIdleAsync();
         var items = (await TestServer.JsonAsync(await admin.GetAsync($"{Base}/admin/imports", Ct))).AsArray();
         var item = Assert.Single(items)!;

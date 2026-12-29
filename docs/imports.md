@@ -6,7 +6,7 @@ bought today). The server checks each file put there, finds out which series it 
 **Import folders** on the admin page Libraries (`/admin/libraries?tab=import`) until an admin decides. The import folder never touches the existing collection: files go only
 into the write folder (or the root of a writable library without one), never into a read-only root.
 
-Code: `Application/Imports/ImportService.cs` (the work), `Domain/Imports/ImportPlanner.cs` (the decision, pure),
+Code: `Application/Imports/` (one class per part, see the table in [developer-guide.md](developer-guide.md)), `Domain/Imports/ImportPlanner.cs` (the decision, pure),
 `Persistence/Repositories/ImportRepository.cs` (tables `import_folder`, `import_item`, `import_operation`), endpoints in
 `StripWolfApi/ImportEndpoints.cs` (`docs/stripwolf-api.md`, "Import folders").
 

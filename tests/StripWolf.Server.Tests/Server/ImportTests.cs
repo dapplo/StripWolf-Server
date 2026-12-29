@@ -49,8 +49,8 @@ public sealed class ImportTests
         var libraryId = library["id"]!.GetValue<string>();
         (await admin.PostAsync($"{Base}/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
-        // the test drives the rounds itself (ImportService.RunOnceAsync): the server's own loop, which saving the folder wakes, would run beside it
-        await server.Services.GetRequiredService<ImportService>().StopAsync(Ct);
+        // the test drives the rounds itself (ImportWorker.RunOnceAsync): the server's own loop, which saving the folder wakes, would run beside it
+        await server.Services.GetRequiredService<ImportWorker>().StopAsync(Ct);
         var importPath = Path.Combine(server.Root, "import");
         await TestServer.JsonAsync(await admin.PutAsJsonAsync($"{Base}/admin/imports/folders/{libraryId}", new { path = importPath, mode }, Ct));
         return new Setup(server, admin, libraryId, writePath, importPath);
@@ -66,7 +66,7 @@ public sealed class ImportTests
 
     private static async Task<JsonArray> RoundAsync(Setup setup, string? state = null)
     {
-        await setup.Server.Services.GetRequiredService<ImportService>().RunOnceAsync(Ct);
+        await setup.Server.Services.GetRequiredService<ImportWorker>().RunOnceAsync(Ct);
         await setup.Server.WaitForIdleAsync();
         return (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/imports?state={state ?? ""}", Ct));
     }
@@ -107,7 +107,7 @@ public sealed class ImportTests
         }
     }
 
-    private static string Kept(Setup setup, string relative) => Path.Combine(setup.ImportPath, ImportService.ImportedFolderName, relative);
+    private static string Kept(Setup setup, string relative) => Path.Combine(setup.ImportPath, ImportFiles.ImportedFolderName, relative);
 
     [Fact]
     public async Task Files_that_are_no_comics_move_aside_and_are_deleted_with_the_originals()
@@ -197,7 +197,7 @@ public sealed class ImportTests
     public async Task Empty_folders_of_the_import_and_write_folder_are_removed_after_an_hour()
     {
         await using var setup = await StartAsync();
-        var old = DateTime.UtcNow - ImportService.EmptyFolderAge - TimeSpan.FromMinutes(5);
+        var old = DateTime.UtcNow - ImportCleaner.EmptyFolderAge - TimeSpan.FromMinutes(5);
         string[] empty = [Path.Combine(setup.ImportPath, "Old"), Kept(setup, "Old"), Path.Combine(setup.WritePath, "Old"),
             Path.Combine(setup.WritePath, ".stripwolf-converted", "Old (c)")];
         foreach (var folder in empty)
@@ -212,7 +212,7 @@ public sealed class ImportTests
         Directory.SetLastWriteTimeUtc(inRoot, old);
 
         // once an hour, and at the first round after a start
-        using (var restarted = ActivatorUtilities.CreateInstance<ImportService>(setup.Server.Services))
+        using (var restarted = ActivatorUtilities.CreateInstance<ImportWorker>(setup.Server.Services))
         {
             await restarted.RunOnceAsync(Ct);
         }
@@ -238,7 +238,7 @@ public sealed class ImportTests
         // not at every round
         Assert.Equal("NEEDS_DECISION", Item(await RoundAsync(setup), "Alpha 09.cbz")["state"]!.GetValue<string>());
 
-        using (var restarted = ActivatorUtilities.CreateInstance<ImportService>(setup.Server.Services))
+        using (var restarted = ActivatorUtilities.CreateInstance<ImportWorker>(setup.Server.Services))
         {
             await restarted.RunOnceAsync(Ct);
         }
@@ -305,11 +305,11 @@ public sealed class ImportTests
             Directory.SetLastWriteTimeUtc(Path.Combine(root, "Unpacking"), DateTime.UtcNow);
 
             string[] Find(DateTime settledBefore) =>
-                [.. ImportService.FindCleanUp(root, StripWolf.Server.Domain.ImportCleanUp.Default, settledBefore).Select(file => Path.GetRelativePath(root, file.FullName).Replace('\\', '/')).Order(StringComparer.Ordinal)];
+                [.. ImportFiles.FindCleanUp(root, StripWolf.Server.Domain.ImportCleanUp.Default, settledBefore).Select(file => Path.GetRelativePath(root, file.FullName).Replace('\\', '/')).Order(StringComparer.Ordinal)];
 
             Assert.Equal(["Done/sub/cover.jpg", "loose.nfo"], Find(DateTime.UtcNow.AddMinutes(-1)));
             Assert.Equal(["Copying/cover.jpg", "Done/sub/cover.jpg", "Unpacking/001.jpg", "loose.nfo"], Find(DateTime.UtcNow.AddMinutes(1)));
-            Assert.Empty(ImportService.FindCleanUp(root, [], DateTime.UtcNow.AddMinutes(1)));
+            Assert.Empty(ImportFiles.FindCleanUp(root, [], DateTime.UtcNow.AddMinutes(1)));
         }
         finally
         {
@@ -335,7 +335,7 @@ public sealed class ImportTests
         Assert.Equal(placed, item["placedPath"]!.GetValue<string>());
         Assert.True(File.Exists(placed));
         Assert.False(File.Exists(Path.Combine(setup.ImportPath, "alpha.003.cbz")));
-        Assert.True(File.Exists(Path.Combine(setup.ImportPath, ImportService.ImportedFolderName, "alpha.003.cbz")));
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, ImportFiles.ImportedFolderName, "alpha.003.cbz")));
         var bookId = item["bookId"]!.GetValue<string>();
         var book = await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/books/{bookId}", Ct));
         Assert.Equal("Alpha Saga", book["seriesTitle"]!.GetValue<string>());
@@ -404,7 +404,7 @@ public sealed class ImportTests
         Assert.Contains("<Title>The Wolf Strip</Title>", rarInfo, StringComparison.Ordinal);
         Assert.Contains("<PageCount>", rarInfo, StringComparison.Ordinal);
         // the original is kept as it was
-        Assert.True(File.Exists(Path.Combine(setup.ImportPath, ImportService.ImportedFolderName, "StripWolf Test Series 07.cbr")));
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, ImportFiles.ImportedFolderName, "StripWolf Test Series 07.cbr")));
         var book = await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/books/{rar["bookId"]}", Ct));
         Assert.StartsWith("StripWolf Test Series", book["seriesTitle"]!.GetValue<string>(), StringComparison.Ordinal);
 
@@ -418,7 +418,7 @@ public sealed class ImportTests
             Assert.Equal(3, zip.Entries.Count(entry => entry.FullName.EndsWith(".jpg", StringComparison.Ordinal)));
         }
         // nothing left behind in the data folder
-        Assert.Empty(Directory.EnumerateFiles(Path.Combine(setup.Server.DataPath, ImportService.WorkFolderName)));
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(setup.Server.DataPath, ImportWorkFiles.WorkFolderName)));
 
         // undone after the original is deleted: the CBZ comes back
         (await setup.Admin.PostAsync($"{Base}/admin/imports/originals/delete?libraryId={setup.LibraryId}", null, Ct)).EnsureSuccessStatusCode();
@@ -534,7 +534,7 @@ public sealed class ImportTests
 
         var discarded = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{broken["id"]}/discard", null, Ct));
         Assert.Equal("DISCARDED", discarded["state"]!.GetValue<string>());
-        Assert.True(File.Exists(Path.Combine(setup.ImportPath, ImportService.RejectedFolderName, "broken.cbz")));
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, ImportFiles.RejectedFolderName, "broken.cbz")));
         Assert.False(File.Exists(Path.Combine(setup.ImportPath, "broken.cbz")));
 
         // a duplicate the library has already can be deleted right away
@@ -546,7 +546,7 @@ public sealed class ImportTests
         Assert.False(Directory.Exists(Path.Combine(setup.ImportPath, "sub")));
         // so can a file set aside
         Assert.Equal(HttpStatusCode.NoContent, (await setup.Admin.PostAsync($"{Base}/admin/imports/{broken["id"]}/delete", null, Ct)).StatusCode);
-        Assert.False(File.Exists(Path.Combine(setup.ImportPath, ImportService.RejectedFolderName, "broken.cbz")));
+        Assert.False(File.Exists(Path.Combine(setup.ImportPath, ImportFiles.RejectedFolderName, "broken.cbz")));
         var left = await RoundAsync(setup);
         Assert.DoesNotContain(left, item => item!["path"]!.GetValue<string>() is "sub/again.cbz" or "broken.cbz");
         Assert.True(File.Exists(Path.Combine(setup.ImportPath, "copy.cbz")));
@@ -733,7 +733,7 @@ public sealed class ImportTests
         var deleted = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/originals/delete?libraryId={setup.LibraryId}", null, Ct));
 
         Assert.Equal(1, deleted["deleted"]!.GetValue<int>());
-        Assert.False(Directory.Exists(Path.Combine(setup.ImportPath, ImportService.ImportedFolderName, "Beta")));
+        Assert.False(Directory.Exists(Path.Combine(setup.ImportPath, ImportFiles.ImportedFolderName, "Beta")));
         // undo still works: the placed file goes back
         var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{item["id"]}/undo", null, Ct));
         Assert.Equal("NEEDS_DECISION", undone["state"]!.GetValue<string>());
