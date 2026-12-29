@@ -30,13 +30,13 @@ public static class ConversionEndpoints
         {
             var user = context.CurrentUser();
             var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
-            if (!ConversionService.CanConvert(book.Info))
+            if (!ConvertibleBooks.CanConvert(book.Info))
             {
                 throw new ServiceException(ServiceError.Conflict, "Only PDFs, comic EPUBs, solid RAR/7z archives and ACBF files can be converted to CBZ");
             }
             var status = conversions.Request(book.Info, ConversionPriority.Requested);
             context.Response.Headers.CacheControl = "no-store";
-            if (status.State == ConversionService.StateReady)
+            if (status.State == ConversionStates.Ready)
             {
                 return TypedResults.Ok(status.ToDto());
             }
@@ -68,7 +68,7 @@ public static class ConversionEndpoints
         {
             return await BookDownloads.CbzWithDetailsAsync(context, book, book.Path);
         }
-        if (!ConversionService.CanConvert(book.Info))
+        if (!ConvertibleBooks.CanConvert(book.Info))
         {
             throw new ServiceException(ServiceError.Conflict, book.Info.ContentKind == "TEXT"
                 ? "This is a text book; it is not converted to CBZ"
@@ -79,7 +79,7 @@ public static class ConversionEndpoints
             return await BookDownloads.CbzWithDetailsAsync(context, book, file);
         }
         var status = conversions.Request(book.Info, ConversionPriority.Requested);
-        if (status.State == ConversionService.StateFailed)
+        if (status.State == ConversionStates.Failed)
         {
             throw new ServiceException(ServiceError.UnprocessableEntity, "The conversion failed: " + status.Error);
         }
@@ -104,15 +104,15 @@ public static class ConversionEndpoints
         var file = $"api/stripwolf/v1/books/{Uri.EscapeDataString(info.Id)}/file";
         var mediaType = string.IsNullOrEmpty(info.MediaType) ? "application/octet-stream" : info.MediaType;
         var stored = PdfPages.StoredFile(info) is not null;
-        var original = new RenditionDto(BookRenditions.Original, mediaType, Path.GetFileName(book.Path), info.FileSize, ConversionService.StateReady,
+        var original = new RenditionDto(BookRenditions.Original, mediaType, Path.GetFileName(book.Path), info.FileSize, ConversionStates.Ready,
             !stored, file + "?rendition=" + BookRenditions.Original);
         var list = new List<RenditionDto>();
-        if (stored || ConversionService.CanConvert(info))
+        if (stored || ConvertibleBooks.CanConvert(info))
         {
             var status = conversions.GetStatus(info);
-            var state = status.State == ConversionService.StateUnsupported ? ConversionService.StateNone : status.State;
+            var state = status.State == ConversionStates.Unsupported ? ConversionStates.None : status.State;
             list.Add(new RenditionDto(BookRenditions.Cbz, BookFormats.ZipMediaType, info.Name + ".cbz",
-                state == ConversionService.StateReady ? status.Size : null, state, stored, file + "?rendition=" + BookRenditions.Cbz));
+                state == ConversionStates.Ready ? status.Size : null, state, stored, file + "?rendition=" + BookRenditions.Cbz));
         }
         list.Insert(stored ? 1 : 0, original);
         context.Response.Headers.CacheControl = "no-store";

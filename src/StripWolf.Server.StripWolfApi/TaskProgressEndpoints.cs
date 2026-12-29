@@ -13,7 +13,7 @@ public static class TaskProgressEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        app.MapGet(Api.AdminPrefix + "/tasks/progress", async (HttpContext context, ScanProgressTracker tracker, TaskQueue queue, ConversionService conversions,
+        app.MapGet(Api.AdminPrefix + "/tasks/progress", async (HttpContext context, ScanProgressTracker tracker, TaskQueue queue, ConversionQueue conversions, ConversionOverviews conversionCounts,
             ILibraryRepository libraries, IIgnoredFileRepository ignored, BackgroundPause pause, CountsCache cache) =>
         {
             var access = context.CurrentUser().Access;
@@ -28,7 +28,7 @@ public static class TaskProgressEndpoints
                 // passes over the convertible books and the ignored files: on a slow disk a page gets the previous counts rather than
                 // wait (CountsCache); what the conversions start after is read from the queue every time
                 var (converting, files) = await cache.GetAsync("library-counts:" + context.CurrentUser().Id, async cancellationToken =>
-                    Tuple.Create(await conversions.CountsAsync(list, cancellationToken), await ignored.SummaryByLibraryAsync(access, cancellationToken)),
+                    Tuple.Create(await conversionCounts.CountsAsync(list, cancellationToken), await ignored.SummaryByLibraryAsync(access, cancellationToken)),
                     context.RequestAborted);
                 counts = list.Where(library => converting.ContainsKey(library.Id)).Select(library =>
                 {

@@ -295,7 +295,7 @@ public sealed class ScanTestService(
     {
         var throttle = new BackgroundThrottle(activity, clock, settings.Workers, pause);
         using var diskReads = BookProcessor.CreateDiskReadLimit(settings);
-        var conversions = services.GetService<Conversion.ConversionService>();
+        var conversions = services.GetService<ConversionQueue>();
         var converting = 0;
         long bytes = 0, readTicks = 0, analysisTicks = 0, coverTicks = 0;
         var done = 0;

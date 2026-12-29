@@ -13,7 +13,7 @@ public static class ConversionAdminEndpoints
     {
         var group = app.MapGroup(Api.AdminPrefix + "/conversions").RequireAuthorization(Policies.Admin);
 
-        group.MapGet("", async (HttpContext context, ConversionService conversions, ILibraryRepository libraries, string? library_id) =>
+        group.MapGet("", async (HttpContext context, ConversionOverviews conversions, ILibraryRepository libraries, string? library_id) =>
         {
             var visible = (await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted)).Select(library => library.Id).ToHashSet(StringComparer.Ordinal);
             context.Response.Headers.CacheControl = "no-store";
@@ -62,12 +62,12 @@ public static class ConversionAdminEndpoints
                 throw ServiceException.NotFound();
             }
             var status = await conversions.ConvertNowAsync(bookId, raisedLimits ?? false, context.RequestAborted) ?? throw ServiceException.NotFound();
-            if (status.State == ConversionService.StateUnsupported)
+            if (status.State == ConversionStates.Unsupported)
             {
                 throw new ServiceException(ServiceError.Conflict, "Only READY PDFs and comic EPUBs can be converted to CBZ");
             }
             context.Response.Headers.CacheControl = "no-store";
-            if (status.State == ConversionService.StateReady)
+            if (status.State == ConversionStates.Ready)
             {
                 return TypedResults.Ok(status.ToDto());
             }

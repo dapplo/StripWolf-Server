@@ -297,18 +297,18 @@ public class SolidArchiveServerTests
 
         // a half-written CBZ left by a killed server goes with the next pass; a young one may be a conversion in progress
         var leftovers = Directory.CreateDirectory(Path.Combine(writePath, ".stripwolf-converted", "Solid")).FullName;
-        var oldLeftover = Path.Combine(leftovers, ".old" + ConversionService.WritingSuffix);
-        var youngLeftover = Path.Combine(leftovers, ".young" + ConversionService.WritingSuffix);
+        var oldLeftover = Path.Combine(leftovers, ".old" + StoredCbzs.WritingSuffix);
+        var youngLeftover = Path.Combine(leftovers, ".young" + StoredCbzs.WritingSuffix);
         File.WriteAllText(oldLeftover, "half");
         File.WriteAllText(youngLeftover, "half");
-        File.SetLastWriteTimeUtc(oldLeftover, DateTime.UtcNow - ConversionService.WritingLeftoverAge - TimeSpan.FromHours(1));
+        File.SetLastWriteTimeUtc(oldLeftover, DateTime.UtcNow - StoredCbzs.WritingLeftoverAge - TimeSpan.FromHours(1));
 
         (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{source}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
         // each CBZ was written next to where it is stored and renamed (nothing left of it under its hidden name, nothing in DataPath's
         // temp folder, which may be on another volume)
-        Assert.Equal([youngLeftover], Directory.GetFiles(writePath, "*" + ConversionService.WritingSuffix, SearchOption.AllDirectories));
+        Assert.Equal([youngLeftover], Directory.GetFiles(writePath, "*" + StoredCbzs.WritingSuffix, SearchOption.AllDirectories));
         Assert.Empty(Directory.GetFiles(server.Services.GetRequiredService<ServerPaths>().ConversionTempPath));
         var stored = Path.Combine(writePath, ".stripwolf-converted", "Solid");
         Assert.Equal(["Solid 7z.cbz", "Solid RAR.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());

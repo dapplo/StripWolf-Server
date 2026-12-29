@@ -21,7 +21,7 @@ public sealed class OriginalsService(
     IBookRepository books,
     ILibraryRepository libraries,
     IConversionRepository conversions,
-    ConversionService conversion,
+    ConversionQueue conversionQueue,
     LibraryScanner scanner,
     TaskQueue queue,
     ArchiveCache archives,
@@ -103,7 +103,7 @@ public sealed class OriginalsService(
                 await pause.WaitAsync(cancellationToken);
                 try
                 {
-                    if (!conversion.IsConverting(book.BookId)
+                    if (!conversionQueue.IsConverting(book.BookId)
                         && await books.GetFileInfoAsync(book.BookId, LibraryAccess.System, cancellationToken) is { Deleted: false } info
                         && PdfPages.StoredFile(info) is { } copy)
                     {
@@ -193,7 +193,7 @@ public sealed class OriginalsService(
                     good.Add(Path.GetFileNameWithoutExtension(entry.Name));
                 }
             }, cancellationToken);
-            return !damaged && Enumerable.Range(1, pages).All(number => good.Contains(Path.GetFileNameWithoutExtension(ConversionService.PageEntryName(number, ""))));
+            return !damaged && Enumerable.Range(1, pages).All(number => good.Contains(Path.GetFileNameWithoutExtension(ConvertedPages.PageEntryName(number, ""))));
         }
         catch (Exception exception) when (exception is ArchiveException or InvalidDataException or IOException)
         {

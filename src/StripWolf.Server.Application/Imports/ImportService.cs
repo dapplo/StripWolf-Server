@@ -20,7 +20,7 @@ public sealed record ImportDecision(string? SeriesId, string? NewSeries, string?
 /// deleted after the same days.
 /// Every file operation is recorded, so a placement can be undone. By itself the server never deletes a file of the import folder
 /// except those kept in <c>.imported</c>; it never writes into a library's root (unless the library is writable and has no write folder).
-/// A file the library would convert (a PDF, comic EPUB, solid RAR/7z or ACBF, <see cref="ConversionService.ConvertsBeforePlacing"/>)
+/// A file the library would convert (a PDF, comic EPUB, solid RAR/7z or ACBF, <see cref="ConvertibleBooks.ConvertsBeforePlacing"/>)
 /// is converted to CBZ first, into <c>DataPath/imports</c>: its barcode and imprint pages are read there, and that CBZ is placed. A
 /// placed CBZ gets the series, number, title and ISBN the import found in its ComicInfo.xml where that has none
 /// (<see cref="PlacedComicInfo"/>).

@@ -10,7 +10,7 @@ namespace StripWolf.Server.Application.FileDetails;
 public sealed class BookFileWriter(
     IComicFiles comicFiles,
     IFileWriteRepository writes,
-    ConversionService conversions,
+    StoredCbzs storedCbzs,
     ArchiveCache archives,
     ILogger<BookFileWriter> logger)
 {
@@ -49,7 +49,7 @@ public sealed class BookFileWriter(
             else
             {
                 // the stored CBZ belongs to the book as it is: only its size changed
-                await conversions.RecordStoredSizeAsync(info, path, cancellationToken);
+                await storedCbzs.RecordSizeAsync(info, path, cancellationToken);
                 if (detailsWritten)
                 {
                     await writes.MarkDetailsCheckedAsync(info.Id, cancellationToken);

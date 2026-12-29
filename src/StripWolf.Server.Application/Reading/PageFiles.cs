@@ -29,7 +29,7 @@ public sealed class PageFiles(
     /// one pass (<see cref="PagesAhead"/>), else null (every page is read on its own at no extra cost). The caller disposes it.
     /// </summary>
     public PagesAhead? Ahead(ReadableBook book, IReadOnlyCollection<BookPageInfo> wanted) =>
-        wanted.Count > 1 && ConversionService.IsSequential(book.Info) && PagesCbz(book.Info) is null ? new PagesAhead(this, book, wanted) : null;
+        wanted.Count > 1 && ConvertibleBooks.IsSequential(book.Info) && PagesCbz(book.Info) is null ? new PagesAhead(this, book, wanted) : null;
 
     /// <summary>
     /// Reads <paramref name="wanted"/> pages of a book's own file in one pass in file order, each into a pooled buffer, and stops
@@ -183,7 +183,7 @@ public sealed class PageFiles(
     }
 
     /// <summary>The CBZ the pages are read from in place of the book's own file: its smaller copy, or the converted CBZ of a solid archive or ACBF</summary>
-    private string? PagesCbz(BookFileInfo info) => info.Smaller || ConversionService.IsSequential(info) ? pdfPages.ConvertedFile(info) : null;
+    private string? PagesCbz(BookFileInfo info) => info.Smaller || ConvertibleBooks.IsSequential(info) ? pdfPages.ConvertedFile(info) : null;
 
     /// <summary>The format of a book's file, null when its media type names none</summary>
     public static BookFormat? FormatOf(BookFileInfo info) => BookFormats.FromMediaType(info.MediaType);

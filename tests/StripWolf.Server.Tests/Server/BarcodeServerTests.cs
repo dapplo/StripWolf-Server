@@ -528,7 +528,7 @@ public class BarcodeServerTests
         WriteComic(Path.Combine(saga, "Comic.cbz"), BackCover(IsbnB, seed: 9));
 
         // conversions and barcode reads seen at the same time would be a failure
-        var conversions = server.Services.GetRequiredService<ConversionService>();
+        var conversions = server.Services.GetRequiredService<ConversionQueue>();
         var tracker = server.Services.GetRequiredService<ScanProgressTracker>();
         var overlaps = 0;
         var lastDone = 0;

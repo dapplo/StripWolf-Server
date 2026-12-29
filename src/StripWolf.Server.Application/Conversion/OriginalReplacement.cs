@@ -56,7 +56,7 @@ public sealed class OriginalReplacement(
             var relative = Path.GetRelativePath(inRoot ? folders.Root : folders.Write!, originalFolder).Replace('\\', '/');
             using var lease = LibraryFiles.OpenSeriesFolder(destination, relative == "." ? "" : relative);
             var originalName = Path.GetFileName(copy.Url);
-            var places = ConversionService.StoredNames(originalName).Select(name => LibraryFiles.ResolveFile(destination, lease.Path, name));
+            var places = StoredCbzs.StoredNames(originalName).Select(name => LibraryFiles.ResolveFile(destination, lease.Path, name));
             // put there by a server that was killed before it could note it
             var target = places.TakeWhile(File.Exists).FirstOrDefault(file => comicFiles.ReadOriginalMark(file) == originalName
                 && (!File.Exists(copy.File) || new FileInfo(file).Length == new FileInfo(copy.File).Length));
@@ -76,7 +76,7 @@ public sealed class OriginalReplacement(
             var file = new FileInfo(target);
             var names = copy.Smaller
                 ? ConvertedPages.Read(comicFiles, target, pages, CancellationToken.None).ToDictionary(page => page.Number, page => page.FileName)
-                : pages.ToDictionary(page => page.Number, page => ConversionService.ConvertedEntryName(info, page.Number, page.MediaType));
+                : pages.ToDictionary(page => page.Number, page => ConvertedPages.ConvertedEntryName(info, page.Number, page.MediaType));
             await writes.TakeOriginalsPlaceAsync(copy.BookId, hash, file.Length, file.LastWriteTimeUtc, names, CancellationToken.None);
             // a book put in another series by hand stays in it
             if ((await looseBooks.JoinsAsync(library.Id, CancellationToken.None)).TryGetValue(copy.Url, out var series))

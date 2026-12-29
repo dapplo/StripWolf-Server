@@ -119,7 +119,7 @@ public sealed class PanelService(
         }
         if (state == PanelFileState.Convert)
         {
-            // the conversion writes the checked panels into the CBZ it stores (ConversionService.AddPanelsAsync)
+            // the conversion writes the checked panels into the CBZ it stores (CbzWriter.AddPanelsAsync)
             await conversions.ConvertNowAsync(bookId, cancellationToken);
             return new PanelFileWrite(PanelFileState.Converting, null, false, 0);
         }
@@ -132,7 +132,7 @@ public sealed class PanelService(
             ? PanelFilePages.Of(pageList, stored, edits, page => names[page.Number])
             : info.Smaller
             ? PanelFilePages.Of(ConvertedPages.Read(comicFiles, target.Path!, pageList, cancellationToken), stored, edits, page => page.FileName)
-            : PanelFilePages.Of(pageList, stored, edits, page => ConversionService.ConvertedEntryName(info, page.Number, page.MediaType));
+            : PanelFilePages.Of(pageList, stored, edits, page => ConvertedPages.ConvertedEntryName(info, page.Number, page.MediaType));
 
         PanelFileResult result;
         try

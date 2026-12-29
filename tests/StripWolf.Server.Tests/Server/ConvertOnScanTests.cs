@@ -696,8 +696,8 @@ public class ConvertOnScanTests
         using var server = Server();
         server.ExtraServices = services => services.AddSingleton<StripWolf.Server.Application.Uploads.DiskSpace>(disk);
         WriteSaga(server);
-        var conversions = server.Services.GetRequiredService<StripWolf.Server.Application.Conversion.ConversionService>();
-        conversions.SpaceRetryInterval = TimeSpan.FromMilliseconds(100);
+        var worker = server.Services.GetRequiredService<ConversionWorker>();
+        worker.SpaceRetryInterval = TimeSpan.FromMilliseconds(100);
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         var libraryId = (await LibraryAsync(admin, new { name = "Docs", root = server.LibraryPath }))["id"]!.GetValue<string>();
         await server.WaitForIdleAsync();
@@ -731,11 +731,11 @@ public class ConvertOnScanTests
     [Fact]
     public void A_full_disk_is_told_apart_from_other_write_errors()
     {
-        Assert.True(StripWolf.Server.Application.Conversion.ConversionService.IsDiskFull(new IOException("No space left on device", 28)));
-        Assert.True(StripWolf.Server.Application.Conversion.ConversionService.IsDiskFull(new InvalidDataException("zip", new IOException("quota", 122))));
-        Assert.True(StripWolf.Server.Application.Conversion.ConversionService.IsDiskFull(new IOException("full", unchecked((int)0x80070070))));
-        Assert.False(StripWolf.Server.Application.Conversion.ConversionService.IsDiskFull(new IOException("The book file is missing")));
-        Assert.False(StripWolf.Server.Application.Conversion.ConversionService.IsDiskFull(new UnauthorizedAccessException("denied")));
+        Assert.True(ConversionSpace.IsDiskFull(new IOException("No space left on device", 28)));
+        Assert.True(ConversionSpace.IsDiskFull(new InvalidDataException("zip", new IOException("quota", 122))));
+        Assert.True(ConversionSpace.IsDiskFull(new IOException("full", unchecked((int)0x80070070))));
+        Assert.False(ConversionSpace.IsDiskFull(new IOException("The book file is missing")));
+        Assert.False(ConversionSpace.IsDiskFull(new UnauthorizedAccessException("denied")));
     }
 
     [Fact]
@@ -743,7 +743,7 @@ public class ConvertOnScanTests
     {
         static StripWolf.Server.Application.Persistence.BookFileInfo Book(string mediaType, long size, int pages) =>
             new("b", "s", "l", "n", "file:/x", size, DateTime.UtcNow, "", "READY", mediaType, pages, false);
-        var estimate = StripWolf.Server.Application.Conversion.ConversionService.EstimateBytes;
+        var estimate = ConversionSpace.EstimateBytes;
         Assert.Equal(1000, estimate(Book("application/epub+zip", 1000, 10), 0));
         Assert.Equal(10L * 1024 * 1024, estimate(Book("application/pdf", 1000, 10), 0));
         Assert.Equal(50L * 1024 * 1024, estimate(Book("application/pdf", 50L * 1024 * 1024, 10), 0));

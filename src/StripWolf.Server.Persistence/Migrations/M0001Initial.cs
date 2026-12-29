@@ -816,7 +816,7 @@ internal static class M0001Initial
         }
         if (!HasColumn(session, "book", "converted_file_size"))
         {
-            // filled by ConversionService on start for the CBZs stored before
+            // filled by StoredCbzs on start for the CBZs stored before
             session.Exec("ALTER TABLE book ADD COLUMN converted_file_size INTEGER NULL;");
         }
         if (!HasColumn(session, "book", "converted_smaller"))

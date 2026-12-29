@@ -83,7 +83,7 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
     internal static async Task SettleAsync(TestServer server)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-        var conversions = server.Services.GetRequiredService<ConversionService>();
+        var conversions = server.Services.GetRequiredService<ConversionQueue>();
         for (var round = 0; round < 4; round++)
         {
             await server.WaitForIdleAsync();
@@ -249,7 +249,7 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
         using var admin = server.Admin();
         var comicId = server.Books["comic"];
         var url = $"/api/stripwolf/v1/books/{comicId}/file?format=cbz";
-        var conversions = server.Services.GetRequiredService<ConversionService>();
+        var conversions = server.Services.GetRequiredService<ConversionQueue>();
 
         using var first = await admin.GetAsync(url, Ct);
         if (first.StatusCode == HttpStatusCode.Accepted)
@@ -317,7 +317,7 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
             Assert.True(start.StatusCode is HttpStatusCode.Accepted or HttpStatusCode.OK, start.StatusCode.ToString());
         }
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        await server.Services.GetRequiredService<ConversionService>().WaitForIdleAsync(timeout.Token);
+        await server.Services.GetRequiredService<ConversionQueue>().WaitForIdleAsync(timeout.Token);
         using var cbz = await admin.GetAsync($"/api/stripwolf/v1/books/{epubId}/file?format=cbz", Ct);
         Assert.Equal(HttpStatusCode.OK, cbz.StatusCode);
         using var zip = new ZipArchive(new MemoryStream(await cbz.Content.ReadAsByteArrayAsync(Ct)), ZipArchiveMode.Read);
