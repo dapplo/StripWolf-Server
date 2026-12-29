@@ -63,14 +63,6 @@ public static class PageHashEndpoints
             await service.SkipEverywhereAsync(PageHashService.ParseHash(pageHash), context.RequestAborted);
             return Results.StatusCode(StatusCodes.Status202Accepted);
         });
-
-        group.MapPost("/{pageHash}/delete-match", async (string pageHash, HttpContext context) =>
-        {
-            PageHashService.ParseHash(pageHash);
-            // as the Komga API: files are never changed, and a single page is not skipped either
-            _ = await Http.ReadJsonAsync<PageHashMatchDto>(context);
-            return Results.StatusCode(StatusCodes.Status202Accepted);
-        });
     }
 
     /// <summary>A page with the image: its thumbnail, or the page itself; 404 when no book of a library with hashPages has it</summary>

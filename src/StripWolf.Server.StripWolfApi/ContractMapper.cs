@@ -78,7 +78,6 @@ public static partial class ContractMapper
     public static partial LibraryCountsDto ToDto(this LibraryCounts source);
     public static partial LibraryCreationDto ToDto(this LibraryCreation source);
     public static partial LibraryFoldersDto ToDto(this LibraryFolderList source);
-    public static partial LibrarySeriesListDto ToDto(this LibrarySeriesList source);
     public static partial LibrarySeriesRowDto ToDto(this LibrarySeriesRow source);
     public static partial LibraryStatsDto ToDto(this LibraryStats source);
     public static partial LibraryDetailStatsDto ToDto(this LibraryDetailStats source);
@@ -186,7 +185,6 @@ public static partial class ContractMapper
     public static partial LibraryCounts ToDomain(this LibraryCountsDto source);
     public static partial LibraryCreation ToDomain(this LibraryCreationDto source);
     public static partial LibraryFolderList ToDomain(this LibraryFoldersDto source);
-    public static partial LibrarySeriesList ToDomain(this LibrarySeriesListDto source);
     public static partial LibrarySeriesRow ToDomain(this LibrarySeriesRowDto source);
     public static partial LibraryStats ToDomain(this LibraryStatsDto source);
     public static partial LibraryUpdate ToDomain(this LibraryUpdateDto source);

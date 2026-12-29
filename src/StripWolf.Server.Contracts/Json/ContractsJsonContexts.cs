@@ -97,7 +97,6 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
     Converters = [typeof(KomgaDateTimeConverter), typeof(KomgaDateOnlyConverter)])]
 [JsonSerializable(typeof(CapabilitiesDto))]
 [JsonSerializable(typeof(SyncResponseDto))]
-[JsonSerializable(typeof(LibrarySeriesListDto))]
 [JsonSerializable(typeof(SeriesBookListDto))]
 [JsonSerializable(typeof(RowPageDto<BookRowDto>))]
 [JsonSerializable(typeof(RowPageDto<LibrarySeriesRowDto>))]

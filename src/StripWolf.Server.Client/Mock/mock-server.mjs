@@ -467,7 +467,7 @@ async function route(req, res, p, q, user) {
             return json(res, 204);
         }
     }
-    if ((m = /^\/api\/stripwolf\/v1\/libraries\/([^/]+)\/(scan|analyze|refresh-metadata|empty-trash)$/.exec(p)) && M === 'POST') { if (!adminOnly()) return; return json(res, 202); }
+    if ((m = /^\/api\/stripwolf\/v1\/libraries\/([^/]+)\/(scan|analyze|metadata\/refresh|empty-trash)$/.exec(p)) && M === 'POST') { if (!adminOnly()) return; return json(res, 202); }
 
     // referential
     if ((m = /^\/api\/stripwolf\/v1\/(genres|tags\/series|tags|publishers|languages|age-ratings)$/.exec(p))) {

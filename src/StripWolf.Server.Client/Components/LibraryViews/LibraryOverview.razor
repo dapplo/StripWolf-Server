@@ -256,7 +256,7 @@ else
                             <button type="button" role="menuitem" data-testid="library-analyze" @onclick='() => MenuActionAsync(library, "analyze", false)'>
                                 <span><strong>@Text.Analyze</strong><small>@Text.AnalyzeHint</small></span>
                             </button>
-                            <button type="button" role="menuitem" data-testid="library-refresh-metadata" @onclick='() => MenuActionAsync(library, "refresh-metadata", false)'>
+                            <button type="button" role="menuitem" data-testid="library-refresh-metadata" @onclick='() => MenuActionAsync(library, "metadata/refresh", false)'>
                                 <span><strong>@Text.RefreshMetadata</strong><small>@Text.RefreshMetadataHint</small></span>
                             </button>
                             <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/scan-speed")" data-testid="library-scan-speed">

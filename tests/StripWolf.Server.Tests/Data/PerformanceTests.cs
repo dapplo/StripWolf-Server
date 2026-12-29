@@ -205,9 +205,6 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         var groups = await Timed("alphabetical groups", () => db.Series.AlphabeticalGroupsAsync(SearchRequest.Empty, user.Id, all, Ct));
         Assert.Equal(SeriesCount, groups.Sum(g => g.Count));
 
-        var rows = await Timed("library series rows (client cache)", () => db.Series.ListLibraryRowsAsync(library.Id, user.Id, all, Ct));
-        Assert.Equal(SeriesCount, rows!.Series.Count);
-
         var many = await Timed("200 books by id", () => db.Books.GetManyAsync(Enumerable.Range(1, 200).Select(i => $"B{i:000000000000}01").ToList(), user.Id, all, Ct));
         Assert.Equal(200, many.Count);
 

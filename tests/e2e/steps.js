@@ -187,6 +187,14 @@ step('create-library-and-scan', async (state) => {
   assert.equal(await card.getByTestId('library-reading').innerText(), `0 read · 0 in progress · ${EXPECTED_BOOKS} unread`);
   await card.getByTestId('library-errors').getByRole('link', { name: '1 cannot be shown' }).waitFor();
   await shot(page, 'admin-libraries');
+
+  // More > Refresh metadata queues the task
+  await card.getByTestId('library-more').click();
+  const [refreshed] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/metadata/refresh')),
+    card.getByTestId('library-refresh-metadata').click(),
+  ]);
+  assert.equal(refreshed.status(), 202);
 });
 
 const LONG = 'The Long Voyage of the Starship Wolfhound - Collected Edition';

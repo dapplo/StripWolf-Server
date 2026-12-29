@@ -85,7 +85,6 @@ public class RoutineNotFoundTests
                 await Get($"/api/stripwolf/v1/series/{id}/books");
                 await Get($"/api/stripwolf/v1/series/{id}/book-rows");
             }
-            await Get($"/api/stripwolf/v1/libraries/{libraryId}/series");
             foreach (var id in bookIds)
             {
                 await Get($"/api/stripwolf/v1/books/{id}");
