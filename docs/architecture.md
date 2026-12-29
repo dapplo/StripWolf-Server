@@ -59,6 +59,7 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 | `IHelperServer`, `IHelperProgram`, `IHelperStore` (of `StripWolf.Helpers`) | the server a helper works for, the program it is part of, its settings (docs/helpers.md) | Helpers (`HelperServerClient`), host (`HelperMode/`) |
 | `IReleaseFeed` | the server's releases and their files | Releases (`GitHubReleaseFeed`) |
 | `IServerInstallation` | how the server was installed; unpacking and checking a new version next to it | host (`Updates/StandaloneInstallation.cs`) |
+| `ILibraryEvents` | telling open pages and apps that a library was added, changed or deleted | Web (`Events/EventHub.cs`) |
 | `IUploadBody` | the body of an upload request | Web (`Uploads/MultipartUpload.cs`, `HttpUploadBody`) |
 
 Web declares one port of its own, `IStripWolfEventFormat` (the StripWolf-only server-sent events), which the StripWolf API

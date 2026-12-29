@@ -57,6 +57,7 @@ Users see the result without a reload: every write adds to the change log, and `
 
 | To change | Look in | Read |
 |---|---|---|
+| Creating, changing and deleting a library | `Application/Libraries/LibraryAdministration.cs` | [stripwolf-api.md](stripwolf-api.md) |
 | How files become series and books | `Application/Scanning/` (`LibraryScanner`, `BookProcessor`), `Persistence/Repositories/ScanRepository.cs` | [architecture.md](architecture.md#scanning) |
 | Titles and numbers from file names | `Domain/Naming/` | [file-names.md](file-names.md) |
 | ComicInfo.xml and ACBF | `StripWolf.Formats` | [comicinfo.md](comicinfo.md), [acbf.md](acbf.md) |
@@ -102,8 +103,9 @@ The Komga API gets an endpoint only when Komga has it, with exactly Komga's fiel
 2. The column, see [a column or table](#a-column-or-table), and `Persistence/Repositories/LibraryRepository.cs` (create, update and read).
 3. `Contracts.Admin/LibraryAdminDtos.cs`: the same three types. In `StripWolfApi/ContractMapper.cs`, exclude it from `ToClientDto`
    when only administrators should see it.
-4. `StripWolfApi/LibraryEndpoints.cs`: check its value, and queue the task when switching it on means work for the books already there.
-   An option Komga has too also needs `KomgaApi`: its DTOs, `KomgaMapper.cs` and `Endpoints/LibraryEndpoints.cs`.
+4. `Application/Libraries/LibraryAdministration.cs`: check its value, and queue the task when switching it on means work for the books
+   already there (`QueueNewSearches`). Both APIs use this class, so their endpoints need no change. An option Komga has too also needs
+   `KomgaApi`: its DTOs and `KomgaMapper.cs`.
 5. The use case that reads the option.
 6. `Client/Components/LibraryEditor.razor`, with [its label and hint](#a-text-in-the-browser).
 7. [stripwolf-api.md](stripwolf-api.md) and the document of the feature. For an option of Komga, also

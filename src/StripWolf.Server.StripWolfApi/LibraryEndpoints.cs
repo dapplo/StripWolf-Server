@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using StripWolf.Formats.Naming;
 
 namespace StripWolf.Server.StripWolfApi;
 
@@ -55,103 +54,16 @@ public static class LibraryEndpoints
         admin.MapGet("/{id}", async (string id, HttpContext context, ILibraryRepository libraries) =>
             TypedResults.Ok((await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) ?? throw ServiceException.NotFound()).ToAdminDto()));
 
-        admin.MapPost("", async (HttpContext context, ILibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options, EventHub events, LibraryWatcher watcher) =>
+        admin.MapPost("", async (HttpContext context, LibraryAdministration administration) =>
         {
-            var creation = (await Http.ReadJsonAsync<LibraryCreationDto>(context)).ToDomain();
-            ValidateName(creation.Name);
-            ValidateSettle(creation.WatchSettleSeconds);
-            ValidateScanSettings(creation.ScanDiskReads, creation.ScanWorkers, creation.ScanReadKilobytes);
-            ValidatePriority(creation.BackgroundPriority);
-            var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted, creation.Writable);
-            var writePath = string.IsNullOrWhiteSpace(creation.WritePath) ? null : await roots.ValidateWritePathAsync(creation.WritePath, root, null, context.RequestAborted);
-            // absent convertToCbz: on when the server converts on scan and the CBZs have a place (checked below)
-            var convert = creation.ConvertToCbz ?? (options.ConvertOnScan && (creation.Writable || writePath is not null));
-            ValidateConversion(convert, creation.Writable, writePath);
-            var library = await libraries.CreateAsync(creation with
-            {
-                ConvertToCbz = convert,
-                WritePath = writePath,
-                Name = creation.Name.Trim(),
-                Root = root,
-                OneshotsDirectory = string.IsNullOrWhiteSpace(creation.OneshotsDirectory) ? null : creation.OneshotsDirectory,
-                NamingLanguages = ValidateLanguages(creation.NamingLanguages),
-            }, context.RequestAborted);
-            events.PublishLibrary(SseEventNames.LibraryAdded, library.Id);
-            queue.Enqueue(new ScanLibraryTask(library.Id));
-            watcher.Refresh();
-            return TypedResults.Ok(library.ToAdminDto());
+            var creation = await Http.ReadJsonAsync<LibraryCreationDto>(context);
+            return TypedResults.Ok((await administration.CreateAsync(creation.ToDomain(), context.RequestAborted)).ToAdminDto());
         });
 
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, ILibraryRepository libraries, LibraryRoots roots, TaskQueue queue, EventHub events, LibraryWatcher watcher) =>
+        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, LibraryAdministration administration) =>
         {
-            var update = (await Http.ReadJsonAsync<LibraryUpdateDto>(context)).ToDomain();
-            if (update.WatchSettleSeconds is { } settle)
-            {
-                ValidateSettle(settle);
-            }
-            ValidateScanSettings(update.ScanDiskReads, update.ScanWorkers, update.ScanReadKilobytes);
-            ValidatePriority(update.BackgroundPriority);
-            if (update.NamingLanguages is { } languages)
-            {
-                update = update with { NamingLanguages = ValidateLanguages(languages) };
-            }
-            var current = await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) ?? throw ServiceException.NotFound();
-            if (update.Name is not null)
-            {
-                ValidateName(update.Name);
-                update = update with { Name = update.Name.Trim() };
-            }
-            var writable = update.Writable ?? current.Writable;
-            if (update.Root is not null || (writable && !current.Writable))
-            {
-                // switching to writable checks that the server can really write to the root
-                update = update with { Root = await roots.ValidateAsync(update.Root ?? current.Root, id, context.RequestAborted, writable) };
-            }
-            var writePath = update.WritePath.IsSet ? update.WritePath.Value : current.WritePath;
-            if (string.IsNullOrWhiteSpace(writePath))
-            {
-                writePath = null;
-                if (update.WritePath.IsSet)
-                {
-                    update = update with { WritePath = new Optional<string?>(null) };
-                }
-            }
-            else if (update.WritePath.IsSet || update.Root is not null)
-            {
-                // a new write folder, or a new root it must not overlap
-                writePath = await roots.ValidateWritePathAsync(writePath, update.Root ?? current.Root, id, context.RequestAborted);
-                update = update with { WritePath = new Optional<string?>(writePath) };
-            }
-            // The conversion settings are checked when the request touches them. A library made read-only by a client that does not
-            // know these fields does not block other changes: its conversions then go to the cache.
-            if (update.ConvertToCbz is not null || update.Writable is not null || update.WritePath.IsSet)
-            {
-                ValidateConversion(update.ConvertToCbz ?? current.ConvertToCbz, writable, writePath);
-            }
-            _ = await libraries.UpdateAsync(id, update, context.RequestAborted) ?? throw ServiceException.NotFound();
-            events.PublishLibrary(SseEventNames.LibraryChanged, id);
-            queue.Enqueue(new ScanLibraryTask(id));
-            if (update.ImportBarcodeIsbn == true && !current.ImportBarcodeIsbn)
-            {
-                // the books analyzed before (the scan queues it only when it analyzed books); the lowest priority, after the scan
-                queue.Enqueue(new ReadBarcodesTask(id));
-            }
-            if (update.ImportOcrIsbn == true && !current.ImportOcrIsbn)
-            {
-                // the books analyzed before; the lowest priority, after the scan and the barcodes
-                queue.Enqueue(new ReadIsbnTextTask(id));
-            }
-            if (update.LookupIsbnMetadata == true && !current.LookupIsbnMetadata)
-            {
-                // the books that have an ISBN already; the lowest priority, after the scan and the barcodes
-                queue.Enqueue(new LookupIsbnTask(id));
-            }
-            if (update.MatchIsbnByTitle == true && !current.MatchIsbnByTitle)
-            {
-                // the books whose barcode and OCR searches are done; one search at a time, on the network lane
-                queue.Enqueue(new MatchIsbnByTitleTask(id));
-            }
-            watcher.Refresh();
+            var update = await Http.ReadJsonAsync<LibraryUpdateDto>(context);
+            await administration.UpdateAsync(id, update.ToDomain(), context.RequestAborted);
             return TypedResults.NoContent();
         });
 
@@ -190,30 +102,12 @@ public static class LibraryEndpoints
         });
 
         // a scan test of a library that is not created yet (the new-library form): its folders are checked like a new library's
-        admin.MapPost("/scan-test", async (HttpContext context, LibraryRoots roots, ScanTestService tests) =>
+        admin.MapPost("/scan-test", async (HttpContext context, LibraryAdministration administration, ScanTestService tests) =>
         {
             var request = await Http.ReadJsonAsync<NewLibraryScanTestRequestDto>(context);
             var creation = (request.Library ?? throw ServiceException.BadRequest("library is required")).ToDomain();
             var size = ValidateSampleSize(request.SampleSize);
-            ValidateScanSettings(creation.ScanDiskReads, creation.ScanWorkers, creation.ScanReadKilobytes);
-            var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted);
-            var writePath = string.IsNullOrWhiteSpace(creation.WritePath) ? null : await roots.ValidateWritePathAsync(creation.WritePath, root, null, context.RequestAborted);
-            var draft = new Library
-            {
-                Name = creation.Name.Trim(),
-                Root = root,
-                WritePath = writePath,
-                ScanCbx = creation.ScanCbx,
-                ScanPdf = creation.ScanPdf,
-                ScanEpub = creation.ScanEpub,
-                ScanDirectoryExclusions = creation.ScanDirectoryExclusions,
-                HashFiles = creation.HashFiles,
-                AnalyzeDimensions = creation.AnalyzeDimensions,
-                ImportComicInfoBook = creation.ImportComicInfoBook,
-                ScanWorkers = creation.ScanWorkers,
-                ScanDiskReads = creation.ScanDiskReads,
-                ScanReadKilobytes = creation.ScanReadKilobytes,
-            };
+            var draft = await administration.DraftAsync(creation, context.RequestAborted);
             var test = tests.StartNew(draft, size) ?? throw new ServiceException(ServiceError.Conflict, "A scan test is queued or running already");
             return TypedResults.Accepted($"/api/stripwolf/v1/admin/libraries/scan-test/{test.Id}", test.ToDto());
         });
@@ -277,34 +171,22 @@ public static class LibraryEndpoints
             return tests.Cancel(id) ? Results.NoContent() : Results.NotFound();
         });
 
-        admin.MapDelete("/{id}", async (string id, HttpContext context, ILibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress,
-            LibraryWatcher watcher, TaskQueue queue, ScanTestService tests, IdentificationTestService identificationTests,
-            StripWolf.Server.Application.Backups.BackupService backups) =>
+        admin.MapDelete("/{id}", async (string id, HttpContext context, LibraryAdministration administration) =>
         {
-            // a backup first (unless a fresh one is there): the library's read progress, edits and lists go with it (docs/backup.md)
-            await backups.BeforeDeletionAsync(context.RequestAborted);
-            tests.Remove(id);
-            identificationTests.Remove(id);
-            var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
-            watcher.Refresh();
-            files.Delete(removed);
-            // gives the freed database pages back to the disk (when they are worth it) instead of waiting for the daily run
-            queue.Enqueue(new MaintenanceTask());
-            progress.Remove(id);
-            events.PublishLibrary(SseEventNames.LibraryDeleted, id);
+            await administration.DeleteAsync(id, context.RequestAborted);
             return TypedResults.NoContent();
         });
 
-        admin.MapPost("/{id}/scan", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
-            Queue(id, context, libraries, queue, new ScanLibraryTask(id, Http.Flag(context, "deep") ?? false)));
-        admin.MapPost("/{id}/analyze", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
-            Queue(id, context, libraries, queue, new AnalyzeLibraryTask(id)));
-        admin.MapPost("/{id}/metadata/refresh", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
-            Queue(id, context, libraries, queue, new RefreshMetadataTask(id)));
-        admin.MapPost("/{id}/refresh-metadata", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
-            Queue(id, context, libraries, queue, new RefreshMetadataTask(id)));
-        admin.MapPost("/{id}/empty-trash", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
-            Queue(id, context, libraries, queue, new EmptyTrashTask(id)));
+        admin.MapPost("/{id}/scan", (string id, HttpContext context, LibraryAdministration administration) =>
+            Queue(id, context, administration, new ScanLibraryTask(id, Http.Flag(context, "deep") ?? false)));
+        admin.MapPost("/{id}/analyze", (string id, HttpContext context, LibraryAdministration administration) =>
+            Queue(id, context, administration, new AnalyzeLibraryTask(id)));
+        admin.MapPost("/{id}/metadata/refresh", (string id, HttpContext context, LibraryAdministration administration) =>
+            Queue(id, context, administration, new RefreshMetadataTask(id)));
+        admin.MapPost("/{id}/refresh-metadata", (string id, HttpContext context, LibraryAdministration administration) =>
+            Queue(id, context, administration, new RefreshMetadataTask(id)));
+        admin.MapPost("/{id}/empty-trash", (string id, HttpContext context, LibraryAdministration administration) =>
+            Queue(id, context, administration, new EmptyTrashTask(id)));
     }
 
     private static LibrariesAttentionDto ToDto(LibraryAttention counts, IEnumerable<string> libraryIds)
@@ -315,38 +197,10 @@ public static class LibraryEndpoints
             libraryIds.ToDictionary(id => id, id => Of(tally => tally.Libraries.GetValueOrDefault(id), 0), StringComparer.Ordinal));
     }
 
-    private static async Task<IResult> Queue(string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue, ServerTask task)
+    private static async Task<IResult> Queue(string id, HttpContext context, LibraryAdministration administration, ServerTask task)
     {
-        if (await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) is null)
-        {
-            throw ServiceException.NotFound();
-        }
-        queue.Enqueue(task);
+        await administration.QueueAsync(id, task, context.RequestAborted);
         return TypedResults.Accepted((string?)null);
-    }
-
-    /// <summary>
-    /// <c>convertToCbz</c> stores the CBZs in the library's write folder (<c>writePath</c>), or in a writable library's root: a read-only
-    /// library without a write folder cannot convert to CBZ
-    /// </summary>
-    private static void ValidateConversion(bool convertToCbz, bool writable, string? writePath)
-    {
-        if (convertToCbz && !writable && writePath is null)
-        {
-            throw ServiceException.BadRequest("convertToCbz needs a place for the CBZ files: this library is read-only, so set its writePath (a write folder) "
-                + "or make it writable");
-        }
-    }
-
-    /// <summary>The known language codes, in their usual order; an unknown code is a bad request</summary>
-    private static IReadOnlyList<string> ValidateLanguages(IReadOnlyList<string>? languages)
-    {
-        var known = NamingLanguages.Normalize(languages);
-        if (languages is not null && languages.Any(code => !known.Contains(code?.Trim().ToLowerInvariant() ?? "")))
-        {
-            throw ServiceException.BadRequest($"namingLanguages may only contain {string.Join(", ", NamingLanguages.All)}");
-        }
-        return known;
     }
 
     private static int ValidateSampleSize(int? sampleSize)
@@ -357,37 +211,5 @@ public static class LibraryEndpoints
             throw ServiceException.BadRequest($"sampleSize must be {ScanTestService.MinSampleSize} to {ScanTestService.MaxSampleSize}");
         }
         return size;
-    }
-
-    private static void ValidatePriority(int? priority)
-    {
-        if (LibraryPriority.Validate(priority) is { } problem)
-        {
-            throw ServiceException.BadRequest(problem);
-        }
-    }
-
-    private static void ValidateScanSettings(int? diskReads, int? workers, int? readKilobytes)
-    {
-        if (ScanSettings.ProblemWithLibraryValues(diskReads, workers, readKilobytes) is { } problem)
-        {
-            throw ServiceException.BadRequest(problem);
-        }
-    }
-
-    private static void ValidateSettle(int seconds)
-    {
-        if (seconds is < LibraryWatcher.MinSettleSeconds or > LibraryWatcher.MaxSettleSeconds)
-        {
-            throw ServiceException.BadRequest($"watchSettleSeconds must be {LibraryWatcher.MinSettleSeconds} to {LibraryWatcher.MaxSettleSeconds}");
-        }
-    }
-
-    private static void ValidateName(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 255)
-        {
-            throw ServiceException.BadRequest("The name must have 1 to 255 characters");
-        }
     }
 }

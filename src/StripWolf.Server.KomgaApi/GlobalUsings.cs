@@ -8,6 +8,7 @@ global using StripWolf.Server.Application.Configuration;
 global using StripWolf.Server.Application.IO;
 global using StripWolf.Server.Application.Imaging;
 global using StripWolf.Server.Application.Infrastructure;
+global using StripWolf.Server.Application.Libraries;
 global using StripWolf.Server.Application.PageHashes;
 global using StripWolf.Server.Application.Persistence;
 global using StripWolf.Server.Application.Reading;
