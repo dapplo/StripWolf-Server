@@ -95,7 +95,7 @@ public static class CoverEndpoints
     /// <summary>Most ids (books and series together) one <c>POST covers/automatic</c> takes</summary>
     private const int MaxAutomaticIds = 1000;
 
-    private static BookCoverDto ToDto(BookCoverState state) => new(
+    internal static BookCoverDto ToDto(BookCoverState state) => new(
         state.Page,
         !state.Chosen ? BookCoverModes.Automatic : state.Crop is null ? BookCoverModes.WholePage : BookCoverModes.Crop,
         ToDto(state.Crop),

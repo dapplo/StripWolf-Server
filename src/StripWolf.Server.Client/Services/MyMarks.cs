@@ -12,6 +12,9 @@ public sealed class MyMarks(ApiClient api)
 
     public async Task LoadAsync(CancellationToken cancellationToken = default) => _marks = await api.ReadingMarksAsync(cancellationToken);
 
+    /// <summary>Takes the marks a page got with what it shows: only those on its book and series</summary>
+    public void Show(IReadOnlyList<ReadingMarkDto> marks) => _marks = marks;
+
     public bool WantsBook(string bookId) => _marks.Any(mark => mark.BookId == bookId);
 
     public bool WantsSeries(string seriesId) => _marks.Any(mark => mark.SeriesId == seriesId && mark.Mark == ReadingMarks.WantToRead);

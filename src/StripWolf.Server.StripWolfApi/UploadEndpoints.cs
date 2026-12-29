@@ -96,32 +96,10 @@ public static class UploadEndpoints
             return TypedResults.Ok(new LibraryFoldersDto(library.Id, await repository.ListSeriesFoldersAsync(library.Id, context.RequestAborted)));
         });
 
-        group.MapGet("/books/{id}/file-state", async Task<IResult> (string id, HttpContext context, IUploadRepository repository, ILibraryRepository libraries) =>
+        group.MapGet("/books/{id}/file-state", async Task<IResult> (string id, HttpContext context) =>
         {
-            var user = context.CurrentUser();
-            var state = await repository.GetFileStateAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            var mayUpload = UploadService.MayUpload(user);
-            // a hidden book is replaced through its replacement (also one the caller cannot see)
-            var mayReplace = UploadService.MayReplace(user) && await repository.FindLiveReplacementAsync(state.BookId, context.RequestAborted) is null;
-            var own = user.IsAdmin || (state.UploadedBy is not null && state.UploadedBy == user.Id);
-            // the file can be changed only in the write folder (or under the root of a writable library)
-            var writable = state.Writable && await libraries.GetAsync(state.LibraryId, LibraryAccess.All, context.RequestAborted) is { } library
-                && LibraryFiles.CanDelete(library, state.Url);
-            // Replacing never touches the book's file (it is only hidden), so it needs no ownership: the role and the access suffice
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(new BookFileStateDto
-            {
-                BookId = state.BookId,
-                LibraryId = state.LibraryId,
-                Writable = writable,
-                CanReplace = mayReplace,
-                CanDelete = mayUpload && writable && own,
-                UploadedBy = state.UploadedBy,
-                UploadedDate = state.UploadedDate,
-                Supersedes = state.Supersedes,
-                SupersededBy = state.SupersededBy,
-                Converted = state.Converted,
-            });
+            return TypedResults.Ok(await FileStateAsync(id, context.CurrentUser().Access, context) ?? throw ServiceException.NotFound());
         });
 
         upload.MapDelete("/books/{id}", async (string id, HttpContext context, IUploadRepository repository, ILibraryRepository libraries, ThumbnailFiles thumbnails,
@@ -163,6 +141,38 @@ public static class UploadEndpoints
             logger.LogInformation("Book {Book} deleted by {User}", state.BookId, user.Id);
             return TypedResults.NoContent();
         });
+    }
+
+    /// <summary>Where a book's file lives and what the caller may do with it; null when the book is not accessible</summary>
+    internal static async Task<BookFileStateDto?> FileStateAsync(string bookId, LibraryAccess access, HttpContext context)
+    {
+        var repository = context.RequestServices.GetRequiredService<IUploadRepository>();
+        var libraries = context.RequestServices.GetRequiredService<ILibraryRepository>();
+        var user = context.CurrentUser();
+        if (await repository.GetFileStateAsync(bookId, access, context.RequestAborted) is not { } state)
+        {
+            return null;
+        }
+        // a hidden book is replaced through its replacement (also one the caller cannot see)
+        var mayReplace = UploadService.MayReplace(user) && await repository.FindLiveReplacementAsync(state.BookId, context.RequestAborted) is null;
+        var own = user.IsAdmin || (state.UploadedBy is not null && state.UploadedBy == user.Id);
+        // the file can be changed only in the write folder (or under the root of a writable library)
+        var writable = state.Writable && await libraries.GetAsync(state.LibraryId, LibraryAccess.All, context.RequestAborted) is { } library
+            && LibraryFiles.CanDelete(library, state.Url);
+        return new BookFileStateDto
+        {
+            BookId = state.BookId,
+            LibraryId = state.LibraryId,
+            Writable = writable,
+            // Replacing never touches the book's file (it is only hidden), so it needs no ownership: the role and the access suffice
+            CanReplace = mayReplace,
+            CanDelete = UploadService.MayUpload(user) && writable && own,
+            UploadedBy = state.UploadedBy,
+            UploadedDate = state.UploadedDate,
+            Supersedes = state.Supersedes,
+            SupersededBy = state.SupersededBy,
+            Converted = state.Converted,
+        };
     }
 
     /// <summary>A stored upload is always a new book (a replacement too: the original is hidden, never overwritten)</summary>
