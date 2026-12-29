@@ -178,12 +178,28 @@ public sealed class SmallerCopyService(
         return await StatusAsync(book.Info, cancellationToken);
     }
 
-    /// <summary>The sample page of a trial as it would be in the copy; null when there is no such trial (any more)</summary>
+    /// <summary>
+    /// A page tried out as it would be in the copy, opened for reading (the caller disposes it); null when it was not tried out or the
+    /// trial is gone
+    /// </summary>
+    /// <param name="number">The page of the book, null for the one to show first</param>
     /// <exception cref="ServiceException">404 when the book is unknown.</exception>
-    public async Task<SmallerSampleImage?> SampleAsync(string bookId, SmallerPages pages, LibraryAccess access, CancellationToken cancellationToken)
+    public async Task<(Stream Image, string MediaType)?> SampleAsync(string bookId, SmallerPages pages, int? number, LibraryAccess access, CancellationToken cancellationToken)
     {
         var info = await books.GetFileInfoAsync(bookId, access, cancellationToken) ?? throw ServiceException.NotFound();
-        return trials.Find(info)?.Results?.FirstOrDefault(result => result.Pages == pages)?.Sample;
+        if (trials.Find(info) is not { Results: { } results } trial
+            || results.FirstOrDefault(result => result.Pages == pages)?.Samples.FirstOrDefault(page => page.Number == (number ?? trial.SamplePage)) is not { } sample)
+        {
+            return null;
+        }
+        try
+        {
+            return (new FileStream(sample.File, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan), sample.MediaType);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null; // another trial took its place just now
+        }
     }
 
     private static ServiceException NotOffered() =>

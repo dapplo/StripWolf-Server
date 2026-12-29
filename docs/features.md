@@ -556,7 +556,7 @@ can also:
 - **Compare** when exactly two books are selected in a list, for example on "Find books" after a search;
 - **Compare with…** in the **⋯** menu of a book page, which lists the books with the same ISBN or title first and searches for any other;
 - **Compare** next to a book in a group of duplicates, with the copy to keep (else the first one);
-- **Compare with the original** after "Make smaller", and for an uploaded book that replaced another.
+- **Compare the pages tried out** before "Make smaller", and **Compare with the original** after it, and for an uploaded book that replaced another.
 
 Both sides turn, zoom and move together. The arrows below one side turn only that one, for a scan with an extra or missing page;
 from there on both turn together again. Each side shows its format, file size, and the page's pixels and bytes. Comparing is no
@@ -747,6 +747,9 @@ smaller** writes a few pages again and shows what you can choose from, each with
 - **Full resolution**: every page keeps its size, for zooming in far.
 - **Smallest file**: every larger page is scaled down to the height of a 4K screen. A whole page stays sharp, but you lose detail when
   you zoom in.
+
+**Compare the pages tried out** opens all of them side by side with their originals: turn and zoom as in any comparison, switch between
+the choices above the pages, and make the copy from there (not on a phone, whose screen is too small to judge a scan).
 
 The server picks the format for each page: colour pages stay in colour, black and white line art is stored with 16 greys. No page gets
 larger. Pages in printing colours (CMYK, as in files made for a print shop) get screen colours: they look the same on a screen, but the

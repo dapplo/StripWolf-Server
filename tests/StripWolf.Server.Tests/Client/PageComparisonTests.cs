@@ -63,6 +63,7 @@ public class PageComparisonTests
         Assert.Equal("compare/a/b", CompareLinks.Books("a", "b"));
         Assert.Equal("compare/a%2F/b?page=4&shift=-1", CompareLinks.Books("a/", "b", 4, -1));
         Assert.Equal("compare/original/a", CompareLinks.WithOriginal("a"));
+        Assert.Equal("compare/original/a?page=3&copy=SMALLEST", CompareLinks.WithTrial("a", "SMALLEST", 3));
         Assert.True(CompareLinks.IsComparison(CompareLinks.Books("a", "b", 2)));
         Assert.False(CompareLinks.IsComparison("book/compare"));
         Assert.Equal("api/stripwolf/v1/books/a/pages/3?v=1-2&rendition=original", PageImages.Url("a", 3, "image/jpeg", version: "1-2", original: true));

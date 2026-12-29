@@ -324,9 +324,10 @@ from the screen colours, so a trial that met such a page says so (`screenColours
   file is larger than 300 MB, its pages take more than 2 MB on average, and the analysed page sizes promise that a copy is worth it.
   Every other book shows nothing.
 - **Tried out** (`SmallerCopyTrials`): the page sizes alone do not say what a page looks like, so on request 6 pages spread over the
-  book are written in each way in the background. Their share of the bytes gives the expected size of each copy, and one of them is
-  shown beside its original. A copy is a choice when it saves at least 20 MB and takes at most 80 % of the original: that is
-  less strict than the offer (60 % expected at full resolution), as whoever asked sees the size and decides. Lighter pages are the recommendation where they are one. The last 3 trials are kept in memory.
+  book are written in each way in the background. Their share of the bytes gives the expected size of each copy. One of them is
+  shown beside its original on the book page, and all of them in the comparison (`docs/client.md`, "Comparing two books"). A copy is a choice when it saves at least 20 MB and takes at most 80 % of the original: that is
+  less strict than the offer (60 % expected at full resolution), as whoever asked sees the size and decides. Lighter pages are the recommendation where they are one. The last 3 trials are kept, their page images in
+  `DataPath/cache/tmp`, which is emptied at startup.
 - **Made** only on an admin's press, in the conversion worker, ahead of all background work.
 - **Stored** like the CBZ of a library conversion, in `.stripwolf-converted` and on the book (`converted_file`, `converted_source_stamp`),
   with `book.converted_smaller` = 1. So pages and downloads come from it, `?rendition=original` still sends the original (a page's too, to compare them), and the

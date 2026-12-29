@@ -83,15 +83,22 @@
                         <figcaption>@Text.SmallerSampleOriginal(copy.SamplePage)</figcaption>
                     </figure>
                     <figure>
-                        <div class="sample"><img src="@Api.SmallerSampleUrl(Book.Id, Chosen(choices))" alt="" data-testid="smaller-sample" /></div>
+                        <div class="sample"><img src="@ApiClient.SmallerSampleUrl(Book.Id, Chosen(choices), copy.SamplePage, PageImages.Version(Book))" alt="" data-testid="smaller-sample" /></div>
                         <figcaption>@Text.SmallerSampleCopy</figcaption>
                     </figure>
                 </div>
             }
             <div class="btn-row">
+                @if (Session.CanReadPages)
+                {
+                    <a class="btn small compare-offer" href="@CompareLinks.WithTrial(Book.Id, Chosen(choices), TrialPage(copy, choices[0]))" data-testid="compare-trial"><Icon Name="compare" /> @Text.CompareTrial</a>
+                }
                 <button type="button" class="btn small primary" disabled="@_busy" data-testid="make-smaller" @onclick="() => MakeAsync(Chosen(choices))">@Text.MakeSmaller</button>
             </div>
         </div>;
+
+    /// <summary>Which of the pages tried out is the one shown here</summary>
+    private static int TrialPage(SmallerCopyDto copy, SmallerCopyChoiceDto choice) => Math.Max(1, choice.Samples.Count(page => page.Number <= copy.SamplePage));
 
     /// <summary>The copy picked, the recommended one until then</summary>
     private string Chosen(IReadOnlyList<SmallerCopyChoiceDto> choices) => choices.Any(choice => choice.Resolution == _chosen) ? _chosen! : choices[0].Resolution;

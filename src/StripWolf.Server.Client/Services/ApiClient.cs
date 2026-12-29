@@ -1425,8 +1425,10 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>Tries out a few pages in the background: what the smaller copies to choose from would be like (admins)</summary>
     public Task<SmallerCopyDto> TrySmallerAsync(string bookId) => PostJsonTextAsync(SmallerUrl(bookId) + "/samples", "{}", AdminJsonContext.Default.SmallerCopyDto);
 
-    /// <summary>The page tried out as it would be in the smaller copy of this resolution (admins)</summary>
-    public string SmallerSampleUrl(string bookId, string resolution) => $"{SmallerUrl(bookId)}/samples/{Esc(resolution)}";
+    /// <summary>A page tried out as it would be in the smaller copy of this resolution (admins)</summary>
+    /// <param name="version">The book's (<see cref="PageImages.Version"/>): a changed book is tried out again</param>
+    public static string SmallerSampleUrl(string bookId, string resolution, int page, string version) =>
+        FormattableString.Invariant($"{SmallerUrl(bookId)}/samples/{Esc(resolution)}?page={page}&v={Esc(version)}");
 
     /// <summary>Has the smaller copy made in the background (admins)</summary>
     /// <param name="resolution">One of <see cref="SmallerCopyResolutions"/></param>
