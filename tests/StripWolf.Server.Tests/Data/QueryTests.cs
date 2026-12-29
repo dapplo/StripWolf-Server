@@ -308,20 +308,17 @@ public sealed class QueryTests
     }
 
     [Fact]
-    public async Task Library_series_rows_for_the_client_cache()
+    public async Task Series_of_a_library_with_the_users_counters()
     {
         var s = await SeedAsync();
         await using var _ = s.Db;
-        var rows = await s.Db.Series.ListLibraryRowsAsync(s.Comics.Id, s.UserId, LibraryAccess.All, Ct);
-        Assert.NotNull(rows);
-        Assert.Equal(4, rows.Series.Count);
-        var asterix = rows.Series.Single(r => r.Id == s.Asterix);
-        Assert.Equal(3, asterix.Books);
-        Assert.Equal(1, asterix.Read);
-        Assert.Equal(0, asterix.InProgress);
-        var lucky = rows.Series.Single(r => r.Id == s.Lucky);
-        Assert.Equal(1, lucky.InProgress);
-        Assert.True(rows.Series.Single(r => r.Id == s.Oneshot).Oneshot);
-        Assert.Null(await s.Db.Series.ListLibraryRowsAsync(s.Comics.Id, s.UserId, LibraryAccess.Only([s.Manga.Id]), Ct));
+        var search = new SearchRequest(new StringCondition(SearchField.LibraryId, SearchOperator.Is, s.Comics.Id), null);
+        var series = (await s.Db.Series.SearchAsync(search, s.UserId, LibraryAccess.All, PageRequest.Of(0, 20), Ct)).Content;
+        Assert.Equal(4, series.Count);
+        var asterix = series.Single(one => one.Id == s.Asterix);
+        Assert.Equal((3, 1, 0), (asterix.BooksCount, asterix.BooksReadCount, asterix.BooksInProgressCount));
+        Assert.Equal(1, series.Single(one => one.Id == s.Lucky).BooksInProgressCount);
+        Assert.True(series.Single(one => one.Id == s.Oneshot).Oneshot);
+        Assert.Empty((await s.Db.Series.SearchAsync(search, s.UserId, LibraryAccess.Only([s.Manga.Id]), PageRequest.Of(0, 20), Ct)).Content);
     }
 }

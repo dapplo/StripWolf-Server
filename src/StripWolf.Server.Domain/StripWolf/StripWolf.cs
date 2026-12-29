@@ -28,7 +28,6 @@ public sealed record CapabilitiesLimits(int SyncDefaultLimit, int SyncMaxLimit, 
 public static class StripWolfFeatures
 {
     public const string Sync = "sync";
-    public const string LibrarySeries = "librarySeries";
     public const string ThumbnailBatch = "thumbnailBatch";
     public const string ReadProgressBatch = "readProgressBatch";
 
@@ -215,11 +214,8 @@ public sealed record SyncDeleted
     public IReadOnlyList<string> Collections { get; init; } = [];
 }
 
-/// <summary><c>GET /api/stripwolf/v1/libraries/{id}/series</c>: the whole library as compact rows, plus the sync cursor to continue from</summary>
-public sealed record LibrarySeriesList(string LibraryId, long Cursor, IReadOnlyList<LibrarySeriesRow> Series);
-
 /// <summary>
-/// One series in compact form.
+/// One series in compact form: a row of the series lists (<c>POST series/list/rows</c> and the like).
 /// </summary>
 /// <param name="Id">Series id</param>
 /// <param name="Title">metadata.title</param>

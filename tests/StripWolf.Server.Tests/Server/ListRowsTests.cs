@@ -124,6 +124,18 @@ public class ListRowsTests(ScannedServer server) : IClassFixture<ScannedServer>
     }
 
     [Fact]
+    public async Task The_cover_tag_of_a_row_is_the_etag_of_the_cover()
+    {
+        using var admin = server.Admin();
+        foreach (var (list, covers) in new[] { ("series/new/rows", "series"), ("books/new/rows", "books") })
+        {
+            var row = (await SendAsync(admin, "GET", list))["rows"]!.AsArray().First(one => one!["coverETag"] is not null)!;
+            using var cover = await admin.GetAsync(Api + $"{covers}/{row["id"]}/thumbnail", Ct);
+            Assert.Equal($"\"{row["coverETag"]}\"", cover.Headers.ETag!.Tag);
+        }
+    }
+
+    [Fact]
     public async Task Rows_follow_the_same_rules_as_the_lists()
     {
         using var reader = server.Reader();

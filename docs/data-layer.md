@@ -118,7 +118,7 @@ GET list endpoints with query filters (`.../series?library_id=&genre=...`) are b
 |---|---|
 | `LibraryRepository` | `ListAsync(access)`, `GetAsync`, `CreateAsync(LibraryCreation)`, `UpdateAsync(id, LibraryUpdate)`, `DeleteAsync(id)` → thumbnail files to delete, `SetUnavailableAsync` |
 | `ScanRepository` | `ListSeriesFilesAsync`, `ListBookFilesAsync`, `ScanSeriesAsync(libraryId, ScannedSeries, books)` → `SeriesScanResult`, `SoftDeleteMissingSeriesAsync`, `SoftDeleteSeriesAsync`, `SoftDeleteBooksAsync`, `EmptyTrashAsync` → files, `RemoveEmptySeriesAsync` → files, `ListBooksToAnalyzeAsync`, `SaveAnalysisAsync` (pages with ComicInfo type, double page, bookmark), `SetFileHashAsync`, `TakeOverTrashedTwinAsync` → `HashTakeOver`, `ApplyBookMetadataAsync`, `SaveComicInfoAsync`, `ApplyPageMetadataAsync` → cover page before/after, `ApplySeriesMetadataAsync`, `SortBooksAsync`, `RefreshSeriesAggregatesAsync` |
-| `SeriesRepository` | `SearchAsync`, `LatestAsync`, `NewAsync`, `UpdatedAsync`, `GetAsync`, `GetManyAsync`, `GetLibraryIdAsync`, `AlphabeticalGroupsAsync`, `ListLibraryRowsAsync` |
+| `SeriesRepository` | `SearchAsync`, `LatestAsync`, `NewAsync`, `UpdatedAsync`, `GetAsync`, `GetManyAsync`, `GetLibraryIdAsync`, `AlphabeticalGroupsAsync` |
 | `BookRepository` | `SearchAsync`, `LatestAsync`, `InProgressAsync`, `OnDeckAsync`, `OfSeriesAsync`, `OfReadListAsync`, `GetAsync`, `GetManyAsync`, `SiblingInSeriesAsync`, `SiblingInReadListAsync`, `GetFileInfoAsync`, `GetPagesAsync`, `GetPageInfosAsync` |
 | `ReadProgressRepository` | `GetAsync`, `UpdateAsync` → `ReadProgressResult(Applied/Stale/NotFound/Invalid)`, `DeleteAsync`, `MarkSeriesReadAsync`, `MarkSeriesUnreadAsync`, `ApplyBatchAsync` |
 | `PageBookmarkRepository` | a user's own page bookmarks: `ListAsync`, `ListBooksAsync` (books, the one bookmarked last first), `ApplyAsync` (last writer wins per page → `Applied/Stale/NotFound/Invalid`) |
@@ -181,11 +181,8 @@ Every write that changes what a client sees appends `(seq, kind, entity_id, user
 - `GetSnapshotAsync(position, ...)` is the full pass: series, books, the user's read progress, read lists, collections, each by id, `limit` entities per page; `SyncPosition` (text form `cursor.phase.afterId`) is the continuation. The cursor is taken when the pass starts.
 - `MarkAccessChangedAsync(userId)` (the host calls it when an admin changes a user's libraries or restrictions) logs an `access` row and stores its sequence in `meta` (`access_cursor:{userId}`); older cursors of that user answer `resync`.
 - Hard deletions of series and books record their `library_id` in the log, so deleted ids are listed only to users who can see that library.
-- `SeriesRepository.LibraryCursorAsync` is the last change of one library's series and books (plus the user's progress there, the minimum cursor and the user's access cursor); the host builds the strong ETag of `libraries/{id}/series` from it.
 - Run `PruneAsync(TimeSpan.FromDays(30))` daily. It deletes old rows and raises the minimum cursor.
 - Entities the user cannot see are skipped.
-
-`ListLibraryRowsAsync` returns compact rows of a whole library with the current cursor, so a client can load the rows and then follow `/sync`.
 
 ## Exceptions the API adapters map
 

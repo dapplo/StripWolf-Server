@@ -645,7 +645,7 @@ internal static class M0001Initial
             created_date TEXT NOT NULL,
             library_id TEXT NULL
         );
-        -- a library's own change cursor (strong ETag of GET /api/stripwolf/v1/libraries/{id}/series)
+        -- finds the rows a later change of the same entity supersedes (SyncRepository.PruneAsync)
         CREATE INDEX ix_change_log_entity ON change_log (entity_id, seq);
 
         -- hard deletes: clean thumbnails, search documents and log the deletion

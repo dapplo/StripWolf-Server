@@ -1298,7 +1298,6 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
 - **StripWolf API** (`StripWolf.Server.StripWolfApi`), everything under `/api/stripwolf/v1/`: every endpoint of the Komga API again (the former `/api/v1/X` and `/api/v2/X` are both `/api/stripwolf/v1/X`; `logout` and `events` replace `/api/logout` and `/sse/v1/events`) with the StripWolf fields, plus the extensions, designed for few round trips and small payloads:
   - `GET capabilities`: server version, feature flags and limits, so the client can detect this server.
   - `GET sync`: without a cursor a paged full pass over everything the user can see; with `since={cursor}` every series, book, read-progress change and deletion since the cursor, with the next cursor (replaces one `GET /books/{id}` per book). A too old cursor or an access change answers `resync`.
-  - `GET libraries/{id}/series`: the whole library as compact rows (id, title, sort title, counts, cover ETag) in one compressed response.
   - `GET series/{id}/book-rows`: the books of a series as compact rows (number, title, pages, the caller's progress, cover ETag); the browser's series page uses it.
   - `POST books/list/rows`, `POST series/list/rows`, `GET series/new/rows` and the `/rows` of the other lists: the same items as the list, with only what a card shows and the total only when asked for; the browser's lists use them (`ListRows.cs`).
   - `GET books/{id}/overview`, `GET admin/books/{id}/overview`: what the book page shows in one answer, and what it shows only to admins.

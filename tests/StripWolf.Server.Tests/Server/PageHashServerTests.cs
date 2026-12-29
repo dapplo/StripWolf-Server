@@ -180,13 +180,11 @@ public class PageHashServerTests
         Assert.Empty(await SkippedAsync(admin, books["Alpha 1"]));
         Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/page-hashes/unknown", Ct)))["content"]!.AsArray());
 
-        // delete-all never touches a file: the image is skipped instead; delete-match is accepted and does nothing
+        // delete-all never touches a file: the image is skipped instead
         Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/admin/page-hashes/{CreditsHash}/delete-all", null, Ct)).StatusCode);
         Assert.Equal("DELETE_MANUAL", Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/page-hashes", Ct)))["content"]!.AsArray())!["action"]!.GetValue<string>());
         Assert.Equal(new[] { 1 }, await SkippedAsync(admin, books["Alpha 1"]));
         var length = new FileInfo(Path.Combine(server.LibraryPath, "Alpha", "Alpha 1.cbz")).Length;
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/page-hashes/{CreditsHash}/delete-match",
-            new { bookId = books["Alpha 1"], url = "", pageNumber = 1, fileName = "00.jpg", fileSize = Credits.Length, mediaType = "image/jpeg" }, Ct)).StatusCode);
         Assert.Equal(length, new FileInfo(Path.Combine(server.LibraryPath, "Alpha", "Alpha 1.cbz")).Length);
 
         // IGNORE keeps the page and leaves the list

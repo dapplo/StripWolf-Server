@@ -183,8 +183,6 @@ public static class LibraryEndpoints
             Queue(id, context, administration, new AnalyzeLibraryTask(id)));
         admin.MapPost("/{id}/metadata/refresh", (string id, HttpContext context, LibraryAdministration administration) =>
             Queue(id, context, administration, new RefreshMetadataTask(id)));
-        admin.MapPost("/{id}/refresh-metadata", (string id, HttpContext context, LibraryAdministration administration) =>
-            Queue(id, context, administration, new RefreshMetadataTask(id)));
         admin.MapPost("/{id}/empty-trash", (string id, HttpContext context, LibraryAdministration administration) =>
             Queue(id, context, administration, new EmptyTrashTask(id)));
     }

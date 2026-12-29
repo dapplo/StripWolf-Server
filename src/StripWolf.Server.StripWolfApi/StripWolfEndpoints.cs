@@ -4,9 +4,7 @@ using AuthorDto = StripWolf.Server.Contracts.Komga.AuthorDto;
 using WebLinkDto = StripWolf.Server.Contracts.Komga.WebLinkDto;
 using System.Buffers.Binary;
 using System.Globalization;
-using System.IO.Hashing;
 using System.Text;
-using Microsoft.Net.Http.Headers;
 
 namespace StripWolf.Server.StripWolfApi;
 
@@ -41,10 +39,10 @@ public static class StripWolfEndpoints
             var targets = await uploads.UploadLibrariesAsync(context.CurrentUser(), context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
             List<string> features = pdf.CanRender
-                    ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
+                    ? [StripWolfFeatures.Sync, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
                         StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats,
                         StripWolfFeatures.Duplicates, StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup, StripWolfFeatures.Shelves]
-                    : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
+                    : [StripWolfFeatures.Sync, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
                         StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats, StripWolfFeatures.Duplicates,
                         StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup, StripWolfFeatures.Shelves];
             if (ocrEngine.IsAvailable)
@@ -359,23 +357,6 @@ public static class StripWolfEndpoints
                 : Results.File(System.Text.Encoding.UTF8.GetBytes(DuplicateCleanup.Text(rows)), "text/plain; charset=utf-8", name);
         }).RequireAuthorization(Policies.Admin);
 
-        group.MapGet("/libraries/{id}/series", async (string id, HttpContext context, ISeriesRepository series, ILibraryRepository libraries) =>
-        {
-            var user = context.CurrentUser();
-            var library = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            var cursor = await series.LibraryCursorAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            var etag = LibraryETag(id, cursor, library.SeriesCover.ToString(), user);
-            context.Response.Headers.CacheControl = "private, no-cache";
-            if (IfNoneMatch(context, etag))
-            {
-                context.Response.Headers.ETag = etag;
-                return Results.StatusCode(StatusCodes.Status304NotModified);
-            }
-            var rows = await series.ListLibraryRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            context.Response.Headers.ETag = LibraryETag(id, rows.Cursor, library.SeriesCover.ToString(), user);
-            return Results.Ok(rows.ToDto());
-        });
-
         group.MapGet("/series/{id}/book-rows", async (string id, HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();
@@ -437,23 +418,6 @@ public static class StripWolfEndpoints
     /// Strong ETag of a library's row list for one user: it covers everything the rows depend on (the library's change cursor,
     /// which includes the user's progress, the series cover setting and the user's access), so equal tags mean equal bodies.
     /// </summary>
-    private static string LibraryETag(string libraryId, long cursor, string seriesCover, AuthenticatedUser user)
-    {
-        var key = string.Create(CultureInfo.InvariantCulture, $"v1|{libraryId}|{cursor}|{seriesCover}|{user.Id}|{user.IsAdmin}|{user.Access.Fingerprint()}");
-        return "\"" + Convert.ToHexStringLower(XxHash128.Hash(Encoding.UTF8.GetBytes(key))) + "\"";
-    }
-
-    private static bool IfNoneMatch(HttpContext context, string etag)
-    {
-        var header = context.Request.Headers.IfNoneMatch;
-        if (header.Count == 0 || !EntityTagHeaderValue.TryParseList(header, out var tags))
-        {
-            return false;
-        }
-        var current = new EntityTagHeaderValue(etag);
-        return tags.Any(tag => tag.Equals(EntityTagHeaderValue.Any) || tag.Compare(current, useStrongComparison: false));
-    }
-
     /// <summary>
     /// <c>POST thumbnails</c>: covers of up to <see cref="ThumbnailBatchMaxItems"/> series or books as one binary stream. Covers are
     /// looked up with the caller's access (an invisible id is "missing", exactly like an unknown one) and copied from disk one after

@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -79,7 +78,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         Assert.Equal("StripWolf", capabilities["server"]!.GetValue<string>());
         Assert.Equal(1, capabilities["api"]!.GetValue<int>());
         Assert.Null(capabilities["publicUrl"]);
-        Assert.Equal(["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "shelves", "ocrIsbn", "serverSync", "imports", "repeatedPages", "uploadCheck", "covers", "recentLists", "pageBookmarks", "readingMarks", "readingHistory", "listRows"], capabilities["features"]!.AsArray().Select(f => f!.GetValue<string>()));
+        Assert.Equal(["sync", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "shelves", "ocrIsbn", "serverSync", "imports", "repeatedPages", "uploadCheck", "covers", "recentLists", "pageBookmarks", "readingMarks", "readingHistory", "listRows"], capabilities["features"]!.AsArray().Select(f => f!.GetValue<string>()));
         // The reader has no UPLOAD role: no library to upload to
         Assert.Empty(capabilities["uploads"]!["libraryIds"]!.AsArray());
         Assert.Equal(8 * 1024 * 1024, capabilities["uploads"]!["chunkBytes"]!.GetValue<int>());
@@ -194,54 +193,6 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         var (newCursor, series, _, _, _) = await FullPassAsync(changing, 500);
         Assert.Equal(["Gamma"], series.Select(s => s["metadata"]!["title"]!.GetValue<string>()));
         Assert.False((await TestServer.JsonAsync(await changing.GetAsync($"/api/stripwolf/v1/sync?since={newCursor}", Ct)))["resync"]!.GetValue<bool>());
-    }
-
-    [Fact]
-    public async Task Library_rows_with_strong_etag()
-    {
-        using var admin = server.Admin();
-        using var first = await admin.GetAsync($"/api/stripwolf/v1/libraries/{server.LibraryId}/series", Ct);
-        var rows = await TestServer.JsonAsync(first);
-        var etag = first.Headers.ETag!;
-        Assert.False(etag.IsWeak);
-        Assert.Equal(server.LibraryId, rows["libraryId"]!.GetValue<string>());
-        var titles = rows["series"]!.AsArray().Select(r => r!["title"]!.GetValue<string>()).ToList();
-        Assert.Contains("Alpha Saga", titles);
-        Assert.Contains("Beta", titles);
-        var alphaRow = rows["series"]!.AsArray().Single(r => r!["title"]!.GetValue<string>() == "Alpha Saga")!;
-        Assert.Equal(2, alphaRow["books"]!.GetValue<int>());
-        var cover = (await admin.GetAsync($"/api/stripwolf/v1/series/{alphaRow["id"]}/thumbnail", Ct)).Headers.ETag!.Tag;
-        Assert.Equal($"\"{alphaRow["coverETag"]}\"", cover);
-
-        HttpRequestMessage Conditional(EntityTagHeaderValue tag)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"/api/stripwolf/v1/libraries/{server.LibraryId}/series");
-            request.Headers.IfNoneMatch.Add(tag);
-            return request;
-        }
-        using (var notModified = await admin.SendAsync(Conditional(etag), Ct))
-        {
-            Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
-            Assert.Equal(etag, notModified.Headers.ETag);
-        }
-
-        // a change in another library does not invalidate this one; the user's own progress here does
-        var gamma = (await server.SeriesAsync("Gamma"))["id"]!.GetValue<string>();
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/stripwolf/v1/series/{gamma}/read-progress", null, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotModified, (await admin.SendAsync(Conditional(etag), Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/stripwolf/v1/series/{alphaRow["id"]}/read-progress", null, Ct)).StatusCode);
-        using var changed = await admin.SendAsync(Conditional(etag), Ct);
-        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
-        Assert.NotEqual(etag, changed.Headers.ETag);
-        var read = (await TestServer.JsonAsync(changed))["series"]!.AsArray().Single(r => r!["id"]!.GetValue<string>() == alphaRow["id"]!.GetValue<string>())!;
-        Assert.Equal(2, read["read"]!.GetValue<int>());
-
-        // another user's rows have their own tag; the reader cannot see this library at all
-        using var reader = server.Reader();
-        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/libraries/{server.LibraryId}/series", Ct)).StatusCode);
-        using var readerOther = await reader.GetAsync($"/api/stripwolf/v1/libraries/{server.OtherLibraryId}/series", Ct);
-        using var adminOther = await admin.GetAsync($"/api/stripwolf/v1/libraries/{server.OtherLibraryId}/series", Ct);
-        Assert.NotEqual(readerOther.Headers.ETag, adminOther.Headers.ETag);
     }
 
     [Fact]

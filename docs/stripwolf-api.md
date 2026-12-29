@@ -50,7 +50,7 @@ in the Komga API; `authors` here is Komga's v2 list. All paths below are relativ
 | Group | Endpoints |
 |---|---|
 | Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST admin/users`, `PATCH`/`DELETE admin/users/{id}`, `PATCH admin/users/{id}/password` (admins: any user's; a user changes their own with `users/me/password`); StripWolf: `POST admin/users` without a password, `GET admin/users/setup-links`, `POST`/`DELETE admin/users/{id}/setup-link`, `POST account-setup/check` and `POST account-setup` (anonymous): setup links, with which a user chooses their own password (`docs/api-auth.md`, "Setup links") |
-| Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `POST admin/libraries/{id}/analyze`, `POST admin/libraries/{id}/metadata/refresh` (and `admin/libraries/{id}/refresh-metadata`), `POST admin/libraries/{id}/empty-trash`, `POST admin/filesystem` (the folder picker) |
+| Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `POST admin/libraries/{id}/analyze`, `POST admin/libraries/{id}/metadata/refresh`, `POST admin/libraries/{id}/empty-trash`, `POST admin/filesystem` (the folder picker) |
 | Series | `GET series`, `POST series/list` (and, as the other lists of series and books, its `/rows`: "List rows" below), `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `POST admin/series/{id}/metadata/refresh`, `POST admin/series/{id}/file-details` |
 | Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck` (without the series set aside), StripWolf's `GET books/new` ("Recent lists" below) and `GET books/keep-reading` ("Want to read and set aside"), `GET books/{id}`, `/previous`, `/next`, `/readlists`, StripWolf's `GET books/{id}/overview` and `GET admin/books/{id}/overview`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `POST admin/books/{id}/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details`, `GET`/`POST`/`DELETE admin/books/{id}/smaller`, `POST admin/books/{id}/smaller/keep` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
@@ -123,7 +123,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers", "recentLists", "pageBookmarks", "readingMarks", "readingHistory", "listRows"],
+  "features": ["sync", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers", "recentLists", "pageBookmarks", "readingMarks", "readingHistory", "listRows"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -266,42 +266,6 @@ loop:
     apply r (upserts, then deletions); cursor = r.cursor; save(cursor)
     if not r.hasMore: break
 ```
-
-## GET libraries/{libraryId}/series
-
-The whole library as compact rows, for a fast first screen (one request instead of paging through `GET series`).
-
-```http
-GET /api/stripwolf/v1/libraries/0SFXV8STHA79N/series
-X-API-Key: 4f0c...
-If-None-Match: "6d0f3c2a9b8e41d7a1c5e4f3b2a19087"
-```
-
-**304** (no body) when nothing in the library changed for this user since that ETag; otherwise **200**:
-
-```http
-ETag: "1e7a0b9c6d5f4e3a2b1c0d9e8f7a6b5c"
-Cache-Control: private, no-cache
-Content-Type: application/json; charset=utf-8
-```
-```json
-{
-  "libraryId": "0SFXV8STHA79N",
-  "cursor": 18342,
-  "series": [
-    { "id": "0SFXV9A0B1C2D", "title": "Alpha Saga", "titleSort": "Alpha Saga", "books": 12, "read": 3, "inProgress": 1, "lastModified": "2026-12-09T19:02:11Z", "coverETag": "0SFXV9Q7W1E2R", "oneshot": false }
-  ]
-}
-```
-
-- Rows are the non-deleted series sorted by `titleSort`. `read` and `inProgress` are the caller's counters.
-- `coverETag` is the id of the thumbnail the series shows (null before the first cover exists). It is the ETag that
-  `GET /api/stripwolf/v1/series/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
-- The **ETag is strong** and per user: it changes when a series or book of this library changes (metadata, covers, scans,
-  deletions), when the caller's progress in it changes, when the library's series-cover setting changes or when the caller's
-  access changes. Changes in other libraries or other users' reading do not change it.
-- `cursor` is a valid `since` for `GET sync`: load the rows, then follow `sync` from there.
-- 404 when the library does not exist or the caller cannot see it.
 
 ## GET admin/libraries/stats
 
@@ -744,8 +708,7 @@ Komga's:
 - `PUT admin/page-hashes` with `{"hash": "...", "size": 12345, "action": "DELETE_AUTO"}`: records or changes the decision (202). The hash
   is lowercased; an unknown action or a hash that is not hexadecimal is 400.
 - `DELETE admin/page-hashes/{hash}`: forgets the decision (204; 404 when there was none): the image is listed as unknown again.
-- `POST admin/page-hashes/{hash}/delete-all`: marks the image `DELETE_MANUAL` (202); `POST admin/page-hashes/{hash}/delete-match`
-  answers 202 and changes nothing.
+- `POST admin/page-hashes/{hash}/delete-all`: marks the image `DELETE_MANUAL` (202); files are never changed.
 
 ## Panels
 
@@ -934,8 +897,9 @@ X-API-Key: 4f0c...
   reads every item the search finds, so a list that loads more as it scrolls asks for the total with its first page only. (The short
   lists of one user, `keep-reading`, `ondeck` and `want-to-read`, always have it.)
 - A book's row has the fields of `GET series/{id}/book-rows` a card shows, plus `seriesId` and `seriesTitle`.
-- A series' row is that of `GET libraries/{id}/series`: `id`, `title`, `titleSort`, `books`, `read`, `inProgress`, `lastModified`,
-  `coverETag`, `oneshot`.
+- A series' row has `id`, `title`, `titleSort`, `books`, `read`, `inProgress` (the last two are the caller's counters),
+  `lastModified`, `coverETag`, `oneshot`. `coverETag` is the id of the thumbnail the series shows (null before the first cover
+  exists): the ETag that `GET series/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
 - A row of `want-to-read` is `{ "book": {...}, "series": null, "added": "..." }` with either a book's or a series' row.
 
 ## GET books/{id}/overview

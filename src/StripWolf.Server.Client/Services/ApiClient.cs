@@ -276,7 +276,7 @@ public sealed class ApiClient(HttpClient http)
     public Task<DirectoryListingDto> FoldersAsync(string path, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/filesystem", new DirectoryRequestDto { Path = path }, AdminJsonContext.Default.DirectoryRequestDto, AdminJsonContext.Default.DirectoryListingDto, ct);
 
-    /// <summary>action: scan, analyze, refresh-metadata, empty-trash</summary>
+    /// <summary>action: scan, analyze, metadata/refresh, empty-trash</summary>
     public Task LibraryActionAsync(string id, string action, bool deep = false) =>
         SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/libraries/{Esc(id)}/{action}" + (deep ? "?deep=true" : ""));
 

@@ -90,7 +90,11 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
             Assert.Equal(1, comics["booksCount"]!.GetValue<int>());
             Assert.Equal(["Comic 1"], Strings((await Json(client, $"/api/stripwolf/v1/series/{comics["id"]}/books"))["content"], "name"));
             // the compact rows and the sync full pass
-            Assert.Equal(["Broken", "Comics", "Shapes"], Strings((await Json(client, $"/api/stripwolf/v1/libraries/{server.MixedId}/series"))["series"], "title"));
+            using (var rows = await client.PostAsJsonAsync("/api/stripwolf/v1/series/list/rows?sort=metadata.titleSort,asc",
+                new { condition = new { libraryId = new { @operator = "is", value = server.MixedId } } }, Ct))
+            {
+                Assert.Equal(["Broken", "Comics", "Shapes"], Strings((await TestServer.JsonAsync(rows))["rows"], "title"));
+            }
             var sync = await Json(client, "/api/stripwolf/v1/sync?limit=5000");
             Assert.Equal(["Broken", "Comic 1", "Gamma 1", "Shapes"], Strings(sync["books"], "name"));
             Assert.Equal(["Broken", "Comics", "Gamma", "Shapes"], Strings(sync["series"], "name"));
