@@ -437,8 +437,8 @@ step('select-many', async (state) => {
       const opened = await bar.boundingBox();
       assert.ok(opened.y >= button.y + button.height && opened.y - (button.y + button.height) < 24, `bar at ${opened.y}, button ends at ${button.y + button.height}`);
       const actions = bar.locator('.selection-actions .btn');
-      assert.deepEqual((await actions.allInnerTexts()).map((t) => t.trim()), ['Mark as read', 'Mark as unread', 'Add to collection', 'Shelves', 'Automatic cover', 'Edit metadata']);
-      assert.equal(await bar.locator('.selection-actions .btn:disabled').count(), 6);
+      assert.deepEqual((await actions.allInnerTexts()).map((t) => t.trim()), ['Mark as read', 'Mark as unread', 'Want to read', 'Add to collection', 'Shelves', 'Automatic cover', 'Edit metadata']);
+      assert.equal(await bar.locator('.selection-actions .btn:disabled').count(), 7);
       await shot(page, 'select-start');
       await cards.nth(0).click();
       await cards.nth(1).click();
@@ -3033,7 +3033,7 @@ step('uploads', async (state) => {
   assert.equal(bigAfter.mtimeMs, bigBefore.mtimeMs, 'the original file is unchanged');
   assert.deepEqual((await booksOf(page, book.seriesId)).map((b) => b.id), [replacingId], 'the original is hidden');
   await page.goto(`/book/${replacingId}`);
-  await page.getByTestId('supersedes-note').getByRole('link').click();
+  await page.getByTestId('supersedes-note').getByRole('link').first().click();
   await page.waitForURL(`**/book/${bookId}`);
   await page.getByTestId('superseded-note').waitFor();
   // deleting the new file brings the original back
@@ -3069,7 +3069,7 @@ step('uploads', async (state) => {
   const after = await booksOf(page, state.kitesBooks[0].seriesId);
   assert.equal(after.length, kites.length - 1, 'the original is hidden from its series');
   await page.goto(`/book/${supersedingId}`);
-  await page.getByTestId('supersedes-note').getByRole('link').click();
+  await page.getByTestId('supersedes-note').getByRole('link').first().click();
   await page.getByTestId('superseded-note').waitFor();
 
   // delete the superseding file: the original comes back

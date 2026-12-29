@@ -91,7 +91,8 @@ comics stay until they are removed, whatever the limit and the data saver say. `
 - **`service-worker.js`** passes every request to the server and only steps in when the server cannot be reached: the request fails, takes longer
   than 5 seconds while there is a kept answer, or a proxy answers 502, 503 or 504 (the server's own starting page, `X-StripWolf-Starting`, is passed on).
   For the next 10 seconds kept answers are then used at once. Only kept page images are answered from the device first (their address names
-  the version). It handles the routes the reader needs and nothing else; uploads, downloads, events and administration do not pass through it.
+  the version). `books/{id}/overview`, which the book page asks for, is put together from the kept answers (the book, its series' details, the
+  bookmarks, the neighbours on this device). It handles the routes the reader and the book page need and nothing else; uploads, downloads, events and administration do not pass through it.
 - **The client's own files** are kept per build (`stripwolf-shell-{version}`), from the list with hashes the SDK writes (`service-worker-assets.js`).
   A tab opened from the kept files loads all of them from there, so it never mixes two builds. Online the server's files are always used, so an
   update shows at once.
@@ -108,6 +109,7 @@ The e2e steps `reader-offline` and `offline-downloads` run the client through a 
 All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints (`docs/stripwolf-api.md`, "Komga endpoints under
 /api/stripwolf/v1") the client uses:
 
+- `GET /api/stripwolf/v1/books/{id}/overview` (the book page, in one answer) and, for admins, `GET /api/stripwolf/v1/admin/books/{id}/overview`
 - `GET /api/stripwolf/v1/books/{id}/pages/{n}/thumbnail` (reader thumbnail strip)
 - `GET /api/stripwolf/v1/books/{id}/pages/{n}?convert=jpeg` for pages browsers cannot show; `retry=N` is a cache-buster that must be ignored
 - `GET /api/stripwolf/v1/books/{id}/next|previous` and `GET /api/stripwolf/v1/readlists/{id}/books/{bookId}/next|previous` (404 at the ends)
@@ -253,7 +255,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   The back is always as large as the front and the sides: a back cover scanned in about the front's shape fills it (`fitBack` in
   `app.js` cuts at most 15 % of it), any other picture lies whole on the plain back.
   A wrap-around scan (back cover, spine and front cover on one page) is a book of its own parts (`Logic/WrapAroundCover.cs`):
-  when the cover is made from a part of its page (`GET books/{id}/cover` answers a `crop`, the server's automatic one or a
+  when the cover is made from a part of its page (`cover` of `GET books/{id}/overview` has a `crop`, the server's automatic one or a
   person's, not for an uploaded poster), the back cover is the same strip at the other edge (mirrored, margins too) and the
   spine is what lies between, when it is at most a quarter of the front's width. The spine sits on the book's side and sets its
   thickness (the scanned spine's width against the front's); the book shows that side, so a book with its spine on the left

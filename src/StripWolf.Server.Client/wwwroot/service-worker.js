@@ -104,13 +104,15 @@ function answerTo(event, request, url) {
     // signing in is never answered from here
     if (route === 'users/me') return request.headers.has('Authorization') || url.search ? signIn(request) : me(event, request, path);
     if (route === 'libraries') return answerAndKeep(request, path);
-    // asked for on every start: only not to wait for it
-    if (route === 'admin/backups') return isDown() ? Response.error() : null;
+    // asked for on every start and on every book page: only not to wait for it
+    if (route === 'admin/backups' || /^admin\/books\/[^/]+\/overview$/.test(route)) return isDown() ? Response.error() : null;
     const image = /^books\/([^/]+)\/pages\/(\d+)(\/thumbnail)?$/.exec(route);
     if (image) return image[3] ? thumbnail(request, image[1], image[2]) : pageImage(request, url);
     if (/^books\/[^/]+\/thumbnail$/.test(route)) return cover(request, path);
     const book = /^books\/([^/]+)$/.exec(route);
     if (book) return bookAnswer(request, path, book[1]);
+    const overview = /^books\/([^/]+)\/overview$/.exec(route);
+    if (overview) return bookOverview(request, overview[1]);
     if (/^books\/[^/]+\/(next|previous)$/.test(route)) return neighbour(request, path);
     // the page list belongs to the kept pages: js/offline.js replaces both when the book changed
     if (/^books\/[^/]+\/pages$/.test(route)) return keptAnswer(request, path, false);
@@ -292,9 +294,43 @@ async function bookAnswer(request, path, bookId) {
         return json(withProgress(await kept.json(), await store.progress(bookId)));
     }
     if (kept && (response.status === 404 || response.status === 403)) await store.forgetBook(bookId); // gone, or no longer for this user
+    if (!response.ok || (!kept && !await store.progress(bookId))) return response;
+    return json(await renewed(cache, path, kept, bookId, await response.json()));
+}
+
+/** What the book page shows: the server's answer, else what is kept of a book on this device */
+async function bookOverview(request, bookId) {
+    const cache = await store.cache();
+    const path = `${API}books/${bookId}`;
+    const kept = await cache.match(path);
+    const response = await ask(request, !!kept);
+    if (response) {
+        if (kept && (response.status === 404 || response.status === 403)) await store.forgetBook(bookId);
+        if (!response.ok || (!kept && !await store.progress(bookId))) return response;
+        const overview = await response.json();
+        return json({ ...overview, book: await renewed(cache, path, kept, bookId, overview.book) });
+    }
+    if (!kept) return unreachable(request);
+    const book = withProgress(await kept.json(), await store.progress(bookId));
+    const part = async route => (await cache.match(API + route))?.json();
+    const neighbourId = async side => {
+        const id = (await part(`books/${bookId}/${side}`))?.id;
+        return id && (await store.book(id))?.urls.length ? id : null;
+    };
+    return json({
+        book,
+        seriesMetadata: (await part(`series/${book.seriesId}`))?.metadata ?? null,
+        previousId: await neighbourId('previous'),
+        nextId: await neighbourId('next'),
+        readLists: [],
+        bookmarks: await part(`books/${bookId}/bookmarks`) ?? [],
+        marks: [],
+    });
+}
+
+/** The server's current answer of a book, with the reading progress it does not know yet; the kept answer follows it */
+async function renewed(cache, path, kept, bookId, book) {
     const progress = await store.progress(bookId);
-    if (!response.ok || (!kept && !progress)) return response;
-    const book = await response.json();
     if (kept) {
         const old = await kept.json();
         // a changed book is kept anew when it is read: until then its kept pages belong to the kept answer
@@ -303,9 +339,9 @@ async function bookAnswer(request, path, bookId) {
     if (progress?.sent) {
         // the server knows it, and what happened on other devices since
         await store.updateProgress(bookId, now => now?.timestamp === progress.timestamp ? null : undefined);
-        return json(book);
+        return book;
     }
-    return json(withProgress(book, progress));
+    return withProgress(book, progress);
 }
 
 /** After the server took it: still needed for the kept answer of a book, which is older */
