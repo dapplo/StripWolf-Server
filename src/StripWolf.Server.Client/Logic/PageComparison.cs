@@ -57,15 +57,22 @@ public static class CompareLinks
     /// <summary>In place of a book's id: the other side's book, read from its own file instead of its smaller copy</summary>
     public const string Original = "original";
 
-    public static string Books(string left, string right, int page = 1, int shift = 0)
+    public static string Books(string left, string right, int page = 1, int shift = 0, string? copy = null)
     {
         var url = $"compare/{Uri.EscapeDataString(left)}/{Uri.EscapeDataString(right)}";
-        var query = (page != 1 ? $"&page={Number(page)}" : "") + (shift != 0 ? $"&shift={Number(shift)}" : "");
+        var query = (page != 1 ? $"&page={Number(page)}" : "") + (shift != 0 ? $"&shift={Number(shift)}" : "") + (copy is not null ? $"&copy={Uri.EscapeDataString(copy)}" : "");
         return query.Length > 0 ? url + "?" + query[1..] : url;
     }
 
     /// <summary>A book's original and its smaller copy</summary>
     public static string WithOriginal(string bookId) => Books(Original, bookId);
+
+    /// <summary>
+    /// The pages of a book that were tried out beside their originals, before a smaller copy is made
+    /// </summary>
+    /// <param name="copy">The kind of copy to show (<c>SmallerCopyResolutions</c>)</param>
+    /// <param name="page">Which of the pages tried out (1-based)</param>
+    public static string WithTrial(string bookId, string copy, int page = 1) => Books(Original, bookId, page, copy: copy);
 
     /// <summary>True for a page (base-relative) that is a comparison: its back button skips those</summary>
     public static bool IsComparison(string page) => page.StartsWith("compare/", StringComparison.Ordinal);

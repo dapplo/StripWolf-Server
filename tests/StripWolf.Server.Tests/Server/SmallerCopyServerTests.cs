@@ -375,6 +375,22 @@ public class SmallerCopyServerTests
         {
             Assert.Equal((1350, 2160), Dimensions(await smallest.Content.ReadAsByteArrayAsync(Ct)));
         }
+        // every page tried out can be seen, described as it is sent
+        foreach (var choice in choices)
+        {
+            var samples = choice!["samples"]!.AsArray();
+            Assert.Equal([1, 2, 3], samples.Select(tried => tried!["number"]!.GetValue<int>()));
+            foreach (var tried in samples)
+            {
+                var image = await client.GetByteArrayAsync($"{Admin}/books/{id}/smaller/samples/{choice["resolution"]}?page={tried!["number"]}", Ct);
+                Assert.Equal(tried["bytes"]!.GetValue<long>(), image.Length);
+                Assert.Equal((tried["width"]!.GetValue<int>(), tried["height"]!.GetValue<int>()), Dimensions(image));
+            }
+        }
+        using (var untried = await client.GetAsync($"{Admin}/books/{id}/smaller/samples/REDUCED?page=4", Ct))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, untried.StatusCode);
+        }
         foreach (var unknown in new[] { $"{Admin}/books/{id}/smaller/samples/HUGE", $"{Admin}/books/nothing/smaller/samples/REDUCED" })
         {
             using var refused = await client.GetAsync(unknown, Ct);

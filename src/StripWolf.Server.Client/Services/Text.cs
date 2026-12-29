@@ -3397,6 +3397,8 @@ public static class Text
     public static string CompareSearch => L("CompareSearch");
     public static string CompareOriginal => L("CompareOriginal");
     public static string CompareSmaller => L("CompareSmaller");
+    public static string CompareTrial => L("CompareTrial");
+    public static string CompareNoTrial => L("CompareNoTrial");
     public static string CompareNoOriginal => L("CompareNoOriginal");
     public static string CompareNotFound => L("CompareNotFound");
     public static string CompareNotReadable(string title) => F("CompareNotReadable", title);

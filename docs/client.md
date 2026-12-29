@@ -367,7 +367,9 @@ book or series has "Mark as unread" in the row. The menu is not there when it wo
 side's book read from its own file instead of its smaller copy (`?rendition=original` on its pages). The
 pixels and bytes below a page are those of the file it is shown from (`pages?rendition=cbz` for a CBZ the server made). `Logic/PageComparison.cs` holds which
 pages stand next to each other (`shift`: how far the right side is ahead), `CompareLinks` the addresses; page and shift are kept in
-the address, replacing the history entry. `wwwroot/js/compare.js` zooms and moves both sides as one. It saves no progress. Everything that leads there has the class
+the address, replacing the history entry. `wwwroot/js/compare.js` zooms and moves both sides as one. It saves no progress.
+With `copy=REDUCED` (or another kind of smaller copy) in the address the book has no smaller copy yet: the pages tried out for one stand
+beside their originals, `page` counts those, and the buttons above the pages switch the kind or have the copy made. Everything that leads there has the class
 `compare-offer`, which `app.css` hides on a screen of phone size (up to 700 px wide or 500 px high); the page itself then says it needs a larger one.
 
 ## Uploads

@@ -309,12 +309,12 @@ public static class BookEndpoints
             TypedResults.Accepted((string?)null, (await smaller.TryAsync(id, context.CurrentUser().Access, context.RequestAborted)).ToDto()))
             .RequireAuthorization(Policies.Admin);
 
-        // the sample page as it would be in the copy
-        admin.MapGet("/{id}/smaller/samples/{resolution}", async (string id, string resolution, HttpContext context, SmallerCopyService smaller) =>
+        // a page tried out as it would be in the copy: ?page=, else the one to show first
+        admin.MapGet("/{id}/smaller/samples/{resolution}", async (string id, string resolution, int? page, HttpContext context, SmallerCopyService smaller) =>
         {
-            var sample = await smaller.SampleAsync(id, SmallerCopyMapping.PagesOf(resolution), context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            context.Response.Headers.CacheControl = "no-store";
-            return Results.Bytes(sample.Bytes, sample.MediaType);
+            var sample = await smaller.SampleAsync(id, SmallerCopyMapping.PagesOf(resolution), page, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "private, max-age=600"; // the same file is tried out the same way again
+            return Results.Stream(sample.Image, sample.MediaType);
         }).RequireAuthorization(Policies.Admin);
 
         // makes the copy in the background (202); 409 when it would not be worth it or cannot be made

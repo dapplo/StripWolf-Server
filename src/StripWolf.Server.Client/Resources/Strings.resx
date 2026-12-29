@@ -3043,6 +3043,8 @@ The link works once, until {1}.</value></data>
   <data name="CompareSearch" xml:space="preserve"><value>Search for a book</value></data>
   <data name="CompareOriginal" xml:space="preserve"><value>Original</value></data>
   <data name="CompareSmaller" xml:space="preserve"><value>Smaller copy</value></data>
+  <data name="CompareTrial" xml:space="preserve"><value>Compare the pages tried out</value></data>
+  <data name="CompareNoTrial" xml:space="preserve"><value>The pages tried out are not there any more. Try to make the book smaller again on its page.</value></data>
   <data name="CompareNoOriginal" xml:space="preserve"><value>This book has no smaller copy any more, so there is nothing to compare.</value></data>
   <data name="CompareNotFound" xml:space="preserve"><value>One of the two books is not there any more.</value></data>
   <data name="CompareNotReadable" xml:space="preserve"><value>{0} has no pages that can be shown.</value></data>
