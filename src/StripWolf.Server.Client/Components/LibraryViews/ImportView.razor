@@ -193,7 +193,7 @@ else
                                 <div class="chips" data-testid="import-series-hits">
                                     @foreach (var hit in _seriesHits)
                                     {
-                                        <button type="button" class="chip @(_seriesId == hit.Id ? "accent" : "")" @onclick="() => PickSeries(hit)">@hit.Metadata.Title@(hit.Oneshot ? $" · {Text.ImportSeriesOneshot}" : "")</button>
+                                        <button type="button" class="chip @(_seriesId == hit.Id ? "accent" : "")" @onclick="() => PickSeries(hit)">@hit.Title@(hit.Oneshot ? $" · {Text.ImportSeriesOneshot}" : "")</button>
                                     }
                                 </div>
                             }
@@ -307,7 +307,7 @@ else
     private long? _deciding;
     private string _seriesQuery = "", _newSeries = "", _number = "", _title = "";
     private string? _seriesId;
-    private List<SeriesDto> _seriesHits = [];
+    private List<LibrarySeriesRowDto> _seriesHits = [];
 
     private static string States(string tab) => tab switch
     {
@@ -505,7 +505,7 @@ else
         _seriesHits = [];
     }
 
-    private void PickSeries(SeriesDto series)
+    private void PickSeries(LibrarySeriesRowDto series)
     {
         _seriesId = series.Id;
         _newSeries = "";
@@ -522,7 +522,7 @@ else
         await TryAsync(async () =>
         {
             var body = new SearchBody().WithoutTrash().Is("libraryId", libraryId).FullText(query).ToJson();
-            _seriesHits = [.. (await Api.SeriesListAsync(body, 0, 8, null, Token)).Content];
+            _seriesHits = [.. (await Api.SeriesRowsAsync(body, 0, 8, null, total: false, Token)).Rows];
         });
     }
 

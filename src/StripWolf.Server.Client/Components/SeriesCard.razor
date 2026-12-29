@@ -1,36 +1,37 @@
+@using StripWolf.Server.Contracts.StripWolf
 @inject LiveUpdates Live
 <div class="card @(Selected ? "selected" : "")" data-select-id="@(Selection is null ? null : Series.Id)">
     <a class="card-link" href="@($"series/{Uri.EscapeDataString(Series.Id)}")" @onclick="Click" @onclick:preventDefault="@(Selection?.Active == true)">
-        <CoverStack Depth="@CoverStack.DepthFor(Series.BooksCount)">
-            <CoverImg Src="@Live.Cover("series", Series.Id, Series.ThumbnailId)" alt="@Text.CoverOf(Series.Metadata.Title)" width="200" height="300" loading="lazy" decoding="async" />
+        <CoverStack Depth="@CoverStack.DepthFor(Series.Books)">
+            <CoverImg Src="@Live.Cover("series", Series.Id, Series.CoverETag)" alt="@Text.CoverOf(Series.Title)" width="200" height="300" loading="lazy" decoding="async" />
             @if (Unread > 0)
             {
                 <span class="badge" title="@Text.UnreadBadge(Unread)">@Unread<span class="visually-hidden"> unread</span></span>
             }
-            else if (Series.BooksCount > 0 && Series.BooksReadCount >= Series.BooksCount)
+            else if (Series.Books > 0 && Series.Read >= Series.Books)
             {
                 <span class="badge read" title="@Text.Read"><Icon Name="check" /><span class="visually-hidden">@Text.Read</span></span>
             }
         </CoverStack>
-        <span class="card-title">@Series.Metadata.Title</span>
+        <span class="card-title">@Series.Title</span>
     </a>
-    <div class="card-sub">@Text.BooksCount(Series.BooksCount)</div>
+    <div class="card-sub">@Text.BooksCount(Series.Books)</div>
     @if (OnDismiss.HasDelegate)
     {
-        <CardDismiss Label="@DismissLabel" Title="@Series.Metadata.Title" OnDismiss="OnDismiss" />
+        <CardDismiss Label="@DismissLabel" Title="@Series.Title" OnDismiss="OnDismiss" />
     }
     @if (Selection is not null)
     {
-        <SelectTick Selection="Selection" Id="@Series.Id" Title="@Series.Metadata.Title" />
+        <SelectTick Selection="Selection" Id="@Series.Id" Title="@Series.Title" />
     }
 </div>
 
 @code {
-    [Parameter, EditorRequired] public SeriesDto Series { get; set; } = default!;
+    [Parameter, EditorRequired] public LibrarySeriesRowDto Series { get; set; } = default!;
     /// <summary>The page's selection: the card gets a tick, and a tap selects it while selection mode is on</summary>
     [Parameter] public Selection? Selection { get; set; }
 
-    private int Unread => Series.BooksUnreadCount + Series.BooksInProgressCount;
+    private int Unread => Math.Max(0, Series.Books - Series.Read);
 
     /// <summary>What <see cref="OnDismiss"/> does, such as "Set aside"</summary>
     [Parameter] public string DismissLabel { get; set; } = "";

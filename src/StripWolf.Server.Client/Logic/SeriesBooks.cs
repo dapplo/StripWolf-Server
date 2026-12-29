@@ -29,6 +29,10 @@ public static class SeriesBooks
         ThumbnailId = row.CoverETag,
     };
 
+    /// <summary>What the book card shows of a book</summary>
+    public static BookRowDto CardOf(BookDto book) => new(book.Id, book.SeriesId, book.SeriesTitle, book.Metadata.Number, book.Metadata.Title,
+        book.Media.PagesCount, book.ReadProgress?.Page, book.ReadProgress?.Completed == true, book.ThumbnailId);
+
     /// <summary>How many cards to render: at least <see cref="FirstRender"/> (or what was shown before a reload), at most all</summary>
     public static int Shown(int total, int shownBefore) => Math.Min(total, Math.Max(FirstRender, shownBefore));
 }

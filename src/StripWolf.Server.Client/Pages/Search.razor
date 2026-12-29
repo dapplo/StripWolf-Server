@@ -1,5 +1,6 @@
 @page "/search"
 @inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
 @inject SearchScopes Scopes
 
 <PageTitle>@Text.Search · @Text.AppName</PageTitle>
@@ -101,8 +102,8 @@ else
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) || value.Length > 500 ? null : value.Trim();
 
     private bool _loading, _seriesLoading, _booksLoading, _listsLoading;
-    private IReadOnlyList<SeriesDto> _series = [];
-    private IReadOnlyList<BookDto> _books = [];
+    private IReadOnlyList<LibrarySeriesRowDto> _series = [];
+    private IReadOnlyList<BookRowDto> _books = [];
     private IReadOnlyList<CollectionDto> _collections = [];
     private IReadOnlyList<ReadListDto> _readLists = [];
     private long _seriesTotal, _booksTotal;
@@ -123,9 +124,9 @@ else
             await TryAsync(async () =>
             {
                 var body = new SearchBody().WithoutTrash().Is(filter.Kind, filter.Value).ToJson();
-                var books = await Api.BooksListAsync(body, 0, 200, null, filterToken);
-                _books = books.Content;
-                _booksTotal = books.TotalElements;
+                var books = await Api.BookRowsAsync(body, 0, 200, null, total: true, filterToken);
+                _books = books.Rows;
+                _booksTotal = books.Total ?? 0;
             });
             _loading = false;
             return;
@@ -149,13 +150,13 @@ else
         await Task.WhenAll(
             Section(async () =>
             {
-                var s = await Api.SeriesListAsync(body, 0, 60, null, token);
-                (_series, _seriesTotal) = (s.Content, s.TotalElements);
+                var s = await Api.SeriesRowsAsync(body, 0, 60, null, total: true, token);
+                (_series, _seriesTotal) = (s.Rows, s.Total ?? 0);
             }, () => _seriesLoading = false, token),
             Section(async () =>
             {
-                var b = await Api.BooksListAsync(body, 0, 60, null, token);
-                (_books, _booksTotal) = (b.Content, b.TotalElements);
+                var b = await Api.BookRowsAsync(body, 0, 60, null, total: true, token);
+                (_books, _booksTotal) = (b.Rows, b.Total ?? 0);
             }, () => _booksLoading = false, token),
             Section(async () =>
             {

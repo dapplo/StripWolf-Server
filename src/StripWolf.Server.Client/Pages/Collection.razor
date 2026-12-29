@@ -1,5 +1,6 @@
 @page "/collections/{Id}"
 @inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
 
 <PageTitle>@(_collection?.Name ?? Text.Collections) · @Text.AppName</PageTitle>
 
@@ -22,14 +23,14 @@ else if (_editing)
                 var index = i;
                 var s = _members[i];
                 <li @key="s.Id">
-                    <CoverImg Src="@LiveUpdates.CoverUrl("series", s.Id, s.ThumbnailId)" alt="" width="36" height="54" loading="lazy" />
-                    <span class="grow ellipsis">@s.Metadata.Title</span>
+                    <CoverImg Src="@LiveUpdates.CoverUrl("series", s.Id, s.CoverETag)" alt="" width="36" height="54" loading="lazy" />
+                    <span class="grow ellipsis">@s.Title</span>
                     @if (_ordered)
                     {
-                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveUp}: {s.Metadata.Title}")" disabled="@(index == 0)" @onclick="() => Move(index, -1)"><Icon Name="arrow-up" /></button>
-                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveDown}: {s.Metadata.Title}")" disabled="@(index == _members.Count - 1)" @onclick="() => Move(index, 1)"><Icon Name="arrow-down" /></button>
+                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveUp}: {s.Title}")" disabled="@(index == 0)" @onclick="() => Move(index, -1)"><Icon Name="arrow-up" /></button>
+                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveDown}: {s.Title}")" disabled="@(index == _members.Count - 1)" @onclick="() => Move(index, 1)"><Icon Name="arrow-down" /></button>
                     }
-                    <button type="button" class="icon-btn" aria-label="@($"{Text.Remove}: {s.Metadata.Title}")" @onclick="() => _members.RemoveAt(index)"><Icon Name="close" /></button>
+                    <button type="button" class="icon-btn" aria-label="@($"{Text.Remove}: {s.Title}")" @onclick="() => _members.RemoveAt(index)"><Icon Name="close" /></button>
                 </li>
             }
         </ul>
@@ -74,8 +75,8 @@ else
     [Parameter] public string Id { get; set; } = "";
 
     private CollectionDto? _collection;
-    private List<SeriesDto>? _series;
-    private List<SeriesDto> _members = [];
+    private List<LibrarySeriesRowDto>? _series;
+    private List<LibrarySeriesRowDto> _members = [];
     private bool _notFound;
     private bool _editing;
     private bool _confirmDelete;
@@ -106,7 +107,7 @@ else
         {
             _collection = await Api.CollectionAsync(Id, token);
             _notFound = _collection is null;
-            _series = _collection is null ? [] : [.. (await Api.CollectionSeriesAsync(Id, token)).Content];
+            _series = _collection is null ? [] : [.. (await Api.CollectionSeriesAsync(Id, token)).Rows];
         });
     }
 

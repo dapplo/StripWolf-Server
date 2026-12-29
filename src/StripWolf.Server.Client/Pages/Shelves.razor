@@ -50,7 +50,7 @@ else
 @code {
     private const int RowSize = 20;
     private List<ShelfDto>? _shelves;
-    private readonly Dictionary<string, List<SeriesDto>> _series = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<LibrarySeriesRowDto>> _series = new(StringComparer.Ordinal);
     private bool _creating;
 
     protected override async Task OnInitializedAsync()
@@ -59,7 +59,7 @@ else
         _shelves ??= [];
         foreach (var shelf in _shelves)
         {
-            await TryAsync(async () => _series[shelf.Id] = [.. (await Api.ShelfSeriesAsync(shelf.Id, 0, RowSize, Token)).Content]);
+            await TryAsync(async () => _series[shelf.Id] = [.. (await Api.ShelfSeriesAsync(shelf.Id, 0, RowSize, Token)).Rows]);
         }
     }
 

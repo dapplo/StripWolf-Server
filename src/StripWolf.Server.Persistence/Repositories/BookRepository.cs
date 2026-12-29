@@ -386,7 +386,7 @@ public sealed class BookRepository(Database database) : IBookRepository
         var user = p.Add(userId);
         var match = search.FullTextSearch is null ? null : FullText.ToMatchQuery(search.FullTextSearch);
         var hasFullText = match is not null;
-        var from = BookSql.From(user, hasFullText ? FullText.Source("book", p.Add(match!)) : null);
+        var first = hasFullText ? FullText.Source("book", p.Add(match!)) : null;
         var conditions = new ConditionSql(SearchTarget.Book, p, session.Now());
         var where = $"({conditions.Translate(search.Condition)}) AND {AccessSql.Books(access, p)}";
         where += superseded switch
@@ -423,41 +423,24 @@ public sealed class BookRepository(Database database) : IBookRepository
         var sorted = orderBy.Count > 0;
         orderBy.Add("b.id");
 
-        long total;
-        using (var count = session.NewCommand($"SELECT COUNT(*) {from} WHERE {where}"))
+        var ordering = string.Join(", ", orderBy);
+
+        if (page.Unpaged)
         {
+            using var command = session.NewCommand($"SELECT {BookSql.Columns} {BookSql.From(user, first)} WHERE {where} ORDER BY {ordering}");
+            p.ApplyTo(command);
+            return ResultPage.Everything(BookSql.ReadAll(session, command), sorted);
+        }
+        long? total = null;
+        if (page.WithTotal)
+        {
+            using var count = session.NewCommand($"SELECT COUNT(*) {BookSql.FromFor(user, first, where)} WHERE {where}");
             p.ApplyTo(count);
             total = count.ScalarLong();
         }
-        List<Book> content;
-        if (!page.Unpaged && (long)page.Page * page.Size >= total)
-        {
-            content = [];
-        }
-        else if (page.Unpaged)
-        {
-            using var command = session.NewCommand($"SELECT {BookSql.Columns} {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)}");
-            p.ApplyTo(command);
-            content = BookSql.ReadAll(session, command);
-        }
-        else
-        {
-            // the page's ids first, then their rows: with a sort SQLite works out the selected columns (the cover subquery among
-            // them) for every matching book before it sorts, and with OFFSET for every skipped one too
-            var ids = new List<string>(page.Size);
-            using (var command = session.NewCommand($"SELECT b.id {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)} LIMIT {page.Size} OFFSET {(long)page.Page * page.Size}"))
-            {
-                p.ApplyTo(command);
-                using var reader = command.ExecuteReader();
-                while (reader.Read())
-                {
-                    ids.Add(reader.GetString(0));
-                }
-            }
-            content = ReadInOrder(session, ids, userId);
-        }
-        return page.Unpaged
-            ? ResultPage.Create<Book>(content, 0, (int)Math.Max(total, 20), total, sorted)
-            : ResultPage.Create<Book>(content, page.Page, page.Size, total, sorted);
+        // the page's ids first, then their rows: with a sort SQLite works out the selected columns (the cover subquery among
+        // them) for every matching book before it sorts, and with OFFSET for every skipped one too
+        var (ids, more) = Db.PageIds(session, p, $"SELECT b.id {BookSql.FromFor(user, first, where, ordering)} WHERE {where} ORDER BY {ordering}", page, total);
+        return new ResultPage<Book>(ReadInOrder(session, ids, userId), page.Page, page.Size, total, sorted) { HasMore = more };
     }
 }

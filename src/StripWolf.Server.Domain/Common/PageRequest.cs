@@ -16,6 +16,12 @@ public readonly record struct SortOrder(string Property, bool Descending = false
 /// </summary>
 public sealed record PageRequest(int Page, int Size, IReadOnlyList<SortOrder> Sort, bool Unpaged = false)
 {
+    /// <summary>
+    /// Whether the result needs the number of all items (<see cref="ResultPage{T}.Total"/>). Counting reads every item the query finds,
+    /// so a list that only loads more asks without it. The short lists of one user (on deck, keep reading, want to read) always count.
+    /// </summary>
+    public bool WithTotal { get; init; } = true;
+
     /// <summary>Spring's default page size</summary>
     public const int DefaultSize = 20;
 

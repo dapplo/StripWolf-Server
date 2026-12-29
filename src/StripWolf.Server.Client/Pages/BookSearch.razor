@@ -328,9 +328,9 @@ else
         var ids = new List<string>();
         for (var page = 0; ; page++)
         {
-            var result = await Api.BooksListAsync(_query.ToJson(), page, 500, _query.KomgaSort, token);
-            ids.AddRange(result.Content.Select(book => book.Id));
-            if (result.Last || result.Content.Count == 0)
+            var result = await Api.BookRowsAsync(_query.ToJson(), page, 500, _query.KomgaSort, total: false, token);
+            ids.AddRange(result.Rows.Select(book => book.Id));
+            if (!result.HasMore)
             {
                 return ids;
             }

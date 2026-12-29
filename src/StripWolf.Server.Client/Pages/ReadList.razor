@@ -1,5 +1,6 @@
 @page "/readlists/{Id}"
 @inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
 
 <PageTitle>@(_list?.Name ?? Text.ReadLists) · @Text.AppName</PageTitle>
 
@@ -23,14 +24,14 @@ else if (_editing)
                 var index = i;
                 var b = _members[i];
                 <li @key="b.Id">
-                    <CoverImg Src="@LiveUpdates.CoverUrl("books", b.Id, b.ThumbnailId)" alt="" width="36" height="54" loading="lazy" />
-                    <span class="grow ellipsis">@b.Metadata.Title <span class="muted small">· @b.SeriesTitle</span></span>
+                    <CoverImg Src="@LiveUpdates.CoverUrl("books", b.Id, b.CoverETag)" alt="" width="36" height="54" loading="lazy" />
+                    <span class="grow ellipsis">@b.Title <span class="muted small">· @b.SeriesTitle</span></span>
                     @if (_ordered)
                     {
-                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveUp}: {b.Metadata.Title}")" disabled="@(index == 0)" @onclick="() => Move(index, -1)"><Icon Name="arrow-up" /></button>
-                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveDown}: {b.Metadata.Title}")" disabled="@(index == _members.Count - 1)" @onclick="() => Move(index, 1)"><Icon Name="arrow-down" /></button>
+                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveUp}: {b.Title}")" disabled="@(index == 0)" @onclick="() => Move(index, -1)"><Icon Name="arrow-up" /></button>
+                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveDown}: {b.Title}")" disabled="@(index == _members.Count - 1)" @onclick="() => Move(index, 1)"><Icon Name="arrow-down" /></button>
                     }
-                    <button type="button" class="icon-btn" aria-label="@($"{Text.Remove}: {b.Metadata.Title}")" @onclick="() => _members.RemoveAt(index)"><Icon Name="close" /></button>
+                    <button type="button" class="icon-btn" aria-label="@($"{Text.Remove}: {b.Title}")" @onclick="() => _members.RemoveAt(index)"><Icon Name="close" /></button>
                 </li>
             }
         </ul>
@@ -50,7 +51,7 @@ else
         <button type="button" class="btn select-start" aria-pressed="@(_selection.Active ? "true" : "false")" @onclick="_selection.ToggleMode"><Icon Name="select" /> @Text.Select</button>
         @if (Session.CanReadPages && FirstToRead is { } first)
         {
-            <a class="btn primary" href="@($"book/{Uri.EscapeDataString(first.Id)}/read?readlist={Uri.EscapeDataString(Id)}")"><Icon Name="play" /> @(first.ReadProgress is null && first == _books[0] ? Text.StartReading : Text.Continue)</a>
+            <a class="btn primary" href="@($"book/{Uri.EscapeDataString(first.Id)}/read?readlist={Uri.EscapeDataString(Id)}")"><Icon Name="play" /> @(first.ReadPage is null && first == _books[0] ? Text.StartReading : Text.Continue)</a>
         }
         @if (Session.IsAdmin)
         {
@@ -83,8 +84,8 @@ else
     [Parameter] public string Id { get; set; } = "";
 
     private ReadListDto? _list;
-    private List<BookDto>? _books;
-    private List<BookDto> _members = [];
+    private List<BookRowDto>? _books;
+    private List<BookRowDto> _members = [];
     private bool _notFound;
     private bool _editing;
     private bool _confirmDelete;
@@ -92,7 +93,7 @@ else
     private string _summary = "";
     private bool _ordered;
 
-    private BookDto? FirstToRead => _books?.FirstOrDefault(b => b.ReadProgress is not { Completed: true });
+    private BookRowDto? FirstToRead => _books?.FirstOrDefault(b => !b.Completed);
 
     private Selection _selection = default!;
 
@@ -118,7 +119,7 @@ else
         {
             _list = await Api.ReadListAsync(Id, token);
             _notFound = _list is null;
-            _books = _list is null ? [] : [.. (await Api.ReadListBooksAsync(Id, token)).Content];
+            _books = _list is null ? [] : [.. (await Api.ReadListBooksAsync(Id, token)).Rows];
         });
     }
 

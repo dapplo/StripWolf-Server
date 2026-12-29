@@ -14,12 +14,9 @@ public static class BookEndpoints
         var admin = app.MapGroup(Api.AdminPrefix + "/books");
 
         group.MapPost("/list", async (HttpContext context, IBookRepository books, IShelfRepository shelves) =>
-        {
-            var user = context.CurrentUser();
-            var search = await ShelfEndpoints.ResolveAsync(SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Book), context, shelves);
-            var page = await books.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted);
-            return TypedResults.Ok(Http.Restrict(page, user));
-        });
+            TypedResults.Ok(Http.Restrict(await ListAsync(context, books, shelves, Http.Paging(context)), context.CurrentUser())));
+        group.MapPost("/list/rows", async (HttpContext context, IBookRepository books, IShelfRepository shelves) =>
+            TypedResults.Ok((await ListAsync(context, books, shelves, ListRows.Paging(context))).ToRows()));
 
         group.MapGet("", async (HttpContext context, IBookRepository books) =>
         {
@@ -45,30 +42,21 @@ public static class BookEndpoints
 
         // StripWolf only: what was added, newest first (latest also brings up every changed book)
         group.MapGet("/new", async (HttpContext context, IBookRepository books, RecentLists recent) =>
-        {
-            var user = context.CurrentUser();
-            var page = await books.NewAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted,
-                await recent.SinceAsync(user.Id, context.RequestAborted));
-            return TypedResults.Ok(Http.Restrict(page, user));
-        });
+            TypedResults.Ok(Http.Restrict(await NewAsync(context, books, recent, Http.Paging(context, withSort: false)), context.CurrentUser())));
+        group.MapGet("/new/rows", async (HttpContext context, IBookRepository books, RecentLists recent) =>
+            TypedResults.Ok((await NewAsync(context, books, recent, ListRows.Paging(context, withSort: false))).ToRows()));
 
         // StripWolf only: the books in progress without the series the caller set aside
         group.MapGet("/keep-reading", async (HttpContext context, IBookRepository books) =>
-        {
-            var user = context.CurrentUser();
-            var libraryIds = Http.Values(context, "library_id");
-            var page = await books.InProgressAsync(user.Id, user.Access, Http.Paging(context, withSort: false), libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted);
-            return TypedResults.Ok(Http.Restrict(page, user));
-        });
+            TypedResults.Ok(Http.Restrict(await KeepReadingAsync(context, books, Http.Paging(context, withSort: false)), context.CurrentUser())));
+        group.MapGet("/keep-reading/rows", async (HttpContext context, IBookRepository books) =>
+            TypedResults.Ok((await KeepReadingAsync(context, books, ListRows.Paging(context, withSort: false))).ToRows()));
 
         // unlike Komga's without the series the caller set aside
         group.MapGet("/ondeck", async (HttpContext context, IBookRepository books) =>
-        {
-            var user = context.CurrentUser();
-            var libraryIds = Http.Values(context, "library_id");
-            var page = await books.OnDeckAsync(user.Id, user.Access, Http.Paging(context, withSort: false), libraryIds.Count > 0 ? libraryIds : null, withSetAside: false, context.RequestAborted);
-            return TypedResults.Ok(Http.Restrict(page, user));
-        });
+            TypedResults.Ok(Http.Restrict(await OnDeckAsync(context, books, Http.Paging(context, withSort: false)), context.CurrentUser())));
+        group.MapGet("/ondeck/rows", async (HttpContext context, IBookRepository books) =>
+            TypedResults.Ok((await OnDeckAsync(context, books, ListRows.Paging(context, withSort: false))).ToRows()));
 
         group.MapGet("/{id}", async Task<IResult> (string id, HttpContext context, IBookRepository books) =>
         {
@@ -430,6 +418,34 @@ public static class BookEndpoints
             throw ServiceException.BadRequest("Invalid page number");
         }
         return zeroBased ? number + 1 : number;
+    }
+
+    private static async Task<ResultPage<Book>> ListAsync(HttpContext context, IBookRepository books, IShelfRepository shelves, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        var search = await ShelfEndpoints.ResolveAsync(SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Book), context, shelves);
+        return await books.SearchAsync(search, user.Id, user.Access, DefaultSort(paging, search), context.RequestAborted);
+    }
+
+    private static async Task<ResultPage<Book>> NewAsync(HttpContext context, IBookRepository books, RecentLists recent, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        return await books.NewAsync(QueryConditions.Shortcuts(context), user.Id, user.Access, paging, context.RequestAborted,
+            await recent.SinceAsync(user.Id, context.RequestAborted));
+    }
+
+    private static async Task<ResultPage<Book>> KeepReadingAsync(HttpContext context, IBookRepository books, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        var libraryIds = Http.Values(context, "library_id");
+        return await books.InProgressAsync(user.Id, user.Access, paging, libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted);
+    }
+
+    private static async Task<ResultPage<Book>> OnDeckAsync(HttpContext context, IBookRepository books, PageRequest paging)
+    {
+        var user = context.CurrentUser();
+        var libraryIds = Http.Values(context, "library_id");
+        return await books.OnDeckAsync(user.Id, user.Access, paging, libraryIds.Count > 0 ? libraryIds : null, withSetAside: false, context.RequestAborted);
     }
 
     private static PageRequest DefaultSort(PageRequest page, SearchRequest search) =>

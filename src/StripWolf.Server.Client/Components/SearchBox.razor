@@ -1,4 +1,5 @@
 @inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
 @inject SearchScopes Scopes
 
 <form class="search @(HasChoices ? "scoped" : "")" role="search" @onsubmit="Submit" @onsubmit:preventDefault>
@@ -64,8 +65,8 @@
     private sealed record Item(string Title, string Sub, string Href, string? Thumb);
 
     private string _query = "";
-    private List<SeriesDto> _series = [];
-    private List<BookDto> _books = [];
+    private List<LibrarySeriesRowDto> _series = [];
+    private List<BookRowDto> _books = [];
     private List<Item> _items = [];
     private int _active = -1;
     private bool _focused;
@@ -126,19 +127,19 @@
         {
             await Task.Delay(300, token);
             var body = Scope.ApplyTo(new SearchBody().WithoutTrash().FullText(q)).ToJson();
-            var series = Api.SeriesListAsync(body, 0, 5, null, token);
-            var books = Api.BooksListAsync(body, 0, 5, null, token);
+            var series = Api.SeriesRowsAsync(body, 0, 5, null, total: false, token);
+            var books = Api.BookRowsAsync(body, 0, 5, null, total: false, token);
             // the series suggestions show as soon as they are there, the books join them when their search answers
             var seriesFirst = await Task.WhenAny(series, books) == series;
             if (seriesFirst && !token.IsCancellationRequested)
             {
-                _series = [.. (await series).Content];
+                _series = [.. (await series).Rows];
                 _books = [];
                 ShowItems();
                 StateHasChanged();
             }
-            _series = [.. (await series).Content];
-            _books = [.. (await books).Content];
+            _series = [.. (await series).Rows];
+            _books = [.. (await books).Rows];
             if (token.IsCancellationRequested)
             {
                 return;
@@ -160,8 +161,8 @@
         var active = _active >= 0 && _active < _items.Count ? _items[_active].Href : null;
         _items =
         [
-            .. _series.Select(s => new Item(s.Metadata.Title, Text.BooksCount(s.BooksCount), $"series/{Uri.EscapeDataString(s.Id)}", LiveUpdates.CoverUrl("series", s.Id, s.ThumbnailId))),
-            .. _books.Select(b => new Item(b.Metadata.Title, b.SeriesTitle, $"book/{Uri.EscapeDataString(b.Id)}", LiveUpdates.CoverUrl("books", b.Id, b.ThumbnailId))),
+            .. _series.Select(s => new Item(s.Title, Text.BooksCount(s.Books), $"series/{Uri.EscapeDataString(s.Id)}", LiveUpdates.CoverUrl("series", s.Id, s.CoverETag))),
+            .. _books.Select(b => new Item(b.Title, b.SeriesTitle, $"book/{Uri.EscapeDataString(b.Id)}", LiveUpdates.CoverUrl("books", b.Id, b.CoverETag))),
         ];
         // books joining below the series keep a suggestion picked with the arrow keys picked
         _active = active is null ? -1 : _items.FindIndex(i => i.Href == active);

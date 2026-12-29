@@ -201,7 +201,7 @@ else
             <div class="grid @(_selection.Active ? "selecting" : "")">
                 @foreach (var b in _books.Take(_shown))
                 {
-                    <BookCard Book="b" @key="b.Id" Selection="_selection" />
+                    <BookCard Book="SeriesBooks.CardOf(b)" @key="b.Id" Selection="_selection" />
                 }
             </div>
         }

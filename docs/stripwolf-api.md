@@ -51,7 +51,7 @@ in the Komga API; `authors` here is Komga's v2 list. All paths below are relativ
 |---|---|
 | Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST admin/users`, `PATCH`/`DELETE admin/users/{id}`, `PATCH admin/users/{id}/password` (admins: any user's; a user changes their own with `users/me/password`); StripWolf: `POST admin/users` without a password, `GET admin/users/setup-links`, `POST`/`DELETE admin/users/{id}/setup-link`, `POST account-setup/check` and `POST account-setup` (anonymous): setup links, with which a user chooses their own password (`docs/api-auth.md`, "Setup links") |
 | Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `POST admin/libraries/{id}/analyze`, `POST admin/libraries/{id}/metadata/refresh` (and `admin/libraries/{id}/refresh-metadata`), `POST admin/libraries/{id}/empty-trash`, `POST admin/filesystem` (the folder picker) |
-| Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `POST admin/series/{id}/metadata/refresh`, `POST admin/series/{id}/file-details` |
+| Series | `GET series`, `POST series/list` (and, as the other lists of series and books, its `/rows`: "List rows" below), `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `POST admin/series/{id}/metadata/refresh`, `POST admin/series/{id}/file-details` |
 | Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck` (without the series set aside), StripWolf's `GET books/new` ("Recent lists" below) and `GET books/keep-reading` ("Want to read and set aside"), `GET books/{id}`, `/previous`, `/next`, `/readlists`, StripWolf's `GET books/{id}/overview` and `GET admin/books/{id}/overview`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `POST admin/books/{id}/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details`, `GET`/`POST`/`DELETE admin/books/{id}/smaller`, `POST admin/books/{id}/smaller/keep` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
 | Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
@@ -123,7 +123,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers", "recentLists", "pageBookmarks", "readingMarks", "readingHistory"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck", "covers", "recentLists", "pageBookmarks", "readingMarks", "readingHistory", "listRows"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -163,6 +163,7 @@ only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms")
 `repeatedPages`: pages carry `skip` and `page-hashes` exists (see "Repeated pages"). `uploadCheck`: `POST uploads/check` exists (see
 "Checking for duplicates before an upload"). `covers`: `books/{id}/cover` and `series/{id}/cover` (see "Covers"). `pageBookmarks`: the endpoints
 of "Page bookmarks" below, and `bookmarks` in `sync`. `readingMarks`: "Want to read and set aside". `readingHistory`: "Reading history".
+`listRows`: "List rows".
 
 ## GET sync
 
@@ -897,6 +898,45 @@ X-API-Key: 4f0c...
 - `coverETag` is the id of the book's selected thumbnail (null before the first cover exists), the ETag that
   `GET /api/stripwolf/v1/books/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
 - 404 when the series does not exist or the caller cannot see it.
+
+## List rows
+
+The lists of series and books that a client shows as cards, in compact form. Feature: `listRows`. Each answers with the items of the list
+beside it, in the same order and for the same parameters and body (paging, `sort`, `library_id`, `unpaged`, the search), and has the same
+status codes:
+
+| Rows | The items of |
+|---|---|
+| `POST books/list/rows` | `POST books/list` |
+| `GET books/new/rows`, `GET books/keep-reading/rows`, `GET books/ondeck/rows` | `GET books/new`, `/keep-reading`, `/ondeck` |
+| `GET readlists/{id}/books/rows` | `GET readlists/{id}/books` |
+| `POST series/list/rows` | `POST series/list` |
+| `GET series/new/rows`, `GET series/updated/rows` | `GET series/new`, `/updated` |
+| `GET collections/{id}/series/rows` | `GET collections/{id}/series` |
+| `GET shelves/{id}/series/rows` | `GET shelves/{id}/series` |
+| `GET want-to-read/rows` | `GET want-to-read` |
+
+```http
+POST /api/stripwolf/v1/books/list/rows?page=0&size=60&sort=createdDate,desc
+X-API-Key: 4f0c...
+```
+```json
+{
+  "rows": [
+    { "id": "0SFXV9B3C4D5E", "seriesId": "0SFXV9A0B1C2D", "seriesTitle": "Alpha Saga", "number": "1", "title": "The Beginning", "pages": 24, "readPage": 24, "completed": true, "coverETag": "0SFXV9Q7W1E2S" }
+  ],
+  "hasMore": true,
+  "total": 63090
+}
+```
+
+- `hasMore` tells whether another page follows. `total` is the number of items on all pages. With `total=false` it is null: counting
+  reads every item the search finds, so a list that loads more as it scrolls asks for the total with its first page only. (The short
+  lists of one user, `keep-reading`, `ondeck` and `want-to-read`, always have it.)
+- A book's row has the fields of `GET series/{id}/book-rows` a card shows, plus `seriesId` and `seriesTitle`.
+- A series' row is that of `GET libraries/{id}/series`: `id`, `title`, `titleSort`, `books`, `read`, `inProgress`, `lastModified`,
+  `coverETag`, `oneshot`.
+- A row of `want-to-read` is `{ "book": {...}, "series": null, "added": "..." }` with either a book's or a series' row.
 
 ## GET books/{id}/overview
 

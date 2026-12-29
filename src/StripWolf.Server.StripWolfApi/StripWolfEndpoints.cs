@@ -60,6 +60,7 @@ public static class StripWolfEndpoints
             features.Add(StripWolfFeatures.PageBookmarks);
             features.Add(StripWolfFeatures.ReadingMarks);
             features.Add(StripWolfFeatures.ReadingHistory);
+            features.Add(StripWolfFeatures.ListRows);
             return TypedResults.Ok(new CapabilitiesDto(
                 StripWolfCapabilities.ServerName,
                 ServerVersion.Current,

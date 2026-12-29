@@ -170,6 +170,18 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         Assert.Equal(1200, deck.TotalElements);
         Assert.All(deck.Content, b => Assert.Equal(2, b.Number));
 
+        // a long list by date reads its page from the index, however many books there are (joining every table made it sort them all)
+        var newest = await db.Database.ReadAsync(session =>
+        {
+            const string where = "b.ignored_reason IS NULL", order = "b.created_date DESC, b.id";
+            using var command = session.NewCommand($"EXPLAIN QUERY PLAN SELECT b.id {BookSql.FromFor("$u", null, where, order)} WHERE {where} ORDER BY {order} LIMIT 60");
+            using var reader = command.ExecuteReader();
+            return reader.Read() ? reader.GetString(3) : "";
+        }, Ct);
+        Assert.Equal("SCAN b USING INDEX ix_book_created", newest);
+        await Timed("books page by date, not counted", () => db.Books.SearchAsync(SearchRequest.Empty, user.Id, all, PageRequest.Of(0, 60, SortOrder.Desc("createdDate")) with { WithTotal = false }, Ct));
+        await Timed("books page by date", () => db.Books.SearchAsync(SearchRequest.Empty, user.Id, all, PageRequest.Of(0, 60, SortOrder.Desc("createdDate")), Ct));
+
         // the recent lists: everything, and a user's newest 1,000 of 50,000 since they marked them as seen
         var added = await Timed("new books", () => db.Books.NewAsync(null, user.Id, all, PageRequest.Of(0, 20), Ct));
         Assert.Equal(SeriesCount * BooksPerSeries, added.TotalElements);
