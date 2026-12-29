@@ -78,6 +78,23 @@ Users see the result without a reload: every write adds to the change log, and `
 | The reader in the browser | `Client/Pages/Reader.razor`, `Client/wwwroot/js/reader.js`, `Client/Logic/ReaderLogic.cs` | [client.md](client.md) |
 | Builds, image, downloads | `.github/workflows/`, `build/`, `Dockerfile` | [ci.md](ci.md) |
 
+In `Application/Conversion/`, each part of a conversion to CBZ has its class:
+
+| Question | Class |
+|---|---|
+| Which books can be converted, or made smaller | `ConvertibleBooks` |
+| Does the library store the CBZ, and why not | `ConversionTargets` |
+| What is converted after a scan, without anybody asking | `LibraryConversions` |
+| Someone asks for a conversion, or its state | `ConversionService` |
+| What waits, runs and failed, and in which order | `ConversionQueue` (its jobs: `QueuedConversion`) |
+| The loop in the background, pauses for a full disk, the history | `ConversionWorker`, `ConversionSpace` |
+| One conversion from start to end | `ConversionRunner` |
+| What is in the CBZ: pages, ComicInfo.xml, panels | `CbzWriter`, and `ConvertedPages` for the names of the pages |
+| The CBZs in the write folder: names, storing, cleaning up | `StoredCbzs` |
+| What the admin sees | `ConversionOverviews` |
+| Making oversized books smaller | `SmallerCopyService`, `SmallerCopyTrials` |
+| Replacing the originals by their CBZs | `OriginalsService`, `OriginalReplacement` |
+
 In `StripWolfApi`, most endpoints are in the file named after their subject. `StripWolfEndpoints.cs` holds the rest: capabilities,
 sync, library statistics, ISBN lookup, barcodes, OCR, duplicates, batches of covers and of read progress.
 

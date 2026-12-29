@@ -51,7 +51,7 @@ public class HelperProtocolTests
                     var type = BookFormats.GetMediaType(format, version);
                     var info = new BookFileInfo("b", "", "l", "", "", 1, default, "", "READY", type, 1, false, Solid: solid);
                     var book = new HelperBook("b", "l", true, true, new HelperFile("", 1, default), null, type, solid, [], null, null, false);
-                    Assert.True(ConversionService.IsSequential(info) == book.IsSequential, $"{type} {solid}");
+                    Assert.True(ConvertibleBooks.IsSequential(info) == book.IsSequential, $"{type} {solid}");
                 }
             }
         }

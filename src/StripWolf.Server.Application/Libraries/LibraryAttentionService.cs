@@ -14,7 +14,7 @@ public sealed class LibraryAttentionService(
     PageHashes.PageHashService pageHashService,
     ILooseBookRepository looseBooks,
     MissingBooksService missingBooks,
-    ConversionService conversions,
+    ConversionQueue conversions,
     IImportRepository imports,
     IRemoteImportRepository remoteImports,
     IRemoteSyncRepository remoteSync)

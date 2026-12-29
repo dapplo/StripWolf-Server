@@ -734,7 +734,7 @@ setups (quiet fan profiles, a warm cupboard, dust) fare no better. So the server
   OCR). Requests do not run on those threads and a reader's PDF page does not wait for that rest, so reading is not slowed down.
 - **Pause** (`HeatLevels.Paused`): `BackgroundPause.SetHeat` holds the work exactly like an admin's pause (`IsPaused`, `WaitAsync`), but
   it is not saved, an admin's resume does not end it, and it ends by itself. A running conversion of a PDF or EPUB waits between two
-  pages (`ConversionService.HoldWhilePausedAsync`); a solid archive, repacked in one pass, is finished first. What a person asks for on one book still runs.
+  pages (`ConversionQueue.HoldWhilePausedAsync`); a solid archive, repacked in one pass, is finished first. What a person asks for on one book still runs.
 - **Stepping back**: up at the first reading above a threshold, down only after three readings in a row (30 s) at least
   `HeatCoolDownCelsius` (5 °C) below it, so it does not switch back and forth; from the pause to the slow level while it is still warm.
   The state says how long that takes (`stepBackSeconds`) and, while it is cool enough, how much of it is left (`stepsBackInSeconds`);
@@ -1170,7 +1170,7 @@ than the default, files about 15 % larger). Thumbnails drop EXIF, XMP and IPTC m
 be larger than the thumbnail) and keep the ICC profile. The converted CBZ is written entry by entry into a temp file: PDF pages are
 encoded straight into the zip entry (or copied from the page cache), other pages are copied, all stored without compression.
 
-**Conversion** (`Conversion/ConversionService.cs`, one job at a time, background): a CBZ of stored (not deflated) page images
+**Conversion** (`Conversion/`, its classes are in the [developer guide](developer-guide.md#where-is-it); one job at a time, background): a CBZ of stored (not deflated) page images
 (`0001.jpg` …, PDF pages as above, EPUB images and solid archive pages as they are, see "Solid archives") and a `ComicInfo.xml` (`StripWolf.Formats/Metadata/ComicInfoWriter.cs`: the book
 and series metadata, the PDF's title/author/subject/keywords as defaults, page types, the PDF outline as bookmarks). Requested
 conversions (`?rendition=cbz`, a reader opening the PDF) go to `DataPath/cache/converted/{bookId}-{hash}.cbz` (atomic: temp file and

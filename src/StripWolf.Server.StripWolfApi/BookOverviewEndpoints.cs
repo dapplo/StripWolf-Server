@@ -47,7 +47,7 @@ public static class BookOverviewEndpoints
             [.. (await marks.ListAsync(user.Id, access, ct)).Where(mark => mark.BookId == id || mark.SeriesId == book.SeriesId).Select(ReadingMarkEndpoints.ToDto)])
         {
             Cover = await covers.GetBookCoverAsync(id, access, ct) is { } cover ? CoverEndpoints.ToDto(cover) : null,
-            Conversion = conversion.State == ConversionService.StateUnsupported ? null : conversion.ToDto(),
+            Conversion = conversion.State == ConversionStates.Unsupported ? null : conversion.ToDto(),
             File = fileState,
             SupersedesTitle = await TitleAsync(fileState?.Supersedes),
             SupersededByTitle = await TitleAsync(fileState?.SupersededBy),

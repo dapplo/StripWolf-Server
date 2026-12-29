@@ -135,7 +135,7 @@ public sealed class PageService(
                 SetHeaders(context, book, page.Number, page.MediaType, etag);
                 await CopyAsync(source, response.Body, cancellationToken);
             }
-            if (!book.Original && ConversionService.IsSequential(book.Info))
+            if (!book.Original && ConvertibleBooks.IsSequential(book.Info))
             {
                 // A solid archive is slow to read page by page: convert it in the background, later pages then come from the CBZ
                 // (not for the original beside its smaller copy: the book has its CBZ)

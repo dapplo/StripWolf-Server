@@ -87,7 +87,7 @@ public class ArchivePagesTests
     {
         using var temp = new TempFolder();
         var path = temp.File("converted.cbz");
-        var names = new[] { ConversionService.PageEntryName(1, "image/jpeg"), PdfPages.PdfEntryName(2), ConversionService.PageEntryName(3, "image/png") };
+        var names = new[] { ConvertedPages.PageEntryName(1, "image/jpeg"), PdfPages.PdfEntryName(2), ConvertedPages.PageEntryName(3, "image/png") };
         CoreTestFiles.WriteZip(path, [(names[2], [3]), (names[0], [1]), ("ComicInfo.xml", [9]), (names[1], [2])]);
         var book = new HelperBook("book", "library", true, true, new HelperFile("/comics/a.pdf", 0, default), null, "application/pdf", false,
             [new(1, "", "", null, null, null), new(2, "", "", null, null, null), new(3, "", "", null, null, null)], null, null, false);

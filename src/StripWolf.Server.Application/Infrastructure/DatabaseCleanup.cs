@@ -7,7 +7,7 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// database now"), and then it compacts whatever is free, not only from a quarter of the file on. Remembers the last run for the
 /// Settings page (not across restarts).
 /// </summary>
-public sealed class DatabaseCleanup(IDatabaseMaintenance database, ISyncRepository sync, ConversionService conversions, DiskSpace disk,
+public sealed class DatabaseCleanup(IDatabaseMaintenance database, ISyncRepository sync, LibraryConversions conversions, DiskSpace disk,
     TimeProvider clock, ILogger<DatabaseCleanup> logger)
 {
     private readonly Lock _lock = new();

@@ -63,7 +63,7 @@ public sealed class HelperDesk(
     OcrService ocrService,
     BarcodeSearch barcodeSearch,
     KnownIdentificationService known,
-    ConversionService conversions,
+    ConversionQueue conversions,
     PdfPages pdfPages,
     SearchPageFiles pageFiles,
     IImageProcessor images,
@@ -648,7 +648,7 @@ public sealed class HelperDesk(
             (unread, hasBarcode) = (input.UnreadBarcodePage, input.HasBarcode);
         }
         HelperFile? converted = null;
-        if ((ConversionService.IsSequential(info) || PdfPages.IsPdf(info)) && pdfPages.ConvertedFile(info) is { } cbz && new FileInfo(cbz) is { Exists: true } file)
+        if ((ConvertibleBooks.IsSequential(info) || PdfPages.IsPdf(info)) && pdfPages.ConvertedFile(info) is { } cbz && new FileInfo(cbz) is { Exists: true } file)
         {
             converted = new HelperFile(cbz, file.Length, file.LastWriteTimeUtc);
         }

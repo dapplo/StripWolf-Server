@@ -1,5 +1,23 @@
 namespace StripWolf.Server.Domain;
 
+/// <summary>The state of a book's conversion (<c>ConversionStatus.State</c>)</summary>
+public static class ConversionStates
+{
+    /// <summary>Not converted, and nothing waits or runs</summary>
+    public const string None = "none";
+    public const string Queued = "queued";
+    public const string Running = "running";
+
+    /// <summary>The CBZ is there</summary>
+    public const string Ready = "ready";
+
+    /// <summary>Failed a short while ago</summary>
+    public const string Failed = "failed";
+
+    /// <summary>A book of this kind is not converted</summary>
+    public const string Unsupported = "unsupported";
+}
+
 /// <summary>Kinds of conversion jobs (<see cref="ConversionJob.Kind"/>)</summary>
 public static class ConversionKinds
 {

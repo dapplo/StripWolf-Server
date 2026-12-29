@@ -37,7 +37,7 @@ public sealed record WriteTarget(WriteTargetState State, Library? Library, strin
 /// the files"): a CBZ where the server may change files (the library's write folder, or a writable library), else the CBZ its
 /// library keeps of another format in the write folder. Nothing else is ever written: originals of other formats stay as they are.
 /// </summary>
-public sealed class WriteTargets(ILibraryRepository libraries, ConversionService conversions)
+public sealed class WriteTargets(ILibraryRepository libraries, ConversionTargets targets, ConversionQueue queue, StoredCbzs storedCbzs)
 {
     public async Task<WriteTarget> ResolveAsync(BookFileInfo info, CancellationToken cancellationToken)
     {
@@ -54,15 +54,15 @@ public sealed class WriteTargets(ILibraryRepository libraries, ConversionService
         {
             return new WriteTarget(LibraryFiles.CanDelete(library, path) ? WriteTargetState.Writable : WriteTargetState.ReadOnly, library, path);
         }
-        if (!await conversions.StoresCbzAsync(info, cancellationToken))
+        if (!await targets.StoresCbzAsync(info, cancellationToken))
         {
             return new WriteTarget(WriteTargetState.Format, library, null);
         }
-        if (conversions.IsConverting(info.Id))
+        if (queue.IsConverting(info.Id))
         {
             return new WriteTarget(WriteTargetState.Converting, library, null);
         }
-        return await conversions.CurrentStoredCbzAsync(info, cancellationToken) is { } stored && LibraryFiles.CanDelete(library, stored)
+        return await storedCbzs.CurrentAsync(info, cancellationToken) is { } stored && LibraryFiles.CanDelete(library, stored)
             ? new WriteTarget(WriteTargetState.Converted, library, stored)
             : new WriteTarget(WriteTargetState.Convert, library, null);
     }

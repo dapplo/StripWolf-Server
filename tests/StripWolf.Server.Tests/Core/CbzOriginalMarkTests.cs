@@ -47,5 +47,5 @@ public sealed class CbzOriginalMarkTests
     [InlineData("Saga 1.pdf", "Saga 1.cbz", "Saga 1.pdf.cbz", "Saga 1.pdf (2).cbz")]
     [InlineData("Saga Vol. 1.CBR", "Saga Vol. 1.cbz", "Saga Vol. 1.CBR.cbz", "Saga Vol. 1.CBR (2).cbz")]
     public void The_plain_name_comes_first(string original, params string[] expected) =>
-        Assert.Equal(expected, ConversionService.StoredNames(original).Take(3));
+        Assert.Equal(expected, StoredCbzs.StoredNames(original).Take(3));
 }

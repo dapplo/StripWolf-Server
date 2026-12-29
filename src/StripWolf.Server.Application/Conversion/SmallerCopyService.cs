@@ -27,7 +27,7 @@ public sealed record SmallerCopyStatus(SmallerCopyState State, long OriginalByte
 
 /// <summary>
 /// "Make smaller" of a book whose pages take far more bytes than anyone can see (docs/architecture.md, "Smaller copies"): offers a
-/// smaller copy, tries out what it would be like (<see cref="SmallerCopyTrials"/>), has it made (<see cref="ConversionService.RequestSmaller"/>), and afterwards goes back to the original or deletes it,
+/// smaller copy, tries out what it would be like (<see cref="SmallerCopyTrials"/>), has it made (<see cref="ConversionQueue.AddSmaller"/>), and afterwards goes back to the original or deletes it,
 /// when the copy takes its place. The original is never touched before that.
 /// </summary>
 public sealed class SmallerCopyService(
@@ -35,7 +35,7 @@ public sealed class SmallerCopyService(
     ILibraryRepository libraries,
     IConversionRepository conversions,
     IUploadRepository uploads,
-    ConversionService conversion,
+    ConversionQueue conversionQueue,
     OriginalsService originals,
     SmallerCopyTrials trials,
     PageReader reader,
@@ -82,7 +82,7 @@ public sealed class SmallerCopyService(
     private async Task<SmallerCopyStatus> StatusAsync(BookFileInfo info, CancellationToken cancellationToken)
     {
         var none = new SmallerCopyStatus(SmallerCopyState.None, info.FileSize, PagesTotal: info.PageCount);
-        if (!ConversionService.CanMakeSmaller(info) || await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is not { Unavailable: false } library
+        if (!ConvertibleBooks.CanMakeSmaller(info) || await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is not { Unavailable: false } library
             || LibraryRoots.WriteFolder(library) is not { } write || !Directory.Exists(write))
         {
             return none;
@@ -95,12 +95,12 @@ public sealed class SmallerCopyService(
         var trial = trials.Find(info);
         var trying = trial is { Results: null, Error: null };
         // tried out again after a copy failed: the trial is what goes on now
-        if (conversion.SmallerJob(info) is { } job && !(trying && job.State == ConversionService.StateFailed))
+        if (conversionQueue.SmallerJob(info) is { } job && !(trying && job.State == ConversionStates.Failed))
         {
             var state = job.State switch
             {
-                ConversionService.StateRunning => SmallerCopyState.Running,
-                ConversionService.StateFailed => SmallerCopyState.Failed,
+                ConversionStates.Running => SmallerCopyState.Running,
+                ConversionStates.Failed => SmallerCopyState.Failed,
                 _ => SmallerCopyState.Queued,
             };
             return new SmallerCopyStatus(state, info.FileSize, 0, job.PagesDone, job.PagesTotal, canDelete, job.Error)
@@ -218,7 +218,7 @@ public sealed class SmallerCopyService(
         }
         if (status.State is SmallerCopyState.Available or SmallerCopyState.Failed)
         {
-            conversion.RequestSmaller(info, pages);
+            conversionQueue.AddSmaller(info, pages);
         }
         return await StatusAsync(info, cancellationToken);
     }
@@ -231,7 +231,7 @@ public sealed class SmallerCopyService(
     public async Task<SmallerCopyStatus> DiscardAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken)
     {
         var info = await books.GetFileInfoAsync(bookId, access, cancellationToken) ?? throw ServiceException.NotFound();
-        if (!conversion.CancelSmaller(bookId))
+        if (!conversionQueue.CancelSmaller(bookId))
         {
             throw new ServiceException(ServiceError.Conflict, "The smaller copy is being made right now");
         }

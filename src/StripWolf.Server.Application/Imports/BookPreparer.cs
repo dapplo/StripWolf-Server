@@ -5,7 +5,7 @@ namespace StripWolf.Server.Application.Imports;
 /// that detect their series (docs/imports.md): converted to CBZ first when the library would convert it (so the barcode and OCR read
 /// the CBZ, and the CBZ is what is placed), and written with the gaps of its ComicInfo.xml filled (<see cref="PlacedComicInfo"/>).
 /// </summary>
-public sealed class BookPreparer(ConversionService converter, IComicFiles comicFiles, IPdfRenderer pdf, DiskSpace disk, StripWolfOptions options,
+public sealed class BookPreparer(CbzWriter cbzWriter, IComicFiles comicFiles, IPdfRenderer pdf, DiskSpace disk, StripWolfOptions options,
     ILogger<BookPreparer> logger)
 {
     /// <summary>Pages without their sizes; a PDF's pages and content kind through PDFium</summary>
@@ -30,14 +30,14 @@ public sealed class BookPreparer(ConversionService converter, IComicFiles comicF
 
     /// <summary>
     /// Converts <paramref name="path"/> into the CBZ <paramref name="work"/> when <paramref name="library"/> would convert it
-    /// (<see cref="ConversionService.ConvertsBeforePlacing"/>), and reads that. Null when it is not converted: not needed, too little
+    /// (<see cref="ConvertibleBooks.ConvertsBeforePlacing"/>), and reads that. Null when it is not converted: not needed, too little
     /// free space (three times its size), or the conversion failed (then the file is placed as it is and the library converts it
     /// later like any book). <paramref name="label"/> names the file in the log.
     /// </summary>
     public async Task<IsbnScanFile?> ConvertAsync(Library library, string path, BookFormat format, BookAnalysis analysis, string work, string label,
         CancellationToken cancellationToken)
     {
-        if (!ConversionService.ConvertsBeforePlacing(library, format, analysis))
+        if (!ConvertibleBooks.ConvertsBeforePlacing(library, format, analysis))
         {
             return null;
         }
@@ -54,7 +54,7 @@ public sealed class BookPreparer(ConversionService converter, IComicFiles comicF
         try
         {
             var comicInfo = analysis.ComicInfo ?? (analysis.Epub?.Metadata is { } metadata ? comicFiles.ToComicInfo(metadata) : new ComicInfo());
-            await converter.ConvertFileAsync(path, format, analysis, comicInfo, part, cancellationToken);
+            await cbzWriter.ConvertFileAsync(path, format, analysis, comicInfo, part, cancellationToken);
             File.Move(part, work, overwrite: true);
             var converted = await AnalyzeAsync(work, cancellationToken);
             if (converted.Pages.Count != analysis.Pages.Count || UploadService.Problem(converted, BookFormat.Cbz, new FileInfo(work).Length) is not null)

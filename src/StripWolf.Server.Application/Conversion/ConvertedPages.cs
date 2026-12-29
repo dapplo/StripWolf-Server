@@ -9,16 +9,38 @@ public static class ConvertedPages
     /// <summary>The endings of the formats <see cref="IImageProcessor.WriteSmaller"/> writes, with their media types</summary>
     private static readonly string[] Written = ["image/jpeg", "image/png"];
 
+    /// <summary>The entry name of page <paramref name="number"/> in a CBZ made by a conversion (PDF pages are rendered as JPEG)</summary>
+    public static string ConvertedEntryName(BookFileInfo info, int number, string mediaType) =>
+        PdfPages.IsPdf(info) ? PdfPages.PdfEntryName(number) : PageEntryName(number, mediaType);
+
+    /// <summary>The entry name of page <paramref name="number"/> in a CBZ made from an EPUB or a solid archive: <c>0001.jpg</c> …</summary>
+    public static string PageEntryName(int number, string mediaType) =>
+        number.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + Extension(mediaType);
+
+    /// <summary>The ending of an image file of this media type (<c>.jpg</c> for an unknown one)</summary>
+    internal static string Extension(string mediaType) => mediaType switch
+    {
+        "image/png" => ".png",
+        "image/gif" => ".gif",
+        "image/webp" => ".webp",
+        "image/avif" => ".avif",
+        "image/bmp" => ".bmp",
+        "image/tiff" => ".tif",
+        "image/jxl" => ".jxl",
+        "image/heif" or "image/heic" => ".heic",
+        _ => ".jpg",
+    };
+
     /// <summary>The entry of a page in a CBZ made by a conversion and its media type there; null when it has none</summary>
     public static (ComicArchiveEntry Entry, string MediaType)? Find(IComicArchive cbz, int number, string mediaType)
     {
-        if (cbz.FindEntry(ConversionService.PageEntryName(number, mediaType)) is { } entry)
+        if (cbz.FindEntry(PageEntryName(number, mediaType)) is { } entry)
         {
             return (entry, mediaType);
         }
         foreach (var other in Written)
         {
-            if (cbz.FindEntry(ConversionService.PageEntryName(number, other)) is { } written)
+            if (cbz.FindEntry(PageEntryName(number, other)) is { } written)
             {
                 return (written, other);
             }

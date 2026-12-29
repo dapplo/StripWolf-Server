@@ -6,7 +6,7 @@ namespace StripWolf.Server.Application.Identification;
 /// queued, and pauses while someone reads. While someone reads the books are searched one at a time, each after a pause of at most
 /// <see cref="MaxReaderPause"/>, whatever the number of workers: the reading never stops the work for good.
 /// </summary>
-public sealed class BookSearchRunner(ConversionService conversions, TaskQueue queue, ServerActivity activity, TimeProvider clock)
+public sealed class BookSearchRunner(ConversionQueue conversions, TaskQueue queue, ServerActivity activity, TimeProvider clock)
 {
     /// <summary>The longest pause before one book while someone reads</summary>
     public static readonly TimeSpan MaxReaderPause = TimeSpan.FromSeconds(10);

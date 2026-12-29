@@ -160,7 +160,7 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 break;
             case ConvertLibraryTask convert:
                 // resolved here: the conversion service depends on the scanner, which depends on the task queue
-                await services.GetRequiredService<Conversion.ConversionService>().QueueLibraryAsync(convert.LibraryId, cancellationToken);
+                await services.GetRequiredService<LibraryConversions>().QueueLibraryAsync(convert.LibraryId, cancellationToken);
                 break;
             case ApplyIdentificationFileTask identificationFile:
                 await services.GetRequiredService<Identification.KnownIdentificationService>().ApplyAsync(identificationFile.LibraryId, cancellationToken);

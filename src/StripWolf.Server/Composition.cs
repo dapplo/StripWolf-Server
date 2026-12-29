@@ -239,8 +239,18 @@ public static class Composition
         services.AddSingleton<SmallerCopyService>();
         // file watchers of the libraries with watchForChanges (started and checked by the Scheduler)
         services.AddSingleton<LibraryWatcher>();
+        // conversions to CBZ (ConversionService names the parts)
+        services.AddSingleton<ConversionQueue>();
+        services.AddSingleton<ConversionTargets>();
+        services.AddSingleton<ConversionSpace>();
+        services.AddSingleton<CbzWriter>();
+        services.AddSingleton<StoredCbzs>();
+        services.AddSingleton<LibraryConversions>();
+        services.AddSingleton<ConversionOverviews>();
         services.AddSingleton<ConversionService>();
-        services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
+        services.AddSingleton<ConversionRunner>();
+        services.AddSingleton<ConversionWorker>();
+        services.AddHostedService(provider => provider.GetRequiredService<ConversionWorker>());
         services.AddSingleton<PageReader>();
         services.AddSingleton<PageService>();
         services.AddSingleton<CbzDownloads>();

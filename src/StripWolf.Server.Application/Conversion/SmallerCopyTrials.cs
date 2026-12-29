@@ -165,7 +165,7 @@ public sealed class SmallerCopyTrials(PageFiles files, IImageProcessor images, I
                 bool mayShrink;
                 using (var archive = comicFiles.Open(book.Path, null, PageFiles.FormatOf(book.Info)))
                 {
-                    mayShrink = ConversionService.SmallerPagesMayShrink(archive);
+                    mayShrink = CbzWriter.SmallerPagesMayShrink(archive);
                 }
                 var found = new List<SmallerTrialResult>();
                 // the recommended one first
