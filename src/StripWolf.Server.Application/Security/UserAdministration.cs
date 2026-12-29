@@ -83,13 +83,13 @@ public sealed partial class UserAdministration(
     }
 
     /// <summary>
-    /// Creates a user. With <paramref name="passwordOptional"/> (the StripWolf admin API) an empty password creates a user who cannot
-    /// sign in yet: they choose their password with a setup link (<see cref="AccountSetup"/>). Komga's API always needs one.
+    /// Creates a user. An empty password creates a user who cannot sign in yet: they choose their password with a setup link
+    /// (<see cref="AccountSetup"/>).
     /// </summary>
-    public async Task<User> CreateAsync(UserCreation creation, CancellationToken cancellationToken, bool passwordOptional = false)
+    public async Task<User> CreateAsync(UserCreation creation, CancellationToken cancellationToken)
     {
         var email = ValidateEmail(creation.Email);
-        if (passwordOptional && string.IsNullOrEmpty(creation.Password))
+        if (string.IsNullOrEmpty(creation.Password))
         {
             // no hash at all: PasswordHasher.Verify refuses every password for it
             return await users.CreateAsync(creation with { Email = email }, NoPassword, cancellationToken);

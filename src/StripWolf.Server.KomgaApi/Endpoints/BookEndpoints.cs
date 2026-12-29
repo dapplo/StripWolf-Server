@@ -148,39 +148,6 @@ public static class BookEndpoints
             var user = context.CurrentUser();
             return await progress.DeleteAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         });
-
-        // Komga's per-book tasks (202); destructive file deletion is deliberately not offered
-        group.MapPost("/{id}/analyze", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
-        {
-            var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id, Asked: true));
-            return Results.Accepted();
-        }).RequireAuthorization(Policies.Admin);
-
-        group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
-        {
-            var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id, Asked: true));
-            return Results.Accepted();
-        }).RequireAuthorization(Policies.Admin);
-
-        group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, IMetadataRepository metadata, IBookRepository books,
-            ILibraryRepository libraries, TaskQueue queue) =>
-        {
-            var patch = (await Http.ReadJsonAsync<BookMetadataUpdateDto>(context)).ToDomain();
-            patch = patch with { Tags = Http.Lower(patch.Tags) };
-            if (!await metadata.PatchBookAsync(id, patch, LibraryAccess.All, context.RequestAborted))
-            {
-                throw ServiceException.NotFound();
-            }
-            if (patch.Isbn is { IsSet: true, Value.Length: > 0 } && await books.GetFileInfoAsync(id, LibraryAccess.System, context.RequestAborted) is { } info
-                && await libraries.GetAsync(info.LibraryId, LibraryAccess.All, context.RequestAborted) is { LookupIsbnMetadata: true })
-            {
-                // a new ISBN: its catalogue metadata can fill the fields still empty (docs/isbn-lookup.md)
-                queue.Enqueue(new LookupIsbnTask(info.LibraryId));
-            }
-            return Results.NoContent();
-        }).RequireAuthorization(Policies.Admin);
     }
 
     /// <summary>

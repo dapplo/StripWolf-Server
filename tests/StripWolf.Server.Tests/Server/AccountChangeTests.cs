@@ -14,21 +14,19 @@ public class AccountChangeTests
     {
         { "PATCH", "/api/v2/users/me/password", """{"password":"new-password-123"}""" },
         { "PATCH", "/api/stripwolf/v1/users/me/password", """{"password":"new-password-123"}""" },
-        { "PATCH", "/api/v2/users/{me}/password", """{"password":"new-password-123"}""" },
         { "PATCH", "/api/stripwolf/v1/admin/users/{me}/password", """{"password":"new-password-123"}""" },
         { "POST", "/api/v2/users/me/api-keys", """{"comment":"stolen"}""" },
         { "POST", "/api/stripwolf/v1/users/me/api-keys", """{"comment":"stolen"}""" },
         { "POST", "/api/stripwolf/v1/pairing", """{}""" },
         { "POST", "/api/stripwolf/v1/pairing", """{"purpose":"browser"}""" },
         // an admin's key cannot make itself a second admin, or fetch the server secret and the password hashes in a backup
-        { "POST", "/api/v2/users", """{"email":"second@example.com","password":"second-password-1","roles":["ADMIN"]}""" },
         { "POST", "/api/stripwolf/v1/admin/users", """{"email":"second@example.com","password":"second-password-1","roles":["ADMIN"]}""" },
         { "POST", "/api/stripwolf/v1/admin/backups/upload", "not a zip" },
         { "GET", "/api/stripwolf/v1/admin/backups/none.zip/download", "" },
         { "POST", "/api/stripwolf/v1/admin/backups/none.zip/restore", "" },
         { "DELETE", "/api/stripwolf/v1/admin/backups/none.zip", "" },
         { "PATCH", "/api/stripwolf/v1/admin/users/unknown", """{"roles":["ADMIN"]}""" },
-        { "DELETE", "/api/v2/users/unknown", "" },
+        { "DELETE", "/api/stripwolf/v1/admin/users/unknown", "" },
     };
 
     [Theory]

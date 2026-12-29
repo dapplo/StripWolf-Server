@@ -116,13 +116,13 @@ public class IsolatedServerTests
             return request;
         }
         var me = (await TestServer.JsonAsync(await first.GetAsync("/api/stripwolf/v1/users/me", Ct)))["id"]!.GetValue<string>();
-        foreach (var path in new[] { "/api/stripwolf/v1/users/me/password", "/api/v2/users/me/password", $"/api/v2/users/{me}/password", $"/api/stripwolf/v1/admin/users/{me}/password" })
+        foreach (var path in new[] { "/api/stripwolf/v1/users/me/password", "/api/v2/users/me/password", $"/api/stripwolf/v1/admin/users/{me}/password" })
         {
             using var missing = await first.SendAsync(Change(path, null), Ct);
             Assert.Equal(HttpStatusCode.Forbidden, missing.StatusCode);
             Assert.Contains("current password", await missing.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
         }
-        for (var attempt = 0; attempt < 2; attempt++)
+        for (var attempt = 0; attempt < 3; attempt++)
         {
             using var wrong = await first.SendAsync(Change("/api/stripwolf/v1/users/me/password", "not-the-password"), Ct);
             Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);

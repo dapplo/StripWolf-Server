@@ -5,7 +5,8 @@ namespace StripWolf.Server.KomgaApi;
 
 /// <summary>
 /// The Komga API adapter (<c>/api/v1</c>, <c>/api/v2</c>, <c>/sse/v1/events</c>): Komga's endpoints with Komga's DTOs, so Komga
-/// clients see exactly Komga's fields (docs/komga-compatibility.md). Everything StripWolf adds lives in the StripWolf API.
+/// clients see exactly Komga's fields (docs/komga-compatibility.md). It is for browsing, reading and the user's own account:
+/// administration and editing, and everything StripWolf adds, live only in the StripWolf API.
 /// </summary>
 public static class Api
 {
@@ -28,8 +29,6 @@ public static class Api
         CollectionEndpoints.Map(app);
         ReferentialEndpoints.Map(app);
         ThumbnailEndpoints.Map(app);
-        FileSystemEndpoints.Map(app);
-        PageHashEndpoints.Map(app);
         SseEndpoints.Map(app);
         return app;
     }

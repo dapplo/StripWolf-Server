@@ -246,9 +246,5 @@ public class AccountSetupTests
             Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
             Assert.NotNull(throttled.Headers.RetryAfter);
         }
-
-        // Komga's API keeps Komga's rule
-        using var komga = await admin.PostAsJsonAsync("/api/v2/users", new { email = "komga@example.com", roles = Array.Empty<string>() }, Ct);
-        Assert.Equal(HttpStatusCode.BadRequest, komga.StatusCode);
     }
 }

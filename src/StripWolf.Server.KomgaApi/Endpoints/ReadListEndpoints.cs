@@ -38,35 +38,6 @@ public static class ReadListEndpoints
         group.MapGet("/{id}/books/{bookId}/next", (string id, string bookId, HttpContext context, IBookRepository books) => Sibling(id, bookId, true, context, books));
 
         group.MapGet("/{id}/thumbnail", Thumbnail);
-
-        var admin = group.MapGroup("").RequireAuthorization(Policies.Admin);
-
-        admin.MapPost("", async (HttpContext context, IReadListRepository readLists) =>
-        {
-            var creation = (await Http.ReadJsonAsync<ReadListCreationDto>(context)).ToDomain();
-            if (string.IsNullOrWhiteSpace(creation.Name) || creation.Name.Length > 255)
-            {
-                throw ServiceException.BadRequest("The name must have 1 to 255 characters");
-            }
-            return TypedResults.Ok((await readLists.CreateAsync(creation with { Name = creation.Name.Trim() }, context.RequestAborted)).ToDto());
-        });
-
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, IReadListRepository readLists) =>
-        {
-            var update = (await Http.ReadJsonAsync<ReadListUpdateDto>(context)).ToDomain();
-            if (update.Name is { } name && (string.IsNullOrWhiteSpace(name) || name.Length > 255))
-            {
-                throw ServiceException.BadRequest("The name must have 1 to 255 characters");
-            }
-            return await readLists.UpdateAsync(id, update, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
-        });
-
-        admin.MapDelete("/{id}", async (string id, HttpContext context, IReadListRepository readLists, ThumbnailFiles files) =>
-        {
-            var removed = await readLists.DeleteAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
-            files.Delete(removed);
-            return TypedResults.NoContent();
-        });
     }
 
     /// <summary>The selected read list poster, otherwise Komga's mosaic of the first four books' covers</summary>

@@ -92,7 +92,8 @@ sync, library statistics, ISBN lookup, barcodes, OCR, duplicates, batches of cov
 4. Describe it in [stripwolf-api.md](stripwolf-api.md) (`ApiDocumentationTests` fails otherwise).
 5. For the browser, add a method to `Client/Services/ApiClient.cs`.
 
-The Komga API gets an endpoint only when Komga has it, with exactly Komga's fields. It needs its twin in the StripWolf API, and
+The Komga API gets an endpoint only when Komga has it and it is for reading, with exactly Komga's fields; administration and editing
+are only in the StripWolf API. It needs its twin in the StripWolf API, and
 [komga-compatibility.md](komga-compatibility.md) says what is implemented.
 
 ### A library option
@@ -104,8 +105,7 @@ The Komga API gets an endpoint only when Komga has it, with exactly Komga's fiel
 3. `Contracts.Admin/LibraryAdminDtos.cs`: the same three types. In `StripWolfApi/ContractMapper.cs`, exclude it from `ToClientDto`
    when only administrators should see it.
 4. `Application/Libraries/LibraryAdministration.cs`: check its value, and queue the task when switching it on means work for the books
-   already there (`QueueNewSearches`). Both APIs use this class, so their endpoints need no change. An option Komga has too also needs
-   `KomgaApi`: its DTOs and `KomgaMapper.cs`.
+   already there (`QueueNewSearches`). An option Komga has too also needs `KomgaApi/Dtos/LibraryDtos.cs`, so that Komga clients see it.
 5. The use case that reads the option.
 6. `Client/Components/LibraryEditor.razor`, with [its label and hint](#a-text-in-the-browser).
 7. [stripwolf-api.md](stripwolf-api.md) and the document of the feature. For an option of Komga, also

@@ -142,7 +142,7 @@ public static class UserEndpoints
         {
             var creation = (await Http.ReadJsonAsync<UserCreationDto>(context)).ToDomain();
             // StripWolf: without a password the user chooses one with a setup link (POST admin/users/{id}/setup-link)
-            var user = await administration.CreateAsync(creation, context.RequestAborted, passwordOptional: true);
+            var user = await administration.CreateAsync(creation, context.RequestAborted);
             return TypedResults.Created($"/api/stripwolf/v1/admin/users/{user.Id}", user.ToDto());
         }).RequirePasswordOrSession();
 

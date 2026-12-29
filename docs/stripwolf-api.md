@@ -42,19 +42,20 @@ Detect the server first: `GET /api/stripwolf/v1/capabilities` answers 200 here a
 
 Each Komga endpoint `/api/v1/X` or `/api/v2/X` is `/api/stripwolf/v1/X` here, with the same behaviour, query parameters and status
 codes (`docs/komga-compatibility.md`, "Endpoints"). Renamed: `POST /api/logout` is `POST logout`, `GET /sse/v1/events` is
-`GET events`. Komga's server administration (creating and changing libraries and users, the library, series and book tasks, the
-folder picker) is in the admin API: `/api/v1/X` is `/api/stripwolf/v1/admin/X` there. The deprecated v1 author lists exist only
+`GET events`. Komga's endpoints for administrators are only here, not in the Komga API: server administration (creating and changing
+libraries and users, the library, series and book tasks, the folder picker) is in the admin API, where Komga's `/api/v1/X` is
+`/api/stripwolf/v1/admin/X`, and editing (metadata, posters, collections, read lists) has Komga's paths. The deprecated v1 author lists exist only
 in the Komga API; `authors` here is Komga's v2 list. All paths below are relative to `/api/stripwolf/v1/`.
 
 | Group | Endpoints |
 |---|---|
 | Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST admin/users`, `PATCH`/`DELETE admin/users/{id}`, `PATCH admin/users/{id}/password` (admins: any user's; a user changes their own with `users/me/password`); StripWolf: `POST admin/users` without a password, `GET admin/users/setup-links`, `POST`/`DELETE admin/users/{id}/setup-link`, `POST account-setup/check` and `POST account-setup` (anonymous): setup links, with which a user chooses their own password (`docs/api-auth.md`, "Setup links") |
-| Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash`, `POST admin/filesystem` (the folder picker) |
-| Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `/metadata/refresh`, `POST admin/series/{id}/file-details` |
-| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck` (without the series set aside), StripWolf's `GET books/new` ("Recent lists" below) and `GET books/keep-reading` ("Want to read and set aside"), `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details`, `GET`/`POST`/`DELETE admin/books/{id}/smaller`, `POST admin/books/{id}/smaller/keep` |
+| Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `POST admin/libraries/{id}/analyze`, `POST admin/libraries/{id}/metadata/refresh` (and `admin/libraries/{id}/refresh-metadata`), `POST admin/libraries/{id}/empty-trash`, `POST admin/filesystem` (the folder picker) |
+| Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `POST admin/series/{id}/metadata/refresh`, `POST admin/series/{id}/file-details` |
+| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck` (without the series set aside), StripWolf's `GET books/new` ("Recent lists" below) and `GET books/keep-reading` ("Want to read and set aside"), `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `POST admin/books/{id}/metadata/refresh`, `GET`/`POST admin/books/{id}/file-details`, `GET`/`POST`/`DELETE admin/books/{id}/smaller`, `POST admin/books/{id}/smaller/keep` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
 | Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
-| Thumbnails | for `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`: `GET .../thumbnail`, `GET`/`POST .../thumbnails`, `GET`/`DELETE .../thumbnails/{thumbnailId}`, `PUT .../thumbnails/{thumbnailId}/selected`; `GET readlists/{id}/thumbnail` and `collections/{id}/thumbnail` answer 404 when no poster is selected and no member has a cover (Komga sends an all-black mosaic) |
+| Thumbnails | `GET .../thumbnail` of `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`; their posters: `GET`/`POST books/{id}/thumbnails`, `GET`/`DELETE books/{id}/thumbnails/{thumbnailId}`, `PUT books/{id}/thumbnails/{thumbnailId}/selected`, `GET`/`POST series/{id}/thumbnails`, `GET`/`DELETE series/{id}/thumbnails/{thumbnailId}`, `PUT series/{id}/thumbnails/{thumbnailId}/selected`, `GET`/`POST readlists/{id}/thumbnails`, `GET`/`DELETE readlists/{id}/thumbnails/{thumbnailId}`, `PUT readlists/{id}/thumbnails/{thumbnailId}/selected`, `GET`/`POST collections/{id}/thumbnails`, `GET`/`DELETE collections/{id}/thumbnails/{thumbnailId}`, `PUT collections/{id}/thumbnails/{thumbnailId}/selected`. Changes are for admins: an upload is multipart (`file`, optional `selected`, default true), at most `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415) and stored unchanged; select and delete answer 202; generated covers and local artwork cannot be deleted (400, as Komga). `GET readlists/{id}/thumbnail` and `collections/{id}/thumbnail` answer 404 when no poster is selected and no member has a cover (Komga sends an all-black mosaic) |
 | Referential values | `GET genres`, `tags`, `tags/series`, `tags/book`, `sharing-labels`, `publishers` (of the series), `publishers/book` (of the books, spellings that differ only in case or accents once), `languages`, `age-ratings`, `series/release-dates`, `authors`, `authors/names`, `authors/roles` |
 | Events | `GET events`: Komga's server-sent events plus `StripWolfScanProgress` (`docs/komga-compatibility.md`, "Server-sent events") |
 
@@ -742,7 +743,7 @@ Komga's:
 - `PUT admin/page-hashes` with `{"hash": "...", "size": 12345, "action": "DELETE_AUTO"}`: records or changes the decision (202). The hash
   is lowercased; an unknown action or a hash that is not hexadecimal is 400.
 - `DELETE admin/page-hashes/{hash}`: forgets the decision (204; 404 when there was none): the image is listed as unknown again.
-- `POST admin/page-hashes/{hash}/delete-all`: as the Komga API, marks the image `DELETE_MANUAL` (202); `POST admin/page-hashes/{hash}/delete-match`
+- `POST admin/page-hashes/{hash}/delete-all`: marks the image `DELETE_MANUAL` (202); `POST admin/page-hashes/{hash}/delete-match`
   answers 202 and changes nothing.
 
 ## Panels
@@ -3079,7 +3080,7 @@ A user can be limited to shelves: they then see only the series of those shelves
 API), each shelf by its own rule and library limit (a left-out value of one shelf does not hide the series of another). The
 age restriction and the user's shared libraries still apply on top. For Komga clients the user's `labelsAllow` shows every
 `labelsAny` of their shelves and `labelsExclude` every `labelsNone`; for a user limited to shelves these are not enforced again
-(the shelves are), so label changes through the Komga API do not widen or narrow what they see.
+(the shelves are), so changes of the labels do not widen or narrow what they see.
 
 ### GET shelves, GET shelves/{id}
 

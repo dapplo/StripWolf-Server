@@ -42,48 +42,5 @@ public static class CollectionEndpoints
             }
             return await Thumbnails.MosaicAsync(context, "clm", id, ThumbnailOwner.Series, collection.SeriesIds);
         });
-
-        var admin = group.MapGroup("").RequireAuthorization(Policies.Admin);
-
-        admin.MapPost("", async (HttpContext context, ICollectionRepository collections) =>
-        {
-            var creation = (await Http.ReadJsonAsync<CollectionCreationDto>(context)).ToDomain();
-            ValidateName(creation.Name);
-            return TypedResults.Ok((await collections.CreateAsync(creation with { Name = creation.Name.Trim() }, context.RequestAborted)).ToDto());
-        });
-
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, ICollectionRepository collections) =>
-        {
-            var update = (await Http.ReadJsonAsync<CollectionUpdateDto>(context)).ToDomain();
-            if (update.Name is { } name)
-            {
-                ValidateName(name);
-                update = update with { Name = name.Trim() };
-            }
-            if (await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) is null)
-            {
-                throw ServiceException.NotFound();
-            }
-            return await collections.UpdateAsync(id, update, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
-        });
-
-        admin.MapDelete("/{id}", async (string id, HttpContext context, ICollectionRepository collections, ThumbnailFiles files) =>
-        {
-            if (await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) is null)
-            {
-                throw ServiceException.NotFound();
-            }
-            var removed = await collections.DeleteAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
-            files.Delete(removed);
-            return TypedResults.NoContent();
-        });
-    }
-
-    private static void ValidateName(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 255)
-        {
-            throw ServiceException.BadRequest("The name must have 1 to 255 characters");
-        }
     }
 }

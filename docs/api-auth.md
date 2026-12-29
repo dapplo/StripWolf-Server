@@ -10,7 +10,7 @@ How clients sign in to StripWolf Server. Three credentials are accepted on every
 
 Public without credentials: `/health`, `/alive`, the static client files (and `index.html` for client routes), `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists). Everything else answers **401** without valid credentials.
 
-The examples use `https://comics.example` as the server and the StripWolf API (`/api/stripwolf/v1`, what the browser client uses). Komga clients do the same through the Komga API: `/api/v1/claim`, `GET /api/v2/users/me`, `POST /api/logout` (or `/api/v1/users/logout`), `/api/v2/users/...` for passwords, users and API keys.
+The examples use `https://comics.example` as the server and the StripWolf API (`/api/stripwolf/v1`, what the browser client uses). Komga clients do the same through the Komga API: `/api/v1/claim`, `GET /api/v2/users/me`, `POST /api/logout` (or `/api/v1/users/logout`), `/api/v2/users/me/...` for their password and API keys.
 
 ## First start: claim
 
@@ -110,7 +110,7 @@ in Basic). So a session left open on a shared device, or a stolen cookie, cannot
 take other accounts: the admin endpoint asks for the **admin's own** password too. Without the header or with a wrong password the
 answer is **403** (`The current password is missing or wrong`), and the attempt counts like a failed sign-in (429 with
 `Retry-After` after a few). A request with Basic credentials has just proven the password and needs no header; an API key is refused
-(below). The Komga paths (`/api/v2/users/.../password`) follow the same rule, a deviation from Komga only for cookie sessions.
+(below). Komga's `PATCH /api/v2/users/me/password` follows the same rule, a deviation from Komga only for cookie sessions.
 
 **204**. Every other session of the user ends; when the request came with the cookie, a fresh cookie for this browser is in the response, so the user stays signed in here. Basic credentials cached by the server for the old password are dropped at once. Admins set another user's password with `PATCH /api/stripwolf/v1/admin/users/{id}/password` (same body).
 
@@ -199,7 +199,7 @@ X-Requested-With: XMLHttpRequest
 pairing codes end, the link is gone. A wrong, used or expired code answers **400** (`The setup link is invalid, used or has
 expired`) on both endpoints and counts like a failed sign-in for the address (**429** with `Retry-After` after a few); a too short
 password answers **400** and leaves the link usable. Without `X-Requested-With` the answer is **403** (login CSRF, as for
-`pairing/sign-in`). Komga's `POST /api/v2/users` still needs a password.
+`pairing/sign-in`).
 
 ## API keys
 
@@ -226,12 +226,12 @@ A key is the credential most likely to leak: it sits on a phone or in a reader a
 else: these answer **403** (`This needs the password or a browser session; ...`) to a request authenticated by `X-API-Key`, in
 both APIs, and work with Basic credentials or the session cookie:
 
-- `PATCH users/me/password` and `PATCH admin/users/{id}/password` (Komga: `/api/v2/...`)
+- `PATCH users/me/password` (Komga: `/api/v2/...`) and `PATCH admin/users/{id}/password`
 - `POST users/me/api-keys` (a new key)
 - `POST admin/helpers/code` (a code that gives another computer access, docs/helpers.md)
 - `POST /api/stripwolf/v1/pairing` (an app pairing code or a browser sign-in code)
 - for an admin's key: `POST` and `DELETE admin/users/{id}/setup-link` (a setup link hands out the account, "Setup links")
-- for an admin's key: `POST`, `PATCH` and `DELETE admin/users[/{id}]` (Komga: `/api/v2/users`): a leaked admin key could otherwise
+- for an admin's key: `POST`, `PATCH` and `DELETE admin/users[/{id}]`: a leaked admin key could otherwise
   make itself a second admin with a password of its choosing, or give any user every role
 - for an admin's key: `GET admin/backups/{name}/download`, `POST admin/backups/upload`, `POST admin/backups/{name}/restore` and
   `DELETE admin/backups/{name}`: a backup holds the server secret and every password hash, and a restored one replaces the users
@@ -294,8 +294,7 @@ X-API-Key: 4f0c...
 
 `UserDto.roles` holds Komga's roles (`ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING`, `KOBO_SYNC`, `KOREADER_SYNC`; `USER` is implicit
 and always reported) plus three of StripWolf's. Admins set them with `POST /api/stripwolf/v1/admin/users` and `PATCH /api/stripwolf/v1/admin/users/{id}` (`roles`,
-case-insensitive; an unknown role is **400**). The Komga API (`/api/v2/users`) shows and sets only Komga's roles: a Komga `PATCH`
-that sends `roles` keeps the StripWolf roles the user already has. A user created without `roles` has none of them; the claimed first admin has all.
+case-insensitive; an unknown role is **400**). The Komga API (`/api/v2/users/me`) shows only Komga's roles. A user created without `roles` has none of them; the claimed first admin has all.
 
 | Role | Allows | Admins |
 |---|---|---|

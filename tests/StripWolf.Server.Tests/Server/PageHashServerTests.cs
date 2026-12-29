@@ -117,13 +117,10 @@ public class PageHashServerTests
         {
             Assert.Equal(count, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/page-hashes/unknown?library_id={library}", Ct)))["totalElements"]!.GetValue<int>());
         }
-        var komgaUnknown = await TestServer.JsonAsync(await admin.GetAsync("/api/v1/page-hashes/unknown", Ct));
-        var komgaItem = Assert.Single(komgaUnknown["content"]!.AsArray())!.AsObject();
-        Assert.Equal(["hash", "size", "matchCount"], komgaItem.Select(p => p.Key));
         Assert.Empty(await SkippedAsync(admin, books["Alpha 1"]));
 
         // thumbnails of the image (Komga: the known one is a thumbnail, the unknown one the page unless resized)
-        using (var thumbnail = await admin.GetAsync($"/api/v1/page-hashes/unknown/{CreditsHash}/thumbnail?resize=300", Ct))
+        using (var thumbnail = await admin.GetAsync($"/api/stripwolf/v1/admin/page-hashes/unknown/{CreditsHash}/thumbnail?resize=300", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, thumbnail.StatusCode);
             Assert.StartsWith("image/", thumbnail.Content.Headers.ContentType!.MediaType);
@@ -134,7 +131,7 @@ public class PageHashServerTests
         }
 
         // marked to skip: readers skip it in every book of the library, at its own position; the Komga API lists the pages as they are
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PutAsJsonAsync("/api/v1/page-hashes", new { hash = CreditsHash.ToUpperInvariant(), action = "DELETE_AUTO" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/page-hashes", new { hash = CreditsHash.ToUpperInvariant(), action = "DELETE_AUTO" }, Ct)).StatusCode);
         Assert.Equal(new[] { 1 }, await SkippedAsync(admin, books["Alpha 1"]));
         Assert.Equal(new[] { 4 }, await SkippedAsync(admin, books["Alpha 2"]));
         Assert.Equal(new[] { 3 }, await SkippedAsync(admin, books["Gamma 1"]));
@@ -149,18 +146,15 @@ public class PageHashServerTests
             Assert.Equal(count, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/page-hashes?library_id={library}", Ct)))["totalElements"]!.GetValue<int>());
         }
 
-        var known = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/v1/page-hashes?action=DELETE_AUTO", Ct)))["content"]!.AsArray())!;
+        var known = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/page-hashes?action=DELETE_AUTO", Ct)))["content"]!.AsArray())!;
         Assert.Equal(CreditsHash, known["hash"]!.GetValue<string>());
         Assert.Equal(5, known["matchCount"]!.GetValue<int>());
         Assert.Equal(0, known["deleteCount"]!.GetValue<int>());
-        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/v1/page-hashes?action=IGNORE", Ct)))["content"]!.AsArray());
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/page-hashes?action=IGNORE", Ct)))["content"]!.AsArray());
         var matchesPage = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/page-hashes/{CreditsHash}", Ct));
         Assert.Equal(5, matchesPage["totalElements"]!.GetValue<int>());
         Assert.All(matchesPage["content"]!.AsArray(), match => Assert.True(match!["skipped"]!.GetValue<bool>()));
-        var komgaMatches = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/page-hashes/{CreditsHash}", Ct));
-        Assert.Equal(["00.jpg", "00.jpg", "00.jpg", "99.jpg", "99.jpg"],
-            komgaMatches["content"]!.AsArray().Select(match => match!["fileName"]!.GetValue<string>()).Order(StringComparer.Ordinal));
-        using (var thumbnail = await admin.GetAsync($"/api/v1/page-hashes/{CreditsHash}/thumbnail", Ct))
+        using (var thumbnail = await admin.GetAsync($"/api/stripwolf/v1/admin/page-hashes/{CreditsHash}/thumbnail", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, thumbnail.StatusCode);
         }
@@ -170,13 +164,13 @@ public class PageHashServerTests
         Assert.Equal(Credits, await admin.GetByteArrayAsync($"/api/stripwolf/v1/books/{books["Alpha 1"]}/pages/1", Ct));
 
         // a new analysis keeps the hash (same CRC and size): the page stays skipped without being read again
-        (await admin.PostAsync($"/api/v1/books/{books["Gamma 1"]}/analyze", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{books["Gamma 1"]}/analyze", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(new[] { 3 }, await SkippedAsync(admin, books["Gamma 1"]));
 
         // a book added later is skipped too once its page is hashed
         WriteComic(Path.Combine(server.LibraryPath, "Epsilon", "Epsilon 1.cbz"), 130);
-        (await admin.PostAsync($"/api/v1/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         books = await BookIdsAsync(admin);
         Assert.Equal(new[] { 1 }, await SkippedAsync(admin, books["Epsilon 1"]));
@@ -186,12 +180,12 @@ public class PageHashServerTests
         Assert.Empty(await SkippedAsync(admin, books["Alpha 1"]));
         Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/page-hashes/unknown", Ct)))["content"]!.AsArray());
 
-        // Komga's delete-all never touches a file: the image is skipped instead; delete-match is accepted and does nothing
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/v1/page-hashes/{CreditsHash}/delete-all", null, Ct)).StatusCode);
+        // delete-all never touches a file: the image is skipped instead; delete-match is accepted and does nothing
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/admin/page-hashes/{CreditsHash}/delete-all", null, Ct)).StatusCode);
         Assert.Equal("DELETE_MANUAL", Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/page-hashes", Ct)))["content"]!.AsArray())!["action"]!.GetValue<string>());
         Assert.Equal(new[] { 1 }, await SkippedAsync(admin, books["Alpha 1"]));
         var length = new FileInfo(Path.Combine(server.LibraryPath, "Alpha", "Alpha 1.cbz")).Length;
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsJsonAsync($"/api/v1/page-hashes/{CreditsHash}/delete-match",
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/page-hashes/{CreditsHash}/delete-match",
             new { bookId = books["Alpha 1"], url = "", pageNumber = 1, fileName = "00.jpg", fileSize = Credits.Length, mediaType = "image/jpeg" }, Ct)).StatusCode);
         Assert.Equal(length, new FileInfo(Path.Combine(server.LibraryPath, "Alpha", "Alpha 1.cbz")).Length);
 
@@ -201,11 +195,11 @@ public class PageHashServerTests
         Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/page-hashes/unknown", Ct)))["content"]!.AsArray());
 
         // bad input, and admins only
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/v1/page-hashes", new { hash = CreditsHash, action = "DELETE" }, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/v1/page-hashes", new { hash = "not a hash", action = "IGNORE" }, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/v1/page-hashes?action=NOPE", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/page-hashes", new { hash = CreditsHash, action = "DELETE" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/page-hashes", new { hash = "not a hash", action = "IGNORE" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/stripwolf/v1/admin/page-hashes?action=NOPE", Ct)).StatusCode);
         using var reader = server.WithApiKey(await DocumentTests.UserAsync(server, admin, "reader@example.com", ["PAGE_STREAMING"], [comics, other]));
-        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/v1/page-hashes/unknown", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/admin/page-hashes/unknown", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/admin/page-hashes", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync("/api/stripwolf/v1/admin/page-hashes", new { hash = CreditsHash, action = "IGNORE" }, Ct)).StatusCode);
     }
@@ -257,10 +251,10 @@ public class PageHashServerTests
         Assert.Equal(0, await thumbnails.CountOutdatedCoversAsync(comics, null, Ct));
 
         // a new analysis keeps both, and a book added later gets the right cover once its page is hashed
-        (await admin.PostAsync($"/api/v1/books/{books["Book 1"]}/analyze", null, Ct)).EnsureSuccessStatusCode();
-        (await admin.PostAsync($"/api/v1/books/{books["Book 3"]}/analyze", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{books["Book 1"]}/analyze", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{books["Book 3"]}/analyze", null, Ct)).EnsureSuccessStatusCode();
         WriteComic(Path.Combine(server.LibraryPath, "Series", "Book 6.cbz"), 200);
-        (await admin.PostAsync($"/api/v1/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         books = await BookIdsAsync(admin);
         Assert.Equal((2, false), await CoverAsync(admin, books["Book 1"]));

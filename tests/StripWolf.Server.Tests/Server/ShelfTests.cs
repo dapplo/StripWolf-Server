@@ -47,11 +47,11 @@ public class ShelfTests(ScannedServer server) : IClassFixture<ScannedServer>
         var given = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/users/{kidId}/shelves", Ct));
         Assert.Equal([id], given["shelfIds"]!.AsArray().Select(s => s!.GetValue<string>()));
         // the Komga view of the user: labels derived from the shelf
-        var komgaUser = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users", Ct))).AsArray().Single(u => u!["id"]!.GetValue<string>() == kidId)!;
+        using var basic = server.WithBasic("mila@example.com", "mila-password-1");
+        var komgaUser = await TestServer.JsonAsync(await basic.GetAsync("/api/v2/users/me", Ct));
         Assert.Equal(["kids", "mila"], komgaUser["labelsAllow"]!.AsArray().Select(l => l!.GetValue<string>()).Order());
         Assert.Equal(["scary"], komgaUser["labelsExclude"]!.AsArray().Select(l => l!.GetValue<string>()));
 
-        using var basic = server.WithBasic("mila@example.com", "mila-password-1");
         var key = (await TestServer.JsonAsync(await basic.PostAsJsonAsync("/api/stripwolf/v1/users/me/api-keys", new { comment = "Tablet" }, Ct)))["key"]!.GetValue<string>();
         using var reader = server.WithApiKey(key);
         Assert.Equal(["Alpha Saga", "Beta"], Titles(await TestServer.JsonAsync(await reader.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct))));

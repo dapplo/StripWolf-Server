@@ -1,6 +1,6 @@
 namespace StripWolf.Server.KomgaApi.Endpoints;
 
-/// <summary>Claim, sign-in/out, the current user, API keys, user administration and actuator info (see docs/api-auth.md)</summary>
+/// <summary>Claim, sign-in/out, the current user with their password and API keys (see docs/api-auth.md)</summary>
 public static class UserEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
@@ -14,9 +14,6 @@ public static class UserEndpoints
             var password = context.Request.Headers["X-Komga-Password"].ToString();
             return TypedResults.Ok((await administration.ClaimAsync(email, password, context.RequestAborted)).ToDto());
         }).AllowAnonymous();
-
-        app.MapGet("/api/v1/actuator/info", () => TypedResults.Ok(new ActuatorInfoDto(new BuildInfoDto(ServerVersion.Current))))
-            .RequireAuthorization(Policies.Admin);
 
         app.MapGet("/api/v2/users/me", (HttpContext context, SessionTokens sessions) =>
         {
@@ -81,69 +78,6 @@ public static class UserEndpoints
             events.ExpireUser(context.CurrentUser().Id);
             return Results.NoContent();
         });
-
-        var admin = app.MapGroup("/api/v2/users").RequireAuthorization(Policies.Admin);
-        admin.MapGet("", async (IUserRepository users, CancellationToken ct) => TypedResults.Ok((await users.ListAsync(ct)).ToDto(user => user.ToKomga())));
-
-        admin.MapPost("", async (HttpContext context, UserAdministration administration) =>
-        {
-            var creation = (await Http.ReadJsonAsync<UserCreationDto>(context)).ToDomain();
-            creation = creation with { Roles = KomgaRoles.Only(creation.Roles) };
-            var user = await administration.CreateAsync(creation, context.RequestAborted);
-            return TypedResults.Created($"/api/v2/users/{user.Id}", user.ToKomga());
-        }).RequirePasswordOrSession();
-
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, IUserRepository users, ISyncRepository sync, EventHub events) =>
-        {
-            NotSelf(context, id);
-            var update = (await Http.ReadJsonAsync<UserUpdateDto>(context)).ToDomain();
-            if (update.Roles is { IsSet: true, Value: { } roles })
-            {
-                // Komga clients know only Komga's roles: the StripWolf roles the user has stay as they are
-                var current = await users.GetAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
-                update = update with { Roles = new Domain.Optional<IReadOnlyList<string>?>(KomgaRoles.Merge(roles, current.Roles)) };
-            }
-            if (await users.UpdateAsync(id, update, context.RequestAborted) is null)
-            {
-                throw ServiceException.NotFound();
-            }
-            if (update.SharedLibraries.IsSet || update.AgeRestriction.IsSet || update.LabelsAllow.IsSet || update.LabelsExclude.IsSet)
-            {
-                // the user's StripWolf clients must drop what they may no longer see
-                await sync.MarkAccessChangedAsync(id, context.RequestAborted);
-            }
-            // roles or access changed: the user's event streams reconnect with the new ones
-            events.ExpireUser(id);
-            return Results.NoContent();
-        }).RequirePasswordOrSession();
-
-        admin.MapDelete("/{id}", async (string id, HttpContext context, UserAdministration administration, EventHub events) =>
-        {
-            NotSelf(context, id);
-            if (!await administration.DeleteAsync(id, context.RequestAborted))
-            {
-                throw ServiceException.NotFound();
-            }
-            events.ExpireUser(id);
-            return Results.NoContent();
-        }).RequirePasswordOrSession();
-
-        // Admins change any password, users their own (Komga: hasRole('ADMIN') or own id)
-        app.MapMethods("/api/v2/users/{id}/password", [HttpMethods.Patch], async (string id, HttpContext context, UserAdministration administration, EventHub events) =>
-        {
-            var user = context.CurrentUser();
-            if (!user.IsAdmin && user.Id != id)
-            {
-                throw ServiceException.Forbidden();
-            }
-            var body = await Http.ReadJsonAsync<PasswordUpdateDto>(context);
-            if (!await administration.ChangePasswordAsync(id, body.Password, context.RequestAborted))
-            {
-                throw ServiceException.NotFound();
-            }
-            events.ExpireUser(id);
-            return Results.NoContent();
-        }).RequirePasswordOrSession().RequireCurrentPassword();
     }
 
     private static IResult Logout(HttpContext context, SessionTokens sessions, EventHub events)
@@ -156,13 +90,5 @@ public static class UserEndpoints
         }
         SessionCookie.Delete(context);
         return TypedResults.NoContent();
-    }
-
-    private static void NotSelf(HttpContext context, string id)
-    {
-        if (context.CurrentUser().Id == id)
-        {
-            throw ServiceException.Forbidden();
-        }
     }
 }

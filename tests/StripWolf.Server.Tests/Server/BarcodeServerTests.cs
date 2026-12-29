@@ -301,7 +301,7 @@ public class BarcodeServerTests
         // a changed ComicInfo GTIN leaves the group
         File.Delete(Path.Combine(album, "Album 1 other.cbz"));
         WriteComic(Path.Combine(album, "Album 1 other.cbz"), BackCover(ean, seed: 3), gtin: TestBarcodes.WithCheckDigit("871234567891"), color: 31);
-        (await admin.PostAsync($"/api/v1/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         group = Assert.Single((await DuplicatesAsync(admin))["content"]!.AsArray())!;
         Assert.Equal(["Album 1", "Album 1 scan"], group["books"]!.AsArray().Select(b => Path.GetFileNameWithoutExtension(b!["path"]!.GetValue<string>())).Order());

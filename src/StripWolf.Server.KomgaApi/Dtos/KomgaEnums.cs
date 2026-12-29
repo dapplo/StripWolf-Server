@@ -8,10 +8,3 @@ public sealed class ScanIntervalConverter() : KomgaEnumConverter<ScanInterval>(
 public sealed class SeriesCoverConverter() : KomgaEnumConverter<SeriesCover>(
     (SeriesCover.First, "FIRST"), (SeriesCover.FirstUnreadOrFirst, "FIRST_UNREAD_OR_FIRST"),
     (SeriesCover.FirstUnreadOrLast, "FIRST_UNREAD_OR_LAST"), (SeriesCover.Last, "LAST"));
-
-public sealed class SeriesStatusConverter() : KomgaEnumConverter<SeriesStatus>(
-    (SeriesStatus.Ended, "ENDED"), (SeriesStatus.Ongoing, "ONGOING"), (SeriesStatus.Abandoned, "ABANDONED"), (SeriesStatus.Hiatus, "HIATUS"));
-
-public sealed class ReadingDirectionConverter() : KomgaEnumConverter<ReadingDirection>(
-    (ReadingDirection.LeftToRight, "LEFT_TO_RIGHT"), (ReadingDirection.RightToLeft, "RIGHT_TO_LEFT"),
-    (ReadingDirection.Vertical, "VERTICAL"), (ReadingDirection.Webtoon, "WEBTOON"));

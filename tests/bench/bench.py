@@ -209,6 +209,8 @@ class Server:
 
 
 class StripWolf(Server):
+    libraries = "/api/stripwolf/v1/admin/libraries"  # where an admin creates and scans libraries
+
     marker = "Scanned library"
 
     def command(self):
@@ -255,6 +257,8 @@ class StripWolf(Server):
 
 
 class Komga(Server):
+    libraries = "/api/v1/libraries"  # where an admin creates and scans libraries
+
     marker = "Library updated in"
 
     def command(self):
@@ -455,7 +459,7 @@ class Bench:
         else:
             with Phase(self, "first_scan"):
                 marker = self.server.log_count(self.log_path)
-                r = self.session.post(self.server.base + "/api/v1/libraries", json=body, timeout=60)
+                r = self.session.post(self.server.base + self.server.libraries, json=body, timeout=60)
                 r.raise_for_status()
                 self.library_id = r.json()["id"]
                 self.wait_done("first_scan", self.expected, marker)
@@ -470,7 +474,7 @@ class Bench:
             self.drop_caches()
             with Phase(self, "rescan_unchanged"):
                 marker = self.server.log_count(self.log_path)
-                self.session.post(f"{self.server.base}/api/v1/libraries/{self.library_id}/scan", timeout=60).raise_for_status()
+                self.session.post(f"{self.server.base}{self.server.libraries}/{self.library_id}/scan", timeout=60).raise_for_status()
                 self.wait_done("rescan_unchanged", self.expected, marker)
             self.results["phases"]["rescan_unchanged"]["cpu_tail_10s"] = self.cpu_tail()
             self.snapshot("rescan_settled")
@@ -488,7 +492,7 @@ class Bench:
             try:
                 with Phase(self, "rescan_changed"):
                     marker = self.server.log_count(self.log_path)
-                    self.session.post(f"{self.server.base}/api/v1/libraries/{self.library_id}/scan", timeout=60).raise_for_status()
+                    self.session.post(f"{self.server.base}{self.server.libraries}/{self.library_id}/scan", timeout=60).raise_for_status()
                     self.wait_done("rescan_changed", self.expected + len(mutation["added"]), marker)
                 self.results["phases"]["rescan_changed"]["cpu_tail_10s"] = self.cpu_tail()
             finally:
@@ -593,7 +597,7 @@ class Bench:
     # ------------------------------------------------------------ reading while a scan or conversion runs
 
     def create_library(self, name, root):
-        r = self.session.post(self.server.base + "/api/v1/libraries", json={"name": name, "root": root}, timeout=60)
+        r = self.session.post(self.server.base + self.server.libraries, json={"name": name, "root": root}, timeout=60)
         r.raise_for_status()
         return r.json()["id"]
 
