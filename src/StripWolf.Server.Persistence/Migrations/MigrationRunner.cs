@@ -54,7 +54,7 @@ internal static class MigrationRunner
         session.Exec(M0001Initial.ScanHistorySql);
         session.Exec(M0001Initial.AccessAttemptSql);
         session.Exec(M0001Initial.LooseBookJoinSql);
-        session.Exec(M0001Initial.BookReceivedHashSql);
+        session.Exec(M0001Initial.BookKnownHashSql);
         session.Exec(M0001Initial.PagePanelSql);
         session.Exec(M0001Initial.BookFileWriteSql);
         session.Exec(M0001Initial.CoverChoiceSql);

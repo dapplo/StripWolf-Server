@@ -393,7 +393,7 @@ public sealed class ImportRepository(Database database) : IImportRepository
         {
             if (hash.Length > 0)
             {
-                var byHash = session.Command("SELECT id FROM book WHERE library_id = $library AND file_hash = $hash AND deleted_date IS NULL LIMIT 1");
+                var byHash = session.Command($"SELECT id FROM book WHERE id IN ({KnownHashSql.BookIds("$hash")}) AND library_id = $library AND deleted_date IS NULL LIMIT 1");
                 byHash.P("$library", libraryId).P("$hash", hash);
                 if (byHash.ScalarString() is { } id)
                 {

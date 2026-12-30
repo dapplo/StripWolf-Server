@@ -44,7 +44,7 @@ public static class SyncSourceEndpoints
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new SyncSourcePageDto<SyncSourceBookDto>(
                 list.Select(book => new SyncSourceBookDto(book.Id, book.SeriesId, book.LibraryId, book.SeriesTitle, book.Folder, book.FileName, book.Size,
-                    book.Hash, book.Isbn, book.Oneshot)).ToList(),
+                    book.Hash, book.Isbn, book.Oneshot, book.KnownHashes)).ToList(),
                 list.Count == limit ? list[^1].Id : null));
         });
 

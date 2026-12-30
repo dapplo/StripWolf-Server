@@ -270,6 +270,11 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
                     keys.Isbns.Add(isbn);
                 }
             }
+            using var known = session.Command("SELECT k.file_hash FROM book_known_hash k JOIN book b ON b.id = k.book_id WHERE b.deleted_date IS NULL").ExecuteReader();
+            while (known.Read())
+            {
+                keys.Hashes.Add(known.GetString(0));
+            }
             return keys;
         }, cancellationToken);
 

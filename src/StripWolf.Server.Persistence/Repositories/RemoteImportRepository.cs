@@ -12,7 +12,7 @@ namespace StripWolf.Server.Persistence.Repositories;
 public sealed class RemoteImportRepository(Database database) : IRemoteImportRepository
 {
     private const string Columns = """
-        id, remote_id, remote_book_id, library_id, series, folder, file_name, size, hash, isbn, oneshot, state, error, path, created_date, ended_date
+        id, remote_id, remote_book_id, library_id, series, folder, file_name, size, hash, isbn, oneshot, state, error, path, created_date, ended_date, known_hashes
         """;
 
     private static RemoteImport Read(SqliteDataReader r) => new()
@@ -33,6 +33,7 @@ public sealed class RemoteImportRepository(Database database) : IRemoteImportRep
         Path = r.StrOrNull(13),
         CreatedDate = r.Time(14),
         EndedDate = r.TimeOrNull(15),
+        KnownHashes = Db.ParseStrings(r.GetString(16)),
     };
 
     private static List<RemoteImport> ReadAll(SqliteCommand command)
@@ -54,11 +55,11 @@ public sealed class RemoteImportRepository(Database database) : IRemoteImportRep
             foreach (var import in imports)
             {
                 var command = session.Command("""
-                    INSERT INTO remote_import (remote_id, remote_book_id, library_id, series, folder, file_name, size, hash, isbn, oneshot, state, created_date)
-                    VALUES ($remote, $book, $library, $series, $folder, $file, $size, $hash, $isbn, $oneshot, $state, $now) RETURNING id
+                    INSERT INTO remote_import (remote_id, remote_book_id, library_id, series, folder, file_name, size, hash, known_hashes, isbn, oneshot, state, created_date)
+                    VALUES ($remote, $book, $library, $series, $folder, $file, $size, $hash, $known, $isbn, $oneshot, $state, $now) RETURNING id
                     """);
                 command.P("$remote", import.RemoteId).P("$book", import.RemoteBookId).P("$library", import.LibraryId).P("$series", import.Series)
-                    .P("$folder", import.Folder).P("$file", import.FileName).P("$size", import.Size).P("$hash", import.Hash).P("$isbn", import.Isbn)
+                    .P("$folder", import.Folder).P("$file", import.FileName).P("$size", import.Size).P("$hash", import.Hash).P("$known", Db.JsonArray(import.KnownHashes)).P("$isbn", import.Isbn)
                     .P("$oneshot", import.Oneshot).P("$state", import.State).P("$now", now);
                 added.Add(import with { Id = command.ScalarLong(), CreatedDate = now });
             }

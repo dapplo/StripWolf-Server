@@ -755,11 +755,17 @@ internal static class M0001Initial
         // moves between libraries look books up by size and time in every library
         session.Exec("DROP INDEX IF EXISTS ix_book_library_size; CREATE INDEX IF NOT EXISTS ix_book_size_time ON book (file_size, file_last_modified);");
         AddBookGtin(session);
+        MergeKnownHashes(session);
         if (!HasColumn(session, "import_item", "converted"))
         {
             // imports converted to CBZ before they are placed, and the hash of the placed file (docs/imports.md)
             session.Exec("ALTER TABLE import_item ADD COLUMN converted INTEGER NOT NULL DEFAULT 0;");
             session.Exec("ALTER TABLE import_item ADD COLUMN placed_hash TEXT NULL;");
+        }
+        if (!HasColumn(session, "remote_import", "known_hashes"))
+        {
+            // the other checksums the remote server knows the book by (JSON array)
+            session.Exec("ALTER TABLE remote_import ADD COLUMN known_hashes TEXT NOT NULL DEFAULT '[]';");
         }
         if (!HasColumn(session, "import_item", "quality"))
         {
@@ -1021,6 +1027,25 @@ internal static class M0001Initial
         {
             session.Exec("PRAGMA foreign_keys=ON;");
         }
+    }
+
+    /// <summary>The hashes of uploads and of the server's last write moved into <c>book_known_hash</c>, which keeps every one</summary>
+    private static void MergeKnownHashes(DbSession session)
+    {
+        if (!HasColumn(session, "book_received_hash", "file_hash"))
+        {
+            return;
+        }
+        session.InTransaction(s =>
+        {
+            s.Exec("""
+                INSERT OR IGNORE INTO book_known_hash (book_id, file_hash) SELECT book_id, file_hash FROM book_received_hash WHERE file_hash <> '';
+                INSERT OR IGNORE INTO book_known_hash (book_id, file_hash) SELECT book_id, written_hash FROM book_file_write WHERE written_hash <> '';
+                DROP TABLE book_received_hash;
+                DROP INDEX IF EXISTS ix_book_file_write_hash;
+                """);
+            return true;
+        });
     }
 
     private static bool HasColumn(DbSession session, string table, string column)
@@ -1430,6 +1455,7 @@ internal static class M0001Initial
             hash TEXT NOT NULL DEFAULT '',
             isbn TEXT NOT NULL DEFAULT '',
             oneshot INTEGER NOT NULL DEFAULT 0,
+            known_hashes TEXT NOT NULL DEFAULT '[]',
             state TEXT NOT NULL,
             error TEXT NULL,
             path TEXT NULL,
@@ -1641,18 +1667,19 @@ internal static class M0001Initial
         """;
 
     /// <summary>
-    /// Loose books joined to a series (added in place before the first release, run on every open like
+    /// The other checksums of the books (added in place before the first release, run on every open like
     /// <see cref="ConversionHistorySql"/>, so it must stay idempotent)
     /// </summary>
-    internal const string BookReceivedHashSql = """
-        -- the XXH3-128 of an uploaded file as it arrived, for a book whose stored file differs from it (converted to CBZ, or its
-        -- ComicInfo.xml filled in when the upload was filed by placement AUTO): POST uploads/check finds the book by the file the
-        -- client still has (reason FILE)
-        CREATE TABLE IF NOT EXISTS book_received_hash (
-            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
-            file_hash TEXT NOT NULL
+    internal const string BookKnownHashSql = """
+        -- the other checksums (XXH3-128) a book is known by, besides book.file_hash: the file of an upload as it arrived, every version
+        -- the server wrote over the book's file (details, panels, a converted or smaller copy in the original's place), every download
+        -- that was not the file itself, and what another server knew the book by. docs/data-layer.md, "Checksums of a book"
+        CREATE TABLE IF NOT EXISTS book_known_hash (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            file_hash TEXT NOT NULL,
+            PRIMARY KEY (book_id, file_hash)
         ) WITHOUT ROWID;
-        CREATE INDEX IF NOT EXISTS ix_book_received_hash_hash ON book_received_hash (file_hash);
+        CREATE INDEX IF NOT EXISTS ix_book_known_hash_hash ON book_known_hash (file_hash);
         """;
 
     /// <summary>
@@ -1662,8 +1689,8 @@ internal static class M0001Initial
     internal const string BookFileWriteSql = """
         -- the server's own writes into a book file: content_hash is the file's hash before the first of them, which book.file_hash
         -- keeps (a write changes details, not pages: clients must not see a replaced file, duplicates still match);
-        -- written_hash is the hash of the file as the server last wrote it, so a hash read later tells the server's write
-        -- (book.file_hash stays) from a file replaced by someone else (the row goes). details_checked_date: when the
+        -- written_hash is the hash of the file as it is now, so a hash read later tells the server's write or an earlier version
+        -- (book_known_hash; book.file_hash stays) from a file replaced by someone else (the row goes). details_checked_date: when the
         -- automatic write-back last compared the book's details with its file (library option write_details_to_files)
         CREATE TABLE IF NOT EXISTS book_file_write (
             book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
@@ -1672,7 +1699,6 @@ internal static class M0001Initial
             written_date TEXT NULL,
             details_checked_date TEXT NULL
         ) WITHOUT ROWID;
-        CREATE INDEX IF NOT EXISTS ix_book_file_write_hash ON book_file_write (written_hash) WHERE written_hash <> '';
         """;
 
     internal const string LooseBookJoinSql = """

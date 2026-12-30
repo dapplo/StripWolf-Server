@@ -357,7 +357,7 @@ deletes the originals of all its converted books and puts the CBZs in their plac
   (`OriginalReplacement`; the write folder is often another volume); record it; delete the stored CBZ. Whatever step a killed server
   stopped at, the next scan finishes it, and recognises a file that has its place already by the original's name in its ZIP comment.
 - **Where**: the original's own folder in a writable library, else the same folder in the write folder.
-- **The book** keeps its row: id, `fileHash`, series, read progress, details, lists, page types and panels; it is analysed again.
+- **The book** keeps its row: id, `fileHash` (the original's; the new file's is kept beside it, as is every earlier one: `docs/data-layer.md`, "Checksums of a book"), series, read progress, details, lists, page types and panels; it is analysed again.
 
 It runs as `ReplaceOriginalsTask` on the quick lane, but not beside a scan of the library, and waits while the background work is
 paused. It is not saved at a stop: what is left has to be asked for again.

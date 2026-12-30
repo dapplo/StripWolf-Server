@@ -88,6 +88,8 @@ public sealed class FileWriteRepository(Database database) : IFileWriteRepositor
             """);
         write.P("$b", bookId).P("$h", writtenHash).P("$now", now).P("$checked", detailsChecked);
         write.ExecuteNonQuery();
+        // each version is kept: one that was copied or downloaded before the next write still finds the book
+        KnownHashSql.Add(session, bookId, [writtenHash]);
     }
 
     public Task MarkDetailsCheckedAsync(string bookId, CancellationToken cancellationToken = default)

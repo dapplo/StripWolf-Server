@@ -200,7 +200,7 @@ public sealed class UploadRepository(Database database) : IUploadRepository
             Writes.Log(session, ChangeKind.Book, bookId);
             if (!string.IsNullOrEmpty(receivedHash))
             {
-                session.Command("INSERT OR REPLACE INTO book_received_hash (book_id, file_hash) VALUES ($b, $h)").P("$b", bookId).P("$h", receivedHash).ExecuteNonQuery();
+                KnownHashSql.Add(session, bookId, [receivedHash]);
             }
             if (supersedesBookId is null)
             {

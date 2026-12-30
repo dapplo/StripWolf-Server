@@ -1284,11 +1284,11 @@ Cache-Control: no-store
 {"duplicates": [{"reasons": ["FILE", "ISBN"], "book": {"id": "0SG4XXGXSPHTY", "seriesTitle": "Moonlit Blade", "name": "Moonlit Blade 007", ...}}]}
 ```
 
-- `xxh128`: XXH3-128 of the whole file (32 hex characters, as in `POST uploads`); `FILE` matches books with that file hash. Only
+- `xxh128`: XXH3-128 of the whole file (32 hex characters, as in `POST uploads`); `FILE` matches books known by that hash. Only
   books of libraries that hash files (`hashFiles`, on by default) and that were hashed already have one: a book added a moment
-  ago may still be missing. An upload the server stored changed (placement `AUTO` converted it to CBZ or filled in its
-  ComicInfo.xml) also matches by the hash of the file as it was uploaded (table `book_received_hash`), so the client's own copy is
-  still recognized.
+  ago may still be missing. Besides its `fileHash` a book is known by every version its file had and every download of it: the file
+  as it was uploaded (placement `AUTO` may convert it or fill in its ComicInfo.xml), the original a CBZ took the place of, the CBZ
+  a smaller copy took the place of (`docs/data-layer.md`, "Checksums of a book").
 - `isbn`: an ISBN-10 or ISBN-13 (hyphens and spaces allowed), e.g. the ComicInfo.xml `GTIN`; `ISBN` matches books with that ISBN,
   wherever it came from (ComicInfo.xml, EPUB metadata, barcode, OCR, an edit).
 - `gtin`: another barcode number (EAN-13, UPC-A, EAN-8, with an add-on); `GTIN` matches by the same rules as the duplicates
@@ -2685,7 +2685,7 @@ Answers `{"content": [{"id", "libraryId", "title", "books"}], "next": "…"}` (K
 The books of one remote series (Komga: `GET /api/v1/series/{id}/books`, by number; StripWolf: `GET sync-source/books?seriesId=`, by
 file name), each with what became of it here: `[{"id", "seriesId", "fileName", "size", "title", "number", "isbn", "status",
 "import", "local"}]`. `title` and `number` come from Komga's book metadata ("" and `null` from a StripWolf Server); `status` is `NEW`,
-`IN_LIBRARY` (this server has it: the same file hash, the same ISBN, or a file of the same name and size, in any library),
+`IN_LIBRARY` (this server has it: a checksum both servers know the book by, the same ISBN, or a file of the same name and size, in any library),
 `SAME_NAME` (this server has it in another file: a book of the same series, number and title, `docs/imports.md`; `local` is that book,
 `{"id", "libraryId", "fileName"}`, else `null`) or `PICKED` (`import` is the newest pick, `RemoteImportDto` below).
 
@@ -2862,8 +2862,10 @@ Query: `libraryId` (repeatable, optional), `search` (optional, at most 200 chara
 
 Query: `libraryId` (repeatable, optional), `seriesId` (optional: the books of one series), `after`, `size` (default and at most
 1000). Answers `{"content": [{"id", "seriesId",
-"libraryId", "seriesTitle", "folder", "fileName", "size", "hash", "isbn", "oneshot"}], "next": "…"}` by id; `hash` is XXH3-128
-(lowercase hex, "" until hashed), `isbn` ISBN-13 or "".
+"libraryId", "seriesTitle", "folder", "fileName", "size", "hash", "isbn", "oneshot", "knownHashes"}], "next": "…"}` by id; `hash` is
+XXH3-128 of the file that is sent (lowercase hex, "" until hashed; not always the book's `fileHash`, which stays when the server
+writes into the file or replaces the original), `knownHashes` the other checksums the book is known by (its `fileHash` when it differs, earlier
+versions, downloads; `docs/data-layer.md`, "Checksums of a book"), `isbn` ISBN-13 or "".
 
 ### GET sync-source/series/{id}/thumbnail, GET sync-source/books/{id}/thumbnail
 

@@ -82,14 +82,15 @@ copies the books. Every run replaces the list with what it found.
 1. Check the remote (kind, key; fatal problems end the run as `FAILED`). Record the libraries it offers (new ones as above).
 2. List every book of the mapped libraries. Books of excluded series, or of series with a skipped label, count as excluded.
 3. A remote book is **present** when this server copied it from that remote before (remembered by remote book id, so a deleted copy
-   is not fetched again), or a book here has the same XXH3-128 file hash, or the same ISBN-13, or the same file name and size, or
+   is not fetched again), or a book here is known by one of the XXH3-128 checksums the remote knows the book by
+   (a StripWolf remote sends those of earlier versions too, `docs/data-layer.md`, "Checksums of a book"), or the same ISBN-13, or the same file name and size, or
    the same series, number and title in another file (a CBR here, a CBZ there; `docs/imports.md`, "The same comic in another file").
    Komga leaves the hash empty while its library is not hashed: then ISBN and name + size decide.
 4. Each missing book is placed (above); waiting series are stored for the remote's page.
 5. Every placed book is downloaded (at most 3 attempts, resumed with a range), with the download speed limit, into a temporary
    file under the data folder (`uploads/sync-*.part`), then stored like an upload into its library's write folder (or writable
    root). A name that exists is numbered. The new book is scanned, hashed and analysed like any upload. Files from a StripWolf
-   remote are checked against the hash it sent.
+   remote are checked against the hash it sent (of the file as it is there now), and the book keeps the remote's other checksums.
 6. Before each book the free space is checked (`UploadReserveBytes`); a full disk ends the run.
 
 "Check only" (`dryRun`) does steps 1 to 4 and lists the books a sync would copy in the report, and those it

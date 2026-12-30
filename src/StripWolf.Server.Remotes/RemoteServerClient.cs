@@ -187,7 +187,7 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
                             continue;
                         }
                         yield return new RemoteBook(book.Id, book.SeriesId, book.LibraryId, Cut(book.SeriesTitle), book.Oneshot || book.Folder is null ? null : Cut(book.Folder),
-                            Cut(book.FileName), book.Size, Hash(book.Hash), Isbn(book.Isbn), book.Oneshot);
+                            Cut(book.FileName), book.Size, Hash(book.Hash), Isbn(book.Isbn), book.Oneshot, KnownHashes: Hashes(book.KnownHashes));
                     }
                     after = page.Content.Count == 0 ? null : page.Next;
                 }
@@ -244,7 +244,7 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
                     if (IsId(book.Id) && book.SeriesId == seriesId)
                     {
                         list.Add(new RemoteBook(book.Id, book.SeriesId, book.LibraryId, Cut(book.SeriesTitle), book.Oneshot || book.Folder is null ? null : Cut(book.Folder),
-                            Cut(book.FileName), book.Size, Hash(book.Hash), Isbn(book.Isbn), book.Oneshot));
+                            Cut(book.FileName), book.Size, Hash(book.Hash), Isbn(book.Isbn), book.Oneshot, KnownHashes: Hashes(book.KnownHashes)));
                     }
                 }
                 after = page.Content.Count == 0 ? null : page.Next;
@@ -358,6 +358,9 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
 
     /// <summary>Only digits and X count as an ISBN (it is compared with local ISBNs); anything else is no ISBN</summary>
     private static string Isbn(string? isbn) => isbn is { Length: > 0 and <= 17 } && isbn.All(c => char.IsAsciiDigit(c) || c is 'X' or 'x' or '-') ? isbn : "";
+
+    /// <summary>The valid ones of a remote's list, at most 200: what another server sends is untrusted</summary>
+    private static List<string> Hashes(List<string>? hashes) => (hashes ?? []).Take(200).Select(Hash).Where(hash => hash.Length > 0).Distinct(StringComparer.Ordinal).ToList();
 
     private static string Hash(string? hash) => hash is { Length: 32 } && hash.All(char.IsAsciiHexDigit) ? hash.ToLowerInvariant() : "";
 

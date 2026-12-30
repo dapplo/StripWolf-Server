@@ -173,6 +173,14 @@ public sealed class ScanRepository(Database database) : IScanRepository
                         last_modified_date = $now
                     WHERE id = $id
                     """);
+                if (fileChanged)
+                {
+                    // kept until the file is hashed again: only then it is known whether it is another file (ApplyFileHashAsync)
+                    session.Command("""
+                        INSERT INTO book_file_write (book_id, content_hash, written_hash) SELECT id, file_hash, file_hash FROM book WHERE id = $id AND file_hash <> ''
+                        ON CONFLICT (book_id) DO UPDATE SET content_hash = excluded.content_hash, written_hash = excluded.written_hash WHERE content_hash = ''
+                        """).P("$id", id).ExecuteNonQuery();
+                }
                 update.P("$l", libraryId).P("$s", seriesId).P("$u", book.Url).P("$n", book.Name).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$o", book.Oneshot)
                     .P("$changed", fileChanged).P("$ft", book.Title).P("$fn", book.Number).P("$fs", book.NumberSort).P("$now", now).P("$id", id);
                 update.ExecuteNonQuery();
@@ -808,8 +816,9 @@ public sealed class ScanRepository(Database database) : IScanRepository
 
     /// <summary>
     /// Stores the file hash (XXH128 hex) of a book; when a "gone from disk" record holds that hash, the book's series gets the
-    /// record's labels back and the record goes. The hash of a file the server wrote into itself (<c>book_file_write</c>) keeps the
-    /// book's hash from before that write; any other hash means someone else replaced the file, and the record of the write goes.
+    /// record's labels back and the record goes. A file the server wrote into itself (<c>book_file_write</c>), and every version the book
+    /// is known by (<c>book_known_hash</c>), keeps the book's hash; any other hash means someone else put another file there, and the
+    /// record of the write and the known hashes go.
     /// </summary>
     public Task<bool> ApplyFileHashAsync(string bookId, string fileHash, CancellationToken cancellationToken = default)
     {
@@ -825,13 +834,23 @@ public sealed class ScanRepository(Database database) : IScanRepository
                     (content, writtenHash) = (reader.GetString(0), reader.GetString(1));
                 }
             }
-            if (content is not null && writtenHash == fileHash)
+            if (content is not null)
             {
-                fileHash = content;
-            }
-            else if (content is not null && content != fileHash)
-            {
-                session.Command("DELETE FROM book_file_write WHERE book_id = $b").P("$b", bookId).ExecuteNonQuery();
+                var same = writtenHash == fileHash || content == fileHash
+                    || session.Command("SELECT COUNT(*) FROM book_known_hash WHERE book_id = $b AND file_hash = $h").P("$b", bookId).P("$h", fileHash).ScalarLong() > 0;
+                if (same)
+                {
+                    if (writtenHash != fileHash)
+                    {
+                        session.Command("UPDATE book_file_write SET written_hash = $h WHERE book_id = $b").P("$b", bookId).P("$h", fileHash).ExecuteNonQuery();
+                    }
+                    fileHash = content;
+                }
+                else
+                {
+                    session.Command("DELETE FROM book_file_write WHERE book_id = $b").P("$b", bookId).ExecuteNonQuery();
+                    session.Command("DELETE FROM book_known_hash WHERE book_id = $b").P("$b", bookId).ExecuteNonQuery();
+                }
             }
             var command = session.Command("UPDATE book SET file_hash = $h, last_modified_date = $now WHERE id = $b AND file_hash <> $h");
             command.P("$h", fileHash).P("$now", session.Now()).P("$b", bookId);
@@ -894,9 +913,9 @@ public sealed class ScanRepository(Database database) : IScanRepository
             {
                 return null;
             }
-            var twin = session.Command("""
+            var twin = session.Command($"""
                 SELECT id, series_id, name, file_title FROM book
-                WHERE (file_hash = $h OR id IN (SELECT book_id FROM book_file_write WHERE written_hash = $h)) AND deleted_date IS NOT NULL AND id <> $b
+                WHERE id IN ({KnownHashSql.BookIds("$h")}) AND deleted_date IS NOT NULL AND id <> $b
                 ORDER BY deleted_date DESC LIMIT 1
                 """);
             twin.P("$h", hash).P("$b", bookId);
@@ -932,6 +951,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
             update.P("$l", libraryId).P("$s", seriesId).P("$u", url).P("$n", name).P("$size", size).P("$m", modified).P("$o", oneshot).P("$ft", fileTitle)
                 .P("$fn", fileNumber).P("$fs", fileNumberSort).P("$now", now).P("$id", twinId);
             update.ExecuteNonQuery();
+            KnownHashSql.SetOfFile(session, twinId, hash);
             FollowFileTitle(session, twinId, [twinName, twinTitle], fileTitle ?? name, now);
             Writes.IndexBook(session, twinId);
             Writes.Log(session, ChangeKind.Book, twinId);

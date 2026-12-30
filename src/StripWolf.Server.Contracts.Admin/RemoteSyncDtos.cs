@@ -283,10 +283,12 @@ public sealed record SyncSourceSeriesDto(string Id, string LibraryId, string Tit
 /// <param name="Folder">The name of its series folder ("" for one-shots), never a full path</param>
 /// <param name="FileName">The file name with extension</param>
 /// <param name="Size">File size in bytes</param>
-/// <param name="Hash">XXH3-128 of the file (lowercase hex), "" when not hashed yet</param>
+/// <param name="Hash">XXH3-128 of the file as it is sent (lowercase hex), "" when not hashed yet</param>
 /// <param name="Isbn">ISBN-13, "" when unknown</param>
 /// <param name="Oneshot">A one-shot</param>
-public sealed record SyncSourceBookDto(string Id, string SeriesId, string LibraryId, string SeriesTitle, string Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot);
+/// <param name="KnownHashes">Other checksums the book is known by: the original it was converted from, earlier versions of the file, and downloads of it</param>
+public sealed record SyncSourceBookDto(string Id, string SeriesId, string LibraryId, string SeriesTitle, string Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot,
+    IReadOnlyList<string>? KnownHashes = null);
 
 /// <summary>A page of the sync source, by id</summary>
 /// <param name="Content">The items</param>

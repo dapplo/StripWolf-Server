@@ -26,7 +26,8 @@ internal sealed record SourceOverview(string Server, string Version, List<Source
 
 internal sealed record SourceSeries(string Id, string LibraryId, string Title, int Books, List<string>? Labels);
 
-internal sealed record SourceBook(string Id, string SeriesId, string LibraryId, string SeriesTitle, string Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot);
+internal sealed record SourceBook(string Id, string SeriesId, string LibraryId, string SeriesTitle, string Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot,
+    List<string>? KnownHashes);
 
 internal sealed record SourcePage<T>(List<T> Content, string? Next);
 

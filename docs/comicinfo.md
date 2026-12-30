@@ -158,8 +158,9 @@ details, and its file hash: `fileHash` (both APIs) stays the hash from before th
 `content_hash`), so the StripWolf app, which compares `fileHash` to notice a replaced file, keeps syncing its reading progress, and the
 duplicates still match the book. The book takes the file's new size and time at once, so a scan sees no changed file and no new
 analysis runs. The table also keeps the written file's hash (`written_hash`): when the file is hashed again later (a new analysis, a
-move), that hash keeps the book's; any other hash means someone else replaced the file, and the book takes it as usual. A file the
-server wrote and then found under a new path (a move) is matched by that hash too, as is an upload of it (`uploads/check`). When the
+move), that hash, or one of an earlier version, keeps the book's; any other hash means someone else replaced the file, and the book takes it as usual. A file the
+server wrote and then found under a new path (a move) is matched by that hash too, as is an upload of it (`uploads/check`). The
+hashes of earlier writes are kept as well (`docs/data-layer.md`, "Checksums of a book"). When the
 library imports ComicInfo, the ComicInfo values the book's details do not hold (`Count`, `LanguageISO`, `GTIN`, `Manga`) are stored
 as the file has them now. Saving panels into the file (`docs/panels.md`) records its writes the same way.
 

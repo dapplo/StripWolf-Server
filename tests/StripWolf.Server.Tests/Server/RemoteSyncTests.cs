@@ -73,7 +73,7 @@ public sealed class RemoteSyncTests
         return (local, admin, library["id"]!.GetValue<string>(), writePath);
     }
 
-    private static async Task<JsonNode> RunAsync(HttpClient admin, string remoteId, bool dryRun = false)
+    internal static async Task<JsonNode> RunAsync(HttpClient admin, string remoteId, bool dryRun = false)
     {
         var started = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/run", new { dryRun }, Ct));
         var runId = started["id"]!.GetValue<long>();

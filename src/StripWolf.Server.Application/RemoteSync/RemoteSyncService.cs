@@ -20,6 +20,7 @@ public sealed class RemoteSyncService(
     RemoteServerService remoteServers,
     ILibraryRepository libraries,
     UploadService uploads,
+    IBookHashRepository bookHashes,
     TaskQueue tasks,
     Helpers.HelperPresence helpers,
     BackgroundPause pause,
@@ -739,6 +740,7 @@ public sealed class RemoteSyncService(
             // Komga hashes the same way (XXH3-128), but only a StripWolf hash is checked: a mismatch must not block a Komga sync
             var hash = endpoint.Kind == RemoteKinds.StripWolf && book.Hash.Length == 32 ? book.Hash : null;
             var (bookId, seriesId) = await uploads.StoreSyncedAsync(target.Library, target.Folder, target.SeriesUrl, book.FileName, temp, book.Size, hash, cancellationToken);
+            await bookHashes.AddAsync(bookId, book.KnownHashes ?? [], CancellationToken.None);
             await repository.AddCopiedAsync(live.Run.RemoteId, book.Id, book.Hash, bookId, CancellationToken.None);
             if (!book.Oneshot)
             {
@@ -861,9 +863,10 @@ public sealed class RemoteSyncService(
         }
     }
 
-    /// <summary>Whether this server already has the book: the same file, the same ISBN, or a file of the same name and size</summary>
+    /// <summary>Whether this server already has the book: the same file (in any version either server knows), the same ISBN, or a file of the same name and size</summary>
     internal static bool Has(LocalBookKeys keys, RemoteBook book) =>
         (book.Hash.Length > 0 && keys.Hashes.Contains(book.Hash))
+        || (book.KnownHashes ?? []).Any(keys.Hashes.Contains)
         || (Isbn.Normalize(book.Isbn) is { } isbn && keys.Isbns.Contains(isbn))
         || keys.NamesAndSizes.Contains(LocalBookKeys.NameAndSize(book.FileName, book.Size));
 
@@ -877,6 +880,7 @@ public sealed class RemoteSyncService(
         {
             keys.Hashes.Add(book.Hash);
         }
+        keys.Hashes.UnionWith(book.KnownHashes ?? []);
     }
 
     private void TryDelete(string path)

@@ -164,6 +164,7 @@ public static class Composition
         services.AddSingleton<ICatalogueMatchRepository, CatalogueMatchRepository>();
         services.AddSingleton<IMissingBooksRepository, MissingBooksRepository>();
         services.AddSingleton<IFileWriteRepository, FileWriteRepository>();
+        services.AddSingleton<IBookHashRepository, BookHashRepository>();
         services.AddSingleton<IHelperRepository, HelperRepository>();
 
         // Core
