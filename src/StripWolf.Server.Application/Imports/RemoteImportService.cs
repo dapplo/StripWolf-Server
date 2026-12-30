@@ -177,6 +177,7 @@ public sealed class RemoteImportService(
                 FileName = book.FileName,
                 Size = book.Size,
                 Hash = book.Hash,
+                KnownHashes = book.KnownHashes ?? [],
                 Isbn = book.Isbn,
                 Oneshot = book.Oneshot && localSeries is null,
                 State = RemoteImportStates.Queued,

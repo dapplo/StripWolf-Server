@@ -142,6 +142,9 @@ internal static class Db
         return value is null or DBNull ? null : (string)value;
     }
 
+    /// <summary>The strings of a JSON array column</summary>
+    public static IReadOnlyList<string> ParseStrings(string json) => System.Text.Json.JsonSerializer.Deserialize(json, DataJsonContext.Default.IReadOnlyListString) ?? [];
+
     /// <summary>A JSON array of strings for <c>json_each(@ids)</c> parameters (ids are safe, but this escapes anyway)</summary>
     public static string JsonArray(IEnumerable<string> values)
     {

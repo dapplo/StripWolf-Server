@@ -78,6 +78,23 @@ Until the first release the schema is a single migration, `M0001Initial`, edited
   `SortBooks` orders by number (ComicInfo's when imported, else `file_number_sort`) when every book has one.
 - `book_metadata.number_source` records whether `number`/`numberSort` came from the position in the series (renumbered on every scan, as Komga's `sortBooks`) or from ComicInfo or a manual patch (kept).
 
+## Checksums of a book
+
+All are XXH3-128 (lowercase hex, `FileHashes`). They recognise a comic that comes back: an upload, an import, a book on another server.
+
+- `book.file_hash` (`fileHash` in both APIs): the book's checksum. It stays when the server itself changes the file (details, panels, a
+  converted or smaller copy in the original's place), so clients see no replaced book.
+- `book_file_write.written_hash`: the checksum of the file as it is now, when it is not `book.file_hash`. Whoever receives the file itself
+  must compare with this one (`KnownHashSql.OfFile`).
+- `book_known_hash` (many per book): the other checksums it is known by. They are the upload or import as it arrived; every
+  version the server wrote (a PDF converted, replaced, made smaller and replaced again keeps all three files' checksums); every whole download that
+  was not the file itself (the CBZ beside an original, a CBZ with the book's details in its ComicInfo.xml), computed while it is sent
+  (`HashedDownload`); and what another server knew the book by. A CBZ nobody ever received is not in it, and neither is a download that was
+  resumed in parts.
+
+`KnownHashSql.BookIds` finds the books by any of them. The scan keeps a changed file's checksums until the file is hashed again: a known one keeps
+the book as it was (a copy of the files with new times), any other means another file, and all of them go.
+
 ## Access control
 
 Every read and every user-facing write takes a `LibraryAccess`:
@@ -141,6 +158,7 @@ GET list endpoints with query filters (`.../series?library_id=&genre=...`) are b
 | `CatalogueMatchRepository` | series matched to catalogue volumes and their books' issues (`series_catalogue_match`, `book_catalogue_match`; `docs/isbn-lookup.md`) |
 | `ChangeFeedRepository` | reads the change log as a feed for the server-sent events, with a visibility check per user |
 | `DamagedPageRepository` | pages whose bytes turned out to be damaged (`damaged_page`) |
+| `BookHashRepository` | the other checksums a book is known by (`book_known_hash`; "Checksums of a book") |
 | `FileWriteRepository` | the server's own writes into book files (`book_file_write`; `docs/comicinfo.md`) |
 | `HelperRepository` | the computers that help with the barcode and text searches (`helper`; `docs/helpers.md`) |
 | `ImportRepository` | import folders, their files and the journal of file operations (`import_folder`, `import_item`, `import_operation`; `docs/imports.md`) |

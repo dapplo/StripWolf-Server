@@ -85,9 +85,10 @@ public sealed class SyncSourceRepository(Database database) : ISyncSourceReposit
             var p = new SqlParams();
             var seriesSql = seriesId is null ? "" : $" AND b.series_id = {p.Add(seriesId)}";
             var command = session.Command($"""
-                SELECT b.id, b.series_id, b.library_id, sm.title, s.url, b.url, b.file_size, b.file_hash, COALESCE(bm.isbn, ''), b.oneshot
+                SELECT b.id, b.series_id, b.library_id, sm.title, s.url, b.url, b.file_size, {KnownHashSql.OfFile}, COALESCE(bm.isbn, ''), b.oneshot,
+                    b.file_hash, (SELECT json_group_array(k.file_hash) FROM book_known_hash k WHERE k.book_id = b.id)
                 FROM book b JOIN series s ON s.id = b.series_id JOIN series_metadata sm ON sm.series_id = b.series_id
-                    LEFT JOIN book_metadata bm ON bm.book_id = b.id
+                    LEFT JOIN book_metadata bm ON bm.book_id = b.id LEFT JOIN book_file_write w ON w.book_id = b.id
                 WHERE b.id > {p.Add(after ?? "")} AND {BookFilter(access, libraryIds, p)}{seriesSql}
                 ORDER BY b.id LIMIT {p.Add(size)}
                 """);
@@ -97,9 +98,11 @@ public sealed class SyncSourceRepository(Database database) : ISyncSourceReposit
             while (reader.Read())
             {
                 var oneshot = reader.Bool(9);
+                var hash = reader.Str(7);
+                var known = Db.ParseStrings(reader.GetString(11)).Append(reader.Str(10)).Where(other => other.Length > 0 && other != hash).ToList();
                 list.Add(new SyncSourceBook(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
                     oneshot ? "" : Path.GetFileName(reader.GetString(4).TrimEnd('/', '\\')), Path.GetFileName(reader.GetString(5)), reader.Long(6),
-                    reader.Str(7), reader.GetString(8), oneshot));
+                    hash, reader.GetString(8), oneshot, known));
             }
             return list;
         }, cancellationToken);

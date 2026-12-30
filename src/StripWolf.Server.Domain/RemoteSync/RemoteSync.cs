@@ -298,8 +298,9 @@ public sealed record RemoteSeries(string Id, string LibraryId, string Title, int
 /// <param name="Oneshot">A one-shot (no series folder)</param>
 /// <param name="Title">The book's title on the remote, "" when unknown (only the lists of one series have it)</param>
 /// <param name="Number">The book's number on the remote, null when unknown (only the lists of one series have it)</param>
+/// <param name="KnownHashes">Other checksums a StripWolf Server knows the book by: earlier versions of the file, and downloads of it</param>
 public sealed record RemoteBook(string Id, string SeriesId, string LibraryId, string SeriesTitle, string? Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot,
-    string Title = "", string? Number = null);
+    string Title = "", string? Number = null, IReadOnlyList<string>? KnownHashes = null);
 
 /// <summary>A local series a remote series could join</summary>
 /// <param name="Id">The local series id</param>
@@ -346,8 +347,12 @@ public sealed record SyncReviewDecision(string SeriesId, string Action, string? 
 /// <summary>A local series by its comparable names (<c>RemoteSyncMatching</c>)</summary>
 public sealed record LocalSeriesEntry(string Id, string LibraryId, string Name, string Title, string Url);
 
-/// <summary>A book this server shares with other servers (the sync source API)</summary>
-public sealed record SyncSourceBook(string Id, string SeriesId, string LibraryId, string SeriesTitle, string Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot);
+/// <summary>
+/// A book this server shares with other servers (the sync source API): <paramref name="Hash"/> is the checksum of the file that is sent,
+/// <paramref name="KnownHashes"/> the others the book is known by
+/// </summary>
+public sealed record SyncSourceBook(string Id, string SeriesId, string LibraryId, string SeriesTitle, string Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot,
+    IReadOnlyList<string> KnownHashes);
 
 /// <summary>A series this server shares with other servers, with its labels</summary>
 public sealed record SyncSourceSeries(string Id, string LibraryId, string Title, int Books, IReadOnlyList<string> Labels);

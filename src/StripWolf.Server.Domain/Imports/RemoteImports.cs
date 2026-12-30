@@ -56,6 +56,9 @@ public sealed record RemoteImport
     /// <summary>The remote's XXH3-128 of the file, "" when it has none</summary>
     public string Hash { get; init; } = "";
 
+    /// <summary>The other checksums the remote knows the book by</summary>
+    public IReadOnlyList<string> KnownHashes { get; init; } = [];
+
     /// <summary>The remote's ISBN of the book, "" when it has none</summary>
     public string Isbn { get; init; } = "";
 
@@ -78,5 +81,5 @@ public sealed record RemoteImport
     public DateTime? EndedDate { get; init; }
 
     /// <summary>The book as the downloader reads it</summary>
-    public RemoteBook ToRemoteBook() => new(RemoteBookId, "", "", Series, Folder, FileName, Size, Hash, Isbn, Oneshot);
+    public RemoteBook ToRemoteBook() => new(RemoteBookId, "", "", Series, Folder, FileName, Size, Hash, Isbn, Oneshot, KnownHashes: KnownHashes);
 }

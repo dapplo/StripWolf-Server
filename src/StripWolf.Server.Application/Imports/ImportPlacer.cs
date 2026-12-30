@@ -11,6 +11,7 @@ public sealed class ImportPlacer(
     IImportRepository repository,
     IUploadRepository uploadRepository,
     UploadService uploads,
+    IBookHashRepository bookHashes,
     IComicFiles comicFiles,
     BookPreparer preparer,
     ImportWorkFiles workFiles,
@@ -99,6 +100,9 @@ public sealed class ImportPlacer(
                     Detail = taken ? null : exception.Message,
                 }, cancellationToken);
             }
+            // the import folder's file stays known, also when it was converted or got a ComicInfo.xml
+            await bookHashes.AddAsync(bookId, placedHash == item.FileHash ? [] : [item.FileHash], CancellationToken.None);
+            await bookHashes.AddOfRemoteImportAsync(bookId, library.Id, item.Path, CancellationToken.None);
             await repository.AddOperationAsync(item.Id, ImportOperationKinds.Copy, source, placed, placedHash, cancellationToken);
             if (item.ReplacesBookId is { } replaced && !await uploadRepository.SupersedeAsync(bookId, replaced, item.Pages, CancellationToken.None))
             {

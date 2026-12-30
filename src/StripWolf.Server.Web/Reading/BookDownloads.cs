@@ -18,8 +18,8 @@ namespace StripWolf.Server.Web.Reading;
 public static class BookDownloads
 {
     /// <summary>The default download: the stored CBZ when there is one, else the book's own file</summary>
-    public static PhysicalFileHttpResult Default(HttpContext context, ReadableBook book) =>
-        PdfPages.StoredFile(book.Info) is { } stored ? Cbz(context, stored, book.Info.Name) : Original(context, book);
+    public static IResult Default(HttpContext context, ReadableBook book) =>
+        PdfPages.StoredFile(book.Info) is { } stored ? Cbz(context, book.Info, stored) : Original(context, book);
 
     /// <summary>The book's own file</summary>
     public static PhysicalFileHttpResult Original(HttpContext context, ReadableBook book)
@@ -29,8 +29,8 @@ public static class BookDownloads
     }
 
     /// <summary>A CBZ made from the book (<paramref name="path"/>), sent as <c>{name}.cbz</c></summary>
-    public static PhysicalFileHttpResult Cbz(HttpContext context, string path, string name) =>
-        Send(context, path, BookFormats.ZipMediaType, name + ".cbz");
+    private static IResult Cbz(HttpContext context, BookFileInfo info, string path) =>
+        SendCopy(context, info, path, BookFormats.ZipMediaType, info.Name + ".cbz");
 
     /// <summary>
     /// <see cref="Default"/> with the book's details in the ComicInfo.xml of a CBZ (the stored CBZ, or the book's own file when it is
@@ -60,7 +60,7 @@ public static class BookDownloads
             : null;
         if (withDetails is null)
         {
-            return Send(context, path, contentType, fileName);
+            return path == info.Url ? Send(context, path, contentType, fileName) : SendCopy(context, info, path, contentType, fileName);
         }
         var file = new FileInfo(path);
         var etag = "\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) +
@@ -68,7 +68,7 @@ public static class BookDownloads
         var modified = withDetails.DetailsModified > file.LastWriteTimeUtc ? withDetails.DetailsModified : file.LastWriteTimeUtc;
         context.Response.Headers.CacheControl = PageService.CacheControl;
         ForgetAfterWholeDownload(context, path);
-        return TypedResults.Stream(withDetails.Content, contentType, fileName, lastModified: new DateTimeOffset(DateTime.SpecifyKind(modified, DateTimeKind.Utc)),
+        return TypedResults.Stream(Hashed(context, info, withDetails.Content), contentType, fileName, lastModified: new DateTimeOffset(DateTime.SpecifyKind(modified, DateTimeKind.Utc)),
             entityTag: new EntityTagHeaderValue(etag), enableRangeProcessing: true);
     }
 
@@ -84,13 +84,40 @@ public static class BookDownloads
         }
     }
 
+    /// <summary>
+    /// The download, noting its checksum for the book once it was sent as a whole (docs/data-layer.md, "Checksums of a book"): what is sent
+    /// here is not the book's own file, whose checksum the server has already
+    /// </summary>
+    private static Stream Hashed(HttpContext context, BookFileInfo info, Stream content)
+    {
+        if (!string.IsNullOrEmpty(context.Request.Headers.Range.ToString()) || context.RequestServices.GetService<IBookHashRepository>() is not { } hashes)
+        {
+            return content;
+        }
+        var download = new HashedDownload(content);
+        context.Response.OnCompleted(() => download.Hash is { } hash ? hashes.AddAsync(info.Id, [hash], CancellationToken.None) : Task.CompletedTask);
+        return download;
+    }
+
+    /// <summary>A file the server made of the book, as it is</summary>
+    private static FileStreamHttpResult SendCopy(HttpContext context, BookFileInfo info, string path, string contentType, string fileName)
+    {
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var file = new FileInfo(path);
+        context.Response.Headers.CacheControl = PageService.CacheControl;
+        ForgetAfterWholeDownload(context, path);
+        return TypedResults.Stream(Hashed(context, info, stream), contentType, fileName, lastModified: file.LastWriteTimeUtc, entityTag: EntityTag(file), enableRangeProcessing: true);
+    }
+
+    private static EntityTagHeaderValue EntityTag(FileInfo file) =>
+        new("\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) + "\"");
+
     private static PhysicalFileHttpResult Send(HttpContext context, string path, string contentType, string fileName)
     {
         var file = new FileInfo(path);
-        var etag = "\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) + "\"";
         context.Response.Headers.CacheControl = PageService.CacheControl;
         ForgetAfterWholeDownload(context, path);
         return TypedResults.PhysicalFile(path, contentType, fileName, lastModified: file.LastWriteTimeUtc,
-            entityTag: new EntityTagHeaderValue(etag), enableRangeProcessing: true);
+            entityTag: EntityTag(file), enableRangeProcessing: true);
     }
 }

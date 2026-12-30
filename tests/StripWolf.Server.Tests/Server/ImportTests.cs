@@ -697,12 +697,16 @@ public sealed class ImportTests
         Assert.Equal(better["replacesBookId"]!.GetValue<string>(), accepted["replacesBookId"]!.GetValue<string>());
 
         // the admin's choice: a copy that is not better replaces the library's all the same
-        Put(setup, "Alpha/Alpha 1.cbz", Comic(62));
+        var chosen = Comic(62);
+        Put(setup, "Alpha/Alpha 1.cbz", chosen);
         var other = Item(await RoundAsync(setup), "Alpha/Alpha 1.cbz");
         Assert.Equal("DUPLICATE", other["state"]!.GetValue<string>());
         var replaced = await TestServer.JsonAsync(await setup.Admin.PostAsJsonAsync($"{Base}/admin/imports/{other["id"]}/place", new { replace = true }, Ct));
         Assert.Equal("PLACED", replaced["state"]!.GetValue<string>());
         Assert.Equal(other["duplicateBookId"]!.GetValue<string>(), replaced["replacesBookId"]!.GetValue<string>());
+        // a file that got its ComicInfo.xml filled in when it was placed is the same file when it comes again
+        Put(setup, "again.cbz", chosen);
+        Assert.Equal("SAME_FILE", Item(await RoundAsync(setup), "again.cbz")["reason"]!.GetValue<string>());
         // the same file can never replace
         Put(setup, "copy.cbz", File.ReadAllBytes(Path.Combine(setup.Server.LibraryPath, "Beta", "Beta 01.cbz")));
         var copy = Item(await RoundAsync(setup), "copy.cbz");
