@@ -117,7 +117,11 @@ public static class RemoteImportEndpoints
         {
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok((await remoteImports.TargetsAsync(context.RequestAborted))
-                .Select(target => new RemoteImportTargetDto(target.LibraryId, target.Name, target.Problem)).ToList());
+                .Select(target => new RemoteImportTargetDto(target.LibraryId, target.Name, target.Problem?.Reason)
+                {
+                    ProblemCode = target.Problem?.Code,
+                    ProblemLibrary = target.Problem?.Library,
+                }).ToList());
         });
 
         // how many picks are in each state (?libraryId= one library)

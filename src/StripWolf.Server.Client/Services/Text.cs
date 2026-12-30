@@ -1500,6 +1500,16 @@ public static class Text
         }
         return problem + " " + (convertOnScan ? L("ConversionTargetInsteadAfterScan") : L("ConversionTargetInsteadWhenRead"));
     }
+    /// <summary>What is wrong with an import folder (its code; <paramref name="reason"/>: the server's words, for a code not known here)</summary>
+    public static string ImportFolderProblem(string? code, string? library, string reason) => code switch
+    {
+        "MISSING" => L("ImportFolderProblem_MISSING"),
+        "OVERLAPS_LIBRARY" => F("ImportFolderProblem_OVERLAPS_LIBRARY", library ?? ""),
+        "OVERLAPS_IMPORT_FOLDER" => L("ImportFolderProblem_OVERLAPS_IMPORT_FOLDER"),
+        "NO_WRITE_FOLDER" => L("ImportFolderProblem_NO_WRITE_FOLDER"),
+        "LIBRARY_UNAVAILABLE" => L("ImportFolderProblem_LIBRARY_UNAVAILABLE"),
+        _ => reason,
+    };
     public static string NotPreConverted(int n) => (n == 1 ? L("NotPreConverted_1") : F("NotPreConverted_2", n)) + L("NotPreConverted_3");
     public static string ConversionsPaused(string folder, long free, long needed) =>
         F("ConversionsPaused_1", folder, Bytes(free), Bytes(needed));

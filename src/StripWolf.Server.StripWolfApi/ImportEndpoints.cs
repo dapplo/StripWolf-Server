@@ -121,8 +121,10 @@ public static class ImportEndpoints
         overview.Counts.Originals,
         overview.Counts.OriginalBytes,
         Math.Max(0, options.ImportKeepOriginalsDays),
-        overview.Problem)
+        overview.Problem?.Reason)
     {
+        ProblemCode = overview.Problem?.Code,
+        ProblemLibrary = overview.Problem?.Library,
         CleanUp = overview.Folder.CleanUp,
     };
 

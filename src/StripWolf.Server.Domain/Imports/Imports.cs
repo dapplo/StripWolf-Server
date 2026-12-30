@@ -260,5 +260,34 @@ public sealed record ImportOperation(long Id, long ItemId, string Kind, string S
 /// <summary>Counts of an import folder's files by state, and the files kept in <c>.imported</c> (originals and cleaned-up files)</summary>
 public sealed record ImportCounts(IReadOnlyDictionary<string, int> States, int Originals, long OriginalBytes);
 
-/// <summary>An import folder with its library's name, its counts, and a problem that stops it (null when it works)</summary>
-public sealed record ImportFolderOverview(ImportFolder Folder, string LibraryName, ImportCounts Counts, string? Problem);
+/// <summary>An import folder with its library's name, its counts, and what is wrong with it (null when it works)</summary>
+public sealed record ImportFolderOverview(ImportFolder Folder, string LibraryName, ImportCounts Counts, ImportFolderProblem? Problem);
+
+/// <summary>Why an import folder cannot be used, or not fully</summary>
+/// <param name="Code">One of <see cref="ImportFolderProblemCodes"/> (the browser shows it in its language)</param>
+/// <param name="Reason">The same in words (English)</param>
+/// <param name="Library">The other library's name (<see cref="ImportFolderProblemCodes.OverlapsLibrary"/>)</param>
+public sealed record ImportFolderProblem(string Code, string Reason, string? Library = null)
+{
+    /// <summary>The files are not looked at; without a write folder they are identified, but not placed</summary>
+    public bool StopsImport => Code != ImportFolderProblemCodes.NoWriteFolder;
+}
+
+/// <summary>What is wrong with an import folder (<see cref="ImportFolderProblem.Code"/>)</summary>
+public static class ImportFolderProblemCodes
+{
+    /// <summary>The folder does not exist, or the server may not open it</summary>
+    public const string Missing = "MISSING";
+
+    /// <summary>The folder overlaps the root or the write folder of a library</summary>
+    public const string OverlapsLibrary = "OVERLAPS_LIBRARY";
+
+    /// <summary>The folder overlaps the import folder of another library</summary>
+    public const string OverlapsImportFolder = "OVERLAPS_IMPORT_FOLDER";
+
+    /// <summary>The library has no write folder (and is not writable): files are identified, but cannot be placed</summary>
+    public const string NoWriteFolder = "NO_WRITE_FOLDER";
+
+    /// <summary>The library is unavailable (its folder is gone)</summary>
+    public const string LibraryUnavailable = "LIBRARY_UNAVAILABLE";
+}

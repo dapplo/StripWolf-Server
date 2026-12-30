@@ -90,7 +90,7 @@
                         <button type="button" class="btn small" @onclick="SelectMissing" data-testid="remote-import-select-missing">@Text.RemoteImportSelectMissing</button>
                         <button type="button" class="btn small" @onclick="() => _picked.Clear()">@Text.RemoteImportSelectNone</button>
                     </div>
-                    @if (Targets.FirstOrDefault(target => target.LibraryId == _targetId)?.Problem is { } problem) { <p class="form-error">@problem</p> }
+                    @if (Targets.FirstOrDefault(target => target.LibraryId == _targetId) is { Problem: { } problem } chosen) { <p class="form-error">@Text.ImportFolderProblem(chosen.ProblemCode, chosen.ProblemLibrary, problem)</p> }
                     <div class="table-wrap">
                         <table class="table remote-book-table">
                             <thead><tr><th scope="col"><span class="visually-hidden">@Text.Select</span></th><th scope="col"><span class="visually-hidden">@Text.RemoteImportCover</span></th><th scope="col">@Text.Book</th><th scope="col">@Text.Size</th><th scope="col">@Text.RemoteImportHere</th></tr></thead>

@@ -1730,6 +1730,11 @@
   <data name="ImportReasonText_SAME_ISBN" xml:space="preserve"><value>Die Bibliothek hat schon ein Buch mit dieser ISBN.</value></data>
   <data name="ImportReasonText_SAME_NUMBER" xml:space="preserve"><value>Eine Serie, auf die die Namen verweisen, hat schon ein Buch mit dieser Nummer.</value></data>
   <data name="ImportReasonText_NO_FOLDER" xml:space="preserve"><value>Der Ordner der Serie hat einen Namen, neben dem der Server nicht schreiben kann.</value></data>
+  <data name="ImportFolderProblem_MISSING" xml:space="preserve"><value>Der Importordner existiert nicht, oder der Server darf ihn nicht öffnen.</value></data>
+  <data name="ImportFolderProblem_OVERLAPS_LIBRARY" xml:space="preserve"><value>Der Importordner überschneidet sich mit der Bibliothek „{0}“.</value></data>
+  <data name="ImportFolderProblem_OVERLAPS_IMPORT_FOLDER" xml:space="preserve"><value>Der Importordner überschneidet sich mit dem Importordner einer anderen Bibliothek.</value></data>
+  <data name="ImportFolderProblem_NO_WRITE_FOLDER" xml:space="preserve"><value>Die Bibliothek hat keinen Schreibordner: Dateien werden erkannt, können aber nicht abgelegt werden.</value></data>
+  <data name="ImportFolderProblem_LIBRARY_UNAVAILABLE" xml:space="preserve"><value>Der Ordner der Bibliothek ist nicht verfügbar.</value></data>
   <data name="ImportReasonText_NO_WRITE_FOLDER" xml:space="preserve"><value>Die Bibliothek hat keinen Schreibordner.</value></data>
   <data name="ImportReasonText_ASK_MODE" xml:space="preserve"><value>Wartet auf dein OK.</value></data>
   <data name="ImportReasonText_HELD" xml:space="preserve"><value>Du hast die Ablage rückgängig gemacht.</value></data>

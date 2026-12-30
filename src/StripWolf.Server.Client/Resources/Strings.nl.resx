@@ -1730,6 +1730,11 @@
   <data name="ImportReasonText_SAME_ISBN" xml:space="preserve"><value>De bibliotheek heeft al een boek met dit ISBN.</value></data>
   <data name="ImportReasonText_SAME_NUMBER" xml:space="preserve"><value>Een serie waar deze namen naar wijzen heeft al een boek met dit nummer.</value></data>
   <data name="ImportReasonText_NO_FOLDER" xml:space="preserve"><value>De map van de serie heeft een naam waarnaast de server niet kan schrijven.</value></data>
+  <data name="ImportFolderProblem_MISSING" xml:space="preserve"><value>De importmap bestaat niet, of de server mag hem niet openen.</value></data>
+  <data name="ImportFolderProblem_OVERLAPS_LIBRARY" xml:space="preserve"><value>De importmap overlapt met de bibliotheek “{0}”.</value></data>
+  <data name="ImportFolderProblem_OVERLAPS_IMPORT_FOLDER" xml:space="preserve"><value>De importmap overlapt met de importmap van een andere bibliotheek.</value></data>
+  <data name="ImportFolderProblem_NO_WRITE_FOLDER" xml:space="preserve"><value>De bibliotheek heeft geen schrijfmap: bestanden worden herkend, maar kunnen niet worden geplaatst.</value></data>
+  <data name="ImportFolderProblem_LIBRARY_UNAVAILABLE" xml:space="preserve"><value>De map van de bibliotheek is niet beschikbaar.</value></data>
   <data name="ImportReasonText_NO_WRITE_FOLDER" xml:space="preserve"><value>De bibliotheek heeft geen schrijfmap.</value></data>
   <data name="ImportReasonText_ASK_MODE" xml:space="preserve"><value>Wacht op jouw OK.</value></data>
   <data name="ImportReasonText_HELD" xml:space="preserve"><value>Je hebt de plaatsing ongedaan gemaakt.</value></data>

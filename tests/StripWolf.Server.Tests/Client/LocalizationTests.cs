@@ -117,6 +117,16 @@ public partial class LocalizationTests
     }
 
     [Fact]
+    public void An_import_folder_problem_is_shown_in_the_ui_language_from_its_code()
+    {
+        using var _ = new UiCulture("de");
+
+        Assert.Equal("Der Importordner überschneidet sich mit der Bibliothek „Kids“.", Text.ImportFolderProblem("OVERLAPS_LIBRARY", "Kids", "The import folder ..."));
+        // a code this client does not know: the server's words
+        Assert.Equal("Something new", Text.ImportFolderProblem("NEW", null, "Something new"));
+    }
+
+    [Fact]
     public void The_heat_notice_says_how_long_the_server_must_stay_cool()
     {
         using var _ = new UiCulture("en");

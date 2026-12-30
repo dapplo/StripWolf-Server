@@ -1730,6 +1730,11 @@
   <data name="ImportReasonText_SAME_ISBN" xml:space="preserve"><value>The library has a book with this ISBN already.</value></data>
   <data name="ImportReasonText_SAME_NUMBER" xml:space="preserve"><value>A series these names point at has a book with this number already.</value></data>
   <data name="ImportReasonText_NO_FOLDER" xml:space="preserve"><value>The series' folder has a name the server cannot write next to.</value></data>
+  <data name="ImportFolderProblem_MISSING" xml:space="preserve"><value>The import folder does not exist, or the server may not open it.</value></data>
+  <data name="ImportFolderProblem_OVERLAPS_LIBRARY" xml:space="preserve"><value>The import folder overlaps the library “{0}”.</value></data>
+  <data name="ImportFolderProblem_OVERLAPS_IMPORT_FOLDER" xml:space="preserve"><value>The import folder overlaps the import folder of another library.</value></data>
+  <data name="ImportFolderProblem_NO_WRITE_FOLDER" xml:space="preserve"><value>The library has no write folder: files are identified, but cannot be placed.</value></data>
+  <data name="ImportFolderProblem_LIBRARY_UNAVAILABLE" xml:space="preserve"><value>The library’s folder is unavailable.</value></data>
   <data name="ImportReasonText_NO_WRITE_FOLDER" xml:space="preserve"><value>The library has no write folder.</value></data>
   <data name="ImportReasonText_ASK_MODE" xml:space="preserve"><value>Waiting for your OK.</value></data>
   <data name="ImportReasonText_HELD" xml:space="preserve"><value>You undid its placement.</value></data>

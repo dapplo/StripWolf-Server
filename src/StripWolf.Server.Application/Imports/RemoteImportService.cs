@@ -6,7 +6,7 @@ namespace StripWolf.Server.Application.Imports;
 /// <param name="LibraryId">The library</param>
 /// <param name="Name">Its name</param>
 /// <param name="Problem">Why its import folder cannot be used now (in English), null when it works</param>
-public sealed record RemoteImportTarget(string LibraryId, string Name, string? Problem);
+public sealed record RemoteImportTarget(string LibraryId, string Name, ImportFolderProblem? Problem);
 
 /// <summary>How many picks are in each state (<see cref="RemoteImportStates"/>)</summary>
 /// <param name="ToDecide">Files in the import folders that need a decision (<see cref="ImportStates.ToDecide"/>)</param>
