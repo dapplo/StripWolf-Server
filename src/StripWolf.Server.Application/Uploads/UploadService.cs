@@ -40,7 +40,7 @@ public sealed class UploadService(
     IUploadRepository uploads,
     ILibraryRepository libraries,
     IBookRepository books,
-    LibraryScanner scanner,
+    SeriesScanner seriesScanner,
     BookIdentifier identifier,
     BookPreparer preparer,
     TaskQueue queue,
@@ -531,7 +531,7 @@ public sealed class UploadService(
     {
         var library = target.Library;
         // From here the file is in the library; the database follows (a crash now is repaired by the next scan)
-        var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
+        var registered = await seriesScanner.ScanFileAsync(library, destination, CancellationToken.None)
             ?? throw new InvalidOperationException("The stored file was not registered");
         // A replacement supersedes the original: hidden while this book lives, its place, edited metadata, read progress and
         // read list memberships carried over (IUploadRepository.RecordUploadAsync)
@@ -626,7 +626,7 @@ public sealed class UploadService(
             var baseName = FileNameSanitizer.BookBaseName(fileName, "Book");
             folder ??= await FolderWithoutSeriesAsync(library, analysis, baseName, cancellationToken);
             var destination = Place(library, folder, baseName, FileNameSanitizer.ExtensionOf(format), path, numbered: true);
-            var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
+            var registered = await seriesScanner.ScanFileAsync(library, destination, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored file was not registered");
             QueueFollowUps(library);
             logger.LogInformation("Synced file stored as book {Book} in library {Library} ({Format}, {Pages} pages)", registered.BookId, library.Name, format, analysis.Pages.Count);
@@ -659,7 +659,7 @@ public sealed class UploadService(
             var components = folder.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(component => FileNameSanitizer.Sanitize(component, "Imported"));
             var destination = Place(library, string.Join('/', components), FileNameSanitizer.Sanitize(baseName, "Book"), FileNameSanitizer.ExtensionOf(format), path,
                 numbered);
-            var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
+            var registered = await seriesScanner.ScanFileAsync(library, destination, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored file was not registered");
             QueueFollowUps(library);
             logger.LogInformation("Imported file stored as book {Book} in library {Library} ({Format}, {Pages} pages)", registered.BookId, library.Name, format,

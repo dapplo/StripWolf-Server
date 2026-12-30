@@ -233,6 +233,17 @@ public static class Composition
         services.AddSingleton<LocalArtwork>();
         services.AddSingleton<UnfinishedWork>();
         services.AddSingleton<OriginalReplacement>();
+        // a scan and its parts (LibraryScanner names them), and the tasks that need no scan
+        services.AddSingleton<ScanWalks>();
+        services.AddSingleton<ScanRuns>();
+        services.AddSingleton<SeriesScanner>();
+        services.AddSingleton<LibraryComparer>();
+        services.AddSingleton<CopyPlacer>();
+        services.AddSingleton<LibraryArtwork>();
+        services.AddSingleton<MetadataRefresher>();
+        services.AddSingleton<AnalysisRunner>();
+        services.AddSingleton<LibraryAnalyzer>();
+        services.AddSingleton<LibraryHasher>();
         services.AddSingleton<LibraryScanner>();
         services.AddSingleton<OriginalsService>();
         services.AddSingleton<SmallerCopyTrials>();

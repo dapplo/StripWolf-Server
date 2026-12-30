@@ -25,7 +25,7 @@ public sealed class BookMoveService(
     ILibraryRepository libraries,
     IBookRepository books,
     IUploadRepository uploads,
-    LibraryScanner scanner,
+    SeriesScanner seriesScanner,
     ILogger<BookMoveService> logger)
 {
     public async Task<BookMoveOptions> OptionsAsync(IReadOnlyCollection<string> bookIds, LibraryAccess access, CancellationToken cancellationToken)
@@ -93,7 +93,7 @@ public sealed class BookMoveService(
             }
         }
         // from here the move is recorded: it is finished even when the browser went away
-        await scanner.PlaceBooksAsync(library, files.Select(file => file.BookUrl).ToList(), before, CancellationToken.None);
+        await seriesScanner.PlaceBooksAsync(library, files.Select(file => file.BookUrl).ToList(), before, CancellationToken.None);
         logger.LogInformation("Moved {Count} books of library {Library} to another series", files.Count, library.Name);
     }
 

@@ -47,9 +47,9 @@ without a project, such as `Covers/CoverService.cs`, is in `src/StripWolf.Server
 
 1. Something puts a `ScanLibraryTask` or `ScanChangesTask` in `Scanning/TaskQueue.cs`: the scan button, `Scheduler`, or `LibraryWatcher`.
 2. `Scanning/TaskWorker.cs` takes the task and calls `LibraryScanner`.
-3. `LibraryScanner` compares the folder with the database (`ScanRepository.ScanSeriesAsync`).
-4. `BookProcessor` handles each new or changed book: hash, analysis, ComicInfo and cover.
-5. `LibraryScanner` queues what follows (conversions, barcodes, OCR, lookups), and each of those runs as its own task.
+3. `LibraryScanner` lists the files (`ScanWalks`) and compares them with the database (`LibraryComparer`, `ScanRepository.ScanSeriesAsync`).
+4. `AnalysisRunner` takes the books several at a time, and `BookProcessor` handles each new or changed book: hash, analysis, ComicInfo and cover.
+5. `LibraryScanner` lets `UnfinishedWork` queue what follows (conversions, barcodes, OCR, lookups), and each of those runs as its own task.
 
 Users see the result without a reload: every write adds to the change log, and `Web/Events/EventHub.cs` sends the events.
 
@@ -58,7 +58,7 @@ Users see the result without a reload: every write adds to the change log, and `
 | To change | Look in | Read |
 |---|---|---|
 | Creating, changing and deleting a library | `Application/Libraries/LibraryAdministration.cs` | [stripwolf-api.md](stripwolf-api.md) |
-| How files become series and books | `Application/Scanning/` (`LibraryScanner`, `BookProcessor`), `Persistence/Repositories/ScanRepository.cs` | [architecture.md](architecture.md#scanning) |
+| How files become series and books | `Application/Scanning/` (classes below), `Persistence/Repositories/ScanRepository.cs` | [architecture.md](architecture.md#scanning) |
 | Titles and numbers from file names | `Domain/Naming/` | [file-names.md](file-names.md) |
 | ComicInfo.xml and ACBF | `StripWolf.Formats` | [comicinfo.md](comicinfo.md), [acbf.md](acbf.md) |
 | Opening archives, PDFs and EPUBs | `StripWolf.Archives`, `Files/Archives/`, `Files/Pdf/`, `Files/Analysis/` | [architecture.md](architecture.md#pdf-and-epub) |
@@ -94,6 +94,25 @@ In `Application/Conversion/`, each part of a conversion to CBZ has its class:
 | What the admin sees | `ConversionOverviews` |
 | Making oversized books smaller | `SmallerCopyService`, `SmallerCopyTrials` |
 | Replacing the originals by their CBZs | `OriginalsService`, `OriginalReplacement` |
+
+In `Application/Scanning/`, each part of a scan has its class:
+
+| Question | Class |
+|---|---|
+| What waits and runs, and what starts at a time or after a restart | `TaskQueue`, `TaskWorker`, `Scheduler`, `UnfinishedWork` |
+| Which folders changed | `LibraryWatcher`, `WatchFilter`, `ChangeSettler`, `ChangeScopes` |
+| One scan from start to end, of a library or its changed folders; the trash | `LibraryScanner` |
+| Which files are there, in the root and the write folder | `ScanWalks`, `LibraryFolders` |
+| Is a file a book of the library, and what do its name and folder say | `ScannedFiles` |
+| What is new, changed, moved or gone | `LibraryComparer`, `JoinRenames` |
+| One series or one file without a walk: uploads, books moved to another series | `SeriesScanner`, `BookPlaces` |
+| The original is gone and its converted file takes its place | `CopyPlacer` |
+| Reading books: several at a time, one book | `AnalysisRunner`, `BookProcessor` |
+| Analyzing without a scan, "Check again" | `LibraryAnalyzer`, `FileRechecks` |
+| Series details and collections from ComicInfo.xml, "Refresh metadata" | `MetadataRefresher`, `ComicInfoMapping` |
+| Image files beside the books as covers | `LibraryArtwork`, `LocalArtwork` |
+| Checksums of the files | `LibraryHasher` |
+| Progress on the screen, and the scan history | `ScanProgress`, `ScanRuns` |
 
 In `Application/Imports/`, each part of the import folders has its class:
 
@@ -161,7 +180,7 @@ are only in the StripWolf API. It needs its twin in the StripWolf API, and
 1. `Application/Scanning/TaskQueue.cs`: a record derived from `ServerTask`. Its `Key` keeps the same work from being queued twice; its
    other properties decide when it runs (`LowPriority`, `Lowest`, `Immediate`).
 2. `Application/Scanning/TaskWorker.cs`: the case that calls the use case.
-3. Whoever queues it: `LibraryScanner` after a scan, `Scheduler` at a time, or an endpoint.
+3. Whoever queues it: `UnfinishedWork` after a scan, `Scheduler` at a time, or an endpoint.
 4. When it must go on after a restart: `UnfinishedWork.Passes` with a `HasWorkAsync` that only looks (work the database shows), or
    `PendingTasks` (a task a person asked for, which nothing in the database shows).
 5. `Client/Services/Text.cs`: `TaskType` and `TaskHint`, with their texts. `Client/Logic/BackgroundWorkView.cs` when it reports progress.

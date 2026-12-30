@@ -276,7 +276,7 @@ public sealed class ScanTestService(
             }
             var walk = comicFiles.Scan(folder, walkerOptions, cancellationToken);
             files.AddRange(walk.Series.SelectMany(series => series.Books).Concat(walk.OneShots)
-                .Where(book => !book.FileName.StartsWith('.') && LibraryScanner.Accepts(library, book.FileName)));
+                .Where(book => !book.FileName.StartsWith('.') && ScannedFiles.Accepts(library, book.FileName)));
         }
         files.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
         var count = Math.Min(size, files.Count);

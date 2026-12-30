@@ -7,7 +7,7 @@ namespace StripWolf.Server.Application.Scanning;
 /// server stops, the running and queued tasks that nothing else would queue again are saved first (<see cref="PendingTasks"/>) and
 /// the <see cref="Scheduler"/> queues them again at the next start.
 /// </summary>
-public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryWatcher watcher, ServerActivity activity, IServiceProvider services,
+public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryAnalyzer analyzer, MetadataRefresher metadata, LibraryHasher hasher, LibraryWatcher watcher, ServerActivity activity, IServiceProvider services,
     IPendingTaskRepository pendingTasks, BackgroundPause pause, UnfinishedWork unfinished, FileRechecks rechecks, ILogger<TaskWorker> logger) : BackgroundService
 {
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -132,22 +132,22 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 }
                 break;
             case AnalyzeLibraryTask analyze:
-                await scanner.AnalyzeAsync(analyze.LibraryId, cancellationToken);
+                await analyzer.AnalyzeAsync(analyze.LibraryId, cancellationToken);
                 break;
             case AnalyzePendingTask pending:
-                await scanner.AnalyzePendingAsync(pending.LibraryId, cancellationToken);
+                await analyzer.AnalyzePendingAsync(pending.LibraryId, cancellationToken);
                 break;
             case RefreshMetadataTask refresh:
-                await scanner.RefreshMetadataAsync(refresh.LibraryId, cancellationToken);
+                await metadata.RefreshAsync(refresh.LibraryId, cancellationToken);
                 break;
             case AnalyzeSeriesTask analyzeSeries:
-                await scanner.AnalyzeAsync(analyzeSeries.LibraryId, cancellationToken, analyzeSeries.SeriesId, analyzeSeries.BookId);
+                await analyzer.AnalyzeAsync(analyzeSeries.LibraryId, cancellationToken, analyzeSeries.SeriesId, analyzeSeries.BookId);
                 break;
             case CheckFilesAgainTask checkAgain:
-                await scanner.CheckFilesAgainAsync(checkAgain.LibraryId, cancellationToken);
+                await analyzer.CheckFilesAgainAsync(checkAgain.LibraryId, cancellationToken);
                 break;
             case RefreshSeriesMetadataTask refreshSeries:
-                await scanner.RefreshMetadataAsync(refreshSeries.LibraryId, cancellationToken, refreshSeries.SeriesId, refreshSeries.BookId);
+                await metadata.RefreshAsync(refreshSeries.LibraryId, cancellationToken, refreshSeries.SeriesId, refreshSeries.BookId);
                 break;
             case EmptyTrashTask trash:
                 await scanner.EmptyTrashAsync(trash.LibraryId, cancellationToken);
@@ -156,7 +156,7 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 await unfinished.QueueAllAsync(cancellationToken);
                 break;
             case HashLibraryTask hash:
-                await scanner.HashAsync(hash.LibraryId, cancellationToken);
+                await hasher.HashAsync(hash.LibraryId, cancellationToken);
                 break;
             case ConvertLibraryTask convert:
                 // resolved here: the conversion service depends on the scanner, which depends on the task queue
