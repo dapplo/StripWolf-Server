@@ -92,6 +92,73 @@ public class DamagedEntryTests
         Assert.True(damagedReads > 0);
     }
 
+    /// <summary>
+    /// One damaged page of a solid archive does not end the pass: every entry is visited, those before it are whole, and in a RAR also
+    /// those after it that do not repeat its data
+    /// </summary>
+    [Theory]
+    [InlineData("comic_solid.cbr", true)]
+    [InlineData("rar4_solid.rar", true)]
+    [InlineData("comic_solid.cb7", false)]
+    public async Task A_damaged_entry_of_a_solid_archive_does_not_end_the_pass(string fixture, bool readsOn)
+    {
+        using var temp = new TempFolder();
+        var original = await File.ReadAllBytesAsync(CoreTestFiles.Fixture(fixture), Ct);
+        var expected = ReadWhole(CoreTestFiles.Fixture(fixture));
+        var damagedBeforeTheEnd = 0;
+        var wholeAfterDamage = 0;
+        for (var i = 1; i < 60; i++)
+        {
+            var bytes = original.ToArray();
+            bytes[(int)((long)original.Length * i / 60)] ^= 0x10;
+            var path = temp.File($"{i}{Path.GetExtension(fixture)}");
+            await File.WriteAllBytesAsync(path, bytes, Ct);
+            IComicArchive archive;
+            try
+            {
+                archive = BookArchive.Open(path);
+            }
+            catch (ArchiveException)
+            {
+                // the headers are damaged
+                continue;
+            }
+            using (archive)
+            {
+                if (archive.Entries.Count != expected.Count)
+                {
+                    continue;
+                }
+                var visited = new List<int>();
+                var failed = new List<int>();
+                archive.ReadEntriesUntil(_ => true, (entry, stream) =>
+                {
+                    visited.Add(entry.Index);
+                    try
+                    {
+                        using var memory = new MemoryStream();
+                        stream.CopyTo(memory);
+                        // SharpCompress checks no checksum of a 7-Zip entry
+                        if (archive.Container == ComicContainer.Rar)
+                        {
+                            Assert.Equal(expected[entry.Name], memory.ToArray());
+                        }
+                        wholeAfterDamage += failed.Count > 0 ? 1 : 0;
+                    }
+                    catch (ArchiveException)
+                    {
+                        failed.Add(entry.Index);
+                    }
+                    return true;
+                }, Ct);
+                Assert.Equal(Enumerable.Range(0, expected.Count), visited);
+                damagedBeforeTheEnd += failed.Count > 0 && failed[0] < expected.Count - 1 ? 1 : 0;
+            }
+        }
+        Assert.True(damagedBeforeTheEnd > 0);
+        Assert.Equal(readsOn, wholeAfterDamage > 0);
+    }
+
     private static Dictionary<string, byte[]> ReadWhole(string path)
     {
         using var archive = BookArchive.Open(path);

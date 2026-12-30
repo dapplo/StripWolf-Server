@@ -35,9 +35,7 @@ internal sealed class SharpCompressComicArchive : IComicArchive
         _leaveOpen = leaveOpen;
         try
         {
-            // RAR 2.x archives with a comment in the main header: SharpCompress checks that header's CRC the wrong way
-            var source = container == ComicContainer.Rar ? RarMainHeaderPatch.Open(_file) : _file;
-            _archive = Map(() => Open(source, container));
+            _archive = Map(() => Open(_file, container));
             Map(() =>
             {
                 if (_archive is IRarArchive rar && rar.IsMultipartVolume())
@@ -124,7 +122,7 @@ internal sealed class SharpCompressComicArchive : IComicArchive
             if (!IsSolid)
             {
                 // RAR decompresses the whole entry here (SharpCompress' RarStream), so its decoder crashes surface here
-                return Map(() => new LimitedReadStream(new SharpCompressEntryStream(archiveEntry.OpenEntryStream()), _limits.MaxEntrySize, entry.Size), onlySharpCompress: true);
+                return Map(() => new LimitedReadStream(Entry(archiveEntry.OpenEntryStream()), _limits.MaxEntrySize, entry.Size), onlySharpCompress: true);
             }
 
             // Solid: decompress sequentially up to the entry; the reader lives as long as the returned stream
@@ -142,7 +140,7 @@ internal sealed class SharpCompressComicArchive : IComicArchive
                     position++;
                     if (position == entry.Index && reader.Entry.Key == entry.Name)
                     {
-                        return new LimitedReadStream(new SharpCompressEntryStream(reader.OpenEntryStream()), _limits.MaxEntrySize, entry.Size, reader);
+                        return new LimitedReadStream(Entry(reader.OpenEntryStream()), _limits.MaxEntrySize, entry.Size, reader);
                     }
                 }
 
@@ -191,7 +189,7 @@ internal sealed class SharpCompressComicArchive : IComicArchive
             return;
         }
 
-        Map(() =>
+        var damagedAt = Map(() =>
         {
             using var reader = _archive.ExtractAllEntries();
             var position = -1;
@@ -222,15 +220,103 @@ internal sealed class SharpCompressComicArchive : IComicArchive
                 }
 
                 CheckDeclared(entry, _archiveEntries[position]);
-                using var stream = new LimitedReadStream(new SharpCompressEntryStream(reader.OpenEntryStream()), _limits.MaxEntrySize, entry.Size);
-                if (!visitor(entry, stream))
+                using (var stream = new LimitedReadStream(Entry(reader.OpenEntryStream()), _limits.MaxEntrySize, entry.Size))
                 {
-                    break;
+                    if (!visitor(entry, stream))
+                    {
+                        break;
+                    }
+                }
+                if (reader.Cancelled)
+                {
+                    // the visitor handled a damaged entry; SharpCompress (0.51 on) ends the pass of a solid archive there
+                    return position;
                 }
             }
 
-            return true;
+            return -1;
         });
+        if (damagedAt >= 0 && damagedAt < _entries.Count - 1)
+        {
+            ReadEntriesAfterDamage(damagedAt + 1, predicate, visitor, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// The entries from index <paramref name="start"/> on of a solid archive with a damaged entry before them. In a RAR most of them are
+    /// whole: they need the damaged entry's data only where they repeat some of it, and their own checksums tell. So a second pass
+    /// decompresses the entries one by one, over the damaged ones. In any other format the rest cannot be read.
+    /// </summary>
+    private void ReadEntriesAfterDamage(int start, Func<ComicArchiveEntry, bool> predicate, Func<ComicArchiveEntry, Stream, bool> visitor,
+        CancellationToken cancellationToken)
+    {
+        if (Container != ComicContainer.Rar)
+        {
+            foreach (var entry in _entries.Skip(start).Where(predicate))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var failed = new FailedEntryStream(new ArchiveException("The entry cannot be read: the solid archive is damaged before it."));
+                if (!visitor(entry, failed))
+                {
+                    return;
+                }
+            }
+            return;
+        }
+
+        // an archive of its own: its decoder starts afresh and goes from entry to entry
+        _file.Position = 0;
+        using var archive = Map(() => Open(_file, Container));
+        var archiveEntries = Map(() => archive.Entries
+            .Where(e => !e.IsDirectory && !string.IsNullOrEmpty(e.Key) && e.Key.Length <= _limits.MaxEntryNameLength)
+            .Take(_entries.Count).ToList());
+        for (var position = 0; position < archiveEntries.Count; position++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var entry = _entries[position];
+            var wanted = position >= start && predicate(entry);
+            if (wanted)
+            {
+                CheckDeclared(entry, archiveEntries[position]);
+            }
+
+            SharpCompressEntryStream stream;
+            try
+            {
+                stream = Map(() => Entry(archiveEntries[position].OpenEntryStream()), onlySharpCompress: true);
+            }
+            catch (ArchiveException exception)
+            {
+                using var failed = new FailedEntryStream(exception);
+                if (wanted && !visitor(entry, failed))
+                {
+                    return;
+                }
+                continue;
+            }
+            using (stream)
+            {
+                if (wanted)
+                {
+                    // not disposed here: the rest of the entry is read below
+                    if (!visitor(entry, new LimitedReadStream(stream, _limits.MaxEntrySize, entry.Size)))
+                    {
+                        return;
+                    }
+                }
+                if (!stream.Failed)
+                {
+                    try
+                    {
+                        // the next entry continues where this one ends
+                        stream.CopyTo(Stream.Null);
+                    }
+                    catch (ArchiveException) when (!wanted)
+                    {
+                    }
+                }
+            }
+        }
     }
 
     public void Dispose()
@@ -265,6 +351,8 @@ internal sealed class SharpCompressComicArchive : IComicArchive
         return _archiveEntries[entry.Index];
     }
 
+    private SharpCompressEntryStream Entry(Stream stream) => new(stream, synchronous: IsSolid || Container == ComicContainer.SevenZip);
+
     // decompresses what was not read of the entry before
     private static bool MoveToNextEntry(IReader reader) => Map(reader.MoveToNextEntry, onlySharpCompress: true);
 
@@ -291,7 +379,7 @@ internal sealed class SharpCompressComicArchive : IComicArchive
 
     /// <summary>
     /// Runs an archive operation, translating SharpCompress exceptions into <see cref="ArchiveException"/>s. With
-    /// <paramref name="onlySharpCompress"/> (no code of ours runs inside) index and null errors are decompressor crashes too.
+    /// <paramref name="onlySharpCompress"/> (no code of ours runs inside) index, null and not-supported errors are the decompressor's too.
     /// </summary>
     private static T Map<T>(Func<T> operation, bool onlySharpCompress = false)
     {
@@ -318,6 +406,8 @@ internal sealed class SharpCompressComicArchive : IComicArchive
         // 32 KiB input buffer, in files unrar reads fine, https://github.com/adamhathcock/sharpcompress/issues/1536). The entry cannot be read by this server
         IndexOutOfRangeException or ArgumentOutOfRangeException or NullReferenceException when onlySharpCompress =>
             new ArchiveException($"SharpCompress failed to decompress the entry ({exception.GetType().Name}: {exception.Message})", exception),
+        // a compression the library does not know, or a damaged RAR filter that looks like one ("Custom RAR VM filters are not supported")
+        NotSupportedException when onlySharpCompress => new ArchiveException("The archive could not be read: " + exception.Message, exception),
         // an entry that ends too early is damage too, unlike the other I/O errors (the disk, the network), which stay what they are
         EndOfStreamException when onlySharpCompress => new ArchiveException("The archive could not be read: " + exception.Message, exception),
         _ => null,

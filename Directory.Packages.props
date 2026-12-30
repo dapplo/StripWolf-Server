@@ -8,7 +8,7 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <!-- Same imaging and archive libraries as the StripWolf client -->
     <PackageVersion Include="SixLabors.ImageSharp" Version="4.1.4" />
-    <PackageVersion Include="SharpCompress" Version="0.50.12" />
+    <PackageVersion Include="SharpCompress" Version="0.51.0-beta.726" />
     <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
     <!-- Text recognition (OCR) of imprint pages (MIT), see THIRD-PARTY-NOTICES.md and docs/ocr.md: the managed API and the native
          onnxruntime library of the runtime identifier -->

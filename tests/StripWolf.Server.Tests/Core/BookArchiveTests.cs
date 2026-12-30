@@ -274,7 +274,7 @@ public class BookArchiveTests
     public void A_rar_2_archive_with_a_comment_in_its_main_header_is_read()
     {
         // RAR 2.x kept the archive comment inside the main header (MHD_COMMENT) and checksums only its first 13 bytes, as unrar
-        // checks it; SharpCompress checks the whole header ("rar header crc mismatch"). Seen: Robin's "Aliens - Special.cbr"
+        // checks it; SharpCompress before 0.51 checked the whole header ("rar header crc mismatch"). Seen: Robin's "Aliens - Special.cbr"
         using var temp = new TempFolder();
         var original = File.ReadAllBytes(CoreTestFiles.Fixture("rar4.rar"));
         var path = temp.File("commented.cbr");
