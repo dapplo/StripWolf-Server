@@ -41,7 +41,7 @@ public static class ImportCleanUpDefaults
 /// <param name="Originals">Originals of placed files and cleaned-up files kept in the folder's <c>.imported</c> folder</param>
 /// <param name="OriginalBytes">Their size in bytes</param>
 /// <param name="KeepOriginalsDays">Days they are kept before they are deleted</param>
-/// <param name="Problem">What stops the folder (in English), null when it works</param>
+/// <param name="Problem">What is wrong with the folder (in English), null when it works; <see cref="ProblemCode"/> says it in a code</param>
 public sealed record ImportFolderDto(
     string LibraryId,
     string LibraryName,
@@ -55,6 +55,15 @@ public sealed record ImportFolderDto(
 {
     /// <summary>The endings (<c>.nfo</c>) of the files that are no comics and are moved out of the way; empty: none</summary>
     public IReadOnlyList<string> CleanUp { get; init; } = [];
+
+    /// <summary>
+    /// What is wrong, as a code: <c>MISSING</c>, <c>OVERLAPS_LIBRARY</c>, <c>OVERLAPS_IMPORT_FOLDER</c>, <c>NO_WRITE_FOLDER</c> or
+    /// <c>LIBRARY_UNAVAILABLE</c>; null when the folder works
+    /// </summary>
+    public string? ProblemCode { get; init; }
+
+    /// <summary>The other library's name (<c>OVERLAPS_LIBRARY</c>)</summary>
+    public string? ProblemLibrary { get; init; }
 }
 
 /// <summary>Body of <c>PUT imports/folders/{libraryId}</c></summary>

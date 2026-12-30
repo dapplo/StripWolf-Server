@@ -94,8 +94,7 @@ public sealed class ImportWorker(
         var all = await libraries.ListAsync(LibraryAccess.All, cancellationToken);
         foreach (var folder in folders)
         {
-            if (all.FirstOrDefault(library => library.Id == folder.LibraryId) is not { } library || ImportFolders.Problem(folder, library, all, folders) is { } problem
-                && !problem.StartsWith("The library has no write folder", StringComparison.Ordinal))
+            if (all.FirstOrDefault(library => library.Id == folder.LibraryId) is not { } library || ImportFolders.Problem(folder, library, all, folders) is { StopsImport: true })
             {
                 continue;
             }

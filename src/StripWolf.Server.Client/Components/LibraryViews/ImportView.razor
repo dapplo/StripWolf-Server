@@ -32,7 +32,7 @@
                                 <td><strong>@folder.LibraryName</strong>
                                     <div class="muted small">@Counts(folder)</div></td>
                                 <td class="small"><code>@folder.Path</code>
-                                    @if (folder.Problem is { } problem) { <div class="form-error" data-testid="import-folder-problem">@problem</div> }
+                                    @if (folder.Problem is { } problem) { <div class="form-error" data-testid="import-folder-problem">@Text.ImportFolderProblem(folder.ProblemCode, folder.ProblemLibrary, problem)</div> }
                                     <div class="muted">@Text.ImportOriginals(folder.Originals, folder.OriginalBytes, folder.KeepOriginalsDays)</div>
                                     <div class="muted" data-testid="import-folder-clean-up">@Text.ImportCleansUp(folder.CleanUp)</div></td>
                                 <td class="small">@Text.ImportModeName(folder.Mode)</td>

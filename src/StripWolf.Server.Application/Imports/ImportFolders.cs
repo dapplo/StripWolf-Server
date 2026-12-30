@@ -76,29 +76,29 @@ public sealed class ImportFolders(
         }
     }
 
-    /// <summary>Why the folder cannot be used now (in English), null when it works</summary>
-    internal static string? Problem(ImportFolder folder, Library library, IReadOnlyList<Library> all, IReadOnlyList<ImportFolder> folders)
+    /// <summary>What is wrong with the folder now, null when it works</summary>
+    internal static ImportFolderProblem? Problem(ImportFolder folder, Library library, IReadOnlyList<Library> all, IReadOnlyList<ImportFolder> folders)
     {
         if (!Directory.Exists(folder.Path))
         {
-            return "The import folder does not exist (or the server may not open it)";
+            return new ImportFolderProblem(ImportFolderProblemCodes.Missing, "The import folder does not exist (or the server may not open it)");
         }
         foreach (var other in all)
         {
             if (Overlaps(folder.Path, other.Root) || (!string.IsNullOrEmpty(other.WritePath) && Overlaps(folder.Path, other.WritePath)))
             {
-                return $"The import folder overlaps the library '{other.Name}'";
+                return new ImportFolderProblem(ImportFolderProblemCodes.OverlapsLibrary, $"The import folder overlaps the library '{other.Name}'", other.Name);
             }
         }
         if (folders.Any(other => other.LibraryId != folder.LibraryId && Overlaps(folder.Path, other.Path)))
         {
-            return "The import folder overlaps the import folder of another library";
+            return new ImportFolderProblem(ImportFolderProblemCodes.OverlapsImportFolder, "The import folder overlaps the import folder of another library");
         }
         if (LibraryRoots.WriteFolder(library) is null)
         {
-            return "The library has no write folder: files are identified, but cannot be placed";
+            return new ImportFolderProblem(ImportFolderProblemCodes.NoWriteFolder, "The library has no write folder: files are identified, but cannot be placed");
         }
-        return library.Unavailable ? "The library's folder is unavailable" : null;
+        return library.Unavailable ? new ImportFolderProblem(ImportFolderProblemCodes.LibraryUnavailable, "The library's folder is unavailable") : null;
     }
 
     private static bool Overlaps(string canonical, string folder)

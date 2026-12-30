@@ -116,4 +116,14 @@ public sealed record RemoteImportRequestDto(string? RemoteId, string? LibraryId,
 /// <param name="LibraryId">The library</param>
 /// <param name="Name">Its name</param>
 /// <param name="Problem">Why its import folder cannot be used now (in English), null when it works</param>
-public sealed record RemoteImportTargetDto(string LibraryId, string Name, string? Problem);
+public sealed record RemoteImportTargetDto(string LibraryId, string Name, string? Problem)
+{
+    /// <summary>
+    /// What is wrong, as a code: <c>MISSING</c>, <c>OVERLAPS_LIBRARY</c>, <c>OVERLAPS_IMPORT_FOLDER</c>, <c>NO_WRITE_FOLDER</c> or
+    /// <c>LIBRARY_UNAVAILABLE</c>; null when the folder works
+    /// </summary>
+    public string? ProblemCode { get; init; }
+
+    /// <summary>The other library's name (<c>OVERLAPS_LIBRARY</c>)</summary>
+    public string? ProblemLibrary { get; init; }
+}

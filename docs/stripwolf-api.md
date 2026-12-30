@@ -2703,8 +2703,8 @@ endpoint needs the `ADMIN` role.
 
 ### GET admin/imports/remote/targets
 
-The libraries books can be imported into (those with an import folder): `[{"libraryId", "name", "problem"}]`; `problem` says why
-the import folder cannot be used now (in English), `null` when it works.
+The libraries books can be imported into (those with an import folder): `[{"libraryId", "name", "problem", "problemCode",
+"problemLibrary"}]`; what is wrong with the import folder now, as in `GET admin/imports/folders`, `null` when it works.
 
 ### GET admin/imports/remote, POST admin/imports/remote
 
@@ -2884,9 +2884,20 @@ needs the `ADMIN` role (**403** otherwise). `GET capabilities` lists the feature
 ### GET admin/imports/folders
 
 `[ImportFolderDto]`: `{"libraryId", "libraryName", "path", "mode", "counts": {"WAITING": 1, …}, "originals", "originalBytes",
-"keepOriginalsDays", "problem", "cleanUp": [".nfo", …]}`. `originals` and `originalBytes` are the kept originals of placed files and
+"keepOriginalsDays", "problem", "problemCode", "problemLibrary", "cleanUp": [".nfo", …]}`. `originals` and `originalBytes` are the kept originals of placed files and
 the cleaned-up files (in the folder's `.imported`); `cleanUp` lists the endings of the files that are no comics and are cleaned up
-(`docs/imports.md`, "Files that are no comics"), empty for none; `problem` says why the folder cannot be used right now (missing folder, no write folder, …), `null` when fine.
+(`docs/imports.md`, "Files that are no comics"), empty for none; `problem` says what is
+wrong with the folder right now in English, `null` when fine, and `problemCode` the same as a code:
+
+| `problemCode` | Meaning |
+|---|---|
+| `MISSING` | the folder does not exist, or the server may not open it |
+| `OVERLAPS_LIBRARY` | it overlaps the root or the write folder of the library `problemLibrary` |
+| `OVERLAPS_IMPORT_FOLDER` | it overlaps the import folder of another library |
+| `NO_WRITE_FOLDER` | the library has no write folder: files are identified, but not placed |
+| `LIBRARY_UNAVAILABLE` | the library's own folder is gone |
+
+Only with `NO_WRITE_FOLDER` the files are still looked at.
 
 ### PUT / DELETE admin/imports/folders/{libraryId}
 

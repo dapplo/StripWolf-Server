@@ -3626,7 +3626,8 @@ step('scan-progress', async (state) => {
     const created = await api(page, 'POST', '/api/stripwolf/v1/admin/libraries', { name: 'Bulk', root: bulkRoot, convertToCbz: false });
     assert.equal(created.status, 200);
     state.bulkLibrary = created.json.id;
-    await page.locator('#main').getByRole('link', { name: 'Bulk' }).waitFor();
+    // the card's link: the list of running tasks above the cards links to the library too
+    await page.locator(`#lib-${state.bulkLibrary}`).getByRole('link', { name: 'Bulk' }).waitFor();
     const panel = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) }).getByTestId('scan-progress');
     await panel.and(page.locator('[data-phase=ANALYZING]')).waitFor({ timeout: 30000 });
     await page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) }).getByTestId('library-last-scan').locator('dt').getByText('Scanning now').waitFor();
@@ -4031,6 +4032,8 @@ step('needs-a-look-why', async (state) => {
 
   await items.nth(2).getByRole('link').click();
   await waitFor(async () => (await readerState(page)).label?.startsWith('3 / 6'), 'the reader on page 3');
+  // away from the reader first: it still loads pages, which are gone with the library
+  await page.goto('/admin/libraries');
   assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${library}`)).status, 204);
 });
 

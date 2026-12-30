@@ -194,6 +194,29 @@ public sealed class ImportTests
     }
 
     [Fact]
+    public async Task Without_a_write_folder_files_are_still_identified_and_other_problems_stop_the_folder()
+    {
+        await using var setup = await StartAsync();
+        async Task<JsonNode> FolderAsync() => Assert.Single((JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/imports/folders", Ct)))!;
+        Assert.Null((await FolderAsync())["problemCode"]);
+
+        (await setup.Admin.PatchAsJsonAsync($"{Base}/admin/libraries/{setup.LibraryId}", new { writePath = "" }, Ct)).EnsureSuccessStatusCode();
+        await setup.Server.WaitForIdleAsync();
+        var folder = await FolderAsync();
+        Assert.Equal("NO_WRITE_FOLDER", folder["problemCode"]!.GetValue<string>());
+        Assert.StartsWith("The library has no write folder", folder["problem"]!.GetValue<string>(), StringComparison.Ordinal);
+        Put(setup, "Alpha 09.cbz", Comic(9));
+        var item = Item(await RoundAsync(setup), "Alpha 09.cbz");
+        Assert.Equal("NEEDS_DECISION", item["state"]!.GetValue<string>());
+        Assert.Equal("NO_WRITE_FOLDER", item["reason"]!.GetValue<string>());
+
+        // a folder that is gone (an unmounted share) is left alone: its files are not forgotten
+        Directory.Move(setup.ImportPath, setup.ImportPath + "-away");
+        Assert.Equal("MISSING", (await FolderAsync())["problemCode"]!.GetValue<string>());
+        Assert.Equal("NEEDS_DECISION", Item(await RoundAsync(setup), "Alpha 09.cbz")["state"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Empty_folders_of_the_import_and_write_folder_are_removed_after_an_hour()
     {
         await using var setup = await StartAsync();
