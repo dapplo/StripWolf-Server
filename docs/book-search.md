@@ -39,7 +39,7 @@ API (`POST /api/v1/books/list`) accepts only Komga's conditions and answers 400 
 | `isbn` | `isbn` `isNotNull` / `isNull` | `yes`, `no` |
 | `upc` | `upc` `isNotNull` / `isNull` | `yes`, `no` |
 | `isbnSource`, `barcode`, `isbnLookup`, `format`, `status`, `read` | `isbnSource`, `barcode`, `isbnLookup`, `fileFormat`, `mediaStatus`, `readStatus` `is` | see below |
-| `comicInfo`, `manga`, `bw`, `solid`, `converted`, `uploaded`, `double`, `deleted` | the boolean condition (`bw`: `blackAndWhite`, `double`: `doublePage`) | `yes`, `no` |
+| `comicInfo`, `manga`, `bw`, `solid`, `converted`, `replaced`, `uploaded`, `double`, `deleted` | the boolean condition (`bw`: `blackAndWhite`, `replaced`: `originalReplaced`, `double`: `doublePage`) | `yes`, `no` |
 | `pagesMin`/`pagesMax`, `heightMin`/`heightMax`, `widthMin`/`widthMax` | `pageCount`, `pageHeight`, `pageWidth` `greaterThan` / `lessThan` | whole numbers |
 | `sizeMin`/`sizeMax` | `fileSize` `greaterThan` / `lessThan` | MiB (decimals allowed), sent in bytes |
 | `sort`, `dir`, `page` | the sort and page of the request | `series`, `title`, `file`, `pages`, `size`, `added`, `release`; `desc`; from 1 |
@@ -68,7 +68,8 @@ Books only (400 for series, as Komga answers 400 for any of them). `greaterThan`
 | `fileSize` | `is`, `isNot`, `greaterThan`, `lessThan` | the file size in bytes |
 | `fileFormat` | `is`, `isNot` | `CBZ`, `CBR`, `CB7`, `CBT`, `PDF`, `EPUB`, `ACBF`, by the detected media type |
 | `solid` | `isTrue`, `isFalse` | a solid RAR or 7z archive |
-| `converted` | `isTrue`, `isFalse` | a CBZ the server made from a PDF, EPUB or solid archive |
+| `converted` | `isTrue`, `isFalse` | the server keeps a CBZ it made of the book beside the original |
+| `originalReplaced` | `isTrue`, `isFalse` | such a CBZ took the original's place ("Replace originals") |
 | `uploaded` | `isTrue`, `isFalse` | stored through an upload |
 | `doublePage` | `isTrue`, `isFalse` | at least one page is a declared double page |
 

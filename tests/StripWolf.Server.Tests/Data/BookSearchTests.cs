@@ -188,6 +188,7 @@ public sealed class BookSearchTests
             Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"doublePage":{"operator":"isTrue"}}"""));
             Assert.Equal(3, (await NamesAsync(db, """{"doublePage":{"operator":"isFalse"}}""")).Count);
             Assert.Empty(await NamesAsync(db, """{"converted":{"operator":"isTrue"}}"""));
+            Assert.Empty(await NamesAsync(db, """{"originalReplaced":{"operator":"isTrue"}}"""));
             Assert.Empty(await NamesAsync(db, """{"uploaded":{"operator":"isTrue"}}"""));
             Assert.Equal(4, (await NamesAsync(db, """{"uploaded":{"operator":"isFalse"}}""")).Count);
         }

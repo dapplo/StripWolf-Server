@@ -405,6 +405,22 @@ public sealed class ImportTests
         Assert.True(comicInfo.IndexOf("<PageCount>", StringComparison.Ordinal) < comicInfo.IndexOf("<Pages>", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(false, ".cbr")]
+    [InlineData(true, ".cbz")]
+    public async Task An_archive_that_is_not_solid_is_converted_first_only_with_its_option(bool convertArchives, string placedAs)
+    {
+        await using var setup = await StartAsync();
+        (await setup.Admin.PatchAsJsonAsync($"{Base}/admin/libraries/{setup.LibraryId}", new { convertToCbz = true, convertArchives }, Ct)).EnsureSuccessStatusCode();
+        Put(setup, "StripWolf Test Series 07.cbr", File.ReadAllBytes(Fixture("comic.cbr")));
+
+        var item = Item(await RoundAsync(setup), "StripWolf Test Series 07.cbr");
+
+        Assert.Equal("PLACED", item["state"]!.GetValue<string>());
+        Assert.Equal(convertArchives, item["converted"]!.GetValue<bool>());
+        Assert.Equal(placedAs, Path.GetExtension(item["placedPath"]!.GetValue<string>()));
+    }
+
     [Fact]
     public async Task A_solid_archive_or_pdf_is_converted_first_and_the_cbz_is_placed()
     {

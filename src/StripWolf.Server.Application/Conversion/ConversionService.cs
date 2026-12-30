@@ -60,7 +60,8 @@ public sealed class ConversionService(
         }
         if (!ConvertibleBooks.CanConvert(info))
         {
-            return new ConversionStatus(info.Id, ConversionStates.Unsupported, 0, info.PageCount);
+            // an archive that only its library converts (convertArchives) may wait for that
+            return queue.StatusOf(info) ?? new ConversionStatus(info.Id, ConversionStates.Unsupported, 0, info.PageCount);
         }
         if (pdfPages.ConvertedFile(info) is { } file)
         {
@@ -112,11 +113,11 @@ public sealed class ConversionService(
             return GetStatus(info);
         }
         queue.ForgetFailures(bookId);
-        if (!ConvertibleBooks.CanConvert(info))
+        var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken);
+        if (!ConvertibleBooks.CanConvert(info) && !(library is not null && ConvertibleBooks.IsWantedBy(library, info)))
         {
             return GetStatus(info);
         }
-        var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken);
         if (library is { ConvertToCbz: true } && (library.ConvertSolidArchives || !ConvertibleBooks.IsSolidArchive(info)) && ConversionTargets.StoresCbzs(library))
         {
             queue.AddRequestedForLibrary(info, raisedLimits);

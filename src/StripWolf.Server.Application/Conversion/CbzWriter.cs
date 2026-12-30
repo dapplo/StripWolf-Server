@@ -47,7 +47,7 @@ public sealed class CbzWriter(
     {
         var pages = await books.GetPageInfosAsync(book.Info.Id, LibraryAccess.System, cancellationToken) ?? throw new IOException("The book is gone");
         job.PagesTotal = pages.Count;
-        if (ConvertibleBooks.IsSequential(book.Info) || job.Kind == ConversionKinds.Smaller)
+        if (ConvertibleBooks.IsSequential(book.Info) || ConvertibleBooks.IsPlainArchive(book.Info) || job.Kind == ConversionKinds.Smaller)
         {
             await RepackAsync(book, pages, destination, job, cancellationToken);
             return;
@@ -105,7 +105,7 @@ public sealed class CbzWriter(
     }
 
     /// <summary>
-    /// The CBZ of a solid archive: one sequential pass over it (<see cref="IComicFiles.Repack"/>), the page images copied byte for byte as
+    /// The CBZ of an archive: one sequential pass over it (<see cref="IComicFiles.Repack"/>), the page images copied byte for byte as
     /// <c>0001.jpg</c> … in page order (stored, not deflated), the archive's own ComicInfo.xml unchanged (or one made from the book's
     /// metadata when it has none) and its other small metadata files. Bounded like the analysis (<see cref="ArchiveLimits"/>) and in
     /// total by 20 times the file size plus 64 MiB, the bound uploads use. A smaller copy is written the same way, but for its
@@ -135,7 +135,7 @@ public sealed class CbzWriter(
                 var size = SmallerPagesMayShrink(archive) ? job.PageSize : SmallerPages.Same;
                 repackOptions = repackOptions with { WritePage = (page, image, target) => WriteSmallerPage(page, image, target, size) };
             }
-            if (!archive.IsSolid && !smaller)
+            if (book.Info.Solid && !archive.IsSolid && !smaller)
             {
                 logger.LogInformation("Book {BookId} is no longer a solid archive; it is converted anyway", book.Info.Id);
             }
@@ -168,7 +168,7 @@ public sealed class CbzWriter(
         CancellationToken cancellationToken)
     {
         var size = new FileInfo(source).Length;
-        if (format is BookFormat.Cbr or BookFormat.Cb7 or BookFormat.Acbf)
+        if (format is BookFormat.Cbr or BookFormat.Cb7 or BookFormat.Cbt or BookFormat.Acbf)
         {
             var repackPages = analysis.Pages.Select(page => new RepackPage(page.FileName, ConvertedPages.PageEntryName(page.Number, page.MediaType))).ToList();
             var repackOptions = new RepackOptions
@@ -307,6 +307,9 @@ public sealed class CbzWriter(
                 ConversionSources.Pdf => "PDF",
                 ConversionSources.SolidRar => "a solid RAR archive",
                 ConversionSources.Solid7z => "a solid 7z archive",
+                ConversionSources.Rar => "a RAR archive",
+                ConversionSources.SevenZip => "a 7z archive",
+                ConversionSources.Tar => "a TAR archive",
                 _ => "EPUB",
             },
         };

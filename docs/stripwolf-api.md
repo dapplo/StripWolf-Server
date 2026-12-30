@@ -79,7 +79,8 @@ What these endpoints add to Komga's:
   400), `writeDetailsToFiles` (default false: the server writes the details of the library's books into their files by itself,
   docs/comicinfo.md "Writing details into the files"), `matchIsbnByTitle` (default false: books without an ISBN or UPC after the
   barcode and OCR searches get the ISBN of a sure match of a title search in the background, docs/isbn-lookup.md "Matching by
-  title"); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST admin/filesystem` entry (`false`:
+  title"), `convertArchives` (default false: with `convertToCbz`, RAR, 7z and TAR archives that are not solid get a stored CBZ too, see
+  "Library conversions"); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST admin/filesystem` entry (`false`:
   the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
   server's user may not read; such a folder cannot be opened) and `truncated` of the listing (more than 2,000 entries, the rest
   left out). Their meaning: `docs/architecture.md` and the
@@ -1530,7 +1531,7 @@ The ways to download a book, the default first (`Cache-Control: no-store`; nothi
    "url": "api/stripwolf/v1/books/0SG4XXGXSPHTY/file?rendition=original"}]}
 ```
 
-A CBZ book, a non-solid CBR/CB7/CBT and a text EPUB have only `original`. For a book that can be converted, `cbz` is listed with
+A CBZ book, a text EPUB and a non-solid CBR/CB7/CBT have only `original` (the last one also `cbz` once its library stored one, `convertArchives`). For a book that can be converted, `cbz` is listed with
 the conversion's `state` (`none`, `queued`, `running`, `ready` or `failed`, see `GET books/{id}/conversion`); `sizeBytes` is `null`
 until it is `ready`. `url` is relative to the server's base address. Hidden books are **404** like every book request.
 
@@ -1584,7 +1585,7 @@ archives the archive's own one, see above). Needs `FILE_DOWNLOAD` (**403**).
   ```json
   {"bookId": "0SG4XXGXSPHTY", "state": "running", "pagesDone": 37, "pagesTotal": 120, "size": null, "error": null}
   ```
-- **409** for a book that cannot be converted (a text EPUB, a non-solid CBR/CB7/CBT, an unreadable book), **422** when the conversion failed (the message
+- **409** for a book that cannot be converted (a text EPUB, a non-solid CBR/CB7/CBT without a stored CBZ, an unreadable book), **422** when the conversion failed (the message
   says why; asking again retries), **503** when too many conversions are waiting, **400** for another `format` or `rendition`.
 
 ### GET / POST books/{id}/conversion
@@ -1615,7 +1616,8 @@ The app currently converts PDFs to CBZ on the device. Against this server (featu
 Komga's library field `convertToCbz` (default here: `true` for a new library with a place for the CBZs when the server option
 `StripWolf:ConvertOnScan` is on and the creation request does not send the field; else `false`) means here: after each scan, the
 server converts the library's READY PDFs, comic EPUBs and solid archives (text PDFs only with the StripWolf field
-`convertTextBooks`; text EPUBs never; solid archives unless `convertSolidArchives` is off) in the background, at the lowest
+`convertTextBooks`; text EPUBs never; solid archives unless `convertSolidArchives` is off; other RAR, 7z and TAR archives only with
+`convertArchives`, after everything else) in the background, at the lowest
 priority, and stores each CBZ **for the same book**:
 
 - The place is the library's write folder, the StripWolf field `writePath` (an absolute folder outside the root and outside every
@@ -1813,7 +1815,7 @@ library; `current` is the running conversion whatever its library:
 
 `kind` is `ON_DEMAND` (a reader or `?rendition=cbz`), `AHEAD_OF_TIME` (into the cache after a scan), `LIBRARY` (`convertToCbz`)
 or `SMALLER` ("Make smaller").
-`source` is what is converted: `PDF`, `EPUB`, `SOLID_RAR`, `SOLID_7Z`, `ACBF` or `SMALLER` (an archive made smaller; `""` when the book is gone).
+`source` is what is converted: `PDF`, `EPUB`, `SOLID_RAR`, `SOLID_7Z`, `RAR`, `7Z`, `TAR` (archives that are not solid), `ACBF` or `SMALLER` (an archive made smaller; `""` when the book is gone).
 `waiting` counts every waiting job; `next` lists the first ten in the order they run (requested, reading, library, ahead of
 time), and `current` the running one. `failures` holds the latest 200 failures, newest first (in memory: a restart forgets them,
 and a failed book is tried again by the next scan after ten minutes). `overLimit` is true when a PDF page was over a limit (image

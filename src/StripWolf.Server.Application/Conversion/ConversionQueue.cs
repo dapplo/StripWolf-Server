@@ -234,7 +234,7 @@ public sealed class ConversionQueue(StripWolfOptions options, CacheFolders cache
     /// After a scan: queues the conversions of these books into their library, but for those that wait already or failed a short while
     /// ago, and counts the library's background conversions for <paramref name="scan"/>. Returns how many were queued.
     /// </summary>
-    internal int AddForLibrary(string libraryId, IEnumerable<string> bookIds, ScanProgress? scan)
+    internal int AddForLibrary(string libraryId, IEnumerable<string> bookIds, ScanProgress? scan, ConversionPriority priority = ConversionPriority.Library)
     {
         var queued = 0;
         lock (_lock)
@@ -250,7 +250,7 @@ public sealed class ConversionQueue(StripWolfOptions options, CacheFolders cache
                 {
                     break;
                 }
-                Add(new QueuedConversion(key, bookId, libraryId, ConversionKinds.Library, ConversionPriority.Library, _sequence++));
+                Add(new QueuedConversion(key, bookId, libraryId, ConversionKinds.Library, priority, _sequence++));
                 queued++;
             }
             AttachLibraryJobs(libraryId, scan);
@@ -567,7 +567,8 @@ public sealed class ConversionQueue(StripWolfOptions options, CacheFolders cache
 
     /// <summary>
     /// True while conversions run or wait to run, so barcode and OCR reading wait for them (they would fight over the disk); false
-    /// while the conversions are paused for disk space, which may last long and must not hold that work up
+    /// while the conversions are paused for disk space, which may last long and must not hold that work up, nor for
+    /// <see cref="ConversionPriority.Archives"/>, which may take days for a large library
     /// </summary>
     public bool Busy
     {
@@ -575,7 +576,7 @@ public sealed class ConversionQueue(StripWolfOptions options, CacheFolders cache
         {
             lock (_lock)
             {
-                return _jobs.Count > 0 && (_paused is null || _jobs.Values.Any(job => job.Running));
+                return _jobs.Values.Any(job => job.Priority != ConversionPriority.Archives && (_paused is null || job.Running));
             }
         }
     }

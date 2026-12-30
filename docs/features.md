@@ -35,9 +35,9 @@ read as a ZIP. (One exception, as in Komga: a `.epub` that is a plain ZIP withou
 | Format | Detected by | How pages are read | Converted to CBZ? |
 |---|---|---|---|
 | **CBZ / ZIP** | `PK` ZIP signature | Image entries in natural sort order (`2.jpg` before `10.jpg`); each page is streamed straight from its entry | Never needed |
-| **CBR / RAR** (RAR4 and RAR5) | `Rar!` signature (version from the header) | As above | Only **solid** archives, see below |
-| **CB7 / 7z** | 7z signature | As above | Only **solid** archives (7-Zip writes solid archives by default, so most CB7 files are) |
-| **CBT / TAR** | `ustar` header, or a valid old-style TAR header checksum | As above | Never needed |
+| **CBR / RAR** (RAR4 and RAR5) | `Rar!` signature (version from the header) | As above | **Solid** archives; the others with a library option, see below |
+| **CB7 / 7z** | 7z signature | As above | **Solid** archives (7-Zip writes solid archives by default, so most CB7 files are); the others with a library option |
+| **CBT / TAR** | `ustar` header, or a valid old-style TAR header checksum | As above | With a library option |
 | **PDF** | `%PDF-` in the first 1 KiB | Each page is sent as a JPEG: the page's own JPEG when the page is exactly one plain JPEG image, else rendered with PDFium (long edge 2000 px) and cached on disk | Comic PDFs, right after the scan |
 | **EPUB** | ZIP whose first entry is `mimetype` = `application/epub+zip` | Comic EPUBs (fixed layout, or one image per document): the images in spine order, streamed like CBZ pages | Comic EPUBs, right after the scan |
 
@@ -81,6 +81,11 @@ copied byte for byte (no re-encoding), in page order, together with the archive'
 from the CBZ. Until the CBZ exists, or if the conversion fails, pages are read from the original archive.
 
 The library option "Convert solid CBR and CB7 archives to CBZ" is on by default. Originals are never changed.
+
+Archives that are not solid read well as they are. "Convert the other CBR, CB7 and CBT archives to CBZ too" (off by default) converts
+them anyway, for a library whose files should all hold their own details: the server can write details only into a CBZ. The write folder
+needs about as much space as these books take, until you replace the originals under Libraries, Conversions. A large library takes
+days; other work goes first.
 
 ![The library editor with a write folder, Root is writable off, and the options Convert PDFs and comic EPUBs to CBZ and Convert solid CBR and CB7 archives to CBZ, saying the CBZ files are stored in the write folder](images/library-editor-conversion.png)
 *The conversion options of a read-only library with a write folder.*

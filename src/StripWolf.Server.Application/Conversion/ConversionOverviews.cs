@@ -68,7 +68,8 @@ public sealed class ConversionOverviews(
             {
                 // the filters of LibraryConversions
                 var convertText = intoLibrary ? library.ConvertTextBooks : library.ConvertTextBooks && library.IncludeTextBooks;
-                foreach (var book in await conversions.ListConvertibleAsync(library.Id, convertText, library.ConvertSolidArchives, cancellationToken))
+                foreach (var book in await conversions.ListConvertibleAsync(library.Id, convertText, library.ConvertSolidArchives,
+                    intoLibrary && library.ConvertArchives, cancellationToken))
                 {
                     if (!intoLibrary && !(book.ContentKind == BookContentKinds.Comic || book.Solid
                         || (convertText && book.ContentKind == BookContentKinds.Text && book.MediaType == "application/pdf")))

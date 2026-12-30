@@ -76,6 +76,8 @@ internal static class M0001Initial
             -- 1: solid RAR and 7z archives are converted to CBZ too (like PDFs and comic EPUBs: into the write folder, else ahead of time
             -- into the converted cache with StripWolf:ConvertOnScan)
             convert_solid_archives INTEGER NOT NULL DEFAULT 1,
+            -- 1: the other RAR, 7z and TAR archives are converted too, with convert_to_cbz into the write folder only
+            convert_archives INTEGER NOT NULL DEFAULT 0,
             -- 1: the server watches the root for changes and scans the changed folders after watch_settle_seconds without a change
             watch_for_changes INTEGER NOT NULL DEFAULT 1,
             watch_settle_seconds INTEGER NOT NULL DEFAULT 60,
@@ -756,6 +758,7 @@ internal static class M0001Initial
         session.Exec("DROP INDEX IF EXISTS ix_book_library_size; CREATE INDEX IF NOT EXISTS ix_book_size_time ON book (file_size, file_last_modified);");
         AddBookGtin(session);
         MergeKnownHashes(session);
+        AddOriginalReplacedDate(session);
         if (!HasColumn(session, "import_item", "converted"))
         {
             // imports converted to CBZ before they are placed, and the hash of the placed file (docs/imports.md)
@@ -892,6 +895,10 @@ internal static class M0001Initial
         {
             session.Exec("ALTER TABLE library ADD COLUMN match_isbn_by_title INTEGER NOT NULL DEFAULT 0;");
         }
+        if (!HasColumn(session, "library", "convert_archives"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN convert_archives INTEGER NOT NULL DEFAULT 0;");
+        }
         PatchSyncRemote(session);
         if (!HasColumn(session, "sync_remote", "sync"))
         {
@@ -1027,6 +1034,29 @@ internal static class M0001Initial
         {
             session.Exec("PRAGMA foreign_keys=ON;");
         }
+    }
+
+    /// <summary>
+    /// The books whose original a CBZ replaced (the search condition <c>originalReplaced</c>). Those replaced before it was noted are a
+    /// CBZ the server wrote, with a conversion from another format in the history; smaller copies of a CBZ cannot be told apart.
+    /// </summary>
+    private static void AddOriginalReplacedDate(DbSession session)
+    {
+        if (HasColumn(session, "book_file_write", "original_replaced_date"))
+        {
+            return;
+        }
+        session.InTransaction(s =>
+        {
+            s.Exec("""
+                ALTER TABLE book_file_write ADD COLUMN original_replaced_date TEXT NULL;
+                UPDATE book_file_write SET original_replaced_date = written_date
+                WHERE written_date IS NOT NULL
+                  AND book_id IN (SELECT h.book_id FROM conversion_history h WHERE h.error IS NULL AND h.source <> 'SMALLER')
+                  AND EXISTS (SELECT 1 FROM book b WHERE b.id = book_file_write.book_id AND b.converted_file IS NULL AND b.url LIKE '%.cbz');
+                """);
+            return true;
+        });
     }
 
     /// <summary>The hashes of uploads and of the server's last write moved into <c>book_known_hash</c>, which keeps every one</summary>
@@ -1691,13 +1721,15 @@ internal static class M0001Initial
         -- keeps (a write changes details, not pages: clients must not see a replaced file, duplicates still match);
         -- written_hash is the hash of the file as it is now, so a hash read later tells the server's write or an earlier version
         -- (book_known_hash; book.file_hash stays) from a file replaced by someone else (the row goes). details_checked_date: when the
-        -- automatic write-back last compared the book's details with its file (library option write_details_to_files)
+        -- automatic write-back last compared the book's details with its file (library option write_details_to_files). original_replaced_date: when
+        -- the server's CBZ took the original's place (docs/architecture.md, "Replacing the originals")
         CREATE TABLE IF NOT EXISTS book_file_write (
             book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
             content_hash TEXT NOT NULL DEFAULT '',
             written_hash TEXT NOT NULL DEFAULT '',
             written_date TEXT NULL,
-            details_checked_date TEXT NULL
+            details_checked_date TEXT NULL,
+            original_replaced_date TEXT NULL
         ) WITHOUT ROWID;
         """;
 

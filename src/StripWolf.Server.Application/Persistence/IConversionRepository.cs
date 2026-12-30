@@ -6,16 +6,16 @@ public interface IConversionRepository
 {
     /// <summary>
     /// READY PDFs and comic EPUBs (and text PDFs with <paramref name="includeText"/>; text EPUBs never; solid RAR/7z archives with
-    /// <paramref name="includeSolid"/>) of a library, not deleted, without a live CBZ made from their current file state, and not
+    /// <paramref name="includeSolid"/>, the other RAR, 7z and TAR archives with <paramref name="includeArchives"/>) of a library, not deleted, without a live CBZ made from their current file state, and not
     /// superseded by an upload. Ordered by id.
     /// </summary>
-    Task<List<ConversionCandidate>> ListCandidatesAsync(string libraryId, bool includeText, bool includeSolid, CancellationToken cancellationToken = default);
+    Task<List<ConversionCandidate>> ListCandidatesAsync(string libraryId, bool includeText, bool includeSolid, bool includeArchives, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The books <see cref="ListCandidatesAsync"/> considers, converted or not (with whether a library conversion of their current
     /// file exists): what the admin's library list counts. One indexed pass over the library's books, no file is touched.
     /// </summary>
-    Task<List<ConvertibleBook>> ListConvertibleAsync(string libraryId, bool includeText, bool includeSolid, CancellationToken cancellationToken = default);
+    Task<List<ConvertibleBook>> ListConvertibleAsync(string libraryId, bool includeText, bool includeSolid, bool includeArchives, CancellationToken cancellationToken = default);
 
     /// <summary>The source file's current stamp (size:modification time), null when the book is gone or deleted</summary>
     Task<string?> GetStampAsync(string bookId, CancellationToken cancellationToken = default);
@@ -36,6 +36,9 @@ public interface IConversionRepository
     /// whose original is gone when the CBZ takes its place with the next scan (<see cref="ListReplacingAsync"/>)
     /// </summary>
     Task<List<StoredBookFile>> ListStoredAsync(string libraryId, CancellationToken cancellationToken = default);
+
+    /// <summary>The paths of the CBZs of <see cref="ListStoredAsync"/> in <paramref name="folder"/> (and the folders in it), without reading the others</summary>
+    Task<List<string>> ListStoredFilesAsync(string libraryId, string folder, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The books after <paramref name="after"/> (by id) with a recorded CBZ whose size is not known yet (stored before the size was

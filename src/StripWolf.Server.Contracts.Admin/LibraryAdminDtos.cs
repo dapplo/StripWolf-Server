@@ -149,6 +149,13 @@ public sealed record AdminLibraryDto
     /// titles to these catalogues.
     /// </summary>
     public bool MatchIsbnByTitle { get; init; }
+
+    /// <summary>
+    /// StripWolf addition used with <see cref="ConvertToCbz"/>: convert the other RAR, 7z and TAR archives (CBR/CB7/CBT that are not solid)
+    /// to CBZ too, their pages copied unchanged. They are read as fast as a CBZ, so only the stored CBZ is of use (it holds the book's details,
+    /// and can replace the original): never into the converted cache. Default false: it needs the space of the library again.
+    /// </summary>
+    public bool ConvertArchives { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -235,6 +242,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.MatchIsbnByTitle"/> (default false)</summary>
     public bool MatchIsbnByTitle { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ConvertArchives"/> (default false)</summary>
+    public bool ConvertArchives { get; init; }
 }
 
 /// <summary>
@@ -328,4 +338,7 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.MatchIsbnByTitle"/></summary>
     public bool? MatchIsbnByTitle { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ConvertArchives"/></summary>
+    public bool? ConvertArchives { get; init; }
 }

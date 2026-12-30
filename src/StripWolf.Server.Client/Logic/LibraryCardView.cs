@@ -74,6 +74,10 @@ public static class LibraryCardView
         {
             what.Add(L("LibraryCard_Conversion_4"));
         }
+        if (library.ConvertToCbz && library.ConvertArchives && (library.WritePath is not null || library.Writable))
+        {
+            what.Add(L("LibraryCard_Conversion_13"));
+        }
         if (library.ConvertToCbz && library.ConvertTextBooks && library.IncludeTextBooks)
         {
             what.Add(L("LibraryCard_Conversion_5"));

@@ -723,6 +723,8 @@
   <data name="ConvertTextBooksHint" xml:space="preserve"><value>PDFs that are mostly text become images of their pages. Text EPUBs are never converted.</value></data>
   <data name="ConvertSolidArchives" xml:space="preserve"><value>Convert solid CBR and CB7 archives to CBZ</value></data>
   <data name="ConvertSolidArchivesHint" xml:space="preserve"><value>Solid RAR and 7z archives must be unpacked from the start for every page, which is slow; the server converts them once in the background (in the write folder with the option above, otherwise in its conversion cache). Originals are never changed.</value></data>
+  <data name="ConvertArchives" xml:space="preserve"><value>Convert the other CBR, CB7 and CBT archives to CBZ too</value></data>
+  <data name="ConvertArchivesHint" xml:space="preserve"><value>Off by default. CBZ is the only format the server can write a book's details into. The pages are copied unchanged and the originals stay, so the write folder needs about as much space as these books take now, until you replace the originals under Libraries, Conversions. A large library takes days; other conversions go first.</value></data>
   <data name="ConvertNeedsTarget" xml:space="preserve"><value>Converting to CBZ needs a place for the CBZ files: set a write folder, or make the root writable.</value></data>
   <data name="Upload" xml:space="preserve"><value>Upload</value></data>
   <data name="UploadTitle" xml:space="preserve"><value>Upload comics</value></data>
@@ -878,6 +880,9 @@
   <data name="ConversionQueuedToast_1" xml:space="preserve"><value>{0} is converted next</value></data>
   <data name="ConversionSource_SOLID_RAR" xml:space="preserve"><value>Solid RAR</value></data>
   <data name="ConversionSource_SOLID_7Z" xml:space="preserve"><value>Solid 7z</value></data>
+  <data name="ConversionSource_RAR" xml:space="preserve"><value>RAR</value></data>
+  <data name="ConversionSource_7Z" xml:space="preserve"><value>7z</value></data>
+  <data name="ConversionSource_TAR" xml:space="preserve"><value>TAR</value></data>
   <data name="ConversionSource_ACBF" xml:space="preserve"><value>ACBF</value></data>
   <data name="ConversionSource_SMALLER" xml:space="preserve"><value>Oversized book</value></data>
   <data name="ConversionKind_LIBRARY" xml:space="preserve"><value>Into the library</value></data>
@@ -1189,6 +1194,7 @@
   <data name="MediaStatusField" xml:space="preserve"><value>File status</value></data>
   <data name="SolidField" xml:space="preserve"><value>Solid RAR/7z archive</value></data>
   <data name="ConvertedField" xml:space="preserve"><value>Converted by the server</value></data>
+  <data name="OriginalReplacedField" xml:space="preserve"><value>Original replaced by its CBZ</value></data>
   <data name="UploadedField" xml:space="preserve"><value>Uploaded</value></data>
   <data name="DoublePageField" xml:space="preserve"><value>Has double pages</value></data>
   <data name="InTrashField" xml:space="preserve"><value>In the trash</value></data>
@@ -1429,6 +1435,7 @@
   <data name="LibraryCard_Conversion_10" xml:space="preserve"><value>{0} to CBZ, stored in {1} for the same books</value></data>
   <data name="LibraryCard_Conversion_11" xml:space="preserve"><value>{0} to CBZ in the server's cache only (no write folder)</value></data>
   <data name="LibraryCard_Conversion_12" xml:space="preserve"><value>{0} to CBZ in the server's cache only</value></data>
+  <data name="LibraryCard_Conversion_13" xml:space="preserve"><value>other CBR/CB7/CBT</value></data>
   <data name="LibraryCard_Metadata_1" xml:space="preserve"><value>ComicInfo</value></data>
   <data name="LibraryCard_Metadata_2" xml:space="preserve"><value>EPUB</value></data>
   <data name="LibraryCard_Metadata_3" xml:space="preserve"><value>local artwork</value></data>

@@ -23,6 +23,7 @@ public sealed class FileWriteRepository(Database database) : IFileWriteRepositor
         return database.WriteAsync(session =>
         {
             var now = session.Now();
+            KeepSearches(session, bookId, fileSize, fileLastModified);
             var update = session.Command("""
                 UPDATE book SET file_size = $size, file_last_modified = $m, last_modified_date = $now,
                     -- a smaller copy made from the file stays current: the pages are the same
@@ -48,7 +49,9 @@ public sealed class FileWriteRepository(Database database) : IFileWriteRepositor
             var now = session.Now();
             RecordHash(session, bookId, hash, detailsChecked: false, now);
             // compared with its details again: the copy has them as they were when it was made
-            session.Command("UPDATE book_file_write SET details_checked_date = NULL WHERE book_id = $b").P("$b", bookId).ExecuteNonQuery();
+            session.Command("UPDATE book_file_write SET details_checked_date = NULL, original_replaced_date = $now WHERE book_id = $b")
+                .P("$now", now).P("$b", bookId).ExecuteNonQuery();
+            KeepSearches(session, bookId, fileSize, fileLastModified);
             var update = session.Command("""
                 UPDATE book SET file_size = $size, file_last_modified = $m, last_modified_date = $now,
                     converted_file = NULL, converted_source_stamp = NULL, converted_file_size = NULL, converted_smaller = 0, converted_replaces = 0
@@ -71,6 +74,23 @@ public sealed class FileWriteRepository(Database database) : IFileWriteRepositor
             }
             Writes.Log(session, ChangeKind.Book, bookId);
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// What the barcode and text searches found in the book's file is true for the file the server puts in its place, which shows the
+    /// same pages: without this every book without an ISBN would be searched again. Runs before the book gets the new size and time.
+    /// </summary>
+    private static void KeepSearches(DbSession session, string bookId, long fileSize, DateTime fileLastModified)
+    {
+        foreach (var table in new[] { "book_barcode", "book_ocr" })
+        {
+            var keep = session.Command($"""
+                UPDATE {table} SET file_size = $size, file_last_modified = $m
+                WHERE book_id = $b AND (file_size, file_last_modified) = (SELECT file_size, file_last_modified FROM book WHERE id = $b)
+                """);
+            keep.P("$size", fileSize).P("$m", fileLastModified).P("$b", bookId);
+            keep.ExecuteNonQuery();
+        }
     }
 
     private static void RecordHash(DbSession session, string bookId, string writtenHash, bool detailsChecked, DateTime now)

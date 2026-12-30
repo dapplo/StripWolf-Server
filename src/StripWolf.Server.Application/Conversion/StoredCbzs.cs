@@ -96,7 +96,7 @@ public sealed class StoredCbzs(
         var writeRoot = LibraryFiles.WritableRoot(source);
         string TargetFile(string file) => Path.GetRelativePath(writeRoot, file).Replace('\\', '/');
         // the CBZs of the other books, whether or not their files are there right now
-        var taken = Files(await conversions.ListStoredAsync(source.Id, cancellationToken));
+        var taken = (await conversions.ListStoredFilesAsync(source.Id, folder, cancellationToken)).ToHashSet(StringComparer.Ordinal);
         if (previous is not null)
         {
             taken.Remove(previous.File);

@@ -49,6 +49,15 @@ public static class ConversionSources
     /// <summary>A solid 7z archive (CB7): its page images copied in one sequential pass</summary>
     public const string Solid7z = "SOLID_7Z";
 
+    /// <summary>A RAR archive that is not solid (CBR): its page images copied</summary>
+    public const string Rar = "RAR";
+
+    /// <summary>A 7z archive that is not solid (CB7): its page images copied</summary>
+    public const string SevenZip = "7Z";
+
+    /// <summary>A TAR archive (CBT): its page images copied</summary>
+    public const string Tar = "TAR";
+
     /// <summary>A standalone ACBF document: its embedded page images decoded in one sequential pass, its frames kept in <c>book.acbf</c></summary>
     public const string Acbf = "ACBF";
 

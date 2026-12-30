@@ -21,13 +21,8 @@ public sealed class ConversionTargets(ILibraryRepository libraries, StripWolfOpt
     /// </summary>
     public async Task<bool> StoresCbzAsync(BookFileInfo info, CancellationToken cancellationToken)
     {
-        if (!ConvertibleBooks.CanConvert(info) || await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is not { ConvertToCbz: true } library)
-        {
-            return false;
-        }
-        return (info.ContentKind != BookContentKinds.Text || (library.ConvertTextBooks && PdfPages.IsPdf(info)))
-            && (!ConvertibleBooks.IsSolidArchive(info) || library.ConvertSolidArchives)
-            && StoresCbzs(library);
+        return await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is { } library
+            && ConvertibleBooks.IsWantedBy(library, info) && StoresCbzs(library);
     }
 
     /// <summary>Why a library cannot store its CBZs (a <see cref="ConversionTargetCodes"/> code, and the write folder that is missing), or null</summary>

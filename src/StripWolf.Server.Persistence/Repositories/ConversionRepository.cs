@@ -13,7 +13,8 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
     private const string Stamp = "b.file_size || ':' || b.file_last_modified";
 
     /// <summary>
-    /// READY PDFs, comic EPUBs and standalone ACBF documents (text PDFs with <c>$text</c>, solid archives with <c>$solid</c>) of library <c>$l</c>, not deleted,
+    /// READY PDFs, comic EPUBs and standalone ACBF documents (text PDFs with <c>$text</c>, solid archives with <c>$solid</c>, the other
+    /// RAR, 7z and TAR archives with <c>$archives</c>) of library <c>$l</c>, not deleted,
     /// not ignored and not superseded by an upload (aliases b, md)
     /// </summary>
     private const string Convertible = """
@@ -22,6 +23,7 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
           AND (md.media_type = 'application/epub+zip' AND md.content_kind = 'COMIC'
                OR md.media_type = 'application/pdf' AND (COALESCE(md.content_kind, 'UNKNOWN') <> 'TEXT' OR $text)
                OR md.solid = 1 AND $solid
+               OR md.solid = 0 AND $archives AND (md.media_type LIKE 'application/x-rar-compressed%' OR md.media_type IN ('application/x-7z-compressed', 'application/x-tar'))
                OR md.media_type = 'application/x-acbf+xml')
           AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL)
         """;
@@ -31,10 +33,10 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
 
     /// <summary>
     /// READY PDFs and comic EPUBs (and text PDFs with <paramref name="includeText"/>; text EPUBs never; solid RAR/7z archives with
-    /// <paramref name="includeSolid"/>) of a library, not deleted, without a live CBZ made from their current file state, and not
+    /// <paramref name="includeSolid"/>, the other RAR, 7z and TAR archives with <paramref name="includeArchives"/>) of a library, not deleted, without a live CBZ made from their current file state, and not
     /// superseded by an upload. Ordered by id.
     /// </summary>
-    public Task<List<ConversionCandidate>> ListCandidatesAsync(string libraryId, bool includeText, bool includeSolid, CancellationToken cancellationToken = default)
+    public Task<List<ConversionCandidate>> ListCandidatesAsync(string libraryId, bool includeText, bool includeSolid, bool includeArchives, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -44,7 +46,7 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
                 WHERE {Convertible} AND NOT {HasLibraryCbz}
                 ORDER BY b.id
                 """);
-            command.P("$l", libraryId).P("$text", includeText).P("$solid", includeSolid);
+            command.P("$l", libraryId).P("$text", includeText).P("$solid", includeSolid).P("$archives", includeArchives);
             var list = new List<ConversionCandidate>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
@@ -59,7 +61,7 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
     /// The books <see cref="ListCandidatesAsync"/> considers, converted or not (with whether a library conversion of their current
     /// file exists): what the admin's library list counts. One indexed pass over the library's books, no file is touched.
     /// </summary>
-    public Task<List<ConvertibleBook>> ListConvertibleAsync(string libraryId, bool includeText, bool includeSolid, CancellationToken cancellationToken = default)
+    public Task<List<ConvertibleBook>> ListConvertibleAsync(string libraryId, bool includeText, bool includeSolid, bool includeArchives, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -68,7 +70,7 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
                 FROM book b JOIN media md ON md.book_id = b.id
                 WHERE {Convertible}
                 """);
-            command.P("$l", libraryId).P("$text", includeText).P("$solid", includeSolid);
+            command.P("$l", libraryId).P("$text", includeText).P("$solid", includeSolid).P("$archives", includeArchives);
             var list = new List<ConvertibleBook>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
@@ -147,6 +149,26 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
             while (reader.Read())
             {
                 files.Add(new StoredBookFile(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.StrOrNull(3), reader.Bool(4)));
+            }
+            return files;
+        }, cancellationToken);
+    }
+
+    public Task<List<string>> ListStoredFilesAsync(string libraryId, string folder, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            // a range of ix_book_converted_file: the + keeps SQLite from reading every book of the library instead
+            var command = session.Command("""
+                SELECT converted_file FROM book
+                WHERE converted_file > $from AND converted_file < $to AND +library_id = $l AND (deleted_date IS NULL OR converted_smaller = 1 OR converted_replaces = 1)
+                """);
+            command.P("$l", libraryId).P("$from", folder + Path.DirectorySeparatorChar).P("$to", folder + (char)(Path.DirectorySeparatorChar + 1));
+            using var reader = command.ExecuteReader();
+            var files = new List<string>();
+            while (reader.Read())
+            {
+                files.Add(reader.GetString(0));
             }
             return files;
         }, cancellationToken);
