@@ -333,7 +333,7 @@ public static class BookEndpoints
         group.MapPost("/metadata/bulk", async (HttpContext context, IMetadataRepository metadata) =>
         {
             var edit = (await Http.ReadJsonAsync<BookBulkEditDto>(context)).ToDomain();
-            var ids = StripWolfEndpoints.BulkIds(edit.BookIds, "bookIds");
+            var ids = Http.BulkIds(edit.BookIds, "bookIds");
             if (edit.NumberShift is { } shift && (!float.IsFinite(shift) || Math.Abs(shift) > 100_000))
             {
                 throw ServiceException.BadRequest("numberShift must be a number between -100000 and 100000");

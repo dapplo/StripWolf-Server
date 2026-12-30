@@ -22,7 +22,7 @@ internal static class BookIdentification
         return new BookIsbnLookupDto(lookup.Isbn, lookup.Result, lookup.LookedUp,
             lookup.Fields.Select(f => new IsbnFilledFieldDto(f.Field, f.Sources)).ToList())
         {
-            Unavailable = unavailable.Select(StripWolfEndpoints.UnavailableDto).ToList(),
+            Unavailable = unavailable.Select(CatalogueEndpoints.UnavailableDto).ToList(),
         };
     }
 
