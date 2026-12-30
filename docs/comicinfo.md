@@ -92,7 +92,7 @@ A CBZ that the server makes from a solid RAR or 7z archive keeps the archive's o
 still fit: the page images keep their order). A CBZ that the server makes from a PDF or comic EPUB, or from a solid archive without
 a ComicInfo.xml (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB") gets a ComicInfo.xml written by `StripWolf.Formats/Metadata/ComicInfoWriter.cs`, in schema order: `Title` (for a PDF whose book title is still the file name: the
 PDF's `/Title`; usually the scan has filled the book title from it already, docs/architecture.md, "PDF metadata"), `Series`, `Number`, `Summary` (else the PDF's `/Subject`), `Notes` ("Converted by StripWolf Server from PDF",
-"EPUB", "a solid RAR archive" or "a solid 7z archive"), `Year`/`Month`/`Day`, the author roles (`Writer` defaults to the PDF's `/Author`), `Publisher`, `Genre`, `Tags` (else the
+"EPUB", "a solid RAR archive", "a solid 7z archive", "a RAR archive", "a 7z archive" or "a TAR archive"), `Year`/`Month`/`Day`, the author roles (`Writer` defaults to the PDF's `/Author`), `Publisher`, `Genre`, `Tags` (else the
 PDF's `/Keywords`), `Web`, `PageCount`, `LanguageISO`, `GTIN`, `Manga` (`YesAndRightToLeft` for a right-to-left series) and
 `Pages`: the page the cover is made from is `FrontCover` unless the book says otherwise, page types and double pages as stored, and the PDF's
 outline (bookmarks) as `Bookmark` on the page each entry points to. EPUB metadata (OPF) is read as if it were a ComicInfo.xml:

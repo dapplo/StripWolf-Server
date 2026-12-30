@@ -147,7 +147,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   "CBZ, converted from PDF"); the library editor sets `convertToCbz`, the write folder
   `writePath` (a text field under the root, cleared with an empty value), "Root is writable" (`writable`), a line saying where
   the CBZs will be stored (`Text.ConvertPlace`: the write folder, the root, or the server's cache only),
-`convertTextBooks` and `convertSolidArchives`. The library card shows a "Write folder" chip and the same place in its conversion line. When the fields are
+`convertTextBooks`, `convertSolidArchives` and, with `convertToCbz` on, `convertArchives`. The library card shows a "Write folder" chip and the same place in its conversion line. When the fields are
   absent, PDFs and EPUBs behave as before.
 - `media.solid`: the book page's format line says "Solid archive" with the conversion state from `GET .../conversion` instead of
   the media status ("Solid archive (converted)", "(waiting for conversion)", "(converting)", "(not converted)"), and offers

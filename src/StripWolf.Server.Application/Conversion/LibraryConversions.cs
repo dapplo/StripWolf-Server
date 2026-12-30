@@ -3,8 +3,8 @@ namespace StripWolf.Server.Application.Conversion;
 /// <summary>
 /// Decides what is converted without anybody asking, after a scan of a library (<see cref="ConvertLibraryTask"/>), and queues it:
 /// <list type="bullet">
-/// <item><b>Library conversions</b> (library option <c>convertToCbz</c> with a write folder): every PDF, comic EPUB and solid archive
-/// without a current CBZ is converted and stored in the write folder (<see cref="StoredCbzs"/>).</item>
+/// <item><b>Library conversions</b> (library option <c>convertToCbz</c> with a write folder): every PDF, comic EPUB and solid archive,
+/// and with <c>convertArchives</c> every other archive that is no CBZ, without a current CBZ is converted and stored in the write folder (<see cref="StoredCbzs"/>).</item>
 /// <item><b>Conversions ahead of time</b> (StripWolf:ConvertOnScan, libraries that store no CBZs): every comic PDF/EPUB is converted into
 /// the cache as <c>{bookId}-{stamp}.pinned.cbz</c>. Pinned CBZs use at most <see cref="CacheFolders.PinnedBudget"/> and are never evicted
 /// for other files; when that share is full the remaining books are counted (<see cref="ConversionOverview.NotPreConverted"/>) and
@@ -51,7 +51,7 @@ public sealed class LibraryConversions(
                 {
                     return true;
                 }
-                var candidates = await conversions.ListCandidatesAsync(library.Id, library.ConvertTextBooks, library.ConvertSolidArchives, cancellationToken);
+                var candidates = await conversions.ListCandidatesAsync(library.Id, library.ConvertTextBooks, library.ConvertSolidArchives, library.ConvertArchives, cancellationToken);
                 return candidates.Any(candidate => queue.MayQueueForLibrary(candidate.BookId));
             }
         }
@@ -99,8 +99,15 @@ public sealed class LibraryConversions(
     private async Task QueueLibraryConversionsAsync(Library library, CancellationToken cancellationToken)
     {
         await stored.TidyAsync(library, cancellationToken);
-        var candidates = await conversions.ListCandidatesAsync(library.Id, library.ConvertTextBooks, library.ConvertSolidArchives, cancellationToken);
-        var queued = queue.AddForLibrary(library.Id, candidates.Select(candidate => candidate.BookId), scanProgress.Find(library.Id));
+        var candidates = await conversions.ListCandidatesAsync(library.Id, library.ConvertTextBooks, library.ConvertSolidArchives, library.ConvertArchives, cancellationToken);
+        var progress = scanProgress.Find(library.Id);
+        var queued = 0;
+        // the books that gain most from it first: reading an archive that is not solid is as fast as reading its CBZ
+        foreach (var priority in new[] { ConversionPriority.Library, ConversionPriority.Archives })
+        {
+            queued += queue.AddForLibrary(library.Id, candidates.Where(candidate =>
+                ConvertibleBooks.IsPlainArchive(candidate.MediaType, candidate.Solid) == (priority == ConversionPriority.Archives)).Select(candidate => candidate.BookId), progress, priority);
+        }
         if (queued > 0)
         {
             logger.LogInformation("Library {Library}: {Count} books queued for conversion to CBZ", library.Name, queued);
@@ -111,7 +118,7 @@ public sealed class LibraryConversions(
     private async Task<List<BookFileInfo>> AheadOfTimeCandidatesAsync(Library library, CancellationToken cancellationToken)
     {
         var convertText = library.ConvertTextBooks && library.IncludeTextBooks;
-        var candidates = await conversions.ListCandidatesAsync(library.Id, convertText, library.ConvertSolidArchives, cancellationToken);
+        var candidates = await conversions.ListCandidatesAsync(library.Id, convertText, library.ConvertSolidArchives, includeArchives: false, cancellationToken);
         var pending = new List<BookFileInfo>();
         foreach (var candidate in candidates)
         {

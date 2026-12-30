@@ -1319,6 +1319,8 @@ public static class Text
     public static string ConvertTextBooksHint => L("ConvertTextBooksHint");
     public static string ConvertSolidArchives => L("ConvertSolidArchives");
     public static string ConvertSolidArchivesHint => L("ConvertSolidArchivesHint");
+    public static string ConvertArchives => L("ConvertArchives");
+    public static string ConvertArchivesHint => L("ConvertArchivesHint");
     public static string ConvertNeedsTarget => L("ConvertNeedsTarget");
     public static string Upload => L("Upload");
     public static string UploadTitle => L("UploadTitle");
@@ -1597,6 +1599,9 @@ public static class Text
     {
         "SOLID_RAR" => L("ConversionSource_SOLID_RAR"),
         "SOLID_7Z" => L("ConversionSource_SOLID_7Z"),
+        "RAR" => L("ConversionSource_RAR"),
+        "7Z" => L("ConversionSource_7Z"),
+        "TAR" => L("ConversionSource_TAR"),
         "ACBF" => L("ConversionSource_ACBF"),
         "SMALLER" => L("ConversionSource_SMALLER"),
         _ => source,
@@ -2207,6 +2212,7 @@ public static class Text
     public static string MediaStatusField => L("MediaStatusField");
     public static string SolidField => L("SolidField");
     public static string ConvertedField => L("ConvertedField");
+    public static string OriginalReplacedField => L("OriginalReplacedField");
     public static string UploadedField => L("UploadedField");
     public static string DoublePageField => L("DoublePageField");
     public static string InTrashField => L("InTrashField");

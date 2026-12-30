@@ -86,9 +86,7 @@ public sealed class ConversionRunner(
         var book = await ResolveAsync(job.BookId, cancellationToken);
         job.Describe(book.Info);
         var source = await libraries.GetAsync(book.Info.LibraryId, LibraryAccess.All, cancellationToken) ?? throw new IOException("The library is gone");
-        if (!source.ConvertToCbz || !ConvertibleBooks.CanConvert(book.Info)
-            || (book.Info.ContentKind == BookContentKinds.Text && !(source.ConvertTextBooks && PdfPages.IsPdf(book.Info)))
-            || (ConvertibleBooks.IsSolidArchive(book.Info) && !source.ConvertSolidArchives))
+        if (!ConvertibleBooks.IsWantedBy(source, book.Info))
         {
             return false;
         }

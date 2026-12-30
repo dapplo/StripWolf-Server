@@ -53,7 +53,7 @@ Behaviour that differs from Komga although the Komga API sends no field Komga do
 - `search_regex` is not run as a regex: only the prefix forms clients send (`^text.*` with `\` escapes, `^[0-9].*`) on `TITLE`/`TITLE_SORT` are translated to `beginsWith`; any other pattern is a 400 (no ReDoS).
 - Search conditions StripWolf added (`character`, `team`, `location`, `pageType`, `fileName`, `filePath`, `authorName`, `isbn`
   (also `isNull`), `upc`, `isbnSource`, `barcode`, `isbnLookup`, `comicInfo`, `manga`, `blackAndWhite`, `pageCount`, `pageWidth`, `pageHeight`,
-  `fileSize`, `fileFormat`, `createdDate`, `solid`, `converted`, `uploaded`, `doublePage`, and `shelfId` on series and books) and `publisher`/`language` on books are refused with
+  `fileSize`, `fileFormat`, `createdDate`, `solid`, `converted`, `originalReplaced`, `uploaded`, `doublePage`, and `shelfId` on series and books) and `publisher`/`language` on books are refused with
   400, as Komga refuses any condition it does not know. They work on `POST /api/stripwolf/v1/books/list` (`docs/book-search.md`; `shelfId` also on
   `POST /api/stripwolf/v1/series/list`, `docs/stripwolf-api.md` "Searching on a shelf").
 - Local artwork (`importLocalArtwork`, `SIDECAR` thumbnails): Komga stores the image's URL and serves the original file, reporting
@@ -82,7 +82,7 @@ Behaviour that differs from Komga although the Komga API sends no field Komga do
   start up to the requested page, so the server converts them to CBZ once and serves their pages from the CBZ (the page
   endpoints do not change); until then random page access in them is slow.
 - `convertToCbz` keeps Komga's name but means: store a CBZ of every PDF and comic EPUB (and, with the StripWolf library option
-  `convertSolidArchives`, every solid RAR/7z archive) of the library in its write folder, for the same book (Komga converts other
+  `convertSolidArchives`, every solid RAR/7z archive, with `convertArchives` every other one) of the library in its write folder, for the same book (Komga converts other
   archive formats to CBZ in place). The original is never replaced or deleted; the book keeps its id, series, metadata and read
   progress, its pages come from the CBZ, and the book is then presented as that CBZ: `media.mediaType` `application/zip`,
   `mediaProfile` `DIVINA` and `sizeBytes`/`size` of the CBZ, which `GET /api/v1/books/{id}/file` sends (as `<name>.cbz`), so
@@ -133,7 +133,7 @@ browser's library editor offers only the ones that do something.
 | `convertToCbz` | implemented, StripWolf meaning | see "Deliberate deviations"; on by default when the library has a write folder |
 The StripWolf library options (`writable`, `writePath`, `convertTextBooks`, `includeTextBooks`, `convertSolidArchives`,
 `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`, `scanDiskReads`, `scanWorkers`,
-`scanReadKilobytes`, `backgroundPriority`, `writeDetailsToFiles`, `matchIsbnByTitle`) are not part of the Komga
+`scanReadKilobytes`, `backgroundPriority`, `writeDetailsToFiles`, `matchIsbnByTitle`, `convertArchives`) are not part of the Komga
 `LibraryDto`; they are set and read through the admin API, `/api/stripwolf/v1/admin/libraries` (`docs/stripwolf-api.md`).
 
 ### Names from file names

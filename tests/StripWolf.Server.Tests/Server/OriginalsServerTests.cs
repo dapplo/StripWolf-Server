@@ -51,6 +51,14 @@ public class OriginalsServerTests
             (await TestServer.JsonAsync(await Client.GetAsync($"{Books}?library_id={LibraryId}&unpaged=true", Ct)))["content"]!.AsArray()
                 .ToDictionary(book => book!["name"]!.GetValue<string>(), book => book!["id"]!.GetValue<string>());
 
+        /// <summary>The books the search finds whose original was replaced</summary>
+        public async Task<List<string>> ReplacedAsync()
+        {
+            using var response = await Client.PostAsJsonAsync($"{Books}/list?sort=metadata.title,asc",
+                new { condition = new { originalReplaced = new { @operator = "isTrue" } } }, Ct);
+            return (await TestServer.JsonAsync(response))["content"]!.AsArray().Select(book => book!["name"]!.GetValue<string>()).Order().ToList();
+        }
+
         public async Task<byte[]> PageAsync(string id, int page)
         {
             using var response = await Client.GetAsync($"{Books}/{id}/pages/{page}", Ct);
@@ -104,10 +112,12 @@ public class OriginalsServerTests
         var originals = await setup.OriginalsAsync();
         Assert.Equal((2, 1, 0), (originals!["books"]!.GetValue<int>(), originals["smallerCopies"]!.GetValue<int>(), originals["readOnlyBooks"]!.GetValue<int>()));
         Assert.Equal(new[] { "Aldebaran 1.pdf", "Aldebaran 2.cbr" }.Sum(file => new FileInfo(Path.Combine(setup.Series, file)).Length), originals["originalBytes"]!.GetValue<long>());
+        Assert.Empty(await setup.ReplacedAsync());
         Assert.Equal(HttpStatusCode.Accepted, await setup.ReplaceAsync());
 
         async Task CheckAsync()
         {
+            Assert.Equal(converted, await setup.ReplacedAsync());
             Assert.Equal(["Aldebaran 1.cbz", "Aldebaran 2.cbz", "Aldebaran 3.cbz"], Directory.GetFiles(setup.Series).Select(Path.GetFileName).Order());
             Assert.Empty(Directory.Exists(setup.Stored) ? Directory.GetFiles(setup.Stored) : []);
             Assert.Equal(ids, await setup.IdsAsync());
@@ -129,6 +139,24 @@ public class OriginalsServerTests
         await CheckAsync();
         await setup.ScanAsync();
         await CheckAsync();
+    }
+
+    [Fact]
+    public async Task Books_replaced_before_it_was_noted_are_found_by_their_conversion()
+    {
+        using var setup = await StartAsync();
+        await setup.MakeWritableAsync();
+        Assert.Equal(HttpStatusCode.Accepted, await setup.ReplaceAsync());
+        var database = setup.Server.Services.GetRequiredService<StripWolf.Server.Persistence.Database>();
+        await database.WriteAsync(session =>
+        {
+            session.Exec("ALTER TABLE book_file_write DROP COLUMN original_replaced_date;");
+            StripWolf.Server.Persistence.Migrations.M0001Initial.PatchPreRelease(session);
+            StripWolf.Server.Persistence.Migrations.M0001Initial.PatchPreRelease(session);
+            return true;
+        }, Ct);
+        // the smaller copy of a CBR is not told from one of a CBZ
+        Assert.Equal(["Aldebaran 1"], await setup.ReplacedAsync());
     }
 
     [Fact]

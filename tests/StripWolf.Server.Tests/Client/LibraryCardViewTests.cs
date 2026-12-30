@@ -84,6 +84,10 @@ public class LibraryCardViewTests
             LibraryCardView.Conversion(new AdminLibraryDto { ConvertToCbz = true, WritePath = "" })); // non-admins do not see the path
         Assert.Equal("PDFs, comic EPUBs, ACBF files and solid CBR/CB7 to CBZ in the server's cache only (no write folder)",
             LibraryCardView.Conversion(new AdminLibraryDto { ConvertToCbz = true }));
+        Assert.Equal("PDFs, comic EPUBs, ACBF files, solid CBR/CB7 and other CBR/CB7/CBT to CBZ, stored in /extra/comics for the same books",
+            LibraryCardView.Conversion(new AdminLibraryDto { ConvertToCbz = true, WritePath = "/extra/comics", ConvertArchives = true }));
+        // without a place for the CBZs the other archives are not converted
+        Assert.DoesNotContain("other CBR", LibraryCardView.Conversion(new AdminLibraryDto { ConvertToCbz = true, ConvertArchives = true }));
         // text PDFs that are not listed are never converted
         Assert.DoesNotContain("text PDFs", LibraryCardView.Conversion(new AdminLibraryDto { ConvertToCbz = true, ConvertTextBooks = true }));
     }

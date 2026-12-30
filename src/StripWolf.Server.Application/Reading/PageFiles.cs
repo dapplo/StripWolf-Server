@@ -182,8 +182,9 @@ public sealed class PageFiles(
         }
     }
 
-    /// <summary>The CBZ the pages are read from in place of the book's own file: its smaller copy, or the converted CBZ of a solid archive or ACBF</summary>
-    private string? PagesCbz(BookFileInfo info) => info.Smaller || ConvertibleBooks.IsSequential(info) ? pdfPages.ConvertedFile(info) : null;
+    /// <summary>The CBZ the pages are read from in place of the book's own file: its smaller copy, or the converted CBZ of an archive or ACBF</summary>
+    private string? PagesCbz(BookFileInfo info) =>
+        info.Smaller || ConvertibleBooks.IsSequential(info) || (info.ConvertedFile is not null && ConvertibleBooks.IsPlainArchive(info)) ? pdfPages.ConvertedFile(info) : null;
 
     /// <summary>The format of a book's file, null when its media type names none</summary>
     public static BookFormat? FormatOf(BookFileInfo info) => BookFormats.FromMediaType(info.MediaType);

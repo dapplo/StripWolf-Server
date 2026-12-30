@@ -56,6 +56,17 @@ public sealed class ConversionQueueTests : IDisposable
     }
 
     [Fact]
+    public void Archives_that_are_not_solid_come_last_and_hold_up_no_other_work()
+    {
+        var queue = Queue();
+        queue.AddForLibrary("L", ["cbr 1", "cbr 2"], null, ConversionPriority.Archives);
+        Assert.False(queue.Busy);
+        queue.AddForLibrary("L", ["pdf"], null);
+        Assert.True(queue.Busy);
+        Assert.Equal(["pdf", "cbr 1", "cbr 2"], Drain(queue));
+    }
+
+    [Fact]
     public void While_paused_only_what_people_ask_for_is_taken()
     {
         var queue = Queue();

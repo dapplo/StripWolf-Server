@@ -111,6 +111,7 @@ public static class SearchRequestParser
         new(SearchField.BlackAndWhite, Family.Boolean, false, true, Extension: true),
         new(SearchField.Solid, Family.Boolean, false, true, Extension: true),
         new(SearchField.Converted, Family.Boolean, false, true, Extension: true),
+        new(SearchField.OriginalReplaced, Family.Boolean, false, true, Extension: true),
         new(SearchField.Uploaded, Family.Boolean, false, true, Extension: true),
         new(SearchField.DoublePage, Family.Boolean, false, true, Extension: true),
         // StripWolf extension for series and books: the API resolves the shelf with the caller's visible shelves

@@ -71,6 +71,7 @@ public sealed class BookSearchQuery
         new("read", Kind.Is, "readStatus", ["UNREAD", "IN_PROGRESS", "READ"]),
         new("solid", Kind.YesNo, "solid", YesNo, Expert: true),
         new("converted", Kind.YesNo, "converted", YesNo, Expert: true),
+        new("replaced", Kind.YesNo, "originalReplaced", YesNo, Expert: true),
         new("uploaded", Kind.YesNo, "uploaded", YesNo, Expert: true),
         new("double", Kind.YesNo, "doublePage", YesNo, Expert: true),
         new("deleted", Kind.YesNo, "deleted", YesNo, Expert: true),

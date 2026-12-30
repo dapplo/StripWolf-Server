@@ -124,6 +124,11 @@
                             }
                             <div class="option"><label class="check"><input type="checkbox" role="switch" @bind="_convertSolid" aria-describedby="lib-convert-solid-hint" data-testid="convert-solid-switch" /> @Text.ConvertSolidArchives</label>
                                 <span id="lib-convert-solid-hint" class="hint">@Text.ConvertSolidArchivesHint</span></div>
+                            @if (_convert)
+                            {
+                                <div class="option"><label class="check"><input type="checkbox" role="switch" @bind="_convertArchives" aria-describedby="lib-convert-archives-hint" data-testid="convert-archives-switch" /> @Text.ConvertArchives</label>
+                                    <span id="lib-convert-archives-hint" class="hint">@Text.ConvertArchivesHint</span></div>
+                            }
                         </fieldset>
                     </div>
                 }
@@ -210,7 +215,7 @@
 
     private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
     private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _hashPages, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
-        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _barcode = true, _ocr, _isbnLookup, _titleMatch, _writable, _writeDetails, _convert, _convertText, _includeText, _convertSolid = true,
+        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _barcode = true, _ocr, _isbnLookup, _titleMatch, _writable, _writeDetails, _convert, _convertText, _includeText, _convertSolid = true, _convertArchives,
         _watch = true;
     private readonly NumberEdit _settle = Number(2, 3600, null, 60);
     // 0 of the API: the server setting
@@ -314,7 +319,7 @@
         ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
         ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, MatchIsbnByTitle = _titleMatch, Writable = _writable,
         ConvertToCbz = _convert, WritePath = string.IsNullOrWhiteSpace(_writePath) ? null : _writePath.Trim(), ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
-        ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = Value(_settle), ScanDiskReads = Value(_diskReads), ScanWorkers = Value(_scanWorkers), ScanReadKilobytes = Value(_readKb), BackgroundPriority = _priority, WriteDetailsToFiles = _writeDetails, NamingLanguages = Languages(),
+        ConvertSolidArchives = _convertSolid, ConvertArchives = _convertArchives, WatchForChanges = _watch, WatchSettleSeconds = Value(_settle), ScanDiskReads = Value(_diskReads), ScanWorkers = Value(_scanWorkers), ScanReadKilobytes = Value(_readKb), BackgroundPriority = _priority, WriteDetailsToFiles = _writeDetails, NamingLanguages = Languages(),
     };
 
     // the scan test of the new library (docs/scan-speed.md): measured on its folders before it exists, the recommendation fills the fields
@@ -473,6 +478,7 @@
         _convertText = l.ConvertTextBooks;
         _includeText = l.IncludeTextBooks;
         _convertSolid = l.ConvertSolidArchives;
+        _convertArchives = l.ConvertArchives;
         _watch = l.WatchForChanges;
         _settle.Load(l.WatchSettleSeconds);
         _diskReads.Load(l.ScanDiskReads);
@@ -523,7 +529,7 @@
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
                 ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, MatchIsbnByTitle = _titleMatch, Writable = _writable, ConvertToCbz = _convert, WritePath = new Optional<string?>(writePath), ConvertTextBooks = _convertText,
-                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? Value(_settle) : null, ScanDiskReads = Value(_diskReads), ScanWorkers = Value(_scanWorkers), ScanReadKilobytes = Value(_readKb),
+                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, ConvertArchives = _convertArchives, WatchForChanges = _watch, WatchSettleSeconds = _watch ? Value(_settle) : null, ScanDiskReads = Value(_diskReads), ScanWorkers = Value(_scanWorkers), ScanReadKilobytes = Value(_readKb),
                 BackgroundPriority = _priority, WriteDetailsToFiles = _writeDetails, NamingLanguages = Languages(),
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);

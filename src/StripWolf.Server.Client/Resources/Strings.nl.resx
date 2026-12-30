@@ -723,6 +723,8 @@
   <data name="ConvertTextBooksHint" xml:space="preserve"><value>Pdf's die vooral tekst bevatten, worden afbeeldingen van hun pagina's. Tekst-EPUB's worden nooit omgezet.</value></data>
   <data name="ConvertSolidArchives" xml:space="preserve"><value>Solide CBR- en CB7-archieven omzetten naar CBZ</value></data>
   <data name="ConvertSolidArchivesHint" xml:space="preserve"><value>Solide RAR- en 7z-archieven moeten voor elke pagina vanaf het begin uitgepakt worden, wat traag is; de server zet ze één keer op de achtergrond om (met de optie hierboven in de schrijfmap, anders in zijn omzettingscache). Originelen worden nooit gewijzigd.</value></data>
+  <data name="ConvertArchives" xml:space="preserve"><value>Ook de overige CBR-, CB7- en CBT-archieven omzetten naar CBZ</value></data>
+  <data name="ConvertArchivesHint" xml:space="preserve"><value>Standaard uit. Alleen in CBZ-bestanden kan de server de gegevens van een boek schrijven. De pagina's worden ongewijzigd gekopieerd en de originelen blijven, dus de schrijfmap heeft ongeveer evenveel ruimte nodig als deze boeken nu innemen, tot je de originelen vervangt onder Bibliotheken, Omzettingen. Een grote bibliotheek duurt dagen; andere omzettingen gaan voor.</value></data>
   <data name="ConvertNeedsTarget" xml:space="preserve"><value>Omzetten naar CBZ heeft een plek nodig voor de CBZ-bestanden: stel een schrijfmap in, of maak de hoofdmap beschrijfbaar.</value></data>
   <data name="Upload" xml:space="preserve"><value>Uploaden</value></data>
   <data name="UploadTitle" xml:space="preserve"><value>Strips uploaden</value></data>
@@ -878,6 +880,9 @@
   <data name="ConversionQueuedToast_1" xml:space="preserve"><value>{0} wordt hierna omgezet</value></data>
   <data name="ConversionSource_SOLID_RAR" xml:space="preserve"><value>Solide RAR</value></data>
   <data name="ConversionSource_SOLID_7Z" xml:space="preserve"><value>Solide 7z</value></data>
+  <data name="ConversionSource_RAR" xml:space="preserve"><value>RAR</value></data>
+  <data name="ConversionSource_7Z" xml:space="preserve"><value>7z</value></data>
+  <data name="ConversionSource_TAR" xml:space="preserve"><value>TAR</value></data>
   <data name="ConversionSource_ACBF" xml:space="preserve"><value>ACBF</value></data>
   <data name="ConversionSource_SMALLER" xml:space="preserve"><value>Te groot boek</value></data>
   <data name="ConversionKind_LIBRARY" xml:space="preserve"><value>Naar de bibliotheek</value></data>
@@ -1189,6 +1194,7 @@
   <data name="MediaStatusField" xml:space="preserve"><value>Bestandsstatus</value></data>
   <data name="SolidField" xml:space="preserve"><value>Solide RAR/7z-archief</value></data>
   <data name="ConvertedField" xml:space="preserve"><value>Omgezet door de server</value></data>
+  <data name="OriginalReplacedField" xml:space="preserve"><value>Origineel vervangen door CBZ</value></data>
   <data name="UploadedField" xml:space="preserve"><value>Geüpload</value></data>
   <data name="DoublePageField" xml:space="preserve"><value>Heeft dubbele pagina's</value></data>
   <data name="InTrashField" xml:space="preserve"><value>In de prullenbak</value></data>
@@ -1429,6 +1435,7 @@
   <data name="LibraryCard_Conversion_10" xml:space="preserve"><value>{0} naar CBZ, opgeslagen in {1} voor dezelfde boeken</value></data>
   <data name="LibraryCard_Conversion_11" xml:space="preserve"><value>{0} naar CBZ, alleen in de cache van de server (geen schrijfmap)</value></data>
   <data name="LibraryCard_Conversion_12" xml:space="preserve"><value>{0} naar CBZ, alleen in de cache van de server</value></data>
+  <data name="LibraryCard_Conversion_13" xml:space="preserve"><value>overige CBR/CB7/CBT</value></data>
   <data name="LibraryCard_Metadata_1" xml:space="preserve"><value>ComicInfo</value></data>
   <data name="LibraryCard_Metadata_2" xml:space="preserve"><value>EPUB</value></data>
   <data name="LibraryCard_Metadata_3" xml:space="preserve"><value>lokale afbeeldingen</value></data>

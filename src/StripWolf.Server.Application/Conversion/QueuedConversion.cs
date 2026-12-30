@@ -1,12 +1,15 @@
 namespace StripWolf.Server.Application.Conversion;
 
-/// <summary>Who waits for a conversion: an explicit request first, then a reader who opened the book, then library conversions, then conversions ahead of time</summary>
+/// <summary>Who waits for a conversion: an explicit request first, then a reader who opened the book, then library conversions, then conversions ahead of time, and last the archives that read well as they are</summary>
 public enum ConversionPriority
 {
     Requested = 0,
     Reading = 1,
     Library = 2,
     AheadOfTime = 3,
+
+    /// <summary>Library conversions of archives that are not solid: possibly the whole library, which takes days, so other work does not wait for them</summary>
+    Archives = 4,
 }
 
 /// <summary>
