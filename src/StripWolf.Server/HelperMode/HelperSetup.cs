@@ -12,9 +12,12 @@ internal sealed class HelperSetup(IHelperServer server, IHelperStore store, Help
 
     public bool CanAsk => input is not null;
 
-    /// <summary>The settings to work with, stored; null (after saying why) when something is missing</summary>
+    /// <summary>
+    /// The settings to work with: the stored ones, else pairs with a server and stores what it answered; null (after saying why) when something
+    /// is missing
+    /// </summary>
     /// <exception cref="HelperServerException">The server cannot be reached, or refused the code given as an option.</exception>
-    public async Task<HelperSettings?> GetAsync(CancellationToken cancellationToken)
+    public async Task<HelperSettings?> GetOrPairAsync(CancellationToken cancellationToken)
     {
         // what the options ask for is done once: later rounds (the server removed this helper) ask
         var settings = _paired || !(arguments.Setup || arguments.Code is not null) ? store.Load() : null;

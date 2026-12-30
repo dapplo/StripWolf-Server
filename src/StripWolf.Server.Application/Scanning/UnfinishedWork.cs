@@ -16,7 +16,7 @@ public sealed class UnfinishedWork(TaskQueue queue, ILibraryRepository libraries
 {
     /// <summary>
     /// Queues the passes of <paramref name="library"/> (those <paramref name="only"/> accepts, else all) that have something to do;
-    /// returns them
+    /// returns them. The barcode and OCR searches with nothing to do show their counts on the library's last task instead.
     /// </summary>
     public async Task<List<ServerTask>> QueueAsync(Library library, CancellationToken cancellationToken, Func<ServerTask, bool>? only = null)
     {
@@ -26,7 +26,7 @@ public sealed class UnfinishedWork(TaskQueue queue, ILibraryRepository libraries
             // left to the scan, which looks for the library's work when it ends
             return queued;
         }
-        foreach (var (task, hasWork) in Passes(library))
+        foreach (var (task, hasWork, showDone) in Passes(library))
         {
             if ((only is not null && !only(task)) || queue.IsQueued(task.Key))
             {
@@ -36,6 +36,10 @@ public sealed class UnfinishedWork(TaskQueue queue, ILibraryRepository libraries
             try
             {
                 found = await hasWork(cancellationToken);
+                if (!found && showDone is not null)
+                {
+                    await showDone(cancellationToken);
+                }
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -72,26 +76,31 @@ public sealed class UnfinishedWork(TaskQueue queue, ILibraryRepository libraries
         }
     }
 
-    /// <summary>The passes in the order they were always queued in (their tier decides when they run)</summary>
-    private IEnumerable<(ServerTask Task, Func<CancellationToken, Task<bool>> HasWork)> Passes(Library library)
+    /// <summary>
+    /// The passes in the order they were always queued in (their tier decides when they run): how to ask whether there is work, and for some
+    /// what to show when there is none
+    /// </summary>
+    private IEnumerable<(ServerTask Task, Func<CancellationToken, Task<bool>> HasWork, Func<CancellationToken, Task>? ShowDone)> Passes(Library library)
     {
         // resolved here: these services depend on the scanner, which depends on this class
         var scanner = services.GetRequiredService<LibraryScanner>();
-        yield return (new AnalyzePendingTask(library.Id), token => scanner.HasBooksToAnalyzeAsync(library, token));
-        yield return (new HashLibraryTask(library.Id), token => scanner.HasFilesToHashAsync(library, token));
-        yield return (new ConvertLibraryTask(library.Id), token => services.GetRequiredService<LibraryConversions>().HasWorkAsync(library, token));
-        yield return (new ApplyIdentificationFileTask(library.Id), token => services.GetRequiredService<Identification.KnownIdentificationService>().HasWorkAsync(library, token));
-        yield return (new ReadBarcodesTask(library.Id), token => services.GetRequiredService<Barcodes.BarcodeService>().HasWorkAsync(library, token));
-        yield return (new HashPagesTask(library.Id), token => services.GetRequiredService<PageHashes.PageHashService>().HasWorkAsync(library, token));
-        yield return (new RemakeCoversTask(library.Id), token => services.GetRequiredService<Covers.CoverService>().HasOutdatedCoversAsync(library, token));
-        yield return (new CropWideCoversTask(library.Id), token => services.GetRequiredService<Covers.CoverService>().HasWideCoversAsync(library, token));
-        yield return (new ReadPanelsTask(library.Id), token => services.GetRequiredService<Panels.PanelService>().HasWorkAsync(library, token));
-        yield return (new ReadIsbnTextTask(library.Id), token => services.GetRequiredService<Ocr.OcrService>().HasWorkAsync(library, token));
-        yield return (new LookupIsbnTask(library.Id), token => services.GetRequiredService<IsbnLookup.IsbnLookupService>().HasWorkAsync(library, token));
-        yield return (new MatchIsbnByTitleTask(library.Id), token => services.GetRequiredService<IsbnLookup.TitleMatchService>().HasWorkAsync(library, token));
-        yield return (new FillMatchedIssuesTask(library.Id), token => services.GetRequiredService<IsbnLookup.SeriesMatchService>().HasWorkAsync(library, token));
-        yield return (new FindIssueListsTask(library.Id), token => services.GetRequiredService<IsbnLookup.VolumeSearchService>().HasWorkAsync(library, token));
-        yield return (new FindMissingBooksTask(library.Id), token => services.GetRequiredService<MissingBooks.MissingBooksService>().HasWorkAsync(library, token));
-        yield return (new WriteDetailsTask(library.Id), token => services.GetRequiredService<FileDetails.FileDetailsService>().HasWorkAsync(library, token));
+        yield return (new AnalyzePendingTask(library.Id), token => scanner.HasBooksToAnalyzeAsync(library, token), null);
+        yield return (new HashLibraryTask(library.Id), token => scanner.HasFilesToHashAsync(library, token), null);
+        yield return (new ConvertLibraryTask(library.Id), token => services.GetRequiredService<LibraryConversions>().HasWorkAsync(library, token), null);
+        yield return (new ApplyIdentificationFileTask(library.Id), token => services.GetRequiredService<Identification.KnownIdentificationService>().HasWorkAsync(library, token), null);
+        yield return (new ReadBarcodesTask(library.Id), token => services.GetRequiredService<Barcodes.BarcodeService>().HasWorkAsync(library, token),
+            token => services.GetRequiredService<Barcodes.BarcodeService>().ShowCountsAsync(library, token));
+        yield return (new HashPagesTask(library.Id), token => services.GetRequiredService<PageHashes.PageHashService>().HasWorkAsync(library, token), null);
+        yield return (new RemakeCoversTask(library.Id), token => services.GetRequiredService<Covers.CoverService>().HasOutdatedCoversAsync(library, token), null);
+        yield return (new CropWideCoversTask(library.Id), token => services.GetRequiredService<Covers.CoverService>().HasWideCoversAsync(library, token), null);
+        yield return (new ReadPanelsTask(library.Id), token => services.GetRequiredService<Panels.PanelService>().HasWorkAsync(library, token), null);
+        yield return (new ReadIsbnTextTask(library.Id), token => services.GetRequiredService<Ocr.OcrService>().HasWorkAsync(library, token),
+            token => services.GetRequiredService<Ocr.OcrService>().ShowCountsAsync(library, token));
+        yield return (new LookupIsbnTask(library.Id), token => services.GetRequiredService<IsbnLookup.IsbnLookupService>().HasWorkAsync(library, token), null);
+        yield return (new MatchIsbnByTitleTask(library.Id), token => services.GetRequiredService<IsbnLookup.TitleMatchService>().HasWorkAsync(library, token), null);
+        yield return (new FillMatchedIssuesTask(library.Id), token => services.GetRequiredService<IsbnLookup.SeriesMatchService>().HasWorkAsync(library, token), null);
+        yield return (new FindIssueListsTask(library.Id), token => services.GetRequiredService<IsbnLookup.VolumeSearchService>().HasWorkAsync(library, token), null);
+        yield return (new FindMissingBooksTask(library.Id), token => services.GetRequiredService<MissingBooks.MissingBooksService>().HasWorkAsync(library, token), null);
+        yield return (new WriteDetailsTask(library.Id), token => services.GetRequiredService<FileDetails.FileDetailsService>().HasWorkAsync(library, token), null);
     }
 }

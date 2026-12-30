@@ -85,8 +85,12 @@ public interface IScanRepository
     /// </summary>
     Task<bool> SaveComicInfoAsync(string bookId, ComicInfoInput? input, CancellationToken cancellationToken = default);
 
-    /// <summary>Stores the file hash (XXH128 hex) of a book</summary>
-    Task<bool> SetFileHashAsync(string bookId, string fileHash, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Stores the file hash (XXH128 hex) of a book, with what the hash tells: a book of a labelled series that was deleted for good is back
+    /// (its series gets the labels again), or a file the server had written was replaced by someone else (the record of that write goes).
+    /// Returns whether the stored hash changed.
+    /// </summary>
+    Task<bool> ApplyFileHashAsync(string bookId, string fileHash, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// A new book whose file hash equals the hash of a book in the trash, with no other live copy and no state of its own yet: the

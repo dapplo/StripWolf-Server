@@ -58,7 +58,7 @@ public sealed class TemperatureGuard(ITemperatureSensors sensors, BackgroundPaus
     /// </summary>
     public override Task StartAsync(CancellationToken cancellationToken)
     {
-        Check();
+        CheckAndApply();
         return base.StartAsync(cancellationToken);
     }
 
@@ -69,7 +69,7 @@ public sealed class TemperatureGuard(ITemperatureSensors sensors, BackgroundPaus
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                Check();
+                CheckAndApply();
             }
         }
         catch (OperationCanceledException)
@@ -79,7 +79,7 @@ public sealed class TemperatureGuard(ITemperatureSensors sensors, BackgroundPaus
     }
 
     /// <summary>Reads the temperature once and moves the guard to the level it calls for (also for tests)</summary>
-    public HeatState Check()
+    public HeatState CheckAndApply()
     {
         IReadOnlyList<TemperatureSensor> readings;
         double? shutdown;

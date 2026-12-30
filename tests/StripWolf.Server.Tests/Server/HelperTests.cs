@@ -105,7 +105,7 @@ public partial class HelperTests
             _sensors.Celsius = celsius;
             for (var reading = 0; reading < TemperatureGuard.CoolReadings; reading++)
             {
-                Server.Services.GetRequiredService<TemperatureGuard>().Check();
+                Server.Services.GetRequiredService<TemperatureGuard>().CheckAndApply();
             }
         }
 
@@ -236,11 +236,11 @@ public partial class HelperTests
         Assert.True(HelperArguments.TryParse(["--server", "localhost", "--code", await setup.CodeAsync(), "--name", "Tower", "--map", $"{root}={(mounted ? root : "")}"],
             out var arguments, out var error), error);
         var server = provider.GetRequiredService<IHelperServer>();
-        var settings = await new HelperSetup(server, store, arguments, null, TextWriter.Null).GetAsync(Ct);
+        var settings = await new HelperSetup(server, store, arguments, null, TextWriter.Null).GetOrPairAsync(Ct);
         Assert.NotNull(settings);
         // the next start needs no option
         Assert.True(HelperArguments.TryParse([], out var none, out _));
-        var stored = await new HelperSetup(server, store, none, null, TextWriter.Null).GetAsync(Ct);
+        var stored = await new HelperSetup(server, store, none, null, TextWriter.Null).GetOrPairAsync(Ct);
         Assert.Equal((settings.Server, settings.Key), (stored!.Server, stored.Key));
         Assert.Equal(settings.Folders, stored.Folders);
 
@@ -499,12 +499,12 @@ public partial class HelperTests
         Assert.True(HelperArguments.TryParse([], out var none, out _));
         var server = provider.GetRequiredService<IHelperServer>();
         // nobody to ask
-        Assert.Null(await new HelperSetup(server, store, none, null, TextWriter.Null).GetAsync(Ct));
+        Assert.Null(await new HelperSetup(server, store, none, null, TextWriter.Null).GetOrPairAsync(Ct));
 
         var code = await setup.CodeAsync();
         var output = new StringWriter();
         var answers = new StringReader(string.Join('\n', "not an address at all", "localhost", "2222-2222", code, "/no/such/folder", $"\"{setup.Server.LibraryPath}\""));
-        var settings = await new HelperSetup(server, store, none, answers, output).GetAsync(Ct);
+        var settings = await new HelperSetup(server, store, none, answers, output).GetOrPairAsync(Ct);
         Assert.Equal([new HelperFolderPair(setup.Server.LibraryPath, setup.Server.LibraryPath)], settings!.Folders);
         Assert.Contains("There is no folder /no/such/folder here.", output.ToString(), StringComparison.Ordinal);
         Assert.Contains("The code is invalid or has expired.", output.ToString(), StringComparison.Ordinal);

@@ -10,18 +10,17 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// <c>DataPath</c>. Nothing here touches the database; the two disk caches know their size; the thumbnail and upload folders are
 /// walked at most once a minute (thousands of covers on a slow disk), so pressing "Refresh" repeatedly costs nothing.
 /// </summary>
-public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance database, CacheFolders caches, IdleTrimmer trimmer, TimeProvider clock,
+public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance database, CacheFolders caches, IdleTrimmer trimmer, ProcessorLoad load, TimeProvider clock,
     IComicFiles comicFiles, TemperatureGuard? heat = null)
 {
     private static readonly TimeSpan FolderSizesValid = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan RecentCpuWindow = TimeSpan.FromHours(1);
 
     private readonly Lock _lock = new();
     private FolderSizes? _folders;
-    private (DateTimeOffset At, TimeSpan Cpu)? _lastCpuSample;
 
     private sealed record FolderSizes(DateTimeOffset MeasuredAt, long ThumbnailsBytes, int ThumbnailsFiles, long UploadsBytes);
 
+    /// <summary>What the server uses now; asking changes nothing for others who ask</summary>
     public ServerStatusReport Get()
     {
         var now = clock.GetUtcNow();
@@ -35,17 +34,7 @@ public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance databas
         }
         var processors = Environment.ProcessorCount;
         var cpu = process.TotalProcessorTime;
-        double? recentPercent = null;
-        double? recentSeconds = null;
-        lock (_lock)
-        {
-            if (_lastCpuSample is { } last && now - last.At is var window && window > TimeSpan.FromSeconds(1) && window <= RecentCpuWindow)
-            {
-                recentPercent = Percent(cpu - last.Cpu, window, processors);
-                recentSeconds = window.TotalSeconds;
-            }
-            _lastCpuSample = (now, cpu);
-        }
+        var recent = load.Recent();
 
         var gc = GC.GetGCMemoryInfo();
         var trimmedAt = trimmer.LastTrimAt;
@@ -91,7 +80,7 @@ public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance databas
             StartedAt: startedAt.UtcDateTime,
             UptimeSeconds: Math.Round(uptime.TotalSeconds),
             Processors: processors,
-            Cpu: new ServerCpu(Math.Round(cpu.TotalSeconds, 1), Percent(cpu, uptime, processors), recentPercent, recentSeconds is { } s ? Math.Round(s) : null),
+            Cpu: new ServerCpu(Math.Round(cpu.TotalSeconds, 1), Percent(cpu, uptime, processors), recent is { } r ? Percent(r.Cpu, r.Window, processors) : null, recent is { } w ? Math.Round(w.Window.TotalSeconds) : null),
             Memory: memory,
             Storage: storage,
             Temperature: heat?.Report);

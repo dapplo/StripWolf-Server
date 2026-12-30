@@ -85,7 +85,7 @@ internal static class HelperHost
             HelperSettings? settings;
             try
             {
-                settings = await setup.GetAsync(cancellationToken);
+                settings = await setup.GetOrPairAsync(cancellationToken);
             }
             catch (HelperServerException exception)
             {

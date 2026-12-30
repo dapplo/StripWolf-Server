@@ -1914,7 +1914,7 @@ on "Refresh"; it does not poll.
   "startedAt": "2026-12-12T17:02:11Z",
   "uptimeSeconds": 2741,
   "processors": 4,
-  "cpu": { "totalSeconds": 312.4, "averagePercent": 2.8, "recentPercent": 0.1, "recentSeconds": 95 },
+  "cpu": { "totalSeconds": 312.4, "averagePercent": 2.8, "recentPercent": 0.1, "recentSeconds": 58 },
   "memory": {
     "workingSetBytes": 82313216, "peakWorkingSetBytes": 412000256,
     "managedHeapBytes": 6029312, "managedCommittedBytes": 11534336,
@@ -1958,8 +1958,8 @@ on "Refresh"; it does not poll.
   minus `inactiveFileCacheBytes`), the rest is kernel memory. `databaseCachedBytes`: how much of the file cache is the database
   and its `-wal` file (Linux `mincore`, reads nothing from the disk; it stays cached when memory is given back while the setting
   `KeepDatabaseCached` is on), null where it cannot be told. `limitBytes`: the group's memory limit, null without one.
-- `cpu.averagePercent`: processor time since the start in percent of all processors; `recentPercent` the same since the previous
-  `GET admin/server` (at most an hour ago, null otherwise), over `recentSeconds`.
+- `cpu.averagePercent`: processor time since the start in percent of all processors; `recentPercent` the same over the last
+  minute (`recentSeconds`, less just after the start), however often somebody asks; both null in the first second.
 - `storage.databaseWalBytes`: the `-wal` and `-shm` files next to the database. `freeBytes`, `totalBytes`: the data folder's volume
   (0 when unknown).
 - `temperature`: the temperature guard (`docs/architecture.md`, "Temperature guard"). `state.level`: `NORMAL`, `SLOW` (background work

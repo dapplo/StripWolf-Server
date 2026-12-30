@@ -94,7 +94,7 @@ public sealed class PageHashService(
                         Yield(libraryId);
                         return;
                     }
-                    await ReadCrcsAsync(library, bookId, cancellationToken);
+                    await ReadAndStoreCrcsAsync(library, bookId, cancellationToken);
                     crcBooks++;
                     progress?.MaintenanceBookDone();
                 }
@@ -142,7 +142,7 @@ public sealed class PageHashService(
     }
 
     /// <summary>Stores the CRC-32 of a book's pages from its archive's entry list (nothing is decompressed)</summary>
-    internal async Task ReadCrcsAsync(Library library, string bookId, CancellationToken cancellationToken)
+    internal async Task ReadAndStoreCrcsAsync(Library library, string bookId, CancellationToken cancellationToken)
     {
         var crcs = new Dictionary<string, uint>(StringComparer.Ordinal);
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is { MediaStatus: "READY" } info

@@ -34,8 +34,8 @@ public sealed record ServerStatusDto(
 /// <summary>Processor time of the server process</summary>
 /// <param name="TotalSeconds">Processor seconds used since the start (all threads)</param>
 /// <param name="AveragePercent">Average since the start, in percent of all processors</param>
-/// <param name="RecentPercent">Average since the previous request of this endpoint (at most an hour ago), in percent of all processors; null on the first request</param>
-/// <param name="RecentSeconds">The length of that interval in seconds; null with <paramref name="RecentPercent"/></param>
+/// <param name="RecentPercent">Average of the last minute, in percent of all processors; null in the first second after the start</param>
+/// <param name="RecentSeconds">The seconds it covers (less than a minute just after the start); null with <paramref name="RecentPercent"/></param>
 public sealed record ServerCpuDto(double TotalSeconds, double AveragePercent, double? RecentPercent, double? RecentSeconds);
 
 /// <summary>Memory of the server process</summary>

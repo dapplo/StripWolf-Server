@@ -38,26 +38,24 @@ public sealed class BarcodeService(
     TimeProvider clock,
     ILogger<BarcodeService> logger)
 {
+    /// <summary>Whether a run would find books to search (<see cref="Scanning.UnfinishedWork"/>)</summary>
+    public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken) =>
+        Searches(library) && (await barcodes.ListPendingAsync(library.Id, search.Version, cancellationToken)).Count > 0;
+
     /// <summary>
-    /// Whether a run would find books to search (<see cref="Scanning.UnfinishedWork"/>). Like a run that finds none, it shows the
-    /// library's whole stored search on its last task when there is nothing to search (deleted books leave the counts).
+    /// Shows the library's whole stored search on its last task, when there is one: with nothing left to search the task still shows where
+    /// the search stands (deleted books leave the counts)
     /// </summary>
-    public async Task<bool> HasWorkAsync(Library library, CancellationToken cancellationToken)
+    public async Task ShowCountsAsync(Library library, CancellationToken cancellationToken)
     {
-        if (library is not { Unavailable: false, ImportBarcodeIsbn: true })
-        {
-            return false;
-        }
-        if ((await barcodes.ListPendingAsync(library.Id, search.Version, cancellationToken)).Count > 0)
-        {
-            return true;
-        }
-        if (progressTracker.Find(library.Id) is { } current)
+        if (Searches(library) && progressTracker.Find(library.Id) is { } current)
         {
             current.BarcodesStarted(await barcodes.CountAsync(library.Id, search.Version, cancellationToken));
         }
-        return false;
     }
+
+    /// <summary>The library wants this search</summary>
+    private static bool Searches(Library library) => library is { Unavailable: false, ImportBarcodeIsbn: true };
 
     /// <summary>
     /// Searches the covers of the library's books that need it, <see cref="IdentificationWorkers.Books"/> at the same time. Returns
@@ -90,7 +88,7 @@ public sealed class BarcodeService(
         var current = progressTracker.Find(libraryId);
         if (pending.Count == 0)
         {
-            current?.BarcodesStarted(await barcodes.CountAsync(libraryId, search.Version, cancellationToken));
+            await ShowCountsAsync(library, cancellationToken);
             return;
         }
         var own = current is null;

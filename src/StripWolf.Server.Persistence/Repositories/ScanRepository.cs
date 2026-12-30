@@ -811,7 +811,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
     /// record's labels back and the record goes. The hash of a file the server wrote into itself (<c>book_file_write</c>) keeps the
     /// book's hash from before that write; any other hash means someone else replaced the file, and the record of the write goes.
     /// </summary>
-    public Task<bool> SetFileHashAsync(string bookId, string fileHash, CancellationToken cancellationToken = default)
+    public Task<bool> ApplyFileHashAsync(string bookId, string fileHash, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
