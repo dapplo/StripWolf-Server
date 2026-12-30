@@ -31,7 +31,6 @@ public class ServerStatusTests
         Assert.True(status["processors"]!.GetValue<int>() >= 1);
         Assert.True(status["uptimeSeconds"]!.GetValue<double>() >= 0);
         Assert.True(status["cpu"]!["totalSeconds"]!.GetValue<double>() > 0);
-        Assert.Null(status["cpu"]!["recentPercent"]);
 
         var memory = status["memory"]!;
         Assert.True(memory["workingSetBytes"]!.GetValue<long>() > 0);
@@ -63,11 +62,14 @@ public class ServerStatusTests
         Assert.True(storage["convertedCacheMaxBytes"]!.GetValue<long>() > 0);
         Assert.True(storage["totalBytes"]!.GetValue<long>() >= storage["freeBytes"]!.GetValue<long>());
 
-        // the second request reports the processor use since the first
+        // the processor use of the last minute, however often somebody asks
         await Task.Delay(1100, Ct);
-        var again = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/server", Ct));
-        Assert.NotNull(again["cpu"]!["recentPercent"]);
-        Assert.True(again["cpu"]!["recentSeconds"]!.GetValue<double>() >= 1);
+        for (var request = 0; request < 2; request++)
+        {
+            var again = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/server", Ct));
+            Assert.NotNull(again["cpu"]!["recentPercent"]);
+            Assert.InRange(again["cpu"]!["recentSeconds"]!.GetValue<double>(), 1, 70);
+        }
     }
 
     [Fact]

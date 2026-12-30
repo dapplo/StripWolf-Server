@@ -212,13 +212,13 @@ public sealed class TemperatureGuardTests : IDisposable
         var throttle = new BackgroundThrottle(new ServerActivity(options, TimeProvider.System), TimeProvider.System, 4, pause);
         var fast = SearchSpeeds.Books(SearchSpeeds.Fast, Environment.ProcessorCount);
 
-        Assert.Equal(HeatLevels.Normal, guard.Check().Level);
+        Assert.Equal(HeatLevels.Normal, guard.CheckAndApply().Level);
         Assert.Equal(fast, workers.Books);
         Assert.Equal(4, throttle.Allowed);
 
         // warm: one book at a time
         sensors.Celsius = 76;
-        var slow = guard.Check();
+        var slow = guard.CheckAndApply();
         Assert.Equal(new HeatState(HeatLevels.Slow, 76, "coretemp Package id 0", 75, 85, 5, slow.Since, 30), slow);
         Assert.NotNull(slow.Since);
         Assert.True(pause.SlowedForHeat);
@@ -229,7 +229,7 @@ public sealed class TemperatureGuardTests : IDisposable
 
         // hot: paused, and an admin's resume does not end it
         sensors.Celsius = 86;
-        Assert.Equal(HeatLevels.Paused, guard.Check().Level);
+        Assert.Equal(HeatLevels.Paused, guard.CheckAndApply().Level);
         Assert.True(pause.IsPaused);
         Assert.Null(pause.PausedSince);
         await pause.ResumeAsync(Ct);
@@ -240,25 +240,25 @@ public sealed class TemperatureGuardTests : IDisposable
 
         // cooled to just below the pause threshold: three readings later slow, the waiting work goes on
         sensors.Celsius = 79;
-        guard.Check();
-        guard.Check();
+        guard.CheckAndApply();
+        guard.CheckAndApply();
         Assert.True(pause.IsPaused);
-        Assert.Equal(HeatLevels.Slow, guard.Check().Level);
+        Assert.Equal(HeatLevels.Slow, guard.CheckAndApply().Level);
         await waiting.WaitAsync(TimeSpan.FromSeconds(5), Ct);
         Assert.False(pause.IsPaused);
         Assert.Equal(1, workers.Books);
 
         // cool: full speed again
         sensors.Celsius = 60;
-        Assert.Equal(20, guard.Check().StepsBackInSeconds);
-        Assert.Equal(10, guard.Check().StepsBackInSeconds);
+        Assert.Equal(20, guard.CheckAndApply().StepsBackInSeconds);
+        Assert.Equal(10, guard.CheckAndApply().StepsBackInSeconds);
         // a warm reading in between: the whole time again
         sensors.Celsius = 72;
-        Assert.Null(guard.Check().StepsBackInSeconds);
+        Assert.Null(guard.CheckAndApply().StepsBackInSeconds);
         sensors.Celsius = 60;
-        Assert.Equal(20, guard.Check().StepsBackInSeconds);
-        Assert.Equal(10, guard.Check().StepsBackInSeconds);
-        var normal = guard.Check();
+        Assert.Equal(20, guard.CheckAndApply().StepsBackInSeconds);
+        Assert.Equal(10, guard.CheckAndApply().StepsBackInSeconds);
+        var normal = guard.CheckAndApply();
         Assert.Null(normal.StepsBackInSeconds);
         Assert.Equal(HeatLevels.Normal, normal.Level);
         Assert.Null(normal.Since);
@@ -274,11 +274,11 @@ public sealed class TemperatureGuardTests : IDisposable
         var pause = new BackgroundPause(new MemorySettings(), TimeProvider.System, NullLogger<BackgroundPause>.Instance);
         var guard = new TemperatureGuard(sensors, pause, options, TimeProvider.System, NullLogger<TemperatureGuard>.Instance);
         await pause.PauseAsync(Ct);
-        guard.Check();
+        guard.CheckAndApply();
         sensors.Celsius = 40;
-        guard.Check();
-        guard.Check();
-        Assert.Equal(HeatLevels.Normal, guard.Check().Level);
+        guard.CheckAndApply();
+        guard.CheckAndApply();
+        Assert.Equal(HeatLevels.Normal, guard.CheckAndApply().Level);
         // cooled down, but the admin's pause holds
         Assert.True(pause.IsPaused);
         await pause.ResumeAsync(Ct);
@@ -293,18 +293,18 @@ public sealed class TemperatureGuardTests : IDisposable
         var pause = new BackgroundPause(new MemorySettings(), TimeProvider.System, NullLogger<BackgroundPause>.Instance);
         var guard = new TemperatureGuard(sensors, pause, options, TimeProvider.System, NullLogger<TemperatureGuard>.Instance);
 
-        Assert.Equal(HeatLevels.Paused, guard.Check().Level);
+        Assert.Equal(HeatLevels.Paused, guard.CheckAndApply().Level);
         Assert.Equal((90, HeatLimitSources.Synology, "hwmon:coretemp/temp1"), (guard.Report.Limit, guard.Report.LimitSource, guard.Report.SensorId));
         Assert.Equal((70, 80), (guard.State.SlowAt, guard.State.PauseAt));
 
         // the settings are read at every reading
         options.HeatPauseCelsius = 88;
         options.HeatSlowCelsius = 80;
-        Assert.Equal(HeatLevels.Paused, guard.Check().Level);
+        Assert.Equal(HeatLevels.Paused, guard.CheckAndApply().Level);
         Assert.Equal((80, 88), (guard.State.SlowAt, guard.State.PauseAt));
 
         options.HeatGuard = false;
-        Assert.Equal(HeatLevels.Off, guard.Check().Level);
+        Assert.Equal(HeatLevels.Off, guard.CheckAndApply().Level);
         Assert.False(pause.IsPaused);
         Assert.False(pause.SlowedForHeat);
     }
@@ -315,7 +315,7 @@ public sealed class TemperatureGuardTests : IDisposable
         var pause = new BackgroundPause(new MemorySettings(), TimeProvider.System, NullLogger<BackgroundPause>.Instance);
         var guard = new TemperatureGuard(new SysfsTemperatureSensors(Path.Combine(_root, "missing"), null), pause, new StripWolfOptions(),
             TimeProvider.System, NullLogger<TemperatureGuard>.Instance);
-        var state = guard.Check();
+        var state = guard.CheckAndApply();
         Assert.Equal(HeatLevels.NoSensor, state.Level);
         Assert.Null(state.Celsius);
         Assert.Equal((75, 85), (state.SlowAt, state.PauseAt));
@@ -329,7 +329,7 @@ public sealed class TemperatureGuardTests : IDisposable
         var sensors = new FakeSensors { Celsius = 80 };
         var pause = new BackgroundPause(new MemorySettings(), TimeProvider.System, NullLogger<BackgroundPause>.Instance);
         var guard = new TemperatureGuard(sensors, pause, new StripWolfOptions(), TimeProvider.System, NullLogger<TemperatureGuard>.Instance);
-        Assert.Equal(HeatLevels.Slow, guard.Check().Level);
+        Assert.Equal(HeatLevels.Slow, guard.CheckAndApply().Level);
         var threads = new BackgroundThreads(4, pause);
 
         await threads.Run(() => Thread.Sleep(300), Ct);
@@ -340,9 +340,9 @@ public sealed class TemperatureGuardTests : IDisposable
 
         // cool again: no rest
         sensors.Celsius = 50;
-        guard.Check();
-        guard.Check();
-        Assert.Equal(HeatLevels.Normal, guard.Check().Level);
+        guard.CheckAndApply();
+        guard.CheckAndApply();
+        Assert.Equal(HeatLevels.Normal, guard.CheckAndApply().Level);
         await threads.Run(() => Thread.Sleep(300), Ct);
         watch.Restart();
         await threads.Run(() => { }, Ct);

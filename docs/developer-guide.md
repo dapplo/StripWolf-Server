@@ -166,6 +166,9 @@ are only in the StripWolf API. It needs its twin in the StripWolf API, and
    `PendingTasks` (a task a person asked for, which nothing in the database shows).
 5. `Client/Services/Text.cs`: `TaskType` and `TaskHint`, with their texts. `Client/Logic/BackgroundWorkView.cs` when it reports progress.
 
+A name says when a method also changes something: `ReadAndStoreCrcsAsync`, `CheckAndApply`, `GetOrPairAsync`. Methods named `Get`, `Has` or
+`Is` should only answer.
+
 A long task gives way to more important ones (`TaskQueue.GiveWay`) and stops for readers and pauses, see
 [Readers before background work](architecture.md#readers-before-background-work).
 

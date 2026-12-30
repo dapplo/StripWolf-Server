@@ -327,6 +327,8 @@ public static class Composition
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());
+        services.AddSingleton<ProcessorLoad>();
+        services.AddHostedService(provider => provider.GetRequiredService<ProcessorLoad>());
         services.AddSingleton<ServerStatus>();
         // Backups of the database (docs/backup.md); the restart a restore needs is done by Program's loop
         services.AddSingleton<ServerRestart>();

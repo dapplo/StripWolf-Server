@@ -225,7 +225,7 @@ public sealed class PanelService(
                         queue.GiveWay(new ReadPanelsTask(libraryId));
                         return;
                     }
-                    if (await ReadAcbfPanelsAsync(library, bookId, cancellationToken))
+                    if (await ReadAndStoreAcbfPanelsAsync(library, bookId, cancellationToken))
                     {
                         withPanels++;
                     }
@@ -253,7 +253,7 @@ public sealed class PanelService(
     /// Stores the panels of a book's ACBF document; true when it has any. Also marks a book without ACBF (or one whose file cannot be
     /// read) as read, so it is not looked at again until it is analyzed again.
     /// </summary>
-    internal async Task<bool> ReadAcbfPanelsAsync(Library library, string bookId, CancellationToken cancellationToken)
+    internal async Task<bool> ReadAndStoreAcbfPanelsAsync(Library library, string bookId, CancellationToken cancellationToken)
     {
         var found = new Dictionary<int, IReadOnlyList<Panel>>();
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is { MediaStatus: "READY" } info

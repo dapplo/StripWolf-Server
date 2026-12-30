@@ -440,7 +440,7 @@ public sealed class BookProcessor(
         {
             // a sequential read on a background thread, not async reads that each hold a pool thread while the disk answers
             var hash = await background.Run(() => comicFiles.ComputeHash(path, cancellationToken, readSize), cancellationToken);
-            if (await scans.SetFileHashAsync(book.Id, hash, cancellationToken)
+            if (await scans.ApplyFileHashAsync(book.Id, hash, cancellationToken)
                 && await scans.TakeOverTrashedTwinAsync(book.Id, cancellationToken) is { } takeOver)
             {
                 // a copy whose original was deleted: the original's book (progress, metadata, lists) now has this file
@@ -535,19 +535,19 @@ public sealed class BookProcessor(
     }
 
     private async Task<ImageDetails> WriteCoverAsync(string path, BookFormat? format, Func<IComicArchive, ComicArchiveEntry?> findEntry, CoverPart crop, Stream destination, CancellationToken cancellationToken,
-        (string BookId, int Number)? recordAs = null)
+        (string BookId, int Number)? recordDamageAs = null)
     {
-        await using var source = await ReadCoverPageAsync(path, format, findEntry, recordAs, cancellationToken);
+        await using var source = await ReadCoverPageRecordingDamageAsync(path, format, findEntry, recordDamageAs, cancellationToken);
         return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background, crop.Crop,
             alignCropToFold: crop.AlignToFold);
     }
 
     /// <summary>
     /// The bytes of a cover page, positioned at the start; the caller disposes them. A damaged one is recorded for the page
-    /// <paramref name="recordAs"/> names (docs/architecture.md, "Damaged pages").
+    /// <paramref name="recordDamageAs"/> names (docs/architecture.md, "Damaged pages").
     /// </summary>
-    private async Task<PooledBufferStream> ReadCoverPageAsync(string path, BookFormat? format, Func<IComicArchive, ComicArchiveEntry?> findEntry,
-        (string BookId, int Number)? recordAs, CancellationToken cancellationToken)
+    private async Task<PooledBufferStream> ReadCoverPageRecordingDamageAsync(string path, BookFormat? format, Func<IComicArchive, ComicArchiveEntry?> findEntry,
+        (string BookId, int Number)? recordDamageAs, CancellationToken cancellationToken)
     {
         string? reading = null;
         try
@@ -577,9 +577,9 @@ public sealed class BookProcessor(
                 }
             }, cancellationToken);
         }
-        catch (Exception exception) when (recordAs is not null && reading is not null && PageDamage.Is(exception))
+        catch (Exception exception) when (recordDamageAs is not null && reading is not null && PageDamage.Is(exception))
         {
-            await damagedPages.RecordAsync(recordAs.Value.BookId, PageDamage.Describe(recordAs.Value.Number, reading, exception), cancellationToken);
+            await damagedPages.RecordAsync(recordDamageAs.Value.BookId, PageDamage.Describe(recordDamageAs.Value.Number, reading, exception), cancellationToken);
             throw;
         }
     }

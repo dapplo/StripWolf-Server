@@ -247,7 +247,7 @@ public sealed class ScanTests
         var old = await db.AddSeriesAsync(library, "Old", 5, "1");
         await db.Scan.ApplySeriesMetadataAsync(old.SeriesId, new SeriesMetadataInput { SharingLabels = ["kids"] }, Ct);
         var oldBook = old.BooksAdded[0];
-        await db.Scan.SetFileHashAsync(oldBook, "abc", Ct);
+        await db.Scan.ApplyFileHashAsync(oldBook, "abc", Ct);
         var user = await db.AddUserAsync();
         await db.Progress.UpdateAsync(user.Id, oldBook, new ReadProgressUpdate(4, null), LibraryAccess.All, Ct);
 
@@ -255,7 +255,7 @@ public sealed class ScanTests
         var url = library.Root + "/New";
         var copy = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(url, "New", T0), [new ScannedBook($"{url}/1.cbz", "1", 1001, T0.AddDays(3))], Ct);
         var newBook = copy.BooksAdded[0];
-        await db.Scan.SetFileHashAsync(newBook, "abc", Ct);
+        await db.Scan.ApplyFileHashAsync(newBook, "abc", Ct);
         // the original still exists: nothing is taken over
         Assert.Null(await db.Scan.TakeOverTrashedTwinAsync(newBook, Ct));
 
@@ -275,9 +275,9 @@ public sealed class ScanTests
         await using var db = await TestDatabase.CreateAsync();
         var library = await db.AddLibraryAsync();
         var old = await db.AddSeriesAsync(library, "Old", 5, "1");
-        await db.Scan.SetFileHashAsync(old.BooksAdded[0], "abc", Ct);
+        await db.Scan.ApplyFileHashAsync(old.BooksAdded[0], "abc", Ct);
         var copy = await db.AddSeriesAsync(library, "New", 5, "2");
-        await db.Scan.SetFileHashAsync(copy.BooksAdded[0], "abc", Ct);
+        await db.Scan.ApplyFileHashAsync(copy.BooksAdded[0], "abc", Ct);
         var user = await db.AddUserAsync();
         await db.Progress.UpdateAsync(user.Id, copy.BooksAdded[0], new ReadProgressUpdate(1, null), LibraryAccess.All, Ct);
         await db.Scan.SoftDeleteSeriesAsync([old.SeriesId], Ct);

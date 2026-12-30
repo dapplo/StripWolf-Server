@@ -20,9 +20,9 @@ public sealed class GoneSeriesTests
         var kites = await db.AddSeriesAsync(library, "Kites", 3, "1", "2");
         var plain = await db.AddSeriesAsync(library, "Plain", 3, "1");
         await db.Scan.ApplySeriesMetadataAsync(kites.SeriesId, new SeriesMetadataInput { SharingLabels = ["bedtime", "mila"] }, Ct);
-        await db.Scan.SetFileHashAsync(kites.BooksAdded[0], "h1", Ct);
-        await db.Scan.SetFileHashAsync(kites.BooksAdded[1], "h2", Ct);
-        await db.Scan.SetFileHashAsync(plain.BooksAdded[0], "h3", Ct);
+        await db.Scan.ApplyFileHashAsync(kites.BooksAdded[0], "h1", Ct);
+        await db.Scan.ApplyFileHashAsync(kites.BooksAdded[1], "h2", Ct);
+        await db.Scan.ApplyFileHashAsync(plain.BooksAdded[0], "h3", Ct);
         var bedtime = await shelves.CreateAsync(new ShelfCreation { Name = "Bedtime", LabelsAny = ["bedtime"] }, Ct);
         var scary = await shelves.CreateAsync(new ShelfCreation { Name = "Not mila", LabelsAny = ["bedtime"], LabelsNone = ["mila"] }, Ct);
 
@@ -39,12 +39,12 @@ public sealed class GoneSeriesTests
         // the second file turns up in another folder: its series gets the labels back and the record goes
         var back = await db.AddSeriesAsync(library, "Kites again", 3, "2b");
         Assert.Empty(await LabelsAsync(db, back.SeriesId));
-        await db.Scan.SetFileHashAsync(back.BooksAdded[0], "h2", Ct);
+        await db.Scan.ApplyFileHashAsync(back.BooksAdded[0], "h2", Ct);
         Assert.Equal(["bedtime", "mila"], await LabelsAsync(db, back.SeriesId));
         Assert.Empty((await shelves.ListGoneAsync(bedtime.Id, Ct))!);
         // a later book with the other hash finds no record any more and changes nothing
         var other = await db.AddSeriesAsync(library, "Other", 3, "1c");
-        await db.Scan.SetFileHashAsync(other.BooksAdded[0], "h1", Ct);
+        await db.Scan.ApplyFileHashAsync(other.BooksAdded[0], "h1", Ct);
         Assert.Empty(await LabelsAsync(db, other.SeriesId));
     }
 

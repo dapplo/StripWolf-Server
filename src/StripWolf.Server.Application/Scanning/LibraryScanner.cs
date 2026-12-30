@@ -156,7 +156,7 @@ public sealed class LibraryScanner(
         var deleted = await scans.SoftDeleteMissingSeriesAsync(libraryId, presentSeries, cancellationToken);
         progress.SeriesDeleted(deleted.Count);
         await PlaceCopiesAsync(library, walk, cancellationToken);
-        var analyzed = await FinishAsync(library, walk, storedSeries, storedBooks, deep, progress, cancellationToken);
+        var analyzed = await AnalyzeAndCleanUpAsync(library, walk, storedSeries, storedBooks, deep, progress, cancellationToken);
         await libraries.SetLastScanAsync(libraryId, cancellationToken);
         logger.LogInformation("Scanned library {Library} in {Seconds:0.0} s: {Series} series folders, {Analyzed} books analyzed, {Deleted} series gone",
             library.Name, watch.Elapsed.TotalSeconds, walk.Series.Count + walk.OneShots.Count, analyzed, deleted.Count);
@@ -229,7 +229,7 @@ public sealed class LibraryScanner(
         await PlaceCopiesAsync(library, walk, cancellationToken);
         // the trash is not emptied here: the other half of a move (its new folder still busy) may come with a later batch and should
         // find the book in the trash; the next full scan empties it
-        var analyzed = await FinishAsync(library, walk, storedSeries, storedBooks, deep: false, progress, cancellationToken, emptyTrash: false);
+        var analyzed = await AnalyzeAndCleanUpAsync(library, walk, storedSeries, storedBooks, deep: false, progress, cancellationToken, emptyTrash: false);
         logger.LogInformation("Scanned {Folders} changed folders of library {Library} in {Seconds:0.0} s: {Series} series folders, {Analyzed} books analyzed, {Deleted} series gone",
             scopes.Count, library.Name, watch.Elapsed.TotalSeconds, walk.Series.Count + walk.OneShots.Count, analyzed, gone.Count);
     }
@@ -590,10 +590,11 @@ public sealed class LibraryScanner(
     }
 
     /// <summary>
-    /// After the comparison: local artwork, removal of emptied series, analysis of new and changed books (all with <paramref name="deep"/>), then empty trash
-    /// (only with <paramref name="emptyTrash"/>), hashing and conversion as configured
+    /// What follows the comparison: local artwork, removal of emptied series, analysis of new and changed books (all with
+    /// <paramref name="deep"/>), emptying the trash (only with <paramref name="emptyTrash"/>) and queueing the passes with work left, such
+    /// as hashing and conversion. Returns how many books were analyzed.
     /// </summary>
-    private async Task<int> FinishAsync(Library library, LibraryScan walk, List<SeriesFileRow> storedSeries, List<BookFileRow> storedBooks, bool deep,
+    private async Task<int> AnalyzeAndCleanUpAsync(Library library, LibraryScan walk, List<SeriesFileRow> storedSeries, List<BookFileRow> storedBooks, bool deep,
         ScanProgress progress, CancellationToken cancellationToken, bool emptyTrash = true)
     {
         var libraryId = library.Id;
