@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Application.Covers;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
@@ -119,6 +120,36 @@ public class CoverChoiceTests
         var (cover, color) = await CoverAsync(admin, $"/api/stripwolf/v1/books/{wrap}");
         Assert.True(cover.Height > cover.Width && IsClose(color, Front));
         Assert.Empty(await thumbnails.ListWideCoversAsync(libraryId, null, 10, Ct));
+    }
+
+    [Fact]
+    public async Task A_landscape_album_is_looked_at_once_and_again_only_when_its_cover_is_made_again()
+    {
+        using var server = new TestServer();
+        Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Album"));
+        CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Album", "Album 1.cbz"),
+            [("01.jpg", CoreTestFiles.Jpeg(1000, 700, Front)), ("02.jpg", CoreTestFiles.Jpeg(1000, 700, Inside)), ("03.jpg", CoreTestFiles.Jpeg(1000, 700, Inside))]);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)))["id"]!.GetValue<string>();
+        await server.WaitForIdleAsync();
+        var album = (await BookIdsAsync(admin))["Album 1"];
+        var thumbnails = server.Services.GetRequiredService<IThumbnailRepository>();
+        var covers = server.Services.GetRequiredService<CoverService>();
+        var library = (await server.Services.GetRequiredService<ILibraryRepository>().GetAsync(libraryId, LibraryAccess.All, Ct))!;
+
+        // looked at after the scan: the cover stays whole and nothing is left to queue at the next start
+        Assert.True((await CoverAsync(admin, $"/api/stripwolf/v1/books/{album}")).Size.Width > 250);
+        Assert.False(await covers.HasWideCoversAsync(library, Ct));
+
+        // another cover: looked at once more
+        await PutAsync(admin, $"/api/stripwolf/v1/books/{album}/cover", new { page = 1, mode = "AUTOMATIC" });
+        Assert.Equal([album], await thumbnails.ListWideCoversAsync(libraryId, null, 10, Ct));
+        await covers.CropWideCoversAsync(libraryId, null, Ct);
+        Assert.False(await covers.HasWideCoversAsync(library, Ct));
+
+        // another cover page
+        await thumbnails.SetWideCoverCheckedAsync(album, 2, Ct);
+        Assert.True(await covers.HasWideCoversAsync(library, Ct));
     }
 
     [Fact]

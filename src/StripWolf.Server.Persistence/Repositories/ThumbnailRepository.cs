@@ -404,7 +404,8 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
     /// Books of a library (ids after <paramref name="afterBookId"/>, in id order, at most <paramref name="limit"/>) whose cover may still
     /// show a whole wrap-around scan: no crop chosen, the cover page (<see cref="CoverPageSql.CoverPage"/>) at least
     /// <see cref="CoverCrop.WideRatio"/> times wider than high and the generated cover wider than high too, or cropped before the crop
-    /// moved to the spine's fold (no <c>book_cover_fold</c> row yet)
+    /// moved to the spine's fold (no <c>book_cover_fold</c> row yet); without the covers already looked at
+    /// (<see cref="SetWideCoverCheckedAsync"/>)
     /// </summary>
     public Task<List<string>> ListWideCoversAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default)
     {
@@ -433,6 +434,27 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// Remembers that the crop of wide covers looked at the generated cover a book has now, made from cover page <paramref name="page"/>:
+    /// <see cref="ListWideCoversAsync"/> leaves the book out until its cover is made again or another page is its cover page
+    /// </summary>
+    public Task SetWideCoverCheckedAsync(string bookId, int page, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var put = session.Command("""
+                INSERT INTO book_cover_checked (book_id, thumbnail_id, page)
+                SELECT b.id, t.id, $p FROM book b
+                JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = b.id AND t.type = 'GENERATED'
+                WHERE b.id = $b
+                ON CONFLICT (book_id) DO UPDATE SET thumbnail_id = excluded.thumbnail_id, page = excluded.page
+                """);
+            put.P("$b", bookId).P("$p", page);
+            put.ExecuteNonQuery();
+            return true;
+        }, cancellationToken);
+    }
+
     /// <summary>The books of <see cref="ListWideCoversAsync"/> (parameters <c>$l</c>, <c>$after</c>, <c>$ratio</c>)</summary>
     private static readonly string WideCovers = $"""
         FROM book b
@@ -443,6 +465,8 @@ public sealed class ThumbnailRepository(Database database) : IThumbnailRepositor
           AND NOT EXISTS (SELECT 1 FROM book_cover bc WHERE bc.book_id = b.id)
           -- a wide cover made before the automatic crop, or a cropped one made before the crop moved to the spine's fold
           AND (t.width > t.height OR NOT EXISTS (SELECT 1 FROM book_cover_fold f WHERE f.book_id = b.id))
+          -- not looked at yet as it is now: a landscape album stays wide, it would be found again at every start
+          AND NOT EXISTS (SELECT 1 FROM book_cover_checked c WHERE c.book_id = b.id AND c.thumbnail_id = t.id AND c.page = p.number)
         """;
 
     /// <summary>

@@ -181,7 +181,8 @@ public sealed class CoverService(
     /// Makes the covers of a library's wrap-around scans again from their front cover (<see cref="CoverCrop.Automatic"/>): books
     /// without a chosen crop whose cover page and generated cover are wide, or whose cover was cropped before the crop moved to the
     /// spine's fold (<see cref="CoverCrop.AlignToFold"/>), in id order after <paramref name="afterBookId"/> (where a
-    /// run that gave way stopped). Nothing to do once every such cover is cropped; landscape albums are looked at and left as they are.
+    /// run that gave way stopped). Each cover is looked at once: a landscape album is left as it is and remembered
+    /// (<see cref="IThumbnailRepository.SetWideCoverCheckedAsync"/>); a cover that could not be made is tried again on the next run.
     /// Shown on the library's progress as a catch-up task (<see cref="MaintenanceTasks.WideCovers"/>, the books left). Gives way between
     /// books to a task that goes first (<see cref="TaskQueue.HasWaitingAhead"/>) and queues itself again to go on after the last book
     /// it looked at.
@@ -198,7 +199,13 @@ public sealed class CoverService(
             {
                 var page = BookPageInfo.CoverPageOf(pages);
                 var setting = await thumbnails.GetBookCoverSettingAsync(info.Id, cancellationToken);
-                return BookProcessor.ChooseCrop(setting, page, Sizes(pages)) is not null && await processor.RegenerateCoverAsync(info, library, page, cancellationToken);
+                var crops = BookProcessor.ChooseCrop(setting, page, Sizes(pages)) is not null;
+                if (crops && !await processor.RegenerateCoverAsync(info, library, page, cancellationToken))
+                {
+                    return false;
+                }
+                await thumbnails.SetWideCoverCheckedAsync(info.Id, page, cancellationToken);
+                return crops;
             }, cancellationToken);
         if (cropped > 0)
         {

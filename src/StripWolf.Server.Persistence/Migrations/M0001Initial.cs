@@ -1769,6 +1769,13 @@ internal static class M0001Initial
             crop_width REAL NOT NULL,
             crop_height REAL NOT NULL
         ) WITHOUT ROWID;
+        -- the generated cover (thumbnail id) that the crop of wide covers last looked at and the cover page it had then: settled, also
+        -- when it stays whole (a landscape album). A cover made again has another id, so it is looked at again
+        CREATE TABLE IF NOT EXISTS book_cover_checked (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            thumbnail_id TEXT NOT NULL,
+            page INTEGER NOT NULL
+        ) WITHOUT ROWID;
         """;
 
     /// <summary>
