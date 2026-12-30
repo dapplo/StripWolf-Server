@@ -145,6 +145,19 @@ public sealed class OriginalsService(
     /// <exception cref="ServiceException">409 when the CBZ cannot be read, or the original changed or cannot be deleted; it is still there then.</exception>
     public async Task ReplaceAsync(Library library, BookFileInfo info, string copy, CancellationToken cancellationToken)
     {
+        try
+        {
+            await CheckAndReplaceAsync(library, info, copy, cancellationToken);
+        }
+        finally
+        {
+            // only now: what the check read is copied from the system's cache, not from the disk again
+            comicFiles.ForgetCachedFile(copy);
+        }
+    }
+
+    private async Task CheckAndReplaceAsync(Library library, BookFileInfo info, string copy, CancellationToken cancellationToken)
+    {
         var original = new FileInfo(info.Url);
         if (original.Exists)
         {
@@ -201,10 +214,6 @@ public sealed class OriginalsService(
         {
             logger.LogWarning("The converted file {File} cannot be read: {Reason}", copy, exception.Message);
             return false;
-        }
-        finally
-        {
-            comicFiles.ForgetCachedFile(copy);
         }
     }
 

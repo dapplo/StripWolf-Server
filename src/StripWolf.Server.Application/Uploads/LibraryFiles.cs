@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.IO.Hashing;
 
 namespace StripWolf.Server.Application.Uploads;
 
@@ -192,24 +194,34 @@ public static class LibraryFiles
 
     /// <summary>
     /// Like <see cref="MoveInto"/> without overwriting, but leaves the source: it is written to disk under a hidden name first, so a
-    /// complete file always exists under a name the server knows, also when the two folders are on different volumes
+    /// complete file always exists under a name the server knows, also when the two folders are on different volumes.
+    /// Returns the checksum of the bytes it wrote (as <c>IComicFiles.ComputeHash</c>), so nobody has to read the copy again for it.
     /// </summary>
-    public static async Task CopyIntoAsync(Library library, string source, string target, CancellationToken cancellationToken)
+    public static async Task<string> CopyIntoAsync(Library library, string source, string target, CancellationToken cancellationToken)
     {
         CheckCanonical(target, WritableRoot(library), mustBeDirectChild: false);
         var temp = Path.Join(Path.GetDirectoryName(target), "." + Guid.NewGuid().ToString("N") + TempSuffix);
+        var hash = new XxHash128();
+        var buffer = ArrayPool<byte>.Shared.Rent(1024 * 1024);
         try
         {
             await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.Asynchronous | FileOptions.SequentialScan))
             await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.Asynchronous))
             {
-                await input.CopyToAsync(output, 1024 * 1024, cancellationToken);
+                int read;
+                while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+                {
+                    hash.Append(buffer.AsSpan(0, read));
+                    await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                }
                 output.Flush(flushToDisk: true);
             }
             MoveInto(library, temp, target, overwrite: false);
+            return Convert.ToHexStringLower(hash.GetCurrentHash());
         }
         finally
         {
+            ArrayPool<byte>.Shared.Return(buffer);
             File.Delete(temp);
         }
     }

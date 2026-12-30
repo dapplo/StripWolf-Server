@@ -354,7 +354,8 @@ deletes the originals of all its converted books and puts the CBZs in their plac
   read to the end with the right checksums. Otherwise the original stays and the reason is logged.
 - **The order**: note on the book that the CBZ replaces the original (`book.converted_replaces`), so the clean-up of stored CBZs never
   takes it for a leftover; delete the original; copy the CBZ under a hidden name to the original's folder and rename it
-  (`OriginalReplacement`; the write folder is often another volume); record it; delete the stored CBZ. Whatever step a killed server
+  (`OriginalReplacement`; the write folder is often another volume) and take its checksum on the way, so the CBZ is not read again for
+  it (what the check read before is still in the system's cache, so the disk mostly reads each CBZ once); record it; delete the stored CBZ. Whatever step a killed server
   stopped at, the next scan finishes it, and recognises a file that has its place already by the original's name in its ZIP comment.
 - **Where**: the original's own folder in a writable library, else the same folder in the write folder.
 - **The book** keeps its row: id, `fileHash` (the original's; the new file's is kept beside it, as is every earlier one: `docs/data-layer.md`, "Checksums of a book"), series, read progress, details, lists, page types and panels; it is analysed again. What the barcode search and the OCR found stays valid: the pages are the same (`FileWriteRepository`). The book search finds these books (`originalReplaced`, `docs/book-search.md`).
