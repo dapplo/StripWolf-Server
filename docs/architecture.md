@@ -507,7 +507,9 @@ page `FrontCover`. Uploaded posters and artwork files stay selected.
 Covers made before the automatic crop existed are fixed by `CropWideCoversTask` (low priority, queued for every library at start):
 it lists books without a chosen crop whose cover page is wide and whose generated cover is still wider than high
 (`ThumbnailRepository.ListWideCoversAsync`), and makes the cover again where the automatic choice crops. Once a cover is cropped it
-is upright and drops out of the list; landscape albums are looked at again on each start (database reads only). It shows on the
+is upright and drops out of the list. A cover that stays whole (a landscape album) is remembered with its thumbnail id and cover page
+(table `book_cover_checked`), so the task is not queued for it again until the cover is made again (a changed file, a new analysis) or
+another page becomes the cover page; a cover that could not be made is tried again on the next start. It shows on the
 library's progress as the catch-up task `WIDE_COVERS` with the books left (`CountWideCoversAsync`), and when it gives way it goes on
 after the last book it looked at (see "Background priority of a library").
 

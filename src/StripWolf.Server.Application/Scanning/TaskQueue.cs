@@ -361,8 +361,8 @@ public sealed record ReadBookIsbnTextTask(string LibraryId, string BookId) : Ser
 
 /// <summary>
 /// Make the covers of a library's wrap-around scans again from their front cover (docs/architecture.md, "Covers"), after the scans
-/// (see <see cref="Covers.CoverService"/>); nothing to do once every such cover is cropped. <see cref="AfterBookId"/>: where a run that
-/// gave way stopped (the books up to it were looked at), so it goes on there instead of looking at every landscape album again.
+/// (see <see cref="Covers.CoverService"/>); nothing to do once every such cover was looked at. <see cref="AfterBookId"/>: where a run that
+/// gave way stopped (the books up to it were looked at), so it goes on there instead of asking for the first ones again.
 /// </summary>
 public sealed record CropWideCoversTask(string LibraryId, string? AfterBookId = null) : ServerTask
 {

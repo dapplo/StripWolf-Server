@@ -77,9 +77,16 @@ public interface IThumbnailRepository
 
     /// <summary>
     /// Books of a library (ids after <paramref name="afterBookId"/>, in id order, at most <paramref name="limit"/>) whose cover may still
-    /// show a whole wrap-around scan: no crop chosen, the cover page wide, the generated cover wider than high
+    /// show a whole wrap-around scan: no crop chosen, the cover page wide, the generated cover wider than high, and not looked at yet
+    /// (<see cref="SetWideCoverCheckedAsync"/>)
     /// </summary>
     Task<List<string>> ListWideCoversAsync(string libraryId, string? afterBookId, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Remembers that the crop of wide covers looked at the generated cover a book has now, made from cover page <paramref name="page"/>:
+    /// <see cref="ListWideCoversAsync"/> leaves the book out until its cover is made again or another page is its cover page
+    /// </summary>
+    Task SetWideCoverCheckedAsync(string bookId, int page, CancellationToken cancellationToken = default);
 
     /// <summary>How many books <see cref="ListWideCoversAsync"/> would list after <paramref name="afterBookId"/></summary>
     Task<int> CountWideCoversAsync(string libraryId, string? afterBookId, CancellationToken cancellationToken = default);
