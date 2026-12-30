@@ -58,6 +58,9 @@ public enum HelperPhase
 
     /// <summary>The program does not help from the network it is in now (<see cref="IHelperProgram.MayHelpAsync"/>)</summary>
     NotAllowedHere,
+
+    /// <summary>The server converts books to CBZ first and hands out none until that is done</summary>
+    ServerConverting,
 }
 
 /// <summary>
@@ -252,7 +255,8 @@ public sealed class HelperWorker(IHelperServer server, IHelperProgram program, T
                 }
             }
             nextAsk = clock.GetTimestamp() + (long)(Math.Clamp(answer.WaitSeconds, 0, 3600) * (double)clock.TimestampFrequency);
-            Enter(!_holding.IsEmpty ? HelperPhase.Working : answer.Paused ? HelperPhase.ServerPaused : HelperPhase.Waiting);
+            Enter(!_holding.IsEmpty ? HelperPhase.Working : answer.Paused ? HelperPhase.ServerPaused
+                : answer.Converting ? HelperPhase.ServerConverting : HelperPhase.Waiting);
         }
     }
 

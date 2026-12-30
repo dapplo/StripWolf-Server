@@ -29,11 +29,24 @@ public static class BackgroundWorkView
         (Text.TaskType(task.Type), task.LibraryId is null ? Text.BackgroundWorkServer : libraryNames.GetValueOrDefault(task.LibraryId, task.LibraryId));
 
     /// <summary>
+    /// The tasks that work now: taken by a worker, neither held by an admin's pause nor waiting for other work (<see cref="Waiting"/>)
+    /// </summary>
+    public static IReadOnlyList<BackgroundTaskDto> Running(IEnumerable<BackgroundTaskDto> tasks) =>
+        [.. tasks.Where(task => task is { Running: true, Paused: false, WaitingFor: null })];
+
+    /// <summary>
     /// The waiting tasks as lines: those of one type and library together, with their number (metadata refreshes of 40 series are one
-    /// line), where the first of them waits
+    /// line), where the first of them waits. First the ones a worker took that wait for other work (the searches for the conversions)
     /// </summary>
     public static IReadOnlyList<(BackgroundTaskDto Task, int Count)> Waiting(IEnumerable<BackgroundTaskDto> tasks) =>
-        [.. tasks.Where(task => !task.Running).GroupBy(task => (task.Type, task.LibraryId)).Select(group => (group.First(), group.Count()))];
+        [.. tasks.Where(task => !task.Running || (task.WaitingFor is not null && !task.Paused)).GroupBy(task => (task.Type, task.LibraryId, task.WaitingFor)).Select(group => (group.First(), group.Count()))];
+
+    /// <summary>What a waiting line says: how many tasks it stands for, or what it waits for and the books left ("after the conversions, 36 books left")</summary>
+    public static string? WaitingProgress(BackgroundTaskDto task, int count, LibraryStatsDto? stats)
+    {
+        var left = count > 1 ? Text.BackgroundWorkTasks(count) : Left(task, stats);
+        return task.WaitingFor is null ? left : left is null ? Text.BackgroundWorkAfterConversions : Text.BackgroundWorkAfterConversions + ", " + left;
+    }
 
     /// <summary>The link to a library's card on the Libraries page (its heading <c>lib-{id}</c>), from a line of the background work</summary>
     public static string CardLink(string libraryId) => "admin/libraries#lib-" + Uri.EscapeDataString(libraryId);
@@ -117,7 +130,7 @@ public static class BackgroundWorkView
     };
 
     /// <summary>
-    /// A library's conversions to CBZ (their own queue, beside the tasks): "converting 1, 12 waiting"; null when none waits or runs
+    /// A library's conversions to CBZ (their own queue, shown among the tasks: running while one is converted, else waiting): "converting 1, 12 waiting"; null when none waits or runs
     /// </summary>
     public static string? Conversions(LibraryCountsDto counts) => (counts.ConversionsRunning > 0, counts.ConversionsWaiting) switch
     {

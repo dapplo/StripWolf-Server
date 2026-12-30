@@ -18,6 +18,9 @@ public sealed record HelperDto(string Id, string Name, DateTime CreatedDate, Dat
 
     /// <summary>While <c>OTHER_VERSION</c>: which of the two is the older one and needs an update, <c>HELPER</c> or <c>SERVER</c>; else null</summary>
     public string? Outdated { get; init; }
+
+    /// <summary>While <c>WAITING</c>: <c>CONVERSIONS</c> when it gets no books until the server's conversions to CBZ are done; else null</summary>
+    public string? WaitingFor { get; init; }
 }
 
 /// <summary>A code for pairing a helper (<c>POST admin/helpers/code</c>); a new one replaces the one before</summary>

@@ -2266,8 +2266,9 @@
   <data name="CatalogueFillBack" xml:space="preserve"><value>Zurück zur Liste</value></data>
   <data name="CatalogueFillApply" xml:space="preserve"><value>Übernehmen</value></data>
   <data name="BackgroundWorkConversions" xml:space="preserve"><value>Umwandlungen in CBZ</value></data>
-  <data name="BackgroundWorkConversionsHint" xml:space="preserve"><value>Sie haben eine eigene Warteschlange und laufen neben den Aufgaben oben.</value></data>
+  <data name="BackgroundWorkConversionsHint" xml:space="preserve"><value>Macht aus PDFs, EPUBs und anderen Archiven CBZ-Dateien.</value></data>
   <data name="BackgroundWorkConverting" xml:space="preserve"><value>1 wird umgewandelt</value></data>
+  <data name="BackgroundWorkAfterConversions" xml:space="preserve"><value>nach den Umwandlungen</value></data>
   <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} warten</value></data>
   <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>1 wird umgewandelt, {0} warten</value></data>
   <data name="DetailCountAgain" xml:space="preserve"><value>Neu zählen</value></data>
@@ -2826,6 +2827,8 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="HelperPhase_UNREACHABLE" xml:space="preserve"><value>Der Server antwortet nicht, neuer Versuch folgt</value></data>
   <data name="HelperPhase_PAUSED" xml:space="preserve"><value>Pausiert</value></data>
   <data name="HelperPhase_SERVER_PAUSED" xml:space="preserve"><value>Auf dem Server pausiert</value></data>
+  <data name="HelperPhase_SERVER_CONVERTING" xml:space="preserve"><value>Wartet auf den Server</value></data>
+  <data name="HelperServerConvertingHint" xml:space="preserve"><value>Der Server wandelt zuerst Bücher in CBZ um. Die Suche beginnt danach von selbst.</value></data>
   <data name="HelperServerPausedHint" xml:space="preserve"><value>Die Hintergrundarbeit des Servers ist pausiert. Setze sie auf dem Server fort, dann geht die Suche hier von selbst weiter.</value></data>
   <data name="HelperVersionDiffers" xml:space="preserve"><value>Dieses Programm ({0}) findet Codes anders als der Server ({1}), deshalb nimmt der Server keine Ergebnisse an. {2}</value></data>
   <data name="HelperModeUpdateHelper" xml:space="preserve"><value>Aktualisiere dieses Programm.</value></data>

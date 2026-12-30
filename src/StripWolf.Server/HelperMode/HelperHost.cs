@@ -150,6 +150,7 @@ internal static class HelperHost
             HelperPhase.Working => "Searching books",
             HelperPhase.Waiting => "Nothing to do at the moment, waiting for books",
             HelperPhase.ServerPaused => "The background work of the server is paused, waiting until it goes on",
+            HelperPhase.ServerConverting => "The server converts books to CBZ first, waiting until that is done",
             HelperPhase.Unreachable => $"{text}. Trying again",
             HelperPhase.OtherVersion => $"The server runs version {text}, this program is {ServerVersion.Current}: they find codes in different ways, so the server takes no results. Update {(worker.Fit == HelperFit.ServerOlder ? "the server" : "this program")}, it is the older one",
             _ => phase.ToString(),

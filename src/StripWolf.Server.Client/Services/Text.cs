@@ -1953,6 +1953,7 @@ public static class Text
     public static string BackgroundWorkConversions => L("BackgroundWorkConversions");
     public static string BackgroundWorkConversionsHint => L("BackgroundWorkConversionsHint");
     public static string BackgroundWorkConverting => L("BackgroundWorkConverting");
+    public static string BackgroundWorkAfterConversions => L("BackgroundWorkAfterConversions");
     public static string BackgroundWorkConversionsWaiting(int n) => F("BackgroundWorkConversionsWaiting", N(n));
     public static string BackgroundWorkConvertingAndWaiting(int n) => F("BackgroundWorkConvertingAndWaiting", N(n));
 
@@ -2714,9 +2715,11 @@ public static class Text
         "UNREACHABLE" => L("HelperPhase_UNREACHABLE"),
         "PAUSED" => L("HelperPhase_PAUSED"),
         "SERVER_PAUSED" => L("HelperPhase_SERVER_PAUSED"),
+        "SERVER_CONVERTING" => L("HelperPhase_SERVER_CONVERTING"),
         _ => L("HelperPhase_CONNECTING"),
     };
     public static string HelperServerPausedHint => L("HelperServerPausedHint");
+    public static string HelperServerConvertingHint => L("HelperServerConvertingHint");
     public static string HelperProblem(string problem) => problem switch
     {
         "ADDRESS" => L("HelperProblem_ADDRESS"),

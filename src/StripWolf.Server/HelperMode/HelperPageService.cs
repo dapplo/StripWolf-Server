@@ -104,6 +104,7 @@ internal sealed class HelperPageService(HelperRunner runner, HelperChoice choice
         HelperPhase.Working => "WORKING",
         HelperPhase.Waiting => "WAITING",
         HelperPhase.ServerPaused => "SERVER_PAUSED",
+        HelperPhase.ServerConverting => "SERVER_CONVERTING",
         HelperPhase.Unreachable => "UNREACHABLE",
         HelperPhase.OtherVersion => "OTHER_VERSION",
         _ => "CONNECTING",

@@ -429,6 +429,34 @@ public partial class HelperTests
     }
 
     [Fact]
+    public async Task The_searches_say_that_they_wait_for_the_conversions()
+    {
+        using var setup = await Setup.CreateAsync();
+        using var helper = await setup.PairAsync();
+        var services = setup.Server.Services;
+        // a conversion that stays in the queue
+        await services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<ConversionWorker>().Single().StopAsync(Ct);
+        services.GetRequiredService<ConversionQueue>().AddForLibrary(setup.LibraryId, [setup.Books["Plain 1"]], null);
+        setup.Heat(40);
+        var answer = await setup.WorkAsync(helper, 5);
+        Assert.Empty(answer.Books);
+        Assert.True(answer.Converting);
+        var state = Assert.Single(await setup.HelpersAsync())!;
+        Assert.Equal(("WAITING", "CONVERSIONS"), (state["state"]!.GetValue<string>(), state["waitingFor"]!.GetValue<string>()));
+
+        // the server's own search holds its worker, but is not shown as if it worked
+        JsonNode? search = null;
+        for (var tries = 0; tries < 100 && search is null; tries++)
+        {
+            await Task.Delay(50, Ct);
+            var progress = await TestServer.JsonAsync(await setup.AdminClient.GetAsync("/api/stripwolf/v1/admin/tasks/progress?libraries=true", Ct));
+            search = progress["tasks"]!.AsArray().FirstOrDefault(task => task!["type"]!.GetValue<string>() == "ReadBarcodes" && task["running"]!.GetValue<bool>());
+        }
+        Assert.Equal("CONVERSIONS", search?["waitingFor"]?.GetValue<string>());
+        Assert.False(await setup.SearchedAsync(setup.Books["Bars 1"]));
+    }
+
+    [Fact]
     public async Task While_someone_reads_a_helper_gets_one_book_at_a_time()
     {
         using var setup = await Setup.CreateAsync();
