@@ -60,6 +60,7 @@ public sealed class OriginalReplacement(
             // put there by a server that was killed before it could note it
             var target = places.TakeWhile(File.Exists).FirstOrDefault(file => comicFiles.ReadOriginalMark(file) == originalName
                 && (!File.Exists(copy.File) || new FileInfo(file).Length == new FileInfo(copy.File).Length));
+            string? copied = null;
             if (target is null)
             {
                 if (!File.Exists(copy.File))
@@ -67,11 +68,11 @@ public sealed class OriginalReplacement(
                     return null;
                 }
                 target = places.FirstOrDefault(file => !File.Exists(file)) ?? throw new IOException("Every name for the file is taken");
-                await LibraryFiles.CopyIntoAsync(destination, copy.File, target, cancellationToken);
+                copied = await LibraryFiles.CopyIntoAsync(destination, copy.File, target, cancellationToken);
             }
 
-            // a library that hashes no files has no hash to keep
-            var hash = info.FileHash.Length == 0 ? "" : await Task.Run(() => comicFiles.ComputeHash(target, cancellationToken), cancellationToken);
+            // a library that hashes no files has no hash to keep; one put there before is read for it
+            var hash = info.FileHash.Length == 0 ? "" : copied ?? await Task.Run(() => comicFiles.ComputeHash(target, cancellationToken), cancellationToken);
             comicFiles.ForgetCachedFile(target);
             var file = new FileInfo(target);
             var names = copy.Smaller

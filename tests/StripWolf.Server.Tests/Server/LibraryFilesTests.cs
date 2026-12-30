@@ -116,6 +116,24 @@ public sealed class LibraryFilesTests : IDisposable
         Assert.True(LibraryFiles.CanDelete(both, original));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1024 * 1024)]
+    [InlineData((3 * 1024 * 1024) + 17)]
+    public async Task A_copy_returns_the_checksum_of_the_file_it_wrote(int size)
+    {
+        var data = new byte[size];
+        new Random(1).NextBytes(data);
+        var source = Path.Combine(_outside, "copy.cbz");
+        File.WriteAllBytes(source, data);
+        var target = Path.Combine(_root, "copy.cbz");
+        var hash = await LibraryFiles.CopyIntoAsync(_writable, source, target, TestContext.Current.CancellationToken);
+        Assert.Equal(new StripWolf.Server.Files.ComicFiles().ComputeHash(target, TestContext.Current.CancellationToken), hash);
+        Assert.Equal(data, File.ReadAllBytes(target));
+        Assert.True(File.Exists(source));
+        Assert.Equal(["copy.cbz"], Directory.GetFiles(_root).Select(Path.GetFileName));
+    }
+
     [Fact]
     public void Paths_outside_the_root_are_refused()
     {
