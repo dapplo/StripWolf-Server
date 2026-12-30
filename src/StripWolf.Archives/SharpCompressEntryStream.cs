@@ -7,9 +7,15 @@ namespace StripWolf.Archives;
 /// exceptions of reading are translated like those of opening it: the reader of a page sees an
 /// <see cref="ArchiveException"/> for a damaged page, whenever the damage shows.
 /// </summary>
-internal sealed class SharpCompressEntryStream(Stream inner) : Stream
+/// <param name="inner">The entry's stream of SharpCompress.</param>
+/// <param name="synchronous">
+/// Asynchronous reads call the synchronous ones. For LZMA data: SharpCompress (0.51 on) refuses to mix both kinds on one decoder, and
+/// the entries before the wanted one of a solid archive, or the unread rest of one, are skipped synchronously.
+/// </param>
+internal sealed class SharpCompressEntryStream(Stream inner, bool synchronous) : Stream
 {
-    private bool _failed;
+    /// <summary>Whether reading the entry failed: its reader knows that it is damaged</summary>
+    public bool Failed { get; private set; }
 
     public override bool CanRead => true;
     public override bool CanSeek => false;
@@ -32,7 +38,7 @@ internal sealed class SharpCompressEntryStream(Stream inner) : Stream
         }
         catch (Exception exception) when (Translate(exception) is { } translated)
         {
-            _failed = true;
+            Failed = true;
             throw translated;
         }
     }
@@ -42,13 +48,19 @@ internal sealed class SharpCompressEntryStream(Stream inner) : Stream
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
+        if (synchronous)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Read(buffer.Span);
+        }
+
         try
         {
             return await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (Translate(exception) is { } translated)
         {
-            _failed = true;
+            Failed = true;
             throw translated;
         }
     }
@@ -73,7 +85,7 @@ internal sealed class SharpCompressEntryStream(Stream inner) : Stream
             catch (Exception exception) when (Translate(exception) is { } translated)
             {
                 // the reader knows already when reading failed; a second exception would hide the first
-                if (!_failed)
+                if (!Failed)
                 {
                     throw translated;
                 }

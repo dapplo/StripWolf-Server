@@ -840,6 +840,8 @@ and last seen; the admin navigation shows the number of entries that need a deci
 The analysis reads only the start of each page (type and size), so damage behind it shows only when a page is read completely: by a
 reader, for the cover, or by a background search (repeated pages, barcodes, OCR). Such a page costs only itself: the archive readers
 turn whatever their decompressor throws while an entry is read into an `ArchiveException`, and the search goes on with the next page.
+In a solid archive the pages after a damaged one build on it. SharpCompress ends its pass there, so `StripWolf.Archives` reads the rest of
+a solid RAR in a second pass, in which the pages whose checksums fit are whole; the rest of a solid 7z counts as damaged.
 
 - **Recorded**: `PageFiles` (every page read), the raw page answer of `PageService` and the cover write the page and the reason to
   `damaged_page` when the bytes are damaged (`PageDamage.Is`: not for an encrypted archive, an exceeded limit or a failed disk or

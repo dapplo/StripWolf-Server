@@ -45,6 +45,9 @@ publish under it). The assemblies and namespaces keep their names without the pr
   one, or changing a field's meaning, is a major version (and a breaking change of the StripWolf API, which needs a reason). A
   fix that changes no JSON is a patch version. Readers ignore unknown JSON properties, so an app on an older package keeps
   working against a newer server.
+- A package that depends on a pre-release (`Dapplo.StripWolf.Archives` on SharpCompress 0.51 beta) is a pre-release itself, such as
+  `1.4.0-beta.1`: NuGet refuses the opposite (NU5104), and nobody gets it without asking for it. The server uses the project and so the
+  beta; the app stays on the last stable package. Once the dependency is final, the package gets its stable version.
 - For `Dapplo.StripWolf.Formats` the same rules apply to its public C# API. A change in what the parsers return for the same
   file (another page order, another ComicInfo value) is at least a minor version and named in the release notes, because the
   app and the server must agree on it (page numbers in read progress and thumbnails depend on the page order).
