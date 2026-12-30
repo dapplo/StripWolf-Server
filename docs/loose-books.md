@@ -34,7 +34,7 @@ Which series a book file belongs to follows from its folder, unless an admin put
 
 Both are the same: a row of `loose_book_join` (library, book path, series url). No file is moved, copied, renamed or written, so
 read-only libraries work. After the row is written the series the book goes to and the one it leaves are compared again
-(`LibraryScanner.PlaceBooksAsync`), in the request, not in the task queue. `ScanSeriesAsync` finds the book by its path and moves it
+(`SeriesScanner.PlaceBooksAsync`), in the request, not in the task queue. `ScanSeriesAsync` finds the book by its path and moves it
 into the series (same id: read progress, metadata, thumbnails, list memberships stay); a series without any book left is
 soft-deleted. A book that replaced another one (an upload or import) takes the hidden original along. Moving a book to the series of
 its own folder removes the row.

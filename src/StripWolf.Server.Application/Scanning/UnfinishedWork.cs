@@ -82,10 +82,9 @@ public sealed class UnfinishedWork(TaskQueue queue, ILibraryRepository libraries
     /// </summary>
     private IEnumerable<(ServerTask Task, Func<CancellationToken, Task<bool>> HasWork, Func<CancellationToken, Task>? ShowDone)> Passes(Library library)
     {
-        // resolved here: these services depend on the scanner, which depends on this class
-        var scanner = services.GetRequiredService<LibraryScanner>();
-        yield return (new AnalyzePendingTask(library.Id), token => scanner.HasBooksToAnalyzeAsync(library, token), null);
-        yield return (new HashLibraryTask(library.Id), token => scanner.HasFilesToHashAsync(library, token), null);
+        // resolved here: some of these services depend on this class
+        yield return (new AnalyzePendingTask(library.Id), token => services.GetRequiredService<LibraryAnalyzer>().HasBooksToAnalyzeAsync(library, token), null);
+        yield return (new HashLibraryTask(library.Id), token => services.GetRequiredService<LibraryHasher>().HasFilesToHashAsync(library, token), null);
         yield return (new ConvertLibraryTask(library.Id), token => services.GetRequiredService<LibraryConversions>().HasWorkAsync(library, token), null);
         yield return (new ApplyIdentificationFileTask(library.Id), token => services.GetRequiredService<Identification.KnownIdentificationService>().HasWorkAsync(library, token), null);
         yield return (new ReadBarcodesTask(library.Id), token => services.GetRequiredService<Barcodes.BarcodeService>().HasWorkAsync(library, token),

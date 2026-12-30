@@ -22,7 +22,9 @@ public sealed class OriginalsService(
     ILibraryRepository libraries,
     IConversionRepository conversions,
     ConversionQueue conversionQueue,
-    LibraryScanner scanner,
+    CopyPlacer copyPlacer,
+    AnalysisRunner analysis,
+    LibraryAnalyzer analyzer,
     TaskQueue queue,
     ArchiveCache archives,
     BackgroundPause pause,
@@ -110,7 +112,7 @@ public sealed class OriginalsService(
                         await ReplaceAsync(library, info, copy, cancellationToken);
                         replaced++;
                         // read again right away: its pages have other names now
-                        await scanner.AnalyzeAsync(library, [book.BookId], cancellationToken);
+                        await analysis.AnalyzeAsync(library, [book.BookId], cancellationToken);
                     }
                 }
                 catch (Exception exception) when (exception is ServiceException or IOException or UnauthorizedAccessException)
@@ -131,7 +133,7 @@ public sealed class OriginalsService(
         }
         if (replaced > 0)
         {
-            await scanner.QueueAfterAnalysisAsync(library, cancellationToken);
+            await analyzer.QueueAfterAnalysisAsync(library, cancellationToken);
         }
     }
 
@@ -169,7 +171,7 @@ public sealed class OriginalsService(
             archives.Invalidate(info.Url);
         }
         logger.LogInformation("Book {BookId}: its original {File} is deleted, the converted file stays", info.Id, info.Url);
-        if (!await scanner.PlaceCopyAsync(library, new ReplacingCopy(info.Id, info.Url, copy, Current: true, info.Deleted, info.Smaller), CancellationToken.None))
+        if (!await copyPlacer.PlaceCopyAsync(library, new ReplacingCopy(info.Id, info.Url, copy, Current: true, info.Deleted, info.Smaller), CancellationToken.None))
         {
             throw new ServiceException(ServiceError.Conflict, "The original is deleted, but the converted file could not be moved to its place yet; the next scan does it");
         }
