@@ -37,7 +37,11 @@ public static class TaskProgressEndpoints
                     return new LibraryCounts(library.Id, c.Waiting, c.Running, c.Failed, c.Convertible, c.Converted, c.NotPreConverted,
                         i?.Ignored ?? 0, i?.NeedsALook ?? 0, i?.Failed ?? 0, queue.ConversionsStartAfter(library.Id));
                 }).ToList();
-                tasks = queue.Describe().Where(task => task.LibraryId is null || visible.Contains(task.LibraryId)).ToList();
+                tasks = queue.Describe().Where(task => task.LibraryId is null || visible.Contains(task.LibraryId))
+                    // the searches hold their lane while they wait for the conversions (BookSearchRunner)
+                    .Select(task => task is { Running: true, Paused: false, Type: "ReadBarcodes" or "ReadIsbnText" } && conversions.Busy
+                        ? task with { WaitingFor = BackgroundTaskInfo.Conversions } : task)
+                    .ToList();
             }
             context.Response.Headers.CacheControl = "no-store";
             await pause.LoadAsync(context.RequestAborted);

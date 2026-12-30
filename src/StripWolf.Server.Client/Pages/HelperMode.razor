@@ -65,6 +65,10 @@
                     {
                         <p class="small">@Text.HelperServerPausedHint</p>
                     }
+                    @if (status.Phase == "SERVER_CONVERTING")
+                    {
+                        <p class="small">@Text.HelperServerConvertingHint</p>
+                    }
                     <dl class="helper-figures">
                         <div><dt>@Text.HelperWork</dt><dd data-testid="helper-books">@Text.HelperBooks(status.Books)</dd><dd class="muted small">@Text.HelperCodes(status.Codes)</dd></div>
                         <div><dt>@Text.HelperPace</dt><dd data-testid="helper-pace">@(status.BooksPerMinute is { } pace ? Text.HelperSpeed(pace) : "–")</dd><dd class="muted small">@Text.HelperHolding(status.Holding)</dd></div>

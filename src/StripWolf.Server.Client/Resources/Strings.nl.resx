@@ -2266,8 +2266,9 @@
   <data name="CatalogueFillBack" xml:space="preserve"><value>Terug naar de lijst</value></data>
   <data name="CatalogueFillApply" xml:space="preserve"><value>Overnemen</value></data>
   <data name="BackgroundWorkConversions" xml:space="preserve"><value>Omzettingen naar CBZ</value></data>
-  <data name="BackgroundWorkConversionsHint" xml:space="preserve"><value>Ze hebben een eigen wachtrij en lopen naast de taken hierboven.</value></data>
+  <data name="BackgroundWorkConversionsHint" xml:space="preserve"><value>Maakt CBZ-bestanden van pdf's, EPUB's en andere archieven.</value></data>
   <data name="BackgroundWorkConverting" xml:space="preserve"><value>1 wordt omgezet</value></data>
+  <data name="BackgroundWorkAfterConversions" xml:space="preserve"><value>na de omzettingen</value></data>
   <data name="BackgroundWorkConversionsWaiting" xml:space="preserve"><value>{0} wachten</value></data>
   <data name="BackgroundWorkConvertingAndWaiting" xml:space="preserve"><value>1 wordt omgezet, {0} wachten</value></data>
   <data name="DetailCountAgain" xml:space="preserve"><value>Opnieuw tellen</value></data>
@@ -2826,6 +2827,8 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="HelperPhase_UNREACHABLE" xml:space="preserve"><value>De server antwoordt niet, probeert opnieuw</value></data>
   <data name="HelperPhase_PAUSED" xml:space="preserve"><value>Gepauzeerd</value></data>
   <data name="HelperPhase_SERVER_PAUSED" xml:space="preserve"><value>Gepauzeerd op de server</value></data>
+  <data name="HelperPhase_SERVER_CONVERTING" xml:space="preserve"><value>Wacht op de server</value></data>
+  <data name="HelperServerConvertingHint" xml:space="preserve"><value>De server zet eerst boeken om naar CBZ. Het zoeken begint daarna vanzelf.</value></data>
   <data name="HelperServerPausedHint" xml:space="preserve"><value>Het achtergrondwerk van de server is gepauzeerd. Hervat het op de server, dan gaat het zoeken hier vanzelf verder.</value></data>
   <data name="HelperVersionDiffers" xml:space="preserve"><value>Dit programma ({0}) vindt codes op een andere manier dan de server ({1}), daarom neemt de server geen resultaten aan. {2}</value></data>
   <data name="HelperModeUpdateHelper" xml:space="preserve"><value>Werk dit programma bij.</value></data>

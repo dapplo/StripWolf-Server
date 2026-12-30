@@ -426,7 +426,7 @@ public sealed class HelperRunner(IHelperServer server, IHelperProgram program, I
         lock (_state)
         {
             (_phase, _phaseText, _fit) = (phase, text, _worker?.Fit ?? HelperFit.Same);
-            if (phase is HelperPhase.Working or HelperPhase.Waiting or HelperPhase.ServerPaused)
+            if (phase is HelperPhase.Working or HelperPhase.Waiting or HelperPhase.ServerPaused or HelperPhase.ServerConverting)
             {
                 _problem = null;
             }

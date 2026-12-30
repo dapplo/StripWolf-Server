@@ -274,7 +274,13 @@ public sealed record TasksProgress(IReadOnlyList<ScanProgressInfo> Scans, int Ta
 /// <param name="Running">Taken by a worker lane (see <c>Paused</c> for one that waits for an admin's resume); false while it waits in the queue</param>
 /// <param name="Paused">Taken by a worker lane, but held by an admin's pause: nothing of it runs until the resume (a running task
 /// is held once its current book is done)</param>
-public sealed record BackgroundTaskInfo(string Type, string? LibraryId, bool Running, bool Paused = false);
+/// <param name="WaitingFor">Taken by a worker lane, but nothing of it runs until this other work is done: <c>CONVERSIONS</c> (the barcode
+/// and text searches give way to the conversions to CBZ, which read the same disks); else null</param>
+public sealed record BackgroundTaskInfo(string Type, string? LibraryId, bool Running, bool Paused = false, string? WaitingFor = null)
+{
+    /// <summary><see cref="WaitingFor"/>: the conversions to CBZ</summary>
+    public const string Conversions = "CONVERSIONS";
+}
 
 /// <summary>
 /// Totals of one library for the admin's library list (<c>GET tasks/progress?libraries=true</c>), whether a scan runs or not: its

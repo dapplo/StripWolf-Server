@@ -48,6 +48,10 @@
                                         <div class="muted small" data-testid="helper-libraries">@names</div>
                                     }
                                 }
+                                else if (computer.WaitingFor is not null)
+                                {
+                                    <div class="small" data-testid="helper-waiting-for">@Text.HelperServerConvertingHint</div>
+                                }
                                 else if (computer.State == "OTHER_VERSION")
                                 {
                                     <div class="small">@Text.HelperOtherVersionHint(Short(computer.Version), _version, computer.Outdated)</div>

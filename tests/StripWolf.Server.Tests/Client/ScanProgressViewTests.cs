@@ -127,6 +127,23 @@ public class ScanProgressViewTests
     }
 
     [Fact]
+    public void A_search_that_waits_for_the_conversions_is_listed_as_waiting()
+    {
+        var search = new BackgroundTaskDto("ReadBarcodes", "lib", true, WaitingFor: "CONVERSIONS");
+        var lookup = new BackgroundTaskDto("LookupIsbn", "lib", true);
+        var queued = new BackgroundTaskDto("HashPages", "lib", false);
+        Assert.Equal([lookup], BackgroundWorkView.Running([search, lookup, queued]));
+        Assert.Equal([(search, 1), (queued, 1)], BackgroundWorkView.Waiting([search, lookup, queued]));
+        Assert.Equal("after the conversions, 36 books left", BackgroundWorkView.WaitingProgress(search, 1, Stats with { BooksBarcodePendingCount = 36 }));
+        Assert.Equal("after the conversions", BackgroundWorkView.WaitingProgress(search, 1, null));
+        Assert.Null(BackgroundWorkView.WaitingProgress(queued, 1, Stats));
+        // a pause of an admin holds it either way: it is listed as paused only
+        var paused = search with { Paused = true };
+        Assert.Empty(BackgroundWorkView.Running([paused]));
+        Assert.Empty(BackgroundWorkView.Waiting([paused]));
+    }
+
+    [Fact]
     public void A_working_helper_shows_its_books_and_speed()
     {
         var helper = new HelperDto("h", "GEN13", DateTime.UnixEpoch, null, "WORKING", null, 48, 667, 40, 42.9);

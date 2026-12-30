@@ -17,6 +17,9 @@ public sealed record HelperStatus(Helper Helper, string State, string? Program, 
 
     /// <summary>In the state <see cref="HelperStates.OtherVersion"/>: which of the two needs an update</summary>
     public HelperFit Fit { get; init; } = HelperFit.Same;
+
+    /// <summary>In the state <see cref="HelperStates.Waiting"/>: it gets no books until the conversions to CBZ are done</summary>
+    public bool WaitsForConversions { get; init; }
 }
 
 /// <summary>The states of a helper</summary>
@@ -214,7 +217,7 @@ public sealed class HelperDesk(
 
             HelperWorkAnswer Answer(string? refused, List<HelperBook> books, List<HelperLibrary> facts, string[] taken, TimeSpan wait) =>
                 new(refused, versions, ServerVersion.Current, [.. books], [.. facts], taken, (int)wait.TotalSeconds,
-                    Volatile.Read(ref _waiting), pause.PausedSince is not null);
+                    Volatile.Read(ref _waiting), pause.PausedSince is not null, ConvertingFirst);
         }
         finally
         {
@@ -316,6 +319,7 @@ public sealed class HelperDesk(
                     ? [.. active.Loans.Values.CountBy(loan => loan.Library.Id).OrderByDescending(entry => entry.Value).ThenBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => entry.Key)]
                     : [],
                 Fit = state == HelperStates.OtherVersion ? active.Fit : HelperFit.Same,
+                WaitsForConversions = state == HelperStates.Waiting && ConvertingFirst,
             });
         }
         return list;
@@ -548,6 +552,9 @@ public sealed class HelperDesk(
         logger.LogDebug("The helper {Helper} ({HelperId}) searched book {BookId}: {Result}", active.Name, helperId, bookId, isbn ? "ISBN" : upc ? "UPC" : "none");
     }
 
+    /// <summary>The conversions go first: no book is lent until they are done. While the server is too hot they rest, so they hold up nothing</summary>
+    private bool ConvertingFirst => !pause.IsPaused && conversions.Busy;
+
     /// <summary>Lends the helper up to as many books as it wants</summary>
     private async Task<(List<HelperBook> Books, TimeSpan Wait)> LendAsync(string helperId, Active active, HelperWorkRequest request, CancellationToken cancellationToken)
     {
@@ -558,7 +565,7 @@ public sealed class HelperDesk(
             return (lent, TimeSpan.Zero);
         }
         // while the server is too hot its own work waits, so nothing of it is in the way
-        if (pause.PausedSince is not null || workers.Measuring || (!pause.IsPaused && (queue.HasWorkBeforeSearches || conversions.Busy)))
+        if (pause.PausedSince is not null || workers.Measuring || (!pause.IsPaused && queue.HasWorkBeforeSearches) || ConvertingFirst)
         {
             return (lent, WaitForBooks);
         }

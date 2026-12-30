@@ -2261,7 +2261,7 @@ Other computers that search for barcodes and ISBNs ([helpers.md](helpers.md)).
 ```
 
 `state`: `WORKING` (it has `holding` books), `WAITING` (connected, no books), `OTHER_VERSION` (its program finds codes in another way:
-it gets none; `outdated` says which of the two is older and needs the update, `HELPER` or `SERVER`, else it is null) or `AWAY`. `version` is null until it connected to this run of the server, `booksPerMinute` (over the last ten minutes)
+it gets none; `outdated` says which of the two is older and needs the update, `HELPER` or `SERVER`, else it is null) or `AWAY`. `waitingFor` is `CONVERSIONS` while a `WAITING` helper gets no books because the server converts books to CBZ first, else null. `version` is null until it connected to this run of the server, `booksPerMinute` (over the last ten minutes)
 unless it is working. `libraryIds` are the libraries of the books it has now, the one with the most first (empty unless it is working). `books` and `codes` count what it searched and where it found an ISBN or issue UPC.
 
 #### POST admin/helpers/code
@@ -2396,9 +2396,9 @@ the server is busy with. Tasks of libraries the admin cannot see are left out.
 
 ```json
 "tasks": [
-  { "type": "LookupIsbn", "libraryId": "0SG4X9P7Q1AB2", "running": true, "paused": false },
-  { "type": "ReadBarcodes", "libraryId": "0SG4X9P7Q1AB3", "running": false, "paused": false },
-  { "type": "Maintenance", "libraryId": null, "running": false, "paused": false }
+  { "type": "LookupIsbn", "libraryId": "0SG4X9P7Q1AB2", "running": true, "paused": false, "waitingFor": null },
+  { "type": "ReadBarcodes", "libraryId": "0SG4X9P7Q1AB3", "running": true, "paused": false, "waitingFor": "CONVERSIONS" },
+  { "type": "Maintenance", "libraryId": null, "running": false, "paused": false, "waitingFor": null }
 ]
 ```
 
@@ -2410,6 +2410,8 @@ the server is busy with. Tasks of libraries the admin cannot see are left out.
 - `paused`: taken by a worker lane (`running` is `true`) but held by the admin's pause: nothing of it runs until the resume. A task
   that was running when the admin paused stays `paused: false` until its current book is done, and a task that ignores the pause
   (emptying the trash) never becomes `paused`; the browser lists the held ones under "Paused" instead of "Running now".
+- `waitingFor`: `CONVERSIONS` for a barcode or text search that was taken by a worker lane (`running` is `true`) but does nothing until the
+  conversions to CBZ are done, as both read the same disks; else `null`. The browser lists it under "Waiting".
 
 `scans` holds the running scan or analysis of each library and otherwise its last finished one (for a day, in memory: a restart
 forgets them), running first, only libraries the admin can see. Tracked are scans (`kind` `SCAN`, `DEEP_SCAN`), scans of the folders the file
