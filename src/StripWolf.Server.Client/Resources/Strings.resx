@@ -223,12 +223,12 @@
   <data name="Maintenance_REPLACE_ORIGINALS" xml:space="preserve"><value>Replacing originals with their converted files: {0} of {1} books left</value></data>
   <data name="TaskType_ReplaceOriginals" xml:space="preserve"><value>Replacing originals with converted files</value></data>
   <data name="TaskHint_ReplaceOriginals" xml:space="preserve"><value>Deletes the originals of converted books and puts their converted files in their place, because an admin asked for it.</value></data>
-  <data name="OriginalsTitle" xml:space="preserve"><value>Replace the originals</value></data>
+  <data name="OriginalsTitle" xml:space="preserve"><value>Originals of converted books</value></data>
   <data name="OriginalsIntro" xml:space="preserve"><value>These books are read from their converted file or smaller copy; the original is still on the disk. Replacing deletes the originals and puts the converted files where they were. The server only does this when you press the button.</value></data>
   <data name="OriginalsLine_1" xml:space="preserve"><value>1 original, {0}. Its converted file takes {1}.</value></data>
   <data name="OriginalsLine_2" xml:space="preserve"><value>{0} originals, {1}. Their converted files take {2}.</value></data>
-  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>The server may only read the original of 1 converted book. Make the library writable in its settings to replace it.</value></data>
-  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>The server may only read the originals of {0} converted books. Make the library writable in its settings to replace them.</value></data>
+  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>1 converted book still has its original.</value></data>
+  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>{0} converted books still have their originals.</value></data>
   <data name="OriginalsRunning" xml:space="preserve"><value>The originals are being replaced…</value></data>
   <data name="ReplaceOriginals" xml:space="preserve"><value>Replace originals</value></data>
   <data name="ReplaceOriginalsTitle_1" xml:space="preserve"><value>Replace the originals of {0}?</value></data>
@@ -240,8 +240,19 @@
   <data name="Maintenance_MOVE_INTO_LIBRARY" xml:space="preserve"><value>Moving books from the write folder into the library: {0} of {1} books left</value></data>
   <data name="TaskType_MoveIntoLibrary" xml:space="preserve"><value>Moving books into the library</value></data>
   <data name="TaskHint_MoveIntoLibrary" xml:space="preserve"><value>Moves the books in the write folder into the library's own folder, because an admin asked for it.</value></data>
-  <data name="WriteFolderBooksTitle" xml:space="preserve"><value>Books in the write folder</value></data>
-  <data name="WriteFolderBooksIntro" xml:space="preserve"><value>Uploaded and imported books land in the library's write folder. You can move them into the folder of the library itself, beside the other books of their series.</value></data>
+  <data name="WriteFolderBooksIntro_1" xml:space="preserve"><value>They were stored in {0}. You can move them into the folder of the library itself, beside the other books of their series.</value></data>
+  <data name="WriteFolderBooksReadOnly_1" xml:space="preserve"><value>They are stored in {0}, because the server may only read the library's own folder. They are part of the library all the same.</value></data>
+  <data name="FilesOnDisk" xml:space="preserve"><value>Files on disk</value></data>
+  <data name="FilesIntro" xml:space="preserve"><value>Where the files of your libraries lie, and what can be tidied up. The server only moves or deletes these files when you press a button.</value></data>
+  <data name="FilesInPlace" xml:space="preserve"><value>Nothing to tidy up: every book lies in the folder of its library, and no converted file waits beside its original.</value></data>
+  <data name="FilesReadOnly" xml:space="preserve"><value>The server may only read this library, so it cannot move or replace anything in it. To allow that, switch on "Root is writable" in its settings.</value></data>
+  <data name="FilesOpenSettings" xml:space="preserve"><value>Library settings</value></data>
+  <data name="BooksOutside_1" xml:space="preserve"><value>1 book outside the library folder</value></data>
+  <data name="BooksOutside_2" xml:space="preserve"><value>{0} books outside the library folder</value></data>
+  <data name="OriginalsReady_1" xml:space="preserve"><value>1 original can be replaced by its converted file</value></data>
+  <data name="OriginalsReady_2" xml:space="preserve"><value>{0} originals can be replaced by their converted files</value></data>
+  <data name="WriteFolderHintShort_3" xml:space="preserve"><value>converted CBZ files wait in {0} until they replace their originals</value></data>
+  <data name="WriteFolderBooksTitle" xml:space="preserve"><value>Uploaded and imported books outside the library folder</value></data>
   <data name="WriteFolderBooksLine_1" xml:space="preserve"><value>1 book, {0}</value></data>
   <data name="WriteFolderBooksLine_2" xml:space="preserve"><value>{0} books, {1}</value></data>
   <data name="WriteFolderBooksRunning" xml:space="preserve"><value>The books are being moved…</value></data>
@@ -719,10 +730,10 @@
   <data name="Cover_LAST" xml:space="preserve"><value>Last book</value></data>
   <data name="Cover_Other" xml:space="preserve"><value>First book</value></data>
   <data name="Writable" xml:space="preserve"><value>Root is writable</value></data>
-  <data name="WritableHint" xml:space="preserve"><value>StripWolf may change files in the root folder itself: without a write folder, uploads and converted CBZ files go into the root, and copies can be deleted there under Libraries, Duplicates. Leave it off for folders it must never change; the server then only reads them.</value></data>
+  <data name="WritableHint" xml:space="preserve"><value>StripWolf may change files in the root folder itself: uploads and imports go into the root, and copies can be deleted there under Libraries, Duplicates. Leave it off for folders it must never change; the server then only reads them.</value></data>
   <data name="WritePath" xml:space="preserve"><value>Write folder</value></data>
   <data name="WritePathPlaceholder" xml:space="preserve"><value>/library-extra/comics (optional)</value></data>
-  <data name="WritePathHint" xml:space="preserve"><value>An extension of this library outside its root, for read-only libraries: uploads and the CBZ files the server converts are stored here, and the root is never touched. Uploaded books appear in this library (a folder with the same path as a series folder joins that series); converted CBZ files stay hidden in .stripwolf-converted and are used for the book they were made from. The server must be able to write there (in Docker, a writable volume).</value></data>
+  <data name="WritePathHint" xml:space="preserve"><value>A second folder of this library outside its root. In a read-only library, uploads, imports and the CBZ files the server converts are stored here, and the root is never touched; in a writable one only the converted CBZ files, until you let them replace their originals under Libraries, Clean up, Files on disk. Uploaded books appear in this library (a folder with the same path as a series folder joins that series); converted CBZ files stay hidden in .stripwolf-converted and are used for the book they were made from. The server must be able to write there (in Docker, a writable volume).</value></data>
   <data name="ReadOnly" xml:space="preserve"><value>Read-only</value></data>
   <data name="ReadOnlyHint" xml:space="preserve"><value>StripWolf never changes files in this library</value></data>
   <data name="WritableBadge" xml:space="preserve"><value>Writable</value></data>
@@ -741,7 +752,7 @@
   <data name="ConvertNeedsTarget" xml:space="preserve"><value>Converting to CBZ needs a place for the CBZ files: set a write folder, or make the root writable.</value></data>
   <data name="Upload" xml:space="preserve"><value>Upload</value></data>
   <data name="UploadTitle" xml:space="preserve"><value>Upload comics</value></data>
-  <data name="UploadIntro" xml:space="preserve"><value>Add CBZ, CBR, CB7, CBT, PDF or EPUB files to a library. They are stored in its write folder (or its root, when that is writable). Uploads keep running while you browse; do not close the tab until they are done.</value></data>
+  <data name="UploadIntro" xml:space="preserve"><value>Add CBZ, CBR, CB7, CBT, PDF or EPUB files to a library. They are stored in its own folder when that is writable, otherwise in its write folder. Uploads keep running while you browse; do not close the tab until they are done.</value></data>
   <data name="UploadNoLibrary" xml:space="preserve"><value>There is no library you can upload to. An administrator can give a library a write folder in Libraries.</value></data>
   <data name="UploadNotAllowed" xml:space="preserve"><value>Uploading needs the Upload role. Ask an administrator.</value></data>
   <data name="UploadLibrary" xml:space="preserve"><value>Library</value></data>

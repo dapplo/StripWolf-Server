@@ -223,12 +223,12 @@
   <data name="Maintenance_REPLACE_ORIGINALS" xml:space="preserve"><value>Originelen door de omgezette bestanden vervangen: nog {0} van {1} boeken</value></data>
   <data name="TaskType_ReplaceOriginals" xml:space="preserve"><value>Originelen door omgezette bestanden vervangen</value></data>
   <data name="TaskHint_ReplaceOriginals" xml:space="preserve"><value>Verwijdert de originelen van omgezette boeken en zet de omgezette bestanden op hun plaats, omdat een beheerder dat vroeg.</value></data>
-  <data name="OriginalsTitle" xml:space="preserve"><value>Originelen vervangen</value></data>
+  <data name="OriginalsTitle" xml:space="preserve"><value>Originelen van omgezette boeken</value></data>
   <data name="OriginalsIntro" xml:space="preserve"><value>Deze boeken worden uit hun omgezette bestand of kleinere kopie gelezen; het origineel staat nog op de schijf. Bij het vervangen worden de originelen verwijderd en komen de omgezette bestanden op hun plaats. De server doet dit alleen als je op de knop drukt.</value></data>
   <data name="OriginalsLine_1" xml:space="preserve"><value>1 origineel, {0}. Het omgezette bestand neemt {1} in.</value></data>
   <data name="OriginalsLine_2" xml:space="preserve"><value>{0} originelen, {1}. De omgezette bestanden nemen {2} in.</value></data>
-  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>Het origineel van 1 omgezet boek mag de server alleen lezen. Maak de bibliotheek in de instellingen beschrijfbaar om het te vervangen.</value></data>
-  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>De originelen van {0} omgezette boeken mag de server alleen lezen. Maak de bibliotheek in de instellingen beschrijfbaar om ze te vervangen.</value></data>
+  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>1 omgezet boek heeft nog zijn origineel.</value></data>
+  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>{0} omgezette boeken hebben nog hun originelen.</value></data>
   <data name="OriginalsRunning" xml:space="preserve"><value>De originelen worden vervangen…</value></data>
   <data name="ReplaceOriginals" xml:space="preserve"><value>Originelen vervangen</value></data>
   <data name="ReplaceOriginalsTitle_1" xml:space="preserve"><value>De originelen van {0} vervangen?</value></data>
@@ -240,8 +240,19 @@
   <data name="Maintenance_MOVE_INTO_LIBRARY" xml:space="preserve"><value>Boeken uit de schrijfmap naar de bibliotheek verplaatsen: nog {0} van {1} boeken</value></data>
   <data name="TaskType_MoveIntoLibrary" xml:space="preserve"><value>Boeken naar de bibliotheek verplaatsen</value></data>
   <data name="TaskHint_MoveIntoLibrary" xml:space="preserve"><value>Verplaatst de boeken uit de schrijfmap naar de eigen map van de bibliotheek, omdat een beheerder dat vroeg.</value></data>
-  <data name="WriteFolderBooksTitle" xml:space="preserve"><value>Boeken in de schrijfmap</value></data>
-  <data name="WriteFolderBooksIntro" xml:space="preserve"><value>Geüploade en geïmporteerde boeken komen in de schrijfmap van de bibliotheek. Je kunt ze naar de map van de bibliotheek zelf verplaatsen, naast de andere boeken van hun serie.</value></data>
+  <data name="WriteFolderBooksIntro_1" xml:space="preserve"><value>Ze zijn opgeslagen in {0}. Je kunt ze naar de map van de bibliotheek zelf verplaatsen, naast de andere boeken van hun serie.</value></data>
+  <data name="WriteFolderBooksReadOnly_1" xml:space="preserve"><value>Ze staan in {0}, omdat de server de eigen map van de bibliotheek alleen mag lezen. Ze horen toch bij de bibliotheek.</value></data>
+  <data name="FilesOnDisk" xml:space="preserve"><value>Bestanden op de schijf</value></data>
+  <data name="FilesIntro" xml:space="preserve"><value>Waar de bestanden van je bibliotheken staan en wat je kunt opruimen. De server verplaatst of verwijdert deze bestanden alleen als je op een knop drukt.</value></data>
+  <data name="FilesInPlace" xml:space="preserve"><value>Niets op te ruimen: elk boek staat in de map van zijn bibliotheek en er wacht geen omgezet bestand naast zijn origineel.</value></data>
+  <data name="FilesReadOnly" xml:space="preserve"><value>De server mag deze bibliotheek alleen lezen en kan er dus niets in verplaatsen of vervangen. Zet in de instellingen "Hoofdmap is beschrijfbaar" aan om dat toe te staan.</value></data>
+  <data name="FilesOpenSettings" xml:space="preserve"><value>Instellingen van de bibliotheek</value></data>
+  <data name="BooksOutside_1" xml:space="preserve"><value>1 boek buiten de bibliotheekmap</value></data>
+  <data name="BooksOutside_2" xml:space="preserve"><value>{0} boeken buiten de bibliotheekmap</value></data>
+  <data name="OriginalsReady_1" xml:space="preserve"><value>1 origineel kan door zijn omgezette bestand worden vervangen</value></data>
+  <data name="OriginalsReady_2" xml:space="preserve"><value>{0} originelen kunnen door hun omgezette bestanden worden vervangen</value></data>
+  <data name="WriteFolderHintShort_3" xml:space="preserve"><value>omgezette CBZ-bestanden wachten in {0} tot ze hun originelen vervangen</value></data>
+  <data name="WriteFolderBooksTitle" xml:space="preserve"><value>Geüploade en geïmporteerde boeken buiten de bibliotheekmap</value></data>
   <data name="WriteFolderBooksLine_1" xml:space="preserve"><value>1 boek, {0}</value></data>
   <data name="WriteFolderBooksLine_2" xml:space="preserve"><value>{0} boeken, {1}</value></data>
   <data name="WriteFolderBooksRunning" xml:space="preserve"><value>De boeken worden verplaatst…</value></data>
@@ -719,10 +730,10 @@
   <data name="Cover_LAST" xml:space="preserve"><value>Laatste boek</value></data>
   <data name="Cover_Other" xml:space="preserve"><value>Eerste boek</value></data>
   <data name="Writable" xml:space="preserve"><value>Hoofdmap is beschrijfbaar</value></data>
-  <data name="WritableHint" xml:space="preserve"><value>StripWolf mag bestanden in de hoofdmap zelf wijzigen: zonder schrijfmap komen uploads en omgezette CBZ-bestanden in de hoofdmap, en onder Bibliotheken, Duplicaten kun je daar kopieën verwijderen. Laat het uit voor mappen die nooit gewijzigd mogen worden; de server leest ze dan alleen.</value></data>
+  <data name="WritableHint" xml:space="preserve"><value>StripWolf mag bestanden in de hoofdmap zelf wijzigen: uploads en imports komen in de hoofdmap, en onder Bibliotheken, Duplicaten kun je daar kopieën verwijderen. Laat het uit voor mappen die nooit gewijzigd mogen worden; de server leest ze dan alleen.</value></data>
   <data name="WritePath" xml:space="preserve"><value>Schrijfmap</value></data>
   <data name="WritePathPlaceholder" xml:space="preserve"><value>/library-extra/comics (optioneel)</value></data>
-  <data name="WritePathHint" xml:space="preserve"><value>Een uitbreiding van deze bibliotheek buiten haar hoofdmap, voor alleen-lezen bibliotheken: uploads en de CBZ-bestanden die de server omzet worden hier opgeslagen, en de hoofdmap wordt nooit aangeraakt. Geüploade boeken verschijnen in deze bibliotheek (een map met hetzelfde pad als een seriemap hoort bij die serie); omgezette CBZ-bestanden blijven verborgen in .stripwolf-converted en worden gebruikt voor het boek waaruit ze gemaakt zijn. De server moet daar kunnen schrijven (in Docker: een beschrijfbaar volume).</value></data>
+  <data name="WritePathHint" xml:space="preserve"><value>Een tweede map van deze bibliotheek buiten haar hoofdmap. In een alleen-lezen bibliotheek worden uploads, imports en de CBZ-bestanden die de server omzet hier opgeslagen, en de hoofdmap wordt nooit aangeraakt; in een beschrijfbare alleen de omgezette CBZ-bestanden, tot je ze onder Bibliotheken, Opruimen, Bestanden op de schijf hun originelen laat vervangen. Geüploade boeken verschijnen in deze bibliotheek (een map met hetzelfde pad als een seriemap hoort bij die serie); omgezette CBZ-bestanden blijven verborgen in .stripwolf-converted en worden gebruikt voor het boek waaruit ze gemaakt zijn. De server moet daar kunnen schrijven (in Docker: een beschrijfbaar volume).</value></data>
   <data name="ReadOnly" xml:space="preserve"><value>Alleen-lezen</value></data>
   <data name="ReadOnlyHint" xml:space="preserve"><value>StripWolf wijzigt nooit bestanden in deze bibliotheek</value></data>
   <data name="WritableBadge" xml:space="preserve"><value>Beschrijfbaar</value></data>
@@ -741,7 +752,7 @@
   <data name="ConvertNeedsTarget" xml:space="preserve"><value>Omzetten naar CBZ heeft een plek nodig voor de CBZ-bestanden: stel een schrijfmap in, of maak de hoofdmap beschrijfbaar.</value></data>
   <data name="Upload" xml:space="preserve"><value>Uploaden</value></data>
   <data name="UploadTitle" xml:space="preserve"><value>Strips uploaden</value></data>
-  <data name="UploadIntro" xml:space="preserve"><value>Voeg CBZ-, CBR-, CB7-, CBT-, PDF- of EPUB-bestanden toe aan een bibliotheek. Ze worden opgeslagen in haar schrijfmap (of in haar hoofdmap, als die beschrijfbaar is). Uploads lopen door terwijl je bladert; sluit het tabblad niet voordat ze klaar zijn.</value></data>
+  <data name="UploadIntro" xml:space="preserve"><value>Voeg CBZ-, CBR-, CB7-, CBT-, PDF- of EPUB-bestanden toe aan een bibliotheek. Ze worden opgeslagen in haar eigen map als die beschrijfbaar is, anders in haar schrijfmap. Uploads lopen door terwijl je bladert; sluit het tabblad niet voordat ze klaar zijn.</value></data>
   <data name="UploadNoLibrary" xml:space="preserve"><value>Er is geen bibliotheek waarnaar je kunt uploaden. Een beheerder kan een bibliotheek een schrijfmap geven onder Bibliotheken.</value></data>
   <data name="UploadNotAllowed" xml:space="preserve"><value>Uploaden vereist de rol Strips uploaden. Vraag het een beheerder.</value></data>
   <data name="UploadLibrary" xml:space="preserve"><value>Bibliotheek</value></data>

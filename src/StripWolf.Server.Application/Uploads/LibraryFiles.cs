@@ -11,11 +11,11 @@ public sealed class LibraryWriteException(string message, bool conflict = false)
 }
 
 /// <summary>
-/// The only way the server writes into a library. New files go to the library's write folder (<see cref="LibraryRoots.WriteFolder"/>:
-/// its <see cref="Library.WritePath"/>, else its root when <see cref="Library.Writable"/>); deleting is allowed there and, in a
-/// writable library, under its root. Every method refuses a library without such a folder and any path whose canonical form (all
+/// The only way the server writes into a library. New books go to its root when it is <see cref="Library.Writable"/>, else to its
+/// <see cref="Library.WritePath"/> (<see cref="LibraryRoots.BooksFolder"/>), converted CBZs to its write folder as long as it has one
+/// (<see cref="LibraryRoots.WriteFolder"/>). Files are only written and deleted in these two. Every method refuses a library without such a folder and any path whose canonical form (all
 /// links resolved) is not strictly inside it, and never follows a symbolic link at the final component. Series folders must be
-/// plain folders directly in the write folder: a linked folder is refused even when it points inside it, so the path the scanner
+/// plain folders directly in one of them: a linked folder is refused even when it points inside it, so the path the scanner
 /// sees is the path that was written. Book files there are only ever changed as a whole (<see cref="Replace"/>, through
 /// <see cref="FileDetails.BookFileWriter"/>: the panel editor's "Save panels into the file" and the book details written into the
 /// files). Nothing else in the server creates, changes, moves or deletes files of a library (the scanner and the
@@ -33,8 +33,12 @@ public static class LibraryFiles
     public static string WritableRoot(Library library) =>
         Canonical(LibraryRoots.WriteFolder(library) ?? throw new LibraryWriteException("The library is read-only and has no write folder"));
 
-    /// <summary>The canonical folders files may be deleted from: the write folder, and the root of a writable library</summary>
-    private static List<string> DeletableRoots(Library library)
+    /// <summary>The canonical folder new books of a library go to (<see cref="LibraryRoots.BooksFolder"/>); refuses a library without one</summary>
+    public static string BooksRoot(Library library) =>
+        Canonical(LibraryRoots.BooksFolder(library) ?? throw new LibraryWriteException("The library is read-only and has no write folder"));
+
+    /// <summary>The canonical folders files may be written to and deleted from: the write folder, and the root of a writable library</summary>
+    private static List<string> WritableRoots(Library library)
     {
         var roots = new List<string> { WritableRoot(library) };
         if (library.Writable && !string.IsNullOrEmpty(library.WritePath))
@@ -71,12 +75,12 @@ public static class LibraryFiles
         OpenPlainFolders(WritableRoot(library), [LibraryRoots.ConvertedFolderName, .. Components(relativeFolder)]);
 
     /// <summary>
-    /// The folder for a series, created when missing (and removed again with the lease when nothing was stored in it): a sanitized folder path relative to the write folder ('/' separated: a series
-    /// of the root in a sub-folder keeps its place, so the scanner sees it as part of that series), or null/empty for the write
+    /// The folder for a series, created when missing (and removed again with the lease when nothing was stored in it): a sanitized folder path relative to the folder new books go to ('/' separated: a series
+    /// of the root in a sub-folder keeps its place, so the scanner sees it as part of that series), or null/empty for that
     /// folder itself. Every component must be a plain folder (no link) whose canonical path is its lexical one.
     /// </summary>
     public static FolderLease OpenSeriesFolder(Library library, string? folderPath) =>
-        OpenPlainFolders(WritableRoot(library), Components(folderPath ?? ""));
+        OpenPlainFolders(BooksRoot(library), Components(folderPath ?? ""));
 
     private static List<string> Components(string relative)
     {
@@ -119,10 +123,9 @@ public static class LibraryFiles
     /// </summary>
     public static string ResolveFile(Library library, string folder, string fileName)
     {
-        var root = WritableRoot(library);
         CheckSingleComponent(fileName);
         var path = Path.Join(folder, fileName);
-        CheckCanonical(path, root, mustBeDirectChild: false);
+        CheckWritable(library, path);
         if (new FileInfo(path).LinkTarget is not null)
         {
             throw new LibraryWriteException("The target is a link");
@@ -138,9 +141,8 @@ public static class LibraryFiles
     /// </summary>
     public static void MoveInto(Library library, string source, string target, bool overwrite)
     {
-        var root = WritableRoot(library);
         var folder = Path.GetDirectoryName(target) ?? throw new LibraryWriteException("Invalid target");
-        CheckCanonical(target, root, mustBeDirectChild: false);
+        CheckWritable(library, target);
         if (!overwrite && Exists(target))
         {
             throw new LibraryWriteException("The file already exists", conflict: true);
@@ -154,7 +156,7 @@ public static class LibraryFiles
                 File.SetUnixFileMode(temp, StoredFileMode);
             }
             // Checked again right before the rename (the folder could have been swapped for a link meanwhile)
-            CheckCanonical(target, root, mustBeDirectChild: false);
+            CheckWritable(library, target);
             if (new FileInfo(target).LinkTarget is not null)
             {
                 throw new LibraryWriteException("The target is a link");
@@ -183,7 +185,7 @@ public static class LibraryFiles
     /// </summary>
     public static void Delete(Library library, string path)
     {
-        var root = CheckDeletable(library, path);
+        var root = CheckWritable(library, path);
         if (new FileInfo(path).LinkTarget is not null)
         {
             throw new LibraryWriteException("The file is a link");
@@ -200,7 +202,7 @@ public static class LibraryFiles
     /// </summary>
     public static async Task<string> CopyIntoAsync(Library library, string source, string target, CancellationToken cancellationToken, bool keepTime = false)
     {
-        CheckCanonical(target, WritableRoot(library), mustBeDirectChild: false);
+        CheckWritable(library, target);
         var temp = Path.Join(Path.GetDirectoryName(target), "." + Guid.NewGuid().ToString("N") + TempSuffix);
         var hash = new XxHash128();
         var buffer = ArrayPool<byte>.Shared.Rent(1024 * 1024);
@@ -236,7 +238,7 @@ public static class LibraryFiles
     {
         try
         {
-            CheckDeletable(library, path);
+            CheckWritable(library, path);
             return true;
         }
         catch (LibraryWriteException)
@@ -245,10 +247,10 @@ public static class LibraryFiles
         }
     }
 
-    private static string CheckDeletable(Library library, string path)
+    private static string CheckWritable(Library library, string path)
     {
         LibraryWriteException? refused = null;
-        foreach (var root in DeletableRoots(library))
+        foreach (var root in WritableRoots(library))
         {
             try
             {
@@ -272,7 +274,7 @@ public static class LibraryFiles
     public static void Replace(Library library, string path, Action<Stream> write)
     {
         ArgumentNullException.ThrowIfNull(write);
-        CheckDeletable(library, path);
+        CheckWritable(library, path);
         if (new FileInfo(path).LinkTarget is not null || !File.Exists(path))
         {
             throw new LibraryWriteException("The file is a link or does not exist");
@@ -291,7 +293,7 @@ public static class LibraryFiles
                 File.SetUnixFileMode(temp, File.GetUnixFileMode(path));
             }
             // Checked again right before the rename (the folder could have been swapped for a link meanwhile)
-            CheckDeletable(library, path);
+            CheckWritable(library, path);
             if (new FileInfo(path).LinkTarget is not null)
             {
                 throw new LibraryWriteException("The file is a link");
@@ -308,12 +310,12 @@ public static class LibraryFiles
     }
 
     /// <summary>
-    /// Gives a file of the write folder another name in the same folder, with one atomic rename. Never replaces a file
+    /// Gives a file of the write folder (or a writable root) another name in the same folder, with one atomic rename. Never replaces a file
     /// (<see cref="LibraryWriteException.Conflict"/>), refuses a link.
     /// </summary>
     public static void Rename(Library library, string path, string fileName)
     {
-        CheckCanonical(path, WritableRoot(library), mustBeDirectChild: false);
+        CheckWritable(library, path);
         if (new FileInfo(path).LinkTarget is not null)
         {
             throw new LibraryWriteException("The file is a link");

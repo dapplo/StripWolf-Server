@@ -61,7 +61,7 @@ public sealed class ImportPlacer(
         }
         var sourceSize = new FileInfo(source).Length;
         var needed = sourceSize + Math.Max(0, options.UploadReserveBytes);
-        if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.WriteFolder(library)!) < needed)
+        if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.BooksFolder(library)!) < needed)
         {
             return await repository.UpdateItemAsync(item with
             {

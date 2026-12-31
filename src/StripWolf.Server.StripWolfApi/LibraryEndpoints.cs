@@ -177,7 +177,7 @@ public static class LibraryEndpoints
             return TypedResults.NoContent();
         });
 
-        // the books in the write folders of the writable libraries (docs/architecture.md, "Moving books into the root")
+        // the books in the write folders of the libraries (docs/architecture.md, "Moving books into the root")
         admin.MapGet("/write-folder", async (HttpContext context, ILibraryRepository libraries, WriteFolderMoves moves, string? library_id) =>
         {
             var visible = await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted);
@@ -206,7 +206,7 @@ public static class LibraryEndpoints
     private static LibrariesAttentionDto ToDto(LibraryAttention counts, IEnumerable<string> libraryIds)
     {
         LibraryAttentionDto Of(Func<LibraryTally, int> count, int sync) => new(count(counts.Ignored), count(counts.Duplicates), count(counts.RepeatedPages),
-            count(counts.LooseBooks), count(counts.MissingBooks), count(counts.Conversions), count(counts.Imports), count(counts.RemoteImports), sync);
+            count(counts.LooseBooks), count(counts.MissingBooks), count(counts.Conversions), count(counts.Imports), count(counts.RemoteImports), sync, count(counts.Files));
         return new LibrariesAttentionDto(Of(tally => tally.All, counts.Sync),
             libraryIds.ToDictionary(id => id, id => Of(tally => tally.Libraries.GetValueOrDefault(id), 0), StringComparer.Ordinal));
     }

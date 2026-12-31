@@ -21,6 +21,7 @@ public sealed record LibrariesAttentionDto(LibraryAttentionDto All, IReadOnlyDic
 /// <param name="Imports">Files in the import folders that need a decision (<c>GET admin/imports</c>)</param>
 /// <param name="RemoteImports">Books picked on a remote server whose download failed (<c>GET admin/imports/remote</c>)</param>
 /// <param name="Sync">Series of remote servers that need a decision; 0 per library, as they belong to none yet</param>
+/// <param name="Files">Books in the write folder of a writable library, which can move into it (<c>GET admin/libraries/write-folder</c>)</param>
 public sealed record LibraryAttentionDto(
     int Ignored,
     int Duplicates,
@@ -30,4 +31,5 @@ public sealed record LibraryAttentionDto(
     int Conversions,
     int Imports,
     int RemoteImports,
-    int Sync);
+    int Sync,
+    int Files = 0);

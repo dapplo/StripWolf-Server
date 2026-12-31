@@ -34,6 +34,7 @@
                 case LibraryTabs.Ignored: <IgnoredFilesView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.Duplicates: <DuplicatesView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.RepeatedPages: <RepeatedPagesView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
+                case LibraryTabs.Files: <FilesView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.LooseBooks: <LooseBooksView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.MissingBooks: <MissingBooksView LibraryId="@LibraryId" SeriesId="@SeriesId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.Conversions: <ConversionsView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
