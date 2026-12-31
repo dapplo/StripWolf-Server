@@ -74,7 +74,13 @@ public sealed class LibraryFolders
     }
 
     /// <summary>The books in the sub-folders of this series belong to it</summary>
-    public bool HoldsSubFolders(string seriesUrl) => Rules.Merges && Relative(seriesUrl) is { Length: > 0 } relative && Rules.KindOf(relative) == FolderKind.Series;
+    public bool HoldsSubFolders(string seriesUrl) => Rules.Merges && Relative(seriesUrl) is { Length: > 0 } relative && Rules.HoldsSubFolders(relative);
+
+    /// <summary>
+    /// The url a known series has by now: its own, or that of the folder that took it in. Not the same as <see cref="SeriesUrl"/> of its
+    /// folder, which is about books directly in it: those can lie at another depth than the books of the series.
+    /// </summary>
+    public string CurrentSeries(string seriesUrl) => HoldsSubFolders(seriesUrl) ? seriesUrl : SeriesUrl(seriesUrl);
 
     /// <summary>A folder relative to the root or the write folder it lies in, '/' separated; "" for these two, null outside both</summary>
     public string? Relative(string folder)

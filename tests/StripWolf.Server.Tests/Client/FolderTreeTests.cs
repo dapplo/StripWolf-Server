@@ -8,8 +8,9 @@ namespace StripWolf.Server.Tests.Client;
 public class FolderTreeTests
 {
     private static FolderTree Tree(params (string Folder, string Kind)[] marks) => new(new FolderOverviewDto(
-        new FolderRulesDto("GROUP", marks.ToDictionary(mark => mark.Folder, mark => mark.Kind)),
-        [new("Garth Ennis", 2, 3), new("Green Lantern", 3, 4), new("Green Lantern/v2", 2, 3)]));
+        new FolderRulesDto(new Dictionary<int, IReadOnlyList<string>>(), marks.ToDictionary(mark => mark.Folder, mark => mark.Kind)),
+        [new("Garth Ennis", 2, 3, [2]), new("Green Lantern", 3, 4, [2, 3]), new("Green Lantern/v2", 2, 3, [3])],
+        [new(1, 1, 1, "Saga"), new(2, 3, 4, "Garth Ennis/303"), new(3, 2, 3, "Green Lantern/v2/001-050")]));
 
     private static string Rows(FolderTree tree, string? find = null, bool markedOnly = false) =>
         string.Join(" | ", tree.Rows(find, markedOnly).Select(row => $"{row.Depth} {row.Name}{(row.Open ? " open" : "")}{(row.Within is { } within ? " in " + within : "")}"));
@@ -32,10 +33,34 @@ public class FolderTreeTests
     {
         var tree = Tree();
         tree.Toggle("Green Lantern");
-        tree.TopFolders = "SERIES";
+        tree.Pick(3, "SERIES");
+        // its two-level folders are series of their own still
+        Assert.Equal("0 Garth Ennis | 0 Green Lantern open | 1 v2", Rows(tree));
+        Assert.Null(tree.DefaultOf("Green Lantern"));
+        tree.Pick(2, "SERIES");
+        Assert.Equal("SERIES", tree.DefaultOf("Green Lantern"));
         Assert.Equal("0 Garth Ennis | 0 Green Lantern open | 1 v2 in Green Lantern", Rows(tree));
         tree.Mark("Green Lantern", "GROUP");
         Assert.Equal("0 Garth Ennis | 0 Green Lantern open | 1 v2", Rows(tree));
+    }
+
+    [Fact]
+    public void Each_depth_offers_what_its_levels_can_be()
+    {
+        var tree = Tree();
+        Assert.Equal(["2 3 GROUP/SERIES", "3 2 GROUP/GROUP/SERIES"], tree.Depths.Select(row => $"{row.Depth} {row.Folders} {row.Pattern}"));
+        Assert.Equal(["GROUP/SERIES", "AUTHOR/SERIES", "SERIES"], tree.Depths[0].Choices);
+        Assert.Equal(["GROUP/GROUP/SERIES", "AUTHOR/GROUP/SERIES", "GROUP/AUTHOR/SERIES", "GROUP/SERIES", "AUTHOR/SERIES", "SERIES"], tree.Depths[1].Choices);
+        tree.Pick(3, "GROUP/AUTHOR/SERIES");
+        Assert.True(tree.Changed);
+        Assert.Equal("AUTHOR", tree.DefaultOf("Green Lantern/v2"));
+        Assert.Equal(["GROUP", "AUTHOR", "SERIES"], tree.Rules.Levels[3]);
+        tree.Mark("Green Lantern", "GROUP");
+        Assert.Equal("GROUP", tree.DefaultOf("Green Lantern/v2"));
+        tree.Mark("Green Lantern", null);
+        tree.Pick(3, "GROUP/GROUP/SERIES");
+        Assert.False(tree.Changed);
+        Assert.Empty(tree.Rules.Levels);
     }
 
     [Fact]

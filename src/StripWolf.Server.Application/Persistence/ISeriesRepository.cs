@@ -31,5 +31,5 @@ public interface ISeriesRepository
     Task<List<GroupCount>> AlphabeticalGroupsAsync(SearchRequest search, string userId, LibraryAccess access, CancellationToken cancellationToken = default);
 
     /// <summary>Count of series per folder they lie directly in (relative to the library folder, "" at the top)</summary>
-    Task<List<GroupCount>> FolderGroupsAsync(SearchRequest search, string userId, LibraryAccess access, CancellationToken cancellationToken = default);
+    Task<List<SeriesFolderCount>> FolderGroupsAsync(SearchRequest search, string userId, LibraryAccess access, CancellationToken cancellationToken = default);
 }

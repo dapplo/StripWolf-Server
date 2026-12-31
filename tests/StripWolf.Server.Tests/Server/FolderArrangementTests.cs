@@ -44,7 +44,7 @@ public sealed class FolderArrangementTests : IDisposable
             new { name = "Comics", root = Root, writable, importBarcodeIsbn = false, watchForChanges = false }, Ct);
         _libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(_server);
-        await RulesAsync("GROUP", new() { ["Arleston, Christophe"] = "AUTHOR", ["Green Lantern/v2"] = "SERIES" });
+        await RulesAsync(new() { ["Arleston, Christophe"] = "AUTHOR", ["Green Lantern/v2"] = "SERIES" });
     }
 
     private void Comic(string path, string comicInfo = "")
@@ -61,9 +61,9 @@ public sealed class FolderArrangementTests : IDisposable
         File.SetLastWriteTimeUtc(file, new DateTime(2024, 1, 1, 0, 0, number, DateTimeKind.Utc));
     }
 
-    private async Task RulesAsync(string top, Dictionary<string, string> marks)
+    private async Task RulesAsync(Dictionary<string, string> marks, Dictionary<int, string[]>? levels = null)
     {
-        using var saved = await _admin.PutAsJsonAsync($"{Base}/admin/libraries/{_libraryId}/folder-rules", new { topFolders = top, marks }, Ct);
+        using var saved = await _admin.PutAsJsonAsync($"{Base}/admin/libraries/{_libraryId}/folder-rules", new { levels = levels ?? [], marks }, Ct);
         Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
         await DocumentTests.SettleAsync(_server);
     }
@@ -105,6 +105,27 @@ public sealed class FolderArrangementTests : IDisposable
     private async Task<string> IdOfAsync(string path) => (await BooksAsync()).Single(book => book.Value.Path == path).Key;
 
     private async Task ReadAsync(string id) => (await _admin.PatchAsJsonAsync($"{Base}/books/{id}/read-progress", new { completed = true }, Ct)).EnsureSuccessStatusCode();
+
+    [Fact]
+    public async Task A_series_whose_parts_are_told_by_their_depth_stays_one_in_its_new_place()
+    {
+        await StartAsync();
+        // three levels: group / series / part; two levels: group / series
+        await RulesAsync([], new() { [3] = ["GROUP", "SERIES"] });
+        var before = await BooksAsync();
+        Assert.Contains("Green Lantern/v2 > Green Lantern - V2 2", Moves(await PlanAsync("SERIES")), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Accepted, await ApproveAsync("SERIES"));
+        await ScanAsync();
+        var after = await BooksAsync();
+        var parts = after.Where(book => book.Value.Path.StartsWith("Green Lantern - V2/", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, parts.Count);
+        Assert.All(parts, book => Assert.Equal(before[book.Key].Series, book.Value.Series));
+        Assert.Contains("\"Green Lantern - V2\":\"SERIES\"", await MarksAsync(), StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.Accepted, await PostAsync($"{Url}/{(await RunAsync())["id"]}/undo"));
+        Assert.Equal("{}", await MarksAsync());
+        Assert.Equal(before[parts[0].Key], (await BooksAsync())[parts[0].Key]);
+    }
 
     [Fact]
     public async Task Approved_series_move_with_everything_known_about_them_and_come_back()
@@ -220,7 +241,7 @@ public sealed class FolderArrangementTests : IDisposable
             Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
         }
         // the top folders cannot be a series each now
-        using (var refused = await _admin.PutAsJsonAsync($"{Base}/admin/libraries/{_libraryId}/folder-rules", new { topFolders = "SERIES", marks = new { } }, Ct))
+        using (var refused = await _admin.PutAsJsonAsync($"{Base}/admin/libraries/{_libraryId}/folder-rules", new { levels = new Dictionary<int, string[]> { [2] = ["SERIES"] }, marks = new { } }, Ct))
         {
             Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         }

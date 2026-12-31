@@ -3202,10 +3202,18 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="FolderKindHint_GROUP" xml:space="preserve"><value>Ein Verlag, eine Reihe oder eine andere Sortierung: Jeder Ordner darin mit Büchern ist eine eigene Serie.</value></data>
   <data name="FolderKindHint_AUTHOR" xml:space="preserve"><value>Nach einer Person benannt. Die Ordner darin sind Serien, und Bücher ohne Autor zeigen diesen Namen; ein Autor aus der Datei oder einem Katalog hat Vorrang. „Arleston, Christophe“ wird als Christophe Arleston gelesen.</value></data>
   <data name="FolderKindHint_SERIES" xml:space="preserve"><value>Alle Bücher darin und in jedem Ordner darin sind eine Serie, für eine in Teile wie „001-050“ geteilte Serie.</value></data>
-  <data name="FolderTop" xml:space="preserve"><value>Ein Ordner ganz oben ist, wenn er andere Ordner enthält</value></data>
-  <data name="FolderTopHint" xml:space="preserve"><value>Gilt für jeden Ordner direkt im Bibliotheksordner, der unten nicht markiert ist.</value></data>
+  <data name="FolderLevels" xml:space="preserve"><value>Ebenen</value></data>
+  <data name="FolderLevelsHint" xml:space="preserve"><value>Wähle für jede Tiefe, wofür die Ebenen stehen. Gezählt wird vom Bibliotheksordner bis zum Ordner mit den Büchern. Ein unten markierter Ordner hat Vorrang.</value></data>
+  <data name="FolderExample" xml:space="preserve"><value>Beispiel:</value></data>
+  <data name="FolderUnmarkedVarious" xml:space="preserve"><value>Nicht markiert: je nach Tiefe</value></data>
+  <data name="FolderLevel_GROUP" xml:space="preserve"><value>Gruppe</value></data>
+  <data name="FolderLevel_SERIES" xml:space="preserve"><value>Serie</value></data>
+  <data name="FolderLevel_PART" xml:space="preserve"><value>Teil der Serie</value></data>
+  <data name="FolderDepth_1" xml:space="preserve"><value>1 Ebene</value></data>
+  <data name="FolderDepth_2" xml:space="preserve"><value>{0} Ebenen</value></data>
+  <data name="FolderCount_0" xml:space="preserve"><value>noch keine</value></data>
   <data name="FolderMarks" xml:space="preserve"><value>Abweichende Ordner</value></data>
-  <data name="FolderMarksHint" xml:space="preserve"><value>Nur Ordner, die andere Ordner enthalten, stehen hier. Öffne einen, um die Ordner darin zu sehen.</value></data>
+  <data name="FolderMarksHint" xml:space="preserve"><value>Markiere, was nicht zu den Ebenen oben passt. Die Ordner in einem markierten sind Gruppen von Serien, wenn du sie nicht auch markierst. Nur Ordner, die andere Ordner enthalten, stehen hier; öffne einen, um die Ordner darin zu sehen.</value></data>
   <data name="FolderFind" xml:space="preserve"><value>Ordner suchen</value></data>
   <data name="FolderMarkedOnly_1" xml:space="preserve"><value>Nur markierte ({0})</value></data>
   <data name="FolderUnused_1" xml:space="preserve"><value>Markierungen von Ordnern, die es nicht mehr gibt: {0}.</value></data>
@@ -3219,7 +3227,7 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="FolderUnmarked_1" xml:space="preserve"><value>Nicht markiert: {0}</value></data>
   <data name="FolderMoreRows_1" xml:space="preserve"><value>{0} weitere Ordner; finde sie über die Suche.</value></data>
   <data name="FolderPreview" xml:space="preserve"><value>Was sich ändert</value></data>
-  <data name="FolderPreviewNone" xml:space="preserve"><value>Noch nichts. Markiere oben einen Ordner, um hier zu sehen, welche Serien daraus würden.</value></data>
+  <data name="FolderPreviewNone" xml:space="preserve"><value>Noch nichts. Wähle oder markiere oben etwas, um hier zu sehen, welche Serien daraus würden.</value></data>
   <data name="FolderPreviewBusy" xml:space="preserve"><value>Änderungen werden ermittelt…</value></data>
   <data name="FolderPreviewFailed" xml:space="preserve"><value>Die Änderungen konnten nicht ermittelt werden. Speichern ist trotzdem möglich.</value></data>
   <data name="FolderPreviewCount_2" xml:space="preserve"><value>Jetzt {0} Serien, nach dem Speichern {1}</value></data>

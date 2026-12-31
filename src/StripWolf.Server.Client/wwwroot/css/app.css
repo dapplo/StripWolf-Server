@@ -1760,6 +1760,12 @@ html:has(.selection-bar) { scroll-padding-top: calc(var(--appbar-h) + 120px); }
 .folder-kinds { display: grid; gap: 8px; margin: 0; max-width: 80ch; }
 .folder-kinds dt { font-weight: 600; font-size: .9rem; }
 .folder-kinds dd { margin: 0; color: var(--text-muted); font-size: .85rem; }
+.folder-depths { list-style: none; margin: 0 0 16px; padding: 0; }
+.folder-depths li { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--border); }
+.folder-depths li > :first-child { flex: 0 0 8rem; }
+.folder-depths li > :last-child { flex: 1 1 18rem; min-width: 0; }
+.folder-depths small { display: block; overflow-wrap: anywhere; }
+.folder-depths select { width: 100%; max-width: 26rem; }
 .folder-find { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 8px; }
 .folder-find input[type="search"] { flex: 0 1 280px; }
 .folder-tree { list-style: none; margin: 0; padding: 0; }
@@ -1805,6 +1811,6 @@ html:has(.selection-bar) { scroll-padding-top: calc(var(--appbar-h) + 120px); }
 .folder-tiles small { display: block; }
 @media (max-width: 600px) {
     .folder-tree li { padding-left: calc(var(--depth, 0) * 12px); }
-    .folder-tree select, .folder-tree .folder-within { flex: 1 1 100%; margin-left: 48px; }
+    .folder-tree select, .folder-tree .folder-within { flex: 1 1 calc(100% - 56px); min-width: 0; margin-left: 48px; }
     .folder-tiles { grid-template-columns: 1fr 1fr; }
 }

@@ -443,15 +443,18 @@ The series of a folder: `POST series/list` with `{"condition": {"folder": {"oper
 ### GET, PUT admin/libraries/{id}/folder-rules, POST admin/libraries/{id}/folder-rules/preview
 
 Admins only (**403** otherwise, **404** for an unknown library). `GET` answers what is stored and the folders that hold other folders
-with books: `folders` counts the folders with books below, `books` the books in it and below it.
+with books: `folders` counts the folders with books below, `books` the books in it and below it, `depths` says how many levels deep those
+folders lie. The outer `depths` counts the folders with books by depth; `example` is the one with the most books.
 
 ```json
-{"rules": {"topFolders": "GROUP", "marks": {"Garth Ennis": "AUTHOR", "Green Lantern/v2": "SERIES"}},
- "folders": [{"path": "Garth Ennis", "folders": 4, "books": 31}]}
+{"rules": {"levels": {"2": ["AUTHOR", "SERIES"], "3": ["GROUP", "AUTHOR", "SERIES"]}, "marks": {"Garth Ennis": "AUTHOR", "Green Lantern/v2": "SERIES"}},
+ "folders": [{"path": "Garth Ennis", "folders": 4, "books": 31, "depths": [2]}],
+ "depths": [{"depth": 2, "folders": 120, "books": 1310, "example": "Garth Ennis/303"}]}
 ```
 
-`PUT` stores a `rules` object as a whole and queues a scan (**204**). `topFolders` is what an unmarked folder at the top is; both take
-`GROUP`, `AUTHOR` and `SERIES`. A path that is no path inside the library, another kind or more than 5,000 marks is **400**.
+`PUT` stores a `rules` object as a whole and queues a scan (**204**). `levels` says for folders with books 2 to 8 levels
+deep what each level is from the top, up to the one that is the `SERIES`; levels below it are parts of the series, and a depth left out has groups around its
+series. `marks` are single folders that differ; the folders inside one are groups unless marked too. Both take `GROUP`, `AUTHOR` and `SERIES`. Levels that do not end with their only `SERIES`, a path that is no path inside the library, another kind or more than 5,000 marks is **400**.
 
 `POST .../preview` takes the same body and stores nothing. It answers `seriesBefore`, `seriesAfter`, and `merged` (`path`, `title`, `folders`,
 `books`), `retitled` (`path`, `before`, `after`) and `authors` (`path`, `name`, `series`). The lists are cut; `mergedCount`,
@@ -470,8 +473,8 @@ for an unknown library). `target` is `NONE`, `SERIES` or `AUTHOR_SERIES` (**400*
            "problems": [{"title": "Bone", "from": "Old/Bone", "to": "Bone", "problem": "NAME_TAKEN", "detail": "Bone/Bone 01.cbz"}]}]}
 ```
 
-`waiting` series of a run while `running` is `false` were left by a stop of the server. `authorsPossible` is `false` while the top folders are described as
-`SERIES`.
+`waiting` series of a run while `running` is `false` were left by a stop of the server. `authorsPossible` is `false` while 2 levels are described as
+`["SERIES"]`.
 
 `PUT` with `{"target": "AUTHOR_SERIES"}` stores the structure for new series; no file moves (**204**).
 

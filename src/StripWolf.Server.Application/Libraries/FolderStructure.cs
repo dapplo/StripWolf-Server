@@ -6,10 +6,15 @@ namespace StripWolf.Server.Application.Libraries;
 /// <param name="Path">Relative to the library folder, '/' separated</param>
 /// <param name="Folders">How many folders with books are below it</param>
 /// <param name="Books">The books in it and below it</param>
-public sealed record OuterFolder(string Path, int Folders, int Books);
+/// <param name="Depths">How many levels deep the folders with books below it lie, counted from the library folder</param>
+public sealed record OuterFolder(string Path, int Folders, int Books, IReadOnlyList<int> Depths);
+
+/// <summary>The folders with books that lie the same number of levels deep</summary>
+/// <param name="Example">The one with the most books</param>
+public sealed record FolderDepth(int Depth, int Folders, int Books, string Example);
 
 /// <summary>The folder structure of a library as described, and the folders that can be described</summary>
-public sealed record FolderOverview(FolderRules Rules, IReadOnlyList<OuterFolder> Folders);
+public sealed record FolderOverview(FolderRules Rules, IReadOnlyList<OuterFolder> Folders, IReadOnlyList<FolderDepth> Depths);
 
 /// <summary>A series that takes in the books of other folders</summary>
 /// <param name="Folders">How many folders hold its books</param>
@@ -43,7 +48,13 @@ public sealed class FolderStructure(ILibraryRepository libraries, IScanRepositor
     {
         var library = await LibraryAsync(libraryId, cancellationToken);
         var books = await BooksAsync(libraryId, cancellationToken);
-        return new FolderOverview(library.FolderRules, await background.Run(() => OuterFolders(LibraryFolders.Of(library), books), cancellationToken));
+        return await background.Run(() =>
+        {
+            var folders = LibraryFolders.Of(library);
+            var counts = books.GroupBy(book => folders.Relative(Path.GetDirectoryName(book) ?? "") ?? "", StringComparer.Ordinal)
+                .Where(folder => folder.Key.Length > 0).Select(folder => (Path: folder.Key, Books: folder.Count())).ToList();
+            return new FolderOverview(library.FolderRules, OuterFolders(counts), Depths(counts));
+        }, cancellationToken);
     }
 
     /// <exception cref="ServiceException">The library is unknown, or a folder is no path inside it.</exception>
@@ -70,7 +81,7 @@ public sealed class FolderStructure(ILibraryRepository libraries, IScanRepositor
 
     private static void Check(FolderRules rules)
     {
-        if (FolderRules.Problem(rules.Folders.Keys.ToList()) is { } problem)
+        if (FolderRules.Problem(rules.Levels, rules.Folders.Keys.ToList()) is { } problem)
         {
             throw ServiceException.BadRequest(problem);
         }
@@ -82,20 +93,29 @@ public sealed class FolderStructure(ILibraryRepository libraries, IScanRepositor
     private async Task<List<string>> BooksAsync(string libraryId, CancellationToken cancellationToken) =>
         (await scans.ListBookFilesAsync(libraryId, cancellationToken)).Where(book => !book.Deleted).Select(book => book.Url).ToList();
 
-    private static List<OuterFolder> OuterFolders(LibraryFolders folders, List<string> books)
+    private static List<FolderDepth> Depths(List<(string Path, int Books)> folders) =>
+        folders.GroupBy(folder => FolderRules.DepthOf(folder.Path)).OrderBy(depth => depth.Key)
+            .Select(depth => new FolderDepth(depth.Key, depth.Count(), depth.Sum(folder => folder.Books),
+                depth.OrderByDescending(folder => folder.Books).ThenBy(folder => folder.Path, StringComparer.Ordinal).First().Path)).ToList();
+
+    private static List<OuterFolder> OuterFolders(List<(string Path, int Books)> folders)
     {
-        var outer = new Dictionary<string, (int Folders, int Books)>(StringComparer.Ordinal);
-        foreach (var folder in books.GroupBy(book => folders.Relative(Path.GetDirectoryName(book) ?? "") ?? "", StringComparer.Ordinal))
+        var outer = new Dictionary<string, (int Folders, int Books, SortedSet<int> Depths)>(StringComparer.Ordinal);
+        foreach (var (path, books) in folders)
         {
-            var count = folder.Count();
-            for (var part = folder.Key; part.Length > 0; part = FolderRules.Parent(part))
+            for (var part = path; part.Length > 0; part = FolderRules.Parent(part))
             {
-                var (known, all) = outer.GetValueOrDefault(part);
-                outer[part] = (known + (part == folder.Key ? 0 : 1), all + count);
+                var (known, all, depths) = outer.GetValueOrDefault(part, (0, 0, []));
+                if (part != path)
+                {
+                    known++;
+                    depths.Add(FolderRules.DepthOf(path));
+                }
+                outer[part] = (known, all + books, depths);
             }
         }
         return outer.Where(folder => folder.Value.Folders > 0)
-            .Select(folder => new OuterFolder(folder.Key, folder.Value.Folders, folder.Value.Books))
+            .Select(folder => new OuterFolder(folder.Key, folder.Value.Folders, folder.Value.Books, [.. folder.Value.Depths]))
             .OrderBy(folder => folder.Path, NaturalComparer.Instance)
             .ToList();
     }
@@ -111,22 +131,22 @@ public sealed class FolderStructure(ILibraryRepository libraries, IScanRepositor
         {
             var known = old.Series.GetValueOrDefault(folder);
             // the names of the books matter only when they changed: reading them all takes seconds in a large library
-            if (known is not null && known.Count == series.Count && FolderTitles.Of(old.Rules, folder, [], naming) == FolderTitles.Of(now.Rules, folder, [], naming))
+            if (known is not null && known.Count == series.Count && FolderTitles.Of(old.Author(folder), folder, [], naming) == FolderTitles.Of(now.Author(folder), folder, [], naming))
             {
                 continue;
             }
-            var title = Title(now.Rules, folder, series);
+            var title = Title(now, folder, series);
             var inFolders = series.Select(Path.GetDirectoryName).Distinct(StringComparer.Ordinal).Count();
-            if (now.Rules.KindOf(folder) == FolderKind.Series && inFolders > 1 && known?.Count != series.Count)
+            if (now.Rules.HoldsSubFolders(folder) && inFolders > 1 && known?.Count != series.Count)
             {
                 merged.Add(new MergedSeries(folder, title, inFolders, series.Count));
             }
-            else if (known is not null && Title(old.Rules, folder, known) is var was && was != title)
+            else if (known is not null && Title(old, folder, known) is var was && was != title)
             {
                 retitled.Add(new RetitledSeries(folder, was, title));
             }
         }
-        var authors = now.Series.Keys.Select(folder => (Author: AuthorFolderOf(now.Rules, FolderRules.Parent(folder)), Folder: folder)).Where(series => series.Author is not null)
+        var authors = now.Series.Keys.Select(folder => (Author: now.Author(folder), Folder: folder)).Where(series => series.Author is not null)
             .GroupBy(series => series.Author!, StringComparer.Ordinal)
             .Select(group => new AuthorFolder(group.Key, FolderRules.PersonName(FolderRules.Name(group.Key)), group.Count()))
             .OrderBy(author => author.Path, NaturalComparer.Instance)
@@ -134,25 +154,19 @@ public sealed class FolderStructure(ILibraryRepository libraries, IScanRepositor
         return new FolderPreview(old.Series.Count, now.Series.Count, merged.Count, merged.Take(PreviewSize).ToList(), retitled.Count, retitled.Take(PreviewSize).ToList(),
             authors.Count, authors.Take(PreviewSize).ToList());
 
-        string Title(FolderRules rules, string folder, List<string> of) =>
-            FolderTitles.Of(rules, folder, of.Select(book => BookNameParser.Parse(Path.GetFileNameWithoutExtension(book), naming).Series), naming);
-    }
-
-    private static string? AuthorFolderOf(FolderRules rules, string folder)
-    {
-        while (folder.Length > 0 && rules.KindOf(folder) != FolderKind.Author)
-        {
-            folder = FolderRules.Parent(folder);
-        }
-        return folder.Length > 0 ? folder : null;
+        string Title(Sorted sorted, string folder, List<string> of) =>
+            FolderTitles.Of(sorted.Author(folder), folder, of.Select(book => BookNameParser.Parse(Path.GetFileNameWithoutExtension(book), naming).Series), naming);
     }
 
     /// <summary>The books by the folder of their series; one-shots are left out, no description changes them</summary>
     private sealed class Sorted
     {
+        private readonly LibraryFolders _folders;
+
         public Sorted(Library library, List<string> books, Dictionary<string, string> joins)
         {
             var folders = LibraryFolders.Of(library);
+            _folders = folders;
             var places = new BookPlaces(library, folders, joins);
             Rules = library.FolderRules;
             foreach (var book in books)
@@ -171,5 +185,9 @@ public sealed class FolderStructure(ILibraryRepository libraries, IScanRepositor
         public FolderRules Rules { get; }
 
         public Dictionary<string, List<string>> Series { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The author folder above a series</summary>
+        public string? Author(string folder) =>
+            Rules.AuthorFolder(folder, Series[folder].Select(Path.GetDirectoryName).Distinct(StringComparer.Ordinal).Select(books => _folders.Relative(books ?? "") ?? ""));
     }
 }

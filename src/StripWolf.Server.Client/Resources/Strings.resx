@@ -3202,10 +3202,18 @@ The link works once, until {1}.</value></data>
   <data name="FolderKindHint_GROUP" xml:space="preserve"><value>A publisher, a franchise or any other way to sort: every folder inside it with books is its own series.</value></data>
   <data name="FolderKindHint_AUTHOR" xml:space="preserve"><value>Named after a person. The folders inside are series, and books without a writer show this name; a writer from the file or a catalogue wins. "Arleston, Christophe" is read as Christophe Arleston.</value></data>
   <data name="FolderKindHint_SERIES" xml:space="preserve"><value>All books in it and in every folder inside it are one series, for a series split into parts such as "001-050".</value></data>
-  <data name="FolderTop" xml:space="preserve"><value>A folder at the top is, when it holds other folders</value></data>
-  <data name="FolderTopHint" xml:space="preserve"><value>Holds for every folder directly in the library folder that is not marked below.</value></data>
+  <data name="FolderLevels" xml:space="preserve"><value>Levels</value></data>
+  <data name="FolderLevelsHint" xml:space="preserve"><value>Pick for each depth what its levels stand for. How deep counts from the library folder to the folder with the books. A folder marked below wins over this.</value></data>
+  <data name="FolderExample" xml:space="preserve"><value>Example:</value></data>
+  <data name="FolderUnmarkedVarious" xml:space="preserve"><value>Not marked: depends on the depth</value></data>
+  <data name="FolderLevel_GROUP" xml:space="preserve"><value>Group</value></data>
+  <data name="FolderLevel_SERIES" xml:space="preserve"><value>Series</value></data>
+  <data name="FolderLevel_PART" xml:space="preserve"><value>part of the series</value></data>
+  <data name="FolderDepth_1" xml:space="preserve"><value>1 level</value></data>
+  <data name="FolderDepth_2" xml:space="preserve"><value>{0} levels</value></data>
+  <data name="FolderCount_0" xml:space="preserve"><value>none yet</value></data>
   <data name="FolderMarks" xml:space="preserve"><value>Folders that differ</value></data>
-  <data name="FolderMarksHint" xml:space="preserve"><value>Only folders that hold other folders are listed. Open one to see those inside it.</value></data>
+  <data name="FolderMarksHint" xml:space="preserve"><value>Mark what does not follow the levels above. The folders inside a marked one are groups of series unless you mark them too. Only folders that hold other folders are listed; open one to see those inside it.</value></data>
   <data name="FolderFind" xml:space="preserve"><value>Find a folder</value></data>
   <data name="FolderMarkedOnly_1" xml:space="preserve"><value>Only marked ones ({0})</value></data>
   <data name="FolderUnused_1" xml:space="preserve"><value>Marks of folders that are gone: {0}.</value></data>
@@ -3219,7 +3227,7 @@ The link works once, until {1}.</value></data>
   <data name="FolderUnmarked_1" xml:space="preserve"><value>Not marked: {0}</value></data>
   <data name="FolderMoreRows_1" xml:space="preserve"><value>{0} more folders; use the search to find them.</value></data>
   <data name="FolderPreview" xml:space="preserve"><value>What changes</value></data>
-  <data name="FolderPreviewNone" xml:space="preserve"><value>Nothing yet. Mark a folder above to see here which series you would get.</value></data>
+  <data name="FolderPreviewNone" xml:space="preserve"><value>Nothing yet. Pick or mark something above to see here which series you would get.</value></data>
   <data name="FolderPreviewBusy" xml:space="preserve"><value>Working out what changes…</value></data>
   <data name="FolderPreviewFailed" xml:space="preserve"><value>What changes could not be worked out. You can still save.</value></data>
   <data name="FolderPreviewCount_2" xml:space="preserve"><value>{0} series now, {1} after saving</value></data>

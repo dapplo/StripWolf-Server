@@ -195,7 +195,8 @@ is worth its processors and memory on this server. Details: [scan-speed.md](scan
 
 **Folder structure.** Libraries sorted into deeper folders are read at any depth. On "Folder structure" (the library's "More"
 menu) an admin says what the folders around the series stand for: a **group** of series, an **author** (the writer of the books
-below it that have none) or **one series** split over several folders. The page shows what would change before it is saved; no file is
+below it that have none) or **one series** split over several folders. It is picked per depth, for example Group / Author / Series for 3 levels and Author / Series for 2,
+and single folders can differ. The page shows what would change before it is saved; no file is
 moved. A folder name that says nothing alone, such as "Annuals", gets the name of the folder above it in the title. Details:
 [folder-structure.md](folder-structure.md).
 

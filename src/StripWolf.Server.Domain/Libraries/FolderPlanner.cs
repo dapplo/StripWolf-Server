@@ -74,8 +74,8 @@ public static class FolderPlanProblems
 public static class FolderPlanner
 {
     /// <summary>Why a library whose folders are described like this cannot have this structure, null when it can</summary>
-    public static string? Problem(FolderRules rules, FolderTarget target) => target == FolderTarget.AuthorSeries && rules.Top == FolderKind.Series
-        ? "The top folders are described as one series each, so an author's folder would become one series"
+    public static string? Problem(FolderRules rules, FolderTarget target) => target == FolderTarget.AuthorSeries && rules.Levels.TryGetValue(2, out var levels) && levels[0] == FolderKind.Series
+        ? "The folders at the top are described as one series each when they hold folders, so an author's folder would become one series"
         : null;
 
     /// <summary>The moves, by folder; the series that have to stay although the structure wants them elsewhere have a <see cref="PlannedMove.Problem"/></summary>
@@ -86,7 +86,7 @@ public static class FolderPlanner
             return [];
         }
         var authors = new AuthorFolders(rules, series);
-        var placed = series.Select(one => (Series: one, Parent: target == FolderTarget.AuthorSeries ? authors.For(one) : "", Name: NameOf(rules, one.Folder, naming))).ToList();
+        var placed = series.Select(one => (Series: one, Parent: target == FolderTarget.AuthorSeries ? authors.For(one) : "", Name: NameOf(rules, one, naming))).ToList();
         // SMB clients do not tell "saga.cbz" from "Saga.cbz"
         var files = series.SelectMany(one => one.Books).Select(book => book.Path).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var folders = series.Select(one => one.Folder).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -139,13 +139,16 @@ public static class FolderPlanner
             {
                 return Stay(FolderPlanProblems.Occupied);
             }
-            if (rules.SeriesFolder(to) != to || home is null && rules.KindOf(to) == FolderKind.Series && series.Any(other => other.Folder.StartsWith(to + "/", StringComparison.Ordinal) && other != one))
-            {
-                return Stay(FolderPlanProblems.FolderRule);
-            }
             // a series that goes into another one leaves its sub-folders behind
             var own = one.Books.Where(book => !book.Loose)
                 .Select(book => new PlannedFile(book.Id, book.Path!, to + "/" + (home is null ? book.Path![(one.Folder.Length + 1)..] : FolderRules.Name(book.Path!)), false)).ToList();
+            // there its files would belong to a folder above it, or it would take in the series that lie below it
+            var deep = rules.HoldsSubFolders(to) || own.Any(file => FolderRules.Parent(file.Target) != to);
+            if (own.Any(file => rules.SeriesFolder(FolderRules.Parent(file.Target)).Length < to.Length)
+                || home is null && deep && series.Any(other => other.Folder.StartsWith(to + "/", StringComparison.Ordinal) && other != one))
+            {
+                return Stay(FolderPlanProblems.FolderRule);
+            }
             var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (own.Any(file => files.Contains(file.Target) || !taken.Add(file.Target)))
             {
@@ -167,17 +170,18 @@ public static class FolderPlanner
         }
 
         // the files of its books that lie elsewhere; one whose name is taken stays there, it is in the series all the same
-        List<PlannedFile> Loose(PlannedSeries one, string to) => one.Books.Where(book => book is { Loose: true, Path: not null })
+        List<PlannedFile> Loose(PlannedSeries one, string to) => one.Books.Where(book => book is { Loose: true, Path: not null } && rules.SeriesFolder(to) == to)
             .Select(book => new PlannedFile(book.Id, book.Path!, to + "/" + FolderRules.Name(book.Path!), true))
             .Where(file => files.Add(file.Target)).ToList();
     }
 
     /// <summary>The folder name of a new or moved series: its own, with those above it when it says nothing alone ("Green Lantern - Annuals")</summary>
-    private static string NameOf(FolderRules rules, string folder, NamingRules naming)
+    private static string NameOf(FolderRules rules, PlannedSeries series, NamingRules naming)
     {
+        var folder = series.Folder;
         var name = FolderRules.Name(folder);
         return FolderRules.Parent(folder).Length > 0 && FolderTitles.IsUnclear(SeriesNameChooser.Choose(name, [], naming))
-            && FolderTitles.Of(rules, folder, [], naming) is var title && title.Contains(": ", StringComparison.Ordinal)
+            && FolderTitles.Of(rules.AuthorFolder(folder, BookFolders(series)), folder, [], naming) is var title && title.Contains(": ", StringComparison.Ordinal)
             ? FileNameSanitizer.Sanitize(title.Replace(": ", " - ", StringComparison.Ordinal), name)
             : name;
     }
@@ -185,7 +189,10 @@ public static class FolderPlanner
     /// <summary>The folder of an author at the top: the one named after them ("Arleston, Christophe"), else their name; null when it cannot be one</summary>
     public static string? AuthorFolder(FolderRules rules, IEnumerable<string> topFolders, string author) =>
         (topFolders.Where(folder => string.Equals(FolderRules.PersonName(folder), author, StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal).FirstOrDefault()
-            ?? FileNameSanitizer.Sanitize(author, "")) is { Length: > 0 } folder && rules.KindOf(folder) != FolderKind.Series ? folder : null;
+            ?? FileNameSanitizer.Sanitize(author, "")) is { Length: > 0 } folder && rules.KindOf(folder, 2) != FolderKind.Series ? folder : null;
+
+    /// <summary>The folders its own books lie in</summary>
+    private static IEnumerable<string> BookFolders(PlannedSeries series) => series.Books.Where(book => book is { Loose: false, Path: not null }).Select(book => FolderRules.Parent(book.Path!));
 
     private static HashSet<float> Numbers(PlannedSeries series) => series.Books.Select(book => book.Number).OfType<float>().ToHashSet();
 
@@ -202,7 +209,7 @@ public static class FolderPlanner
                 .Select(name => name.Key).ToList();
             // sorted under one of its authors already: that one stays, also when another wrote more of it
             if (FolderRules.Parent(one.Folder).Length > 0 && one.Folder.Split('/')[0] is var top
-                && (rules.KindOf(top) == FolderKind.Author || writers.Contains(FolderRules.PersonName(top), StringComparer.OrdinalIgnoreCase)))
+                && (rules.AuthorFolder(one.Folder, BookFolders(one)) == top || writers.Contains(FolderRules.PersonName(top), StringComparer.OrdinalIgnoreCase)))
             {
                 return top;
             }

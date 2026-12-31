@@ -13,8 +13,21 @@ changes nothing on disk. For a writable library the server can also move the fil
 | Author | `AUTHOR` | A group named after a person. That person is the writer of the books below it that have none |
 | One series | `SERIES` | The books in it and in every folder below it are one series (`Green Lantern/v2` with `001-050` and `051-100`) |
 
-One choice holds for the folders directly in the library folder; a mark on a folder, at any depth, wins over it. An unmarked folder
-deeper down is a group. Of several `SERIES` folders inside each other the outermost counts, of several `AUTHOR` folders the nearest.
+**Per depth** the admin picks what the levels stand for. The depth is that of the folder with the books, counted from the library folder:
+
+| Depth | A folder | Can be picked as |
+|---|---|---|
+| 1 level | `Saga` | Series; nothing to pick |
+| 2 levels | `Garth Ennis/303` | Group / Series (the default), Author / Series, or Series / part of the series |
+| 3 levels | `Vertigo/Garth Ennis/Preacher` | Group / Group / Series (the default), Group / Author / Series, Author / Series / part, and so on |
+
+The same goes on up to 8 levels (`FolderRules.MaxDepth`); deeper folders are groups around a series. The page offers the depths the library has, with an
+example of each. A folder can hold books at several depths: each book is read by its own (`Green Lantern/Annuals` with 2 levels,
+`Green Lantern/v2/001-050` with 3).
+
+**A mark on one folder**, at any depth, wins over its level: in a library picked as Author / Series, `X-Men` can be marked as a group. The levels say nothing
+about the folders inside a marked one: those are groups unless they are marked too. Of several
+`SERIES` folders inside each other the outermost counts, of several `AUTHOR` folders the nearest.
 
 The code is `FolderRules` in the domain. `LibraryFolders.SeriesUrl` is the only place that turns a book's folder into the folder of
 its series, so full scans, change scans, uploads, moved books and the preview agree.
@@ -72,14 +85,14 @@ What the plan does (`FolderPlanner`, from what the catalogue knows; no file is r
   same number: then it is another series or a second copy, and it stays. Series that would meet in a file name stay too.
 - Books that were put into a series without moving their file (`docs/loose-books.md`) move into its folder.
 - The writer of a series is the one of most of its books. An existing folder of that person is used, also as `Arleston, Christophe`. A series that
-  lies in the folder of any of its writers, or in a folder marked as an author's, stays there. The structure is refused while the top
-  folders are described as one series each.
+  lies in the folder of any of its writers, or in a folder marked as an author's, stays there. The structure is refused while 2 levels
+  are picked as Series / part.
 - A series with books in the write folder stays; move those into the library first ("Files on disk").
 
 What moving does (`FolderArrangement`, `ArrangeFilesTask`, ahead of all background work):
 
 - The files are renamed on their volume, never copied. Books and series keep their ids, and with them read progress, details, covers and
-  lists. The mark "one series" of a folder goes with it. A cover or a note beside the books goes along, unless the series joins another. Hidden
+  lists. The mark "one series" of a folder goes with it; a series that was one only by its depth gets that mark in its new place. A cover or a note beside the books goes along, unless the series joins another. Hidden
   files, links and Synology's `@eaDir` stay, and so does a folder that still holds something.
 - The writer an author folder gave is stored with the book when the book leaves that folder.
 - The books of a series go together or not at all: when one cannot be moved the others go back, and the page shows why.

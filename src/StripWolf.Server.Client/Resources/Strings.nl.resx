@@ -3202,10 +3202,18 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="FolderKindHint_GROUP" xml:space="preserve"><value>Een uitgever, een franchise of een andere indeling: elke map erin met boeken is een eigen serie.</value></data>
   <data name="FolderKindHint_AUTHOR" xml:space="preserve"><value>Genoemd naar een persoon. De mappen erin zijn series, en boeken zonder schrijver tonen deze naam; een schrijver uit het bestand of een catalogus gaat voor. "Arleston, Christophe" wordt gelezen als Christophe Arleston.</value></data>
   <data name="FolderKindHint_SERIES" xml:space="preserve"><value>Alle boeken erin en in elke map erin zijn één serie, voor een serie die in delen zoals "001-050" is gesplitst.</value></data>
-  <data name="FolderTop" xml:space="preserve"><value>Een map bovenaan is, als er andere mappen in zitten</value></data>
-  <data name="FolderTopHint" xml:space="preserve"><value>Geldt voor elke map direct in de bibliotheekmap die hieronder niet is gemarkeerd.</value></data>
+  <data name="FolderLevels" xml:space="preserve"><value>Niveaus</value></data>
+  <data name="FolderLevelsHint" xml:space="preserve"><value>Kies voor elke diepte waar de niveaus voor staan. Er wordt geteld van de bibliotheekmap tot de map met de boeken. Een map die hieronder is gemarkeerd, gaat voor.</value></data>
+  <data name="FolderExample" xml:space="preserve"><value>Voorbeeld:</value></data>
+  <data name="FolderUnmarkedVarious" xml:space="preserve"><value>Niet gemarkeerd: hangt van de diepte af</value></data>
+  <data name="FolderLevel_GROUP" xml:space="preserve"><value>Groep</value></data>
+  <data name="FolderLevel_SERIES" xml:space="preserve"><value>Serie</value></data>
+  <data name="FolderLevel_PART" xml:space="preserve"><value>deel van de serie</value></data>
+  <data name="FolderDepth_1" xml:space="preserve"><value>1 niveau</value></data>
+  <data name="FolderDepth_2" xml:space="preserve"><value>{0} niveaus</value></data>
+  <data name="FolderCount_0" xml:space="preserve"><value>nog geen</value></data>
   <data name="FolderMarks" xml:space="preserve"><value>Mappen die afwijken</value></data>
-  <data name="FolderMarksHint" xml:space="preserve"><value>Alleen mappen waar andere mappen in zitten staan hier. Open er een om de mappen erin te zien.</value></data>
+  <data name="FolderMarksHint" xml:space="preserve"><value>Markeer wat niet bij de niveaus hierboven past. De mappen in een gemarkeerde map zijn groepen series, tenzij je die ook markeert. Alleen mappen waar andere mappen in zitten staan hier; open er een om de mappen erin te zien.</value></data>
   <data name="FolderFind" xml:space="preserve"><value>Map zoeken</value></data>
   <data name="FolderMarkedOnly_1" xml:space="preserve"><value>Alleen gemarkeerde ({0})</value></data>
   <data name="FolderUnused_1" xml:space="preserve"><value>Markeringen van mappen die weg zijn: {0}.</value></data>
@@ -3219,7 +3227,7 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="FolderUnmarked_1" xml:space="preserve"><value>Niet gemarkeerd: {0}</value></data>
   <data name="FolderMoreRows_1" xml:space="preserve"><value>Nog {0} mappen; vind ze met de zoekfunctie.</value></data>
   <data name="FolderPreview" xml:space="preserve"><value>Wat er verandert</value></data>
-  <data name="FolderPreviewNone" xml:space="preserve"><value>Nog niets. Markeer hierboven een map om hier te zien welke series je zou krijgen.</value></data>
+  <data name="FolderPreviewNone" xml:space="preserve"><value>Nog niets. Kies of markeer hierboven iets om hier te zien welke series je zou krijgen.</value></data>
   <data name="FolderPreviewBusy" xml:space="preserve"><value>Uitzoeken wat er verandert…</value></data>
   <data name="FolderPreviewFailed" xml:space="preserve"><value>Wat er verandert kon niet worden uitgezocht. Opslaan kan wel.</value></data>
   <data name="FolderPreviewCount_2" xml:space="preserve"><value>Nu {0} series, na opslaan {1}</value></data>
