@@ -87,19 +87,19 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
     }
 
     /// <inheritdoc />
-    public Task<List<GroupCount>> FolderGroupsAsync(SearchRequest search, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<List<SeriesFolderCount>> FolderGroupsAsync(SearchRequest search, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
             var p = new SqlParams();
             var (from, where) = BuildFromWhere(session, search, userId, access, p, null, out _);
-            using var command = session.NewCommand($"SELECT s.folder AS g, COUNT(*) {from} WHERE {where} GROUP BY g ORDER BY g");
+            using var command = session.NewCommand($"SELECT s.folder AS g, COUNT(*), MAX(s.folder_author) {from} WHERE {where} GROUP BY g ORDER BY g");
             p.ApplyTo(command);
-            var list = new List<GroupCount>();
+            var list = new List<SeriesFolderCount>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new GroupCount(reader.GetString(0), reader.GetInt32(1)));
+                list.Add(new SeriesFolderCount(reader.GetString(0), reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
             }
             return list;
         }, cancellationToken);

@@ -63,8 +63,9 @@ public sealed class FolderStructureTests : IDisposable
         await DocumentTests.SettleAsync(_server);
     }
 
-    private static object Body(string top, params (string Folder, string Kind)[] marks) =>
-        new { topFolders = top, marks = marks.ToDictionary(mark => mark.Folder, mark => mark.Kind) };
+    /// <param name="levels">What the levels of the folders two and three levels deep stand for: "AUTHOR/SERIES,GROUP/AUTHOR/SERIES"</param>
+    private static object Body(string levels, params (string Folder, string Kind)[] marks) =>
+        new { levels = levels.Length == 0 ? [] : levels.Split(',').Select((level, at) => (level, at)).ToDictionary(level => level.at + 2, level => level.level.Split('/')), marks = marks.ToDictionary(mark => mark.Folder, mark => mark.Kind) };
 
     private async Task<List<JsonNode>> SeriesAsync(object? condition = null) =>
         (await TestServer.JsonAsync(await _admin.PostAsJsonAsync($"{Base}/series/list?unpaged=true", new { condition = condition ?? new { deleted = new { @operator = "isFalse" } } }, Ct)))["content"]!
@@ -94,7 +95,7 @@ public sealed class FolderStructureTests : IDisposable
         using var read = await _admin.PatchAsJsonAsync($"{Base}/books/{books["Green Lantern 051"]}/read-progress", new { completed = true }, Ct);
         read.EnsureSuccessStatusCode();
 
-        await SaveAsync("GROUP", ("Green Lantern/v2", "SERIES"));
+        await SaveAsync("", ("Green Lantern/v2", "SERIES"));
         Assert.Equal("Garth Ennis: 303 1 | Green Lantern: Annuals 1 | Green Lantern: V2 3 | Saga 1 | The Boys 2", await TitlesAsync());
         var merged = (await SeriesAsync()).Single(series => series["booksCount"]!.GetValue<int>() == 3);
         // the folder with the most books hands its series on, with everything a user did with it
@@ -112,7 +113,7 @@ public sealed class FolderStructureTests : IDisposable
         await DocumentTests.SettleAsync(_server);
         Assert.Contains("Green Lantern: V2 4", await TitlesAsync(), StringComparison.Ordinal);
 
-        await SaveAsync("GROUP");
+        await SaveAsync("");
         Assert.Equal("Garth Ennis: 303 1 | Green Lantern v2: 001-050 2 | Green Lantern v2: 051-100 2 | Green Lantern: Annuals 1 | Saga 1 | The Boys 2", await TitlesAsync());
     }
 
@@ -122,7 +123,7 @@ public sealed class FolderStructureTests : IDisposable
         var write = Path.Combine(_server.Root, "write");
         Write("Green Lantern/v2/101-150/Green Lantern 101.cbz", root: write);
         await StartAsync(write);
-        await SaveAsync("GROUP", ("Green Lantern/v2", "SERIES"));
+        await SaveAsync("", ("Green Lantern/v2", "SERIES"));
         Assert.Contains("Green Lantern: V2 4", await TitlesAsync(), StringComparison.Ordinal);
 
         // the same after a scan of one changed folder, and of one file (an upload)
@@ -137,11 +138,35 @@ public sealed class FolderStructureTests : IDisposable
     }
 
     [Fact]
+    public async Task What_a_level_stands_for_can_differ_by_depth()
+    {
+        Write("Vertigo/Garth Ennis/Preacher/Preacher 01.cbz");
+        await StartAsync();
+        var books = await BookIdsAsync();
+        // 1 level: series; 2 levels: author/series; 3 levels: group/author/series, but Green Lantern is no author's
+        await SaveAsync("AUTHOR/SERIES,GROUP/AUTHOR/SERIES", ("Green Lantern", "GROUP"));
+        Assert.Equal(["303 01", "Preacher 01", "The Boys 02"], await BooksOfWriterAsync("Garth Ennis"));
+        Assert.Equal("303 1 | Green Lantern v2: 001-050 2 | Green Lantern v2: 051-100 1 | Green Lantern: Annuals 1 | Preacher 1 | Saga 1 | The Boys 2", await TitlesAsync());
+        var folders = (JsonArray)await TestServer.JsonAsync(await _admin.GetAsync($"{Base}/libraries/{_libraryId}/series-folders", Ct));
+        Assert.Equal(["Garth Ennis", "Vertigo/Garth Ennis"], folders.Where(folder => folder!["author"] is not null).Select(folder => folder!["path"]!.GetValue<string>()));
+
+        // the three-level folders are parts of one series, the two-level ones still series of their own
+        await SaveAsync("AUTHOR/SERIES,GROUP/SERIES");
+        Assert.Equal("303 1 | Annuals 1 | Garth Ennis 1 | Green Lantern: V2 3 | Saga 1 | The Boys 2", await TitlesAsync());
+        Assert.Equal(books, await BookIdsAsync());
+        // a scan of one changed folder keeps the others
+        Write("Green Lantern/v2/051-100/Green Lantern 052.cbz");
+        await _server.Services.GetRequiredService<LibraryScanner>().ScanChangesAsync(_libraryId, [Path.Combine(_server.LibraryPath, "Green Lantern/v2/051-100/Green Lantern 052.cbz")], Ct);
+        await DocumentTests.SettleAsync(_server);
+        Assert.Equal("303 1 | Annuals 1 | Garth Ennis 1 | Green Lantern: V2 4 | Saga 1 | The Boys 2", await TitlesAsync());
+    }
+
+    [Fact]
     public async Task An_author_folder_is_the_writer_of_books_without_one()
     {
         await StartAsync();
         Assert.Empty(await BooksOfWriterAsync("Garth Ennis"));
-        await SaveAsync("GROUP", ("Garth Ennis", "AUTHOR"));
+        await SaveAsync("", ("Garth Ennis", "AUTHOR"));
 
         // the file's own writer stays
         Assert.Equal(["303 01", "The Boys 02"], await BooksOfWriterAsync("Garth Ennis"));
@@ -151,7 +176,7 @@ public sealed class FolderStructureTests : IDisposable
         var found = await TestServer.JsonAsync(await _admin.PostAsJsonAsync($"{Base}/books/list", new { fullTextSearch = "Ennis" }, Ct));
         Assert.Equal(2, found["totalElements"]!.GetValue<int>());
 
-        await SaveAsync("GROUP");
+        await SaveAsync("");
         Assert.Empty(await BooksOfWriterAsync("Garth Ennis"));
         found = await TestServer.JsonAsync(await _admin.PostAsJsonAsync($"{Base}/books/list", new { fullTextSearch = "Ennis" }, Ct));
         Assert.Equal(0, found["totalElements"]!.GetValue<int>());
@@ -162,11 +187,13 @@ public sealed class FolderStructureTests : IDisposable
     {
         await StartAsync();
         var overview = await TestServer.JsonAsync(await _admin.GetAsync(Rules, Ct));
-        Assert.Equal("GROUP", overview["rules"]!["topFolders"]!.GetValue<string>());
+        Assert.Empty(overview["rules"]!["levels"]!.AsObject());
+        Assert.Equal(["1 1 1 Saga", "2 3 4 Garth Ennis/The Boys", "3 2 3 Green Lantern/v2/001-050"],
+            overview["depths"]!.AsArray().Select(depth => $"{depth!["depth"]} {depth["folders"]} {depth["books"]} {depth["example"]}"));
         Assert.Equal(["Garth Ennis 2 3", "Green Lantern 3 4", "Green Lantern/v2 2 3"], overview["folders"]!.AsArray().Select(folder => $"{folder!["path"]} {folder["folders"]} {folder["books"]}"));
 
         var titles = await TitlesAsync();
-        var preview = await TestServer.JsonAsync(await _admin.PostAsJsonAsync(Rules + "/preview", Body("GROUP", ("Garth Ennis", "AUTHOR"), ("Green Lantern/v2", "SERIES")), Ct));
+        var preview = await TestServer.JsonAsync(await _admin.PostAsJsonAsync(Rules + "/preview", Body("", ("Garth Ennis", "AUTHOR"), ("Green Lantern/v2", "SERIES")), Ct));
         Assert.Equal(6, preview["seriesBefore"]!.GetValue<int>());
         Assert.Equal(5, preview["seriesAfter"]!.GetValue<int>());
         var merged = preview["merged"]!.AsArray().Single()!;
@@ -179,9 +206,9 @@ public sealed class FolderStructureTests : IDisposable
         Assert.Equal(titles, await TitlesAsync());
 
         // stored as described
-        await SaveAsync("AUTHOR", ("Green Lantern", "GROUP"));
+        await SaveAsync("AUTHOR/SERIES", ("Green Lantern", "GROUP"));
         overview = await TestServer.JsonAsync(await _admin.GetAsync(Rules, Ct));
-        Assert.Equal("AUTHOR", overview["rules"]!["topFolders"]!.GetValue<string>());
+        Assert.Equal("""{"2":["AUTHOR","SERIES"]}""", overview["rules"]!["levels"]!.ToJsonString());
         Assert.Equal("GROUP", overview["rules"]!["marks"]!["Green Lantern"]!.GetValue<string>());
     }
 
@@ -189,7 +216,7 @@ public sealed class FolderStructureTests : IDisposable
     public async Task Bad_descriptions_and_other_users_are_refused()
     {
         await StartAsync();
-        foreach (var body in new[] { Body("PUBLISHER"), Body("GROUP", ("../other", "SERIES")), Body("GROUP", ("Saga", "series")) })
+        foreach (var body in new[] { Body("PUBLISHER/SERIES"), Body("AUTHOR"), Body("SERIES/GROUP"), Body("", ("../other", "SERIES")), Body("", ("Saga", "series")) })
         {
             using var refused = await _admin.PutAsJsonAsync(Rules, body, Ct);
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
@@ -205,7 +232,7 @@ public sealed class FolderStructureTests : IDisposable
     public async Task Series_are_browsed_by_folder()
     {
         await StartAsync();
-        await SaveAsync("GROUP", ("Garth Ennis", "AUTHOR"));
+        await SaveAsync("", ("Garth Ennis", "AUTHOR"));
         var folders = (JsonArray)await TestServer.JsonAsync(await _admin.GetAsync($"{Base}/libraries/{_libraryId}/series-folders", Ct));
         Assert.Equal([" 1 ", "Garth Ennis 2 Garth Ennis", "Green Lantern 1 ", "Green Lantern/v2 2 "], folders.Select(folder => $"{folder!["path"]} {folder["seriesCount"]} {folder["author"]}"));
 

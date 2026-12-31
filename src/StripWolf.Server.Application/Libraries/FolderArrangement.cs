@@ -217,12 +217,13 @@ public sealed class FolderArrangement(
             var joined = from != to && await scans.FindSeriesByUrlAsync(library.Id, Full(folders, to), cancellationToken) is { Deleted: false } other && other.Id != move.SeriesId;
             var rules = library.FolderRules;
             var marked = from != to && rules.Folders.TryGetValue(from, out var kind) && kind == FolderKind.Series;
-            var holdsFolders = rules.KindOf(from) == FolderKind.Series && there.Any(file => !file.Loose && FolderRules.Parent(file.Source) != from);
+            // books that would be a series of their own in the new place
+            var splits = there.Any(file => file is { BookId: not null, Loose: false } && rules.SeriesFolder(FolderRules.Parent(file.Target)) != to);
             move = move with
             {
                 Joined = joined,
                 MarkFrom = marked,
-                MarkTo = from != to && !joined && (marked || holdsFolders) && rules.KindOf(to) != FolderKind.Series,
+                MarkTo = from != to && !joined && (splits || marked && !rules.HoldsSubFolders(to)),
             };
             if (from != to && !joined)
             {
@@ -288,7 +289,7 @@ public sealed class FolderArrangement(
             folders = LibraryFolders.Of(library);
         }
         var (fromUrl, toUrl) = (Full(folders, from), Full(folders, to));
-        await arrangements.FollowAsync(new FollowedMove(library.Id, folders.Root, whole ? move.SeriesId : null, fromUrl, toUrl, undo, library.FolderRules.AuthorOf(FolderRules.Parent(to)),
+        await arrangements.FollowAsync(new FollowedMove(library.Id, folders.Root, whole ? move.SeriesId : null, fromUrl, toUrl, undo, library.FolderRules.AuthorOf(to, done.Select(file => FolderRules.Parent(file.Target))),
             done.Select(file => file with { Source = Full(folders, file.Source), Target = Full(folders, file.Target) }).ToList()), CancellationToken.None);
         // the series the books go to first: one that left its old series is not missing there
         await seriesScanner.ScanSeriesFolderAsync(library, folders, toUrl, CancellationToken.None);
@@ -347,7 +348,7 @@ public sealed class FolderArrangement(
         {
             Mark(move.To, !undo);
         }
-        return await libraries.UpdateAsync(library.Id, new LibraryUpdate { FolderRules = new FolderRules(library.FolderRules.Top, marks) }, CancellationToken.None) ?? library;
+        return await libraries.UpdateAsync(library.Id, new LibraryUpdate { FolderRules = new FolderRules(library.FolderRules.Levels, marks) }, CancellationToken.None) ?? library;
 
         void Mark(string folder, bool set)
         {

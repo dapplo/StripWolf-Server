@@ -34,16 +34,33 @@
     else
     {
         <section class="panel">
-            <div class="field">
-                <label for="top-folders">@Text.FolderTop</label>
-                <select id="top-folders" value="@tree.TopFolders" @onchange="TopChanged" data-testid="folders-top">
-                    @foreach (var kind in FolderTree.Kinds)
-                    {
-                        <option value="@kind">@Text.FolderKind(kind)</option>
-                    }
-                </select>
-                <span class="hint">@Text.FolderTopHint</span>
-            </div>
+            <h2>@Text.FolderLevels</h2>
+            <p class="muted small">@Text.FolderLevelsHint</p>
+            <ul class="folder-depths">
+                <li><strong>@Text.FolderDepth(1)</strong><span>@Text.FolderLevel("SERIES")</span></li>
+                @foreach (var row in tree.Depths)
+                {
+                    <li @key="row.Depth" data-testid="folder-depth">
+                        <label for="@($"folder-depth-{row.Depth}")"><strong>@Text.FolderDepth(row.Depth)</strong><small class="muted">@Text.FolderCount(row.Folders)</small></label>
+                        <span>
+                            <select id="@($"folder-depth-{row.Depth}")" value="@row.Pattern" @onchange="e => PickChanged(row.Depth, e.Value as string)" data-testid="@($"folders-depth-{row.Depth}")">
+                                @foreach (var pattern in row.Choices)
+                                {
+                                    <option value="@pattern">@string.Join(" / ", Enumerable.Range(0, row.Depth).Select(level => Text.FolderLevel(FolderTree.KindAt(pattern, level))))</option>
+                                }
+                            </select>
+                            @if (row.Example.Count > 0)
+                            {
+                                <small class="muted">@(Text.FolderExample + " ")@for (var level = 0; level < row.Example.Count; level++)
+                                {
+                                    var kind = FolderTree.KindAt(row.Pattern, level);
+                                    <span class="folder-example">@(level > 0 ? " / " : "")<strong>@row.Example[level]</strong> (@Text.FolderLevel(kind))</span>
+                                }</small>
+                            }
+                        </span>
+                    </li>
+                }
+            </ul>
             <dl class="folder-kinds">
                 @foreach (var kind in FolderTree.Kinds)
                 {
@@ -93,7 +110,7 @@
                         else
                         {
                             <select aria-label="@Text.FolderIs(row.Name)" value="@(tree.MarkOf(row.Path) ?? "")" @onchange="e => MarkChanged(row.Path, e.Value as string)">
-                                <option value="">@Text.FolderUnmarked(tree.DefaultOf(row.Path))</option>
+                                <option value="">@(tree.DefaultOf(row.Path) is { } usual ? Text.FolderUnmarked(usual) : Text.FolderUnmarkedVarious)</option>
                                 @foreach (var kind in FolderTree.Kinds)
                                 {
                                     <option value="@kind">@Text.FolderKind(kind)</option>
@@ -213,9 +230,9 @@
         _failed = !await TryAsync(async () => _tree = new FolderTree(await Api.FolderRulesAsync(LibraryId, Token)));
     }
 
-    private Task TopChanged(ChangeEventArgs e)
+    private Task PickChanged(int depth, string? pattern)
     {
-        _tree!.TopFolders = e.Value as string ?? FolderTree.Group;
+        _tree!.Pick(depth, pattern!);
         return PreviewAsync();
     }
 

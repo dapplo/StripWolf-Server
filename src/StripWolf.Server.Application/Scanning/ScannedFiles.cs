@@ -30,13 +30,15 @@ internal static class ScannedFiles
     }
 
     /// <summary>A series folder with its readable title (see <see cref="FolderTitles"/>) and what the folders above it say</summary>
-    internal static DataScannedSeries Series(LibraryFolders folders, string path, DateTime lastModified, IEnumerable<DataScannedBook> books, NamingRules rules)
+    internal static DataScannedSeries Series(LibraryFolders folders, string path, DateTime lastModified, IReadOnlyList<DataScannedBook> books, NamingRules rules)
     {
         var name = Path.GetFileName(path);
         var parent = ParentOf(folders, path);
+        var folder = parent.Length == 0 ? name : parent + "/" + name;
+        var author = folders.Rules.AuthorFolder(folder, books.Select(book => folders.Relative(Path.GetDirectoryName(book.Url) ?? "") ?? ""));
         return new(path, name, lastModified,
-            Title: FolderTitles.Of(folders.Rules, parent.Length == 0 ? name : parent + "/" + name, books.Select(book => BookNameParser.Parse(book.Name, rules).Series), rules),
-            Folder: parent, FolderAuthor: folders.Rules.AuthorOf(parent));
+            Title: FolderTitles.Of(author, folder, books.Select(book => BookNameParser.Parse(book.Name, rules).Series), rules),
+            Folder: parent, FolderAuthor: author is null ? null : FolderRules.PersonName(FolderRules.Name(author)));
     }
 
     /// <summary>A book that is a series of its own</summary>
@@ -44,7 +46,7 @@ internal static class ScannedFiles
     {
         var parent = ParentOf(folders, book.Path);
         return new(book.Path, name, book.LastWriteUtc, Oneshot: true, Title: BookNameParser.Parse(name, rules).CleanName, Folder: parent,
-            FolderAuthor: folders.Rules.AuthorOf(parent));
+            FolderAuthor: folders.Rules.AuthorOfBookIn(parent));
     }
 
     /// <summary>The folder a series lies in, relative to the library folder</summary>

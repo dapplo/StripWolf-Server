@@ -86,7 +86,7 @@ public sealed class SeriesScanner(IScanRepository scans, ILooseBookRepository lo
     /// </summary>
     internal async Task<bool> ScanSeriesFolderAsync(Library library, LibraryFolders folders, string seriesUrl, CancellationToken cancellationToken)
     {
-        if (folders.SeriesUrl(seriesUrl) != seriesUrl)
+        if (folders.CurrentSeries(seriesUrl) != seriesUrl)
         {
             // it is part of the series of a folder above it now
             await DeleteSeriesAsync(library, seriesUrl, cancellationToken);
@@ -104,7 +104,8 @@ public sealed class SeriesScanner(IScanRepository scans, ILooseBookRepository lo
             }
             foreach (var file in Files(library, half, folders.HoldsSubFolders(seriesUrl)))
             {
-                if (!file.Name.StartsWith('.') && ScannedFiles.Accepts(library, file.Name) && file.LinkTarget is null && !places.IsElsewhere(file.FullName, seriesUrl))
+                if (!file.Name.StartsWith('.') && ScannedFiles.Accepts(library, file.Name) && file.LinkTarget is null
+                    && ScannedFiles.SeriesUrlOf(folders, file.FullName) == seriesUrl && !places.IsElsewhere(file.FullName, seriesUrl))
                 {
                     books.Add(ScannedFiles.Book(file.FullName, file.Length, file.LastWriteTimeUtc, false, rules));
                 }

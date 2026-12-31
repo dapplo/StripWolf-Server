@@ -3937,8 +3937,10 @@ public static class Text
     public static string FolderRulesIntro => L("FolderRulesIntro");
     public static string FolderRulesFailed => L("FolderRulesFailed");
     public static string FolderRulesEmpty => L("FolderRulesEmpty");
-    public static string FolderTop => L("FolderTop");
-    public static string FolderTopHint => L("FolderTopHint");
+    public static string FolderLevels => L("FolderLevels");
+    public static string FolderLevelsHint => L("FolderLevelsHint");
+    public static string FolderExample => L("FolderExample");
+    public static string FolderUnmarkedVarious => L("FolderUnmarkedVarious");
     public static string FolderMarks => L("FolderMarks");
     public static string FolderMarksHint => L("FolderMarksHint");
     public static string FolderFind => L("FolderFind");
@@ -3957,6 +3959,10 @@ public static class Text
     /// <summary>What a folder stands for: <c>GROUP</c>, <c>AUTHOR</c> or <c>SERIES</c></summary>
     public static string FolderKind(string kind) => kind switch { "AUTHOR" => L("FolderKind_AUTHOR"), "SERIES" => L("FolderKind_SERIES"), _ => L("FolderKind_GROUP") };
     public static string FolderKindHint(string kind) => kind switch { "AUTHOR" => L("FolderKindHint_AUTHOR"), "SERIES" => L("FolderKindHint_SERIES"), _ => L("FolderKindHint_GROUP") };
+    /// <summary>What a level of a folder stands for, short: null is a part of the series above it</summary>
+    public static string FolderLevel(string? kind) => kind switch { "GROUP" => L("FolderLevel_GROUP"), "AUTHOR" => L("FolderKind_AUTHOR"), "SERIES" => L("FolderLevel_SERIES"), _ => L("FolderLevel_PART") };
+    public static string FolderDepth(int levels) => levels == 1 ? L("FolderDepth_1") : F("FolderDepth_2", N(levels));
+    public static string FolderCount(int n) => n == 0 ? L("FolderCount_0") : n == 1 ? L("FolderFolders_1") : F("FolderFolders_2", N(n));
     public static string FolderMarkedOnly(int n) => F("FolderMarkedOnly_1", N(n));
     public static string FolderUnused(int n) => F("FolderUnused_1", N(n));
     public static string FolderOpen(string name) => F("FolderOpen_1", name);

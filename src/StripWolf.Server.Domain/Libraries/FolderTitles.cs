@@ -10,25 +10,26 @@ namespace StripWolf.Server.Domain;
 /// </summary>
 public static partial class FolderTitles
 {
+    /// <param name="authorFolder">The author folder the series lies in (<see cref="FolderRules.AuthorFolder"/>), null without one</param>
     /// <param name="folder">The series' folder, relative to the library folder, '/' separated</param>
     /// <param name="bookSeries">The series names its books' file names spell</param>
-    public static string Of(FolderRules folders, string folder, IEnumerable<string?> bookSeries, NamingRules rules)
+    public static string Of(string? authorFolder, string folder, IEnumerable<string?> bookSeries, NamingRules rules)
     {
         var title = SeriesNameChooser.Choose(FolderRules.Name(folder), bookSeries, rules);
-        return IsUnclear(title) && Above(folders, folder, rules) is { } above ? above + ": " + title : title;
+        return IsUnclear(title) && Above(authorFolder, folder, rules) is { } above ? above + ": " + title : title;
     }
 
-    private static string? Above(FolderRules folders, string folder, NamingRules rules)
+    private static string? Above(string? authorFolder, string folder, NamingRules rules)
     {
         var parent = FolderRules.Parent(folder);
-        if (parent.Length == 0 || folders.KindOf(parent) == FolderKind.Author)
+        if (parent.Length == 0 || parent == authorFolder)
         {
             return null;
         }
         var name = FolderRules.Name(parent);
         var title = SeriesNameChooser.Choose(name, [], rules);
         // the capital a title starts with is out of place in its middle: "Green Lantern v2"
-        return IsUnclear(title) && Above(folders, parent, rules) is { } above ? above + " " + (char.IsLower(name[0]) ? char.ToLowerInvariant(title[0]) + title[1..] : title) : title;
+        return IsUnclear(title) && Above(authorFolder, parent, rules) is { } above ? above + " " + (char.IsLower(name[0]) ? char.ToLowerInvariant(title[0]) + title[1..] : title) : title;
     }
 
     /// <summary>The title has nothing but numbers and words any series could have ("Special", "Volume 2", "1977")</summary>

@@ -14,22 +14,27 @@ public static class FolderStructureEndpoints
         app.MapGet("/api/stripwolf/v1/libraries/{id}/series-folders", async (string id, HttpContext context, ILibraryRepository libraries, ISeriesRepository series) =>
         {
             var user = context.CurrentUser();
-            var library = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            _ = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             var search = new SearchRequest(new AllOfCondition([
                 new StringCondition(SearchField.LibraryId, SearchOperator.Is, id), new BooleanCondition(SearchField.Deleted, false)]), null);
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            var authors = new HashSet<string>(StringComparer.Ordinal);
             foreach (var folder in await series.FolderGroupsAsync(search, user.Id, user.Access, context.RequestAborted))
             {
-                counts[folder.Group] = folder.Count;
+                counts[folder.Folder] = folder.Count;
                 // the folders above it, which may hold no series themselves
-                for (var above = folder.Group; above.Length > 0; above = FolderRules.Parent(above))
+                for (var above = folder.Folder; above.Length > 0; above = FolderRules.Parent(above))
                 {
                     counts.TryAdd(above, 0);
+                    // the scan stored whom the series got their author from
+                    if (folder.Author is not null && folder.Author == FolderRules.PersonName(FolderRules.Name(above)))
+                    {
+                        authors.Add(above);
+                    }
                 }
             }
-            var rules = library.FolderRules;
             return TypedResults.Ok(counts.OrderBy(folder => folder.Key, NaturalComparer.Instance).Select(folder => new SeriesFolderDto(folder.Key, folder.Value,
-                folder.Key.Length > 0 && rules.KindOf(folder.Key) == FolderKind.Author ? FolderRules.PersonName(FolderRules.Name(folder.Key)) : null)).ToList());
+                authors.Contains(folder.Key) ? FolderRules.PersonName(FolderRules.Name(folder.Key)) : null)).ToList());
         });
 
         var admin = app.MapGroup(Api.AdminPrefix + "/libraries/{id}/folder-rules").RequireAuthorization(Policies.Admin);
@@ -38,8 +43,11 @@ public static class FolderStructureEndpoints
         {
             context.Response.Headers.CacheControl = "no-store";
             var overview = await structure.GetAsync(id, context.RequestAborted);
-            var rules = new FolderRulesDto(EnumNames.Of(overview.Rules.Top), overview.Rules.Folders.ToDictionary(mark => mark.Key, mark => EnumNames.Of(mark.Value), StringComparer.Ordinal));
-            return TypedResults.Ok(new FolderOverviewDto(rules, overview.Folders.Select(folder => new OuterFolderDto(folder.Path, folder.Folders, folder.Books)).ToList()));
+            var rules = new FolderRulesDto(
+                overview.Rules.Levels.ToDictionary(depth => depth.Key, IReadOnlyList<string> (depth) => depth.Value.Select(EnumNames.Of).ToList()),
+                overview.Rules.Folders.ToDictionary(mark => mark.Key, mark => EnumNames.Of(mark.Value), StringComparer.Ordinal));
+            return TypedResults.Ok(new FolderOverviewDto(rules, overview.Folders.Select(folder => new OuterFolderDto(folder.Path, folder.Folders, folder.Books, folder.Depths)).ToList(),
+                overview.Depths.Select(depth => new FolderDepthDto(depth.Depth, depth.Folders, depth.Books, depth.Example)).ToList()));
         });
 
         admin.MapPost("/preview", async (string id, HttpContext context, FolderStructure structure) =>
@@ -116,7 +124,8 @@ public static class FolderStructureEndpoints
     private static async Task<FolderRules> RulesAsync(HttpContext context)
     {
         var body = await Http.ReadJsonAsync<FolderRulesDto>(context);
-        return new FolderRules(Kind(body.TopFolders), (body.Marks ?? new Dictionary<string, string>()).ToDictionary(mark => mark.Key, mark => Kind(mark.Value), StringComparer.Ordinal));
+        return new FolderRules((body.Levels ?? new Dictionary<int, IReadOnlyList<string>>()).ToDictionary(depth => depth.Key, IReadOnlyList<FolderKind> (depth) => (depth.Value ?? []).Select(Kind).ToList()),
+            (body.Marks ?? new Dictionary<string, string>()).ToDictionary(mark => mark.Key, mark => Kind(mark.Value), StringComparer.Ordinal));
     }
 
     private static FolderKind Kind(string? name) => EnumNames.ParseFolderKind(name) is var kind && EnumNames.Of(kind) == name

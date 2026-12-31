@@ -18,3 +18,7 @@ public sealed record AlternateTitle(string Label, string Title);
 /// <summary>Count of series per first character (<c>POST /api/v1/series/list/alphabetical-groups</c>)</summary>
 public sealed record GroupCount(string Group, int Count);
 
+/// <summary>The series directly in a folder of a library</summary>
+/// <param name="Author">The person an author folder at or above it gave them as their writer</param>
+public sealed record SeriesFolderCount(string Folder, int Count, string? Author);
+

@@ -6,7 +6,7 @@ namespace StripWolf.Server.Tests.Core;
 public class FolderPlannerTests
 {
     private static FolderRules Rules(FolderKind top = FolderKind.Group, params (string Folder, FolderKind Kind)[] marks) =>
-        new(top, marks.ToDictionary(mark => mark.Folder, mark => mark.Kind, StringComparer.Ordinal));
+        FolderRules.ForTop(top, marks.ToDictionary(mark => mark.Folder, mark => mark.Kind, StringComparer.Ordinal));
 
     /// <summary>A series with a book per number, all by one writer ("" for none)</summary>
     private static PlannedSeries Series(string folder, string writer, params int[] numbers) => new(folder, folder, folder.Split('/')[^1],
@@ -63,5 +63,17 @@ public class FolderPlannerTests
         Assert.Contains("X/Thorgal > Thorgal OCCUPIED", Plan(FolderTarget.AuthorSeries, Rules(), Series("Thorgal", "Jean Van Hamme", 1, 2), Series("X/Thorgal", "", 9)), StringComparison.Ordinal);
         Assert.NotNull(FolderPlanner.Problem(Rules(FolderKind.Series), FolderTarget.AuthorSeries));
         Assert.Equal("", Plan(FolderTarget.None, Rules(), Series("A/B", "", 1)));
+    }
+
+    [Fact]
+    public void The_depth_of_the_books_decides_what_a_series_is()
+    {
+        // Publisher/Author/Series, and a series with its parts two levels deep
+        var rules = new FolderRules(new Dictionary<int, IReadOnlyList<FolderKind>> { [2] = [FolderKind.Series], [3] = [FolderKind.Group, FolderKind.Author, FolderKind.Series] },
+            new Dictionary<string, FolderKind>());
+        var parts = new PlannedSeries("s", "Saga", "Saga", [new PlannedBook("1", "Saga/Book One/1.cbz", false, 1, []), new PlannedBook("2", "Saga/Book Two/2.cbz", false, 2, [])]);
+        Assert.Equal("Delcourt/Arleston/Lanfeust > Lanfeust 1", Plan(FolderTarget.Series, rules, Series("Delcourt/Arleston/Lanfeust", "", 1), parts));
+        // two levels are one series there, so an author's folder cannot hold series
+        Assert.NotNull(FolderPlanner.Problem(rules, FolderTarget.AuthorSeries));
     }
 }
