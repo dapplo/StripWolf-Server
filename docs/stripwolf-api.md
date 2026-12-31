@@ -1871,6 +1871,19 @@ library is not writable; `running` while they are being replaced or that waits f
 the background (**202**). **409** when there is nothing the server may replace, **404** for a library the user cannot see. Its progress is
 the catch-up task `REPLACE_ORIGINALS` of the library.
 
+### GET admin/libraries/write-folder
+
+The books that lie in the write folder of a writable library, per library that has some (`docs/architecture.md`, "Moving books into the
+root"); `?library_id=` keeps one library:
+
+```json
+[{"libraryId": "0SG4X9P7Q1AB2", "libraryName": "Comics", "books": 191, "bytes": 7194070220, "running": false}]
+```
+
+`running` while they are being moved or that waits for a scan. `POST admin/libraries/{id}/write-folder/move` moves them to the same folders
+under the library's root, in the background (**202**); a book whose file name is taken there stays. **409** when there is nothing to move or the library is not writable, **404** for
+a library the user cannot see. Its progress is the catch-up task `MOVE_INTO_LIBRARY` of the library.
+
 ### GET admin/conversions/history
 
 Admins (**403** otherwise), `Cache-Control: no-store`. The finished conversions, newest first, of the libraries the admin can see
@@ -2466,7 +2479,7 @@ search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when
   its first 10 seconds or 3 books.
 - `maintenance`, `maintenanceDone`, `maintenanceTotal` (after `ocrFound`): the catch-up task of the library that runs now,
   `PAGE_CHECKSUMS` (page checksums from the archives' entry lists, for the repeated pages), `PAGE_HASHES` (hashing the repeated
-  pages, counted in books), `PANELS` (ACBF panels) `FILE_DETAILS` (writing details into the files), `WIDE_COVERS` (cropping wide covers), `OUTDATED_COVERS` (making covers again whose first page is skipped now, or no longer), `PLAIN_NAMES` (renaming stored CBZs of older versions to `Book.cbz`), `REPLACE_ORIGINALS` (replacing the originals of converted books) or `CHECK_AGAIN` (the files of
+  pages, counted in books), `PANELS` (ACBF panels) `FILE_DETAILS` (writing details into the files), `WIDE_COVERS` (cropping wide covers), `OUTDATED_COVERS` (making covers again whose first page is skipped now, or no longer), `PLAIN_NAMES` (renaming stored CBZs of older versions to `Book.cbz`), `REPLACE_ORIGINALS` (replacing the originals of converted books), `MOVE_INTO_LIBRARY` (moving books from the write folder into the root) or `CHECK_AGAIN` (the files of
   `POST admin/ignored/check-again`; an admin asked for these, so not at the lowest priority), with the books it has to go through and has done; `null`, 0, `null` when
   none runs. They read books analyzed before the server stored this (a scan stores it for new books) and can take hours on a
   large library, so they are shown. A task of its own has `kind` `MAINTENANCE`. They run after the barcode search and before the

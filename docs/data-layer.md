@@ -167,6 +167,7 @@ GET list endpoints with query filters (`.../series?library_id=&genre=...`) are b
 | `LooseBookRepository` | one-shots and books put in another series (`loose_book_join`; `docs/loose-books.md`) |
 | `MissingBooksRepository` | decisions about missing numbers and what remote servers have of them (`missing_choice`, `missing_remote_check`, `missing_remote_book`; `docs/missing-books.md`) |
 | `PageHashRepository` | repeated pages: candidates by CRC-32, their hashes and an admin's decisions (`page_hash`) |
+| `WriteFolderRepository` | the books in the write folders and the moves of their files into the root (`write_folder_move`; `docs/architecture.md`) |
 | `PanelRepository` | the panels of book pages (`page_panel`; `docs/panels.md`) |
 | `PendingTaskRepository` | background tasks that had not finished when the server stopped (`pending_task`) |
 | `RecentSeenRepository` | up to when each user has marked the recent lists as seen (`recent_seen`) |

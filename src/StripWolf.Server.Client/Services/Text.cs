@@ -342,6 +342,15 @@ public static class Text
         (books == 1 ? F("ReplaceOriginalsMessage_1", Bytes(size)) : F("ReplaceOriginalsMessage_2", N(books), Bytes(size)))
         + (smaller == 0 ? "" : " " + (smaller == 1 ? L("ReplaceOriginalsSmaller_1") : F("ReplaceOriginalsSmaller_2", N(smaller))));
     public static string ReplaceOriginalsStarted => L("ReplaceOriginalsStarted");
+    public static string WriteFolderBooksTitle => L("WriteFolderBooksTitle");
+    public static string WriteFolderBooksIntro => L("WriteFolderBooksIntro");
+    public static string WriteFolderBooksLine(int books, long size) => books == 1 ? F("WriteFolderBooksLine_1", Bytes(size)) : F("WriteFolderBooksLine_2", N(books), Bytes(size));
+    public static string WriteFolderBooksRunning => L("WriteFolderBooksRunning");
+    public static string MoveIntoLibrary => L("MoveIntoLibrary");
+    public static string MoveIntoLibraryTitle(string library) => F("MoveIntoLibraryTitle_1", library);
+    public static string MoveIntoLibraryMessage(int books, long size) =>
+        books == 1 ? F("MoveIntoLibraryMessage_1", Bytes(size)) : F("MoveIntoLibraryMessage_2", N(books), Bytes(size));
+    public static string MoveIntoLibraryStarted => L("MoveIntoLibraryStarted");
 
     /// <summary>The conversion state of a solid archive, shown in its format line: "Solid archive (converted)"</summary>
     public static string SolidState(string? state) => state switch
@@ -1767,6 +1776,7 @@ public static class Text
         "OUTDATED_COVERS" => F("Maintenance_OUTDATED_COVERS", N(Left(done, total)), N(total)),
         "CHECK_AGAIN" => F("Maintenance_CHECK_AGAIN", N(Left(done, total)), N(total)),
         "REPLACE_ORIGINALS" => F("Maintenance_REPLACE_ORIGINALS", N(Left(done, total)), N(total)),
+        "MOVE_INTO_LIBRARY" => F("Maintenance_MOVE_INTO_LIBRARY", N(Left(done, total)), N(total)),
         "PLAIN_NAMES" => F("Maintenance_PLAIN_NAMES", N(Left(done, total)), N(total)),
         _ => F("Maintenance_Other", N(Left(done, total)), N(total)),
     };
@@ -1986,6 +1996,7 @@ public static class Text
         "FindMissingBooks" => L("TaskType_FindMissingBooks"),
         "WriteDetails" => L("TaskType_WriteDetails"),
         "ReplaceOriginals" => L("TaskType_ReplaceOriginals"),
+        "MoveIntoLibrary" => L("TaskType_MoveIntoLibrary"),
         "AutomaticCovers" => L("TaskType_AutomaticCovers"),
         "CropWideCovers" => L("TaskType_CropWideCovers"),
         "RemakeCovers" => L("TaskType_RemakeCovers"),
@@ -2023,6 +2034,7 @@ public static class Text
         "FindMissingBooks" => L("TaskHint_FindMissingBooks"),
         "WriteDetails" => L("TaskHint_WriteDetails"),
         "ReplaceOriginals" => L("TaskHint_ReplaceOriginals"),
+        "MoveIntoLibrary" => L("TaskHint_MoveIntoLibrary"),
         "AutomaticCovers" => L("TaskHint_AutomaticCovers"),
         "CropWideCovers" => L("TaskHint_CropWideCovers"),
         "RemakeCovers" => L("TaskHint_RemakeCovers"),

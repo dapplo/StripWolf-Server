@@ -388,6 +388,30 @@ public sealed class ImportTests
     }
 
     [Fact]
+    public async Task An_import_can_be_undone_after_its_book_moved_into_the_library()
+    {
+        await using var setup = await StartAsync();
+        Put(setup, "alpha.003.cbz", Comic(3));
+        var item = Item(await RoundAsync(setup), "alpha.003.cbz");
+        (await setup.Admin.PatchAsJsonAsync($"{Base}/admin/libraries/{setup.LibraryId}", new { writable = true }, Ct)).EnsureSuccessStatusCode();
+        await setup.Server.WaitForIdleAsync();
+        (await setup.Admin.PostAsync($"{Base}/admin/libraries/{setup.LibraryId}/write-folder/move", null, Ct)).EnsureSuccessStatusCode();
+        await setup.Server.WaitForIdleAsync();
+
+        var moved = Path.Combine(setup.Server.LibraryPath, "Alpha", "Alpha Saga 03.cbz");
+        item = Item(await RoundAsync(setup), "alpha.003.cbz");
+        Assert.Equal(moved, item["placedPath"]!.GetValue<string>());
+        Assert.True(File.Exists(moved));
+
+        var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{item["id"]}/undo", null, Ct));
+
+        Assert.Equal("NEEDS_DECISION", undone["state"]!.GetValue<string>());
+        Assert.False(File.Exists(moved));
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, "alpha.003.cbz")));
+        Assert.Equal(HttpStatusCode.NotFound, (await setup.Admin.GetAsync($"{Base}/books/{item["bookId"]}", Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task A_comic_info_with_values_keeps_them_and_only_gets_its_gaps_filled()
     {
         await using var setup = await StartAsync();

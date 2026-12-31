@@ -57,6 +57,7 @@ internal static class MigrationRunner
         session.Exec(M0001Initial.BookKnownHashSql);
         session.Exec(M0001Initial.PagePanelSql);
         session.Exec(M0001Initial.BookFileWriteSql);
+        session.Exec(M0001Initial.WriteFolderMoveSql);
         session.Exec(M0001Initial.CoverChoiceSql);
         session.Exec(M0001Initial.AccountSetupSql);
         session.Exec(M0001Initial.KnownIdentificationSql);

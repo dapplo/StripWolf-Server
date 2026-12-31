@@ -237,6 +237,19 @@
   <data name="ReplaceOriginalsSmaller_1" xml:space="preserve"><value>1 daarvan is kleiner gemaakt: bekijk eerst de pagina's.</value></data>
   <data name="ReplaceOriginalsSmaller_2" xml:space="preserve"><value>{0} daarvan zijn kleiner gemaakt: bekijk eerst de pagina's.</value></data>
   <data name="ReplaceOriginalsStarted" xml:space="preserve"><value>De originelen worden vervangen</value></data>
+  <data name="Maintenance_MOVE_INTO_LIBRARY" xml:space="preserve"><value>Boeken uit de schrijfmap naar de bibliotheek verplaatsen: nog {0} van {1} boeken</value></data>
+  <data name="TaskType_MoveIntoLibrary" xml:space="preserve"><value>Boeken naar de bibliotheek verplaatsen</value></data>
+  <data name="TaskHint_MoveIntoLibrary" xml:space="preserve"><value>Verplaatst de boeken uit de schrijfmap naar de eigen map van de bibliotheek, omdat een beheerder dat vroeg.</value></data>
+  <data name="WriteFolderBooksTitle" xml:space="preserve"><value>Boeken in de schrijfmap</value></data>
+  <data name="WriteFolderBooksIntro" xml:space="preserve"><value>Geüploade en geïmporteerde boeken komen in de schrijfmap van de bibliotheek. Je kunt ze naar de map van de bibliotheek zelf verplaatsen, naast de andere boeken van hun serie.</value></data>
+  <data name="WriteFolderBooksLine_1" xml:space="preserve"><value>1 boek, {0}</value></data>
+  <data name="WriteFolderBooksLine_2" xml:space="preserve"><value>{0} boeken, {1}</value></data>
+  <data name="WriteFolderBooksRunning" xml:space="preserve"><value>De boeken worden verplaatst…</value></data>
+  <data name="MoveIntoLibrary" xml:space="preserve"><value>Naar de bibliotheek verplaatsen</value></data>
+  <data name="MoveIntoLibraryTitle_1" xml:space="preserve"><value>De boeken naar {0} verplaatsen?</value></data>
+  <data name="MoveIntoLibraryMessage_1" xml:space="preserve"><value>1 bestand ({0}) gaat uit de schrijfmap naar dezelfde seriemap in de bibliotheek. Leesvoortgang, gegevens en lijsten blijven.</value></data>
+  <data name="MoveIntoLibraryMessage_2" xml:space="preserve"><value>{0} bestanden ({1}) gaan uit de schrijfmap naar dezelfde seriemappen in de bibliotheek. Leesvoortgang, gegevens en lijsten blijven.</value></data>
+  <data name="MoveIntoLibraryStarted" xml:space="preserve"><value>De boeken worden naar de bibliotheek verplaatst</value></data>
   <data name="SolidState_ready" xml:space="preserve"><value>omgezet</value></data>
   <data name="SolidState_queued" xml:space="preserve"><value>wacht op omzetting</value></data>
   <data name="SolidState_running" xml:space="preserve"><value>wordt omgezet</value></data>

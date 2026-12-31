@@ -791,6 +791,15 @@ copies are included, so look at them first.
 ![The Conversions page: the originals of a library that can be replaced, with their size and the button](images/replace-originals.png)
 *"Replace originals" says what it will delete before it does.*
 
+**Move into the library** (**Libraries**, **Conversions**, admins). Uploaded and imported books land in the library's write folder. Once the
+library is writable, "Books in the write folder" shows per library how many there are and their size. "Move into the library" moves them to the
+same series folders in the library itself. They keep their read progress, details and lists, and are not read again. A book whose file
+name the library has already stays in the write folder (the log says so). The server never does this by itself, and new uploads and imports
+still go to the write folder while the library has one: press the button again for those.
+
+![The Conversions page: the books in the write folder of a library, with their size and the button](images/move-into-library.png)
+*The books in the write folder, before they move.*
+
 **Ignored files** (**Libraries**, **Clean up**; the number on the tab counts what waits for a decision). It lists files kept out
 of the catalogue (text books, files an admin ignored) and files that need a decision (PDFs the server could not classify,
 unreadable, encrypted or unsupported files, and books with damaged pages: which pages and what is wrong with them), with

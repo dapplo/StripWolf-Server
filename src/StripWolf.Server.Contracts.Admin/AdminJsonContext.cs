@@ -144,6 +144,7 @@ namespace StripWolf.Server.Contracts.Admin;
 [JsonSerializable(typeof(FileDetailsDto))]
 [JsonSerializable(typeof(SmallerCopyDto))]
 [JsonSerializable(typeof(List<LibraryOriginalsDto>))]
+[JsonSerializable(typeof(List<WriteFolderBooksDto>))]
 [JsonSerializable(typeof(HelperDto[]))]
 [JsonSerializable(typeof(HelperCodeDto))]
 [JsonSerializable(typeof(HelperModeDto))]
