@@ -1344,6 +1344,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
   - `server`, `server/trim` (admins): what the process uses (memory, processor, database and data folder sizes) and "Free memory now"; not counted as activity.
   - `server/database`, `server/database/cleanup` (admins): the database file, the free room in it and its last cleanup, and "Clean up now".
+  - `server/setup` (admins): how far the browser's setup wizard is (`FirstSetup`).
   - `server/recent-lists`, `/clear`, `/restore` (admins): clears the recently added and updated lists for everyone (`RecentLists`).
   - `tasks/progress` (admins): the progress of library scans and analyses (also pushed as the event `StripWolfScanProgress`), with the conversions and ignored books per scan and, on request, per library.
   - `helpers`, `helpers/code`, `helpers/{id}` (admins), `helper/...` (the helpers), `helper-mode` (the first page's choice): other computers that search for barcodes and ISBNs.
@@ -1409,6 +1410,17 @@ first-chance exceptions of a browse session (none).
 Blazor WebAssembly, served as static files by the server, talking only to the StripWolf API (`/api/stripwolf/v1`) with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, up next, recently added and updated; each user chooses the rows), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash, and the progress of a running scan; users; server info;
 ignored files; conversions), account (password, API keys, pairing). Pages follow the server's events (`Services/LiveUpdates.cs`, `wwwroot/js/events.js`, see
 "Live updates"). User guide with screenshots: `docs/user-guide.md`.
+
+**Setup wizards.** Two pages, both a frame (`Components/Setup/SetupFrame.razor`) around one step at a time, with the order of the steps
+in `Logic/SetupSteps.cs` and what they share in `Components/Setup/SetupWizard.cs`: `Pages/Admin/Setup.razor` for the server
+(`/admin/setup`) and `Pages/Admin/SetupLibrary.razor` for one library (`/admin/setup/library`). On a new server the first leads to the
+second (`first=true`, whose last step then also has the users and the app); "New library" on the Libraries page opens the second alone,
+and it links to the library editor with every option (`/admin/libraries?create=true`). Each step saves with the ordinary endpoints when
+the admin goes on, so nothing is lost by leaving in between; the library is created at its first step, and the later steps change it
+while its first scan runs. The step and the library are in the address. `FirstSetup` (Application) only keeps a mark in the table `meta`
+(`setting:first_setup`): not set on a server without libraries means the home page opens the wizard for an admin, a step name means it
+offers to go on, `DONE` ends it. The steps show server settings with the same `SettingField` and `SettingEdits` as the Settings page.
+To add a step: `SetupSteps`, a component derived from `SetupStep`, its case in the page, and its title and intro in `Text.cs`.
 
 **UI texts and languages.** Every text the UI shows is a property or method of `Services/Text.cs` (and the library card's
 `Logic/LibraryCardView.cs`), which looks it up in `Resources/Strings.resx` (English) or its translations `Strings.de.resx` and

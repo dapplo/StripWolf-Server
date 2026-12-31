@@ -1,0 +1,133 @@
+@inherits SetupStep
+@using StripWolf.Server.Contracts.Json
+
+@if (_place is not { } place)
+{
+    <div class="spinner"></div>
+}
+else
+{
+    @if (_error is not null) { <p class="form-error" role="alert" data-testid="setup-error">@_error</p> }
+    <fieldset class="setup-choice" data-testid="setup-files" data-library="@place.Library.Name">
+        <legend>@place.Library.Name <code>@place.Library.Root</code></legend>
+        <div class="option">
+            <label class="check"><input type="radio" name="setup-files" checked="@(place.Mode == Mode.ReadOnly)" @onchange="() => Choose(place, Mode.ReadOnly)" data-testid="setup-files-readonly" /> @Text.WizardFilesReadOnly</label>
+            <span class="hint">@Text.WizardFilesReadOnlyHint</span>
+        </div>
+        <div class="option">
+            <label class="check"><input type="radio" name="setup-files" checked="@(place.Mode == Mode.Extra)" @onchange="() => Choose(place, Mode.Extra)" data-testid="setup-files-extra" /> @Text.WizardFilesExtra</label>
+            <span class="hint">@Text.WizardFilesExtraHint</span>
+            @if (place.Mode == Mode.Extra)
+            {
+                <div class="setup-nested">
+                    <div class="path-input"><input @bind="place.Path" @bind:event="oninput" @bind:after="() => _error = null" maxlength="1000" spellcheck="false" placeholder="@Text.WizardFilesExtraPlaceholder" aria-label="@Text.WritePath" data-testid="setup-write-path" />
+                        <button type="button" class="btn small" title="@Text.BrowseFoldersLabel" aria-expanded="@(place.Browse ? "true" : "false")" @onclick="() => place.Browse = !place.Browse"><Icon Name="folder" /> @Text.BrowseFolders</button></div>
+                    @if (place.Browse)
+                    {
+                        <FolderPicker What="@Text.WritePath.ToLowerInvariant()" Start="@place.Path" TestId="setup-write-folders" OnPicked="path => Pick(place, path)" OnClose="() => place.Browse = false" />
+                    }
+                </div>
+            }
+        </div>
+        <div class="option">
+            <label class="check"><input type="radio" name="setup-files" checked="@(place.Mode == Mode.Writable)" @onchange="() => Choose(place, Mode.Writable)" data-testid="setup-files-writable" /> @Text.WizardFilesWritable</label>
+            <span class="hint">@Text.WizardFilesWritableHint</span>
+        </div>
+        @if (place.Mode != Mode.ReadOnly)
+        {
+            <div class="option setup-convert">
+                <label class="check"><input type="checkbox" @bind="place.Convert" data-testid="setup-convert" /> @Text.ConvertToCbz</label>
+                <span class="hint">@Text.WizardConvertHint</span>
+            </div>
+        }
+    </fieldset>
+}
+
+@code {
+    private enum Mode
+    {
+        /// <summary>The server only reads the folder</summary>
+        ReadOnly,
+
+        /// <summary>What the server stores goes into a second folder, the write folder</summary>
+        Extra,
+
+        /// <summary>The server may change files in the folder itself</summary>
+        Writable,
+    }
+
+    private sealed class Place(AdminLibraryDto library)
+    {
+        public AdminLibraryDto Library { get; } = library;
+        public Mode Mode { get; set; } = library.Writable ? Mode.Writable : library.WritePath is null ? Mode.ReadOnly : Mode.Extra;
+        public string Path { get; set; } = library.WritePath ?? "";
+        public bool Convert { get; set; } = library.ConvertToCbz;
+        public bool Browse { get; set; }
+
+        /// <summary>What differs from the library as it is; null when nothing does</summary>
+        public LibraryUpdateDto? Update()
+        {
+            var writable = Mode == Mode.Writable;
+            // a writable library keeps the write folder it has
+            var path = Mode switch { Mode.ReadOnly => null, Mode.Extra => Path.Trim(), _ => Library.WritePath };
+            var convert = Mode != Mode.ReadOnly && Convert;
+            return writable == Library.Writable && path == Library.WritePath && convert == Library.ConvertToCbz
+                ? null
+                : new LibraryUpdateDto { Writable = writable, WritePath = new Optional<string?>(path), ConvertToCbz = convert };
+        }
+    }
+
+    private Place? _place;
+    private bool _convertOnScan;
+    private string? _error;
+
+    /// <summary>The library asked about</summary>
+    [Parameter, EditorRequired] public string LibraryId { get; set; } = "";
+
+    protected override Task OnInitializedAsync() => TryAsync(async () =>
+    {
+        // PDFs are converted by default once the CBZs have a place, as in the library editor (StripWolf:ConvertOnScan)
+        _convertOnScan = (await Api.ConversionsAsync("", Token)).ConvertOnScan;
+        _place = new Place((await Api.AdminLibrariesAsync(Token)).First(library => library.Id == LibraryId));
+    });
+
+    private void Choose(Place place, Mode mode)
+    {
+        _error = null;
+        if (place.Mode == Mode.ReadOnly)
+        {
+            place.Convert = _convertOnScan;
+        }
+        place.Mode = mode;
+        place.Browse = mode == Mode.Extra && place.Path.Length == 0;
+    }
+
+    private void Pick(Place place, string path) => (place.Path, place.Browse, _error) = (path, false, null);
+
+    public override async Task<bool> SaveAsync()
+    {
+        _error = null;
+        try
+        {
+            if (_place is { Mode: Mode.Extra } place && place.Path.Trim().Length == 0)
+            {
+                _error = Text.WizardFilesExtraNeeded;
+                return false;
+            }
+            if (_place?.Update() is { } update)
+            {
+                await Api.UpdateLibraryAsync(LibraryId, update);
+            }
+            return true;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = Message(e);
+            return false;
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+}

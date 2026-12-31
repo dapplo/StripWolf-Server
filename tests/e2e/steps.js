@@ -22,6 +22,13 @@ allow(404, /^\/api\/stripwolf\/v1\/books\/[^/]+\/(previous|next)$/);
 // a book no barcode was found in, or the text recognition has nothing to say about: the admin's book page asks for both
 allow(404, /^\/api\/stripwolf\/v1\/admin\/books\/[^/]+\/(barcode|ocr)$/);
 
+/** On the Libraries page: from "New library", which opens the wizard, to the editor with every option */
+async function openNewLibraryEditor(page) {
+  await page.getByTestId('new-library').click();
+  await page.getByTestId('setup-all-options').click();
+  await page.locator('#lib-name').waitFor();
+}
+
 /** Opens the "⋯" menu at the end of a book or series page's action row */
 async function openMore(page) {
   await page.getByTestId('more-actions').click();
@@ -42,8 +49,160 @@ step('claim', async (state) => {
   await page.fill('#claim-password', admin.password);
   await page.fill('#claim-password2', admin.password);
   await page.click('button[type=submit]');
+  await page.waitForURL('**/admin/setup');
+  await page.getByRole('heading', { name: 'Welcome to your new server' }).waitFor();
+});
+
+step('setup-wizard', async (state) => {
+  const page = state.page;
+  const next = () => page.getByTestId('setup-next').click();
+  const at = (name) => page.locator(`[data-testid=setup][data-step=${name}]`).waitFor();
+  const mark = async () => (await api(page, 'GET', '/api/stripwolf/v1/admin/server/setup')).json;
+  const wizardRoot = path.join(path.dirname(libraryRoot), 'wizard');
+  const folder = path.join(wizardRoot, 'Album Shelf');
+  const second = path.join(wizardRoot, 'Second Shelf');
+  const extra = path.join(path.dirname(libraryRoot), 'wizard-write');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.mkdirSync(second, { recursive: true });
+  const named = async (name) => (await api(page, 'GET', '/api/stripwolf/v1/admin/libraries')).json.find((l) => l.name === name);
+
+  // first the server. Left half way: the home page offers to go on, and does not open the wizard by itself again
+  await page.goto('/');
+  await page.getByTestId('setup-unfinished').getByRole('link', { name: 'Continue' }).click();
+  await at('welcome');
+  await shot(page, 'setup-1-welcome');
+  await next();
+
+  // a wrong number keeps the wizard here and says why
+  await at('workload');
+  await page.locator('#setting-CpuLimitPercent-on').check();
+  await page.locator('#setting-CpuLimitPercent').fill('5');
+  await next();
+  await at('workload');
+  await page.locator('#setting-CpuLimitPercent').fill('70');
+  await shot(page, 'setup-2-workload');
+  await next();
+
+  await at('address');
+  await page.locator('#setting-ServerName').fill('Not kept');
+  await shot(page, 'setup-3-address');
+  await page.getByTestId('setup-skip').click();
+  await at('safety');
+  const settings = (await api(page, 'GET', '/api/stripwolf/v1/admin/settings')).json.settings;
+  assert.equal(settings.find((s) => s.key === 'CpuLimitPercent').value, '70');
+  assert.notEqual(settings.find((s) => s.key === 'ServerName').value, 'Not kept');
+  await page.getByTestId('setup-backup-folder').waitFor();
+  await shot(page, 'setup-4-safety');
+  await next();
+
+  // then the library: the folder is needed, or the step skipped; the library is called like its folder
+  await at('library');
+  await next();
+  await page.getByTestId('setup-error').getByText('Choose a folder').waitFor();
+  await page.getByTestId('setup-root').fill(folder);
+  assert.equal(await page.getByTestId('setup-name').inputValue(), 'Album Shelf');
+  await page.getByTestId('setup-language-en').check();
+  await shot(page, 'setup-5-library');
+  await next();
+
+  // back at its first step the library is changed, not made again; left there, the home page goes on in the library's part
+  await at('files');
+  await page.getByTestId('setup-back').click();
+  await at('library');
+  await waitFor(async () => (await page.getByTestId('setup-root').inputValue()) === folder, 'the library made before');
+  assert.equal(await page.getByTestId('setup-language-en').isChecked(), true);
+  await next();
+  await at('files');
+  assert.equal((await api(page, 'GET', '/api/stripwolf/v1/admin/libraries')).json.length, 1);
+  await waitFor(async () => (await mark()).step === 'files', 'the step to be remembered');
+  await page.goto('/');
+  await page.getByTestId('setup-unfinished').getByRole('link', { name: 'Continue' }).click();
+
+  // only reading is the default; a separate folder has to be named, and brings the conversion
+  await at('files');
+  assert.equal(await page.getByTestId('setup-files-readonly').isChecked(), true);
+  assert.equal(await page.getByTestId('setup-convert').count(), 0);
+  await page.getByTestId('setup-files-extra').check();
+  await next();
+  await page.getByTestId('setup-error').waitFor();
+  await page.getByTestId('setup-write-path').fill(extra);
+  assert.equal(await page.getByTestId('setup-convert').isChecked(), true);
+  await shot(page, 'setup-6-files');
+  await next();
+
+  // the online lookup is proposed, and off until this step is saved
+  await at('details');
+  assert.equal(await page.getByTestId('setup-lookup').isChecked(), true);
+  assert.equal(await page.getByTestId('setup-barcode').isChecked(), true);
+  assert.equal(await page.getByTestId('setup-ocr').isChecked(), false);
+  let library = await named('Album Shelf');
+  assert.deepEqual([library.root, library.writePath, library.writable, library.convertToCbz, library.lookupIsbnMetadata, library.namingLanguages.join()],
+    [folder, extra, false, true, false, 'en']);
+  await shot(page, 'setup-7-details');
+  assert.equal((await mark()).state, 'STARTED');
+  await next();
+
+  await at('finish');
+  library = await named('Album Shelf');
+  assert.deepEqual([library.lookupIsbnMetadata, library.importOcrIsbn], [true, false]);
+  await page.getByTestId('setup-scans').getByText('Album Shelf').waitFor();
+  await page.getByTestId('setup-users').getByText(admin.email).waitFor();
+  await waitFor(async () => (await mark()).state === 'DONE', 'the wizard to be done');
+  await shot(page, 'setup-8-finish');
+
+  // another library from the last step; its files and details skipped, so nothing is looked up online
+  await page.getByTestId('setup-add-library').click();
+  await at('library');
+  await page.getByTestId('setup-libraries').getByText('Album Shelf').waitFor();
+  await page.getByTestId('setup-root').fill(second);
+  await next();
+  for (const name of ['files', 'details']) {
+    await at(name);
+    await page.getByTestId('setup-skip').click();
+  }
+  await at('finish');
+  assert.equal((await named('Second Shelf')).lookupIsbnMetadata, false);
+  await next();
+  await page.getByTestId('customize-home').waitFor();
+  assert.equal(await page.getByTestId('setup-unfinished').count(), 0);
+
+  // opened again from the Settings page it is only about the server
+  await page.goto('/admin/settings');
+  await page.getByTestId('open-setup').click();
+  for (const name of ['welcome', 'workload', 'address', 'safety']) {
+    await at(name);
+    await next();
+  }
+  await page.waitForURL('**/admin/settings');
+
+  // "New library" on the Libraries page is the same wizard, without the end of a server's setup
+  await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${(await named('Second Shelf')).id}`);
+  await page.goto('/admin/libraries');
+  await page.getByTestId('new-library').click();
+  await at('library');
+  assert.equal(await page.getByTestId('setup-skip').count(), 0);
+  await page.getByTestId('setup-root').fill(second);
+  await next();
+  await at('files');
+  await next();
+  await at('details');
+  await page.getByTestId('setup-lookup').uncheck();
+  await next();
+  await at('finish');
+  assert.equal(await page.getByTestId('setup-users').count(), 0);
+  await shot(page, 'setup-9-library-added');
+  // going back shows the answer, not the proposal
+  await page.getByTestId('setup-back').click();
+  await at('details');
+  assert.equal(await page.getByTestId('setup-lookup').isChecked(), false);
+  await next();
+  await at('finish');
+  await next();
   await page.waitForURL('**/admin/libraries');
-  await page.getByRole('heading', { name: 'Libraries' }).waitFor();
+  await api(page, 'PUT', '/api/stripwolf/v1/admin/settings', { reset: ['CpuLimitPercent'] });
+  for (const { id } of (await api(page, 'GET', '/api/stripwolf/v1/admin/libraries')).json) {
+    await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${id}`);
+  }
 });
 
 step('sign-out-and-in', async (state) => {
@@ -91,7 +250,7 @@ step('plain-http-hostname', async (state) => {
 step('create-library-and-scan', async (state) => {
   const page = state.page;
   await page.goto('/admin/libraries');
-  await page.getByRole('button', { name: 'New library' }).click();
+  await openNewLibraryEditor(page);
   await page.fill('#lib-name', 'Comics');
   await page.fill('#lib-root', libraryRoot);
   // only the basics show at first: the other options wait in collapsed sections
@@ -2626,7 +2785,7 @@ step('restricted-user', async (state) => {
   const page = state.page;
   // a second library the child may see
   await page.goto('/admin/libraries');
-  await page.getByRole('button', { name: 'New library' }).click();
+  await openNewLibraryEditor(page);
   await page.fill('#lib-name', 'Kids');
   await page.fill('#lib-root', kidsRoot);
   const [created] = await Promise.all([
@@ -2932,7 +3091,7 @@ step('uploads', async (state) => {
   // a writable library: the server creates its folder (the parent is an allowed root)
   assert.ok(!fs.existsSync(uploadRoot), 'start with no uploads folder');
   await page.goto('/admin/libraries');
-  await page.getByRole('button', { name: 'New library' }).click();
+  await openNewLibraryEditor(page);
   await page.fill('#lib-name', 'Uploads');
   await page.fill('#lib-root', uploadRoot);
   await openLibrarySection(page.getByRole('dialog'), 'files');
@@ -3139,7 +3298,7 @@ function zipEntry(zip, name) {
 step('documents', async (state) => {
   const page = state.page;
   await page.goto('/admin/libraries');
-  await page.getByRole('button', { name: 'New library' }).click();
+  await openNewLibraryEditor(page);
   await page.fill('#lib-name', 'Documents');
   await page.fill('#lib-root', docsRoot);
   // no write folder yet: this library converts ahead of time into the cache, not into a folder (other libraries are no place for its CBZs)
@@ -3375,7 +3534,7 @@ step('solid-archives', async (state) => {
   const page = state.page;
   // a library of a solid CB7 and a solid CBR: detected at analysis and converted ahead of time into the cache
   await page.goto('/admin/libraries');
-  await page.getByRole('button', { name: 'New library' }).click();
+  await openNewLibraryEditor(page);
   await page.fill('#lib-name', 'Solid');
   await page.fill('#lib-root', solidRoot);
   const dialog = page.getByRole('dialog');
@@ -3699,7 +3858,7 @@ step('barcodes-and-duplicates', async (state) => {
   // a library whose first book has an ISBN barcode on its last page and no GTIN, plus an identical copy of it, another file with
   // the same ISBN in its ComicInfo and a book without any barcode; "ISBN from the barcode on the back cover" is on by default
   await page.goto('/admin/libraries');
-  await page.getByRole('button', { name: 'New library' }).click();
+  await openNewLibraryEditor(page);
   await page.fill('#lib-name', 'Back Covers');
   await page.fill('#lib-root', barcodeRoot);
   const dialog = page.getByRole('dialog');
@@ -3818,7 +3977,7 @@ step('ocr-imprint-isbn', async (state) => {
   // a library with "ISBN from the imprint page (text recognition)" switched on (off by default): a book whose fourth page is an
   // imprint page with "ISBN: 978-3-16-148410-0" and no barcode, and a book without one
   await page.goto('/admin/libraries');
-  await page.getByRole('button', { name: 'New library' }).click();
+  await openNewLibraryEditor(page);
   await page.fill('#lib-name', 'Imprints');
   await page.fill('#lib-root', imprintRoot);
   const dialog = page.getByRole('dialog');

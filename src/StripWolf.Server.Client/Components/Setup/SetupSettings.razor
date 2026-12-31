@@ -1,0 +1,85 @@
+@inherits SetupStep
+@* Some of the server settings (Pages/Admin/Settings.razor has them all), as a step of the wizard or a part of one. A setting
+   that counts only while another one is on shows with it. *@
+
+@if (_error is not null) { <p class="form-error" role="alert" data-testid="setup-error">@_error</p> }
+@if (_shown is null)
+{
+    <div class="spinner"></div>
+}
+else
+{
+    @foreach (var key in Keys)
+    {
+        if (_shown.Settings.FirstOrDefault(setting => setting.Key == key) is { } setting && _edits.NeedsFirst(setting) is null)
+        {
+            <SettingField @key="key" Setting="setting" Edits="_edits" ServerTime="@_shown.ServerTime" ServerTimeZone="@_shown.ServerTimeZone" OnChanged="StateHasChanged"
+                          OnClearSecret="() => ClearAsync(key)" />
+        }
+    }
+}
+
+@code {
+    private readonly SettingEdits _edits = new();
+    private ServerSettingsDto? _shown;
+    private string? _error;
+
+    /// <summary>The settings to show, in this order; one the server does not know is left out</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Keys { get; set; } = [];
+
+    /// <summary>The server's settings when the page has them already; else they are loaded here</summary>
+    [Parameter] public ServerSettingsDto? Settings { get; set; }
+
+    [Parameter] public EventCallback<ServerSettingsDto> OnSaved { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Settings is { } settings)
+        {
+            Show(settings);
+        }
+        else
+        {
+            await TryAsync(async () => Show(await Api.ServerSettingsAsync(Token)));
+        }
+    }
+
+    private void Show(ServerSettingsDto settings)
+    {
+        _shown = settings;
+        _edits.Load(settings);
+    }
+
+    public override Task<bool> SaveAsync()
+    {
+        if (_edits.ToCorrect().Count > 0)
+        {
+            // each wrong value says so beside its box
+            return Task.FromResult(false);
+        }
+        var changed = _edits.ToSave();
+        return changed.Count == 0 ? Task.FromResult(true) : SendAsync(changed);
+    }
+
+    private Task ClearAsync(string key) => SendAsync(new() { [key] = "" });
+
+    private async Task<bool> SendAsync(Dictionary<string, string?> values)
+    {
+        _error = null;
+        try
+        {
+            Show(await Api.SaveServerSettingsAsync(new ServerSettingsUpdateDto(values, null), Token));
+            await OnSaved.InvokeAsync(_shown);
+            return true;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = Message(e);
+            return false;
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+}

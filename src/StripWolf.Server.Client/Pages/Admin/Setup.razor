@@ -1,0 +1,74 @@
+@page "/admin/setup"
+@layout SetupLayout
+@inherits SetupWizard
+
+<PageTitle>@Text.WizardTitle · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    @if (_step.Length > 0)
+    {
+        <SetupFrame Part="@(_leadsToLibrary ? Text.WizardPartServer : Text.WizardServer)" Steps="SetupSteps.ForServer" Step="@_step"
+                    Title="@Text.WizardStepTitle(_step)" Intro="@Text.WizardStepIntro(_step)" Busy="Busy"
+                    NextLabel="@NextLabel" OnNext="() => SaveAsync(Forward)"
+                    OnBack="@(_step == SetupSteps.Welcome ? default : EventCallback.Factory.Create(this, Back))"
+                    OnSkip="@(_step == SetupSteps.Welcome ? default : EventCallback.Factory.Create(this, Forward))"
+                    LeaveLabel="@(_leadsToLibrary ? Text.WizardSkipAll : Text.Close)" OnLeave="LeaveAsync">
+            @switch (_step)
+            {
+                case SetupSteps.Workload: <SetupSettings @ref="Current" Keys="@Workload" />; break;
+                case SetupSteps.Address: <SetupSettings @ref="Current" Keys="@Address" />; break;
+                case SetupSteps.Safety: <SetupSafetyStep @ref="Current" />; break;
+                default: <SetupWelcomeStep @ref="Current" />; break;
+            }
+        </SetupFrame>
+    }
+</AdminOnly>
+
+@code {
+    private static readonly string[] Workload = ["IdentificationSpeed", "IdentificationSlot", "IdentificationSlotSpeed", "CpuLimitPercent", "HeatGuard"];
+    private static readonly string[] Address = ["ServerName", "PublicUrl"];
+
+    private string _step = "";
+
+    /// <summary>A new server goes on with its first library; opened again later, the wizard is only about the server</summary>
+    private bool _leadsToLibrary;
+
+    private string NextLabel =>
+        _step == SetupSteps.Welcome ? Text.WizardStart : _step == SetupSteps.Safety && !_leadsToLibrary ? Text.WizardSaveFinish : Text.WizardSaveNext;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        if (Step is null && Session.FirstSetup?.Step is { } left)
+        {
+            Nav.NavigateTo(SetupSteps.Resume(left), replace: true);
+            return;
+        }
+        _leadsToLibrary = Session.Libraries.Count == 0 || Session.FirstSetup is { State: not FirstSetupStates.Done };
+        var step = SetupSteps.Parse(SetupSteps.ForServer, Step);
+        if (step != _step)
+        {
+            _step = step;
+            await NoteAsync(step);
+        }
+    }
+
+    private void Forward() =>
+        Nav.NavigateTo(SetupSteps.Next(SetupSteps.ForServer, _step) is { } next ? SetupSteps.ServerLink(next)
+            : _leadsToLibrary ? SetupSteps.LibraryLink(SetupSteps.Library, null, first: true) : "admin/settings");
+
+    private void Back() => Nav.NavigateTo(SetupSteps.ServerLink(SetupSteps.Previous(SetupSteps.ForServer, _step) ?? SetupSteps.Welcome));
+
+    private Task LeaveAsync()
+    {
+        if (_leadsToLibrary)
+        {
+            return SkipAllAsync();
+        }
+        Nav.NavigateTo("admin/settings");
+        return Task.CompletedTask;
+    }
+}

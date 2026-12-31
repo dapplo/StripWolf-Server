@@ -1719,3 +1719,39 @@ html:has(.selection-bar) { scroll-padding-top: calc(var(--appbar-h) + 120px); }
 .match-list .grow { flex: 1; min-width: 0; }
 .match-arrow { color: var(--text-muted); flex: none; }
 .match-missing { margin: 0 0 12px; }
+
+/* ---------- setup wizard (/admin/setup) ---------- */
+.setup { width: min(720px, 100%); margin: 0 auto; padding: 16px 16px 0; }
+.setup-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.setup-progress { display: grid; gap: 4px; margin: 14px 0 22px; }
+.setup-progress progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--border); }
+.setup-progress progress::-webkit-progress-bar { background: var(--border); }
+.setup-progress progress::-webkit-progress-value { background: var(--accent); }
+.setup-progress progress::-moz-progress-bar { background: var(--accent); }
+.setup-progress .hint { font-size: .85rem; color: var(--text-muted); }
+.setup h1 { font-size: 1.5rem; margin: 0 0 8px; }
+.setup h1:focus { outline: none; }
+.setup-intro { margin: 0 0 20px; white-space: pre-line; }
+.setup-body > .btn + .hint { margin-top: 10px; }
+.setup-body .hint { font-size: .85rem; color: var(--text-muted); }
+.setup-points, .setup-libraries, .setup-links { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 10px; }
+.setup-points li { display: flex; gap: 12px; align-items: flex-start; }
+.setup-points .icon { width: 22px; height: 22px; color: var(--accent); }
+.setup-libraries { gap: 6px; }
+.setup-libraries li { overflow-wrap: anywhere; }
+.setup-choice legend { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.setup-choice legend code { font-weight: 400; color: var(--text-muted); }
+.setup-choice .option { margin: 0 0 12px; }
+.setup-choice .option > .check { margin-bottom: 2px; font-weight: 500; }
+.setup-choice .option > .hint { display: block; margin-left: 28px; }
+.setup-choice .setup-convert { border-top: 1px solid var(--border); padding-top: 8px; }
+.setup-another { margin: 0 0 16px; }
+.setup-nested { margin: 8px 0 0 28px; }
+.setup .folder-picker { margin: 6px 0; }
+.setup-more { margin: 0 0 16px; }
+.setup-more summary { cursor: pointer; font-weight: 500; min-height: 32px; }
+.setup-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 20px; padding: 12px 0 16px; background: var(--bg); border-top: 1px solid var(--border); }
+.setup-actions .spacer { flex: 1; }
+.setup-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.setup-notice > span { flex: 1 1 28ch; }
+@media (max-width: 480px) { .setup-actions .btn.primary { flex: 1 1 100%; order: -1; } }

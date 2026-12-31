@@ -1,0 +1,25 @@
+@inherits SetupStep
+@inject LanguageChoice Languages
+
+<ul class="setup-points">
+    <li><Icon Name="library" /> <span>@Text.WizardPointComics</span></li>
+    <li><Icon Name="tune" /> <span>@Text.WizardPointDefaults</span></li>
+    <li><Icon Name="undo" /> <span>@Text.WizardPointLater</span></li>
+</ul>
+<div class="field">
+    <label for="setup-language">@Text.UiLanguage</label>
+    <select id="setup-language" value="@_language" @onchange="e => Languages.ChooseAsync(e.Value?.ToString() ?? string.Empty)" data-testid="setup-language">
+        <option value="">@Text.UiLanguageBrowser</option>
+        @foreach (var (language, name) in LanguageChoice.Available)
+        {
+            <option value="@language" lang="@language">@name</option>
+        }
+    </select>
+    <span class="hint">@Text.UiLanguageHint</span>
+</div>
+
+@code {
+    private string _language = "";
+
+    protected override async Task OnInitializedAsync() => _language = await Languages.ChosenAsync();
+}

@@ -1,0 +1,105 @@
+@inherits SetupStep
+
+@if (_search is not { } search || _settings is null)
+{
+    <div class="spinner"></div>
+}
+else
+{
+    @if (_error is not null) { <p class="form-error" role="alert" data-testid="setup-error">@_error</p> }
+    <p class="notice">@Text.WizardDetailsAlways</p>
+    <fieldset class="setup-choice" data-testid="setup-details" data-library="@search.Library.Name">
+        <legend>@search.Library.Name</legend>
+        <div class="option">
+            <label class="check"><input type="checkbox" @bind="search.Barcode" data-testid="setup-barcode" /> @Text.WizardBarcode</label>
+            <span class="hint">@Text.WizardBarcodeHint</span>
+        </div>
+        <div class="option">
+            <label class="check"><input type="checkbox" @bind="search.Lookup" data-testid="setup-lookup" /> @Text.WizardLookup</label>
+            <span class="hint">@Text.WizardLookupHint</span>
+        </div>
+        <div class="option">
+            <label class="check"><input type="checkbox" @bind="search.Ocr" data-testid="setup-ocr" /> @Text.WizardOcr</label>
+            <span class="hint">@Text.WizardOcrHint</span>
+        </div>
+    </fieldset>
+    @if (search.Lookup)
+    {
+        <details class="setup-more" data-testid="setup-keys">
+            <summary>@Text.WizardKeys</summary>
+            <p class="hint">@Text.WizardKeysHint</p>
+            <SetupSettings @ref="_settingsForm" Settings="_settings" Keys="@KeySettings" OnSaved="settings => _settings = settings" />
+        </details>
+    }
+}
+
+@code {
+    private static readonly string[] KeySettings = ["IsbnLookup:MetronApiToken", "IsbnLookup:GoogleBooksApiKey"];
+
+    private sealed class Search(AdminLibraryDto library, bool propose)
+    {
+        public AdminLibraryDto Library { get; } = library;
+        public bool Barcode { get; set; } = library.ImportBarcodeIsbn;
+
+        // Proposed for a new library: barcodes alone fill in nothing. It asks online services, so it is only
+        // switched on by "Save and continue" on this page, where it says what is sent.
+        public bool Lookup { get; set; } = library.LookupIsbnMetadata || propose;
+        public bool Ocr { get; set; } = library.ImportOcrIsbn;
+
+        public bool Changed => Barcode != Library.ImportBarcodeIsbn || Lookup != Library.LookupIsbnMetadata || Ocr != Library.ImportOcrIsbn;
+    }
+
+    private Search? _search;
+    private ServerSettingsDto? _settings;
+    private SetupSettings? _settingsForm;
+    private string? _error;
+
+    /// <summary>The library asked about</summary>
+    [Parameter, EditorRequired] public string LibraryId { get; set; } = "";
+
+    /// <summary>Nobody has saved this step for the library yet: propose the online lookup</summary>
+    [Parameter] public bool Propose { get; set; }
+
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    protected override Task OnInitializedAsync() => TryAsync(async () =>
+    {
+        _settings = await Api.ServerSettingsAsync(Token);
+        _search = new Search((await Api.AdminLibrariesAsync(Token)).First(library => library.Id == LibraryId), Propose);
+    });
+
+    public override async Task<bool> SaveAsync()
+    {
+        _error = null;
+        try
+        {
+            if (_search is not { } search)
+            {
+                return true;
+            }
+            // the keys first, so that the first lookups can use them
+            if (search.Lookup && _settingsForm is { } form && !await form.SaveAsync())
+            {
+                return false;
+            }
+            if (search.Changed)
+            {
+                await Api.UpdateLibraryAsync(LibraryId, new LibraryUpdateDto
+                {
+                    ImportBarcodeIsbn = search.Barcode, LookupIsbnMetadata = search.Lookup, ImportOcrIsbn = search.Ocr,
+                });
+            }
+            await OnSaved.InvokeAsync();
+            return true;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = Message(e);
+            return false;
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+}

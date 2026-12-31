@@ -29,6 +29,15 @@
     <OfflineShelves />
 }
 
+@if (Session.FirstSetup?.State == FirstSetupStates.Started)
+{
+    <div class="notice setup-notice" data-testid="setup-unfinished">
+        <span>@Text.WizardUnfinished</span>
+        <a class="btn small primary" href="@SetupSteps.Resume(Session.FirstSetup.Step)">@Text.WizardContinue</a>
+        <button type="button" class="btn small" disabled="@_dismissing" @onclick="DismissSetupAsync">@Text.Dismiss</button>
+    </div>
+}
+
 @if (_undo is { } undo)
 {
     <p class="notice" role="status" data-testid="marked-seen">@Text.MarkedSeen <button type="button" class="btn small" disabled="@_marking" @onclick="() => SetSeenAsync(undo.Seen)"><Icon Name="undo" /> @Text.Undo</button></p>
@@ -63,7 +72,8 @@ else if (_layout.Shown.All(row => _content.GetValueOrDefault(row, RowContent.Emp
         }
         @if (Session.IsAdmin && Session.Libraries.Count == 0)
         {
-            <a class="btn primary" href="admin/libraries">@Text.NoLibrariesAdmin</a>
+            <a class="btn primary" href="admin/setup">@Text.WizardOpen</a>
+            <a class="btn" href="admin/libraries">@Text.NoLibrariesAdmin</a>
         }
     </div>
 }
@@ -122,6 +132,7 @@ else
     private readonly HashSet<HomeRow> _loadingMore = [];
     private RecentStateDto? _recent;
     private bool _marking;
+    private bool _dismissing;
 
     /// <summary>The user just marked the recent rows as seen; <see cref="RecentStateDto.Seen"/> is what an undo goes back to</summary>
     private RecentStateDto? _undo;
@@ -153,8 +164,22 @@ else
         }
     }
 
+    /// <summary>The unfinished setup is not wanted any more (it can be opened again from the Settings page)</summary>
+    private async Task DismissSetupAsync()
+    {
+        _dismissing = true;
+        await TryAsync(async () => Session.NoteFirstSetup(await Api.SaveFirstSetupAsync(new FirstSetupDto(FirstSetupStates.Done, null), Token)));
+        _dismissing = false;
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        if (Session.FirstSetup?.State == FirstSetupStates.New && Session.Libraries.Count == 0)
+        {
+            // an admin's first visit to a new server whose account came from the container's configuration, not from the claim page
+            Nav.NavigateTo("admin/setup", replace: true);
+            return;
+        }
         _layout = await Prefs.HomeLayoutAsync(Session.User);
         _libraries = await Prefs.HomeLibrariesAsync(Session.User);
         _filter = Filter();

@@ -72,6 +72,7 @@ Users see the result without a reload: every write adds to the change log, and `
 | Copying from other servers | `Application/RemoteSync/`, `StripWolf.Server.Remotes` | [remote-sync.md](remote-sync.md) |
 | Search conditions | `Web/Search/` (JSON to conditions), `Persistence/Sql/ConditionSql.cs` (conditions to SQL) | [book-search.md](book-search.md) |
 | Who may see what | `Persistence/Sql/AccessSql.cs`, `Domain/Users/` | [data-layer.md](data-layer.md) |
+| The setup wizards of a new server and of a library | `Client/Pages/Admin/Setup.razor`, `Client/Pages/Admin/SetupLibrary.razor`, `Client/Components/Setup/`, `Application/Configuration/FirstSetup.cs` | [architecture.md](architecture.md#client-browser) |
 | Sign-in, API keys, roles | `Application/Security/`, `Web/Security/` | [api-auth.md](api-auth.md) |
 | The database | `Persistence/Migrations/`, `Persistence/Repositories/` | [data-layer.md](data-layer.md) |
 | Pages of the browser | `Client/Pages/`, `Client/Components/`, texts in `Client/Services/Text.cs` | [client.md](client.md) |

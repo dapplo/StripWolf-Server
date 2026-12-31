@@ -1,0 +1,59 @@
+@inherits SetupStep
+
+@if (Session.Libraries.Count == 0)
+{
+    <p class="notice">@Text.WizardNoLibrary</p>
+}
+else
+{
+    <section class="panel" data-testid="setup-scans">
+        <h2>@Text.Libraries</h2>
+        <ul class="setup-libraries">
+            @foreach (var library in Session.Libraries)
+            {
+                <li><Icon Name="library" /> <a href="@($"libraries/{Uri.EscapeDataString(library.Id)}")">@library.Name</a></li>
+            }
+        </ul>
+        @foreach (var scan in Live.RunningScans)
+        {
+            <ScanProgressPanel @key="scan.LibraryId" Scan="scan" />
+        }
+        <p class="hint">@Text.WizardScanHint</p>
+    </section>
+}
+<a class="btn setup-another" href="@SetupSteps.LibraryLink(SetupSteps.Library, null, First)" data-testid="setup-add-library"><Icon Name="plus" /> @(Session.Libraries.Count == 0 ? Text.NewLibrary : Text.WizardAddAnother)</a>
+@if (First)
+{
+    <section class="panel">
+        <h2>@Text.WizardPeople</h2>
+        <SetupPeople />
+    </section>
+    <PairingPanel />
+    <section class="panel">
+        <h2>@Text.WizardChangeLater</h2>
+        <ul class="setup-links">
+            <li><a href="admin/libraries">@Text.AdminLibraries</a>: @Text.WizardChangeLibraries</li>
+            <li><a href="admin/settings">@Text.AdminSettings</a>: @Text.WizardChangeSettings</li>
+            <li><a href="admin/users">@Text.AdminUsers</a>: @Text.WizardChangeUsers</li>
+        </ul>
+    </section>
+}
+
+@code {
+    /// <summary>The end of a new server's setup: also more users, the app and where everything is</summary>
+    [Parameter] public bool First { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Live.ProgressChanged += OnProgress;
+        await Live.LoadProgressAsync();
+    }
+
+    private void OnProgress() => InvokeAsync(StateHasChanged);
+
+    public override void Dispose()
+    {
+        Live.ProgressChanged -= OnProgress;
+        base.Dispose();
+    }
+}

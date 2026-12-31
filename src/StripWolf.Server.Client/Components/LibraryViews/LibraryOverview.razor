@@ -7,7 +7,7 @@
         {
             <BackgroundPauseBar PausedSince="null" Changed="LoadAsync" />
         }
-        <button type="button" class="btn primary" @onclick="() => { _editing = null; _editorOpen = true; }"><Icon Name="plus" /> @Text.NewLibrary</button>
+        <a class="btn primary" href="admin/setup/library" data-testid="new-library"><Icon Name="plus" /> @Text.NewLibrary</a>
     </div>
 </div>
 @if (_pausedSince is not null)
@@ -123,7 +123,10 @@ else if (_libraries.Count == 0 && !_librariesLoaded)
 }
 else if (_libraries.Count == 0)
 {
-    <div class="empty">@Text.NoLibraries @Text.NoLibrariesAdmin</div>
+    <div class="empty">
+        <p>@Text.NoLibraries @Text.NoLibrariesAdmin</p>
+        <a class="btn" href="admin/setup/library">@Text.NewLibrary</a>
+    </div>
 }
 else
 {
@@ -277,6 +280,10 @@ else
     }
 }
 
+@if (Create)
+{
+    <LibraryEditor OnClose="CloseCreate" OnSaved="SavedAsync" />
+}
 @if (_editorOpen)
 {
     <LibraryEditor Library="_editing" OnClose="() => _editorOpen = false" OnSaved="SavedAsync" />
@@ -322,6 +329,11 @@ else
     private LibraryStatsDto? Stats(BackgroundTaskDto task) => task.LibraryId is { } library ? _stats.GetValueOrDefault(library) : null;
 
     private bool _editorOpen;
+
+    /// <summary>The editor for a new library with every option, for who does not want the wizard (<c>Pages/Admin/SetupLibrary.razor</c>)</summary>
+    [SupplyParameterFromQuery(Name = "create")] public bool Create { get; set; }
+
+    private void CloseCreate() => Nav.NavigateTo(Nav.GetUriWithQueryParameter("create", (bool?)null), replace: true);
     /// <summary>The libraries with all their settings (the admin API); the navigation's list is reloaded with them</summary>
     private List<AdminLibraryDto> _libraries = [];
 

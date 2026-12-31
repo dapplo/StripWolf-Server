@@ -1,0 +1,21 @@
+@inherits SetupStep
+
+<SetupSettings @ref="_settings" Keys="@Shown" />
+@if (_backups is { } backups)
+{
+    <p class="hint" data-testid="setup-backup-folder">@Text.BackupFolder: <code>@backups.Folder</code></p>
+    @if (backups.SameDiskAsData == true)
+    {
+        <p class="notice">@Text.BackupSameDisk</p>
+    }
+}
+
+@code {
+    private static readonly string[] Shown = ["Backup:Enabled", "Update:Check"];
+    private SetupSettings? _settings;
+    private BackupOverviewDto? _backups;
+
+    protected override Task OnInitializedAsync() => TryAsync(async () => _backups = await Api.BackupsAsync(Token));
+
+    public override Task<bool> SaveAsync() => _settings?.SaveAsync() ?? Task.FromResult(true);
+}

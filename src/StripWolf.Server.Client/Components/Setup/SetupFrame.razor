@@ -1,0 +1,73 @@
+@inherits AppComponent
+@* The frame of a setup wizard: how far it is, the step's title and introduction, the step itself and the buttons *@
+
+<div class="setup" data-testid="setup" data-step="@Step">
+    <header class="setup-head">
+        <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="icon.svg#logo" /></svg> @Text.AppName</div>
+        @if (LeaveLabel is not null)
+        {
+            <button type="button" class="btn small ghost" disabled="@Busy" @onclick="OnLeave" data-testid="setup-skip-all">@LeaveLabel</button>
+        }
+    </header>
+    <div class="setup-progress">
+        <progress max="@Steps.Count" value="@Number" aria-label="@Part"></progress>
+        <span class="hint" data-testid="setup-position">@Part · @Text.WizardStep(Number, Steps.Count)</span>
+    </div>
+    <h1 id="setup-title" tabindex="-1">@Title</h1>
+    <p class="setup-intro">@Intro</p>
+    <div class="setup-body" @key="Step">@ChildContent</div>
+    <div class="setup-actions">
+        @if (OnBack.HasDelegate)
+        {
+            <button type="button" class="btn" disabled="@Busy" @onclick="OnBack" data-testid="setup-back"><Icon Name="back" /> @Text.Back</button>
+        }
+        <span class="spacer"></span>
+        @if (OnSkip.HasDelegate)
+        {
+            <button type="button" class="btn ghost" disabled="@Busy" @onclick="OnSkip" data-testid="setup-skip">@Text.WizardSkipStep</button>
+        }
+        <button type="button" class="btn primary" disabled="@Busy" @onclick="OnNext" data-testid="setup-next">@NextLabel</button>
+    </div>
+</div>
+
+@code {
+    private string? _shown;
+
+    /// <summary>The name of this wizard, before the number of the step</summary>
+    [Parameter, EditorRequired] public string Part { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<string> Steps { get; set; } = [];
+    [Parameter, EditorRequired] public string Step { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Intro { get; set; } = "";
+    [Parameter, EditorRequired] public string NextLabel { get; set; } = "";
+    [Parameter] public EventCallback OnNext { get; set; }
+
+    /// <summary>To the step before; without it there is no such button</summary>
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    /// <summary>To the next step without saving; without it there is no such button</summary>
+    [Parameter] public EventCallback OnSkip { get; set; }
+
+    /// <summary>The label of the button that leaves the wizard; null for none</summary>
+    [Parameter] public string? LeaveLabel { get; set; }
+    [Parameter] public EventCallback OnLeave { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private int Number => Steps.ToList().IndexOf(Step) + 1;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_shown != Step)
+        {
+            var moved = _shown is not null;
+            _shown = Step;
+            if (moved)
+            {
+                // the new step is read out and starts at its top
+                await Interop.CallAsync("focusField", "setup-title");
+            }
+        }
+    }
+}

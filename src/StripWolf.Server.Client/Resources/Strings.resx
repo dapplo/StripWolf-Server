@@ -820,7 +820,7 @@
   <data name="ShowReplacement" xml:space="preserve"><value>Show the replacement</value></data>
   <data name="UploadedOn" xml:space="preserve"><value>Uploaded</value></data>
   <data name="ConnectApp" xml:space="preserve"><value>Connect the StripWolf app</value></data>
-  <data name="ConnectAppIntro" xml:space="preserve"><value>Scan the QR code with the StripWolf app, or type the short code in the app. The app gets its own API key for this account; you can revoke it below at any time.</value></data>
+  <data name="ConnectAppIntro" xml:space="preserve"><value>Scan the QR code with the StripWolf app, or type the short code in the app. The app gets its own API key for this account; you can revoke it on your account page at any time.</value></data>
   <data name="ServerAddress" xml:space="preserve"><value>Server address for the app</value></data>
   <data name="ServerAddressHint" xml:space="preserve"><value>The address your phone uses to reach this server. Change it if the app connects from elsewhere, e.g. through a VPN or a domain.</value></data>
   <data name="DeviceNameOptional" xml:space="preserve"><value>Device name (optional)</value></data>
@@ -3117,4 +3117,78 @@ The link works once, until {1}.</value></data>
   <data name="HistoryPages_2" xml:space="preserve"><value>Pages {0}–{1}</value></data>
   <data name="Today" xml:space="preserve"><value>Today</value></data>
   <data name="Yesterday" xml:space="preserve"><value>Yesterday</value></data>
+  <data name="WizardTitle" xml:space="preserve"><value>Set up StripWolf</value></data>
+  <data name="WizardStep_2" xml:space="preserve"><value>Step {0} of {1}</value></data>
+  <data name="WizardSkipAll" xml:space="preserve"><value>Skip the setup</value></data>
+  <data name="WizardSkipStep" xml:space="preserve"><value>Skip this step</value></data>
+  <data name="WizardStart" xml:space="preserve"><value>Start</value></data>
+  <data name="WizardContinue" xml:space="preserve"><value>Continue</value></data>
+  <data name="WizardSaveNext" xml:space="preserve"><value>Save and continue</value></data>
+  <data name="WizardToComics" xml:space="preserve"><value>To my comics</value></data>
+  <data name="WizardOpen" xml:space="preserve"><value>Set up step by step</value></data>
+  <data name="WizardOpenHint" xml:space="preserve"><value>Goes through the most important settings once more. Nothing changes until you save a step.</value></data>
+  <data name="WizardUnfinished" xml:space="preserve"><value>The setup of this server is not finished yet.</value></data>
+  <data name="WizardPointComics" xml:space="preserve"><value>First come a few questions about the server, then the folder with your comics.</value></data>
+  <data name="WizardPointDefaults" xml:space="preserve"><value>Every step starts with values that suit most servers. If you are not sure, keep them.</value></data>
+  <data name="WizardPointLater" xml:space="preserve"><value>You can skip any step and change everything later.</value></data>
+  <data name="WizardLibraryMore" xml:space="preserve"><value>Add another library, or skip this step.</value></data>
+  <data name="WizardFolder" xml:space="preserve"><value>Folder with your comics</value></data>
+  <data name="WizardFolderHint" xml:space="preserve"><value>The folder as the server sees it. In Docker these are the folders you mounted into the container (volumes); a folder that is missing here has to be added there first.</value></data>
+  <data name="WizardFolderNeeded" xml:space="preserve"><value>Choose a folder, or skip this step.</value></data>
+  <data name="WizardNameHint" xml:space="preserve"><value>What the library is called in the menu.</value></data>
+  <data name="WizardNameNeeded" xml:space="preserve"><value>Give the library a name.</value></data>
+  <data name="WizardLanguages" xml:space="preserve"><value>Languages of these comics</value></data>
+  <data name="WizardLanguagesHint" xml:space="preserve"><value>Helps to read titles and numbers from the file names (Band 3, Tome 3, Vol. 3). Tick none if you are not sure: that fits most collections.</value></data>
+  <data name="WizardAddAnother" xml:space="preserve"><value>Add another library</value></data>
+  <data name="WizardFilesReadOnly" xml:space="preserve"><value>No, only read them</value></data>
+  <data name="WizardFilesReadOnlyHint" xml:space="preserve"><value>The safest choice: nothing in this folder ever changes. You can read everything, but not upload comics.</value></data>
+  <data name="WizardFilesExtra" xml:space="preserve"><value>Yes, but in a separate folder</value></data>
+  <data name="WizardFilesExtraHint" xml:space="preserve"><value>Uploads and converted comics go into a second folder, the write folder. Your originals stay untouched, and the new comics still appear in this library.</value></data>
+  <data name="WizardFilesExtraPlaceholder" xml:space="preserve"><value>/library/comics</value></data>
+  <data name="WizardFilesExtraNeeded" xml:space="preserve"><value>Choose the separate folder, or pick another answer.</value></data>
+  <data name="WizardFilesWritable" xml:space="preserve"><value>Yes, in the folder itself</value></data>
+  <data name="WizardFilesWritableHint" xml:space="preserve"><value>Uploads go straight into your comic folder, and you can delete duplicates from the browser. StripWolf deletes or replaces nothing by itself.</value></data>
+  <data name="WizardConvertHint" xml:space="preserve"><value>PDFs and EPUBs then open faster and work in every reader. It takes disk space for the copies; the originals stay.</value></data>
+  <data name="WizardDetailsAlways" xml:space="preserve"><value>Details stored in the files themselves (ComicInfo.xml) are always used first. The searches below help with comics that have none.</value></data>
+  <data name="WizardBarcode" xml:space="preserve"><value>Read the barcode on the cover</value></data>
+  <data name="WizardBarcodeHint" xml:space="preserve"><value>Finds the ISBN or UPC, the number that identifies a comic. Happens on this server, in the background.</value></data>
+  <data name="WizardLookup" xml:space="preserve"><value>Look up missing details online</value></data>
+  <data name="WizardLookupHint" xml:space="preserve"><value>Fills in the title, authors and summary from national libraries, Open Library and Google Books. Only the ISBN or UPC is sent, nothing about you or your files. What you edit yourself always stays.</value></data>
+  <data name="WizardOcr" xml:space="preserve"><value>Read the small print when there is no barcode</value></data>
+  <data name="WizardOcrHint" xml:space="preserve"><value>Text recognition (OCR) looks for the ISBN on the imprint page. Finds more, but keeps a small server busy for days with a large collection and needs about 200 MB of memory. Happens on this server.</value></data>
+  <data name="WizardKeys" xml:space="preserve"><value>Find more with your own free accounts (optional)</value></data>
+  <data name="WizardKeysHint" xml:space="preserve"><value>Metron knows American single issues, which have a UPC instead of an ISBN. A key of your own lets Google Books answer more questions a day.</value></data>
+  <data name="WizardPeopleHint" xml:space="preserve"><value>Everyone gets their own reading progress, and you choose which libraries they see. Leave the password empty and you get a link to pass on, with which they choose their own.</value></data>
+  <data name="WizardNoLibrary" xml:space="preserve"><value>There is no library yet, so there is nothing to read.</value></data>
+  <data name="WizardScanHint" xml:space="preserve"><value>StripWolf reads your comics in the background. Comics appear as they are found, so you can start reading before it is done.</value></data>
+  <data name="WizardChangeLater" xml:space="preserve"><value>Change it later</value></data>
+  <data name="WizardChangeLibraries" xml:space="preserve"><value>folders, files and searches of each library</value></data>
+  <data name="WizardChangeSettings" xml:space="preserve"><value>everything about the server, and this setup again</value></data>
+  <data name="WizardChangeUsers" xml:space="preserve"><value>who may read, upload and administer</value></data>
+  <data name="WizardTitle_welcome" xml:space="preserve"><value>Welcome to your new server</value></data>
+  <data name="WizardTitle_library" xml:space="preserve"><value>Where are your comics?</value></data>
+  <data name="WizardTitle_files" xml:space="preserve"><value>May StripWolf store files?</value></data>
+  <data name="WizardTitle_details" xml:space="preserve"><value>Titles, authors and summaries</value></data>
+  <data name="WizardTitle_workload" xml:space="preserve"><value>How hard may the server work?</value></data>
+  <data name="WizardTitle_address" xml:space="preserve"><value>How do other devices reach it?</value></data>
+  <data name="WizardTitle_safety" xml:space="preserve"><value>Backups and updates</value></data>
+  <data name="WizardTitle_finish" xml:space="preserve"><value>Your server is ready</value></data>
+  <data name="WizardIntro_welcome" xml:space="preserve"><value>A few short steps, then you can start reading.</value></data>
+  <data name="WizardIntro_library" xml:space="preserve"><value>A library is a folder with comics (CBZ, CBR, CB7, PDF or EPUB). Each folder in it becomes a series. You can have several, for example one for the children.</value></data>
+  <data name="WizardIntro_files" xml:space="preserve"><value>For reading, StripWolf only has to look at your files. To upload comics in the browser, or to keep converted copies, it needs a place to write.</value></data>
+  <data name="WizardIntro_details" xml:space="preserve"><value>StripWolf can find out what your comics are called and what they are about, so you can search and sort them.</value></data>
+  <data name="WizardIntro_workload" xml:space="preserve"><value>Reading in a collection is a lot of work, above all at the beginning. Quiet is right for a NAS; on a fast computer you can allow more. Reading comics always comes first.</value></data>
+  <data name="WizardIntro_address" xml:space="preserve"><value>The name and address that the StripWolf app, QR codes and links for new users get.</value></data>
+  <data name="WizardIntro_safety" xml:space="preserve"><value>A backup holds the users, reading progress, edits and settings, not the comic files.</value></data>
+  <data name="WizardIntro_finish" xml:space="preserve"><value>That was everything. You can also read on your phone or tablet with the StripWolf app.</value></data>
+  <data name="WizardServer" xml:space="preserve"><value>Server settings</value></data>
+  <data name="WizardPartServer" xml:space="preserve"><value>Part 1 of 2: the server</value></data>
+  <data name="WizardPartLibraries" xml:space="preserve"><value>Part 2 of 2: your libraries</value></data>
+  <data name="WizardSaveFinish" xml:space="preserve"><value>Save and finish</value></data>
+  <data name="WizardToLibraries" xml:space="preserve"><value>To the libraries</value></data>
+  <data name="WizardAllOptions" xml:space="preserve"><value>Show all options at once instead</value></data>
+  <data name="WizardFolderMissing" xml:space="preserve"><value>Choose a folder.</value></data>
+  <data name="WizardPeople" xml:space="preserve"><value>Who else reads here?</value></data>
+  <data name="WizardAdded" xml:space="preserve"><value>Your library is there</value></data>
+  <data name="WizardAddedIntro" xml:space="preserve"><value>Everything you chose, and more options, are under Libraries, "Edit".</value></data>
 </root>
