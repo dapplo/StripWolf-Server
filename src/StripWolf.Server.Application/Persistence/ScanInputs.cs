@@ -6,7 +6,10 @@ namespace StripWolf.Server.Application.Persistence;
 /// <param name="FileLastModified">Modification time of the folder</param>
 /// <param name="Oneshot">true for a book directly in the library root (or the one-shots folder)</param>
 /// <param name="Title">The readable title from the folder and its books' file names; null: <paramref name="Name"/></param>
-public sealed record ScannedSeries(string Url, string Name, DateTime FileLastModified, bool Oneshot = false, string? Title = null);
+/// <param name="Folder">The folder the series lies in, relative to the library folder, '/' separated; "" at the top</param>
+/// <param name="FolderAuthor">The person its author folder is named after (<see cref="FolderRules"/>), null without one</param>
+public sealed record ScannedSeries(string Url, string Name, DateTime FileLastModified, bool Oneshot = false, string? Title = null,
+    string Folder = "", string? FolderAuthor = null);
 
 
 /// <summary>A book file found by the scanner</summary>

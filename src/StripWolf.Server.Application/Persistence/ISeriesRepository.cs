@@ -29,4 +29,7 @@ public interface ISeriesRepository
 
     /// <summary><c>POST /api/v1/series/list/alphabetical-groups</c>: count of series per lower-cased first character of the sort title</summary>
     Task<List<GroupCount>> AlphabeticalGroupsAsync(SearchRequest search, string userId, LibraryAccess access, CancellationToken cancellationToken = default);
+
+    /// <summary>Count of series per folder they lie directly in (relative to the library folder, "" at the top)</summary>
+    Task<List<GroupCount>> FolderGroupsAsync(SearchRequest search, string userId, LibraryAccess access, CancellationToken cancellationToken = default);
 }

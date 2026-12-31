@@ -37,6 +37,7 @@ public static class Api
     {
         UserEndpoints.Map(app);
         LibraryEndpoints.Map(app);
+        FolderStructureEndpoints.Map(app);
         SeriesEndpoints.Map(app);
         BookEndpoints.Map(app);
         BookOverviewEndpoints.Map(app);

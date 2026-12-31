@@ -78,14 +78,18 @@ public sealed class LibraryArtwork(IComicFiles comicFiles, IScanRepository scans
             {
                 if (seriesIds.TryGetValue(series.Path, out var id))
                 {
-                    owners.Add(new LocalArtwork.Owner(ThumbnailOwner.Series, id, LocalArtworkFiles.ForSeries(candidates)));
+                    owners.Add(new LocalArtwork.Owner(ThumbnailOwner.Series, id, LocalArtworkFiles.ForSeries(candidates.Where(image => Path.GetDirectoryName(image.Path) == series.Path).ToList())));
                 }
                 else
                 {
                     notFound = true;
                 }
             }
-            AddBooks(books, candidates);
+            // an image belongs to the book beside it: a series can have sub-folders
+            foreach (var folder in books.GroupBy(book => Path.GetDirectoryName(book.Path), StringComparer.Ordinal))
+            {
+                AddBooks(folder.ToList(), candidates.Where(image => Path.GetDirectoryName(image.Path) == folder.Key).ToList());
+            }
         }
         AddBooks(walk.OneShots.Where(book => ScannedFiles.Accepts(library, book.FileName)).ToList(), walk.RootArtwork);
         missing = notFound;

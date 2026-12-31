@@ -132,6 +132,7 @@ public sealed class LibraryScanner(
     {
         var watch = Stopwatch.StartNew();
         var folders = LibraryFolders.Of(library);
+        scopes = ChangeScopes.WholeSeries(scopes, folders);
         await replacement.FinishMovesAsync(library, cancellationToken);
         await writeFolderMoves.FinishAsync(library, cancellationToken);
         var walk = await background.Run(() => walks.WalkChanges(library, folders, root, scopes, progress, cancellationToken), cancellationToken);

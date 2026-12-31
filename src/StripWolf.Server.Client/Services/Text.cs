@@ -3926,4 +3926,45 @@ public static class Text
         SetupSteps.Finish => L("WizardIntro_finish"),
         _ => L("WizardIntro_welcome"),
     };
+
+    // The "Folder structure" page of a library, and browsing by folder
+
+    public static string FolderRules => L("FolderRules");
+    public static string FolderRulesHint => L("FolderRulesHint");
+    public static string FolderRulesIntro => L("FolderRulesIntro");
+    public static string FolderRulesFailed => L("FolderRulesFailed");
+    public static string FolderRulesEmpty => L("FolderRulesEmpty");
+    public static string FolderTop => L("FolderTop");
+    public static string FolderTopHint => L("FolderTopHint");
+    public static string FolderMarks => L("FolderMarks");
+    public static string FolderMarksHint => L("FolderMarksHint");
+    public static string FolderFind => L("FolderFind");
+    public static string FolderUnusedRemove => L("FolderUnusedRemove");
+    public static string FolderPreview => L("FolderPreview");
+    public static string FolderPreviewNone => L("FolderPreviewNone");
+    public static string FolderPreviewBusy => L("FolderPreviewBusy");
+    public static string FolderPreviewFailed => L("FolderPreviewFailed");
+    public static string FolderPreviewSame => L("FolderPreviewSame");
+    public static string FolderSaveHint => L("FolderSaveHint");
+    public static string FolderSave => L("FolderSave");
+    public static string FolderDiscard => L("FolderDiscard");
+    public static string FolderSaved => L("FolderSaved");
+    public static string ByFolder => L("ByFolder");
+    public static string ByFolderHint => L("ByFolderHint");
+    /// <summary>What a folder stands for: <c>GROUP</c>, <c>AUTHOR</c> or <c>SERIES</c></summary>
+    public static string FolderKind(string kind) => kind switch { "AUTHOR" => L("FolderKind_AUTHOR"), "SERIES" => L("FolderKind_SERIES"), _ => L("FolderKind_GROUP") };
+    public static string FolderKindHint(string kind) => kind switch { "AUTHOR" => L("FolderKindHint_AUTHOR"), "SERIES" => L("FolderKindHint_SERIES"), _ => L("FolderKindHint_GROUP") };
+    public static string FolderMarkedOnly(int n) => F("FolderMarkedOnly_1", N(n));
+    public static string FolderUnused(int n) => F("FolderUnused_1", N(n));
+    public static string FolderOpen(string name) => F("FolderOpen_1", name);
+    public static string FolderIs(string name) => F("FolderIs_1", name);
+    public static string FolderHolds(int folders, int books) => F("FolderHolds_2", folders == 1 ? L("FolderFolders_1") : F("FolderFolders_2", N(folders)), BooksCount(books));
+    public static string FolderWithin(string series) => F("FolderWithin_1", series);
+    public static string FolderUnmarked(string kind) => F("FolderUnmarked_1", FolderKind(kind));
+    public static string FolderMoreRows(int n) => F("FolderMoreRows_1", N(n));
+    public static string FolderPreviewCount(int before, int after) => F("FolderPreviewCount_2", N(before), N(after));
+    public static string FolderPreviewMerged(int n) => F("FolderPreviewMerged_1", N(n));
+    public static string FolderPreviewRetitled(int n) => F("FolderPreviewRetitled_1", N(n));
+    public static string FolderPreviewAuthors(int n) => F("FolderPreviewAuthors_1", N(n));
+    public static string FolderPreviewMore(int n) => F("FolderPreviewMore_1", N(n));
 }

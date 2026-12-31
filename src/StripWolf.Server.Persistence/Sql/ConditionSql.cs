@@ -129,6 +129,8 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
         {
             case SearchField.LibraryId:
                 return Equality(IsSeries ? "s.library_id" : "b.library_id", op, value!);
+            case SearchField.Folder when IsSeries:
+                return Equality("s.folder", op, value!);
             case SearchField.SeriesId when !IsSeries:
                 return Equality("b.series_id", op, value!);
             case SearchField.CollectionId when IsSeries:
@@ -196,7 +198,7 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
                 return Text("sw_fold(b.url)", op, value!);
             case SearchField.AuthorName when !IsSeries:
                 // any author of the book (any role) matches; the negated operators match books where no author matches
-                return NegatableMembership("b.id", op, positive => $"SELECT book_id FROM book_author WHERE {Text("sw_fold(name)", positive, value!)}");
+                return NegatableMembership("b.id", op, positive => $"SELECT book_id FROM {BookCreditSql.All} WHERE {Text("sw_fold(name)", positive, value!)}");
             case SearchField.Isbn when !IsSeries:
                 return op switch
                 {
@@ -433,7 +435,7 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
 
     private string Author(AuthorCondition condition)
     {
-        var (column, table, key) = IsSeries ? ("s.id", "series_books_author", "series_id") : ("b.id", "book_author", "book_id");
+        var (column, table, key) = IsSeries ? ("s.id", "series_books_author", "series_id") : ("b.id", BookCreditSql.All, "book_id");
         var where = new List<string>();
         if (condition.Name is { } name)
         {

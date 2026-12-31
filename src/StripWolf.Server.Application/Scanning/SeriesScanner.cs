@@ -1,5 +1,4 @@
 using DataScannedBook = StripWolf.Server.Application.Persistence.ScannedBook;
-using DataScannedSeries = StripWolf.Server.Application.Persistence.ScannedSeries;
 
 namespace StripWolf.Server.Application.Scanning;
 
@@ -29,7 +28,7 @@ public sealed class SeriesScanner(IScanRepository scans, ILooseBookRepository lo
         else
         {
             var info = new FileInfo(path);
-            await ScanOneshotAsync(library, new WalkedBook(path, name, info.Length, info.LastWriteTimeUtc), cancellationToken);
+            await ScanOneshotAsync(library, folders, new WalkedBook(path, name, info.Length, info.LastWriteTimeUtc), cancellationToken);
         }
         return await scans.FindBookByUrlAsync(library.Id, path, cancellationToken) is { } row ? (row.Id, row.SeriesId) : null;
     }
@@ -61,7 +60,7 @@ public sealed class SeriesScanner(IScanRepository scans, ILooseBookRepository lo
             var file = new FileInfo(url);
             if (file.Exists && ScannedFiles.Accepts(library, file.Name))
             {
-                await ScanOneshotAsync(library, new WalkedBook(url, file.Name, file.Length, file.LastWriteTimeUtc), cancellationToken);
+                await ScanOneshotAsync(library, folders, new WalkedBook(url, file.Name, file.Length, file.LastWriteTimeUtc), cancellationToken);
                 present.Add(url);
             }
         }
@@ -87,6 +86,12 @@ public sealed class SeriesScanner(IScanRepository scans, ILooseBookRepository lo
     /// </summary>
     internal async Task<bool> ScanSeriesFolderAsync(Library library, LibraryFolders folders, string seriesUrl, CancellationToken cancellationToken)
     {
+        if (folders.SeriesUrl(seriesUrl) != seriesUrl)
+        {
+            // it is part of the series of a folder above it now
+            await DeleteSeriesAsync(library, seriesUrl, cancellationToken);
+            return false;
+        }
         var rules = NamingRules.For(library.NamingLanguages);
         var places = new BookPlaces(library, folders, await looseBooks.JoinsAsync(library.Id, cancellationToken));
         var books = new List<DataScannedBook>();
@@ -97,7 +102,7 @@ public sealed class SeriesScanner(IScanRepository scans, ILooseBookRepository lo
             {
                 continue;
             }
-            foreach (var file in new DirectoryInfo(half).EnumerateFiles())
+            foreach (var file in Files(library, half, folders.HoldsSubFolders(seriesUrl)))
             {
                 if (!file.Name.StartsWith('.') && ScannedFiles.Accepts(library, file.Name) && file.LinkTarget is null && !places.IsElsewhere(file.FullName, seriesUrl))
                 {
@@ -118,18 +123,42 @@ public sealed class SeriesScanner(IScanRepository scans, ILooseBookRepository lo
             await DeleteSeriesAsync(library, seriesUrl, cancellationToken);
             return false;
         }
-        await scans.ScanSeriesAsync(library.Id, ScannedFiles.Series(seriesUrl, Path.GetFileName(seriesUrl), ScannedFiles.SeriesTime(library, folders, seriesUrl, books), books, rules), books,
+        await scans.ScanSeriesAsync(library.Id, ScannedFiles.Series(folders, seriesUrl, ScannedFiles.SeriesTime(library, folders, seriesUrl, books), books, rules), books,
             cancellationToken, ScannedFiles.FileGone, Directory.Exists);
         return true;
     }
 
+    /// <summary>The files of a folder, also those of its sub-folders with <paramref name="deep"/> (not the ones a scan leaves out)</summary>
+    private static IEnumerable<FileInfo> Files(Library library, string folder, bool deep)
+    {
+        var excluded = deep ? ScanWalks.ExcludedNames(library) : [];
+        var pending = new Stack<(DirectoryInfo Folder, int Depth)>([(new DirectoryInfo(folder), 0)]);
+        while (pending.TryPop(out var next))
+        {
+            foreach (var file in next.Folder.EnumerateFiles())
+            {
+                yield return file;
+            }
+            if (!deep || next.Depth >= LibraryWalkerOptions.Default.MaxDepth)
+            {
+                continue;
+            }
+            foreach (var inner in next.Folder.EnumerateDirectories())
+            {
+                if (!inner.Name.StartsWith('.') && !excluded.Contains(inner.Name) && inner.LinkTarget is null)
+                {
+                    pending.Push((inner, next.Depth + 1));
+                }
+            }
+        }
+    }
+
     /// <summary>Compares a book that is no part of a series (its own series, with the path of the file as url)</summary>
-    internal async Task<SeriesScanResult> ScanOneshotAsync(Library library, WalkedBook book, CancellationToken cancellationToken)
+    internal async Task<SeriesScanResult> ScanOneshotAsync(Library library, LibraryFolders folders, WalkedBook book, CancellationToken cancellationToken)
     {
         var rules = NamingRules.For(library.NamingLanguages);
         var data = ScannedFiles.ToData(book, true, rules);
-        var title = BookNameParser.Parse(data.Name, rules).CleanName;
-        return await scans.ScanSeriesAsync(library.Id, new DataScannedSeries(book.Path, data.Name, book.LastWriteUtc, Oneshot: true, Title: title), [data],
+        return await scans.ScanSeriesAsync(library.Id, ScannedFiles.Oneshot(folders, book, data.Name, rules), [data],
             cancellationToken, ScannedFiles.FileGone, Directory.Exists);
     }
 

@@ -1755,3 +1755,40 @@ html:has(.selection-bar) { scroll-padding-top: calc(var(--appbar-h) + 120px); }
 .setup-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .setup-notice > span { flex: 1 1 28ch; }
 @media (max-width: 480px) { .setup-actions .btn.primary { flex: 1 1 100%; order: -1; } }
+
+/* the folder structure of a library, and browsing by folder */
+.folder-kinds { display: grid; gap: 8px; margin: 0; max-width: 80ch; }
+.folder-kinds dt { font-weight: 600; font-size: .9rem; }
+.folder-kinds dd { margin: 0; color: var(--text-muted); font-size: .85rem; }
+.folder-find { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 8px; }
+.folder-find input[type="search"] { flex: 0 1 280px; }
+.folder-tree { list-style: none; margin: 0; padding: 0; }
+.folder-tree li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px 4px calc(var(--depth, 0) * 24px); border-top: 1px solid var(--border); }
+.folder-tree .depth-1 { --depth: 1; }
+.folder-tree .depth-2 { --depth: 2; }
+.folder-tree .depth-3 { --depth: 3; }
+.folder-tree .depth-4 { --depth: 4; }
+.folder-tree .depth-5 { --depth: 5; }
+.folder-tree .depth-6 { --depth: 6; }
+.folder-tree .depth-7 { --depth: 7; }
+.folder-tree li.marked { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.folder-tree .no-children { width: 40px; }
+.folder-tree .folder-name { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.folder-name small { display: block; }
+.folder-tree select { flex: 0 1 240px; }
+.folder-tree .folder-within { flex: 0 1 240px; }
+.folder-preview ul { margin: 4px 0; padding-left: 20px; overflow-wrap: anywhere; }
+.folder-trail { display: flex; flex-wrap: wrap; list-style: none; margin: 0 0 10px; padding: 0; overflow-wrap: anywhere; }
+.folder-trail li + li::before { content: "/"; margin: 0 8px; color: var(--text-muted); }
+.folder-trail a { display: inline-block; min-height: 24px; }
+.folder-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 8px; list-style: none; margin: 0 0 16px; padding: 0; }
+.folder-tiles a { display: flex; align-items: center; gap: 10px; min-height: 52px; height: 100%; padding: 8px 12px; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); }
+.folder-tiles a:hover { background: var(--bg-hover); text-decoration: none; }
+.folder-tiles .icon { flex: none; color: var(--accent); }
+.folder-tiles span { min-width: 0; overflow-wrap: anywhere; }
+.folder-tiles small { display: block; }
+@media (max-width: 600px) {
+    .folder-tree li { padding-left: calc(var(--depth, 0) * 12px); }
+    .folder-tree select, .folder-tree .folder-within { flex: 1 1 100%; margin-left: 48px; }
+    .folder-tiles { grid-template-columns: 1fr 1fr; }
+}

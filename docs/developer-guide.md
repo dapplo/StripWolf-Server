@@ -59,6 +59,7 @@ Users see the result without a reload: every write adds to the change log, and `
 |---|---|---|
 | Creating, changing and deleting a library | `Application/Libraries/LibraryAdministration.cs` | [stripwolf-api.md](stripwolf-api.md) |
 | How files become series and books | `Application/Scanning/` (classes below), `Persistence/Repositories/ScanRepository.cs` | [architecture.md](architecture.md#scanning) |
+| What the folders of a library stand for | `Domain/Libraries/FolderRules.cs`, `FolderTitles.cs`, `Application/Libraries/FolderStructure.cs`, `Client/Pages/Admin/LibraryFolders.razor` | [folder-structure.md](folder-structure.md) |
 | Titles and numbers from file names | `Domain/Naming/` | [file-names.md](file-names.md) |
 | ComicInfo.xml and ACBF | `StripWolf.Formats` | [comicinfo.md](comicinfo.md), [acbf.md](acbf.md) |
 | Opening archives, PDFs and EPUBs | `StripWolf.Archives`, `Files/Archives/`, `Files/Pdf/`, `Files/Analysis/` | [architecture.md](architecture.md#pdf-and-epub) |

@@ -3191,4 +3191,47 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="WizardPeople" xml:space="preserve"><value>Wie leest hier nog meer?</value></data>
   <data name="WizardAdded" xml:space="preserve"><value>Je bibliotheek is aangemaakt</value></data>
   <data name="WizardAddedIntro" xml:space="preserve"><value>Alles wat je koos, en meer opties, vind je bij Bibliotheken, "Bewerken".</value></data>
+  <data name="FolderRules" xml:space="preserve"><value>Mapstructuur</value></data>
+  <data name="FolderRulesHint" xml:space="preserve"><value>Aangeven welke mappen auteurs, groepen of één serie zijn; er wordt geen bestand verplaatst</value></data>
+  <data name="FolderRulesIntro" xml:space="preserve"><value>Geef aan waar de mappen van deze bibliotheek voor staan. Een map met boeken is een serie; hier beschrijf je de mappen eromheen. Alleen wat StripWolf toont verandert, er wordt geen bestand verplaatst of hernoemd.</value></data>
+  <data name="FolderRulesFailed" xml:space="preserve"><value>De mappen konden niet worden geladen.</value></data>
+  <data name="FolderRulesEmpty" xml:space="preserve"><value>Deze bibliotheek heeft geen mappen in mappen: elke map is al een serie, dus er valt niets te beschrijven.</value></data>
+  <data name="FolderKind_GROUP" xml:space="preserve"><value>Groep series</value></data>
+  <data name="FolderKind_AUTHOR" xml:space="preserve"><value>Auteur</value></data>
+  <data name="FolderKind_SERIES" xml:space="preserve"><value>Eén serie</value></data>
+  <data name="FolderKindHint_GROUP" xml:space="preserve"><value>Een uitgever, een franchise of een andere indeling: elke map erin met boeken is een eigen serie.</value></data>
+  <data name="FolderKindHint_AUTHOR" xml:space="preserve"><value>Genoemd naar een persoon. De mappen erin zijn series, en boeken zonder schrijver tonen deze naam; een schrijver uit het bestand of een catalogus gaat voor. "Arleston, Christophe" wordt gelezen als Christophe Arleston.</value></data>
+  <data name="FolderKindHint_SERIES" xml:space="preserve"><value>Alle boeken erin en in elke map erin zijn één serie, voor een serie die in delen zoals "001-050" is gesplitst.</value></data>
+  <data name="FolderTop" xml:space="preserve"><value>Een map bovenaan is, als er andere mappen in zitten</value></data>
+  <data name="FolderTopHint" xml:space="preserve"><value>Geldt voor elke map direct in de bibliotheekmap die hieronder niet is gemarkeerd.</value></data>
+  <data name="FolderMarks" xml:space="preserve"><value>Mappen die afwijken</value></data>
+  <data name="FolderMarksHint" xml:space="preserve"><value>Alleen mappen waar andere mappen in zitten staan hier. Open er een om de mappen erin te zien.</value></data>
+  <data name="FolderFind" xml:space="preserve"><value>Map zoeken</value></data>
+  <data name="FolderMarkedOnly_1" xml:space="preserve"><value>Alleen gemarkeerde ({0})</value></data>
+  <data name="FolderUnused_1" xml:space="preserve"><value>Markeringen van mappen die weg zijn: {0}.</value></data>
+  <data name="FolderUnusedRemove" xml:space="preserve"><value>Deze markeringen verwijderen</value></data>
+  <data name="FolderOpen_1" xml:space="preserve"><value>Mappen in {0}</value></data>
+  <data name="FolderIs_1" xml:space="preserve"><value>{0} is</value></data>
+  <data name="FolderFolders_1" xml:space="preserve"><value>1 map</value></data>
+  <data name="FolderFolders_2" xml:space="preserve"><value>{0} mappen</value></data>
+  <data name="FolderHolds_2" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="FolderWithin_1" xml:space="preserve"><value>Deel van de serie {0}</value></data>
+  <data name="FolderUnmarked_1" xml:space="preserve"><value>Niet gemarkeerd: {0}</value></data>
+  <data name="FolderMoreRows_1" xml:space="preserve"><value>Nog {0} mappen; vind ze met de zoekfunctie.</value></data>
+  <data name="FolderPreview" xml:space="preserve"><value>Wat er verandert</value></data>
+  <data name="FolderPreviewNone" xml:space="preserve"><value>Nog niets. Markeer hierboven een map om hier te zien welke series je zou krijgen.</value></data>
+  <data name="FolderPreviewBusy" xml:space="preserve"><value>Uitzoeken wat er verandert…</value></data>
+  <data name="FolderPreviewFailed" xml:space="preserve"><value>Wat er verandert kon niet worden uitgezocht. Opslaan kan wel.</value></data>
+  <data name="FolderPreviewCount_2" xml:space="preserve"><value>Nu {0} series, na opslaan {1}</value></data>
+  <data name="FolderPreviewSame" xml:space="preserve"><value>Dezelfde series met dezelfde titels.</value></data>
+  <data name="FolderPreviewMerged_1" xml:space="preserve"><value>Mappen samengevoegd tot één serie ({0})</value></data>
+  <data name="FolderPreviewRetitled_1" xml:space="preserve"><value>Series met een andere titel ({0})</value></data>
+  <data name="FolderPreviewAuthors_1" xml:space="preserve"><value>Auteurs uit mappen ({0})</value></data>
+  <data name="FolderPreviewMore_1" xml:space="preserve"><value>en nog {0}</value></data>
+  <data name="FolderSaveHint" xml:space="preserve"><value>Opslaan start een scan, die het doorvoert. De leesvoortgang blijft. Samengevoegde mappen houden de gegevens en lijsten van de map met de meeste boeken; gegevens die voor de andere zijn ingevoerd gaan verloren.</value></data>
+  <data name="FolderSave" xml:space="preserve"><value>Opslaan en scannen</value></data>
+  <data name="FolderDiscard" xml:space="preserve"><value>Wijzigingen weggooien</value></data>
+  <data name="FolderSaved" xml:space="preserve"><value>Opgeslagen. De scan is gestart.</value></data>
+  <data name="ByFolderHint" xml:space="preserve"><value>Door deze bibliotheek bladeren volgens de mappen</value></data>
+  <data name="ByFolder" xml:space="preserve"><value>Mappen</value></data>
 </root>

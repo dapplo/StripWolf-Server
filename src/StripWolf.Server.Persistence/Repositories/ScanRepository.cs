@@ -1221,12 +1221,13 @@ public sealed class ScanRepository(Database database) : IScanRepository
 
     private static (string Id, bool Created, bool Changed) UpsertSeries(DbSession session, string libraryId, ScannedSeries series, DateTime now)
     {
-        var find = session.Command("SELECT id, name, file_last_modified, deleted_date, oneshot, file_title FROM series WHERE library_id = $l AND url = $u");
+        var find = session.Command("SELECT id, name, file_last_modified, deleted_date, oneshot, file_title, folder, folder_author FROM series WHERE library_id = $l AND url = $u");
         find.P("$l", libraryId).P("$u", series.Url);
         string? id = null;
         var same = false;
         string? oldName = null;
         string? oldTitle = null;
+        string? oldAuthor = null;
         using (var reader = find.ExecuteReader())
         {
             if (reader.Read())
@@ -1234,8 +1235,9 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 id = reader.GetString(0);
                 oldName = reader.GetString(1);
                 oldTitle = reader.StrOrNull(5);
+                oldAuthor = reader.StrOrNull(7);
                 same = oldName == series.Name && reader.GetString(2) == Db.Ts(series.FileLastModified) && reader.IsDBNull(3) && reader.Bool(4) == series.Oneshot
-                    && oldTitle == series.Title;
+                    && oldTitle == series.Title && reader.GetString(6) == series.Folder && oldAuthor == series.FolderAuthor;
             }
         }
         if (id is not null)
@@ -1243,11 +1245,17 @@ public sealed class ScanRepository(Database database) : IScanRepository
             if (!same)
             {
                 var update = session.Command("""
-                    UPDATE series SET name = $n, file_last_modified = $m, oneshot = $o, file_title = $ft, deleted_date = NULL, last_modified_date = $now WHERE id = $id
+                    UPDATE series SET name = $n, file_last_modified = $m, oneshot = $o, file_title = $ft, folder = $folder, folder_author = $author,
+                        deleted_date = NULL, last_modified_date = $now WHERE id = $id
                     """);
-                update.P("$n", series.Name).P("$m", series.FileLastModified).P("$o", series.Oneshot).P("$ft", series.Title).P("$now", now).P("$id", id);
+                update.P("$n", series.Name).P("$m", series.FileLastModified).P("$o", series.Oneshot).P("$ft", series.Title).P("$folder", series.Folder).P("$author", series.FolderAuthor)
+                    .P("$now", now).P("$id", id);
                 update.ExecuteNonQuery();
                 FollowFileTitle(session, id, [oldName, oldTitle], series.Title ?? series.Name);
+                if (oldAuthor != series.FolderAuthor)
+                {
+                    IndexBooksOf(session, id);
+                }
                 Writes.Log(session, ChangeKind.Series, id);
             }
             return (id, false, !same);
@@ -1255,11 +1263,11 @@ public sealed class ScanRepository(Database database) : IScanRepository
 
         id = Tsid.New();
         var insert = session.Command("""
-            INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, oneshot, file_title, created_date, last_modified_date)
-            VALUES ($id, $l, $n, $u, $m, 0, $o, $ft, $now, $now)
+            INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, oneshot, file_title, folder, folder_author, created_date, last_modified_date)
+            VALUES ($id, $l, $n, $u, $m, 0, $o, $ft, $folder, $author, $now, $now)
             """);
         insert.P("$id", id).P("$l", libraryId).P("$n", series.Name).P("$u", series.Url).P("$m", series.FileLastModified).P("$o", series.Oneshot)
-            .P("$ft", series.Title).P("$now", now);
+            .P("$ft", series.Title).P("$folder", series.Folder).P("$author", series.FolderAuthor).P("$now", now);
         insert.ExecuteNonQuery();
         var metadata = session.Command("""
             INSERT INTO series_metadata (series_id, title, title_key, title_sort, title_sort_key, books_created_date, books_last_modified_date, created_date, last_modified_date)
@@ -1271,6 +1279,26 @@ public sealed class ScanRepository(Database database) : IScanRepository
         Writes.IndexSeries(session, id);
         Writes.Log(session, ChangeKind.Series, id);
         return (id, true, true);
+    }
+
+    /// <summary>The books of a series have another writer now (<see cref="BookCreditSql"/>): found by it, and sent to the apps again</summary>
+    private static void IndexBooksOf(DbSession session, string seriesId)
+    {
+        var command = session.Command("SELECT id FROM book WHERE series_id = $s");
+        command.P("$s", seriesId);
+        var books = new List<string>();
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                books.Add(reader.GetString(0));
+            }
+        }
+        foreach (var book in books)
+        {
+            Writes.IndexBook(session, book);
+            Writes.Log(session, ChangeKind.Book, book);
+        }
     }
 
     /// <summary>What a book's file name said at the last scan (book.file_title, file_number, file_number_sort)</summary>

@@ -86,6 +86,25 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
         }, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<List<GroupCount>> FolderGroupsAsync(SearchRequest search, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            var (from, where) = BuildFromWhere(session, search, userId, access, p, null, out _);
+            using var command = session.NewCommand($"SELECT s.folder AS g, COUNT(*) {from} WHERE {where} GROUP BY g ORDER BY g");
+            p.ApplyTo(command);
+            var list = new List<GroupCount>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new GroupCount(reader.GetString(0), reader.GetInt32(1)));
+            }
+            return list;
+        }, cancellationToken);
+    }
+
     internal static List<Series> GetMany(DbSession session, IReadOnlyCollection<string> seriesIds, string userId, LibraryAccess access)
     {
         if (seriesIds.Count == 0)

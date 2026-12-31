@@ -30,6 +30,7 @@ public sealed class LibraryComparer(IScanRepository scans, ILooseBookRepository 
         {
             live[stored.Url] = stored;
         }
+        var liveByFolder = takesFiles ? live.Values.ToLookup(book => ScannedFiles.SeriesUrlOf(folders, book.Url), StringComparer.Ordinal) : null;
         // series with books from elsewhere, compared after the walked ones when the walk has no folder of theirs; also when such a
         // book is gone, which a walk of changed folders sees in the folder it lay in, not in its series
         var joinedSeries = places.Joins.Keys.Where(url => live.ContainsKey(url) && !ScannedFiles.IsUnderAny(url, errorPaths) && !File.Exists(url))
@@ -52,19 +53,19 @@ public sealed class LibraryComparer(IScanRepository scans, ILooseBookRepository 
                         continue;
                     }
                     presentSeries.Add(book.Path);
-                    await CompareOneAsync(library, book.Path, progress, 1, () => seriesScanner.ScanOneshotAsync(library, book, cancellationToken), cancellationToken);
+                    await CompareOneAsync(library, book.Path, progress, 1, () => seriesScanner.ScanOneshotAsync(library, folders, book, cancellationToken), cancellationToken);
                 }
                 continue;
             }
 
             joinedSeries.UnionWith(bookFiles.Where(book => places.IsElsewhere(book.Path, series.Path)).Select(book => places.JoinedTo(book.Path)!));
             var scanned = bookFiles.Where(book => !places.IsElsewhere(book.Path, series.Path)).Select(book => ScannedFiles.ToData(book, false, rules)).ToList();
-            if (takesFiles)
+            if (liveByFolder is not null)
             {
                 // An upload may have been stored after the walk listed this folder: keep books whose file exists now
-                foreach (var stored in storedBooks)
+                foreach (var stored in liveByFolder[series.Path])
                 {
-                    if (!stored.Deleted && ScannedFiles.SeriesUrlOf(folders, stored.Url) == series.Path && !places.IsElsewhere(stored.Url, series.Path) && scanned.All(book => book.Url != stored.Url) && File.Exists(stored.Url))
+                    if (!places.IsElsewhere(stored.Url, series.Path) && scanned.All(book => book.Url != stored.Url) && File.Exists(stored.Url))
                     {
                         scanned.Add(ScannedFiles.Book(stored.Url, stored.FileSize, stored.FileLastModified, false, rules));
                     }
@@ -87,7 +88,7 @@ public sealed class LibraryComparer(IScanRepository scans, ILooseBookRepository 
             }
             presentSeries.Add(series.Path);
             await CompareOneAsync(library, series.Path, progress, bookFiles.Count,
-                () => scans.ScanSeriesAsync(libraryId, ScannedFiles.Series(series.Path, series.Name, ScannedFiles.SeriesTime(library, folders, series.Path, scanned), scanned, rules), scanned,
+                () => scans.ScanSeriesAsync(libraryId, ScannedFiles.Series(folders, series.Path, ScannedFiles.SeriesTime(library, folders, series.Path, scanned), scanned, rules), scanned,
                     cancellationToken, ScannedFiles.FileGone, Directory.Exists),
                 cancellationToken);
         }
@@ -99,7 +100,7 @@ public sealed class LibraryComparer(IScanRepository scans, ILooseBookRepository 
                 continue;
             }
             presentSeries.Add(oneshot.Path);
-            await CompareOneAsync(library, oneshot.Path, progress, 1, () => seriesScanner.ScanOneshotAsync(library, oneshot, cancellationToken), cancellationToken);
+            await CompareOneAsync(library, oneshot.Path, progress, 1, () => seriesScanner.ScanOneshotAsync(library, folders, oneshot, cancellationToken), cancellationToken);
         }
 
         foreach (var url in joinedSeries.Except(presentSeries).ToList())

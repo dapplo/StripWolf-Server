@@ -9,12 +9,16 @@ namespace StripWolf.Server.Application.Scanning;
 /// </summary>
 public sealed class LibraryFolders
 {
-    private LibraryFolders(string root, string? write, bool writeAvailable)
+    private LibraryFolders(string root, string? write, bool writeAvailable, FolderRules rules)
     {
+        Rules = rules;
         Root = root;
         Write = write;
         WriteAvailable = writeAvailable;
     }
+
+    /// <summary>What the folders stand for</summary>
+    public FolderRules Rules { get; }
 
     /// <summary>The canonical root</summary>
     public string Root { get; }
@@ -34,7 +38,7 @@ public sealed class LibraryFolders
         var root = PathSafety.GetCanonicalPath(library.Root);
         if (string.IsNullOrEmpty(library.WritePath))
         {
-            return new LibraryFolders(root, null, false);
+            return new LibraryFolders(root, null, false, library.FolderRules);
         }
         string write;
         try
@@ -48,17 +52,40 @@ public sealed class LibraryFolders
         // a write folder that overlaps the root would be walked twice (the library endpoints refuse it)
         if (PathSafety.IsUnder(write, root) || PathSafety.IsUnder(root, write))
         {
-            return new LibraryFolders(root, null, false);
+            return new LibraryFolders(root, null, false, library.FolderRules);
         }
-        return new LibraryFolders(root, write, Directory.Exists(write));
+        return new LibraryFolders(root, write, Directory.Exists(write), library.FolderRules);
     }
 
     /// <summary>True when <paramref name="path"/> lies in the write folder</summary>
     public bool InWrite(string path) => Write is not null && PathSafety.IsUnder(path, Write);
 
-    /// <summary>The series url of a folder: a folder of the write folder maps to the same relative path under the root</summary>
-    public string SeriesUrl(string folder) =>
-        InWrite(folder) ? Join(Root, Path.GetRelativePath(Write!, folder)) : folder;
+    /// <summary>
+    /// The series url of a folder: a folder of the write folder maps to the same relative path under the root, and a sub-folder of a
+    /// folder that is one series (<see cref="FolderKind.Series"/>) to that folder
+    /// </summary>
+    public string SeriesUrl(string folder)
+    {
+        if (Rules.Merges && Relative(folder) is { Length: > 0 } relative)
+        {
+            return Path.Join(Root, Rules.SeriesFolder(relative).Replace('/', Path.DirectorySeparatorChar));
+        }
+        return InWrite(folder) ? Join(Root, Path.GetRelativePath(Write!, folder)) : folder;
+    }
+
+    /// <summary>The books in the sub-folders of this series belong to it</summary>
+    public bool HoldsSubFolders(string seriesUrl) => Rules.Merges && Relative(seriesUrl) is { Length: > 0 } relative && Rules.KindOf(relative) == FolderKind.Series;
+
+    /// <summary>A folder relative to the root or the write folder it lies in, '/' separated; "" for these two, null outside both</summary>
+    public string? Relative(string folder)
+    {
+        var top = InWrite(folder) ? Write! : PathSafety.IsUnder(folder, Root) ? Root : null;
+        if (top is null)
+        {
+            return null;
+        }
+        return Path.GetRelativePath(top, folder) is var relative and not "." ? relative.Replace(Path.DirectorySeparatorChar, '/') : "";
+    }
 
     /// <summary>
     /// The other half of a series folder: for a folder under the root the same relative path in the write folder, and the other way
@@ -89,41 +116,37 @@ public sealed class LibraryFolders
 
     /// <summary>
     /// One walk of the root and the write folder: the write folder's series get their root urls and join the root's series of the same
-    /// path (their books in one list), its one-shots stay one-shots. The write folder's artwork is not collected (local artwork lives
+    /// path (their books in one list), its one-shots stay one-shots. The sub-folders of a folder that is one series join it. The write folder's artwork is not collected (local artwork lives
     /// next to the originals).
     /// </summary>
     public LibraryScan Merge(LibraryScan root, LibraryScan? write)
     {
-        if (write is null)
+        if (write is null && !Rules.Merges)
         {
             return root;
         }
-        var series = new List<WalkedSeries>(root.Series);
+        var series = new List<WalkedSeries>(root.Series.Count);
         var index = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var i = 0; i < series.Count; i++)
-        {
-            index[series[i].Path] = i;
-        }
-        foreach (var part in write.Series)
+        foreach (var part in root.Series.Concat((write?.Series ?? []).Select(part => part with { Artwork = [] })))
         {
             var url = SeriesUrl(part.Path);
             if (index.TryGetValue(url, out var at))
             {
-                series[at] = series[at] with { Books = [.. series[at].Books, .. part.Books] };
+                series[at] = series[at] with { Books = [.. series[at].Books, .. part.Books], Artwork = [.. series[at].Artwork ?? [], .. part.Artwork ?? []] };
             }
             else
             {
                 index[url] = series.Count;
-                series.Add(part with { Path = url, Artwork = [] });
+                series.Add(part with { Path = url, Name = Path.GetFileName(url) });
             }
         }
         return new LibraryScan
         {
             Root = root.Root,
             Series = series,
-            OneShots = [.. root.OneShots, .. write.OneShots],
+            OneShots = [.. root.OneShots, .. write?.OneShots ?? []],
             RootArtwork = root.RootArtwork,
-            Errors = [.. root.Errors, .. write.Errors],
+            Errors = [.. root.Errors, .. write?.Errors ?? []],
         };
     }
 }

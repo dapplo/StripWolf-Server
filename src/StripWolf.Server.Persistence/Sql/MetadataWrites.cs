@@ -145,11 +145,11 @@ internal static class MetadataWrites
         var deleteAuthors = session.Command("DELETE FROM series_books_author WHERE series_id = $s");
         deleteAuthors.P("$s", seriesId);
         deleteAuthors.ExecuteNonQuery();
-        var insertAuthors = session.Command("""
+        var insertAuthors = session.Command($"""
             INSERT INTO series_books_author (series_id, position, name, role)
             SELECT $s, ROW_NUMBER() OVER (ORDER BY first_sort, first_position) - 1, name, role FROM (
                 SELECT a.name AS name, a.role AS role, MIN(bm.number_sort) AS first_sort, MIN(a.position) AS first_position
-                FROM book b JOIN book_metadata bm ON bm.book_id = b.id JOIN book_author a ON a.book_id = b.id
+                FROM book b JOIN book_metadata bm ON bm.book_id = b.id JOIN {BookCreditSql.Of("SELECT id FROM book WHERE series_id = $s")} a ON a.book_id = b.id
                 WHERE b.series_id = $s AND b.deleted_date IS NULL AND b.ignored_reason IS NULL
                 GROUP BY a.name, a.role)
             """);

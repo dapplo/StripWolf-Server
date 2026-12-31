@@ -172,9 +172,9 @@ internal static class BookSql
         };
     }
 
-    private const string ChildrenSql = """
+    private static readonly string ChildrenSql = $"""
         WITH ids(id) AS (SELECT value FROM json_each($ids))
-        SELECT 0, book_id, name, role, position FROM book_author WHERE book_id IN ids
+        SELECT 0, book_id, name, role, position FROM {BookCreditSql.Of("SELECT id FROM ids")}
         UNION ALL SELECT 1, book_id, tag, NULL, NULL FROM book_tag WHERE book_id IN ids
         UNION ALL SELECT 2, book_id, label, url, position FROM book_link WHERE book_id IN ids
         UNION ALL SELECT 3, book_id, name, NULL, position FROM book_character WHERE book_id IN ids

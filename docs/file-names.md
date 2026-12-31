@@ -33,6 +33,9 @@ capitals, then the most frequent. Spellings are compared folded: lower case, acc
 When imports, loose books and the list of series that share a name compare two names, an article after a comma at the end counts as one
 in front (`SeriesNameChooser.ArticleFirst`): `Legendariers, De` and `De Legendariërs` are the same series. Titles keep the way they are written.
 
+A folder name that says nothing on its own (`Annuals`, `001-050`) gets the names of the folders above it in front; the server does this
+(`FolderTitles`), see [folder-structure.md](folder-structure.md).
+
 Collection status tags are dropped from the folder name first (`SeriesNameChooser.WithoutStatusTags`): `(ic)` (incomplete), `(c)`
 (complete), `(i.c.)` and the spelled-out forms (`complete`, `incomplete`, `complet`, `incomplet`, `compleet`, `incompleet`,
 `komplett`, `vollständig`, `unvollständig`), in round or square brackets, together with the issue range inside or next to them,

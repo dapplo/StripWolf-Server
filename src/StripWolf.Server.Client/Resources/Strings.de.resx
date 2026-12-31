@@ -3191,4 +3191,47 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="WizardPeople" xml:space="preserve"><value>Wer liest hier noch?</value></data>
   <data name="WizardAdded" xml:space="preserve"><value>Deine Bibliothek ist angelegt</value></data>
   <data name="WizardAddedIntro" xml:space="preserve"><value>Alles, was du gewählt hast, und weitere Optionen findest du unter „Bibliotheken“, „Bearbeiten“.</value></data>
+  <data name="FolderRules" xml:space="preserve"><value>Ordnerstruktur</value></data>
+  <data name="FolderRulesHint" xml:space="preserve"><value>Festlegen, welche Ordner Autoren, Gruppen oder eine einzige Serie sind; keine Datei wird verschoben</value></data>
+  <data name="FolderRulesIntro" xml:space="preserve"><value>Lege fest, wofür die Ordner dieser Bibliothek stehen. Ein Ordner mit Büchern ist eine Serie; hier beschreibst du die Ordner darum herum. Nur die Anzeige in StripWolf ändert sich, keine Datei wird verschoben oder umbenannt.</value></data>
+  <data name="FolderRulesFailed" xml:space="preserve"><value>Die Ordner konnten nicht geladen werden.</value></data>
+  <data name="FolderRulesEmpty" xml:space="preserve"><value>Diese Bibliothek hat keine Ordner in Ordnern: Jeder Ordner ist schon eine Serie, es gibt also nichts zu beschreiben.</value></data>
+  <data name="FolderKind_GROUP" xml:space="preserve"><value>Gruppe von Serien</value></data>
+  <data name="FolderKind_AUTHOR" xml:space="preserve"><value>Autor</value></data>
+  <data name="FolderKind_SERIES" xml:space="preserve"><value>Eine Serie</value></data>
+  <data name="FolderKindHint_GROUP" xml:space="preserve"><value>Ein Verlag, eine Reihe oder eine andere Sortierung: Jeder Ordner darin mit Büchern ist eine eigene Serie.</value></data>
+  <data name="FolderKindHint_AUTHOR" xml:space="preserve"><value>Nach einer Person benannt. Die Ordner darin sind Serien, und Bücher ohne Autor zeigen diesen Namen; ein Autor aus der Datei oder einem Katalog hat Vorrang. „Arleston, Christophe“ wird als Christophe Arleston gelesen.</value></data>
+  <data name="FolderKindHint_SERIES" xml:space="preserve"><value>Alle Bücher darin und in jedem Ordner darin sind eine Serie, für eine in Teile wie „001-050“ geteilte Serie.</value></data>
+  <data name="FolderTop" xml:space="preserve"><value>Ein Ordner ganz oben ist, wenn er andere Ordner enthält</value></data>
+  <data name="FolderTopHint" xml:space="preserve"><value>Gilt für jeden Ordner direkt im Bibliotheksordner, der unten nicht markiert ist.</value></data>
+  <data name="FolderMarks" xml:space="preserve"><value>Abweichende Ordner</value></data>
+  <data name="FolderMarksHint" xml:space="preserve"><value>Nur Ordner, die andere Ordner enthalten, stehen hier. Öffne einen, um die Ordner darin zu sehen.</value></data>
+  <data name="FolderFind" xml:space="preserve"><value>Ordner suchen</value></data>
+  <data name="FolderMarkedOnly_1" xml:space="preserve"><value>Nur markierte ({0})</value></data>
+  <data name="FolderUnused_1" xml:space="preserve"><value>Markierungen von Ordnern, die es nicht mehr gibt: {0}.</value></data>
+  <data name="FolderUnusedRemove" xml:space="preserve"><value>Diese Markierungen entfernen</value></data>
+  <data name="FolderOpen_1" xml:space="preserve"><value>Ordner in {0}</value></data>
+  <data name="FolderIs_1" xml:space="preserve"><value>{0} ist</value></data>
+  <data name="FolderFolders_1" xml:space="preserve"><value>1 Ordner</value></data>
+  <data name="FolderFolders_2" xml:space="preserve"><value>{0} Ordner</value></data>
+  <data name="FolderHolds_2" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="FolderWithin_1" xml:space="preserve"><value>Teil der Serie {0}</value></data>
+  <data name="FolderUnmarked_1" xml:space="preserve"><value>Nicht markiert: {0}</value></data>
+  <data name="FolderMoreRows_1" xml:space="preserve"><value>{0} weitere Ordner; finde sie über die Suche.</value></data>
+  <data name="FolderPreview" xml:space="preserve"><value>Was sich ändert</value></data>
+  <data name="FolderPreviewNone" xml:space="preserve"><value>Noch nichts. Markiere oben einen Ordner, um hier zu sehen, welche Serien daraus würden.</value></data>
+  <data name="FolderPreviewBusy" xml:space="preserve"><value>Änderungen werden ermittelt…</value></data>
+  <data name="FolderPreviewFailed" xml:space="preserve"><value>Die Änderungen konnten nicht ermittelt werden. Speichern ist trotzdem möglich.</value></data>
+  <data name="FolderPreviewCount_2" xml:space="preserve"><value>Jetzt {0} Serien, nach dem Speichern {1}</value></data>
+  <data name="FolderPreviewSame" xml:space="preserve"><value>Dieselben Serien mit denselben Titeln.</value></data>
+  <data name="FolderPreviewMerged_1" xml:space="preserve"><value>Zu einer Serie zusammengefasste Ordner ({0})</value></data>
+  <data name="FolderPreviewRetitled_1" xml:space="preserve"><value>Serien mit anderem Titel ({0})</value></data>
+  <data name="FolderPreviewAuthors_1" xml:space="preserve"><value>Autoren aus Ordnern ({0})</value></data>
+  <data name="FolderPreviewMore_1" xml:space="preserve"><value>und {0} weitere</value></data>
+  <data name="FolderSaveHint" xml:space="preserve"><value>Speichern startet einen Scan, der die Änderung umsetzt. Der Lesefortschritt bleibt. Zusammengefasste Ordner behalten die Angaben und Listen des Ordners mit den meisten Büchern; für die anderen eingegebene Angaben gehen verloren.</value></data>
+  <data name="FolderSave" xml:space="preserve"><value>Speichern und scannen</value></data>
+  <data name="FolderDiscard" xml:space="preserve"><value>Änderungen verwerfen</value></data>
+  <data name="FolderSaved" xml:space="preserve"><value>Gespeichert. Der Scan läuft.</value></data>
+  <data name="ByFolderHint" xml:space="preserve"><value>Diese Bibliothek nach ihrer Ordnerstruktur durchsehen</value></data>
+  <data name="ByFolder" xml:space="preserve"><value>Ordner</value></data>
 </root>
