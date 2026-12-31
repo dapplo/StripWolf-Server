@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Libraries;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 
@@ -21,6 +22,7 @@ public sealed class LibraryScanner(
     ScanProgressTracker progressTracker,
     OriginalReplacement replacement,
     WriteFolderMoves writeFolderMoves,
+    FolderArrangement arrangement,
     UnfinishedWork unfinished,
     ThumbnailFiles thumbnailFiles,
     BackgroundThreads background,
@@ -63,6 +65,7 @@ public sealed class LibraryScanner(
             folders = LibraryFolders.Of(library);
             await replacement.FinishMovesAsync(library, cancellationToken);
             await writeFolderMoves.FinishAsync(library, cancellationToken);
+            await arrangement.FinishAsync(library, cancellationToken);
             walk = await background.Run(() => walks.Walk(library, folders, progress, cancellationToken), cancellationToken);
         }
         catch (DirectoryNotFoundException)
@@ -135,6 +138,7 @@ public sealed class LibraryScanner(
         scopes = ChangeScopes.WholeSeries(scopes, folders);
         await replacement.FinishMovesAsync(library, cancellationToken);
         await writeFolderMoves.FinishAsync(library, cancellationToken);
+        await arrangement.FinishAsync(library, cancellationToken);
         var walk = await background.Run(() => walks.WalkChanges(library, folders, root, scopes, progress, cancellationToken), cancellationToken);
         foreach (var error in walk.Errors.Take(20))
         {

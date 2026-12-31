@@ -1786,6 +1786,7 @@ public static class Text
         "CHECK_AGAIN" => F("Maintenance_CHECK_AGAIN", N(Left(done, total)), N(total)),
         "REPLACE_ORIGINALS" => F("Maintenance_REPLACE_ORIGINALS", N(Left(done, total)), N(total)),
         "MOVE_INTO_LIBRARY" => F("Maintenance_MOVE_INTO_LIBRARY", N(Left(done, total)), N(total)),
+        "ARRANGE_FILES" => F("Maintenance_ARRANGE_FILES", N(Left(done, total)), N(total)),
         "PLAIN_NAMES" => F("Maintenance_PLAIN_NAMES", N(Left(done, total)), N(total)),
         _ => F("Maintenance_Other", N(Left(done, total)), N(total)),
     };
@@ -2006,6 +2007,7 @@ public static class Text
         "WriteDetails" => L("TaskType_WriteDetails"),
         "ReplaceOriginals" => L("TaskType_ReplaceOriginals"),
         "MoveIntoLibrary" => L("TaskType_MoveIntoLibrary"),
+        "ArrangeFiles" => L("TaskType_ArrangeFiles"),
         "AutomaticCovers" => L("TaskType_AutomaticCovers"),
         "CropWideCovers" => L("TaskType_CropWideCovers"),
         "RemakeCovers" => L("TaskType_RemakeCovers"),
@@ -2044,6 +2046,7 @@ public static class Text
         "WriteDetails" => L("TaskHint_WriteDetails"),
         "ReplaceOriginals" => L("TaskHint_ReplaceOriginals"),
         "MoveIntoLibrary" => L("TaskHint_MoveIntoLibrary"),
+        "ArrangeFiles" => L("TaskHint_ArrangeFiles"),
         "AutomaticCovers" => L("TaskHint_AutomaticCovers"),
         "CropWideCovers" => L("TaskHint_CropWideCovers"),
         "RemakeCovers" => L("TaskHint_RemakeCovers"),
@@ -3967,4 +3970,59 @@ public static class Text
     public static string FolderPreviewRetitled(int n) => F("FolderPreviewRetitled_1", N(n));
     public static string FolderPreviewAuthors(int n) => F("FolderPreviewAuthors_1", N(n));
     public static string FolderPreviewMore(int n) => F("FolderPreviewMore_1", N(n));
+    public static string ArrangeFiles => L("ArrangeFiles");
+    public static string ArrangeFilesHint => L("ArrangeFilesHint");
+    public static string ArrangeIntro => L("ArrangeIntro");
+    public static string ArrangeFailed => L("ArrangeFailed");
+    public static string ArrangeReadOnly => L("ArrangeReadOnly");
+    public static string ArrangeRunning => L("ArrangeRunning");
+    public static string ArrangeStructure => L("ArrangeStructure");
+    public static string ArrangeCurrent => L("ArrangeCurrent");
+    public static string ArrangeNoAuthors => L("ArrangeNoAuthors");
+    public static string ArrangeSaveTarget => L("ArrangeSaveTarget");
+    public static string ArrangeSaveTargetHint => L("ArrangeSaveTargetHint");
+    public static string ArrangeTargetSaved => L("ArrangeTargetSaved");
+    public static string ArrangePlan => L("ArrangePlan");
+    public static string ArrangePlanHint => L("ArrangePlanHint");
+    public static string ArrangePlanBusy => L("ArrangePlanBusy");
+    public static string ArrangePlanFailed => L("ArrangePlanFailed");
+    public static string ArrangeNothing => L("ArrangeNothing");
+    public static string ArrangeFind => L("ArrangeFind");
+    public static string ArrangeTickAll => L("ArrangeTickAll");
+    public static string ArrangeUntickAll => L("ArrangeUntickAll");
+    public static string ArrangeKeeps => L("ArrangeKeeps");
+    public static string ArrangeConfirm => L("ArrangeConfirm");
+    public static string ArrangeStarted => L("ArrangeStarted");
+    public static string ArrangeRuns => L("ArrangeRuns");
+    public static string ArrangeUndoConfirm => L("ArrangeUndoConfirm");
+    public static string ArrangeUndoStarted => L("ArrangeUndoStarted");
+    /// <summary>A structure files are arranged in (<c>NONE</c>, <c>SERIES</c>, <c>AUTHOR_SERIES</c>)</summary>
+    public static string ArrangeTarget(string target) => target switch { "SERIES" => L("ArrangeTarget_SERIES"), "AUTHOR_SERIES" => L("ArrangeTarget_AUTHOR_SERIES"), _ => L("ArrangeTarget_NONE") };
+    public static string ArrangeTargetHint(string target) => target switch { "SERIES" => L("ArrangeTargetHint_SERIES"), "AUTHOR_SERIES" => L("ArrangeTargetHint_AUTHOR_SERIES"), _ => L("ArrangeTargetHint_NONE") };
+    public static string ArrangeCount(int moves, int series) => F("ArrangeCount_2", N(moves), SeriesCount(series));
+    public static string ArrangeMove(int n) => F("ArrangeMove_1", SeriesCount(n));
+    public static string ArrangeJoins(string series) => F("ArrangeJoins_1", series);
+    public static string ArrangeLoose(int n, string folder) => n == 1 ? F("ArrangeLoose_1", folder) : F("ArrangeLoose_2", N(n), folder);
+    public static string ArrangeMoreRows(int n) => F("ArrangeMoreRows_1", N(n));
+    public static string ArrangeStay(int n) => F("ArrangeStay_1", SeriesCount(n));
+    public static string ArrangeConfirmMessage(int books) => F("ArrangeConfirmMessage_1", BooksCount(books));
+    public static string ArrangeUndoMessage(int series) => F("ArrangeUndoMessage_1", SeriesCount(series));
+    public static string ArrangeRunProblems(int n) => F("ArrangeRunProblems_1", SeriesCount(n));
+    /// <summary>What became of a run; series that wait although nothing runs were left by a stop of the server</summary>
+    public static string ArrangeRun(ArrangementRunDto run, bool running) =>
+        (run.Undone > 0 ? F("ArrangeRunUndone_2", SeriesCount(run.Undone), N(run.Moved)) : F("ArrangeRunMoved_2", N(run.Moved), SeriesCount(run.Series)))
+        + (run.Waiting == 0 ? "" : " " + (running ? F("ArrangeRunWaiting_1", SeriesCount(run.Waiting)) : F("ArrangeRunStopped_1", SeriesCount(run.Waiting))));
+    /// <summary>Why a series stays where it is (the codes of docs/stripwolf-api.md)</summary>
+    public static string ArrangeProblem(string code) => code switch
+    {
+        "SAME_NUMBERS" => L("ArrangeProblem_SAME_NUMBERS"),
+        "SEVERAL_SERIES" => L("ArrangeProblem_SEVERAL_SERIES"),
+        "NAME_TAKEN" => L("ArrangeProblem_NAME_TAKEN"),
+        "OCCUPIED" => L("ArrangeProblem_OCCUPIED"),
+        "WRITE_FOLDER" => L("ArrangeProblem_WRITE_FOLDER"),
+        "FOLDER_RULE" => L("ArrangeProblem_FOLDER_RULE"),
+        "BUSY" => L("ArrangeProblem_BUSY"),
+        "GONE" => L("ArrangeProblem_GONE"),
+        _ => L("ArrangeProblem_FAILED"),
+    };
 }

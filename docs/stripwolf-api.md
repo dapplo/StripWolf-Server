@@ -457,6 +457,54 @@ with books: `folders` counts the folders with books below, `books` the books in 
 `books`), `retitled` (`path`, `before`, `after`) and `authors` (`path`, `name`, `series`). The lists are cut; `mergedCount`,
 `retitledCount` and `authorCount` count all.
 
+### GET, PUT, POST admin/libraries/{id}/arrangement
+
+Arranging the files of a writable library ([folder-structure.md](folder-structure.md), "Arranging the files"). Admins only (**403** otherwise, **404**
+for an unknown library). `target` is `NONE`, `SERIES` or `AUTHOR_SERIES` (**400** for another value).
+
+`GET` answers the structure and the last 10 runs, newest first:
+
+```json
+{"target": "SERIES", "writable": true, "authorsPossible": true, "running": false,
+ "runs": [{"id": 3, "target": "SERIES", "createdDate": "2026-12-31T14:02:11Z", "series": 12, "waiting": 0, "moved": 11, "undone": 0, "canUndo": true,
+           "problems": [{"title": "Bone", "from": "Old/Bone", "to": "Bone", "problem": "NAME_TAKEN", "detail": "Bone/Bone 01.cbz"}]}]}
+```
+
+`waiting` series of a run while `running` is `false` were left by a stop of the server. `authorsPossible` is `false` while the top folders are described as
+`SERIES`.
+
+`PUT` with `{"target": "AUTHOR_SERIES"}` stores the structure for new series; no file moves (**204**).
+
+`GET admin/libraries/{id}/arrangement/plan` with `?target=SERIES` works out the moves and changes nothing (**409** when the library is not writable or the structure
+not possible):
+
+```json
+{"target": "SERIES", "token": "9f2c…", "seriesCount": 40,
+ "moves": [{"seriesId": "0H…", "title": "Lanfeust", "from": "Arleston, Christophe/Lanfeust", "to": "Lanfeust", "books": 8, "looseFiles": [], "joins": null}],
+ "problems": [{"title": "Special", "from": "X-Men/Special", "to": "X-Men - Special", "problem": "SAME_NUMBERS", "detail": null}]}
+```
+
+`joins` is the title of the series that lies in `to` already and takes the books in. `looseFiles` are files of the series outside its folder.
+
+`POST` with `{"target": "SERIES", "token": "9f2c…", "leaveOut": ["0H…"]}` approves that plan without the series in `leaveOut`, stores the
+structure and moves the files in the background (**202**). **409** when the plan is another one by now, nothing is left to move, or files are being
+moved already.
+
+`POST admin/libraries/{id}/arrangement/{run}/undo` moves back what a run moved (**202**); **409** unless its `canUndo` is `true`. The progress is the
+catch-up task `ARRANGE_FILES` of the library.
+
+| `problem` | Why the series stays |
+|---|---|
+| `SAME_NUMBERS` | A series of the same name with the same book numbers lies there |
+| `SEVERAL_SERIES` | Several series of that name lie there |
+| `NAME_TAKEN` | A file of the same name is there |
+| `OCCUPIED` | Another series lies there that has to move first |
+| `WRITE_FOLDER` | Some of its books lie in the write folder |
+| `FOLDER_RULE` | The folder there is described as one series, or lies in one |
+| `BUSY` | While moving: a book was being converted |
+| `GONE` | While moving: its files were not there any more |
+| `FAILED` | While moving: the disk refused it (`detail`), all of it or, for a moved series, a loose file or a cover |
+
 ## ISBN lookup
 
 ### POST books/{id}/isbn-lookup
@@ -2532,7 +2580,7 @@ search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when
   its first 10 seconds or 3 books.
 - `maintenance`, `maintenanceDone`, `maintenanceTotal` (after `ocrFound`): the catch-up task of the library that runs now,
   `PAGE_CHECKSUMS` (page checksums from the archives' entry lists, for the repeated pages), `PAGE_HASHES` (hashing the repeated
-  pages, counted in books), `PANELS` (ACBF panels) `FILE_DETAILS` (writing details into the files), `WIDE_COVERS` (cropping wide covers), `OUTDATED_COVERS` (making covers again whose first page is skipped now, or no longer), `PLAIN_NAMES` (renaming stored CBZs of older versions to `Book.cbz`), `REPLACE_ORIGINALS` (replacing the originals of converted books), `MOVE_INTO_LIBRARY` (moving books from the write folder into the root) or `CHECK_AGAIN` (the files of
+  pages, counted in books), `PANELS` (ACBF panels) `FILE_DETAILS` (writing details into the files), `WIDE_COVERS` (cropping wide covers), `OUTDATED_COVERS` (making covers again whose first page is skipped now, or no longer), `PLAIN_NAMES` (renaming stored CBZs of older versions to `Book.cbz`), `REPLACE_ORIGINALS` (replacing the originals of converted books), `MOVE_INTO_LIBRARY` (moving books from the write folder into the root), `ARRANGE_FILES` (arranging files into folders) or `CHECK_AGAIN` (the files of
   `POST admin/ignored/check-again`; an admin asked for these, so not at the lowest priority), with the books it has to go through and has done; `null`, 0, `null` when
   none runs. They read books analyzed before the server stored this (a scan stores it for new books) and can take hours on a
   large library, so they are shown. A task of its own has `kind` `MAINTENANCE`. They run after the barcode search and before the

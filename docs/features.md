@@ -199,6 +199,10 @@ below it that have none) or **one series** split over several folders. The page 
 moved. A folder name that says nothing alone, such as "Annuals", gets the name of the folder above it in the title. Details:
 [folder-structure.md](folder-structure.md).
 
+**Arrange files.** For a writable library an admin can choose how its folders are laid out: one folder per series, or author / series
+("Arrange files" in the same menu). New comics follow it. Existing files only move after the admin approved the list of the moves, and the
+moves can be undone. Books keep their reading progress. Details: [folder-structure.md](folder-structure.md).
+
 **Library statistics.** Each library's "Statistics" page ("Libraries", the library's "More" menu) shows what the library holds in detail: books, series,
 pages, size on disk, average file and pages as tiles; a table of the **file formats** by extension (books, share, total, smallest,
 average and largest file, pages on average with the fewest and most), noting files whose content is another format than their

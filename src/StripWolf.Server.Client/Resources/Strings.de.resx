@@ -3234,4 +3234,62 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="FolderSaved" xml:space="preserve"><value>Gespeichert. Der Scan läuft.</value></data>
   <data name="ByFolderHint" xml:space="preserve"><value>Diese Bibliothek nach ihrer Ordnerstruktur durchsehen</value></data>
   <data name="ByFolder" xml:space="preserve"><value>Ordner</value></data>
+  <data name="ArrangeFiles" xml:space="preserve"><value>Dateien ordnen</value></data>
+  <data name="ArrangeFilesHint" xml:space="preserve"><value>Dateien in einen Ordner pro Serie verschieben, mit oder ohne Autorenordner, nachdem du die Liste bestätigt hast</value></data>
+  <data name="ArrangeIntro" xml:space="preserve"><value>Lege fest, wie die Ordner dieser Bibliothek aufgebaut sein sollen. Neue Comics richten sich danach. Vorhandene Dateien werden erst verschoben, wenn du die Liste unten bestätigt hast, und du kannst es rückgängig machen.</value></data>
+  <data name="ArrangeFailed" xml:space="preserve"><value>Der Aufbau dieser Bibliothek konnte nicht geladen werden.</value></data>
+  <data name="ArrangeReadOnly" xml:space="preserve"><value>Der Server darf diese Bibliothek nur lesen, oder ihr Ordner ist gerade nicht erreichbar. Dateien lassen sich ordnen, sobald die Bibliothek beschreibbar ist.</value></data>
+  <data name="ArrangeRunning" xml:space="preserve"><value>Dateien werden verschoben. Die Seite „Bibliotheken“ zeigt den Fortschritt; du kannst diese Seite verlassen.</value></data>
+  <data name="ArrangeStructure" xml:space="preserve"><value>Aufbau der Ordner</value></data>
+  <data name="ArrangeCurrent" xml:space="preserve"><value>Gilt für neue Comics</value></data>
+  <data name="ArrangeNoAuthors" xml:space="preserve"><value>Nicht möglich, solange die obersten Ordner dieser Bibliothek als je eine Serie beschrieben sind („Ordnerstruktur“).</value></data>
+  <data name="ArrangeSaveTarget" xml:space="preserve"><value>Nur für neue Comics verwenden</value></data>
+  <data name="ArrangeSaveTargetHint" xml:space="preserve"><value>Es wird keine Datei verschoben.</value></data>
+  <data name="ArrangeTargetSaved" xml:space="preserve"><value>Gespeichert. Neue Comics richten sich nach diesem Aufbau.</value></data>
+  <data name="ArrangePlan" xml:space="preserve"><value>Was verschoben würde</value></data>
+  <data name="ArrangePlanHint" xml:space="preserve"><value>Entferne das Häkchen bei allem, was bleiben soll, wo es ist.</value></data>
+  <data name="ArrangePlanBusy" xml:space="preserve"><value>Die Verschiebungen werden ermittelt …</value></data>
+  <data name="ArrangePlanFailed" xml:space="preserve"><value>Die Liste konnte nicht erstellt werden.</value></data>
+  <data name="ArrangeNothing" xml:space="preserve"><value>Alle Serien, die verschoben werden können, liegen schon richtig.</value></data>
+  <data name="ArrangeFind" xml:space="preserve"><value>Serie oder Ordner suchen</value></data>
+  <data name="ArrangeTickAll" xml:space="preserve"><value>Angezeigte auswählen</value></data>
+  <data name="ArrangeUntickAll" xml:space="preserve"><value>Angezeigte abwählen</value></data>
+  <data name="ArrangeKeeps" xml:space="preserve"><value>Dateinamen bleiben, wie sie sind. Bücher behalten Lesefortschritt, Details, Cover und Listen. Ein Coverbild oder eine Notiz im Ordner einer Serie kommt mit. Eine Serie, die zu einer anderen kommt, wird Teil von ihr; ihre selbst eingegebenen Details gehen verloren, auch beim Rückgängigmachen.</value></data>
+  <data name="ArrangeConfirm" xml:space="preserve"><value>Diese Dateien verschieben?</value></data>
+  <data name="ArrangeStarted" xml:space="preserve"><value>Die Dateien werden verschoben.</value></data>
+  <data name="ArrangeRuns" xml:space="preserve"><value>Frühere Verschiebungen</value></data>
+  <data name="ArrangeUndoConfirm" xml:space="preserve"><value>Dateien zurückverschieben?</value></data>
+  <data name="ArrangeUndoStarted" xml:space="preserve"><value>Die Dateien werden zurückverschoben.</value></data>
+  <data name="ArrangeTarget_SERIES" xml:space="preserve"><value>Serie</value></data>
+  <data name="ArrangeTarget_AUTHOR_SERIES" xml:space="preserve"><value>Autor / Serie</value></data>
+  <data name="ArrangeTarget_NONE" xml:space="preserve"><value>So wie es ist</value></data>
+  <data name="ArrangeTargetHint_SERIES" xml:space="preserve"><value>Jede Serie hat ihren Ordner direkt in der Bibliothek. Empfohlen.</value></data>
+  <data name="ArrangeTargetHint_AUTHOR_SERIES" xml:space="preserve"><value>Jede Serie liegt im Ordner ihres Autors. Eine Serie ohne bekannten Autor liegt direkt in der Bibliothek.</value></data>
+  <data name="ArrangeTargetHint_NONE" xml:space="preserve"><value>Nichts wird geordnet. Neue Serien bekommen ihren Ordner direkt in der Bibliothek.</value></data>
+  <data name="ArrangeCount_2" xml:space="preserve"><value>{0} von {1} würden verschoben.</value></data>
+  <data name="ArrangeMove_1" xml:space="preserve"><value>{0} verschieben</value></data>
+  <data name="ArrangeJoins_1" xml:space="preserve"><value>Kommt zu „{0}“</value></data>
+  <data name="ArrangeLoose_1" xml:space="preserve"><value>1 lose Datei kommt nach {0}:</value></data>
+  <data name="ArrangeLoose_2" xml:space="preserve"><value>{0} lose Dateien kommen nach {1}:</value></data>
+  <data name="ArrangeMoreRows_1" xml:space="preserve"><value>{0} weitere. Auch sie werden verschoben, wenn du sie nicht abwählst; über die Suche findest du sie.</value></data>
+  <data name="ArrangeStay_1" xml:space="preserve"><value>Nicht verschiebbar: {0}</value></data>
+  <data name="ArrangeConfirmMessage_1" xml:space="preserve"><value>Auf der Festplatte verschoben: {0}. Der Lesefortschritt bleibt erhalten. Du kannst das danach rückgängig machen.</value></data>
+  <data name="ArrangeUndoMessage_1" xml:space="preserve"><value>Zurück an den alten Ort: die Dateien von {0}. Der Aufbau für neue Comics bleibt.</value></data>
+  <data name="ArrangeRunProblems_1" xml:space="preserve"><value>Nicht oder nicht ganz verschoben: {0}</value></data>
+  <data name="ArrangeRunMoved_2" xml:space="preserve"><value>{0} von {1} verschoben.</value></data>
+  <data name="ArrangeRunUndone_2" xml:space="preserve"><value>Rückgängig gemacht: {0} zurückverschoben, {1} noch verschoben.</value></data>
+  <data name="ArrangeRunWaiting_1" xml:space="preserve"><value>Noch offen: {0}.</value></data>
+  <data name="ArrangeRunStopped_1" xml:space="preserve"><value>Der Server wurde vorher beendet, nicht verschoben: {0}. Die Liste oben bietet sie wieder an.</value></data>
+  <data name="ArrangeProblem_SAME_NUMBERS" xml:space="preserve"><value>Dort liegt eine Serie mit demselben Namen und denselben Nummern. Es ist eine andere Serie oder eine zweite Kopie.</value></data>
+  <data name="ArrangeProblem_SEVERAL_SERIES" xml:space="preserve"><value>Dort liegen mehrere Serien mit diesem Namen.</value></data>
+  <data name="ArrangeProblem_NAME_TAKEN" xml:space="preserve"><value>Dort gibt es schon eine Datei mit demselben Namen.</value></data>
+  <data name="ArrangeProblem_OCCUPIED" xml:space="preserve"><value>In diesem Ordner liegt eine andere Serie, die zuerst weichen muss.</value></data>
+  <data name="ArrangeProblem_WRITE_FOLDER" xml:space="preserve"><value>Einige Bücher liegen im Schreibordner. Verschiebe sie zuerst in die Bibliothek.</value></data>
+  <data name="ArrangeProblem_FOLDER_RULE" xml:space="preserve"><value>Der Ordner dort ist als eine Serie beschrieben („Ordnerstruktur“).</value></data>
+  <data name="ArrangeProblem_BUSY" xml:space="preserve"><value>Ein Buch daraus wurde gerade umgewandelt. Versuche es später noch einmal.</value></data>
+  <data name="ArrangeProblem_GONE" xml:space="preserve"><value>Die Dateien waren nicht mehr da.</value></data>
+  <data name="ArrangeProblem_FAILED" xml:space="preserve"><value>Einige Dateien konnten nicht verschoben werden.</value></data>
+  <data name="Maintenance_ARRANGE_FILES" xml:space="preserve"><value>Dateien in Ordner einordnen: noch {0} von {1} Büchern</value></data>
+  <data name="TaskType_ArrangeFiles" xml:space="preserve"><value>Dateien ordnen</value></data>
+  <data name="TaskHint_ArrangeFiles" xml:space="preserve"><value>Verschiebt die Dateien einer Bibliothek in die Ordner, die ein Admin bestätigt hat, oder zurück.</value></data>
 </root>

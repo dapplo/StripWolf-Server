@@ -329,6 +329,26 @@ public static class LibraryFiles
     }
 
     /// <summary>
+    /// Moves a file of a writable library to another folder of it (from <see cref="ResolveFile"/>), with its size and time, and removes the
+    /// folders this leaves empty. Never replaces a file (<see cref="LibraryWriteException.Conflict"/>), refuses a link.
+    /// </summary>
+    public static void Move(Library library, string path, string target)
+    {
+        var root = CheckWritable(library, path);
+        CheckWritable(library, target);
+        if (new FileInfo(path).LinkTarget is not null)
+        {
+            throw new LibraryWriteException("The file is a link");
+        }
+        if (Exists(target))
+        {
+            throw new LibraryWriteException("The file already exists", conflict: true);
+        }
+        File.Move(path, target, overwrite: false);
+        FolderLease.DeleteEmpty(root, Path.GetDirectoryName(path));
+    }
+
+    /// <summary>
     /// Removes the folders without anything in them that lie in the write folder, or, for a writable library without one, only in the
     /// folder of its converted CBZs: the other folders of a root are the admin's own. See <see cref="FolderLease.Sweep"/>. Returns how many.
     /// </summary>

@@ -73,10 +73,12 @@ public static partial class ContractMapper
     [MapperIgnoreSource(nameof(Library.MatchIsbnByTitle))]
     [MapperIgnoreSource(nameof(Library.ConvertArchives))]
     [MapperIgnoreSource(nameof(Library.FolderRules))]
+    [MapperIgnoreSource(nameof(Library.FolderTarget))]
     [MapperIgnoreTarget(nameof(LibraryDto.AcceptsUploads))]
     private static partial LibraryDto ToClientDto(this Library source);
 
     [MapperIgnoreSource(nameof(Library.FolderRules))]
+    [MapperIgnoreSource(nameof(Library.FolderTarget))]
     public static partial AdminLibraryDto ToAdminDto(this Library source);
     public static partial LibraryCountsDto ToDto(this LibraryCounts source);
     public static partial LibraryCreationDto ToDto(this LibraryCreation source);
@@ -85,6 +87,7 @@ public static partial class ContractMapper
     public static partial LibraryStatsDto ToDto(this LibraryStats source);
     public static partial LibraryDetailStatsDto ToDto(this LibraryDetailStats source);
     [MapperIgnoreSource(nameof(LibraryUpdate.FolderRules))]
+    [MapperIgnoreSource(nameof(LibraryUpdate.FolderTarget))]
     public static partial LibraryUpdateDto ToDto(this LibraryUpdate source);
     public static partial MediaDto ToDto(this Media source);
     public static partial NotableEntityDto ToDto(this NotableEntity source);
@@ -186,6 +189,7 @@ public static partial class ContractMapper
     public static partial IsbnLookupResult ToDomain(this IsbnLookupResultDto source);
     public static partial IsbnUnavailableCatalogue ToDomain(this IsbnUnavailableCatalogueDto source);
     [MapperIgnoreTarget(nameof(Library.FolderRules))]
+    [MapperIgnoreTarget(nameof(Library.FolderTarget))]
     public static partial Library ToDomain(this AdminLibraryDto source);
     public static partial LibraryCounts ToDomain(this LibraryCountsDto source);
     public static partial LibraryCreation ToDomain(this LibraryCreationDto source);
@@ -194,6 +198,7 @@ public static partial class ContractMapper
     public static partial LibraryStats ToDomain(this LibraryStatsDto source);
     // changed with its own endpoint (FolderStructureEndpoints)
     [MapperIgnoreTarget(nameof(LibraryUpdate.FolderRules))]
+    [MapperIgnoreTarget(nameof(LibraryUpdate.FolderTarget))]
     public static partial LibraryUpdate ToDomain(this LibraryUpdateDto source);
     public static partial Media ToDomain(this MediaDto source);
     public static partial NotableEntity ToDomain(this NotableEntityDto source);

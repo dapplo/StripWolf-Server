@@ -1111,6 +1111,29 @@ public sealed class ApiClient(HttpClient http)
     public Task SaveFolderRulesAsync(string libraryId, FolderRulesDto rules, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Put, $"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/folder-rules", rules, AdminJsonContext.Default.FolderRulesDto, ct);
 
+    /// <summary>The structure a library's files are arranged in, and the runs that did it (<c>GET admin/libraries/{id}/arrangement</c>)</summary>
+    public Task<ArrangementDto> ArrangementAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/arrangement", AdminJsonContext.Default.ArrangementDto, ct);
+
+    /// <summary>What would move for a structure (<c>GET admin/libraries/{id}/arrangement/plan</c>)</summary>
+    public Task<ArrangementPlanDto> ArrangementPlanAsync(string libraryId, string target, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/arrangement/plan?target={Esc(target)}", AdminJsonContext.Default.ArrangementPlanDto, ct);
+
+    /// <summary>The structure for new series only; no file moves</summary>
+    public Task SaveArrangementTargetAsync(string libraryId, string target, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/arrangement", new ArrangementTargetDto(target), AdminJsonContext.Default.ArrangementTargetDto, ct);
+
+    /// <summary>Moves the files of an approved plan, in the background</summary>
+    public Task StartArrangementAsync(string libraryId, ArrangementStartDto start, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/arrangement", start, AdminJsonContext.Default.ArrangementStartDto, ct);
+
+    /// <summary>Moves back what a run moved, in the background</summary>
+    public async Task UndoArrangementAsync(string libraryId, long run, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync(string.Create(CultureInfo.InvariantCulture, $"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/arrangement/{run}/undo"), null, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
     /// <summary>The folders of a library with series in them or below them (<c>GET libraries/{id}/series-folders</c>)</summary>
     public Task<List<StripWolf.Server.Contracts.StripWolf.SeriesFolderDto>> SeriesFoldersAsync(string libraryId, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/libraries/{Esc(libraryId)}/series-folders", Sw.ListSeriesFolderDto, ct);

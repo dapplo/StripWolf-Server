@@ -3234,4 +3234,62 @@ The link works once, until {1}.</value></data>
   <data name="FolderSaved" xml:space="preserve"><value>Saved. The scan has started.</value></data>
   <data name="ByFolderHint" xml:space="preserve"><value>Browse this library the way its folders are arranged</value></data>
   <data name="ByFolder" xml:space="preserve"><value>Folders</value></data>
+  <data name="ArrangeFiles" xml:space="preserve"><value>Arrange files</value></data>
+  <data name="ArrangeFilesHint" xml:space="preserve"><value>Move the files into one folder per series, with or without author folders, after you approved the list</value></data>
+  <data name="ArrangeIntro" xml:space="preserve"><value>Choose how the folders of this library should be laid out. New comics follow it. Files that are here already only move after you approved the list below, and you can undo it.</value></data>
+  <data name="ArrangeFailed" xml:space="preserve"><value>The structure of this library could not be loaded.</value></data>
+  <data name="ArrangeReadOnly" xml:space="preserve"><value>The server may only read this library, or its folder is not available now. Files can be arranged once the library is writable.</value></data>
+  <data name="ArrangeRunning" xml:space="preserve"><value>Files are being moved. The Libraries page shows how far it is; you can leave this page.</value></data>
+  <data name="ArrangeStructure" xml:space="preserve"><value>Folder layout</value></data>
+  <data name="ArrangeCurrent" xml:space="preserve"><value>Used for new comics</value></data>
+  <data name="ArrangeNoAuthors" xml:space="preserve"><value>Not possible while the top folders of this library are described as one series each (“Folder structure”).</value></data>
+  <data name="ArrangeSaveTarget" xml:space="preserve"><value>Use for new comics only</value></data>
+  <data name="ArrangeSaveTargetHint" xml:space="preserve"><value>No file moves.</value></data>
+  <data name="ArrangeTargetSaved" xml:space="preserve"><value>Saved. New comics follow this layout.</value></data>
+  <data name="ArrangePlan" xml:space="preserve"><value>What would move</value></data>
+  <data name="ArrangePlanHint" xml:space="preserve"><value>Untick what should stay where it is.</value></data>
+  <data name="ArrangePlanBusy" xml:space="preserve"><value>Working out the moves…</value></data>
+  <data name="ArrangePlanFailed" xml:space="preserve"><value>The list could not be made.</value></data>
+  <data name="ArrangeNothing" xml:space="preserve"><value>Every series that can move lies where this layout wants it.</value></data>
+  <data name="ArrangeFind" xml:space="preserve"><value>Find a series or folder</value></data>
+  <data name="ArrangeTickAll" xml:space="preserve"><value>Tick the shown</value></data>
+  <data name="ArrangeUntickAll" xml:space="preserve"><value>Untick the shown</value></data>
+  <data name="ArrangeKeeps" xml:space="preserve"><value>File names stay as they are. Books keep their reading progress, details, covers and lists. A cover image or note in the folder of a series goes along. A series that joins another becomes part of it; its own typed details are lost, also when you undo it.</value></data>
+  <data name="ArrangeConfirm" xml:space="preserve"><value>Move these files?</value></data>
+  <data name="ArrangeStarted" xml:space="preserve"><value>The files are being moved.</value></data>
+  <data name="ArrangeRuns" xml:space="preserve"><value>Earlier moves</value></data>
+  <data name="ArrangeUndoConfirm" xml:space="preserve"><value>Move the files back?</value></data>
+  <data name="ArrangeUndoStarted" xml:space="preserve"><value>The files are being moved back.</value></data>
+  <data name="ArrangeTarget_SERIES" xml:space="preserve"><value>Series</value></data>
+  <data name="ArrangeTarget_AUTHOR_SERIES" xml:space="preserve"><value>Author / Series</value></data>
+  <data name="ArrangeTarget_NONE" xml:space="preserve"><value>As it is</value></data>
+  <data name="ArrangeTargetHint_SERIES" xml:space="preserve"><value>Every series has its folder directly in the library. Recommended.</value></data>
+  <data name="ArrangeTargetHint_AUTHOR_SERIES" xml:space="preserve"><value>Every series lies in the folder of its writer. A series whose writer is not known lies directly in the library.</value></data>
+  <data name="ArrangeTargetHint_NONE" xml:space="preserve"><value>Nothing is arranged. New series get their folder directly in the library.</value></data>
+  <data name="ArrangeCount_2" xml:space="preserve"><value>{0} of {1} would move.</value></data>
+  <data name="ArrangeMove_1" xml:space="preserve"><value>Move {0}</value></data>
+  <data name="ArrangeJoins_1" xml:space="preserve"><value>Joins “{0}”</value></data>
+  <data name="ArrangeLoose_1" xml:space="preserve"><value>1 loose file comes into {0}:</value></data>
+  <data name="ArrangeLoose_2" xml:space="preserve"><value>{0} loose files come into {1}:</value></data>
+  <data name="ArrangeMoreRows_1" xml:space="preserve"><value>{0} more. They move too unless you untick them; search to find them.</value></data>
+  <data name="ArrangeStay_1" xml:space="preserve"><value>Cannot move: {0}</value></data>
+  <data name="ArrangeConfirmMessage_1" xml:space="preserve"><value>{0} will be moved on the disk. Books keep their reading progress. You can undo this afterwards.</value></data>
+  <data name="ArrangeUndoMessage_1" xml:space="preserve"><value>The files of {0} go back to where they were. The layout for new comics stays.</value></data>
+  <data name="ArrangeRunProblems_1" xml:space="preserve"><value>Not or not fully moved: {0}</value></data>
+  <data name="ArrangeRunMoved_2" xml:space="preserve"><value>{0} of {1} moved.</value></data>
+  <data name="ArrangeRunUndone_2" xml:space="preserve"><value>Undone: {0} moved back, {1} still moved.</value></data>
+  <data name="ArrangeRunWaiting_1" xml:space="preserve"><value>Still to do: {0}.</value></data>
+  <data name="ArrangeRunStopped_1" xml:space="preserve"><value>The server was stopped before the rest: {0} did not move. The list above offers them again.</value></data>
+  <data name="ArrangeProblem_SAME_NUMBERS" xml:space="preserve"><value>A series of the same name with the same book numbers lies there. It is another series, or a second copy.</value></data>
+  <data name="ArrangeProblem_SEVERAL_SERIES" xml:space="preserve"><value>Several series of this name lie there.</value></data>
+  <data name="ArrangeProblem_NAME_TAKEN" xml:space="preserve"><value>A file of the same name is there already.</value></data>
+  <data name="ArrangeProblem_OCCUPIED" xml:space="preserve"><value>Another series lies in that folder and has to move first.</value></data>
+  <data name="ArrangeProblem_WRITE_FOLDER" xml:space="preserve"><value>Some of its books lie in the write folder. Move them into the library first.</value></data>
+  <data name="ArrangeProblem_FOLDER_RULE" xml:space="preserve"><value>The folder there is described as one series (“Folder structure”).</value></data>
+  <data name="ArrangeProblem_BUSY" xml:space="preserve"><value>A book of it was being converted. Try again later.</value></data>
+  <data name="ArrangeProblem_GONE" xml:space="preserve"><value>Its files were not there any more.</value></data>
+  <data name="ArrangeProblem_FAILED" xml:space="preserve"><value>Some of its files could not be moved.</value></data>
+  <data name="Maintenance_ARRANGE_FILES" xml:space="preserve"><value>Arranging files into folders: {0} of {1} books left</value></data>
+  <data name="TaskType_ArrangeFiles" xml:space="preserve"><value>Arranging files</value></data>
+  <data name="TaskHint_ArrangeFiles" xml:space="preserve"><value>Moves the files of a library into the folders an admin approved, or back.</value></data>
 </root>

@@ -177,6 +177,9 @@ public sealed record Library
 
     /// <summary>StripWolf addition: what the folders stand for (docs/folder-structure.md); changed with <see cref="LibraryUpdate.FolderRules"/></summary>
     public FolderRules FolderRules { get; init; } = FolderRules.Default;
+
+    /// <summary>StripWolf addition: where new series get their folder (docs/folder-structure.md, "Arranging the files"); changed with <see cref="LibraryUpdate.FolderTarget"/></summary>
+    public FolderTarget FolderTarget { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -357,6 +360,9 @@ public sealed record LibraryUpdate
 
     /// <summary>StripWolf addition: see <see cref="Library.FolderRules"/></summary>
     public FolderRules? FolderRules { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="Library.FolderTarget"/></summary>
+    public FolderTarget? FolderTarget { get; init; }
 }
 
 /// <summary>The values of <see cref="Library.BackgroundPriority"/></summary>

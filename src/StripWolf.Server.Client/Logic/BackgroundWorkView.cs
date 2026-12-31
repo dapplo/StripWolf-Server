@@ -127,6 +127,7 @@ public static class BackgroundWorkView
         MaintenanceTasks.CheckAgain => "CheckFilesAgain",
         MaintenanceTasks.ReplaceOriginals => "ReplaceOriginals",
         MaintenanceTasks.MoveIntoLibrary => "MoveIntoLibrary",
+        MaintenanceTasks.ArrangeFiles => "ArrangeFiles",
         _ => null,
     };
 

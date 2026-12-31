@@ -125,7 +125,8 @@ comparison existed (with no `quality`) are identified once more by themselves.
 
 - **Where**: an existing series' folder at its relative path in the write folder (so it joins the series, also when the series lies
   in a sub-folder of the root, see `docs/architecture.md`, "Read-only libraries, write folders and writable roots"); a new series
-  gets a folder named after it at the top of the write folder.
+  gets a folder named after it at the top of the write folder, or in its writer's folder when the library's structure is author / series
+  (`docs/folder-structure.md`, "Arranging the files") and the file names the writer.
 - **A one-shot as the series**: the series search of the decision form also finds one-shots (loose books in the library's root or
   one-shots folder, marked "one-shot"), for example a first album that lies in the root and that an admin gave the series' title.
   A one-shot has no folder to join, so the file goes where a new series of the one-shot's title goes (or into the series of that
@@ -238,7 +239,7 @@ Picks that ended are kept 30 days. Code: `Application/Imports/RemoteImportServic
 
 These are planned (the proposal "Import folder for new comics", phases 2 to 5): catalogue details (publisher, authors) in the
 placed ComicInfo.xml; "Find ISBN" by series and title for waiting files; improved copies of existing books
-(ComicInfo, CBZ) in the write folder that supersede the originals; reorganizing a writable library by approved, undoable plans.
+(ComicInfo, CBZ) in the write folder that supersede the originals.
 File names like `saga_v01` (a `v` glued to the number) are not read as a number yet.
 
 ## Browser uploads
