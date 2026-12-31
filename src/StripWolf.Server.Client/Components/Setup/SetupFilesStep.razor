@@ -1,50 +1,46 @@
 @inherits SetupStep
 @using StripWolf.Server.Contracts.Json
 
-@if (_places is null)
+@if (_place is not { } place)
 {
     <div class="spinner"></div>
 }
 else
 {
     @if (_error is not null) { <p class="form-error" role="alert" data-testid="setup-error">@_error</p> }
-    @foreach (var place in _places)
-    {
-        var group = "setup-files-" + place.Library.Id;
-        <fieldset class="setup-choice" data-testid="setup-files" data-library="@place.Library.Name">
-            <legend>@place.Library.Name <code>@place.Library.Root</code></legend>
-            <div class="option">
-                <label class="check"><input type="radio" name="@group" checked="@(place.Mode == Mode.ReadOnly)" @onchange="() => Choose(place, Mode.ReadOnly)" data-testid="setup-files-readonly" /> @Text.WizardFilesReadOnly</label>
-                <span class="hint">@Text.WizardFilesReadOnlyHint</span>
-            </div>
-            <div class="option">
-                <label class="check"><input type="radio" name="@group" checked="@(place.Mode == Mode.Extra)" @onchange="() => Choose(place, Mode.Extra)" data-testid="setup-files-extra" /> @Text.WizardFilesExtra</label>
-                <span class="hint">@Text.WizardFilesExtraHint</span>
-                @if (place.Mode == Mode.Extra)
-                {
-                    <div class="setup-nested">
-                        <div class="path-input"><input @bind="place.Path" @bind:event="oninput" @bind:after="() => _error = null" maxlength="1000" spellcheck="false" placeholder="@Text.WizardFilesExtraPlaceholder" aria-label="@Text.WritePath" data-testid="setup-write-path" />
-                            <button type="button" class="btn small" title="@Text.BrowseFoldersLabel" aria-expanded="@(place.Browse ? "true" : "false")" @onclick="() => place.Browse = !place.Browse"><Icon Name="folder" /> @Text.BrowseFolders</button></div>
-                        @if (place.Browse)
-                        {
-                            <FolderPicker What="@Text.WritePath.ToLowerInvariant()" Start="@place.Path" TestId="setup-write-folders" OnPicked="path => Pick(place, path)" OnClose="() => place.Browse = false" />
-                        }
-                    </div>
-                }
-            </div>
-            <div class="option">
-                <label class="check"><input type="radio" name="@group" checked="@(place.Mode == Mode.Writable)" @onchange="() => Choose(place, Mode.Writable)" data-testid="setup-files-writable" /> @Text.WizardFilesWritable</label>
-                <span class="hint">@Text.WizardFilesWritableHint</span>
-            </div>
-            @if (place.Mode != Mode.ReadOnly)
+    <fieldset class="setup-choice" data-testid="setup-files" data-library="@place.Library.Name">
+        <legend>@place.Library.Name <code>@place.Library.Root</code></legend>
+        <div class="option">
+            <label class="check"><input type="radio" name="setup-files" checked="@(place.Mode == Mode.ReadOnly)" @onchange="() => Choose(place, Mode.ReadOnly)" data-testid="setup-files-readonly" /> @Text.WizardFilesReadOnly</label>
+            <span class="hint">@Text.WizardFilesReadOnlyHint</span>
+        </div>
+        <div class="option">
+            <label class="check"><input type="radio" name="setup-files" checked="@(place.Mode == Mode.Extra)" @onchange="() => Choose(place, Mode.Extra)" data-testid="setup-files-extra" /> @Text.WizardFilesExtra</label>
+            <span class="hint">@Text.WizardFilesExtraHint</span>
+            @if (place.Mode == Mode.Extra)
             {
-                <div class="option setup-convert">
-                    <label class="check"><input type="checkbox" @bind="place.Convert" data-testid="setup-convert" /> @Text.ConvertToCbz</label>
-                    <span class="hint">@Text.WizardConvertHint</span>
+                <div class="setup-nested">
+                    <div class="path-input"><input @bind="place.Path" @bind:event="oninput" @bind:after="() => _error = null" maxlength="1000" spellcheck="false" placeholder="@Text.WizardFilesExtraPlaceholder" aria-label="@Text.WritePath" data-testid="setup-write-path" />
+                        <button type="button" class="btn small" title="@Text.BrowseFoldersLabel" aria-expanded="@(place.Browse ? "true" : "false")" @onclick="() => place.Browse = !place.Browse"><Icon Name="folder" /> @Text.BrowseFolders</button></div>
+                    @if (place.Browse)
+                    {
+                        <FolderPicker What="@Text.WritePath.ToLowerInvariant()" Start="@place.Path" TestId="setup-write-folders" OnPicked="path => Pick(place, path)" OnClose="() => place.Browse = false" />
+                    }
                 </div>
             }
-        </fieldset>
-    }
+        </div>
+        <div class="option">
+            <label class="check"><input type="radio" name="setup-files" checked="@(place.Mode == Mode.Writable)" @onchange="() => Choose(place, Mode.Writable)" data-testid="setup-files-writable" /> @Text.WizardFilesWritable</label>
+            <span class="hint">@Text.WizardFilesWritableHint</span>
+        </div>
+        @if (place.Mode != Mode.ReadOnly)
+        {
+            <div class="option setup-convert">
+                <label class="check"><input type="checkbox" @bind="place.Convert" data-testid="setup-convert" /> @Text.ConvertToCbz</label>
+                <span class="hint">@Text.WizardConvertHint</span>
+            </div>
+        }
+    </fieldset>
 }
 
 @code {
@@ -81,19 +77,19 @@ else
         }
     }
 
-    private List<Place>? _places;
+    private Place? _place;
     private bool _convertOnScan;
     private string? _error;
+
+    /// <summary>The library asked about</summary>
+    [Parameter, EditorRequired] public string LibraryId { get; set; } = "";
 
     protected override Task OnInitializedAsync() => TryAsync(async () =>
     {
         // PDFs are converted by default once the CBZs have a place, as in the library editor (StripWolf:ConvertOnScan)
         _convertOnScan = (await Api.ConversionsAsync("", Token)).ConvertOnScan;
-        await LoadAsync();
+        _place = new Place((await Api.AdminLibrariesAsync(Token)).First(library => library.Id == LibraryId));
     });
-
-    private async Task LoadAsync() =>
-        _places = [.. (await Api.AdminLibrariesAsync(Token)).OrderBy(library => library.Name, StringComparer.OrdinalIgnoreCase).Select(library => new Place(library))];
 
     private void Choose(Place place, Mode mode)
     {
@@ -113,28 +109,21 @@ else
         _error = null;
         try
         {
-            foreach (var place in _places ?? [])
+            if (_place is { Mode: Mode.Extra } place && place.Path.Trim().Length == 0)
             {
-                if (place.Mode == Mode.Extra && place.Path.Trim().Length == 0)
-                {
-                    _error = Text.WizardFilesExtraNeeded(place.Library.Name);
-                    return false;
-                }
-                if (place.Update() is not { } update)
-                {
-                    continue;
-                }
-                try
-                {
-                    await Api.UpdateLibraryAsync(place.Library.Id, update);
-                }
-                catch (Exception e) when (e is ApiException or HttpRequestException)
-                {
-                    _error = place.Library.Name + ": " + Message(e);
-                    return false;
-                }
+                _error = Text.WizardFilesExtraNeeded;
+                return false;
+            }
+            if (_place?.Update() is { } update)
+            {
+                await Api.UpdateLibraryAsync(LibraryId, update);
             }
             return true;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = Message(e);
+            return false;
         }
         finally
         {

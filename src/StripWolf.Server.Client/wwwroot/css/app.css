@@ -1745,6 +1745,7 @@ html:has(.selection-bar) { scroll-padding-top: calc(var(--appbar-h) + 120px); }
 .setup-choice .option > .check { margin-bottom: 2px; font-weight: 500; }
 .setup-choice .option > .hint { display: block; margin-left: 28px; }
 .setup-choice .setup-convert { border-top: 1px solid var(--border); padding-top: 8px; }
+.setup-another { margin: 0 0 16px; }
 .setup-nested { margin: 8px 0 0 28px; }
 .setup .folder-picker { margin: 6px 0; }
 .setup-more { margin: 0 0 16px; }

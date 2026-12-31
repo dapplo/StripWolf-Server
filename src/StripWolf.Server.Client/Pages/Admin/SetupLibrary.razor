@@ -1,0 +1,118 @@
+@page "/admin/setup/library"
+@layout SetupLayout
+@inherits SetupWizard
+
+<PageTitle>@(First ? Text.WizardTitle : Text.NewLibrary) · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    @if (_step.Length > 0)
+    {
+        <SetupFrame Part="@(First ? Text.WizardPartLibraries : Text.NewLibrary)" Steps="SetupSteps.ForLibrary" Step="@_step"
+                    Title="@Title" Intro="@Intro" Busy="Busy" NextLabel="@NextLabel" OnNext="() => SaveAsync(Forward)"
+                    OnBack="@(CanGoBack ? EventCallback.Factory.Create(this, Back) : default)"
+                    OnSkip="@(CanSkip ? EventCallback.Factory.Create(this, Skip) : default)"
+                    LeaveLabel="@(_step == SetupSteps.Finish ? null : First ? Text.WizardSkipAll : _library is null ? Text.Cancel : Text.Close)" OnLeave="LeaveAsync">
+            @switch (_step)
+            {
+                case SetupSteps.Library: <SetupLibraryStep @ref="Current" LibraryId="@_library" First="First" OnCreated="id => _library = id" />; break;
+                case SetupSteps.Files: <SetupFilesStep @ref="Current" LibraryId="@(_library!)" />; break;
+                case SetupSteps.Details: <SetupDetailsStep @ref="Current" LibraryId="@(_library!)" Propose="@(!_confirmed.Contains(_library!))" OnSaved="() => _confirmed.Add(_library!)" />; break;
+                case SetupSteps.Finish: <SetupFinishStep @ref="Current" First="First" />; break;
+            }
+        </SetupFrame>
+    }
+</AdminOnly>
+
+@code {
+    private string _step = "";
+
+    /// <summary>The library made at the first step</summary>
+    private string? _library;
+
+    /// <summary>The libraries whose searches the admin has saved here: going back shows the answers instead of the proposal</summary>
+    private readonly HashSet<string> _confirmed = new(StringComparer.Ordinal);
+
+    /// <summary>The library made at the first step, in the address</summary>
+    [SupplyParameterFromQuery(Name = "library")] public string? Library { get; set; }
+
+    /// <summary>The second part of a new server's setup, which ends with what else a new admin wants to do</summary>
+    [SupplyParameterFromQuery(Name = "first")] public bool First { get; set; }
+
+    private string Title => _step == SetupSteps.Finish && !First ? Text.WizardAdded : Text.WizardStepTitle(_step);
+    private string Intro => _step == SetupSteps.Finish && !First ? Text.WizardAddedIntro : Text.WizardStepIntro(_step);
+
+    private string NextLabel => _step != SetupSteps.Finish ? Text.WizardSaveNext : First ? Text.WizardToComics : Text.WizardToLibraries;
+
+    private bool CanGoBack => _step switch
+    {
+        SetupSteps.Library => First,
+        SetupSteps.Finish => _library is not null || First,
+        _ => true,
+    };
+
+    // a library added later needs its folder: that is what the admin came for
+    private bool CanSkip => _step is SetupSteps.Files or SetupSteps.Details || (_step == SetupSteps.Library && First);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        var step = SetupSteps.Parse(SetupSteps.ForLibrary, Step);
+        _library = Session.Libraries.FirstOrDefault(library => library.Id == Library)?.Id;
+        if (step is SetupSteps.Files or SetupSteps.Details && _library is null)
+        {
+            // an unfinished setup goes on: the server remembers the step, not the library, which is clear when there is one
+            _library = First && Session.Libraries.Count == 1 ? Session.Libraries[0].Id : null;
+            step = _library is null ? SetupSteps.Library : step;
+        }
+        if (step != _step)
+        {
+            _step = step;
+            if (First)
+            {
+                await NoteAsync(step == SetupSteps.Finish ? null : step);
+            }
+        }
+    }
+
+    private void Go(string step) => Nav.NavigateTo(SetupSteps.LibraryLink(step, _library, First));
+
+    private void Forward()
+    {
+        if (SetupSteps.Next(SetupSteps.ForLibrary, _step) is { } next)
+        {
+            Go(next);
+        }
+        else
+        {
+            Nav.NavigateTo(First ? "" : "admin/libraries");
+        }
+    }
+
+    // without a library there is nothing to ask about its files and details
+    private void Skip() => Go(_library is null ? SetupSteps.Finish : SetupSteps.Next(SetupSteps.ForLibrary, _step)!);
+
+    private void Back()
+    {
+        if (_step == SetupSteps.Library)
+        {
+            Nav.NavigateTo(SetupSteps.ServerLink(SetupSteps.Safety));
+        }
+        else
+        {
+            Go(_library is null ? SetupSteps.Library : SetupSteps.Previous(SetupSteps.ForLibrary, _step)!);
+        }
+    }
+
+    private Task LeaveAsync()
+    {
+        if (First)
+        {
+            return SkipAllAsync();
+        }
+        Nav.NavigateTo("admin/libraries");
+        return Task.CompletedTask;
+    }
+}

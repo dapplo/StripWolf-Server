@@ -3128,10 +3128,10 @@ The link works once, until {1}.</value></data>
   <data name="WizardOpen" xml:space="preserve"><value>Set up step by step</value></data>
   <data name="WizardOpenHint" xml:space="preserve"><value>Goes through the most important settings once more. Nothing changes until you save a step.</value></data>
   <data name="WizardUnfinished" xml:space="preserve"><value>The setup of this server is not finished yet.</value></data>
-  <data name="WizardPointComics" xml:space="preserve"><value>Tell StripWolf where your comics are. It starts reading them in at once, while you go on.</value></data>
+  <data name="WizardPointComics" xml:space="preserve"><value>First come a few questions about the server, then the folder with your comics.</value></data>
   <data name="WizardPointDefaults" xml:space="preserve"><value>Every step starts with values that suit most servers. If you are not sure, keep them.</value></data>
   <data name="WizardPointLater" xml:space="preserve"><value>You can skip any step and change everything later.</value></data>
-  <data name="WizardLibraryMore" xml:space="preserve"><value>Add another library, or go on to the next step.</value></data>
+  <data name="WizardLibraryMore" xml:space="preserve"><value>Add another library, or skip this step.</value></data>
   <data name="WizardFolder" xml:space="preserve"><value>Folder with your comics</value></data>
   <data name="WizardFolderHint" xml:space="preserve"><value>The folder as the server sees it. In Docker these are the folders you mounted into the container (volumes); a folder that is missing here has to be added there first.</value></data>
   <data name="WizardFolderNeeded" xml:space="preserve"><value>Choose a folder, or skip this step.</value></data>
@@ -3139,13 +3139,13 @@ The link works once, until {1}.</value></data>
   <data name="WizardNameNeeded" xml:space="preserve"><value>Give the library a name.</value></data>
   <data name="WizardLanguages" xml:space="preserve"><value>Languages of these comics</value></data>
   <data name="WizardLanguagesHint" xml:space="preserve"><value>Helps to read titles and numbers from the file names (Band 3, Tome 3, Vol. 3). Tick none if you are not sure: that fits most collections.</value></data>
-  <data name="WizardAddAnother" xml:space="preserve"><value>Create it and add another</value></data>
+  <data name="WizardAddAnother" xml:space="preserve"><value>Add another library</value></data>
   <data name="WizardFilesReadOnly" xml:space="preserve"><value>No, only read them</value></data>
   <data name="WizardFilesReadOnlyHint" xml:space="preserve"><value>The safest choice: nothing in this folder ever changes. You can read everything, but not upload comics.</value></data>
   <data name="WizardFilesExtra" xml:space="preserve"><value>Yes, but in a separate folder</value></data>
   <data name="WizardFilesExtraHint" xml:space="preserve"><value>Uploads and converted comics go into a second folder, the write folder. Your originals stay untouched, and the new comics still appear in this library.</value></data>
   <data name="WizardFilesExtraPlaceholder" xml:space="preserve"><value>/library/comics</value></data>
-  <data name="WizardFilesExtraNeeded_1" xml:space="preserve"><value>{0}: choose the separate folder, or pick another answer.</value></data>
+  <data name="WizardFilesExtraNeeded" xml:space="preserve"><value>Choose the separate folder, or pick another answer.</value></data>
   <data name="WizardFilesWritable" xml:space="preserve"><value>Yes, in the folder itself</value></data>
   <data name="WizardFilesWritableHint" xml:space="preserve"><value>Uploads go straight into your comic folder, and you can delete duplicates from the browser. StripWolf deletes or replaces nothing by itself.</value></data>
   <data name="WizardConvertHint" xml:space="preserve"><value>PDFs and EPUBs then open faster and work in every reader. It takes disk space for the copies; the originals stay.</value></data>
@@ -3159,7 +3159,7 @@ The link works once, until {1}.</value></data>
   <data name="WizardKeys" xml:space="preserve"><value>Find more with your own free accounts (optional)</value></data>
   <data name="WizardKeysHint" xml:space="preserve"><value>Metron knows American single issues, which have a UPC instead of an ISBN. A key of your own lets Google Books answer more questions a day.</value></data>
   <data name="WizardPeopleHint" xml:space="preserve"><value>Everyone gets their own reading progress, and you choose which libraries they see. Leave the password empty and you get a link to pass on, with which they choose their own.</value></data>
-  <data name="WizardNoLibrary" xml:space="preserve"><value>There is no library yet, so there is nothing to read. Add one here:</value></data>
+  <data name="WizardNoLibrary" xml:space="preserve"><value>There is no library yet, so there is nothing to read.</value></data>
   <data name="WizardScanHint" xml:space="preserve"><value>StripWolf reads your comics in the background. Comics appear as they are found, so you can start reading before it is done.</value></data>
   <data name="WizardChangeLater" xml:space="preserve"><value>Change it later</value></data>
   <data name="WizardChangeLibraries" xml:space="preserve"><value>folders, files and searches of each library</value></data>
@@ -3172,7 +3172,6 @@ The link works once, until {1}.</value></data>
   <data name="WizardTitle_workload" xml:space="preserve"><value>How hard may the server work?</value></data>
   <data name="WizardTitle_address" xml:space="preserve"><value>How do other devices reach it?</value></data>
   <data name="WizardTitle_safety" xml:space="preserve"><value>Backups and updates</value></data>
-  <data name="WizardTitle_people" xml:space="preserve"><value>Who else reads here?</value></data>
   <data name="WizardTitle_finish" xml:space="preserve"><value>Your server is ready</value></data>
   <data name="WizardIntro_welcome" xml:space="preserve"><value>A few short steps, then you can start reading.</value></data>
   <data name="WizardIntro_library" xml:space="preserve"><value>A library is a folder with comics (CBZ, CBR, CB7, PDF or EPUB). Each folder in it becomes a series. You can have several, for example one for the children.</value></data>
@@ -3181,6 +3180,15 @@ The link works once, until {1}.</value></data>
   <data name="WizardIntro_workload" xml:space="preserve"><value>Reading in a collection is a lot of work, above all at the beginning. Quiet is right for a NAS; on a fast computer you can allow more. Reading comics always comes first.</value></data>
   <data name="WizardIntro_address" xml:space="preserve"><value>The name and address that the StripWolf app, QR codes and links for new users get.</value></data>
   <data name="WizardIntro_safety" xml:space="preserve"><value>A backup holds the users, reading progress, edits and settings, not the comic files.</value></data>
-  <data name="WizardIntro_people" xml:space="preserve"><value>Add your family and friends now, or later under Users.</value></data>
   <data name="WizardIntro_finish" xml:space="preserve"><value>That was everything. You can also read on your phone or tablet with the StripWolf app.</value></data>
+  <data name="WizardServer" xml:space="preserve"><value>Server settings</value></data>
+  <data name="WizardPartServer" xml:space="preserve"><value>Part 1 of 2: the server</value></data>
+  <data name="WizardPartLibraries" xml:space="preserve"><value>Part 2 of 2: your libraries</value></data>
+  <data name="WizardSaveFinish" xml:space="preserve"><value>Save and finish</value></data>
+  <data name="WizardToLibraries" xml:space="preserve"><value>To the libraries</value></data>
+  <data name="WizardAllOptions" xml:space="preserve"><value>Show all options at once instead</value></data>
+  <data name="WizardFolderMissing" xml:space="preserve"><value>Choose a folder.</value></data>
+  <data name="WizardPeople" xml:space="preserve"><value>Who else reads here?</value></data>
+  <data name="WizardAdded" xml:space="preserve"><value>Your library is there</value></data>
+  <data name="WizardAddedIntro" xml:space="preserve"><value>Everything you chose, and more options, are under Libraries, "Edit".</value></data>
 </root>

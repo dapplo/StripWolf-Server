@@ -3128,10 +3128,10 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="WizardOpen" xml:space="preserve"><value>Stap voor stap instellen</value></data>
   <data name="WizardOpenHint" xml:space="preserve"><value>Loopt de belangrijkste instellingen nog eens door. Er verandert niets tot je een stap opslaat.</value></data>
   <data name="WizardUnfinished" xml:space="preserve"><value>Het instellen van deze server is nog niet klaar.</value></data>
-  <data name="WizardPointComics" xml:space="preserve"><value>Vertel StripWolf waar je strips staan. Het begint ze meteen in te lezen, terwijl jij verdergaat.</value></data>
+  <data name="WizardPointComics" xml:space="preserve"><value>Eerst komen een paar vragen over de server, dan de map met je strips.</value></data>
   <data name="WizardPointDefaults" xml:space="preserve"><value>Elke stap begint met waarden die bij de meeste servers passen. Twijfel je, laat ze dan zo.</value></data>
   <data name="WizardPointLater" xml:space="preserve"><value>Je kunt elke stap overslaan en alles later wijzigen.</value></data>
-  <data name="WizardLibraryMore" xml:space="preserve"><value>Voeg nog een bibliotheek toe, of ga verder met de volgende stap.</value></data>
+  <data name="WizardLibraryMore" xml:space="preserve"><value>Voeg nog een bibliotheek toe, of sla deze stap over.</value></data>
   <data name="WizardFolder" xml:space="preserve"><value>Map met je strips</value></data>
   <data name="WizardFolderHint" xml:space="preserve"><value>De map zoals de server die ziet. In Docker zijn dat de mappen die je aan de container hebt gekoppeld (volumes); ontbreekt er hier een, dan moet die eerst daar worden toegevoegd.</value></data>
   <data name="WizardFolderNeeded" xml:space="preserve"><value>Kies een map, of sla deze stap over.</value></data>
@@ -3139,13 +3139,13 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="WizardNameNeeded" xml:space="preserve"><value>Geef de bibliotheek een naam.</value></data>
   <data name="WizardLanguages" xml:space="preserve"><value>Talen van deze strips</value></data>
   <data name="WizardLanguagesHint" xml:space="preserve"><value>Helpt om titels en nummers uit de bestandsnamen te lezen (Band 3, Tome 3, Vol. 3). Vink niets aan als je twijfelt: dat past bij de meeste collecties.</value></data>
-  <data name="WizardAddAnother" xml:space="preserve"><value>Aanmaken en nog een toevoegen</value></data>
+  <data name="WizardAddAnother" xml:space="preserve"><value>Nog een bibliotheek toevoegen</value></data>
   <data name="WizardFilesReadOnly" xml:space="preserve"><value>Nee, alleen lezen</value></data>
   <data name="WizardFilesReadOnlyHint" xml:space="preserve"><value>De veiligste keuze: in deze map verandert nooit iets. Je kunt alles lezen, maar geen strips uploaden.</value></data>
   <data name="WizardFilesExtra" xml:space="preserve"><value>Ja, maar in een aparte map</value></data>
   <data name="WizardFilesExtraHint" xml:space="preserve"><value>Uploads en omgezette strips komen in een tweede map, de schrijfmap. Je originelen blijven onaangeroerd, en de nieuwe strips verschijnen toch in deze bibliotheek.</value></data>
   <data name="WizardFilesExtraPlaceholder" xml:space="preserve"><value>/library/comics</value></data>
-  <data name="WizardFilesExtraNeeded_1" xml:space="preserve"><value>{0}: kies de aparte map, of een ander antwoord.</value></data>
+  <data name="WizardFilesExtraNeeded" xml:space="preserve"><value>Kies de aparte map, of een ander antwoord.</value></data>
   <data name="WizardFilesWritable" xml:space="preserve"><value>Ja, in de map zelf</value></data>
   <data name="WizardFilesWritableHint" xml:space="preserve"><value>Uploads gaan rechtstreeks naar je stripmap, en je kunt dubbele strips in de browser verwijderen. StripWolf verwijdert of vervangt niets uit zichzelf.</value></data>
   <data name="WizardConvertHint" xml:space="preserve"><value>Pdf's en epubs openen dan sneller en werken in elke lezer. De kopieën kosten schijfruimte; de originelen blijven.</value></data>
@@ -3159,7 +3159,7 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="WizardKeys" xml:space="preserve"><value>Meer vinden met je eigen gratis accounts (optioneel)</value></data>
   <data name="WizardKeysHint" xml:space="preserve"><value>Metron kent Amerikaanse losse nummers, die een UPC hebben in plaats van een ISBN. Met een eigen sleutel beantwoordt Google Books meer vragen per dag.</value></data>
   <data name="WizardPeopleHint" xml:space="preserve"><value>Iedereen krijgt een eigen leesvoortgang, en jij kiest welke bibliotheken ze zien. Laat het wachtwoord leeg en je krijgt een link om door te geven, waarmee ze zelf een wachtwoord kiezen.</value></data>
-  <data name="WizardNoLibrary" xml:space="preserve"><value>Er is nog geen bibliotheek, dus er is nog niets te lezen. Voeg er hier een toe:</value></data>
+  <data name="WizardNoLibrary" xml:space="preserve"><value>Er is nog geen bibliotheek, dus er is nog niets te lezen.</value></data>
   <data name="WizardScanHint" xml:space="preserve"><value>StripWolf leest je strips op de achtergrond in. Ze verschijnen zodra ze gevonden zijn, dus je kunt al beginnen met lezen voordat het klaar is.</value></data>
   <data name="WizardChangeLater" xml:space="preserve"><value>Later wijzigen</value></data>
   <data name="WizardChangeLibraries" xml:space="preserve"><value>mappen, bestanden en zoekacties van elke bibliotheek</value></data>
@@ -3172,7 +3172,6 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="WizardTitle_workload" xml:space="preserve"><value>Hoe hard mag de server werken?</value></data>
   <data name="WizardTitle_address" xml:space="preserve"><value>Hoe bereiken andere apparaten de server?</value></data>
   <data name="WizardTitle_safety" xml:space="preserve"><value>Back-ups en updates</value></data>
-  <data name="WizardTitle_people" xml:space="preserve"><value>Wie leest hier nog meer?</value></data>
   <data name="WizardTitle_finish" xml:space="preserve"><value>Je server is klaar</value></data>
   <data name="WizardIntro_welcome" xml:space="preserve"><value>Een paar korte stappen, dan kun je beginnen met lezen.</value></data>
   <data name="WizardIntro_library" xml:space="preserve"><value>Een bibliotheek is een map met strips (CBZ, CBR, CB7, pdf of epub). Elke map erin wordt een serie. Je kunt er meerdere hebben, bijvoorbeeld een voor de kinderen.</value></data>
@@ -3181,6 +3180,15 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="WizardIntro_workload" xml:space="preserve"><value>Een collectie inlezen is veel werk, vooral in het begin. Rustig past bij een NAS; op een snelle computer kun je meer toestaan. Strips lezen gaat altijd voor.</value></data>
   <data name="WizardIntro_address" xml:space="preserve"><value>De naam en het adres die de StripWolf-app, QR-codes en links voor nieuwe gebruikers krijgen.</value></data>
   <data name="WizardIntro_safety" xml:space="preserve"><value>Een back-up bevat de gebruikers, leesvoortgang, wijzigingen en instellingen, niet de stripbestanden.</value></data>
-  <data name="WizardIntro_people" xml:space="preserve"><value>Voeg familie en vrienden nu toe, of later bij Gebruikers.</value></data>
   <data name="WizardIntro_finish" xml:space="preserve"><value>Dat was alles. Met de StripWolf-app kun je ook op je telefoon of tablet lezen.</value></data>
+  <data name="WizardServer" xml:space="preserve"><value>Serverinstellingen</value></data>
+  <data name="WizardPartServer" xml:space="preserve"><value>Deel 1 van 2: de server</value></data>
+  <data name="WizardPartLibraries" xml:space="preserve"><value>Deel 2 van 2: je bibliotheken</value></data>
+  <data name="WizardSaveFinish" xml:space="preserve"><value>Opslaan en klaar</value></data>
+  <data name="WizardToLibraries" xml:space="preserve"><value>Naar de bibliotheken</value></data>
+  <data name="WizardAllOptions" xml:space="preserve"><value>Liever alle opties tegelijk tonen</value></data>
+  <data name="WizardFolderMissing" xml:space="preserve"><value>Kies een map.</value></data>
+  <data name="WizardPeople" xml:space="preserve"><value>Wie leest hier nog meer?</value></data>
+  <data name="WizardAdded" xml:space="preserve"><value>Je bibliotheek is aangemaakt</value></data>
+  <data name="WizardAddedIntro" xml:space="preserve"><value>Alles wat je koos, en meer opties, vind je bij Bibliotheken, "Bewerken".</value></data>
 </root>

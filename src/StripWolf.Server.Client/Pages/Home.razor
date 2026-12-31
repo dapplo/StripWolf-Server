@@ -33,7 +33,7 @@
 {
     <div class="notice setup-notice" data-testid="setup-unfinished">
         <span>@Text.WizardUnfinished</span>
-        <a class="btn small primary" href="admin/setup">@Text.WizardContinue</a>
+        <a class="btn small primary" href="@SetupSteps.Resume(Session.FirstSetup.Step)">@Text.WizardContinue</a>
         <button type="button" class="btn small" disabled="@_dismissing" @onclick="DismissSetupAsync">@Text.Dismiss</button>
     </div>
 }
@@ -174,7 +174,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        if (Session.FirstSetup?.State == FirstSetupStates.New)
+        if (Session.FirstSetup?.State == FirstSetupStates.New && Session.Libraries.Count == 0)
         {
             // an admin's first visit to a new server whose account came from the container's configuration, not from the claim page
             Nav.NavigateTo("admin/setup", replace: true);

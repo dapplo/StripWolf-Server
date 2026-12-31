@@ -1,51 +1,27 @@
 @page "/admin/setup"
 @layout SetupLayout
-@inherits AppComponent
+@inherits SetupWizard
 
 <PageTitle>@Text.WizardTitle · @Text.AppName</PageTitle>
 
 <AdminOnly>
-    <div class="setup" data-testid="setup" data-step="@_step">
-        <header class="setup-head">
-            <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="icon.svg#logo" /></svg> @Text.AppName</div>
-            @if (_step != SetupSteps.Finish)
-            {
-                <button type="button" class="btn small ghost" disabled="@_busy" @onclick="SkipAllAsync" data-testid="setup-skip-all">@Text.WizardSkipAll</button>
-            }
-        </header>
-        <div class="setup-progress">
-            <progress max="@_steps.Count" value="@Number" aria-label="@Text.WizardTitle"></progress>
-            <span class="hint" data-testid="setup-position">@Text.WizardStep(Number, _steps.Count)</span>
-        </div>
-        <h1 id="setup-title" tabindex="-1">@Text.WizardStepTitle(_step)</h1>
-        <p class="setup-intro">@Text.WizardStepIntro(_step)</p>
-        <div class="setup-body" @key="_step">
+    @if (_step.Length > 0)
+    {
+        <SetupFrame Part="@(_leadsToLibrary ? Text.WizardPartServer : Text.WizardServer)" Steps="SetupSteps.ForServer" Step="@_step"
+                    Title="@Text.WizardStepTitle(_step)" Intro="@Text.WizardStepIntro(_step)" Busy="Busy"
+                    NextLabel="@NextLabel" OnNext="() => SaveAsync(Forward)"
+                    OnBack="@(_step == SetupSteps.Welcome ? default : EventCallback.Factory.Create(this, Back))"
+                    OnSkip="@(_step == SetupSteps.Welcome ? default : EventCallback.Factory.Create(this, Forward))"
+                    LeaveLabel="@(_leadsToLibrary ? Text.WizardSkipAll : Text.Close)" OnLeave="LeaveAsync">
             @switch (_step)
             {
-                case SetupSteps.Library: <SetupLibraryStep @ref="_current" OnCreated="Created" />; break;
-                case SetupSteps.Files: <SetupFilesStep @ref="_current" />; break;
-                case SetupSteps.Details: <SetupDetailsStep @ref="_current" NewLibraries="_newLibraries" />; break;
-                case SetupSteps.Workload: <SetupSettings @ref="_current" Keys="@Workload" />; break;
-                case SetupSteps.Address: <SetupSettings @ref="_current" Keys="@Address" />; break;
-                case SetupSteps.Safety: <SetupSafetyStep @ref="_current" />; break;
-                case SetupSteps.People: <SetupPeopleStep @ref="_current" />; break;
-                case SetupSteps.Finish: <SetupFinishStep @ref="_current" />; break;
-                default: <SetupWelcomeStep @ref="_current" />; break;
+                case SetupSteps.Workload: <SetupSettings @ref="Current" Keys="@Workload" />; break;
+                case SetupSteps.Address: <SetupSettings @ref="Current" Keys="@Address" />; break;
+                case SetupSteps.Safety: <SetupSafetyStep @ref="Current" />; break;
+                default: <SetupWelcomeStep @ref="Current" />; break;
             }
-        </div>
-        <div class="setup-actions">
-            @if (_step != SetupSteps.Welcome)
-            {
-                <button type="button" class="btn" disabled="@_busy" @onclick="() => Go(SetupSteps.Previous(_step, HasLibraries))" data-testid="setup-back"><Icon Name="back" /> @Text.Back</button>
-            }
-            <span class="spacer"></span>
-            @if (_step is not (SetupSteps.Welcome or SetupSteps.People or SetupSteps.Finish))
-            {
-                <button type="button" class="btn ghost" disabled="@_busy" @onclick="() => Go(SetupSteps.Next(_step, HasLibraries))" data-testid="setup-skip">@Text.WizardSkipStep</button>
-            }
-            <button type="button" class="btn primary" disabled="@_busy" @onclick="NextAsync" data-testid="setup-next">@NextLabel</button>
-        </div>
-    </div>
+        </SetupFrame>
+    }
 </AdminOnly>
 
 @code {
@@ -53,27 +29,12 @@
     private static readonly string[] Address = ["ServerName", "PublicUrl"];
 
     private string _step = "";
-    private IReadOnlyList<string> _steps = [];
-    private SetupStep? _current;
-    private bool _busy, _focus;
 
-    /// <summary>The libraries made in this wizard whose details step was not saved yet, so that step proposes its searches for them</summary>
-    private readonly HashSet<string> _newLibraries = new(StringComparer.Ordinal);
+    /// <summary>A new server goes on with its first library; opened again later, the wizard is only about the server</summary>
+    private bool _leadsToLibrary;
 
-    /// <summary>The step shown, in the address so that a reload (another language), and the browser's back button work</summary>
-    [SupplyParameterFromQuery(Name = "step")] public string? Step { get; set; }
-
-    private bool HasLibraries => Session.Libraries.Count > 0;
-
-    private int Number => _steps.ToList().IndexOf(_step) + 1;
-
-    private string NextLabel => _step switch
-    {
-        SetupSteps.Welcome => Text.WizardStart,
-        SetupSteps.People => Text.WizardContinue,
-        SetupSteps.Finish => Text.WizardToComics,
-        _ => Text.WizardSaveNext,
-    };
+    private string NextLabel =>
+        _step == SetupSteps.Welcome ? Text.WizardStart : _step == SetupSteps.Safety && !_leadsToLibrary ? Text.WizardSaveFinish : Text.WizardSaveNext;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -81,72 +42,33 @@
         {
             return;
         }
-        // opened without a step: where an unfinished setup was left
-        var step = SetupSteps.Parse(Step ?? Session.FirstSetup?.Step, HasLibraries);
-        _steps = SetupSteps.Counted(step, HasLibraries);
-        if (step != _step)
+        if (Step is null && Session.FirstSetup?.Step is { } left)
         {
-            _focus = _step.Length > 0;
-            _step = step;
-            await RememberAsync(step == SetupSteps.Finish);
-        }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        await base.OnAfterRenderAsync(firstRender);
-        if (_focus)
-        {
-            // the new step is read out and starts at its top
-            _focus = false;
-            await Interop.CallAsync("focusField", "setup-title");
-        }
-    }
-
-    /// <summary>Notes on the server that the wizard is at this step, or done. One that is done stays done when an admin opens it again.</summary>
-    private async Task<bool> RememberAsync(bool done)
-    {
-        if (Session.FirstSetup is not { } setup || setup.State == FirstSetupStates.Done)
-        {
-            return true;
-        }
-        var body = done ? new FirstSetupDto(FirstSetupStates.Done, null) : new FirstSetupDto(FirstSetupStates.Started, _step);
-        return await TryAsync(async () => Session.NoteFirstSetup(await Api.SaveFirstSetupAsync(body, Token)));
-    }
-
-    private void Created(string libraryId) => _newLibraries.Add(libraryId);
-
-    private void Go(string step) => Nav.NavigateTo("admin/setup?step=" + step);
-
-    private async Task NextAsync()
-    {
-        if (_busy)
-        {
+            Nav.NavigateTo(SetupSteps.Resume(left), replace: true);
             return;
         }
-        _busy = true;
-        var saved = _current is null || await _current.SaveAsync();
-        _busy = false;
-        if (saved)
+        _leadsToLibrary = Session.Libraries.Count == 0 || Session.FirstSetup is { State: not FirstSetupStates.Done };
+        var step = SetupSteps.Parse(SetupSteps.ForServer, Step);
+        if (step != _step)
         {
-            if (_step == SetupSteps.Finish)
-            {
-                Nav.NavigateTo("");
-            }
-            else
-            {
-                Go(SetupSteps.Next(_step, HasLibraries));
-            }
+            _step = step;
+            await NoteAsync(step);
         }
     }
 
-    private async Task SkipAllAsync()
+    private void Forward() =>
+        Nav.NavigateTo(SetupSteps.Next(SetupSteps.ForServer, _step) is { } next ? SetupSteps.ServerLink(next)
+            : _leadsToLibrary ? SetupSteps.LibraryLink(SetupSteps.Library, null, first: true) : "admin/settings");
+
+    private void Back() => Nav.NavigateTo(SetupSteps.ServerLink(SetupSteps.Previous(SetupSteps.ForServer, _step) ?? SetupSteps.Welcome));
+
+    private Task LeaveAsync()
     {
-        _busy = true;
-        if (await RememberAsync(done: true))
+        if (_leadsToLibrary)
         {
-            Nav.NavigateTo("");
+            return SkipAllAsync();
         }
-        _busy = false;
+        Nav.NavigateTo("admin/settings");
+        return Task.CompletedTask;
     }
 }

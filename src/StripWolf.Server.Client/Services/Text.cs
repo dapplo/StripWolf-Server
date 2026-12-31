@@ -3870,7 +3870,7 @@ public static class Text
     public static string WizardFilesExtra => L("WizardFilesExtra");
     public static string WizardFilesExtraHint => L("WizardFilesExtraHint");
     public static string WizardFilesExtraPlaceholder => L("WizardFilesExtraPlaceholder");
-    public static string WizardFilesExtraNeeded(string library) => F("WizardFilesExtraNeeded_1", library);
+    public static string WizardFilesExtraNeeded => L("WizardFilesExtraNeeded");
     public static string WizardFilesWritable => L("WizardFilesWritable");
     public static string WizardFilesWritableHint => L("WizardFilesWritableHint");
     public static string WizardConvertHint => L("WizardConvertHint");
@@ -3890,6 +3890,16 @@ public static class Text
     public static string WizardChangeLibraries => L("WizardChangeLibraries");
     public static string WizardChangeSettings => L("WizardChangeSettings");
     public static string WizardChangeUsers => L("WizardChangeUsers");
+    public static string WizardServer => L("WizardServer");
+    public static string WizardPartServer => L("WizardPartServer");
+    public static string WizardPartLibraries => L("WizardPartLibraries");
+    public static string WizardSaveFinish => L("WizardSaveFinish");
+    public static string WizardToLibraries => L("WizardToLibraries");
+    public static string WizardAllOptions => L("WizardAllOptions");
+    public static string WizardFolderMissing => L("WizardFolderMissing");
+    public static string WizardPeople => L("WizardPeople");
+    public static string WizardAdded => L("WizardAdded");
+    public static string WizardAddedIntro => L("WizardAddedIntro");
 
     /// <summary>The heading of a step of the setup wizard (<see cref="SetupSteps"/>)</summary>
     public static string WizardStepTitle(string step) => step switch
@@ -3900,7 +3910,6 @@ public static class Text
         SetupSteps.Workload => L("WizardTitle_workload"),
         SetupSteps.Address => L("WizardTitle_address"),
         SetupSteps.Safety => L("WizardTitle_safety"),
-        SetupSteps.People => L("WizardTitle_people"),
         SetupSteps.Finish => L("WizardTitle_finish"),
         _ => L("WizardTitle_welcome"),
     };
@@ -3914,7 +3923,6 @@ public static class Text
         SetupSteps.Workload => L("WizardIntro_workload"),
         SetupSteps.Address => L("WizardIntro_address"),
         SetupSteps.Safety => L("WizardIntro_safety"),
-        SetupSteps.People => L("WizardIntro_people"),
         SetupSteps.Finish => L("WizardIntro_finish"),
         _ => L("WizardIntro_welcome"),
     };

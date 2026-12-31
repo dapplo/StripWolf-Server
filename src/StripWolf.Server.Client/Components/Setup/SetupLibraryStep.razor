@@ -1,6 +1,6 @@
 @inherits SetupStep
 
-@if (Session.Libraries.Count > 0)
+@if (First && LibraryId is null && Session.Libraries.Count > 0)
 {
     <ul class="setup-libraries" aria-label="@Text.Libraries" data-testid="setup-libraries">
         @foreach (var library in Session.Libraries)
@@ -36,53 +36,63 @@
     </div>
     <span id="setup-languages-hint" class="hint">@Text.WizardLanguagesHint</span>
 </fieldset>
-<button type="button" class="btn small" disabled="@(_busy || _root.Trim().Length == 0)" @onclick="AddAsync" data-testid="setup-add-library"><Icon Name="plus" /> @Text.WizardAddAnother</button>
+@if (!First && LibraryId is null)
+{
+    <p class="hint"><a href="admin/libraries?create=true" data-testid="setup-all-options">@Text.WizardAllOptions</a></p>
+}
 
 @code {
     private string _root = "", _name = "";
-    private bool _named, _busy, _browse = true;
+    private bool _named, _browse;
     private readonly HashSet<string> _languages = new(StringComparer.Ordinal);
     private string? _error;
+
+    /// <summary>The library when the admin comes back to this step after it was made; null: the step makes one</summary>
+    [Parameter] public string? LibraryId { get; set; }
+
+    /// <summary>In the setup of a new server, where the step can be skipped</summary>
+    [Parameter] public bool First { get; set; }
 
     /// <summary>A library was created, with its id</summary>
     [Parameter] public EventCallback<string> OnCreated { get; set; }
 
-    // Next: creates the library in the form; an empty form is fine once there is a library
-    public override Task<bool> SaveAsync()
+    protected override async Task OnInitializedAsync()
     {
-        if (_root.Trim().Length > 0)
+        _browse = LibraryId is null;
+        if (LibraryId is not null)
         {
-            return CreateAsync();
+            _named = true;
+            await TryAsync(async () =>
+            {
+                var library = (await Api.AdminLibrariesAsync(Token)).First(library => library.Id == LibraryId);
+                (_root, _name) = (library.Root, library.Name);
+                _languages.UnionWith(library.NamingLanguages);
+            });
         }
-        _error = Session.Libraries.Count == 0 ? Text.WizardFolderNeeded : null;
-        StateHasChanged();
-        return Task.FromResult(_error is null);
     }
 
-    private Task AddAsync() => CreateAsync();
-
-    private async Task<bool> CreateAsync()
+    public override async Task<bool> SaveAsync()
     {
-        var name = _name.Trim();
-        if (name.Length == 0)
-        {
-            _error = Text.WizardNameNeeded;
-            StateHasChanged();
-            return false;
-        }
-        (_busy, _error) = (true, null);
+        var (root, name) = (_root.Trim(), _name.Trim());
+        _error = root.Length == 0 ? First ? Text.WizardFolderNeeded : Text.WizardFolderMissing : name.Length == 0 ? Text.WizardNameNeeded : null;
         try
         {
+            if (_error is not null)
+            {
+                return false;
+            }
+            string[] languages = [.. Text.NamingLanguageCodes.Where(_languages.Contains)];
+            if (LibraryId is not null)
+            {
+                await Api.UpdateLibraryAsync(LibraryId, new LibraryUpdateDto { Name = name, Root = root, NamingLanguages = languages });
+                await Session.ReloadLibrariesAsync();
+                return true;
+            }
             // The other options keep the API's defaults, except read lists from ComicInfo.xml, which are off for a new library here as in
             // the library editor. The first scan starts at once; the next steps change the library while it runs.
-            var library = await Api.CreateLibraryAsync(new LibraryCreationDto
-            {
-                Name = name, Root = _root.Trim(), ImportComicInfoReadList = false,
-                NamingLanguages = [.. Text.NamingLanguageCodes.Where(_languages.Contains)],
-            });
+            var library = await Api.CreateLibraryAsync(new LibraryCreationDto { Name = name, Root = root, ImportComicInfoReadList = false, NamingLanguages = languages });
             await Session.ReloadLibrariesAsync();
             await OnCreated.InvokeAsync(library.Id);
-            (_root, _name, _named, _browse) = ("", "", false, false);
             return true;
         }
         catch (Exception e) when (e is ApiException or HttpRequestException)
@@ -92,7 +102,6 @@
         }
         finally
         {
-            _busy = false;
             StateHasChanged();
         }
     }

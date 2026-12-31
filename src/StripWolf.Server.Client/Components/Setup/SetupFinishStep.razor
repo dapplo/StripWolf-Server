@@ -2,7 +2,7 @@
 
 @if (Session.Libraries.Count == 0)
 {
-    <p class="notice">@Text.WizardNoLibrary <a href="admin/libraries">@Text.AdminLibraries</a></p>
+    <p class="notice">@Text.WizardNoLibrary</p>
 }
 else
 {
@@ -21,17 +21,28 @@ else
         <p class="hint">@Text.WizardScanHint</p>
     </section>
 }
-<PairingPanel />
-<section class="panel">
-    <h2>@Text.WizardChangeLater</h2>
-    <ul class="setup-links">
-        <li><a href="admin/libraries">@Text.AdminLibraries</a>: @Text.WizardChangeLibraries</li>
-        <li><a href="admin/settings">@Text.AdminSettings</a>: @Text.WizardChangeSettings</li>
-        <li><a href="admin/users">@Text.AdminUsers</a>: @Text.WizardChangeUsers</li>
-    </ul>
-</section>
+<a class="btn setup-another" href="@SetupSteps.LibraryLink(SetupSteps.Library, null, First)" data-testid="setup-add-library"><Icon Name="plus" /> @(Session.Libraries.Count == 0 ? Text.NewLibrary : Text.WizardAddAnother)</a>
+@if (First)
+{
+    <section class="panel">
+        <h2>@Text.WizardPeople</h2>
+        <SetupPeople />
+    </section>
+    <PairingPanel />
+    <section class="panel">
+        <h2>@Text.WizardChangeLater</h2>
+        <ul class="setup-links">
+            <li><a href="admin/libraries">@Text.AdminLibraries</a>: @Text.WizardChangeLibraries</li>
+            <li><a href="admin/settings">@Text.AdminSettings</a>: @Text.WizardChangeSettings</li>
+            <li><a href="admin/users">@Text.AdminUsers</a>: @Text.WizardChangeUsers</li>
+        </ul>
+    </section>
+}
 
 @code {
+    /// <summary>The end of a new server's setup: also more users, the app and where everything is</summary>
+    [Parameter] public bool First { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         Live.ProgressChanged += OnProgress;

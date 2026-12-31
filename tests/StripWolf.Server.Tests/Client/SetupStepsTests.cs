@@ -2,38 +2,38 @@ using StripWolf.Server.Client.Logic;
 
 namespace StripWolf.Server.Tests.Client;
 
-/// <summary>The order of the setup wizard's steps, and where an address or a remembered step leads</summary>
+/// <summary>The order of the steps of the two setup wizards, and where an address or a remembered step leads</summary>
 public class SetupStepsTests
 {
     [Fact]
-    public void Without_a_library_its_files_and_details_are_no_steps()
+    public void The_server_comes_first_and_a_library_has_its_own_steps()
     {
-        Assert.Equal(["welcome", "library", "files", "details", "workload", "address", "safety", "people", "finish"], SetupSteps.For(hasLibraries: true));
-        Assert.Equal(["welcome", "library", "workload", "address", "safety", "people", "finish"], SetupSteps.For(hasLibraries: false));
-        Assert.Equal("files", SetupSteps.Next(SetupSteps.Library, hasLibraries: true));
-        Assert.Equal("workload", SetupSteps.Next(SetupSteps.Library, hasLibraries: false));
-        Assert.Equal("library", SetupSteps.Previous(SetupSteps.Workload, hasLibraries: false));
-        Assert.Equal("finish", SetupSteps.Next(SetupSteps.Finish, hasLibraries: true));
-        Assert.Equal("welcome", SetupSteps.Previous(SetupSteps.Welcome, hasLibraries: true));
-    }
-
-    [Fact]
-    public void The_number_of_steps_only_drops_when_the_library_was_skipped()
-    {
-        Assert.Equal(9, SetupSteps.Counted(SetupSteps.Welcome, hasLibraries: false).Count);
-        Assert.Equal(9, SetupSteps.Counted(SetupSteps.Library, hasLibraries: false).Count);
-        Assert.Equal(9, SetupSteps.Counted(SetupSteps.Workload, hasLibraries: true).Count);
-        Assert.Equal(7, SetupSteps.Counted(SetupSteps.Workload, hasLibraries: false).Count);
+        Assert.Equal(["welcome", "workload", "address", "safety"], SetupSteps.ForServer);
+        Assert.Equal(["library", "files", "details", "finish"], SetupSteps.ForLibrary);
+        Assert.Equal("files", SetupSteps.Next(SetupSteps.ForLibrary, SetupSteps.Library));
+        Assert.Equal("details", SetupSteps.Previous(SetupSteps.ForLibrary, SetupSteps.Finish));
+        Assert.Null(SetupSteps.Next(SetupSteps.ForServer, SetupSteps.Safety));
+        Assert.Null(SetupSteps.Previous(SetupSteps.ForServer, SetupSteps.Welcome));
     }
 
     [Theory]
-    [InlineData(null, true, "welcome")]
-    [InlineData("unknown", true, "welcome")]
-    [InlineData("details", true, "details")]
-    [InlineData("details", false, "library")]
-    [InlineData("people", false, "people")]
-    public void A_step_that_is_not_there_leads_to_one_that_is(string? step, bool hasLibraries, string expected) =>
-        Assert.Equal(expected, SetupSteps.Parse(step, hasLibraries));
+    [InlineData(null, "welcome")]
+    [InlineData("unknown", "welcome")]
+    [InlineData("files", "welcome")]
+    [InlineData("safety", "safety")]
+    public void A_step_of_another_wizard_leads_to_the_first(string? step, string expected) =>
+        Assert.Equal(expected, SetupSteps.Parse(SetupSteps.ForServer, step));
+
+    [Theory]
+    [InlineData(null, "admin/setup?step=welcome")]
+    [InlineData("address", "admin/setup?step=address")]
+    [InlineData("files", "admin/setup/library?step=files&first=true")]
+    [InlineData("unknown", "admin/setup?step=welcome")]
+    public void An_unfinished_setup_goes_on_in_the_wizard_of_its_step(string? step, string expected) => Assert.Equal(expected, SetupSteps.Resume(step));
+
+    [Fact]
+    public void The_address_of_a_library_step_names_the_library() =>
+        Assert.Equal("admin/setup/library?step=details&library=0A%2F1", SetupSteps.LibraryLink(SetupSteps.Details, "0A/1", first: false));
 
     [Theory]
     [InlineData("/comics/Nederlands", "Nederlands")]
