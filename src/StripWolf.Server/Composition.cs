@@ -339,6 +339,7 @@ public static class Composition
         // What waits for an admin on the browser's Libraries page
         services.AddSingleton<StripWolf.Server.Application.Libraries.LibraryAttentionService>();
         services.AddSingleton<StripWolf.Server.Application.Libraries.LibraryAdministration>();
+        services.AddSingleton<StripWolf.Server.Application.Libraries.FolderStructure>();
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());

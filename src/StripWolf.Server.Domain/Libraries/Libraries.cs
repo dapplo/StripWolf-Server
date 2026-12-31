@@ -174,6 +174,9 @@ public sealed record Library
     /// and can replace the original): never into the converted cache. Default false: it needs the space of the library again.
     /// </summary>
     public bool ConvertArchives { get; init; }
+
+    /// <summary>StripWolf addition: what the folders stand for (docs/folder-structure.md); changed with <see cref="LibraryUpdate.FolderRules"/></summary>
+    public FolderRules FolderRules { get; init; } = FolderRules.Default;
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -351,6 +354,9 @@ public sealed record LibraryUpdate
 
     /// <summary>StripWolf addition: see <see cref="Library.ConvertArchives"/></summary>
     public bool? ConvertArchives { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="Library.FolderRules"/></summary>
+    public FolderRules? FolderRules { get; init; }
 }
 
 /// <summary>The values of <see cref="Library.BackgroundPriority"/></summary>

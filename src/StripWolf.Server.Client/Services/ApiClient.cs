@@ -1100,6 +1100,21 @@ public sealed class ApiClient(HttpClient http)
     public Task<LibraryDetailStatsDto> LibraryDetailsAsync(string libraryId, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/details", AdminJsonContext.Default.LibraryDetailStatsDto, ct);
 
+    /// <summary>What the folders of a library stand for, and the folders that hold others (<c>GET admin/libraries/{id}/folder-rules</c>)</summary>
+    public Task<FolderOverviewDto> FolderRulesAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/folder-rules", AdminJsonContext.Default.FolderOverviewDto, ct);
+
+    /// <summary>What another description of the folders would change (<c>POST admin/libraries/{id}/folder-rules/preview</c>)</summary>
+    public Task<FolderPreviewDto> PreviewFolderRulesAsync(string libraryId, FolderRulesDto rules, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/folder-rules/preview", rules, AdminJsonContext.Default.FolderRulesDto, AdminJsonContext.Default.FolderPreviewDto, ct);
+
+    public Task SaveFolderRulesAsync(string libraryId, FolderRulesDto rules, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/folder-rules", rules, AdminJsonContext.Default.FolderRulesDto, ct);
+
+    /// <summary>The folders of a library with series in them or below them (<c>GET libraries/{id}/series-folders</c>)</summary>
+    public Task<List<StripWolf.Server.Contracts.StripWolf.SeriesFolderDto>> SeriesFoldersAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/libraries/{Esc(libraryId)}/series-folders", Sw.ListSeriesFolderDto, ct);
+
     /// <summary>The newest finished scans and scan test runs of a library (<c>GET libraries/{id}/scan-history</c>)</summary>
     public Task<List<ScanHistoryEntryDto>> ScanHistoryAsync(string libraryId, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/scan-history", AdminJsonContext.Default.ListScanHistoryEntryDto, ct);

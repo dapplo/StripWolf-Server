@@ -18,6 +18,9 @@ public sealed record BrowseQuery
     /// <summary>Only series whose sort title starts with this letter ('#': with none of A to Z)</summary>
     public string? Letter { get; init; }
 
+    /// <summary>Browsing by folder: only series directly in this folder ("" for the library folder); null: every series of the library</summary>
+    public string? Folder { get; init; }
+
     /// <summary>Sort keys shown in the UI and their Komga sort property</summary>
     public static readonly (string Key, string Property)[] Sorts =
     [
@@ -43,7 +46,7 @@ public sealed record BrowseQuery
 
     public int FilterCount => ReadStatus.Count + Genres.Count + Tags.Count + Publishers.Count + Languages.Count + AgeRatings.Count + Labels.Count;
 
-    public static BrowseQuery From(string? sort, string? dir, string[]? read, string[]? genre, string[]? tag, string[]? publisher, string[]? language, string[]? age, string? letter, string[]? label = null) => new()
+    public static BrowseQuery From(string? sort, string? dir, string[]? read, string[]? genre, string[]? tag, string[]? publisher, string[]? language, string[]? age, string? letter, string[]? label = null, string? folder = null) => new()
     {
         Sort = Sorts.Any(s => s.Key == sort) ? sort! : "title",
         Descending = dir == "desc",
@@ -55,6 +58,7 @@ public sealed record BrowseQuery
         AgeRatings = Clean(age),
         Labels = Clean(label),
         Letter = letter is { Length: 1 } && Alphabet.Letters.Contains(letter[0]) ? letter : null,
+        Folder = folder is { Length: <= 1000 } ? folder : null,
     };
 
     /// <summary>The query string (without '?'), only non-default values</summary>
@@ -75,6 +79,7 @@ public sealed record BrowseQuery
         foreach (var v in AgeRatings) Add("age", v);
         foreach (var v in Labels) Add("label", v);
         if (Letter is not null) Add("letter", Letter);
+        if (Folder is not null) Add("folder", Folder);
         return sb.ToString();
     }
 

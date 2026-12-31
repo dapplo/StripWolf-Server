@@ -112,6 +112,7 @@ books.
 - **Sort** by title, date added, date updated, release date or number of books. The arrow button turns the order around.
 - **Filters** narrow the list by read status, genre, tag, publisher, language, age rating and label.
 - The **letters** show only the series that start with that letter.
+- **Folders** opens a library folder by folder, for example by author. The button is there when the library has such folders.
 
 The address of the page holds your filters, so you can bookmark a list.
 

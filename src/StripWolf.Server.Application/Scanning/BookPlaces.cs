@@ -21,14 +21,14 @@ internal sealed class BookPlaces
         _folders = folders;
         _joins = joins;
         _unreadable = unreadable ?? [];
-        _bySeries = joins.ToLookup(join => join.Value, join => join.Key, StringComparer.Ordinal);
+        _bySeries = joins.ToLookup(join => folders.SeriesUrl(join.Value), join => join.Key, StringComparer.Ordinal);
     }
 
     /// <summary>The joins, book path to series url</summary>
     public IReadOnlyDictionary<string, string> Joins => _joins;
 
     /// <summary>The series url an admin put this file in, null when it has no join or that series' folder is gone</summary>
-    public string? JoinedTo(string bookUrl) => _joins.TryGetValue(bookUrl, out var series) && Usable(series) ? series : null;
+    public string? JoinedTo(string bookUrl) => _joins.TryGetValue(bookUrl, out var folder) && _folders.SeriesUrl(folder) is var series && Usable(series) ? series : null;
 
     /// <summary>The file lies in the folder of <paramref name="seriesUrl"/> but an admin put it in another series</summary>
     public bool IsElsewhere(string bookUrl, string seriesUrl) => JoinedTo(bookUrl) is { } series && series != seriesUrl;
@@ -40,7 +40,7 @@ internal sealed class BookPlaces
     public string? FolderSeries(string bookUrl)
     {
         var folder = Path.GetDirectoryName(bookUrl) ?? _folders.Root;
-        return _folders.IsTop(folder) || IsOneshotsFolder(folder) ? null : _folders.SeriesUrl(folder);
+        return _folders.IsTop(folder) || _folders.SeriesUrl(folder) is var series && IsOneshotsFolder(series) ? null : series;
     }
 
     /// <summary>The series url a file belongs to; null for a one-shot</summary>

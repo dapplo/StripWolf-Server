@@ -34,6 +34,11 @@
     {
         <button type="button" class="btn ghost" @onclick="ClearFilters">@Text.ClearFilters</button>
     }
+    @if (_query.Folder is not null || SeriesFolders.HasAny(_folders))
+    {
+        <button type="button" class="btn @(_query.Folder is not null ? "primary" : "")" aria-pressed="@(_query.Folder is not null ? "true" : "false")" title="@Text.ByFolderHint"
+                data-testid="browse-folders" @onclick="ToggleFolders"><Icon Name="folder" /> @Text.ByFolder</button>
+    }
     <button type="button" class="btn select-start" aria-pressed="@(_selection.Active ? "true" : "false")" @onclick="_selection.ToggleMode"><Icon Name="select" /> @Text.Select</button>
 </div>
 
@@ -50,6 +55,45 @@
         <FilterGroup Legend="@Text.AgeRating" Kind="age" Options="_ages" Selected="_query.AgeRatings" OnToggle="Toggle" />
         <FilterGroup Legend="@Text.Labels" Kind="label" Options="_labels" Selected="_query.Labels" OnToggle="Toggle" />
     </div>
+}
+
+@if (_query.Folder is { } folder)
+{
+    <nav aria-label="@Text.ByFolder" data-testid="folder-nav">
+        <ol class="folder-trail">
+            <li>@if (folder.Length == 0)
+                {
+                    <strong aria-current="page">@PageName</strong>
+                }
+                else
+                {
+                    <a href="@FolderHref("")">@PageName</a>
+                }</li>
+            @foreach (var step in SeriesFolders.Trail(folder))
+            {
+                <li @key="step">@if (step == folder)
+                    {
+                        <strong aria-current="page">@FolderTree.Name(step)</strong>
+                    }
+                    else
+                    {
+                        <a href="@FolderHref(step)">@FolderTree.Name(step)</a>
+                    }</li>
+            }
+        </ol>
+        @if (FoldersHere is { Count: > 0 } here)
+        {
+            <ul class="folder-tiles">
+                @foreach (var tile in here)
+                {
+                    <li @key="tile.Path"><a href="@FolderHref(tile.Path)" data-testid="folder-tile">
+                        <Icon Name="@(tile.IsAuthor ? "account" : "folder")" />
+                        <span><strong>@tile.Name</strong><small class="muted">@Text.SeriesCount(tile.Series)</small></span>
+                    </a></li>
+                }
+            </ul>
+        }
+    </nav>
 }
 
 @if (_letters.Count > 0 || _query.Letter is not null)
@@ -78,7 +122,7 @@
     }
 </div>
 
-@if (!_loading && _items.Count == 0)
+@if (!_loading && _items.Count == 0 && (_query.HasFilters || FoldersHere.Count == 0))
 {
     <div class="empty">@Text.NoResults</div>
 }
@@ -99,6 +143,7 @@
     [SupplyParameterFromQuery(Name = "language")] public string[]? QLanguage { get; set; }
     [SupplyParameterFromQuery(Name = "age")] public string[]? QAge { get; set; }
     [SupplyParameterFromQuery(Name = "letter")] public string? QLetter { get; set; }
+    [SupplyParameterFromQuery(Name = "folder")] public string? QFolder { get; set; }
 
     private static readonly IReadOnlyList<(string Value, string Label)> ReadOptions =
         [("UNREAD", Text.Unread), ("IN_PROGRESS", Text.InProgress), ("READ", Text.Read)];
@@ -127,6 +172,13 @@
     private IReadOnlyList<(string Value, string Label)> _ages = [];
 
     private string PageName => LibraryId is null ? Text.AllLibraries : Session.LibraryName(LibraryId) is { Length: > 0 } name ? name : Text.Libraries;
+
+    /// <summary>The folders with series of the library <see cref="_foldersFor"/>; none for all libraries together</summary>
+    private IReadOnlyList<SeriesFolderDto> _folders = [];
+    private string? _foldersFor;
+
+    /// <summary>The folders to open from here, while browsing by folder</summary>
+    private IReadOnlyList<FolderTile> FoldersHere => _query.Folder is { } folder ? SeriesFolders.In(_folders, folder) : [];
 
     private Selection _selection = default!;
 
@@ -158,7 +210,8 @@
             ShowPages(items, total, nextPage);
             // the series changed: their letters may have too
             _lettersFor = null;
-            await LoadLettersAsync(token);
+            _foldersFor = null;
+            await Task.WhenAll(LoadLettersAsync(token), LoadFoldersAsync(token));
         }
         finally
         {
@@ -168,7 +221,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        _query = BrowseQuery.From(QSort, QDir, QRead, QGenre, QTag, QPublisher, QLanguage, QAge, QLetter, QLabel);
+        _query = BrowseQuery.From(QSort, QDir, QRead, QGenre, QTag, QPublisher, QLanguage, QAge, QLetter, QLabel, LibraryId is null ? null : QFolder);
         var key = (LibraryId ?? "*") + "?" + _query.ToQueryString();
         if (key == _stateKey)
         {
@@ -193,7 +246,7 @@
         }
 
         // beside the series, which do not wait for it
-        var letters = LoadLettersAsync(token);
+        var letters = Task.WhenAll(LoadLettersAsync(token), LoadFoldersAsync(token));
         if (opening && History.CameBack && History.Loaded.Recall(ListKey) is { } pages)
         {
             // the place the user left may be many pages down: load every page that was loaded then, so it exists again
@@ -248,6 +301,35 @@
         }
     }
 
+    /// <summary>The folders of the library, once while it is shown</summary>
+    private async Task LoadFoldersAsync(CancellationToken token)
+    {
+        if (LibraryId is not { } library || library == _foldersFor)
+        {
+            _folders = LibraryId is null ? [] : _folders;
+            _foldersFor = LibraryId;
+            return;
+        }
+        if (_foldersFor is not null)
+        {
+            _folders = [];
+        }
+        try
+        {
+            var folders = await Api.SeriesFoldersAsync(library, token);
+            if (!token.IsCancellationRequested)
+            {
+                _folders = folders;
+                _foldersFor = library;
+                StateHasChanged();
+            }
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            // the list works without them; the next change of the page asks again
+        }
+    }
+
     /// <summary>What <see cref="LoadedPages"/> remembers this list by: the library and every filter and the order</summary>
     private string ListKey => "browse:" + _stateKey;
 
@@ -294,6 +376,7 @@
         var body = new SearchBody()
             .WithoutTrash()
             .Is("libraryId", LibraryId)
+            .Is("folder", _query.Folder)
             .AnyOf("readStatus", _query.ReadStatus)
             .AnyOf("genre", _query.Genres)
             .AnyOf("tag", _query.Tags)
@@ -371,12 +454,19 @@
         StateHasChanged();
     }
 
-    private void Go(BrowseQuery query)
+    private void Go(BrowseQuery query) => Nav.NavigateTo(Href(query));
+
+    private string Href(BrowseQuery query)
     {
         var path = LibraryId is null ? "series" : $"libraries/{Uri.EscapeDataString(LibraryId)}";
         var qs = query.ToQueryString();
-        Nav.NavigateTo(qs.Length > 0 ? path + "?" + qs : path);
+        return qs.Length > 0 ? path + "?" + qs : path;
     }
+
+    /// <summary>Another folder, with the same filters and order; the letter was for the series of this one</summary>
+    private string FolderHref(string folder) => Href(_query with { Folder = folder, Letter = null });
+
+    private void ToggleFolders() => Go(_query with { Folder = _query.Folder is null ? "" : null, Letter = null });
 
     private void SortChanged(ChangeEventArgs e) => Go(_query with
     {
@@ -389,7 +479,7 @@
 
     private void Toggle((string Kind, string Value) item) => Go(_query.Toggle(item.Kind, item.Value));
 
-    private void ClearFilters() => Go(new BrowseQuery { Sort = _query.Sort, Descending = _query.Descending });
+    private void ClearFilters() => Go(new BrowseQuery { Sort = _query.Sort, Descending = _query.Descending, Folder = _query.Folder });
 
     private void FilterLetter(char? letter) => Go(_query with { Letter = letter?.ToString() });
 

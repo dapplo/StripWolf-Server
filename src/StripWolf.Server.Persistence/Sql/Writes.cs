@@ -113,13 +113,13 @@ internal static class Writes
         var delete = session.Command("DELETE FROM search_fts WHERE rowid = $r");
         delete.P("$r", doc);
         delete.ExecuteNonQuery();
-        var insert = session.Command("""
+        var insert = session.Command($"""
             INSERT INTO search_fts (rowid, title, extra)
             SELECT $r, bm.title || ' ' || b.name,
                    bm.number || ' ' || bm.isbn
                    || COALESCE((SELECT ' ' || group_concat(isbn, ' ') FROM book_isbn WHERE book_id = $b AND isbn <> bm.isbn), '')
                    || COALESCE((SELECT ' ' || group_concat(tag, ' ') FROM book_tag WHERE book_id = $b), '')
-                   || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_author WHERE book_id = $b), '')
+                   || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM {BookCreditSql.Of("$b")} WHERE book_id = $b), '')
                    || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_character WHERE book_id = $b), '')
                    || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_team WHERE book_id = $b), '')
                    || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_location WHERE book_id = $b), '')

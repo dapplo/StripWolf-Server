@@ -29,9 +29,26 @@ internal static class ScannedFiles
         return new DataScannedBook(path, name, size, lastWriteUtc, oneshot, parsed.DisplayTitle, parsed.Number, parsed.NumberSort);
     }
 
-    /// <summary>A series folder with its readable title (see <see cref="SeriesNameChooser"/>)</summary>
-    internal static DataScannedSeries Series(string path, string name, DateTime lastModified, IEnumerable<DataScannedBook> books, NamingRules rules) =>
-        new(path, name, lastModified, Title: SeriesNameChooser.Choose(name, books.Select(book => BookNameParser.Parse(book.Name, rules).Series), rules));
+    /// <summary>A series folder with its readable title (see <see cref="FolderTitles"/>) and what the folders above it say</summary>
+    internal static DataScannedSeries Series(LibraryFolders folders, string path, DateTime lastModified, IEnumerable<DataScannedBook> books, NamingRules rules)
+    {
+        var name = Path.GetFileName(path);
+        var parent = ParentOf(folders, path);
+        return new(path, name, lastModified,
+            Title: FolderTitles.Of(folders.Rules, parent.Length == 0 ? name : parent + "/" + name, books.Select(book => BookNameParser.Parse(book.Name, rules).Series), rules),
+            Folder: parent, FolderAuthor: folders.Rules.AuthorOf(parent));
+    }
+
+    /// <summary>A book that is a series of its own</summary>
+    internal static DataScannedSeries Oneshot(LibraryFolders folders, WalkedBook book, string name, NamingRules rules)
+    {
+        var parent = ParentOf(folders, book.Path);
+        return new(book.Path, name, book.LastWriteUtc, Oneshot: true, Title: BookNameParser.Parse(name, rules).CleanName, Folder: parent,
+            FolderAuthor: folders.Rules.AuthorOf(parent));
+    }
+
+    /// <summary>The folder a series lies in, relative to the library folder</summary>
+    private static string ParentOf(LibraryFolders folders, string seriesUrl) => folders.Relative(Path.GetDirectoryName(seriesUrl) ?? folders.Root) ?? "";
 
     /// <summary>
     /// Adds the books put in a series from elsewhere (whose files exist and the library scans) to its books; one whose folder cannot

@@ -58,6 +58,7 @@ How to use it: the [user guide](docs/user-guide.md). Everything it does: [docs/f
 - [Helpers](docs/helpers.md): a faster computer that searches the comics for barcodes and ISBNs for the server.
 - [Book search](docs/book-search.md): the "Find books" page and its conditions.
 - [Names from file names](docs/file-names.md): how titles, series and numbers are read from file and folder names.
+- [Folder structure](docs/folder-structure.md): author folders, groups and series split over several folders.
 - [Import folders](docs/imports.md): an inbox per library for new comics, its decisions, journal and undo.
 - [Remote sync](docs/remote-sync.md): copying the comics this server lacks from a friend's Komga or StripWolf Server.
 - [Loose books](docs/loose-books.md): one-shots in a library's folder and joining them to a series.

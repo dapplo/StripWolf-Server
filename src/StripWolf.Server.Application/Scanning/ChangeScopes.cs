@@ -21,6 +21,20 @@ public static class ChangeScopes
     public const int MaxScopes = 1000;
 
     /// <summary>
+    /// The scopes with every series they touch as a whole: a change in a sub-folder of a folder that is one series
+    /// (<see cref="FolderKind.Series"/>) walks that folder with everything below it, or its other books would look deleted
+    /// </summary>
+    public static IReadOnlyList<ChangeScope> WholeSeries(IReadOnlyList<ChangeScope> scopes, LibraryFolders folders)
+    {
+        if (!folders.Rules.Merges)
+        {
+            return scopes;
+        }
+        var whole = scopes.Select(scope => folders.SeriesUrl(scope.Folder) is var url && folders.HoldsSubFolders(url) ? new ChangeScope(url, true) : scope).Distinct().ToList();
+        return whole.Where(scope => !whole.Any(outer => outer != scope && outer.Recursive && PathSafety.IsUnder(scope.Folder, outer.Folder))).ToList();
+    }
+
+    /// <summary>
     /// For every changed path: its folder's own files (a book added, changed, removed or renamed there; a folder created or removed
     /// there), and when the path is a folder now or is gone, everything below it (a folder moved in, or moved or deleted with its
     /// series). Scopes inside a recursive one are dropped, so no folder is walked twice. Null (a full scan) when a path is the root

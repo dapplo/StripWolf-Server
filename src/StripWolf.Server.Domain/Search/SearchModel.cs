@@ -68,6 +68,9 @@ public enum SearchField
 
     // StripWolf extension (series and books): on a shelf; the API resolves the id into a ShelfCondition before the search runs
     ShelfId,
+
+    // StripWolf extension (series): lies directly in this folder of its library ("" for the top)
+    Folder,
 }
 
 /// <summary>Komga's <c>SearchOperator</c>s (JSON names in <see cref="SearchFields"/>)</summary>
@@ -207,6 +210,7 @@ public static class SearchFields
         SearchField.Panels => "panels",
         SearchField.CreatedDate => "createdDate",
         SearchField.ShelfId => "shelfId",
+        SearchField.Folder => "folder",
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 

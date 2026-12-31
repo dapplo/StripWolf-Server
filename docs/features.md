@@ -193,6 +193,12 @@ tries 1, 2, 4, 8 books read at once, then more workers, then larger or smaller r
 measures the barcode search and the OCR of a sample at each speed setting and with read-ahead, and recommends the setting that
 is worth its processors and memory on this server. Details: [scan-speed.md](scan-speed.md).
 
+**Folder structure.** Libraries sorted into deeper folders are read at any depth. On "Folder structure" (the library's "More"
+menu) an admin says what the folders around the series stand for: a **group** of series, an **author** (the writer of the books
+below it that have none) or **one series** split over several folders. The page shows what would change before it is saved; no file is
+moved. A folder name that says nothing alone, such as "Annuals", gets the name of the folder above it in the title. Details:
+[folder-structure.md](folder-structure.md).
+
 **Library statistics.** Each library's "Statistics" page ("Libraries", the library's "More" menu) shows what the library holds in detail: books, series,
 pages, size on disk, average file and pages as tiles; a table of the **file formats** by extension (books, share, total, smallest,
 average and largest file, pages on average with the fewest and most), noting files whose content is another format than their
@@ -541,6 +547,9 @@ can be sorted by title, date added, date updated, release date or number of book
 status, genre, tag, publisher, language, age rating and label; the letters above it jump to the series that start with one. Sort
 and filters are part of the address, so a list can be bookmarked. Going back from a series returns to the place in the list;
 buttons at the edge lead back, to the top and to the bottom of a long page.
+
+**Folders.** A library with folders inside folders has a "Folders" button: it opens the library folder by folder, as it is arranged
+on disk.
 
 **People and publishers** on series and book pages are links to everything by that person or publisher.
 

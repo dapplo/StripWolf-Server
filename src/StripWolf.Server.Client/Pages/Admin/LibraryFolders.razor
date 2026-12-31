@@ -1,0 +1,283 @@
+@page "/admin/libraries/{LibraryId}/folders"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Komga
+
+<PageTitle>@Text.FolderRules · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.FolderRules@(_library is { } named ? ": " + named.Name : "")</h1>
+        <div class="actions">
+            <a class="btn small" href="admin/libraries"><Icon Name="back" /> @Text.AdminLibraries</a>
+        </div>
+    </div>
+    <p class="muted page-intro">@Text.FolderRulesIntro</p>
+
+    @if (_tree is not { } tree)
+    {
+        @if (_failed)
+        {
+            <div class="empty" role="alert">
+                <p>@Text.FolderRulesFailed</p>
+                <button type="button" class="btn" @onclick="ReloadAsync">@Text.Retry</button>
+            </div>
+        }
+        else
+        {
+            <div class="empty muted">@Text.Loading</div>
+        }
+    }
+    else if (tree.IsEmpty && tree.MarkCount == 0 && !tree.Changed)
+    {
+        <div class="empty" data-testid="folders-empty">@Text.FolderRulesEmpty</div>
+    }
+    else
+    {
+        <section class="panel">
+            <div class="field">
+                <label for="top-folders">@Text.FolderTop</label>
+                <select id="top-folders" value="@tree.TopFolders" @onchange="TopChanged" data-testid="folders-top">
+                    @foreach (var kind in FolderTree.Kinds)
+                    {
+                        <option value="@kind">@Text.FolderKind(kind)</option>
+                    }
+                </select>
+                <span class="hint">@Text.FolderTopHint</span>
+            </div>
+            <dl class="folder-kinds">
+                @foreach (var kind in FolderTree.Kinds)
+                {
+                    <div><dt>@Text.FolderKind(kind)</dt><dd>@Text.FolderKindHint(kind)</dd></div>
+                }
+            </dl>
+        </section>
+
+        <section class="panel">
+            <h2>@Text.FolderMarks</h2>
+            <p class="muted small">@Text.FolderMarksHint</p>
+            <div class="folder-find">
+                <input type="search" placeholder="@Text.FolderFind" aria-label="@Text.FolderFind" value="@_find" @oninput="@(e => _find = e.Value as string ?? "")" data-testid="folders-find" />
+                <label class="check"><input type="checkbox" checked="@_markedOnly" @onchange="@(e => _markedOnly = e.Value is true)" /> @Text.FolderMarkedOnly(tree.MarkCount)</label>
+            </div>
+            @if (tree.Unused is { Count: > 0 } unused)
+            {
+                <div class="notice warn" data-testid="folders-unused">
+                    <p>@Text.FolderUnused(unused.Count) @string.Join(", ", unused.Take(5))@(unused.Count > 5 ? " …" : "")</p>
+                    <button type="button" class="btn small" @onclick="RemoveUnused">@Text.FolderUnusedRemove</button>
+                </div>
+            }
+            @{ var rows = tree.Rows(_find, _markedOnly); }
+            @if (rows.Count == 0)
+            {
+                <div class="empty muted">@Text.NoResults</div>
+            }
+            <ul class="folder-tree">
+                @foreach (var row in rows.Take(MaxRows))
+                {
+                    <li @key="row.Path" class="depth-@Math.Min(row.Depth, 7) @(tree.MarkOf(row.Path) is not null && row.Within is null ? "marked" : null)" data-testid="folder-row" data-path="@row.Path">
+                        @if (row.HasChildren)
+                        {
+                            <button type="button" class="btn ghost icon-only" aria-expanded="@(row.Open ? "true" : "false")" aria-label="@Text.FolderOpen(row.Name)" disabled="@Searching" @onclick="() => tree.Toggle(row.Path)">
+                                <Icon Name="@(row.Open ? "chevron-down" : "chevron-right")" />
+                            </button>
+                        }
+                        else
+                        {
+                            <span class="no-children"></span>
+                        }
+                        <span class="folder-name"><strong>@row.Name</strong><small class="muted">@Text.FolderHolds(row.Folders, row.Books)</small></span>
+                        @if (row.Within is { } within)
+                        {
+                            <small class="muted folder-within">@Text.FolderWithin(FolderTree.Name(within))</small>
+                        }
+                        else
+                        {
+                            <select aria-label="@Text.FolderIs(row.Name)" value="@(tree.MarkOf(row.Path) ?? "")" @onchange="e => MarkChanged(row.Path, e.Value as string)">
+                                <option value="">@Text.FolderUnmarked(tree.DefaultOf(row.Path))</option>
+                                @foreach (var kind in FolderTree.Kinds)
+                                {
+                                    <option value="@kind">@Text.FolderKind(kind)</option>
+                                }
+                            </select>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (rows.Count > MaxRows)
+            {
+                <p class="muted small">@Text.FolderMoreRows(rows.Count - MaxRows)</p>
+            }
+        </section>
+
+        <section class="panel folder-preview" aria-live="polite" data-testid="folders-preview">
+            <h2>@Text.FolderPreview</h2>
+            @if (!tree.Changed)
+            {
+                <p class="muted">@Text.FolderPreviewNone</p>
+            }
+            else if (_preview is not { } preview)
+            {
+                <p class="muted">@(_previewFailed ? Text.FolderPreviewFailed : Text.FolderPreviewBusy)</p>
+            }
+            else
+            {
+                <p><strong data-testid="folders-preview-count">@Text.FolderPreviewCount(preview.SeriesBefore, preview.SeriesAfter)</strong></p>
+                @if (preview.MergedCount + preview.RetitledCount + preview.AuthorCount == 0)
+                {
+                    <p class="muted">@Text.FolderPreviewSame</p>
+                }
+                @if (preview.MergedCount > 0)
+                {
+                    <details class="details-block" open>
+                        <summary>@Text.FolderPreviewMerged(preview.MergedCount)</summary>
+                        <ul>
+                            @foreach (var series in preview.Merged)
+                            {
+                                <li @key="series.Path"><strong>@series.Title</strong> <small class="muted">@Text.FolderHolds(series.Folders, series.Books)</small></li>
+                            }
+                        </ul>
+                        @More(preview.MergedCount - preview.Merged.Count)
+                    </details>
+                }
+                @if (preview.RetitledCount > 0)
+                {
+                    <details class="details-block" open="@(preview.RetitledCount <= 10)">
+                        <summary>@Text.FolderPreviewRetitled(preview.RetitledCount)</summary>
+                        <ul>
+                            @foreach (var series in preview.Retitled)
+                            {
+                                <li @key="series.Path"><s class="muted">@series.Before</s> → <strong>@series.After</strong></li>
+                            }
+                        </ul>
+                        @More(preview.RetitledCount - preview.Retitled.Count)
+                    </details>
+                }
+                @if (preview.AuthorCount > 0)
+                {
+                    <details class="details-block" open="@(preview.AuthorCount <= 10)">
+                        <summary>@Text.FolderPreviewAuthors(preview.AuthorCount)</summary>
+                        <ul>
+                            @foreach (var author in preview.Authors)
+                            {
+                                <li @key="author.Path"><strong>@author.Name</strong> <small class="muted">@Text.SeriesCount(author.Series)</small></li>
+                            }
+                        </ul>
+                        @More(preview.AuthorCount - preview.Authors.Count)
+                    </details>
+                }
+            }
+            <p class="muted small">@Text.FolderSaveHint</p>
+            <div class="btn-row">
+                <button type="button" class="btn primary" disabled="@(!tree.Changed || _saving)" @onclick="SaveAsync" data-testid="folders-save"><Icon Name="check" /> @Text.FolderSave</button>
+                <button type="button" class="btn" disabled="@(!tree.Changed || _saving)" @onclick="ReloadAsync">@Text.FolderDiscard</button>
+            </div>
+        </section>
+    }
+</AdminOnly>
+
+@code {
+    /// <summary>More rows than this make the page slow; the search finds the others</summary>
+    private const int MaxRows = 1000;
+
+    [Parameter] public string LibraryId { get; set; } = "";
+
+    private LibraryDto? _library;
+    private FolderTree? _tree;
+    private FolderPreviewDto? _preview;
+    private string _find = "";
+    private bool _markedOnly;
+    private bool _failed;
+    private bool _previewFailed;
+    private bool _saving;
+    /// <summary>Counts the changes, so that a preview of an older description is not shown</summary>
+    private int _change;
+
+    private bool Searching => _markedOnly || !string.IsNullOrWhiteSpace(_find);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        _tree = null;
+        var token = RestartToken();
+        await TryAsync(async () => _library = (await Api.LibrariesAsync(token)).FirstOrDefault(library => library.Id == LibraryId));
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _change++;
+        _preview = null;
+        _failed = !await TryAsync(async () => _tree = new FolderTree(await Api.FolderRulesAsync(LibraryId, Token)));
+    }
+
+    private Task TopChanged(ChangeEventArgs e)
+    {
+        _tree!.TopFolders = e.Value as string ?? FolderTree.Group;
+        return PreviewAsync();
+    }
+
+    private Task MarkChanged(string path, string? kind)
+    {
+        _tree!.Mark(path, kind);
+        return PreviewAsync();
+    }
+
+    private Task RemoveUnused()
+    {
+        _tree!.RemoveUnused();
+        return PreviewAsync();
+    }
+
+    private async Task PreviewAsync()
+    {
+        var change = ++_change;
+        _preview = null;
+        _previewFailed = false;
+        if (!_tree!.Changed)
+        {
+            return;
+        }
+        StateHasChanged();
+        try
+        {
+            // several folders are often marked one after another
+            await Task.Delay(400, Token);
+            if (change != _change)
+            {
+                return;
+            }
+            var preview = await Api.PreviewFolderRulesAsync(LibraryId, _tree.Rules, Token);
+            if (change == _change)
+            {
+                _preview = preview;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            if (change == _change)
+            {
+                _previewFailed = true;
+                Toaster.Error(e);
+            }
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        if (await TryAsync(() => Api.SaveFolderRulesAsync(LibraryId, _tree!.Rules, Token)))
+        {
+            Toaster.Info(Text.FolderSaved);
+            await ReloadAsync();
+        }
+        _saving = false;
+    }
+
+    private static RenderFragment? More(int count) => count <= 0 ? null : @<p class="muted small">@Text.FolderPreviewMore(count)</p>;
+}

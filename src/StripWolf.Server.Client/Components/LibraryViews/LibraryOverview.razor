@@ -263,6 +263,9 @@ else
                             <button type="button" role="menuitem" data-testid="library-refresh-metadata" @onclick='() => MenuActionAsync(library, "metadata/refresh", false)'>
                                 <span><strong>@Text.RefreshMetadata</strong><small>@Text.RefreshMetadataHint</small></span>
                             </button>
+                            <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/folders")" data-testid="library-folders">
+                                <span><strong>@Text.FolderRules</strong><small>@Text.FolderRulesHint</small></span>
+                            </a>
                             <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/scan-speed")" data-testid="library-scan-speed">
                                 <span><strong>@Text.ScanSpeed</strong><small>@Text.ScanSpeedHint</small></span>
                             </a>

@@ -19,7 +19,7 @@ public sealed class ScanWalks(IComicFiles comicFiles)
         CancellationToken cancellationToken)
     {
         var walkerOptions = WalkerOptions(library, progress);
-        return WithWriteHalves(folders, WalkScopes(root, scopes, walkerOptions, cancellationToken), walkerOptions, cancellationToken);
+        return WithWriteHalves(folders, folders.Merge(WalkScopes(root, scopes, walkerOptions, cancellationToken), null), walkerOptions, cancellationToken);
     }
 
     /// <summary>How many of the walked files are books of the library</summary>
@@ -107,8 +107,8 @@ public sealed class ScanWalks(IComicFiles comicFiles)
             }
             try
             {
-                var other = comicFiles.ScanFolder(folders.Write, twin, recursive: false, options, cancellationToken);
-                series.Add(part with { Books = [.. part.Books, .. other.Series.Where(found => found.Path == twin).SelectMany(found => found.Books)] });
+                var other = comicFiles.ScanFolder(folders.Write, twin, folders.HoldsSubFolders(part.Path), options, cancellationToken);
+                series.Add(part with { Books = [.. part.Books, .. other.Series.Where(found => folders.SeriesUrl(found.Path) == part.Path).SelectMany(found => found.Books)] });
                 errors.AddRange(other.Errors);
             }
             catch (DirectoryNotFoundException)
@@ -121,9 +121,15 @@ public sealed class ScanWalks(IComicFiles comicFiles)
 
     private static LibraryWalkerOptions WalkerOptions(Library library, ScanProgress progress)
     {
+        return new LibraryWalkerOptions { ExcludedDirectoryNames = ExcludedNames(library), CollectArtwork = library.ImportLocalArtwork, BooksFound = progress.FilesFound };
+    }
+
+    /// <summary>The names of the folders a scan leaves out: the usual ones and the library's own</summary>
+    internal static HashSet<string> ExcludedNames(Library library)
+    {
         var excluded = new HashSet<string>(LibraryWalkerOptions.Default.ExcludedDirectoryNames, StringComparer.OrdinalIgnoreCase);
         excluded.UnionWith(library.ScanDirectoryExclusions.Where(name => !string.IsNullOrWhiteSpace(name)));
-        return new LibraryWalkerOptions { ExcludedDirectoryNames = excluded, CollectArtwork = library.ImportLocalArtwork, BooksFound = progress.FilesFound };
+        return excluded;
     }
 
     private static LibraryWalkerOptions WriteOptions(LibraryWalkerOptions options) => new()

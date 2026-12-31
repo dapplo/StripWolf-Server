@@ -87,7 +87,8 @@ What these endpoints add to Komga's:
   sections below.
 - **Roles** `UPLOAD` and `BOOK_REPLACE` in `UserDto.roles` (see "Uploads").
 - **Search conditions** of `POST books/list`: `character`, `team`, `location`, `pageType` and the advanced book search
-  (`docs/book-search.md`); of `POST series/list` and `POST books/list`: `shelfId` (see "Searching on a shelf").
+  (`docs/book-search.md`); of `POST series/list` and `POST books/list`: `shelfId` (see "Searching on a shelf");
+  of `POST series/list`: `folder` (see "Folder structure").
 - `shelf_id` on `GET collections` and `GET readlists` (see "Searching on a shelf").
 - `GET books?superseded=true` (admins): the books hidden by a replacement (see "Replacing a file").
 - `GET books/{id}/file`: the CBZ the server stored for the book when there is one, else its own file; `?rendition=original` its own
@@ -419,6 +420,42 @@ filled something), `NOT_FOUND`, `FAILED` (retried later), `NOT_YET` (never looke
 - `seconds`: how long counting took. Cost: one pass over the library's books (with media, series title and ComicInfo by key) and
   one over their pages (each book's pages by primary key), both started from the library's books even without planner statistics;
   about 0.6 s for 50 000 books with 500 000 pages.
+
+## Folder structure
+
+What the folders of a library stand for, and browsing by them ([folder-structure.md](folder-structure.md)). Folders are paths relative
+to the library folder, `/` separated.
+
+### GET libraries/{id}/series-folders
+
+The folders with series in them or below them, as far as the user may see those, in natural order. `path` is `""` for the library
+folder itself, `seriesCount` counts the series directly in the folder (0 for one that only holds other folders), `author` is the
+person an author folder is named after, else `null`. **404** for a library the user may not see.
+
+```json
+[{"path": "", "seriesCount": 12, "author": null},
+ {"path": "Arleston, Christophe", "seriesCount": 2, "author": "Christophe Arleston"}]
+```
+
+The series of a folder: `POST series/list` with `{"condition": {"folder": {"operator": "is", "value": "Arleston, Christophe"}}}` (also
+`isNot`; `""` for those directly in the library folder; together with `libraryId`, since two libraries can have the same folder).
+
+### GET, PUT admin/libraries/{id}/folder-rules, POST admin/libraries/{id}/folder-rules/preview
+
+Admins only (**403** otherwise, **404** for an unknown library). `GET` answers what is stored and the folders that hold other folders
+with books: `folders` counts the folders with books below, `books` the books in it and below it.
+
+```json
+{"rules": {"topFolders": "GROUP", "marks": {"Garth Ennis": "AUTHOR", "Green Lantern/v2": "SERIES"}},
+ "folders": [{"path": "Garth Ennis", "folders": 4, "books": 31}]}
+```
+
+`PUT` stores a `rules` object as a whole and queues a scan (**204**). `topFolders` is what an unmarked folder at the top is; both take
+`GROUP`, `AUTHOR` and `SERIES`. A path that is no path inside the library, another kind or more than 5,000 marks is **400**.
+
+`POST .../preview` takes the same body and stores nothing. It answers `seriesBefore`, `seriesAfter`, and `merged` (`path`, `title`, `folders`,
+`books`), `retitled` (`path`, `before`, `after`) and `authors` (`path`, `name`, `series`). The lists are cut; `mergedCount`,
+`retitledCount` and `authorCount` count all.
 
 ## ISBN lookup
 

@@ -335,7 +335,7 @@ public sealed class ReferentialRepository(Database database) : IReferentialRepos
             if (!string.IsNullOrWhiteSpace(role)) where.Add($"x.role = {p.Add(role.Trim())}");
             // with a read list: the authors of its books (book_author), otherwise the per-series aggregation
             var source = scope.ReadListId is { } readList
-                ? $"(SELECT ba.name, ba.role, b.series_id FROM book_author ba JOIN book b ON b.id = ba.book_id JOIN readlist_book rb ON rb.book_id = b.id WHERE rb.readlist_id = {p.Add(readList)} AND b.deleted_date IS NULL)"
+                ? $"(SELECT ba.name, ba.role, b.series_id FROM {BookCreditSql.Of($"SELECT book_id FROM readlist_book WHERE readlist_id = {p.Add(readList)}")} ba JOIN book b ON b.id = ba.book_id WHERE b.deleted_date IS NULL)"
                 : "series_books_author";
             using var command = session.NewCommand($"""
                 SELECT DISTINCT x.name, x.role FROM {source} x JOIN series s ON s.id = x.series_id JOIN series_metadata sm ON sm.series_id = s.id

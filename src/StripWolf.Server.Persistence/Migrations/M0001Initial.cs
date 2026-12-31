@@ -83,6 +83,8 @@ internal static class M0001Initial
             watch_settle_seconds INTEGER NOT NULL DEFAULT 60,
             -- JSON array of the languages file names are written in (ISO 639-1 codes, see NamingLanguages); empty: "fits most"
             naming_languages TEXT NOT NULL DEFAULT '[]',
+            -- JSON object of what the folders stand for (docs/folder-structure.md, FolderRulesJson); empty: every folder with books is a series
+            folder_rules TEXT NOT NULL DEFAULT '',
             -- end of the last completed scan (the "last seen" of the files on the ignored files list)
             last_scan_date TEXT NULL,
             unavailable_date TEXT NULL,
@@ -101,6 +103,10 @@ internal static class M0001Initial
             -- the title read from the folder and its books' file names (BookNameParser, SeriesNameChooser); the metadata title
             -- follows it while that title is neither locked nor set from a file (ComicInfo)
             file_title TEXT NULL,
+            -- the folder the series lies in, relative to the library folder, '/' separated ('' at the top), and the person its author
+            -- folder is named after (library.folder_rules): the writer of its books without one (BookCreditSql)
+            folder TEXT NOT NULL DEFAULT '',
+            folder_author TEXT NULL,
             -- 1: every book of the series is an ignored file (book.ignored_reason): the series is not part of the catalogue
             ignored INTEGER NOT NULL DEFAULT 0,
             deleted_date TEXT NULL,
@@ -108,6 +114,7 @@ internal static class M0001Initial
             last_modified_date TEXT NOT NULL
         );
         CREATE UNIQUE INDEX ux_series_library_url ON series (library_id, url);
+        CREATE INDEX ix_series_folder_author ON series (folder_author) WHERE folder_author IS NOT NULL;
         CREATE INDEX ix_series_created ON series (created_date);
         CREATE INDEX ix_series_last_modified ON series (last_modified_date);
 
@@ -753,6 +760,13 @@ internal static class M0001Initial
     /// </summary>
     internal static void PatchPreRelease(DbSession session)
     {
+        if (!HasColumn(session, "series", "folder"))
+        {
+            // first: re-indexing books, which other steps do, reads folder_author. The next scan fills both.
+            session.Exec("ALTER TABLE series ADD COLUMN folder TEXT NOT NULL DEFAULT ''; ALTER TABLE series ADD COLUMN folder_author TEXT NULL;");
+            session.Exec("CREATE INDEX ix_series_folder_author ON series (folder_author) WHERE folder_author IS NOT NULL;");
+            session.Exec("ALTER TABLE library ADD COLUMN folder_rules TEXT NOT NULL DEFAULT '';");
+        }
         WidenDuplicateChoiceReasons(session);
         // moves between libraries look books up by size and time in every library
         session.Exec("DROP INDEX IF EXISTS ix_book_library_size; CREATE INDEX IF NOT EXISTS ix_book_size_time ON book (file_size, file_last_modified);");
