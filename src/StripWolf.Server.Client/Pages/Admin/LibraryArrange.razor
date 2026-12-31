@@ -1,0 +1,372 @@
+@page "/admin/libraries/{LibraryId}/arrange"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Komga
+
+<PageTitle>@Text.ArrangeFiles · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.ArrangeFiles@(_library is { } named ? ": " + named.Name : "")</h1>
+        <div class="actions">
+            <a class="btn small" href="admin/libraries"><Icon Name="back" /> @Text.AdminLibraries</a>
+        </div>
+    </div>
+    <p class="muted page-intro">@Text.ArrangeIntro</p>
+
+    @if (_arrangement is not { } arrangement)
+    {
+        @if (_failed)
+        {
+            <div class="empty" role="alert">
+                <p>@Text.ArrangeFailed</p>
+                <button type="button" class="btn" @onclick="ReloadAsync">@Text.Retry</button>
+            </div>
+        }
+        else
+        {
+            <div class="empty muted">@Text.Loading</div>
+        }
+    }
+    else
+    {
+        @if (!arrangement.Writable)
+        {
+            <div class="notice warn" data-testid="arrange-read-only">@Text.ArrangeReadOnly</div>
+        }
+        @if (arrangement.Running)
+        {
+            <div class="notice" role="status" data-testid="arrange-running">@Text.ArrangeRunning</div>
+        }
+
+        <section class="panel">
+            <h2 id="arrange-structure">@Text.ArrangeStructure</h2>
+            <div class="arrange-targets" role="radiogroup" aria-labelledby="arrange-structure">
+                @foreach (var target in Targets)
+                {
+                    var possible = target != AuthorSeries || arrangement.AuthorsPossible;
+                    <label class="check">
+                        <input type="radio" name="arrange-target" checked="@(_target == target)" disabled="@(!possible || arrangement.Running)" @onchange="() => ChooseAsync(target)" data-testid="@($"arrange-{target}")" />
+                        <span>
+                            <strong>@Text.ArrangeTarget(target)</strong>
+                            @if (target == arrangement.Target)
+                            {
+                                <span class="chip">@Text.ArrangeCurrent</span>
+                            }
+                            <small class="muted">@(possible ? Text.ArrangeTargetHint(target) : Text.ArrangeNoAuthors)</small>
+                        </span>
+                    </label>
+                }
+            </div>
+            @if (_target != arrangement.Target && !arrangement.Running)
+            {
+                <div class="btn-row">
+                    <button type="button" class="btn" disabled="@_busy" @onclick="SaveTargetAsync" data-testid="arrange-save-target"><Icon Name="check" /> @Text.ArrangeSaveTarget</button>
+                    <span class="muted small">@Text.ArrangeSaveTargetHint</span>
+                </div>
+            }
+        </section>
+
+        @if (arrangement is { Writable: true, Running: false } && _target != None)
+        {
+            <section class="panel" aria-live="polite" data-testid="arrange-plan">
+                <h2>@Text.ArrangePlan</h2>
+                @if (_plan is not { } plan)
+                {
+                    <p class="muted">@(_planFailed ? Text.ArrangePlanFailed : Text.ArrangePlanBusy)</p>
+                    @if (_planFailed)
+                    {
+                        <button type="button" class="btn" @onclick="PlanAsync">@Text.Retry</button>
+                    }
+                }
+                else
+                {
+                    @if (plan.Moves.Count == 0)
+                    {
+                        <p data-testid="arrange-nothing">@Text.ArrangeNothing</p>
+                    }
+                    else
+                    {
+                        var shown = Shown(plan);
+                        <p><strong data-testid="arrange-count">@Text.ArrangeCount(plan.Moves.Count, plan.SeriesCount)</strong> @Text.ArrangePlanHint</p>
+                        <div class="folder-find">
+                            <input type="search" placeholder="@Text.ArrangeFind" aria-label="@Text.ArrangeFind" value="@_find" @oninput="@(e => _find = e.Value as string ?? "")" data-testid="arrange-find" />
+                            <button type="button" class="btn small" @onclick="() => Leave(shown, false)">@Text.ArrangeTickAll</button>
+                            <button type="button" class="btn small" @onclick="() => Leave(shown, true)" data-testid="arrange-untick">@Text.ArrangeUntickAll</button>
+                        </div>
+                        @if (shown.Count == 0)
+                        {
+                            <div class="empty muted">@Text.NoResults</div>
+                        }
+                        <ul class="arrange-moves">
+                            @foreach (var move in shown.Take(MaxRows))
+                            {
+                                <li @key="move.SeriesId" data-testid="arrange-move">
+                                    <label>
+                                        <input type="checkbox" checked="@(!_leaveOut.Contains(move.SeriesId))" @onchange="e => Leave([move], e.Value is not true)" />
+                                        <span>
+                                            <strong>@move.Title</strong> <small class="muted">@Text.BooksCount(move.Books)</small>
+                                            @if (move.From != move.To)
+                                            {
+                                                @Places(move.From, move.To)
+                                            }
+                                            @if (move.Joins is { } joins)
+                                            {
+                                                <span class="chip">@Text.ArrangeJoins(joins)</span>
+                                            }
+                                            @if (move.LooseFiles is { Count: > 0 } loose)
+                                            {
+                                                <small class="muted">@Text.ArrangeLoose(loose.Count, move.To) @string.Join(", ", loose.Take(3))@(loose.Count > 3 ? " …" : "")</small>
+                                            }
+                                        </span>
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                        @if (shown.Count > MaxRows)
+                        {
+                            <p class="muted small">@Text.ArrangeMoreRows(shown.Count - MaxRows)</p>
+                        }
+                    }
+                    @if (plan.Problems.Count > 0)
+                    {
+                        <details class="details-block" open="@(plan.Problems.Count <= 5)" data-testid="arrange-problems">
+                            <summary>@Text.ArrangeStay(plan.Problems.Count)</summary>
+                            @Problems(plan.Problems)
+                        </details>
+                    }
+                    @if (plan.Moves.Count > 0)
+                    {
+                        var chosen = plan.Moves.Count(move => !_leaveOut.Contains(move.SeriesId));
+                        <p class="muted small">@Text.ArrangeKeeps</p>
+                        <div class="btn-row">
+                            <button type="button" class="btn primary" disabled="@(chosen == 0 || _busy)" @onclick="() => _confirming = true" data-testid="arrange-start"><Icon Name="check" /> @Text.ArrangeMove(chosen)</button>
+                        </div>
+                    }
+                }
+            </section>
+        }
+
+        @if (arrangement.Runs.Count > 0)
+        {
+            <section class="panel" data-testid="arrange-runs">
+                <h2>@Text.ArrangeRuns</h2>
+                <ul class="arrange-runs">
+                    @foreach (var run in arrangement.Runs)
+                    {
+                        <li @key="run.Id" data-testid="arrange-run">
+                            <div class="arrange-run">
+                                <span><strong>@Text.DateAndTime(run.CreatedDate)</strong> <span class="muted">@Text.ArrangeTarget(run.Target)</span><br />@Text.ArrangeRun(run, arrangement.Running)</span>
+                                @if (run.CanUndo && !arrangement.Running && arrangement.Writable)
+                                {
+                                    <button type="button" class="btn small" disabled="@_busy" @onclick="() => _undoing = run" data-testid="arrange-undo">@Text.Undo</button>
+                                }
+                            </div>
+                            @if (run.Problems.Count > 0)
+                            {
+                                <details class="details-block">
+                                    <summary>@Text.ArrangeRunProblems(run.Problems.Count)</summary>
+                                    @Problems(run.Problems)
+                                </details>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</AdminOnly>
+
+@if (_confirming && _plan is { } approved)
+{
+    var chosen = approved.Moves.Where(move => !_leaveOut.Contains(move.SeriesId)).ToList();
+    <ConfirmDialog Title="@Text.ArrangeConfirm" ConfirmLabel="@Text.ArrangeMove(chosen.Count)" Message="@Text.ArrangeConfirmMessage(chosen.Sum(move => move.Books))"
+                   OnCancel="() => _confirming = false" OnConfirm="StartAsync" />
+}
+@if (_undoing is { } undoing)
+{
+    <ConfirmDialog Title="@Text.ArrangeUndoConfirm" ConfirmLabel="@Text.Undo" Message="@Text.ArrangeUndoMessage(undoing.Moved)"
+                   OnCancel="() => _undoing = null" OnConfirm="UndoAsync" />
+}
+
+@code {
+    /// <summary>More rows than this make the page slow; the search finds the others</summary>
+    private const int MaxRows = 500;
+    private const string None = "NONE";
+    private const string Series = "SERIES";
+    private const string AuthorSeries = "AUTHOR_SERIES";
+    private static readonly string[] Targets = [Series, AuthorSeries, None];
+
+    [Parameter] public string LibraryId { get; set; } = "";
+
+    private LibraryDto? _library;
+    private ArrangementDto? _arrangement;
+    private ArrangementPlanDto? _plan;
+    private ArrangementRunDto? _undoing;
+    private readonly HashSet<string> _leaveOut = [];
+    private string _target = Series;
+    private string _find = "";
+    private bool _failed;
+    private bool _planFailed;
+    private bool _confirming;
+    private bool _busy;
+    /// <summary>Counts the plans asked for, so that one for another structure is not shown</summary>
+    private int _planned;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        _arrangement = null;
+        var token = RestartToken();
+        await TryAsync(async () => _library = (await Api.LibrariesAsync(token)).FirstOrDefault(library => library.Id == LibraryId));
+        await ReloadAsync();
+        _ = PollAsync(token);
+    }
+
+    private async Task ReloadAsync()
+    {
+        _failed = !await TryAsync(async () => _arrangement = await Api.ArrangementAsync(LibraryId, Token));
+        if (_arrangement is { } arrangement)
+        {
+            // the simple structure is what most libraries want: its list is shown right away
+            _target = arrangement.Target == None ? Series : arrangement.Target;
+            await PlanAsync();
+        }
+    }
+
+    private Task ChooseAsync(string target)
+    {
+        _target = target;
+        return PlanAsync();
+    }
+
+    private async Task PlanAsync()
+    {
+        var planned = ++_planned;
+        _plan = null;
+        _planFailed = false;
+        _leaveOut.Clear();
+        if (_target == None || _arrangement is not { Writable: true, Running: false })
+        {
+            return;
+        }
+        ArrangementPlanDto? plan = null;
+        var worked = await TryAsync(async () => plan = await Api.ArrangementPlanAsync(LibraryId, _target, Token));
+        if (planned == _planned)
+        {
+            _plan = plan;
+            _planFailed = !worked;
+        }
+    }
+
+    private List<ArrangementMoveDto> Shown(ArrangementPlanDto plan) => string.IsNullOrWhiteSpace(_find)
+        ? [.. plan.Moves]
+        : plan.Moves.Where(move => $"{move.Title}\n{move.From}\n{move.To}".Contains(_find.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private void Leave(IEnumerable<ArrangementMoveDto> moves, bool leave)
+    {
+        foreach (var move in moves)
+        {
+            if (leave)
+            {
+                _leaveOut.Add(move.SeriesId);
+            }
+            else
+            {
+                _leaveOut.Remove(move.SeriesId);
+            }
+        }
+    }
+
+    private async Task SaveTargetAsync()
+    {
+        _busy = true;
+        if (await TryAsync(() => Api.SaveArrangementTargetAsync(LibraryId, _target, Token), Text.ArrangeTargetSaved))
+        {
+            _arrangement = _arrangement! with { Target = _target };
+        }
+        _busy = false;
+    }
+
+    private async Task StartAsync()
+    {
+        _confirming = false;
+        var plan = _plan!;
+        await RunAsync(() => Api.StartArrangementAsync(LibraryId, new ArrangementStartDto(plan.Target, plan.Token, [.. _leaveOut]), Token), Text.ArrangeStarted);
+    }
+
+    private async Task UndoAsync()
+    {
+        var run = _undoing!.Id;
+        _undoing = null;
+        await RunAsync(() => Api.UndoArrangementAsync(LibraryId, run, Token), Text.ArrangeUndoStarted);
+    }
+
+    private async Task RunAsync(Func<Task> start, string started)
+    {
+        _busy = true;
+        await TryAsync(start, started);
+        // also when it was refused: the library changed since the list was made
+        await ReloadAsync();
+        _busy = false;
+    }
+
+    /// <summary>Follows the files while they are moved, and shows the new list afterwards</summary>
+    private async Task PollAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), token);
+                if (_arrangement is not { Running: true })
+                {
+                    continue;
+                }
+                try
+                {
+                    _arrangement = await Api.ArrangementAsync(LibraryId, token);
+                    if (!_arrangement.Running)
+                    {
+                        StateHasChanged();
+                        await PlanAsync();
+                    }
+                }
+                catch (Exception e) when (e is ApiException or HttpRequestException)
+                {
+                    // the next round tries again
+                }
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private static RenderFragment Places(string from, string to) => @<span class="arrange-places"><s class="muted">@from</s> → <span>@to</span></span>;
+
+    private static RenderFragment Problems(IReadOnlyList<ArrangementProblemDto> problems) =>
+        @<div>
+            <ul class="arrange-problems">
+                @foreach (var problem in problems.Take(MaxRows))
+                {
+                    <li>
+                        <strong>@problem.Title</strong>
+                        <span class="arrange-places"><span class="muted">@problem.From</span> → <span class="muted">@problem.To</span></span>
+                        <span>@Text.ArrangeProblem(problem.Problem)</span>
+                        @if (problem.Detail is { } detail)
+                        {
+                            <small class="muted">@detail</small>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (problems.Count > MaxRows)
+            {
+                <p class="muted small">@Text.FolderPreviewMore(problems.Count - MaxRows)</p>
+            }
+        </div>;
+}

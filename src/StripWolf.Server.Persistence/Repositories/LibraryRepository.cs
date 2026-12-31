@@ -19,7 +19,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
         hash_koreader, analyze_dimensions, oneshots_directory, unavailable_date, writable, write_path, convert_text_books,
         include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds, naming_languages, lookup_isbn_metadata,
         import_ocr_isbn, scan_disk_reads, scan_workers, scan_read_kilobytes, background_priority, write_details_to_files,
-        match_isbn_by_title, convert_archives, folder_rules
+        match_isbn_by_title, convert_archives, folder_rules, folder_target
         """;
 
     /// <summary>The libraries the caller can see, sorted by name. Remember Komga hides <c>root</c> from non-admins.</summary>
@@ -143,6 +143,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                 MatchIsbnByTitle = u.MatchIsbnByTitle ?? l.MatchIsbnByTitle,
                 ConvertArchives = u.ConvertArchives ?? l.ConvertArchives,
                 FolderRules = u.FolderRules ?? l.FolderRules,
+                FolderTarget = u.FolderTarget ?? l.FolderTarget,
             };
             var command = session.Command("""
                 UPDATE library SET name = $name, root = $root, import_comicinfo_book = $a1, import_comicinfo_series = $a2, import_comicinfo_collection = $a3,
@@ -155,7 +156,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                     include_text_books = $includeText, convert_solid_archives = $solid, watch_for_changes = $watch,
                     watch_settle_seconds = $settle, naming_languages = $languages, lookup_isbn_metadata = $lookup, import_ocr_isbn = $ocr, scan_disk_reads = $diskReads,
                     scan_workers = $workers, scan_read_kilobytes = $readKb, background_priority = $priority, write_details_to_files = $writeDetails,
-                    match_isbn_by_title = $matchTitle, convert_archives = $archives, folder_rules = $folderRules,
+                    match_isbn_by_title = $matchTitle, convert_archives = $archives, folder_rules = $folderRules, folder_target = $folderTarget,
                     last_modified_date = $now
                 WHERE id = $id
                 """);
@@ -171,7 +172,7 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
                 .P("$writable", c.Writable).P("$target", c.WritePath).P("$text", c.ConvertTextBooks).P("$includeText", c.IncludeTextBooks)
                 .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds)
                 .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn).P("$diskReads", c.ScanDiskReads).P("$workers", c.ScanWorkers).P("$readKb", c.ScanReadKilobytes).P("$priority", c.BackgroundPriority).P("$writeDetails", c.WriteDetailsToFiles).P("$matchTitle", c.MatchIsbnByTitle).P("$archives", c.ConvertArchives)
-                .P("$languages", JsonSerializer.Serialize(c.NamingLanguages, DataJsonContext.Default.IReadOnlyListString)).P("$folderRules", FolderRulesJson.Write(c.FolderRules)).P("$now", session.Now());
+                .P("$languages", JsonSerializer.Serialize(c.NamingLanguages, DataJsonContext.Default.IReadOnlyListString)).P("$folderRules", FolderRulesJson.Write(c.FolderRules)).P("$folderTarget", EnumNames.Of(c.FolderTarget)).P("$now", session.Now());
             command.ExecuteNonQuery();
             if (merged.IncludeTextBooks != l.IncludeTextBooks)
             {
@@ -664,5 +665,6 @@ public sealed class LibraryRepository(Database database, Application.Scanning.Li
         MatchIsbnByTitle = r.Bool(45),
         ConvertArchives = r.Bool(46),
         FolderRules = FolderRulesJson.Read(r.GetString(47)),
+        FolderTarget = EnumNames.ParseFolderTarget(r.GetString(48)),
     };
 }

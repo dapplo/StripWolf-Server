@@ -58,10 +58,14 @@ public sealed class FolderStructure(ILibraryRepository libraries, IScanRepositor
 
     /// <summary>Stores the description; the scan it queues sorts the books by it</summary>
     /// <exception cref="ServiceException">The library is unknown, or a folder is no path inside it.</exception>
-    public Task SaveAsync(string libraryId, FolderRules rules, CancellationToken cancellationToken)
+    public async Task SaveAsync(string libraryId, FolderRules rules, CancellationToken cancellationToken)
     {
         Check(rules);
-        return administration.UpdateAsync(libraryId, new LibraryUpdate { FolderRules = rules }, cancellationToken);
+        if (FolderPlanner.Problem(rules, (await LibraryAsync(libraryId, cancellationToken)).FolderTarget) is { } problem)
+        {
+            throw new ServiceException(ServiceError.Conflict, problem);
+        }
+        await administration.UpdateAsync(libraryId, new LibraryUpdate { FolderRules = rules }, cancellationToken);
     }
 
     private static void Check(FolderRules rules)

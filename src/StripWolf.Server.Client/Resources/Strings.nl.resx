@@ -3234,4 +3234,62 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="FolderSaved" xml:space="preserve"><value>Opgeslagen. De scan is gestart.</value></data>
   <data name="ByFolderHint" xml:space="preserve"><value>Door deze bibliotheek bladeren volgens de mappen</value></data>
   <data name="ByFolder" xml:space="preserve"><value>Mappen</value></data>
+  <data name="ArrangeFiles" xml:space="preserve"><value>Bestanden ordenen</value></data>
+  <data name="ArrangeFilesHint" xml:space="preserve"><value>De bestanden naar één map per serie verplaatsen, met of zonder auteursmappen, nadat je de lijst hebt goedgekeurd</value></data>
+  <data name="ArrangeIntro" xml:space="preserve"><value>Kies hoe de mappen van deze bibliotheek ingedeeld moeten zijn. Nieuwe strips volgen die indeling. Bestanden die er al zijn, verhuizen pas nadat je de lijst hieronder hebt goedgekeurd, en je kunt het ongedaan maken.</value></data>
+  <data name="ArrangeFailed" xml:space="preserve"><value>De indeling van deze bibliotheek kon niet worden geladen.</value></data>
+  <data name="ArrangeReadOnly" xml:space="preserve"><value>De server mag deze bibliotheek alleen lezen, of de map is nu niet beschikbaar. Bestanden kunnen worden geordend zodra de bibliotheek beschrijfbaar is.</value></data>
+  <data name="ArrangeRunning" xml:space="preserve"><value>Er worden bestanden verplaatst. De pagina Bibliotheken toont hoe ver het is; je kunt deze pagina verlaten.</value></data>
+  <data name="ArrangeStructure" xml:space="preserve"><value>Indeling van de mappen</value></data>
+  <data name="ArrangeCurrent" xml:space="preserve"><value>Geldt voor nieuwe strips</value></data>
+  <data name="ArrangeNoAuthors" xml:space="preserve"><value>Niet mogelijk zolang de bovenste mappen van deze bibliotheek elk als één serie zijn beschreven (‘Mapstructuur’).</value></data>
+  <data name="ArrangeSaveTarget" xml:space="preserve"><value>Alleen voor nieuwe strips gebruiken</value></data>
+  <data name="ArrangeSaveTargetHint" xml:space="preserve"><value>Er wordt geen bestand verplaatst.</value></data>
+  <data name="ArrangeTargetSaved" xml:space="preserve"><value>Opgeslagen. Nieuwe strips volgen deze indeling.</value></data>
+  <data name="ArrangePlan" xml:space="preserve"><value>Wat er zou verhuizen</value></data>
+  <data name="ArrangePlanHint" xml:space="preserve"><value>Haal het vinkje weg bij wat moet blijven waar het is.</value></data>
+  <data name="ArrangePlanBusy" xml:space="preserve"><value>De verplaatsingen worden bepaald…</value></data>
+  <data name="ArrangePlanFailed" xml:space="preserve"><value>De lijst kon niet worden gemaakt.</value></data>
+  <data name="ArrangeNothing" xml:space="preserve"><value>Alle series die kunnen verhuizen, staan al goed.</value></data>
+  <data name="ArrangeFind" xml:space="preserve"><value>Serie of map zoeken</value></data>
+  <data name="ArrangeTickAll" xml:space="preserve"><value>Getoonde aanvinken</value></data>
+  <data name="ArrangeUntickAll" xml:space="preserve"><value>Getoonde uitvinken</value></data>
+  <data name="ArrangeKeeps" xml:space="preserve"><value>Bestandsnamen blijven zoals ze zijn. Boeken houden hun leesvoortgang, details, covers en lijsten. Een coverafbeelding of notitie in de map van een serie gaat mee. Een serie die bij een andere komt, wordt daar deel van; haar zelf ingevoerde details gaan verloren, ook als je het ongedaan maakt.</value></data>
+  <data name="ArrangeConfirm" xml:space="preserve"><value>Deze bestanden verplaatsen?</value></data>
+  <data name="ArrangeStarted" xml:space="preserve"><value>De bestanden worden verplaatst.</value></data>
+  <data name="ArrangeRuns" xml:space="preserve"><value>Eerdere verplaatsingen</value></data>
+  <data name="ArrangeUndoConfirm" xml:space="preserve"><value>Bestanden terugzetten?</value></data>
+  <data name="ArrangeUndoStarted" xml:space="preserve"><value>De bestanden worden teruggezet.</value></data>
+  <data name="ArrangeTarget_SERIES" xml:space="preserve"><value>Serie</value></data>
+  <data name="ArrangeTarget_AUTHOR_SERIES" xml:space="preserve"><value>Auteur / Serie</value></data>
+  <data name="ArrangeTarget_NONE" xml:space="preserve"><value>Zoals het is</value></data>
+  <data name="ArrangeTargetHint_SERIES" xml:space="preserve"><value>Elke serie heeft haar map direct in de bibliotheek. Aanbevolen.</value></data>
+  <data name="ArrangeTargetHint_AUTHOR_SERIES" xml:space="preserve"><value>Elke serie staat in de map van haar schrijver. Een serie waarvan de schrijver niet bekend is, staat direct in de bibliotheek.</value></data>
+  <data name="ArrangeTargetHint_NONE" xml:space="preserve"><value>Er wordt niets geordend. Nieuwe series krijgen hun map direct in de bibliotheek.</value></data>
+  <data name="ArrangeCount_2" xml:space="preserve"><value>{0} van {1} zouden verhuizen.</value></data>
+  <data name="ArrangeMove_1" xml:space="preserve"><value>{0} verplaatsen</value></data>
+  <data name="ArrangeJoins_1" xml:space="preserve"><value>Komt bij ‘{0}’</value></data>
+  <data name="ArrangeLoose_1" xml:space="preserve"><value>1 los bestand komt in {0}:</value></data>
+  <data name="ArrangeLoose_2" xml:space="preserve"><value>{0} losse bestanden komen in {1}:</value></data>
+  <data name="ArrangeMoreRows_1" xml:space="preserve"><value>Nog {0}. Ook die verhuizen als je ze niet uitvinkt; via zoeken vind je ze.</value></data>
+  <data name="ArrangeStay_1" xml:space="preserve"><value>Kan niet verhuizen: {0}</value></data>
+  <data name="ArrangeConfirmMessage_1" xml:space="preserve"><value>Op de schijf te verplaatsen: {0}. De leesvoortgang blijft bewaard. Je kunt dit daarna ongedaan maken.</value></data>
+  <data name="ArrangeUndoMessage_1" xml:space="preserve"><value>De bestanden van {0} gaan terug naar waar ze waren. De indeling voor nieuwe strips blijft.</value></data>
+  <data name="ArrangeRunProblems_1" xml:space="preserve"><value>Niet of niet helemaal verplaatst: {0}</value></data>
+  <data name="ArrangeRunMoved_2" xml:space="preserve"><value>{0} van {1} verplaatst.</value></data>
+  <data name="ArrangeRunUndone_2" xml:space="preserve"><value>Ongedaan gemaakt: {0} teruggezet, {1} nog verplaatst.</value></data>
+  <data name="ArrangeRunWaiting_1" xml:space="preserve"><value>Nog te doen: {0}.</value></data>
+  <data name="ArrangeRunStopped_1" xml:space="preserve"><value>De server is eerder gestopt, niet verplaatst: {0}. De lijst hierboven biedt ze opnieuw aan.</value></data>
+  <data name="ArrangeProblem_SAME_NUMBERS" xml:space="preserve"><value>Daar staat een serie met dezelfde naam en dezelfde nummers. Het is een andere serie, of een tweede kopie.</value></data>
+  <data name="ArrangeProblem_SEVERAL_SERIES" xml:space="preserve"><value>Daar staan meerdere series met deze naam.</value></data>
+  <data name="ArrangeProblem_NAME_TAKEN" xml:space="preserve"><value>Daar staat al een bestand met dezelfde naam.</value></data>
+  <data name="ArrangeProblem_OCCUPIED" xml:space="preserve"><value>In die map staat een andere serie, die eerst moet verhuizen.</value></data>
+  <data name="ArrangeProblem_WRITE_FOLDER" xml:space="preserve"><value>Sommige boeken staan in de schrijfmap. Verplaats ze eerst naar de bibliotheek.</value></data>
+  <data name="ArrangeProblem_FOLDER_RULE" xml:space="preserve"><value>De map daar is als één serie beschreven (‘Mapstructuur’).</value></data>
+  <data name="ArrangeProblem_BUSY" xml:space="preserve"><value>Een boek ervan werd net omgezet. Probeer het later opnieuw.</value></data>
+  <data name="ArrangeProblem_GONE" xml:space="preserve"><value>De bestanden waren er niet meer.</value></data>
+  <data name="ArrangeProblem_FAILED" xml:space="preserve"><value>Sommige bestanden konden niet worden verplaatst.</value></data>
+  <data name="Maintenance_ARRANGE_FILES" xml:space="preserve"><value>Bestanden in mappen ordenen: nog {0} van {1} boeken</value></data>
+  <data name="TaskType_ArrangeFiles" xml:space="preserve"><value>Bestanden ordenen</value></data>
+  <data name="TaskHint_ArrangeFiles" xml:space="preserve"><value>Verplaatst de bestanden van een bibliotheek naar de mappen die een beheerder heeft goedgekeurd, of terug.</value></data>
 </root>

@@ -383,6 +383,14 @@ of a writable library to the same folder under its root. The server never does t
 
 It runs as `MoveIntoLibraryTask`, like `ReplaceOriginalsTask`.
 
+### Arranging files into folders
+
+An admin can have the series folders of a writable library moved into one structure (`FolderArrangement`, `docs/folder-structure.md`, "Arranging the
+files"). It is the third thing besides these two that moves files of a library, and only does what the admin approved. `FolderPlanner` in the domain works out the moves
+from the catalogue. A series is noted with all its files before the first rename, `IFolderArrangementRepository.FollowAsync` changes in one
+transaction every row that knows a file or folder by its path, and a scan of both series folders checks the result. `LibraryScanner` calls `FinishAsync`
+before it compares files, as with `WriteFolderMoves`. It runs as `ArrangeFilesTask`.
+
 ## Identity and access
 
 - **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit; Komga's `KOBO_SYNC` and `KOREADER_SYNC` are stored but have no effect) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, which is then hidden, never changed or deleted; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.

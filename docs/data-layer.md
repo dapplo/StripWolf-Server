@@ -43,7 +43,8 @@ Until the first release the schema is a single migration, `M0001Initial`, edited
 - ComicInfo values beyond Komga's (`docs/comicinfo.md`): `book_comicinfo` (one row per book whose file has a ComicInfo.xml; no row means `metadata.comicInfo = null`), `book_character`, `book_team`, `book_location` (ordered, case-insensitive names; filterable), and `media_page.page_type` (canonical ComicInfo page types separated by single spaces), `double_page`, `bookmark`. They are read-only (no lock columns): `ScanRepository.SaveComicInfoAsync` replaces the whole block, `SaveAnalysisAsync` and `ApplyPageMetadataAsync` the page data.
 - Folder structure (`docs/folder-structure.md`): `library.folder_rules` holds an admin's description as JSON; the scan writes `series.folder`
   (the folder around the series' own) and `series.folder_author`. Read the people of a book through `BookCreditSql`, never from
-  `book_author` alone, or the writer an author folder names is missing.
+  `book_author` alone, or the writer an author folder names is missing. `library.folder_target` is the structure new series follow;
+  `folder_arrangement`, `folder_arrangement_series` and `folder_arrangement_file` hold the runs that moved files into it, for the undo (10 per library).
 - Panels: `page_panel` (`docs/panels.md`), one row per page with panels, normalized text (`PanelCodec`), with the page's file name,
   CRC-32 and size so a person's panels survive a new analysis; `media.panels_read` marks books whose ACBF panels were read.
 - Conversion history: `conversion_history` (`ConversionHistoryRepository`), one row per converted or failed book with copies of its id,

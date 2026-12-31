@@ -516,7 +516,7 @@ public sealed class UploadService(
                 UploadPlacements.Series => (SeriesFolder(target), target.BaseName, target.Replaces is not null),
                 _ => (OneshotFolder(library, target.BaseName), target.BaseName, false),
             };
-            var destination = Place(library, folder, baseName, FileNameSanitizer.ExtensionOf(format), path, numbered);
+            var destination = Place(library, NewSeriesFolder(library, folder, analysis), baseName, FileNameSanitizer.ExtensionOf(format), path, numbered);
 
             return await RegisterAsync(user, target, destination, format, analysis.Pages.Count);
         }
@@ -582,7 +582,7 @@ public sealed class UploadService(
             var storedFormat = scan is null ? format : BookFormat.Cbz;
             // the stored file is not the one that arrived: remember the uploaded one's hash, so the client's file is still recognized
             var receivedHash = from == path ? null : hash ?? await comicFiles.ComputeHashAsync(path, cancellationToken);
-            var destination = Place(library, folder, baseName, FileNameSanitizer.ExtensionOf(storedFormat), from, numbered);
+            var destination = Place(library, NewSeriesFolder(library, folder, analysis), baseName, FileNameSanitizer.ExtensionOf(storedFormat), from, numbered);
             return await RegisterAsync(user, target, destination, storedFormat, analysis.Pages.Count, receivedHash);
         }
         finally
@@ -625,7 +625,7 @@ public sealed class UploadService(
             }
             var baseName = FileNameSanitizer.BookBaseName(fileName, "Book");
             folder ??= await FolderWithoutSeriesAsync(library, analysis, baseName, cancellationToken);
-            var destination = Place(library, folder, baseName, FileNameSanitizer.ExtensionOf(format), path, numbered: true);
+            var destination = Place(library, NewSeriesFolder(library, folder, analysis), baseName, FileNameSanitizer.ExtensionOf(format), path, numbered: true);
             var registered = await seriesScanner.ScanFileAsync(library, destination, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored file was not registered");
             QueueFollowUps(library);
@@ -657,7 +657,7 @@ public sealed class UploadService(
             }
             var (format, analysis) = await CheckFileAsync(library, path, size, hash, cancellationToken);
             var components = folder.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(component => FileNameSanitizer.Sanitize(component, "Imported"));
-            var destination = Place(library, string.Join('/', components), FileNameSanitizer.Sanitize(baseName, "Book"), FileNameSanitizer.ExtensionOf(format), path,
+            var destination = Place(library, NewSeriesFolder(library, string.Join('/', components), analysis), FileNameSanitizer.Sanitize(baseName, "Book"), FileNameSanitizer.ExtensionOf(format), path,
                 numbered);
             var registered = await seriesScanner.ScanFileAsync(library, destination, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored file was not registered");
@@ -822,6 +822,30 @@ public sealed class UploadService(
         return await uploads.FindSeriesUrlAsync(library.Id, folder, cancellationToken) is { } url && RelativeSeriesFolder(library, url) is { } relative
             ? relative
             : folder;
+    }
+
+    /// <summary>
+    /// Where the folder of a new series goes in a library sorted by author (<see cref="FolderTarget.AuthorSeries"/>): into the folder of the
+    /// writer its file names. Without one it goes to the top, and "Arrange files" offers the move once a catalogue knew the writer. A folder
+    /// that is there already stays.
+    /// </summary>
+    private static string? NewSeriesFolder(Library library, string? folder, BookAnalysis analysis)
+    {
+        if (library.FolderTarget != FolderTarget.AuthorSeries || string.IsNullOrEmpty(folder) || folder.Contains('/')
+            || string.Equals(folder, library.OneshotsDirectory, StringComparison.OrdinalIgnoreCase)
+            || analysis.ComicInfo is not { } info
+            || ComicInfoMapping.ToBookMetadata(info).Authors?.FirstOrDefault(author => author.Role == "writer")?.Name is not { } writer)
+        {
+            return folder;
+        }
+        var folders = LibraryFolders.Of(library);
+        if (folders.HasSeriesFolder(Path.Join(folders.Root, folder)))
+        {
+            return folder;
+        }
+        var top = new[] { folders.Root, folders.Write }.Where(Directory.Exists).SelectMany(path => Directory.EnumerateDirectories(path!)).Select(path => Path.GetFileName(path)!)
+            .Where(name => !name.StartsWith('.'));
+        return FolderPlanner.AuthorFolder(library.FolderRules, top, writer) is { } author ? author + "/" + folder : folder;
     }
 
     /// <summary>The folder of a one-shot upload: the library's one-shots folder, else a folder named after the book (never the root)</summary>

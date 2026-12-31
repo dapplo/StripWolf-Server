@@ -266,6 +266,9 @@ else
                             <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/folders")" data-testid="library-folders">
                                 <span><strong>@Text.FolderRules</strong><small>@Text.FolderRulesHint</small></span>
                             </a>
+                            <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/arrange")" data-testid="library-arrange">
+                                <span><strong>@Text.ArrangeFiles</strong><small>@Text.ArrangeFilesHint</small></span>
+                            </a>
                             <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/scan-speed")" data-testid="library-scan-speed">
                                 <span><strong>@Text.ScanSpeed</strong><small>@Text.ScanSpeedHint</small></span>
                             </a>

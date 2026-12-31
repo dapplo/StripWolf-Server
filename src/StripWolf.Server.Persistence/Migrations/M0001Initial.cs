@@ -85,6 +85,8 @@ internal static class M0001Initial
             naming_languages TEXT NOT NULL DEFAULT '[]',
             -- JSON object of what the folders stand for (docs/folder-structure.md, FolderRulesJson); empty: every folder with books is a series
             folder_rules TEXT NOT NULL DEFAULT '',
+            -- where series have their folders (docs/folder-structure.md, "Arranging the files"): NONE, SERIES or AUTHOR_SERIES
+            folder_target TEXT NOT NULL DEFAULT 'NONE',
             -- end of the last completed scan (the "last seen" of the files on the ignored files list)
             last_scan_date TEXT NULL,
             unavailable_date TEXT NULL,
@@ -766,6 +768,10 @@ internal static class M0001Initial
             session.Exec("ALTER TABLE series ADD COLUMN folder TEXT NOT NULL DEFAULT ''; ALTER TABLE series ADD COLUMN folder_author TEXT NULL;");
             session.Exec("CREATE INDEX ix_series_folder_author ON series (folder_author) WHERE folder_author IS NOT NULL;");
             session.Exec("ALTER TABLE library ADD COLUMN folder_rules TEXT NOT NULL DEFAULT '';");
+        }
+        if (!HasColumn(session, "library", "folder_target"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN folder_target TEXT NOT NULL DEFAULT 'NONE';");
         }
         WidenDuplicateChoiceReasons(session);
         // moves between libraries look books up by size and time in every library
@@ -1759,6 +1765,48 @@ internal static class M0001Initial
             source TEXT NOT NULL,
             target TEXT NOT NULL,
             PRIMARY KEY (library_id, source)
+        ) WITHOUT ROWID;
+        """;
+
+    /// <summary>
+    /// The runs that arranged a library's files, and what they moved; added in place before the first release and run on every open like
+    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string FolderArrangementSql = """
+        -- a run an admin approved (docs/folder-structure.md, "Arranging the files"); all paths are relative to the library folder, '/' separated
+        CREATE TABLE IF NOT EXISTS folder_arrangement (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            target TEXT NOT NULL,
+            created_date TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_folder_arrangement_library ON folder_arrangement (library_id, id);
+        -- a series of the run. state: WAITING, MOVING (noted before the first file moves, so the next scan finishes what a killed server
+        -- left), MOVED, LEFT (problem and detail say why), UNDOING, UNDONE. joined: its books went into another series.
+        -- mark_from: its folder was marked as one series; mark_to: the new folder got that mark
+        CREATE TABLE IF NOT EXISTS folder_arrangement_series (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            arrangement_id INTEGER NOT NULL REFERENCES folder_arrangement (id) ON DELETE CASCADE,
+            series_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            folder_from TEXT NOT NULL,
+            folder_to TEXT NOT NULL,
+            state TEXT NOT NULL,
+            joined INTEGER NOT NULL DEFAULT 0,
+            mark_from INTEGER NOT NULL DEFAULT 0,
+            mark_to INTEGER NOT NULL DEFAULT 0,
+            problem TEXT NULL,
+            detail TEXT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_folder_arrangement_series_run ON folder_arrangement_series (arrangement_id, state);
+        -- a file of it; book_id: null for a file beside the books (cover.jpg); loose: it lay outside the folder of its series (loose_book_join)
+        CREATE TABLE IF NOT EXISTS folder_arrangement_file (
+            series_move_id INTEGER NOT NULL REFERENCES folder_arrangement_series (id) ON DELETE CASCADE,
+            source TEXT NOT NULL,
+            target TEXT NOT NULL,
+            book_id TEXT NULL,
+            loose INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (series_move_id, source)
         ) WITHOUT ROWID;
         """;
 

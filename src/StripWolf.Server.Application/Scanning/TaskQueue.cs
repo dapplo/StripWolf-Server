@@ -955,3 +955,21 @@ public sealed record MoveIntoLibraryTask(string LibraryId) : ServerTask
 
     public override string? ExclusiveLibrary => LibraryId;
 }
+
+/// <summary>
+/// Move the series folders of a run an admin approved, or with <paramref name="Undo"/> back (<see cref="Libraries.FolderArrangement"/>). Not
+/// saved at a stop, like <see cref="ReplaceOriginalsTask"/>.
+/// </summary>
+public sealed record ArrangeFilesTask(string LibraryId, long ArrangementId, bool Undo = false) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => KeyOf(LibraryId);
+
+    /// <summary>A person asked for it: at once, but not beside a scan of the library</summary>
+    public override bool Immediate => true;
+
+    public override string? ExclusiveLibrary => LibraryId;
+
+    public static string KeyOf(string libraryId) => "arrange-files:" + libraryId;
+}

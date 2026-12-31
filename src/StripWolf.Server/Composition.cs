@@ -165,6 +165,7 @@ public static class Composition
         services.AddSingleton<IMissingBooksRepository, MissingBooksRepository>();
         services.AddSingleton<IFileWriteRepository, FileWriteRepository>();
         services.AddSingleton<IWriteFolderRepository, WriteFolderRepository>();
+        services.AddSingleton<IFolderArrangementRepository, FolderArrangementRepository>();
         services.AddSingleton<IBookHashRepository, BookHashRepository>();
         services.AddSingleton<IHelperRepository, HelperRepository>();
 
@@ -340,6 +341,7 @@ public static class Composition
         services.AddSingleton<StripWolf.Server.Application.Libraries.LibraryAttentionService>();
         services.AddSingleton<StripWolf.Server.Application.Libraries.LibraryAdministration>();
         services.AddSingleton<StripWolf.Server.Application.Libraries.FolderStructure>();
+        services.AddSingleton<StripWolf.Server.Application.Libraries.FolderArrangement>();
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());

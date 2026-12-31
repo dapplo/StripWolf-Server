@@ -56,7 +56,62 @@ public static class FolderStructureEndpoints
             await structure.SaveAsync(id, await RulesAsync(context), context.RequestAborted);
             return TypedResults.NoContent();
         });
+
+        MapArrangement(app.MapGroup(Api.AdminPrefix + "/libraries/{id}/arrangement").RequireAuthorization(Policies.Admin));
     }
+
+    /// <summary>Moving the files into a structure (docs/folder-structure.md, "Arranging the files")</summary>
+    private static void MapArrangement(RouteGroupBuilder admin)
+    {
+        admin.MapGet("", async (string id, HttpContext context, FolderArrangement arrangement) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var overview = await arrangement.GetAsync(id, context.RequestAborted);
+            var library = overview.Library;
+            return TypedResults.Ok(new ArrangementDto(EnumNames.Of(library.FolderTarget), library is { Writable: true, Unavailable: false },
+                FolderPlanner.Problem(library.FolderRules, FolderTarget.AuthorSeries) is null, overview.Running, overview.Runs.Select(run => new ArrangementRunDto(
+                    run.Id, EnumNames.Of(run.Target), run.CreatedDate, run.Series.Count,
+                    run.Series.Count(series => series.State is SeriesMoveStates.Waiting or SeriesMoveStates.Moving),
+                    run.Series.Count(series => series.State is SeriesMoveStates.Moved or SeriesMoveStates.Undoing),
+                    run.Series.Count(series => series.State == SeriesMoveStates.Undone),
+                    run.Id == overview.UndoableRun,
+                    run.Series.Where(series => series.Problem is not null)
+                        .Select(series => new ArrangementProblemDto(series.Title, series.From, series.To, series.Problem!, series.Detail)).ToList())).ToList()));
+        });
+
+        admin.MapGet("/plan", async (string id, HttpContext context, FolderArrangement arrangement) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var plan = await arrangement.PlanAsync(id, Target(context.Request.Query["target"]), context.RequestAborted);
+            return TypedResults.Ok(new ArrangementPlanDto(EnumNames.Of(plan.Target), plan.Token, plan.SeriesCount,
+                plan.Moves.Where(move => move.Problem is null).Select(move => new ArrangementMoveDto(move.SeriesId, move.Title, move.From, move.To, move.Files.Count,
+                    move.Files.Where(file => file.Loose).Select(file => file.Source).ToList(), move.Joins)).ToList(),
+                plan.Moves.Where(move => move.Problem is not null).Select(move => new ArrangementProblemDto(move.Title, move.From, move.To, move.Problem!, null)).ToList()));
+        });
+
+        admin.MapPut("", async (string id, HttpContext context, FolderArrangement arrangement) =>
+        {
+            await arrangement.SaveTargetAsync(id, Target((await Http.ReadJsonAsync<ArrangementTargetDto>(context)).Target), context.RequestAborted);
+            return TypedResults.NoContent();
+        });
+
+        // both in the background (202)
+        admin.MapPost("", async (string id, HttpContext context, FolderArrangement arrangement) =>
+        {
+            var body = await Http.ReadJsonAsync<ArrangementStartDto>(context);
+            await arrangement.StartAsync(id, Target(body.Target), body.Token ?? "", body.LeaveOut ?? [], context.RequestAborted);
+            return TypedResults.Accepted((string?)null);
+        });
+        admin.MapPost("/{run:long}/undo", async (string id, long run, HttpContext context, FolderArrangement arrangement) =>
+        {
+            await arrangement.UndoAsync(id, run, context.RequestAborted);
+            return TypedResults.Accepted((string?)null);
+        });
+    }
+
+    private static FolderTarget Target(string? name) => EnumNames.ParseFolderTarget(name) is var target && EnumNames.Of(target) == name
+        ? target
+        : throw ServiceException.BadRequest("The structure is NONE, SERIES or AUTHOR_SERIES");
 
     private static async Task<FolderRules> RulesAsync(HttpContext context)
     {

@@ -72,6 +72,9 @@ public static class MaintenanceTasks
 
     /// <summary>Moving the books in the write folder into the library's root, because an admin asked for it</summary>
     public const string MoveIntoLibrary = "MOVE_INTO_LIBRARY";
+
+    /// <summary>Moving series folders where the library's structure wants them, or back, because an admin asked for it</summary>
+    public const string ArrangeFiles = "ARRANGE_FILES";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressDto.Phase"/>), in this order</summary>

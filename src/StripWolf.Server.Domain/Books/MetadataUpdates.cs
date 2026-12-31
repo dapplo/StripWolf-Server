@@ -79,6 +79,20 @@ public static class EnumNames
         _ => FolderKind.Group,
     };
 
+    public static string Of(FolderTarget value) => value switch
+    {
+        FolderTarget.Series => "SERIES",
+        FolderTarget.AuthorSeries => "AUTHOR_SERIES",
+        _ => "NONE",
+    };
+
+    public static FolderTarget ParseFolderTarget(string? value) => value switch
+    {
+        "SERIES" => FolderTarget.Series,
+        "AUTHOR_SERIES" => FolderTarget.AuthorSeries,
+        _ => FolderTarget.None,
+    };
+
     public static SeriesCover ParseSeriesCover(string? value) => value switch
     {
         "FIRST_UNREAD_OR_FIRST" => SeriesCover.FirstUnreadOrFirst,
