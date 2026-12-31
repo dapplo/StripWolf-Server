@@ -52,10 +52,15 @@ public class OriginalsServerTests
                 .ToDictionary(book => book!["name"]!.GetValue<string>(), book => book!["id"]!.GetValue<string>());
 
         /// <summary>The books the search finds whose original was replaced</summary>
-        public async Task<List<string>> ReplacedAsync()
+        public Task<List<string>> ReplacedAsync() => FindAsync(new { originalReplaced = new { @operator = "isTrue" } });
+
+        /// <summary>The books the search finds of which the server made a CBZ, or made none</summary>
+        public Task<List<string>> ConvertedAsync(bool converted = true) => FindAsync(new { converted = new { @operator = converted ? "isTrue" : "isFalse" } });
+
+        private async Task<List<string>> FindAsync(object condition)
         {
             using var response = await Client.PostAsJsonAsync($"{Books}/list?sort=metadata.title,asc",
-                new { condition = new { originalReplaced = new { @operator = "isTrue" } } }, Ct);
+                new { condition }, Ct);
             return (await TestServer.JsonAsync(response))["content"]!.AsArray().Select(book => book!["name"]!.GetValue<string>()).Order().ToList();
         }
 
@@ -113,11 +118,14 @@ public class OriginalsServerTests
         Assert.Equal((2, 1, 0), (originals!["books"]!.GetValue<int>(), originals["smallerCopies"]!.GetValue<int>(), originals["readOnlyBooks"]!.GetValue<int>()));
         Assert.Equal(new[] { "Aldebaran 1.pdf", "Aldebaran 2.cbr" }.Sum(file => new FileInfo(Path.Combine(setup.Series, file)).Length), originals["originalBytes"]!.GetValue<long>());
         Assert.Empty(await setup.ReplacedAsync());
+        Assert.Equal(converted, await setup.ConvertedAsync());
         Assert.Equal(HttpStatusCode.Accepted, await setup.ReplaceAsync());
 
         async Task CheckAsync()
         {
             Assert.Equal(converted, await setup.ReplacedAsync());
+            Assert.Equal(converted, await setup.ConvertedAsync());
+            Assert.Equal(["Aldebaran 3"], await setup.ConvertedAsync(false));
             Assert.Equal(["Aldebaran 1.cbz", "Aldebaran 2.cbz", "Aldebaran 3.cbz"], Directory.GetFiles(setup.Series).Select(Path.GetFileName).Order());
             Assert.Empty(Directory.Exists(setup.Stored) ? Directory.GetFiles(setup.Stored) : []);
             Assert.Equal(ids, await setup.IdsAsync());

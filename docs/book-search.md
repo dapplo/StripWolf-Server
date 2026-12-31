@@ -68,8 +68,8 @@ Books only (400 for series, as Komga answers 400 for any of them). `greaterThan`
 | `fileSize` | `is`, `isNot`, `greaterThan`, `lessThan` | the file size in bytes |
 | `fileFormat` | `is`, `isNot` | `CBZ`, `CBR`, `CB7`, `CBT`, `PDF`, `EPUB`, `ACBF`, by the detected media type |
 | `solid` | `isTrue`, `isFalse` | a solid RAR or 7z archive |
-| `converted` | `isTrue`, `isFalse` | the server keeps a CBZ it made of the book beside the original |
-| `originalReplaced` | `isTrue`, `isFalse` | such a CBZ took the original's place ("Replace originals") |
+| `converted` | `isTrue`, `isFalse` | the server made a CBZ of the book: it lies beside the original or took its place |
+| `originalReplaced` | `isTrue`, `isFalse` | that CBZ took the original's place ("Replace originals"); with `converted` true and this false: the books still to replace |
 | `uploaded` | `isTrue`, `isFalse` | stored through an upload |
 | `doublePage` | `isTrue`, `isFalse` | at least one page is a declared double page |
 

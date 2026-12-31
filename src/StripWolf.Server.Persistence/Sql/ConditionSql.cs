@@ -88,6 +88,9 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
         return condition.Operator == SearchOperator.Is ? predicate : "NOT " + predicate;
     }
 
+    /// <summary>The server's CBZ took the place of the book's original</summary>
+    private const string OriginalReplaced = "SELECT 1 FROM book_file_write x WHERE x.book_id = b.id AND x.original_replaced_date IS NOT NULL";
+
     private static string Exists(string subquery, bool exists) => (exists ? "EXISTS (" : "NOT EXISTS (") + subquery + ")";
 
     private string Boolean(BooleanCondition condition)
@@ -106,9 +109,12 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
             SearchField.Manga when !IsSeries => Exists("SELECT 1 FROM book_comicinfo x WHERE x.book_id = b.id AND x.manga IN ('Yes', 'YesAndRightToLeft')", condition.Value),
             SearchField.BlackAndWhite when !IsSeries => Exists("SELECT 1 FROM book_comicinfo x WHERE x.book_id = b.id AND x.black_and_white = 'Yes'", condition.Value),
             SearchField.Solid when !IsSeries => condition.Value ? "md.solid = 1" : "md.solid = 0",
-            SearchField.Converted when !IsSeries => condition.Value ? "b.converted_file IS NOT NULL" : "b.converted_file IS NULL",
+            // a CBZ beside the original, or one that took its place
+            SearchField.Converted when !IsSeries => condition.Value
+                ? $"(b.converted_file IS NOT NULL OR {Exists(OriginalReplaced, true)})"
+                : $"(b.converted_file IS NULL AND {Exists(OriginalReplaced, false)})",
             SearchField.OriginalReplaced when !IsSeries =>
-                Exists("SELECT 1 FROM book_file_write x WHERE x.book_id = b.id AND x.original_replaced_date IS NOT NULL", condition.Value),
+                Exists(OriginalReplaced, condition.Value),
             SearchField.Uploaded when !IsSeries => condition.Value ? "b.uploaded_date IS NOT NULL" : "b.uploaded_date IS NULL",
             SearchField.DoublePage when !IsSeries => Exists("SELECT 1 FROM media_page x WHERE x.book_key = b.book_key AND x.double_page = 1", condition.Value),
             _ => throw Unsupported(condition.Field),
