@@ -1,0 +1,42 @@
+@inherits SetupStep
+
+@if (_users is null)
+{
+    <div class="spinner"></div>
+}
+else
+{
+    <ul class="setup-libraries" aria-label="@Text.AdminUsers" data-testid="setup-users">
+        @foreach (var user in _users)
+        {
+            <li><Icon Name="account" /> <strong>@user.Email</strong> @(user.Id == Session.User?.Id ? $"({Text.You})" : "")</li>
+        }
+    </ul>
+}
+<button type="button" class="btn" @onclick="() => _adding = true" data-testid="setup-add-user"><Icon Name="plus" /> @Text.NewUser</button>
+<p class="hint">@Text.WizardPeopleHint</p>
+
+@if (_adding)
+{
+    <UserEditor OnClose="() => _adding = false" OnSaved="LoadAsync" OnCreatedWithoutPassword="ShowLinkAsync" />
+}
+@if (_link is { } link)
+{
+    <SetupLinkDialog Email="@link.Email" Link="link.Link" OnClose="() => _link = null" />
+}
+
+@code {
+    private List<UserDto>? _users;
+    private bool _adding;
+    private (string Email, SetupLinkDto Link)? _link;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await TryAsync(async () => _users = [.. (await Api.UsersAsync(Token)).OrderBy(user => user.Email, StringComparer.OrdinalIgnoreCase)]);
+        _users ??= [];
+    }
+
+    private Task ShowLinkAsync(UserDto user) => TryAsync(async () => _link = (user.Email, await Api.CreateSetupLinkAsync(user.Id)));
+}

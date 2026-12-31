@@ -2010,6 +2010,22 @@ The daily database cleanup (`docs/architecture.md`, "Daily maintenance"), shown 
 every free page (the daily run only from a quarter of the file and 8 MiB on). Answers 202 with the status above (`queued` true).
 Asking again while one waits does not queue a second one.
 
+## Setup wizard
+
+How far the browser's setup wizard of a new server is (`docs/features.md`, "Setup wizard"). The wizard saves what it asks for with the
+ordinary endpoints (`admin/libraries`, `admin/settings`, `admin/users`); only this mark is its own. `Cache-Control: no-store`.
+
+### GET admin/server/setup
+
+`FirstSetupDto`: `state` and `step`. `state` is `NEW` (no library yet and nobody began the wizard: the browser opens it for an admin),
+`STARTED` (begun and not finished: the home page offers to go on at `step`) or `DONE` (finished or skipped, or the server had a
+library already without it). `step` is null unless `STARTED`.
+
+### PUT admin/server/setup
+
+`{ "state": "STARTED", "step": "library" }` remembers the step (1 to 40 lower case letters, the client's own name for it),
+`{ "state": "DONE" }` ends the wizard. Answers the new state; 400 for anything else.
+
 ## Recent lists
 
 The recently added books, recently added series and recently updated series, as the browser's home page shows them (feature

@@ -1,0 +1,6 @@
+@inherits LayoutComponentBase
+@* The setup wizard: signed in, but without the navigation, so there is one thing to do at a time *@
+<main id="main">
+    <AuthGate>@Body</AuthGate>
+</main>
+<ToastHost />

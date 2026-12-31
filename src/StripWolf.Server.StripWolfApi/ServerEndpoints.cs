@@ -12,6 +12,7 @@ namespace StripWolf.Server.StripWolfApi;
 /// last cleanup) and <c>POST server/database/cleanup</c> (runs the daily cleanup at once and gives back every free page).
 /// The recently added and updated lists (docs/stripwolf-api.md, "Recent lists"): <c>GET server/recent-lists</c> (when they were
 /// cleared), <c>POST server/recent-lists/clear</c> and <c>POST server/recent-lists/restore</c>.
+/// The setup wizard (docs/stripwolf-api.md, "Setup wizard"): <c>GET</c> and <c>PUT server/setup</c> (how far it is).
 /// </summary>
 public static class ServerEndpoints
 {
@@ -66,6 +67,25 @@ public static class ServerEndpoints
             return TypedResults.Ok(new RecentListsDto(null));
         });
 
+        group.MapGet("/setup", async (HttpContext context, FirstSetup setup) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(ToDto(await setup.GetAsync(context.RequestAborted)));
+        });
+
+        group.MapPut("/setup", async (HttpContext context, FirstSetup setup) =>
+        {
+            var body = await Http.ReadJsonAsync<FirstSetupDto>(context);
+            await (body.State switch
+            {
+                FirstSetupStates.Started => setup.StartAsync(body.Step, context.RequestAborted),
+                FirstSetupStates.Done => setup.FinishAsync(context.RequestAborted),
+                _ => throw ServiceException.BadRequest($"state must be {FirstSetupStates.Started} or {FirstSetupStates.Done}"),
+            });
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(ToDto(await setup.GetAsync(context.RequestAborted)));
+        });
+
         group.MapGet("/update", (HttpContext context, UpdateService updates) =>
         {
             context.Response.Headers.CacheControl = "no-store";
@@ -83,6 +103,13 @@ public static class ServerEndpoints
             TypedResults.Accepted((string?)null, ToDto(updates.StartInstall(request.Version ?? ""))))
             .RequirePasswordOrSession();
     }
+
+    private static FirstSetupDto ToDto(FirstSetupStatus status) => new(status.State switch
+    {
+        FirstSetupState.New => FirstSetupStates.New,
+        FirstSetupState.Started => FirstSetupStates.Started,
+        _ => FirstSetupStates.Done,
+    }, status.Step);
 
     private static UpdateStatusDto ToDto(UpdateStatus status) => new(
         status.CurrentVersion,

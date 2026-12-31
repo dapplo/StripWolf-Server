@@ -88,6 +88,32 @@ public sealed class Session
         }
     }
 
+    /// <summary>Admins: how far the setup wizard of the server is; null when that is not known</summary>
+    public FirstSetupDto? FirstSetup { get; private set; }
+
+    /// <summary>Takes the state the wizard saved</summary>
+    public void NoteFirstSetup(FirstSetupDto setup)
+    {
+        FirstSetup = setup;
+        Changed?.Invoke();
+    }
+
+    private async Task LoadFirstSetupAsync()
+    {
+        if (!IsAdmin)
+        {
+            return;
+        }
+        try
+        {
+            FirstSetup = await _api.FirstSetupAsync();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // a network hiccup: the wizard is not offered
+        }
+    }
+
     /// <summary>Raised when the user or the libraries change</summary>
     public event Action? Changed;
 
@@ -129,11 +155,19 @@ public sealed class Session
     public async Task SetUserAsync(UserDto user)
     {
         User = user;
-        await ReloadLibrariesAsync();
+        // both before anybody is told: the first page decides with them whether a new server opens the setup wizard
+        await Task.WhenAll(LoadLibrariesAsync(), LoadFirstSetupAsync());
+        Changed?.Invoke();
         await RefreshBackupsAsync();
     }
 
     public async Task ReloadLibrariesAsync()
+    {
+        await LoadLibrariesAsync();
+        Changed?.Invoke();
+    }
+
+    private async Task LoadLibrariesAsync()
     {
         try
         {
@@ -143,7 +177,6 @@ public sealed class Session
         {
             // keeps the list it has: a busy or restarting server is no reason to show "No libraries yet"
         }
-        Changed?.Invoke();
     }
 
     public string LibraryName(string id) => Libraries.FirstOrDefault(l => l.Id == id)?.Name ?? "";
@@ -169,6 +202,7 @@ public sealed class Session
     private void Clear()
     {
         User = null;
+        FirstSetup = null;
         Libraries = [];
         Changed?.Invoke();
     }

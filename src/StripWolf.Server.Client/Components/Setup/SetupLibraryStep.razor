@@ -1,0 +1,127 @@
+@inherits SetupStep
+
+@if (Session.Libraries.Count > 0)
+{
+    <ul class="setup-libraries" aria-label="@Text.Libraries" data-testid="setup-libraries">
+        @foreach (var library in Session.Libraries)
+        {
+            <li><Icon Name="check" /> <strong>@library.Name</strong></li>
+        }
+    </ul>
+    <p class="hint">@Text.WizardLibraryMore</p>
+}
+@if (_error is not null) { <p class="form-error" role="alert" data-testid="setup-error">@_error</p> }
+<div class="field">
+    <label for="setup-root">@Text.WizardFolder</label>
+    <div class="path-input"><input id="setup-root" @bind="_root" @bind:event="oninput" @bind:after="FollowName" maxlength="1000" placeholder="/comics" spellcheck="false" aria-describedby="setup-root-hint" data-testid="setup-root" />
+        <button type="button" class="btn small" title="@Text.BrowseFoldersLabel" aria-expanded="@(_browse ? "true" : "false")" @onclick="() => _browse = !_browse" data-testid="setup-browse"><Icon Name="folder" /> @Text.BrowseFolders</button></div>
+    @if (_browse)
+    {
+        <FolderPicker What="@Text.Root.ToLowerInvariant()" Start="@_root" TestId="setup-folders" OnPicked="Pick" OnClose="() => _browse = false" />
+    }
+    <span id="setup-root-hint" class="hint">@Text.WizardFolderHint</span>
+</div>
+<div class="field">
+    <label for="setup-name">@Text.Name</label>
+    <input id="setup-name" @bind="_name" @bind:event="oninput" @bind:after="() => _named = true" maxlength="200" aria-describedby="setup-name-hint" data-testid="setup-name" />
+    <span id="setup-name-hint" class="hint">@Text.WizardNameHint</span>
+</div>
+<fieldset aria-describedby="setup-languages-hint">
+    <legend>@Text.WizardLanguages</legend>
+    <div class="check-row">
+        @foreach (var code in Text.NamingLanguageCodes)
+        {
+            <label class="check"><input type="checkbox" checked="@_languages.Contains(code)" @onchange="e => ToggleLanguage(code, e.Value is true)" data-testid="@("setup-language-" + code)" /> @Text.NamingLanguage(code)</label>
+        }
+    </div>
+    <span id="setup-languages-hint" class="hint">@Text.WizardLanguagesHint</span>
+</fieldset>
+<button type="button" class="btn small" disabled="@(_busy || _root.Trim().Length == 0)" @onclick="AddAsync" data-testid="setup-add-library"><Icon Name="plus" /> @Text.WizardAddAnother</button>
+
+@code {
+    private string _root = "", _name = "";
+    private bool _named, _busy, _browse = true;
+    private readonly HashSet<string> _languages = new(StringComparer.Ordinal);
+    private string? _error;
+
+    /// <summary>A library was created, with its id</summary>
+    [Parameter] public EventCallback<string> OnCreated { get; set; }
+
+    // Next: creates the library in the form; an empty form is fine once there is a library
+    public override Task<bool> SaveAsync()
+    {
+        if (_root.Trim().Length > 0)
+        {
+            return CreateAsync();
+        }
+        _error = Session.Libraries.Count == 0 ? Text.WizardFolderNeeded : null;
+        StateHasChanged();
+        return Task.FromResult(_error is null);
+    }
+
+    private Task AddAsync() => CreateAsync();
+
+    private async Task<bool> CreateAsync()
+    {
+        var name = _name.Trim();
+        if (name.Length == 0)
+        {
+            _error = Text.WizardNameNeeded;
+            StateHasChanged();
+            return false;
+        }
+        (_busy, _error) = (true, null);
+        try
+        {
+            // The other options keep the API's defaults, except read lists from ComicInfo.xml, which are off for a new library here as in
+            // the library editor. The first scan starts at once; the next steps change the library while it runs.
+            var library = await Api.CreateLibraryAsync(new LibraryCreationDto
+            {
+                Name = name, Root = _root.Trim(), ImportComicInfoReadList = false,
+                NamingLanguages = [.. Text.NamingLanguageCodes.Where(_languages.Contains)],
+            });
+            await Session.ReloadLibrariesAsync();
+            await OnCreated.InvokeAsync(library.Id);
+            (_root, _name, _named, _browse) = ("", "", false, false);
+            return true;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = Message(e);
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Pick(string path)
+    {
+        (_root, _browse) = (path, false);
+        FollowName();
+    }
+
+    /// <summary>The library is called like its folder until somebody types a name</summary>
+    private void FollowName()
+    {
+        _error = null;
+        if (!_named)
+        {
+            _name = SetupSteps.NameOf(_root);
+        }
+    }
+
+    private void ToggleLanguage(string code, bool on)
+    {
+        if (on)
+        {
+            _languages.Add(code);
+        }
+        else
+        {
+            _languages.Remove(code);
+        }
+    }
+}

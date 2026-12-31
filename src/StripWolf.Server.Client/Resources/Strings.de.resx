@@ -820,7 +820,7 @@
   <data name="ShowReplacement" xml:space="preserve"><value>Ersatz anzeigen</value></data>
   <data name="UploadedOn" xml:space="preserve"><value>Hochgeladen</value></data>
   <data name="ConnectApp" xml:space="preserve"><value>Die StripWolf-App verbinden</value></data>
-  <data name="ConnectAppIntro" xml:space="preserve"><value>Scanne den QR-Code mit der StripWolf-App oder gib den kurzen Code in der App ein. Die App bekommt einen eigenen API-Schlüssel für dieses Konto; du kannst ihn unten jederzeit widerrufen.</value></data>
+  <data name="ConnectAppIntro" xml:space="preserve"><value>Scanne den QR-Code mit der StripWolf-App oder gib den kurzen Code in der App ein. Die App bekommt einen eigenen API-Schlüssel für dieses Konto; du kannst ihn auf deiner Kontoseite jederzeit widerrufen.</value></data>
   <data name="ServerAddress" xml:space="preserve"><value>Serveradresse für die App</value></data>
   <data name="ServerAddressHint" xml:space="preserve"><value>Die Adresse, über die dein Telefon diesen Server erreicht. Ändere sie, wenn die App sich von woanders verbindet, z. B. über ein VPN oder eine Domain.</value></data>
   <data name="DeviceNameOptional" xml:space="preserve"><value>Gerätename (optional)</value></data>
@@ -3117,4 +3117,70 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="HistoryPages_2" xml:space="preserve"><value>Seiten {0}–{1}</value></data>
   <data name="Today" xml:space="preserve"><value>Heute</value></data>
   <data name="Yesterday" xml:space="preserve"><value>Gestern</value></data>
+  <data name="WizardTitle" xml:space="preserve"><value>StripWolf einrichten</value></data>
+  <data name="WizardStep_2" xml:space="preserve"><value>Schritt {0} von {1}</value></data>
+  <data name="WizardSkipAll" xml:space="preserve"><value>Einrichtung überspringen</value></data>
+  <data name="WizardSkipStep" xml:space="preserve"><value>Schritt überspringen</value></data>
+  <data name="WizardStart" xml:space="preserve"><value>Los geht’s</value></data>
+  <data name="WizardContinue" xml:space="preserve"><value>Weiter</value></data>
+  <data name="WizardSaveNext" xml:space="preserve"><value>Speichern und weiter</value></data>
+  <data name="WizardToComics" xml:space="preserve"><value>Zu meinen Comics</value></data>
+  <data name="WizardOpen" xml:space="preserve"><value>Schritt für Schritt einrichten</value></data>
+  <data name="WizardOpenHint" xml:space="preserve"><value>Geht die wichtigsten Einstellungen noch einmal durch. Es ändert sich nichts, bis du einen Schritt speicherst.</value></data>
+  <data name="WizardUnfinished" xml:space="preserve"><value>Die Einrichtung dieses Servers ist noch nicht abgeschlossen.</value></data>
+  <data name="WizardPointComics" xml:space="preserve"><value>Sag StripWolf, wo deine Comics liegen. Es liest sie sofort ein, während du weitermachst.</value></data>
+  <data name="WizardPointDefaults" xml:space="preserve"><value>Jeder Schritt beginnt mit Werten, die für die meisten Server passen. Wenn du unsicher bist, lass sie so.</value></data>
+  <data name="WizardPointLater" xml:space="preserve"><value>Du kannst jeden Schritt überspringen und alles später ändern.</value></data>
+  <data name="WizardLibraryMore" xml:space="preserve"><value>Füge eine weitere Bibliothek hinzu oder geh weiter zum nächsten Schritt.</value></data>
+  <data name="WizardFolder" xml:space="preserve"><value>Ordner mit deinen Comics</value></data>
+  <data name="WizardFolderHint" xml:space="preserve"><value>Der Ordner, wie ihn der Server sieht. In Docker sind das die Ordner, die du in den Container eingebunden hast (Volumes); fehlt hier einer, muss er zuerst dort hinzugefügt werden.</value></data>
+  <data name="WizardFolderNeeded" xml:space="preserve"><value>Wähle einen Ordner oder überspring diesen Schritt.</value></data>
+  <data name="WizardNameHint" xml:space="preserve"><value>So heißt die Bibliothek im Menü.</value></data>
+  <data name="WizardNameNeeded" xml:space="preserve"><value>Gib der Bibliothek einen Namen.</value></data>
+  <data name="WizardLanguages" xml:space="preserve"><value>Sprachen dieser Comics</value></data>
+  <data name="WizardLanguagesHint" xml:space="preserve"><value>Hilft, Titel und Nummern aus den Dateinamen zu lesen (Band 3, Tome 3, Vol. 3). Kreuze nichts an, wenn du unsicher bist: Das passt für die meisten Sammlungen.</value></data>
+  <data name="WizardAddAnother" xml:space="preserve"><value>Anlegen und noch eine hinzufügen</value></data>
+  <data name="WizardFilesReadOnly" xml:space="preserve"><value>Nein, nur lesen</value></data>
+  <data name="WizardFilesReadOnlyHint" xml:space="preserve"><value>Die sicherste Wahl: In diesem Ordner ändert sich nie etwas. Du kannst alles lesen, aber keine Comics hochladen.</value></data>
+  <data name="WizardFilesExtra" xml:space="preserve"><value>Ja, aber in einem eigenen Ordner</value></data>
+  <data name="WizardFilesExtraHint" xml:space="preserve"><value>Uploads und umgewandelte Comics kommen in einen zweiten Ordner, den Schreibordner. Deine Originale bleiben unberührt, und die neuen Comics erscheinen trotzdem in dieser Bibliothek.</value></data>
+  <data name="WizardFilesExtraPlaceholder" xml:space="preserve"><value>/library/comics</value></data>
+  <data name="WizardFilesExtraNeeded_1" xml:space="preserve"><value>{0}: Wähle den eigenen Ordner oder eine andere Antwort.</value></data>
+  <data name="WizardFilesWritable" xml:space="preserve"><value>Ja, im Ordner selbst</value></data>
+  <data name="WizardFilesWritableHint" xml:space="preserve"><value>Uploads kommen direkt in deinen Comic-Ordner, und du kannst Doppelte im Browser löschen. StripWolf löscht oder ersetzt nichts von selbst.</value></data>
+  <data name="WizardConvertHint" xml:space="preserve"><value>PDFs und EPUBs öffnen sich dann schneller und funktionieren in jedem Leseprogramm. Die Kopien brauchen Speicherplatz; die Originale bleiben.</value></data>
+  <data name="WizardDetailsAlways" xml:space="preserve"><value>Details, die in den Dateien selbst stehen (ComicInfo.xml), werden immer zuerst verwendet. Die Suchen unten helfen bei Comics, die keine haben.</value></data>
+  <data name="WizardBarcode" xml:space="preserve"><value>Den Strichcode auf dem Umschlag lesen</value></data>
+  <data name="WizardBarcodeHint" xml:space="preserve"><value>Findet die ISBN oder den UPC, die Nummer, die einen Comic eindeutig bezeichnet. Läuft auf diesem Server im Hintergrund.</value></data>
+  <data name="WizardLookup" xml:space="preserve"><value>Fehlende Details online nachschlagen</value></data>
+  <data name="WizardLookupHint" xml:space="preserve"><value>Ergänzt Titel, Mitwirkende und Zusammenfassung aus Nationalbibliotheken, Open Library und Google Books. Gesendet wird nur die ISBN oder der UPC, nichts über dich oder deine Dateien. Was du selbst bearbeitest, bleibt immer.</value></data>
+  <data name="WizardOcr" xml:space="preserve"><value>Das Kleingedruckte lesen, wenn es keinen Strichcode gibt</value></data>
+  <data name="WizardOcrHint" xml:space="preserve"><value>Texterkennung (OCR) sucht die ISBN im Impressum. Findet mehr, beschäftigt einen kleinen Server bei einer großen Sammlung aber tagelang und braucht etwa 200 MB Speicher. Läuft auf diesem Server.</value></data>
+  <data name="WizardKeys" xml:space="preserve"><value>Mit eigenen kostenlosen Konten mehr finden (optional)</value></data>
+  <data name="WizardKeysHint" xml:space="preserve"><value>Metron kennt amerikanische Einzelhefte, die einen UPC statt einer ISBN haben. Mit einem eigenen Schlüssel beantwortet Google Books mehr Anfragen pro Tag.</value></data>
+  <data name="WizardPeopleHint" xml:space="preserve"><value>Alle haben ihren eigenen Lesefortschritt, und du bestimmst, welche Bibliotheken sie sehen. Lass das Passwort leer, dann bekommst du einen Link zum Weitergeben, mit dem sie ihr eigenes wählen.</value></data>
+  <data name="WizardNoLibrary" xml:space="preserve"><value>Es gibt noch keine Bibliothek, also auch nichts zu lesen. Hier kannst du eine hinzufügen:</value></data>
+  <data name="WizardScanHint" xml:space="preserve"><value>StripWolf liest deine Comics im Hintergrund ein. Sie erscheinen, sobald sie gefunden sind, du kannst also schon vorher mit dem Lesen anfangen.</value></data>
+  <data name="WizardChangeLater" xml:space="preserve"><value>Später ändern</value></data>
+  <data name="WizardChangeLibraries" xml:space="preserve"><value>Ordner, Dateien und Suchen jeder Bibliothek</value></data>
+  <data name="WizardChangeSettings" xml:space="preserve"><value>alles zum Server und diese Einrichtung noch einmal</value></data>
+  <data name="WizardChangeUsers" xml:space="preserve"><value>wer lesen, hochladen und verwalten darf</value></data>
+  <data name="WizardTitle_welcome" xml:space="preserve"><value>Willkommen auf deinem neuen Server</value></data>
+  <data name="WizardTitle_library" xml:space="preserve"><value>Wo liegen deine Comics?</value></data>
+  <data name="WizardTitle_files" xml:space="preserve"><value>Darf StripWolf Dateien speichern?</value></data>
+  <data name="WizardTitle_details" xml:space="preserve"><value>Titel, Mitwirkende und Zusammenfassungen</value></data>
+  <data name="WizardTitle_workload" xml:space="preserve"><value>Wie viel darf der Server arbeiten?</value></data>
+  <data name="WizardTitle_address" xml:space="preserve"><value>Wie erreichen andere Geräte den Server?</value></data>
+  <data name="WizardTitle_safety" xml:space="preserve"><value>Sicherungen und Updates</value></data>
+  <data name="WizardTitle_people" xml:space="preserve"><value>Wer liest hier noch?</value></data>
+  <data name="WizardTitle_finish" xml:space="preserve"><value>Dein Server ist bereit</value></data>
+  <data name="WizardIntro_welcome" xml:space="preserve"><value>Ein paar kurze Schritte, dann kannst du mit dem Lesen anfangen.</value></data>
+  <data name="WizardIntro_library" xml:space="preserve"><value>Eine Bibliothek ist ein Ordner mit Comics (CBZ, CBR, CB7, PDF oder EPUB). Jeder Ordner darin wird eine Serie. Du kannst mehrere haben, zum Beispiel eine für die Kinder.</value></data>
+  <data name="WizardIntro_files" xml:space="preserve"><value>Zum Lesen muss StripWolf deine Dateien nur ansehen. Um Comics im Browser hochzuladen oder umgewandelte Kopien zu behalten, braucht es einen Platz zum Schreiben.</value></data>
+  <data name="WizardIntro_details" xml:space="preserve"><value>StripWolf kann herausfinden, wie deine Comics heißen und worum es geht, damit du sie suchen und sortieren kannst.</value></data>
+  <data name="WizardIntro_workload" xml:space="preserve"><value>Eine Sammlung einzulesen ist viel Arbeit, vor allem am Anfang. „Ruhig“ passt für ein NAS; auf einem schnellen Rechner kannst du mehr erlauben. Das Lesen von Comics geht immer vor.</value></data>
+  <data name="WizardIntro_address" xml:space="preserve"><value>Der Name und die Adresse, die die StripWolf-App, QR-Codes und Links für neue Benutzer bekommen.</value></data>
+  <data name="WizardIntro_safety" xml:space="preserve"><value>Eine Sicherung enthält Benutzer, Lesefortschritt, Änderungen und Einstellungen, nicht die Comic-Dateien.</value></data>
+  <data name="WizardIntro_people" xml:space="preserve"><value>Füge Familie und Freunde jetzt hinzu oder später unter „Benutzer“.</value></data>
+  <data name="WizardIntro_finish" xml:space="preserve"><value>Das war alles. Mit der StripWolf-App kannst du auch auf dem Handy oder Tablet lesen.</value></data>
 </root>

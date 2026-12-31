@@ -127,7 +127,7 @@
             var user = await Api.SignInAsync(email, _password);
             _password = _password2 = "";
             await Session.SetUserAsync(user);
-            Nav.NavigateTo("admin/libraries", replace: true);
+            Nav.NavigateTo("admin/setup", replace: true);
         }
         catch (ApiException e) when (e.Status is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.Forbidden)
         {

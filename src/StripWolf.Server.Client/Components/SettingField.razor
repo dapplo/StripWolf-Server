@@ -1,0 +1,132 @@
+@* One server setting: its box for its kind, what is wrong with it, its hint and what it needs first. Used by the Settings page and the
+   setup wizard; the page adds its own lines as the content. *@
+@{
+    var id = IdOf(Setting.Key);
+    var hint = Text.SettingHint(Setting.Key);
+    var edit = Edits[Setting.Key];
+    var needs = Edits.NeedsFirst(Setting);
+}
+<div class="field setting @(Setting.Needs is null ? "" : "setting-dependent")" data-testid="setting" data-key="@Setting.Key">
+    @if (edit.Number is { } number)
+    {
+        <NumberField Id="@id" Edit="number" Label="@Text.SettingLabel(Setting.Key)" Unit="SettingEdit.UnitOf(Setting)" OffText="@Text.SettingOff(Setting.Key)"
+                     Why="@Text.SettingWhy(Setting.Key)" Hint="@hint" Disabled="@(needs is not null)" Problem="@Edits.Problem(edit)" TestId="setting-value" OnChanged="OnChanged" />
+    }
+    else if (Setting.Kind == "boolean")
+    {
+        <label class="check" for="@id">
+            <input id="@id" type="checkbox" checked="@edit.On" disabled="@(needs is not null)" @onchange="e => SwitchAsync(edit, e)" />
+            @Text.SettingLabel(Setting.Key)
+        </label>
+    }
+    else
+    {
+        @if (Setting.Off is null)
+        {
+            <label for="@id">@Text.SettingLabel(Setting.Key)</label>
+        }
+        else
+        {
+            <label class="check" for="@($"{id}-on")">
+                <input id="@($"{id}-on")" type="checkbox" checked="@edit.On" disabled="@(needs is not null)" data-testid="setting-value-on" @onchange="e => SwitchAsync(edit, e)" />
+                @Text.SettingLabel(Setting.Key)
+            </label>
+        }
+        @switch (Setting.Kind)
+        {
+            case "secret":
+                <div class="field-row">
+                    <SecretInput id="@id" maxlength="@Setting.Max" @bind-Value="edit.Text" @bind-Value:after="OnChanged.InvokeAsync"
+                           placeholder="@(Setting.ValueSet ? "••••••••" : "")" />
+                    @if (Setting.ValueSet)
+                    {
+                        <button type="button" class="btn small" disabled="@Busy" @onclick="OnClearSecret">@Text.SettingsSecretClear</button>
+                    }
+                </div>
+                <span class="hint">@(Setting.ValueSet ? Text.SettingsSecretSet : Text.SettingsSecretUnset)</span>
+                <KeyLinks Links="KeyPages.ForSetting(Setting.Key)" />
+                break;
+            case "choice":
+                <select id="@id" @bind="edit.Text" @bind:after="OnChanged.InvokeAsync" disabled="@(needs is not null)">
+                    @foreach (var choice in Setting.Choices ?? [])
+                    {
+                        <option value="@choice">@Text.SettingChoice(Setting.Key, choice)</option>
+                    }
+                </select>
+                break;
+            case "timeRange" when !edit.On:
+                <span class="hint" data-testid="setting-value-off">@Text.SettingOff(Setting.Key)</span>
+                break;
+            case "timeRange":
+                <div class="field-row">
+                    <input id="@id" type="time" value="@RangePart(edit, 0)" aria-label="@Text.SettingsTimeFrom"
+                           @onchange="e => SetRangePartAsync(edit, 0, e.Value)" />
+                    <span>–</span>
+                    <input type="time" value="@RangePart(edit, 1)" aria-label="@Text.SettingsTimeTo" data-testid="setting-time-to"
+                           @onchange="e => SetRangePartAsync(edit, 1, e.Value)" />
+                </div>
+                @if (ServerTime is { } serverTime)
+                {
+                    <span class="hint" data-testid="setting-server-time">@Text.SettingsServerTime(serverTime, ServerTimeZone ?? "")</span>
+                }
+                break;
+            case "sourceMap":
+                <textarea id="@id" rows="4" @bind="edit.Text" @bind:after="OnChanged.InvokeAsync" disabled="@(needs is not null)" spellcheck="false"></textarea>
+                break;
+            default:
+                <input id="@id" type="@(Setting.Kind == "url" ? "url" : "text")" maxlength="@Setting.Max" @bind="edit.Text" @bind:after="OnChanged.InvokeAsync" disabled="@(needs is not null)" spellcheck="false" />
+                break;
+        }
+    }
+    @if (edit.Number is null)
+    {
+        <span class="field-problem" role="status" data-testid="setting-value-problem">@Edits.Problem(edit)</span>
+        @if (hint.Length > 0)
+        {
+            <span class="hint">@hint</span>
+        }
+    }
+    @if (needs is not null)
+    {
+        <span class="hint" data-testid="setting-needs">@Text.SettingsNeeds(needs)</span>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ServerSettingDto Setting { get; set; } = null!;
+    [Parameter, EditorRequired] public SettingEdits Edits { get; set; } = null!;
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>The server's clock (HH:mm) and its offset, shown beside a time slot</summary>
+    [Parameter] public string? ServerTime { get; set; }
+    [Parameter] public string? ServerTimeZone { get; set; }
+
+    /// <summary>The value in a box changed, so others that depend on it may too</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>"Remove" beside a saved secret</summary>
+    [Parameter] public EventCallback OnClearSecret { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The id of the box of the setting <paramref name="key"/>, to focus it</summary>
+    public static string IdOf(string key) => "setting-" + key.Replace(':', '-');
+
+    private Task SwitchAsync(SettingEdit edit, ChangeEventArgs e)
+    {
+        edit.On = e.Value is true;
+        return OnChanged.InvokeAsync();
+    }
+
+    /// <summary>The start (0) or end (1) of a time range being edited, <c>HH:mm</c> or empty</summary>
+    private static string RangePart(SettingEdit edit, int part) => edit.Text.Split('-') is [var from, var to] ? (part == 0 ? from : to) : "";
+
+    private Task SetRangePartAsync(SettingEdit edit, int part, object? value)
+    {
+        // the browser's time field gives hours and minutes, Blazor hands them on with seconds (22:00:00)
+        var time = value?.ToString() is { Length: >= 5 } text ? text[..5] : "";
+        var (from, to) = part == 0 ? (time, RangePart(edit, 1)) : (RangePart(edit, 0), time);
+        edit.Text = from + "-" + to;
+        return OnChanged.InvokeAsync();
+    }
+}

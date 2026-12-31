@@ -1,0 +1,107 @@
+@inherits SetupStep
+
+@if (_searches is null || _settings is null)
+{
+    <div class="spinner"></div>
+}
+else
+{
+    @if (_error is not null) { <p class="form-error" role="alert" data-testid="setup-error">@_error</p> }
+    <p class="notice">@Text.WizardDetailsAlways</p>
+    @foreach (var search in _searches)
+    {
+        <fieldset class="setup-choice" data-testid="setup-details" data-library="@search.Library.Name">
+            <legend>@search.Library.Name</legend>
+            <div class="option">
+                <label class="check"><input type="checkbox" @bind="search.Barcode" data-testid="setup-barcode" /> @Text.WizardBarcode</label>
+                <span class="hint">@Text.WizardBarcodeHint</span>
+            </div>
+            <div class="option">
+                <label class="check"><input type="checkbox" @bind="search.Lookup" data-testid="setup-lookup" /> @Text.WizardLookup</label>
+                <span class="hint">@Text.WizardLookupHint</span>
+            </div>
+            <div class="option">
+                <label class="check"><input type="checkbox" @bind="search.Ocr" data-testid="setup-ocr" /> @Text.WizardOcr</label>
+                <span class="hint">@Text.WizardOcrHint</span>
+            </div>
+        </fieldset>
+    }
+    @if (_searches.Any(search => search.Lookup))
+    {
+        <details class="setup-more" data-testid="setup-keys">
+            <summary>@Text.WizardKeys</summary>
+            <p class="hint">@Text.WizardKeysHint</p>
+            <SetupSettings @ref="_settingsForm" Settings="_settings" Keys="@KeySettings" OnSaved="settings => _settings = settings" />
+        </details>
+    }
+}
+
+@code {
+    private static readonly string[] KeySettings = ["IsbnLookup:MetronApiToken", "IsbnLookup:GoogleBooksApiKey"];
+
+    private sealed class Search(AdminLibraryDto library, bool isNew)
+    {
+        public AdminLibraryDto Library { get; } = library;
+        public bool Barcode { get; set; } = library.ImportBarcodeIsbn;
+
+        // Proposed for a library made in this wizard: barcodes alone fill in nothing. It asks online services, so it is only
+        // switched on by "Save and continue" on this page, where it says what is sent.
+        public bool Lookup { get; set; } = library.LookupIsbnMetadata || isNew;
+        public bool Ocr { get; set; } = library.ImportOcrIsbn;
+
+        public bool Changed => Barcode != Library.ImportBarcodeIsbn || Lookup != Library.LookupIsbnMetadata || Ocr != Library.ImportOcrIsbn;
+    }
+
+    private List<Search>? _searches;
+    private ServerSettingsDto? _settings;
+    private SetupSettings? _settingsForm;
+    private string? _error;
+
+    /// <summary>The libraries made in this wizard whose searches nobody has confirmed yet; saving takes them out</summary>
+    [Parameter, EditorRequired] public HashSet<string> NewLibraries { get; set; } = [];
+
+    protected override Task OnInitializedAsync() => TryAsync(async () =>
+    {
+        _settings = await Api.ServerSettingsAsync(Token);
+        _searches = [.. (await Api.AdminLibrariesAsync(Token)).OrderBy(library => library.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(library => new Search(library, NewLibraries.Contains(library.Id)))];
+    });
+
+    public override async Task<bool> SaveAsync()
+    {
+        _error = null;
+        try
+        {
+            if (_searches is null)
+            {
+                return true;
+            }
+            // the keys first, so that the first lookups can use them
+            if (_searches.Any(search => search.Lookup) && _settingsForm is { } form && !await form.SaveAsync())
+            {
+                return false;
+            }
+            foreach (var search in _searches)
+            {
+                if (search.Changed)
+                {
+                    await Api.UpdateLibraryAsync(search.Library.Id, new LibraryUpdateDto
+                    {
+                        ImportBarcodeIsbn = search.Barcode, LookupIsbnMetadata = search.Lookup, ImportOcrIsbn = search.Ocr,
+                    });
+                }
+                NewLibraries.Remove(search.Library.Id);
+            }
+            return true;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = Message(e);
+            return false;
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+}

@@ -203,9 +203,9 @@ For DSM 7.2 with **Container Manager** (Package Center). DSM 7.1's "Docker" pack
 4. **Claim it.** Open `http://<nas>:8342` (the host port of your `ports:` line) **right away** and create the admin account:
    the first visitor of a new server becomes its admin ([details](#first-run-the-admin-account)). Do this before you publish it
    with Tailscale Funnel or anything else.
-5. **Libraries.** Administration, **Libraries**, **New library**: a name, the root (`/comics`, or a sub-folder), and the write folder
-   (`/library/comics`) if you want uploads, kept conversions, imports or syncs. Pick the libraries' languages for name cleanup.
-   The first scan starts at once; the library card shows its progress.
+5. **Libraries.** The [setup wizard](features.md#setup-wizard) opens and asks for the folder of your comics (`/comics`, or a sub-folder)
+   and, if you want uploads, kept conversions, imports or syncs, for the write folder (`/library/comics`). The first scan starts at
+   once. If you skip it, all of this is under Administration, **Libraries**, **New library**.
 6. **The app.** On your account page, "Connect the StripWolf app": scan the QR code with the phone
    ([details](#connecting-the-stripwolf-app)).
 7. **Folder watching.** The server notices new and changed files by itself, with one Linux "watch" per folder. Large collections
@@ -574,8 +574,8 @@ StripWolf__AdminEmail=me@example.org StripWolf__AdminPassword='a long password' 
 ```
 
 (PowerShell: `$env:StripWolf__AdminEmail="me@example.org"; $env:StripWolf__AdminPassword="a long password"; .\StripWolf.Server.exe`.)
-Then add a library under Administration (a name and the folder with your comics). Further users, rights and API keys are on
-the administration pages; see [features.md](features.md).
+The [setup wizard](features.md#setup-wizard) then opens: it asks for the folder with your comics and explains the most important
+settings, and you can skip any part of it. Further users, rights and API keys are on the administration pages; see [features.md](features.md).
 
 ## Data folder
 

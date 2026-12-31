@@ -123,7 +123,10 @@ else if (_libraries.Count == 0 && !_librariesLoaded)
 }
 else if (_libraries.Count == 0)
 {
-    <div class="empty">@Text.NoLibraries @Text.NoLibrariesAdmin</div>
+    <div class="empty">
+        <p>@Text.NoLibraries @Text.NoLibrariesAdmin</p>
+        <a class="btn" href="admin/setup?step=library">@Text.WizardOpen</a>
+    </div>
 }
 else
 {

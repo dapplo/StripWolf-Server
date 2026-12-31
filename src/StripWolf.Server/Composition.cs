@@ -304,6 +304,7 @@ public static class Composition
         services.AddSingleton<DiskSpace>();
         services.AddSingleton<StripWolf.Server.Application.Infrastructure.DatabaseCleanup>();
         services.AddSingleton<RecentLists>();
+        services.AddSingleton<FirstSetup>();
         services.AddSingleton<BookIdentifier>();
         services.AddSingleton<BookPreparer>();
         services.AddSingleton<UploadService>();

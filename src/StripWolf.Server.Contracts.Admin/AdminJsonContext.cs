@@ -90,6 +90,7 @@ namespace StripWolf.Server.Contracts.Admin;
 [JsonSerializable(typeof(UpdateInstallRequestDto))]
 [JsonSerializable(typeof(DatabaseCleanupStatusDto))]
 [JsonSerializable(typeof(RecentListsDto))]
+[JsonSerializable(typeof(FirstSetupDto))]
 [JsonSerializable(typeof(AccessAttemptsDto))]
 [JsonSerializable(typeof(BackupOverviewDto))]
 [JsonSerializable(typeof(BackupDto))]

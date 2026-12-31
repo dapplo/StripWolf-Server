@@ -3840,4 +3840,82 @@ public static class Text
     public static string LibrarySectionSpeed => L("LibrarySectionSpeed");
     public static string LibrarySectionAdvanced => L("LibrarySectionAdvanced");
     public static string LibrarySectionSpeedIntro => L("LibrarySectionSpeedIntro");
+
+    // the setup wizard
+    public static string WizardTitle => L("WizardTitle");
+    public static string WizardStep(int number, int count) => F("WizardStep_2", number, count);
+    public static string WizardSkipAll => L("WizardSkipAll");
+    public static string WizardSkipStep => L("WizardSkipStep");
+    public static string WizardStart => L("WizardStart");
+    public static string WizardContinue => L("WizardContinue");
+    public static string WizardSaveNext => L("WizardSaveNext");
+    public static string WizardToComics => L("WizardToComics");
+    public static string WizardOpen => L("WizardOpen");
+    public static string WizardOpenHint => L("WizardOpenHint");
+    public static string WizardUnfinished => L("WizardUnfinished");
+    public static string WizardPointComics => L("WizardPointComics");
+    public static string WizardPointDefaults => L("WizardPointDefaults");
+    public static string WizardPointLater => L("WizardPointLater");
+    public static string WizardLibraryMore => L("WizardLibraryMore");
+    public static string WizardFolder => L("WizardFolder");
+    public static string WizardFolderHint => L("WizardFolderHint");
+    public static string WizardFolderNeeded => L("WizardFolderNeeded");
+    public static string WizardNameHint => L("WizardNameHint");
+    public static string WizardNameNeeded => L("WizardNameNeeded");
+    public static string WizardLanguages => L("WizardLanguages");
+    public static string WizardLanguagesHint => L("WizardLanguagesHint");
+    public static string WizardAddAnother => L("WizardAddAnother");
+    public static string WizardFilesReadOnly => L("WizardFilesReadOnly");
+    public static string WizardFilesReadOnlyHint => L("WizardFilesReadOnlyHint");
+    public static string WizardFilesExtra => L("WizardFilesExtra");
+    public static string WizardFilesExtraHint => L("WizardFilesExtraHint");
+    public static string WizardFilesExtraPlaceholder => L("WizardFilesExtraPlaceholder");
+    public static string WizardFilesExtraNeeded(string library) => F("WizardFilesExtraNeeded_1", library);
+    public static string WizardFilesWritable => L("WizardFilesWritable");
+    public static string WizardFilesWritableHint => L("WizardFilesWritableHint");
+    public static string WizardConvertHint => L("WizardConvertHint");
+    public static string WizardDetailsAlways => L("WizardDetailsAlways");
+    public static string WizardBarcode => L("WizardBarcode");
+    public static string WizardBarcodeHint => L("WizardBarcodeHint");
+    public static string WizardLookup => L("WizardLookup");
+    public static string WizardLookupHint => L("WizardLookupHint");
+    public static string WizardOcr => L("WizardOcr");
+    public static string WizardOcrHint => L("WizardOcrHint");
+    public static string WizardKeys => L("WizardKeys");
+    public static string WizardKeysHint => L("WizardKeysHint");
+    public static string WizardPeopleHint => L("WizardPeopleHint");
+    public static string WizardNoLibrary => L("WizardNoLibrary");
+    public static string WizardScanHint => L("WizardScanHint");
+    public static string WizardChangeLater => L("WizardChangeLater");
+    public static string WizardChangeLibraries => L("WizardChangeLibraries");
+    public static string WizardChangeSettings => L("WizardChangeSettings");
+    public static string WizardChangeUsers => L("WizardChangeUsers");
+
+    /// <summary>The heading of a step of the setup wizard (<see cref="SetupSteps"/>)</summary>
+    public static string WizardStepTitle(string step) => step switch
+    {
+        SetupSteps.Library => L("WizardTitle_library"),
+        SetupSteps.Files => L("WizardTitle_files"),
+        SetupSteps.Details => L("WizardTitle_details"),
+        SetupSteps.Workload => L("WizardTitle_workload"),
+        SetupSteps.Address => L("WizardTitle_address"),
+        SetupSteps.Safety => L("WizardTitle_safety"),
+        SetupSteps.People => L("WizardTitle_people"),
+        SetupSteps.Finish => L("WizardTitle_finish"),
+        _ => L("WizardTitle_welcome"),
+    };
+
+    /// <summary>The introduction of a step of the setup wizard (<see cref="SetupSteps"/>)</summary>
+    public static string WizardStepIntro(string step) => step switch
+    {
+        SetupSteps.Library => L("WizardIntro_library"),
+        SetupSteps.Files => L("WizardIntro_files"),
+        SetupSteps.Details => L("WizardIntro_details"),
+        SetupSteps.Workload => L("WizardIntro_workload"),
+        SetupSteps.Address => L("WizardIntro_address"),
+        SetupSteps.Safety => L("WizardIntro_safety"),
+        SetupSteps.People => L("WizardIntro_people"),
+        SetupSteps.Finish => L("WizardIntro_finish"),
+        _ => L("WizardIntro_welcome"),
+    };
 }

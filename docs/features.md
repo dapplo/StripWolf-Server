@@ -823,6 +823,28 @@ window the rows turn into cards. Admins can also take any book out of the catalo
 **First start**: the first person to open the server in a browser creates the admin account ("claim", as in Komga). Alternatively
 set `StripWolf__AdminEmail` and `StripWolf__AdminPassword` to create it at startup. Claim the server right after starting it.
 
+### Setup wizard
+
+On a new server the browser then opens a wizard that goes through the most important settings in small steps, each with an
+explanation and a value that suits most servers:
+
+| Step | Asks | Starts with |
+|---|---|---|
+| Where are your comics? | The folder of a library, its name and the languages of its file names; as many libraries as you like | Every format; the first scan starts at once |
+| May StripWolf store files? | Whether uploads and converted copies may be stored: not at all, in a separate write folder, or in the comic folder itself | Only reading; with a place to write, PDFs and EPUBs are converted to CBZ |
+| Titles, authors and summaries | Barcode search, online lookup, text recognition; keys for Metron and Google Books | Barcode search and online lookup on, text recognition off |
+| How hard may the server work? | Speed of the searches, another speed at night, a processor limit, the temperature guard | Quiet, no limit, temperature guard on |
+| How do other devices reach it? | The server's name and public address | The address the browser uses |
+| Backups and updates | Scheduled backups and the check for new versions | Both on |
+| Who else reads here? | More users, with a link to choose their own password | |
+
+![A step of the setup wizard: whether StripWolf may store files, with three answers and what each means](images/setup-wizard.png)
+*Each answer says what it means; the first one is the safest.*
+
+Every step can be skipped, and so can the whole wizard. "Save and continue" saves a step at once, so you can also leave in between: the
+home page then offers to go on. The online lookup sends ISBNs and UPCs to the catalogues only after its step was saved. To go through it
+again later, choose "Set up step by step" on the **Settings** page; it then shows your current values and changes only what you change.
+
 **Users and rights** (admin page "Users"). Each user sees all libraries (including future ones) or a chosen set. Rights:
 
 | Right (role) | Allows |

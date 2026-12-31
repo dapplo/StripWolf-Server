@@ -938,6 +938,14 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.ServerStatusDto, ct))!;
     }
 
+    /// <summary>How far the setup wizard is (admins)</summary>
+    public Task<FirstSetupDto> FirstSetupAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/server/setup", AdminJsonContext.Default.FirstSetupDto, ct);
+
+    /// <summary>Remembers the step the setup wizard is at, or that it is done (admins)</summary>
+    public Task<FirstSetupDto> SaveFirstSetupAsync(FirstSetupDto body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, "api/stripwolf/v1/admin/server/setup", body, AdminJsonContext.Default.FirstSetupDto, AdminJsonContext.Default.FirstSetupDto, ct);
+
     /// <summary>The database file, the free room in it and its last cleanup (admins)</summary>
     public Task<DatabaseCleanupStatusDto> DatabaseCleanupStatusAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/server/database", AdminJsonContext.Default.DatabaseCleanupStatusDto, ct);

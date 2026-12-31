@@ -42,8 +42,113 @@ step('claim', async (state) => {
   await page.fill('#claim-password', admin.password);
   await page.fill('#claim-password2', admin.password);
   await page.click('button[type=submit]');
-  await page.waitForURL('**/admin/libraries');
-  await page.getByRole('heading', { name: 'Libraries' }).waitFor();
+  await page.waitForURL('**/admin/setup');
+  await page.getByRole('heading', { name: 'Welcome to your new server' }).waitFor();
+});
+
+step('setup-wizard', async (state) => {
+  const page = state.page;
+  const next = () => page.getByTestId('setup-next').click();
+  const at = (name) => page.locator(`[data-testid=setup][data-step=${name}]`).waitFor();
+  const folder = path.join(path.dirname(libraryRoot), 'wizard', 'Album Shelf');
+  const extra = path.join(path.dirname(libraryRoot), 'wizard-write');
+  fs.mkdirSync(folder, { recursive: true });
+  // left half way: the home page offers to go on, and does not open the wizard by itself again
+  await page.goto('/');
+  await page.getByTestId('setup-unfinished').getByRole('link', { name: 'Continue' }).click();
+  await at('welcome');
+  await shot(page, 'setup-1-welcome');
+  await next();
+
+  // the folder is needed, or the step skipped; the library is called like its folder
+  await at('library');
+  await next();
+  await page.getByTestId('setup-error').getByText('Choose a folder').waitFor();
+  await page.getByTestId('setup-root').fill(folder);
+  assert.equal(await page.getByTestId('setup-name').inputValue(), 'Album Shelf');
+  await page.getByTestId('setup-language-en').check();
+  await shot(page, 'setup-2-library');
+  await next();
+
+  // only reading is the default; a separate folder has to be named, and brings the conversion
+  await at('files');
+  assert.equal(await page.getByTestId('setup-files-readonly').isChecked(), true);
+  assert.equal(await page.getByTestId('setup-convert').count(), 0);
+  await page.getByTestId('setup-files-extra').check();
+  await next();
+  await page.getByTestId('setup-error').waitFor();
+  await page.getByTestId('setup-write-path').fill(extra);
+  assert.equal(await page.getByTestId('setup-convert').isChecked(), true);
+  await shot(page, 'setup-3-files');
+  await next();
+
+  // the online lookup is proposed, and off until this step is saved
+  await at('details');
+  assert.equal(await page.getByTestId('setup-lookup').isChecked(), true);
+  assert.equal(await page.getByTestId('setup-barcode').isChecked(), true);
+  assert.equal(await page.getByTestId('setup-ocr').isChecked(), false);
+  const mine = async () => (await api(page, 'GET', '/api/stripwolf/v1/admin/libraries')).json.find((l) => l.name === 'Album Shelf');
+  let library = await mine();
+  assert.deepEqual([library.root, library.writePath, library.writable, library.convertToCbz, library.lookupIsbnMetadata, library.namingLanguages.join()],
+    [folder, extra, false, true, false, 'en']);
+  await shot(page, 'setup-4-details');
+  await next();
+
+  // a wrong number keeps the wizard here and says why
+  await at('workload');
+  library = await mine();
+  assert.deepEqual([library.lookupIsbnMetadata, library.importOcrIsbn], [true, false]);
+  await page.locator('#setting-CpuLimitPercent-on').check();
+  await page.locator('#setting-CpuLimitPercent').fill('5');
+  await next();
+  await at('workload');
+  await page.locator('#setting-CpuLimitPercent').fill('70');
+  await shot(page, 'setup-5-workload');
+  await next();
+
+  await at('address');
+  await page.locator('#setting-ServerName').fill('Not kept');
+  await shot(page, 'setup-6-address');
+  await page.getByTestId('setup-skip').click();
+  await at('safety');
+  const settings = (await api(page, 'GET', '/api/stripwolf/v1/admin/settings')).json.settings;
+  assert.equal(settings.find((s) => s.key === 'CpuLimitPercent').value, '70');
+  assert.notEqual(settings.find((s) => s.key === 'ServerName').value, 'Not kept');
+  await page.getByTestId('setup-backup-folder').waitFor();
+  await shot(page, 'setup-7-safety');
+  await next();
+
+  // back shows what was saved
+  await at('people');
+  await page.getByTestId('setup-users').getByText(admin.email).waitFor();
+  await shot(page, 'setup-8-people');
+  for (const name of ['safety', 'address', 'workload', 'details', 'files']) {
+    await page.getByTestId('setup-back').click();
+    await at(name);
+  }
+  assert.equal(await page.getByTestId('setup-write-path').inputValue(), extra);
+  for (const name of ['details', 'workload', 'address', 'safety', 'people']) {
+    await page.getByTestId('setup-skip').click();
+    await at(name);
+  }
+  assert.equal((await api(page, 'GET', '/api/stripwolf/v1/admin/server/setup')).json.state, 'STARTED');
+  await next();
+  await at('finish');
+  await page.getByTestId('setup-scans').getByText('Album Shelf').waitFor();
+  await waitFor(async () => (await api(page, 'GET', '/api/stripwolf/v1/admin/server/setup')).json.state === 'DONE', 'the wizard to be done');
+  await shot(page, 'setup-9-finish');
+  await next();
+  await page.getByTestId('customize-home').waitFor();
+  assert.equal(await page.getByTestId('setup-unfinished').count(), 0);
+
+  // an admin can open it again
+  await page.goto('/admin/settings');
+  await page.getByTestId('open-setup').click();
+  await at('welcome');
+  await page.getByTestId('setup-skip-all').click();
+  await page.getByTestId('customize-home').waitFor();
+  await api(page, 'PUT', '/api/stripwolf/v1/admin/settings', { reset: ['CpuLimitPercent'] });
+  await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${library.id}`);
 });
 
 step('sign-out-and-in', async (state) => {
