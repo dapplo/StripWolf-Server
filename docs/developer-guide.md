@@ -94,6 +94,7 @@ In `Application/Conversion/`, each part of a conversion to CBZ has its class:
 | What the admin sees | `ConversionOverviews` |
 | Making oversized books smaller | `SmallerCopyService`, `SmallerCopyTrials` |
 | Replacing the originals by their CBZs | `OriginalsService`, `OriginalReplacement` |
+| Moving books from the write folder into the root | `WriteFolderMoves` (in `Application/Uploads/`) |
 
 In `Application/Scanning/`, each part of a scan has its class:
 

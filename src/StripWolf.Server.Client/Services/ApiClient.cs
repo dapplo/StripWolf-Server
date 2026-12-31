@@ -1067,6 +1067,17 @@ public sealed class ApiClient(HttpClient http)
         await EnsureSuccessAsync(response, ct);
     }
 
+    /// <summary>The books in the write folders of the writable libraries, per library that has some (admins)</summary>
+    public Task<List<WriteFolderBooksDto>> WriteFolderBooksAsync(string? libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/libraries/write-folder?library_id={Esc(libraryId ?? "")}", AdminJsonContext.Default.ListWriteFolderBooksDto, ct);
+
+    /// <summary>Moves the books in a library's write folder into its root (admins)</summary>
+    public async Task MoveIntoLibraryAsync(string libraryId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/write-folder/move", null, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
     /// <summary>Finished conversions, newest first (admins); <paramref name="before"/>: the previous page's nextBefore</summary>
     public Task<ConversionHistoryPageDto> ConversionHistoryAsync(string? libraryId, long? before = null, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/admin/conversions/history?library_id={Esc(libraryId ?? "")}"

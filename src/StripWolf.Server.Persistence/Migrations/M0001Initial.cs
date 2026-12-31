@@ -1733,6 +1733,21 @@ internal static class M0001Initial
         ) WITHOUT ROWID;
         """;
 
+    /// <summary>
+    /// Book files on their way from a write folder into the root; added in place before the first release and run on every open like
+    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent
+    /// </summary>
+    internal const string WriteFolderMoveSql = """
+        -- a file that is being copied from the library's write folder to its root (docs/architecture.md, "Moving books into the root"):
+        -- noted before the first byte and deleted once the book has its new path, so the next scan finishes what a killed server left
+        CREATE TABLE IF NOT EXISTS write_folder_move (
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            source TEXT NOT NULL,
+            target TEXT NOT NULL,
+            PRIMARY KEY (library_id, source)
+        ) WITHOUT ROWID;
+        """;
+
     internal const string LooseBookJoinSql = """
         -- a book file an admin put in another series than the one of its folder (docs/loose-books.md; first only for loose books, files
         -- in a library's root or one-shots folder): the scanner shows it in that series, the file stays where it is. Paths, because

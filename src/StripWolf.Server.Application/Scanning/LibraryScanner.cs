@@ -20,6 +20,7 @@ public sealed class LibraryScanner(
     ScanRuns runs,
     ScanProgressTracker progressTracker,
     OriginalReplacement replacement,
+    WriteFolderMoves writeFolderMoves,
     UnfinishedWork unfinished,
     ThumbnailFiles thumbnailFiles,
     BackgroundThreads background,
@@ -61,6 +62,7 @@ public sealed class LibraryScanner(
             }
             folders = LibraryFolders.Of(library);
             await replacement.FinishMovesAsync(library, cancellationToken);
+            await writeFolderMoves.FinishAsync(library, cancellationToken);
             walk = await background.Run(() => walks.Walk(library, folders, progress, cancellationToken), cancellationToken);
         }
         catch (DirectoryNotFoundException)
@@ -131,6 +133,7 @@ public sealed class LibraryScanner(
         var watch = Stopwatch.StartNew();
         var folders = LibraryFolders.Of(library);
         await replacement.FinishMovesAsync(library, cancellationToken);
+        await writeFolderMoves.FinishAsync(library, cancellationToken);
         var walk = await background.Run(() => walks.WalkChanges(library, folders, root, scopes, progress, cancellationToken), cancellationToken);
         foreach (var error in walk.Errors.Take(20))
         {

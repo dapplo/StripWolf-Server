@@ -164,6 +164,7 @@ public static class Composition
         services.AddSingleton<ICatalogueMatchRepository, CatalogueMatchRepository>();
         services.AddSingleton<IMissingBooksRepository, MissingBooksRepository>();
         services.AddSingleton<IFileWriteRepository, FileWriteRepository>();
+        services.AddSingleton<IWriteFolderRepository, WriteFolderRepository>();
         services.AddSingleton<IBookHashRepository, BookHashRepository>();
         services.AddSingleton<IHelperRepository, HelperRepository>();
 
@@ -247,6 +248,7 @@ public static class Composition
         services.AddSingleton<LibraryHasher>();
         services.AddSingleton<LibraryScanner>();
         services.AddSingleton<OriginalsService>();
+        services.AddSingleton<WriteFolderMoves>();
         services.AddSingleton<SmallerCopyTrials>();
         services.AddSingleton<SmallerCopyService>();
         // file watchers of the libraries with watchForChanges (started and checked by the Scheduler)

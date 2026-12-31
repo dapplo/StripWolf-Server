@@ -363,6 +363,25 @@ deletes the originals of all its converted books and puts the CBZs in their plac
 It runs as `ReplaceOriginalsTask` on the quick lane, but not beside a scan of the library, and waits while the background work is
 paused. It is not saved at a stop: what is left has to be asked for again.
 
+### Moving books into the root
+
+Uploads and imports of a library with a write folder land there, also after an admin made the library writable. "Move into the library"
+(Conversions page, `WriteFolderMoves`, `docs/stripwolf-api.md`, "GET admin/libraries/write-folder") moves the books in the write folder
+of a writable library to the same folder under its root. The server never does this by itself.
+
+- **Which books**: every book whose file lies in the write folder and still has the size and time of the last scan, except one that is being converted. When the
+  root has a file of that name already, both stay and the reason is logged. The converted CBZs in `.stripwolf-converted` stay where they are:
+  they are found by the book, and "Replace originals" is what moves them.
+- **The order**: note the move (`write_folder_move`); copy the file under a hidden name to the root's folder (the write folder is often another volume), flushed to
+  disk, with the modification time of the source, and rename it; check that the source did not change meanwhile; delete the source (and the folders
+  this leaves empty); let everything that knows the file by its path follow (books put in another series, ignored files, the import's undo); compare the series with its
+  files, which recognises the book by size and time, so it keeps its row: id, read progress, details, lists, and nothing is analysed again; forget the note.
+- **A killed server**: before a scan compares files, `WriteFolderMoves.FinishAsync` goes through the notes. A copy with the size and time of its source
+  is complete (it only gets its name then), so the source goes and the move is finished; without a copy the book just stays in the write folder.
+- **Space**: it stops when the root's volume would keep less than `ConversionReserveBytes`.
+
+It runs as `MoveIntoLibraryTask`, like `ReplaceOriginalsTask`.
+
 ## Identity and access
 
 - **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit; Komga's `KOBO_SYNC` and `KOREADER_SYNC` are stored but have no effect) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, which is then hidden, never changed or deleted; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.

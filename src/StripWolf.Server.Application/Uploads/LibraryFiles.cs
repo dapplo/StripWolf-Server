@@ -196,8 +196,9 @@ public static class LibraryFiles
     /// Like <see cref="MoveInto"/> without overwriting, but leaves the source: it is written to disk under a hidden name first, so a
     /// complete file always exists under a name the server knows, also when the two folders are on different volumes.
     /// Returns the checksum of the bytes it wrote (as <c>IComicFiles.ComputeHash</c>), so nobody has to read the copy again for it.
+    /// With <paramref name="keepTime"/> the copy has the source's modification time from the moment it has its name.
     /// </summary>
-    public static async Task<string> CopyIntoAsync(Library library, string source, string target, CancellationToken cancellationToken)
+    public static async Task<string> CopyIntoAsync(Library library, string source, string target, CancellationToken cancellationToken, bool keepTime = false)
     {
         CheckCanonical(target, WritableRoot(library), mustBeDirectChild: false);
         var temp = Path.Join(Path.GetDirectoryName(target), "." + Guid.NewGuid().ToString("N") + TempSuffix);
@@ -215,6 +216,10 @@ public static class LibraryFiles
                     await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                 }
                 output.Flush(flushToDisk: true);
+            }
+            if (keepTime)
+            {
+                File.SetLastWriteTimeUtc(temp, File.GetLastWriteTimeUtc(source));
             }
             MoveInto(library, temp, target, overwrite: false);
             return Convert.ToHexStringLower(hash.GetCurrentHash());

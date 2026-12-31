@@ -237,6 +237,19 @@
   <data name="ReplaceOriginalsSmaller_1" xml:space="preserve"><value>1 davon wurde kleiner gemacht: Sieh dir vorher seine Seiten an.</value></data>
   <data name="ReplaceOriginalsSmaller_2" xml:space="preserve"><value>{0} davon wurden kleiner gemacht: Sieh dir vorher ihre Seiten an.</value></data>
   <data name="ReplaceOriginalsStarted" xml:space="preserve"><value>Die Originale werden ersetzt</value></data>
+  <data name="Maintenance_MOVE_INTO_LIBRARY" xml:space="preserve"><value>Bücher aus dem Schreibordner in die Bibliothek verschieben: noch {0} von {1} Büchern</value></data>
+  <data name="TaskType_MoveIntoLibrary" xml:space="preserve"><value>Bücher in die Bibliothek verschieben</value></data>
+  <data name="TaskHint_MoveIntoLibrary" xml:space="preserve"><value>Verschiebt die Bücher aus dem Schreibordner in den eigenen Ordner der Bibliothek, weil ein Admin das wollte.</value></data>
+  <data name="WriteFolderBooksTitle" xml:space="preserve"><value>Bücher im Schreibordner</value></data>
+  <data name="WriteFolderBooksIntro" xml:space="preserve"><value>Hochgeladene und importierte Bücher landen im Schreibordner der Bibliothek. Du kannst sie in den Ordner der Bibliothek selbst verschieben, neben die anderen Bücher ihrer Serie.</value></data>
+  <data name="WriteFolderBooksLine_1" xml:space="preserve"><value>1 Buch, {0}</value></data>
+  <data name="WriteFolderBooksLine_2" xml:space="preserve"><value>{0} Bücher, {1}</value></data>
+  <data name="WriteFolderBooksRunning" xml:space="preserve"><value>Die Bücher werden verschoben…</value></data>
+  <data name="MoveIntoLibrary" xml:space="preserve"><value>In die Bibliothek verschieben</value></data>
+  <data name="MoveIntoLibraryTitle_1" xml:space="preserve"><value>Die Bücher nach {0} verschieben?</value></data>
+  <data name="MoveIntoLibraryMessage_1" xml:space="preserve"><value>1 Datei ({0}) kommt aus dem Schreibordner in denselben Serienordner der Bibliothek. Lesefortschritt, Angaben und Listen bleiben.</value></data>
+  <data name="MoveIntoLibraryMessage_2" xml:space="preserve"><value>{0} Dateien ({1}) kommen aus dem Schreibordner in dieselben Serienordner der Bibliothek. Lesefortschritt, Angaben und Listen bleiben.</value></data>
+  <data name="MoveIntoLibraryStarted" xml:space="preserve"><value>Die Bücher werden in die Bibliothek verschoben</value></data>
   <data name="SolidState_ready" xml:space="preserve"><value>umgewandelt</value></data>
   <data name="SolidState_queued" xml:space="preserve"><value>wartet auf Umwandlung</value></data>
   <data name="SolidState_running" xml:space="preserve"><value>wird umgewandelt</value></data>

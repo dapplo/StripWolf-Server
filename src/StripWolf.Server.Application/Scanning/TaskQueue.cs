@@ -939,3 +939,19 @@ public sealed record ReplaceOriginalsTask(string LibraryId) : ServerTask
 
     public override string? ExclusiveLibrary => LibraryId;
 }
+
+/// <summary>
+/// Move the books in a library's write folder into its root, because an admin asked for it
+/// (<see cref="Uploads.WriteFolderMoves"/>). Not saved at a stop, like <see cref="ReplaceOriginalsTask"/>.
+/// </summary>
+public sealed record MoveIntoLibraryTask(string LibraryId) : ServerTask
+{
+    public override string? OfLibrary => LibraryId;
+
+    public override string Key => "move-into-library:" + LibraryId;
+
+    /// <summary>A person asked for it: at once, but not beside a scan of the library</summary>
+    public override bool Immediate => true;
+
+    public override string? ExclusiveLibrary => LibraryId;
+}

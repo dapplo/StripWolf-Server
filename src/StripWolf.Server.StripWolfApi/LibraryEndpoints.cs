@@ -177,6 +177,22 @@ public static class LibraryEndpoints
             return TypedResults.NoContent();
         });
 
+        // the books in the write folders of the writable libraries (docs/architecture.md, "Moving books into the root")
+        admin.MapGet("/write-folder", async (HttpContext context, ILibraryRepository libraries, WriteFolderMoves moves, string? library_id) =>
+        {
+            var visible = await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted);
+            var list = await moves.ListAsync(visible.Where(library => string.IsNullOrEmpty(library_id) || library.Id == library_id), context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(list.ConvertAll(found => new WriteFolderBooksDto(found.Library.Id, found.Library.Name, found.Books, found.Bytes, found.Running)));
+        });
+        // moves them into the root, in the background (202)
+        admin.MapPost("/{id}/write-folder/move", async (string id, HttpContext context, ILibraryRepository libraries, WriteFolderMoves moves) =>
+        {
+            var library = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            await moves.StartAsync(library, context.RequestAborted);
+            return TypedResults.Accepted((string?)null);
+        });
+
         admin.MapPost("/{id}/scan", (string id, HttpContext context, LibraryAdministration administration) =>
             Queue(id, context, administration, new ScanLibraryTask(id, Http.Flag(context, "deep") ?? false)));
         admin.MapPost("/{id}/analyze", (string id, HttpContext context, LibraryAdministration administration) =>

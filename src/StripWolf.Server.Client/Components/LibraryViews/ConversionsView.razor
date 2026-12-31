@@ -137,6 +137,30 @@ else
         </section>
     }
 
+    @if (_writeFolders.Count > 0)
+    {
+        <section class="panel" data-testid="write-folder-books">
+            <h2>@Text.WriteFolderBooksTitle</h2>
+            <p class="muted small">@Text.WriteFolderBooksIntro</p>
+            <ul class="conv-list">
+                @foreach (var library in _writeFolders)
+                {
+                    <li @key="library.LibraryId" data-testid="write-folder-library">
+                        <span class="conv-book">
+                            <span class="file-name">@library.LibraryName</span>
+                            @if (library.Running) { <span class="small" role="status">@Text.WriteFolderBooksRunning</span> }
+                            @if (library.Books > 0) { <span class="small">@Text.WriteFolderBooksLine(library.Books, library.Bytes)</span> }
+                        </span>
+                        @if (!library.Running)
+                        {
+                            <button type="button" class="btn small" disabled="@_busy" data-testid="move-into-library" @onclick="() => _moving = library">@Text.MoveIntoLibrary</button>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
     <section class="panel">
         <h2 title="@Text.ConversionHistoryHint">@Text.ConversionHistory</h2>
         @if (_history.Count == 0)
@@ -184,11 +208,20 @@ else
                    OnCancel="() => _replacing = null" OnConfirm="ReplaceOriginalsAsync" />
 }
 
+@if (_moving is { } moving)
+{
+    <ConfirmDialog Title="@Text.MoveIntoLibraryTitle(moving.LibraryName)" ConfirmLabel="@Text.MoveIntoLibrary"
+                   Message="@Text.MoveIntoLibraryMessage(moving.Books, moving.Bytes)"
+                   OnCancel="() => _moving = null" OnConfirm="MoveIntoLibraryAsync" />
+}
+
 @code {
     private ConversionOverviewDto? _overview;
     private bool _busy;
     private List<LibraryOriginalsDto> _originals = [];
     private LibraryOriginalsDto? _replacing;
+    private List<WriteFolderBooksDto> _writeFolders = [];
+    private WriteFolderBooksDto? _moving;
     private readonly List<ConversionHistoryDto> _history = [];
     private long? _historyNext;
 
@@ -205,14 +238,16 @@ else
         await TryAsync(() => LoadOriginalsAsync(Token));
     }
 
-    /// <summary>Reads the converted books of every library shown, so not with every poll: on opening, after a conversion, while replacing</summary>
+    /// <summary>Reads the converted books, and those in the write folder, of every library shown, so not with every poll: on opening, after a conversion, while they are replaced or moved</summary>
     private async Task LoadOriginalsAsync(CancellationToken token)
     {
         var library = LibraryId;
         var originals = await Api.OriginalsAsync(library, token);
+        var writeFolders = await Api.WriteFolderBooksAsync(library, token);
         if (library == LibraryId)
         {
             _originals = originals;
+            _writeFolders = writeFolders;
         }
     }
 
@@ -225,6 +260,21 @@ else
         _replacing = null;
         _busy = true;
         if (await TryAsync(() => Api.ReplaceOriginalsAsync(library.LibraryId, Token), Text.ReplaceOriginalsStarted))
+        {
+            await TryAsync(() => LoadOriginalsAsync(Token));
+        }
+        _busy = false;
+    }
+
+    private async Task MoveIntoLibraryAsync()
+    {
+        if (_moving is not { } library)
+        {
+            return;
+        }
+        _moving = null;
+        _busy = true;
+        if (await TryAsync(() => Api.MoveIntoLibraryAsync(library.LibraryId, Token), Text.MoveIntoLibraryStarted))
         {
             await TryAsync(() => LoadOriginalsAsync(Token));
         }
@@ -309,7 +359,7 @@ else
                     await LoadOriginalsAsync(token);
                     await OnChanged.InvokeAsync();
                 }
-                else if (_originals.Any(original => original.Running))
+                else if (_originals.Any(original => original.Running) || _writeFolders.Any(folder => folder.Running))
                 {
                     await LoadOriginalsAsync(token);
                 }
