@@ -223,12 +223,12 @@
   <data name="Maintenance_REPLACE_ORIGINALS" xml:space="preserve"><value>Originale durch die umgewandelten Dateien ersetzen: noch {0} von {1} Büchern</value></data>
   <data name="TaskType_ReplaceOriginals" xml:space="preserve"><value>Originale durch umgewandelte Dateien ersetzen</value></data>
   <data name="TaskHint_ReplaceOriginals" xml:space="preserve"><value>Löscht die Originale umgewandelter Bücher und setzt ihre umgewandelten Dateien an deren Stelle, weil ein Admin das wollte.</value></data>
-  <data name="OriginalsTitle" xml:space="preserve"><value>Originale ersetzen</value></data>
+  <data name="OriginalsTitle" xml:space="preserve"><value>Originale umgewandelter Bücher</value></data>
   <data name="OriginalsIntro" xml:space="preserve"><value>Diese Bücher werden aus ihrer umgewandelten Datei oder kleineren Kopie gelesen; das Original liegt noch auf der Festplatte. Beim Ersetzen werden die Originale gelöscht und die umgewandelten Dateien kommen an ihre Stelle. Der Server macht das nur, wenn du den Knopf drückst.</value></data>
   <data name="OriginalsLine_1" xml:space="preserve"><value>1 Original, {0}. Seine umgewandelte Datei braucht {1}.</value></data>
   <data name="OriginalsLine_2" xml:space="preserve"><value>{0} Originale, {1}. Ihre umgewandelten Dateien brauchen {2}.</value></data>
-  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>Das Original von 1 umgewandelten Buch darf der Server nur lesen. Mach die Bibliothek in ihren Einstellungen beschreibbar, um es zu ersetzen.</value></data>
-  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>Die Originale von {0} umgewandelten Büchern darf der Server nur lesen. Mach die Bibliothek in ihren Einstellungen beschreibbar, um sie zu ersetzen.</value></data>
+  <data name="OriginalsReadOnly_1" xml:space="preserve"><value>1 umgewandeltes Buch hat noch sein Original.</value></data>
+  <data name="OriginalsReadOnly_2" xml:space="preserve"><value>{0} umgewandelte Bücher haben noch ihre Originale.</value></data>
   <data name="OriginalsRunning" xml:space="preserve"><value>Die Originale werden ersetzt…</value></data>
   <data name="ReplaceOriginals" xml:space="preserve"><value>Originale ersetzen</value></data>
   <data name="ReplaceOriginalsTitle_1" xml:space="preserve"><value>Die Originale von {0} ersetzen?</value></data>
@@ -240,8 +240,19 @@
   <data name="Maintenance_MOVE_INTO_LIBRARY" xml:space="preserve"><value>Bücher aus dem Schreibordner in die Bibliothek verschieben: noch {0} von {1} Büchern</value></data>
   <data name="TaskType_MoveIntoLibrary" xml:space="preserve"><value>Bücher in die Bibliothek verschieben</value></data>
   <data name="TaskHint_MoveIntoLibrary" xml:space="preserve"><value>Verschiebt die Bücher aus dem Schreibordner in den eigenen Ordner der Bibliothek, weil ein Admin das wollte.</value></data>
-  <data name="WriteFolderBooksTitle" xml:space="preserve"><value>Bücher im Schreibordner</value></data>
-  <data name="WriteFolderBooksIntro" xml:space="preserve"><value>Hochgeladene und importierte Bücher landen im Schreibordner der Bibliothek. Du kannst sie in den Ordner der Bibliothek selbst verschieben, neben die anderen Bücher ihrer Serie.</value></data>
+  <data name="WriteFolderBooksIntro_1" xml:space="preserve"><value>Sie wurden in {0} gespeichert. Du kannst sie in den Ordner der Bibliothek selbst verschieben, neben die anderen Bücher ihrer Serie.</value></data>
+  <data name="WriteFolderBooksReadOnly_1" xml:space="preserve"><value>Sie liegen in {0}, weil der Server den eigenen Ordner der Bibliothek nur lesen darf. Sie gehören trotzdem zur Bibliothek.</value></data>
+  <data name="FilesOnDisk" xml:space="preserve"><value>Dateien auf der Festplatte</value></data>
+  <data name="FilesIntro" xml:space="preserve"><value>Wo die Dateien deiner Bibliotheken liegen und was sich aufräumen lässt. Der Server verschiebt oder löscht diese Dateien nur, wenn du einen Knopf drückst.</value></data>
+  <data name="FilesInPlace" xml:space="preserve"><value>Nichts aufzuräumen: Jedes Buch liegt im Ordner seiner Bibliothek, und keine umgewandelte Datei wartet neben ihrem Original.</value></data>
+  <data name="FilesReadOnly" xml:space="preserve"><value>Der Server darf diese Bibliothek nur lesen und kann darin nichts verschieben oder ersetzen. Um das zu erlauben, schalte in ihren Einstellungen „Stammordner ist beschreibbar“ ein.</value></data>
+  <data name="FilesOpenSettings" xml:space="preserve"><value>Einstellungen der Bibliothek</value></data>
+  <data name="BooksOutside_1" xml:space="preserve"><value>1 Buch außerhalb des Bibliotheksordners</value></data>
+  <data name="BooksOutside_2" xml:space="preserve"><value>{0} Bücher außerhalb des Bibliotheksordners</value></data>
+  <data name="OriginalsReady_1" xml:space="preserve"><value>1 Original kann durch seine umgewandelte Datei ersetzt werden</value></data>
+  <data name="OriginalsReady_2" xml:space="preserve"><value>{0} Originale können durch ihre umgewandelten Dateien ersetzt werden</value></data>
+  <data name="WriteFolderHintShort_3" xml:space="preserve"><value>umgewandelte CBZ-Dateien warten in {0}, bis sie ihre Originale ersetzen</value></data>
+  <data name="WriteFolderBooksTitle" xml:space="preserve"><value>Hochgeladene und importierte Bücher außerhalb des Bibliotheksordners</value></data>
   <data name="WriteFolderBooksLine_1" xml:space="preserve"><value>1 Buch, {0}</value></data>
   <data name="WriteFolderBooksLine_2" xml:space="preserve"><value>{0} Bücher, {1}</value></data>
   <data name="WriteFolderBooksRunning" xml:space="preserve"><value>Die Bücher werden verschoben…</value></data>
@@ -719,10 +730,10 @@
   <data name="Cover_LAST" xml:space="preserve"><value>Letztes Buch</value></data>
   <data name="Cover_Other" xml:space="preserve"><value>Erstes Buch</value></data>
   <data name="Writable" xml:space="preserve"><value>Stammordner ist beschreibbar</value></data>
-  <data name="WritableHint" xml:space="preserve"><value>StripWolf darf Dateien im Stammordner selbst ändern: Ohne Schreibordner landen Uploads und umgewandelte CBZ-Dateien im Stammordner, und unter Bibliotheken, Duplikate lassen sich dort Kopien löschen. Lass es aus für Ordner, die nie geändert werden dürfen; der Server liest sie dann nur.</value></data>
+  <data name="WritableHint" xml:space="preserve"><value>StripWolf darf Dateien im Stammordner selbst ändern: Uploads und Importe kommen in den Stammordner, und unter Bibliotheken, Duplikate lassen sich dort Kopien löschen. Lass es aus für Ordner, die nie geändert werden dürfen; der Server liest sie dann nur.</value></data>
   <data name="WritePath" xml:space="preserve"><value>Schreibordner</value></data>
   <data name="WritePathPlaceholder" xml:space="preserve"><value>/library-extra/comics (optional)</value></data>
-  <data name="WritePathHint" xml:space="preserve"><value>Eine Erweiterung dieser Bibliothek außerhalb ihres Stammordners, für schreibgeschützte Bibliotheken: Uploads und die CBZ-Dateien, die der Server umwandelt, werden hier gespeichert, und der Stammordner wird nie angefasst. Hochgeladene Bücher erscheinen in dieser Bibliothek (ein Ordner mit demselben Pfad wie ein Serienordner gehört zu dieser Serie); umgewandelte CBZ-Dateien bleiben versteckt in .stripwolf-converted und werden für das Buch verwendet, aus dem sie entstanden sind. Der Server muss dort schreiben dürfen (in Docker: ein beschreibbares Volume).</value></data>
+  <data name="WritePathHint" xml:space="preserve"><value>Ein zweiter Ordner dieser Bibliothek außerhalb ihres Stammordners. In einer schreibgeschützten Bibliothek werden Uploads, Importe und die CBZ-Dateien, die der Server umwandelt, hier gespeichert, und der Stammordner wird nie angefasst; in einer beschreibbaren nur die umgewandelten CBZ-Dateien, bis du sie unter Bibliotheken, Aufräumen, Dateien auf der Festplatte ihre Originale ersetzen lässt. Hochgeladene Bücher erscheinen in dieser Bibliothek (ein Ordner mit demselben Pfad wie ein Serienordner gehört zu dieser Serie); umgewandelte CBZ-Dateien bleiben versteckt in .stripwolf-converted und werden für das Buch verwendet, aus dem sie entstanden sind. Der Server muss dort schreiben dürfen (in Docker: ein beschreibbares Volume).</value></data>
   <data name="ReadOnly" xml:space="preserve"><value>Schreibgeschützt</value></data>
   <data name="ReadOnlyHint" xml:space="preserve"><value>StripWolf ändert in dieser Bibliothek nie Dateien</value></data>
   <data name="WritableBadge" xml:space="preserve"><value>Beschreibbar</value></data>
@@ -741,7 +752,7 @@
   <data name="ConvertNeedsTarget" xml:space="preserve"><value>Die Umwandlung in CBZ braucht einen Platz für die CBZ-Dateien: Lege einen Schreibordner fest oder mach den Stammordner beschreibbar.</value></data>
   <data name="Upload" xml:space="preserve"><value>Hochladen</value></data>
   <data name="UploadTitle" xml:space="preserve"><value>Comics hochladen</value></data>
-  <data name="UploadIntro" xml:space="preserve"><value>Füge einer Bibliothek CBZ-, CBR-, CB7-, CBT-, PDF- oder EPUB-Dateien hinzu. Sie werden in ihrem Schreibordner gespeichert (oder im Stammordner, wenn er beschreibbar ist). Uploads laufen weiter, während du stöberst; schließe den Tab nicht, bevor sie fertig sind.</value></data>
+  <data name="UploadIntro" xml:space="preserve"><value>Füge einer Bibliothek CBZ-, CBR-, CB7-, CBT-, PDF- oder EPUB-Dateien hinzu. Sie werden in ihrem eigenen Ordner gespeichert, wenn er beschreibbar ist, sonst in ihrem Schreibordner. Uploads laufen weiter, während du stöberst; schließe den Tab nicht, bevor sie fertig sind.</value></data>
   <data name="UploadNoLibrary" xml:space="preserve"><value>Es gibt keine Bibliothek, in die du hochladen kannst. Ein Administrator kann einer Bibliothek unter „Bibliotheken“ einen Schreibordner geben.</value></data>
   <data name="UploadNotAllowed" xml:space="preserve"><value>Zum Hochladen braucht es die Rolle „Comics hochladen“. Frag einen Administrator.</value></data>
   <data name="UploadLibrary" xml:space="preserve"><value>Bibliothek</value></data>

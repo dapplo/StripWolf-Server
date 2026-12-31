@@ -343,7 +343,15 @@ public static class Text
         + (smaller == 0 ? "" : " " + (smaller == 1 ? L("ReplaceOriginalsSmaller_1") : F("ReplaceOriginalsSmaller_2", N(smaller))));
     public static string ReplaceOriginalsStarted => L("ReplaceOriginalsStarted");
     public static string WriteFolderBooksTitle => L("WriteFolderBooksTitle");
-    public static string WriteFolderBooksIntro => L("WriteFolderBooksIntro");
+    public static string WriteFolderBooksIntro(string folder) => F("WriteFolderBooksIntro_1", folder);
+    public static string WriteFolderBooksReadOnly(string folder) => F("WriteFolderBooksReadOnly_1", folder);
+    public static string FilesOnDisk => L("FilesOnDisk");
+    public static string FilesIntro => L("FilesIntro");
+    public static string FilesInPlace => L("FilesInPlace");
+    public static string FilesReadOnly => L("FilesReadOnly");
+    public static string FilesOpenSettings => L("FilesOpenSettings");
+    public static string BooksOutside(int books) => books == 1 ? L("BooksOutside_1") : F("BooksOutside_2", N(books));
+    public static string OriginalsReady(int books) => books == 1 ? L("OriginalsReady_1") : F("OriginalsReady_2", N(books));
     public static string WriteFolderBooksLine(int books, long size) => books == 1 ? F("WriteFolderBooksLine_1", Bytes(size)) : F("WriteFolderBooksLine_2", N(books), Bytes(size));
     public static string WriteFolderBooksRunning => L("WriteFolderBooksRunning");
     public static string MoveIntoLibrary => L("MoveIntoLibrary");
@@ -1732,7 +1740,8 @@ public static class Text
     public static string LibraryFiles => L("LibraryFiles");
     public static string WritableHintShort => L("WritableHintShort");
     public static string WriteFolderBadge => L("WriteFolderBadge");
-    public static string WriteFolderHintShort(string path) => path.Length > 0 ? F("WriteFolderHintShort_1", path) : L("WriteFolderHintShort_2");
+    public static string WriteFolderHintShort(string path, bool writable) =>
+        writable ? F("WriteFolderHintShort_3", path) : path.Length > 0 ? F("WriteFolderHintShort_1", path) : L("WriteFolderHintShort_2");
     public static string ReadOnlyHintShort => L("ReadOnlyHintShort");
     public static string ScanSchedule => L("ScanSchedule");
     public static string WatchingForChanges => L("WatchingForChanges");
@@ -2926,6 +2935,7 @@ public static class Text
         LibraryTabs.Ignored => IgnoredFiles,
         LibraryTabs.Duplicates => Duplicates,
         LibraryTabs.RepeatedPages => RepeatedPages,
+        LibraryTabs.Files => FilesOnDisk,
         LibraryTabs.LooseBooks => LooseBooks,
         LibraryTabs.MissingBooks => MissingBooks,
         LibraryTabs.Conversions => Conversions,

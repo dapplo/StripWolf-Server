@@ -188,7 +188,7 @@ public static class LibraryCardView
     public static string Count(long n) => N(n);
 
     /// <summary>Books that need attention: waiting for analysis, unreadable, in the trash (in that order; empty when none)</summary>
-    public static IReadOnlyList<(string Kind, string Text)> Attention(LibraryStatsDto stats)
+    public static IReadOnlyList<(string Kind, string Text)> Attention(LibraryStatsDto stats, int booksOutside = 0, int replaceable = 0)
     {
         var list = new List<(string, string)>();
         if (stats.BooksNotAnalyzedCount > 0)
@@ -206,6 +206,14 @@ public static class LibraryCardView
         if (stats.DuplicateGroupsCount > 0)
         {
             list.Add(("duplicates", stats.DuplicateGroupsCount == 1 ? L("LibraryCard_Count_9") : F("LibraryCard_Count_10", N(stats.DuplicateGroupsCount))));
+        }
+        if (booksOutside > 0)
+        {
+            list.Add(("files", Text.BooksOutside(booksOutside)));
+        }
+        if (replaceable > 0)
+        {
+            list.Add(("files", Text.OriginalsReady(replaceable)));
         }
         return list;
     }

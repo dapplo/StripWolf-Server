@@ -39,6 +39,10 @@ public class WriteFolderMoveTests
         public async Task<JsonNode?> WaitingAsync() =>
             (await TestServer.JsonAsync(await Client.GetAsync($"{Admin}/libraries/write-folder?library_id={LibraryId}", Ct))).AsArray().SingleOrDefault();
 
+        /// <summary>The number on the tab</summary>
+        public async Task<int> AttentionAsync() =>
+            (await TestServer.JsonAsync(await Client.GetAsync($"{Admin}/libraries/attention", Ct)))["libraries"]![LibraryId]!["files"]!.GetValue<int>();
+
         public async Task<HttpStatusCode> MoveAsync()
         {
             using var response = await Client.PostAsync($"{Admin}/libraries/{LibraryId}/write-folder/move", null, Ct);
@@ -102,12 +106,14 @@ public class WriteFolderMoveTests
             before[id] = await setup.BookAsync(id);
         }
 
-        // read-only: nothing is offered, nothing may move
-        Assert.Null(await setup.WaitingAsync());
+        // read-only: shown, but nothing waits for a decision and nothing may move
+        Assert.Equal(4, (await setup.WaitingAsync())!["books"]!.GetValue<int>());
+        Assert.Equal(0, await setup.AttentionAsync());
         Assert.Equal(HttpStatusCode.Conflict, await setup.MoveAsync());
 
         await setup.MakeWritableAsync();
         var waiting = await setup.WaitingAsync();
+        Assert.Equal(4, await setup.AttentionAsync());
         Assert.Equal((4, false), (waiting!["books"]!.GetValue<int>(), waiting["running"]!.GetValue<bool>()));
         Assert.Equal(ids.Keys.Where(url => url.StartsWith(setup.Write, StringComparison.Ordinal)).Sum(url => new FileInfo(url).Length), waiting["bytes"]!.GetValue<long>());
         Assert.Equal(HttpStatusCode.Accepted, await setup.MoveAsync());

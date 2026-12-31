@@ -15,6 +15,7 @@ public sealed class LibraryAttentionService(
     ILooseBookRepository looseBooks,
     MissingBooksService missingBooks,
     ConversionQueue conversions,
+    WriteFolderMoves writeFolders,
     IImportRepository imports,
     IRemoteImportRepository remoteImports,
     IRemoteSyncRepository remoteSync)
@@ -22,7 +23,8 @@ public sealed class LibraryAttentionService(
     /// <summary>The counts over the libraries that <paramref name="access"/> can see (repeated pages: over every library, as their list)</summary>
     public async Task<LibraryAttention> CountAsync(LibraryAccess access, CancellationToken cancellationToken)
     {
-        var visible = (await libraries.ListAsync(access, cancellationToken)).Select(library => library.Id).ToHashSet(StringComparer.Ordinal);
+        var shown = await libraries.ListAsync(access, cancellationToken);
+        var visible = shown.Select(library => library.Id).ToHashSet(StringComparer.Ordinal);
         LibraryTally Visible(IEnumerable<KeyValuePair<string, int>> counts) =>
             LibraryTally.Of(counts.Where(pair => pair.Value > 0 && visible.Contains(pair.Key)).ToDictionary(StringComparer.Ordinal));
 
@@ -42,6 +44,7 @@ public sealed class LibraryAttentionService(
             Visible(conversions.FailuresByLibrary()),
             Visible(importCounts.Select(pair => KeyValuePair.Create(pair.Key, ImportStates.ToDecide.Sum(state => pair.Value.States.GetValueOrDefault(state))))),
             Visible(picks.Select(pair => KeyValuePair.Create(pair.Key, RemoteImportStates.ToDecide.Sum(state => pair.Value.GetValueOrDefault(state))))),
-            syncing.Sum(remote => reviews.GetValueOrDefault(remote.Id)));
+            syncing.Sum(remote => reviews.GetValueOrDefault(remote.Id)),
+            Visible(await writeFolders.CountAsync(shown, cancellationToken)));
     }
 }

@@ -19,6 +19,7 @@ public sealed record LibraryTally(int All, IReadOnlyDictionary<string, int> Libr
 /// <param name="Imports">Files in the import folders that need a decision</param>
 /// <param name="RemoteImports">Books picked on a remote server whose download failed</param>
 /// <param name="Sync">Series of remote servers that need a decision; they belong to no library yet</param>
+/// <param name="Files">Books in the write folder of a writable library, which can move into it</param>
 public sealed record LibraryAttention(
     LibraryTally Ignored,
     LibraryTally Duplicates,
@@ -28,4 +29,5 @@ public sealed record LibraryAttention(
     LibraryTally Conversions,
     LibraryTally Imports,
     LibraryTally RemoteImports,
-    int Sync);
+    int Sync,
+    LibraryTally Files);

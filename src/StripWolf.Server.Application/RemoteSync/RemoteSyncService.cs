@@ -775,7 +775,7 @@ public sealed class RemoteSyncService(
     private void CheckSpace(Library library, long size)
     {
         var needed = size + Math.Max(0, options.UploadReserveBytes);
-        if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.WriteFolder(library) ?? library.Root) < needed)
+        if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.BooksFolder(library) ?? library.Root) < needed)
         {
             throw new ServiceException(ServiceError.InsufficientStorage, "Not enough free disk space: the sync stopped");
         }

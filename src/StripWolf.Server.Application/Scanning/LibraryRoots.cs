@@ -169,7 +169,14 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, IL
     public const string ConvertedFolderName = ".stripwolf-converted";
 
     /// <summary>
-    /// The folder uploads and converted CBZs of a library go to (as configured, not canonical): its write folder
+    /// The folder new books of a library go to, uploads and imports alike (as configured, not canonical): its root when the library is
+    /// writable, else its write folder (<see cref="Domain.Library.WritePath"/>); null when it has neither
+    /// </summary>
+    public static string? BooksFolder(Domain.Library library) =>
+        library.Writable ? library.Root : string.IsNullOrEmpty(library.WritePath) ? null : library.WritePath;
+
+    /// <summary>
+    /// The folder that holds the converted CBZs of a library as long as their originals are there (as configured, not canonical): its write folder
     /// (<see cref="Domain.Library.WritePath"/>), else its root when the library is writable; null when it has neither
     /// </summary>
     public static string? WriteFolder(Domain.Library library) =>

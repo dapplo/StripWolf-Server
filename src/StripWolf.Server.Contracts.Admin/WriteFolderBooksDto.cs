@@ -1,8 +1,8 @@
 namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>
-/// <c>GET /api/stripwolf/v1/admin/libraries/write-folder</c>: the books of a writable library that lie in its write folder.
-/// <c>POST /api/stripwolf/v1/admin/libraries/{id}/write-folder/move</c> moves them to the same folder under its root.
+/// <c>GET /api/stripwolf/v1/admin/libraries/write-folder</c>: the books of a library that lie in its write folder.
+/// <c>POST /api/stripwolf/v1/admin/libraries/{id}/write-folder/move</c> moves them to the same folder under its root, when the library is writable.
 /// </summary>
 /// <param name="LibraryId">The library</param>
 /// <param name="LibraryName">Its name</param>

@@ -694,7 +694,7 @@ public sealed class UploadService(
     }
 
     /// <summary>
-    /// Moves the file into <paramref name="folderPath"/> of the write folder; with <paramref name="numbered"/> a taken name gets a free one.
+    /// Moves the file into <paramref name="folderPath"/> of the folder the library's new books go to; with <paramref name="numbered"/> a taken name gets a free one.
     /// The stored file is then dropped from the operating system's cache: the upload, the hash and the check read all of it (and a
     /// move to another volume copies it), which Docker and Synology would count as the container's memory.
     /// </summary>
@@ -866,9 +866,9 @@ public sealed class UploadService(
         }
         try
         {
-            var root = LibraryFiles.WritableRoot(target.Library);
-            var folder = SeriesFolder(target) is { } series ? Path.Join(root, series) : root;
-            if (File.Exists(Path.Join(folder, target.BaseName + FileNameSanitizer.ExtensionOf(format))))
+            // also in the write folder of a writable library: a book that still lies there has the name too
+            string[] roots = [LibraryFiles.BooksRoot(target.Library), LibraryFiles.WritableRoot(target.Library)];
+            if (roots.Any(root => File.Exists(Path.Join(root, SeriesFolder(target) ?? "", target.BaseName + FileNameSanitizer.ExtensionOf(format)))))
             {
                 throw new ServiceException(ServiceError.Conflict, "A file with this name already exists in the series") { Code = NameTaken };
             }
@@ -896,7 +896,7 @@ public sealed class UploadService(
     private void CheckSpace(Library library, long size)
     {
         var needed = size + Math.Max(0, options.UploadReserveBytes);
-        if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.WriteFolder(library) ?? library.Root) < needed)
+        if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.BooksFolder(library) ?? library.Root) < needed)
         {
             throw new ServiceException(ServiceError.InsufficientStorage, "Not enough free disk space for this file");
         }

@@ -1,10 +1,10 @@
 # Import folders
 
 A library can have an **import folder**: an inbox for comics that are new to the collection (a Humble Bundle download, an album
-bought today). The server checks each file put there, finds out which series it belongs to, and places it into the library's
-**write folder**, into the series' folder or a new one, under the series' naming. When it is not sure, the file waits in
+bought today). The server checks each file put there, finds out which series it belongs to, and places it into the library (its root when that is writable, else its
+**write folder**), into the series' folder or a new one, under the series' naming. When it is not sure, the file waits in
 **Import folders** on the admin page Libraries (`/admin/libraries?tab=import`) until an admin decides. The import folder never touches the existing collection: files go only
-into the write folder (or the root of a writable library without one), never into a read-only root. Books can be moved from the
+into the root of a writable library, else into the write folder, never into a read-only root. Books can be moved from the
 write folder into the root of a writable library later ("Move into the library", `docs/features.md`); Undo still finds them.
 
 Code: `Application/Imports/` (one class per part, see the table in [developer-guide.md](developer-guide.md)), `Domain/Imports/ImportPlanner.cs` (the decision, pure),

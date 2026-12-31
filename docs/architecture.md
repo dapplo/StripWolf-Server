@@ -197,7 +197,7 @@ Libraries are created through the API/UI (a name and a root folder inside the co
 Every library is **read-only** unless an admin gives it a place to write. The server never creates, changes, renames or deletes
 anything under a read-only root; that is the right mode for a collection managed elsewhere. A library can write in two places:
 
-- its **write folder** (`writePath` of the StripWolf API's `LibraryDto`, default none): an extension of the library outside its root. Uploads into the
+- its **write folder** (`writePath` of the StripWolf API's `LibraryDto`, default none): an extension of the library outside its root. Uploads and imports of a read-only
   library (replacements included) and the CBZs of `convertToCbz` are stored there, so a read-only root stays untouched. The scanner
   walks it as part of the library: a folder there with the same relative path as a folder of the root is **the same series** (its
   series url is the root's path, its books keep their real paths; a series only in the write folder has a url whose folder does not
@@ -205,8 +205,9 @@ anything under a read-only root; that is the right mode for a collection managed
   (see "PDF and EPUB"); the scanner never enters dot folders, so they never become books. The file watcher watches the root only:
   a change scan of a root folder also reads its half in the write folder, and files put into the write folder by hand are found by
   the next full scan. A missing write folder (an unmounted share) counts as an unreadable folder: its books are kept, never deleted.
-- its **root**, when the library is **writable** (`writable`, StripWolf API, default `false`): without a write folder, uploads and
-  converted CBZs go into the root itself, and files there may be deleted (the Duplicates page).
+- its **root**, when the library is **writable** (`writable`, StripWolf API, default `false`): uploads and imports go into the root itself, with or without
+  a write folder (`LibraryRoots.BooksFolder`), and files there may be deleted (the Duplicates page). Converted CBZs wait in the write folder until they replace their originals;
+  without one, they go into the root too (`LibraryRoots.WriteFolder`).
 
 Recommended Docker layout:
 
@@ -229,8 +230,8 @@ found", and opening the folder shows a missing read permission).
 link to it is left out), no dot folders or `@eaDir`, at most 2,000 entries. Folders the server may not read are listed with
 `readable: false` instead of being hidden, so a permission problem is visible where the folder is picked. Picking only fills the
 field: the library is validated as before when it is saved.
-All writes go through one guard (`Uploads/LibraryFiles.cs`): it writes only into the write folder (else a writable root) and
-deletes only there and under a writable root, takes sanitized path components, refuses symbolic links and any path whose
+All writes go through one guard (`Uploads/LibraryFiles.cs`): it writes and deletes only in the write folder
+and under a writable root, takes sanitized path components, refuses symbolic links and any path whose
 canonical form leaves that folder, writes to a hidden temporary file in the target folder and renames it into place (mode 644),
 and never overwrites a book file (the exceptions: the CBZ conversion re-converting a changed source overwrites its own earlier
 CBZ, and `LibraryFiles.Replace` writes a CBZ with new panels over itself where it may delete it, `docs/panels.md`). The scanner skips dot files, so a temporary file is never seen as a book.
@@ -250,7 +251,7 @@ optional XXH128, format by content, the archive is listed and must have pages, b
 its size plus 64 MiB), then moved into the library and registered with a scan of that one folder; analysis and hashing are queued.
 Rescans treat uploaded files like any other file: a full scan finds them where they were stored, a file removed by hand
 soft-deletes its book as usual. An upload into an existing series of the library (by its folder name) is stored at that series'
-relative path in the write folder, so it joins the series even when the series lies in a sub-folder of the root. While a scan
+relative path in the library's root when that is writable, else in the write folder, so it joins the series even when the series lies in a sub-folder of the root. While a scan
 walks a library that takes files, a book stored by an upload during the walk is kept (its file exists) instead of being
 soft-deleted as "not seen".
 
@@ -345,7 +346,7 @@ A waiting copy lives in memory: after a restart it has to be asked for again. On
 ### Replacing the originals
 
 A library that is read-only at first keeps its converted CBZs and smaller copies in the write folder, beside the originals. Once an
-admin makes it writable, "Replace originals" (Conversions page, `OriginalsService`, `docs/stripwolf-api.md`, "GET admin/conversions/originals")
+admin makes it writable, "Replace originals" (Libraries, Clean up, Files on disk; `OriginalsService`, `docs/stripwolf-api.md`, "GET admin/conversions/originals")
 deletes the originals of all its converted books and puts the CBZs in their place. The server never does this by itself.
 
 - **Which books**: READY, with a CBZ made from the file as the last scan saw it, whose original lies in a writable root or in the
@@ -357,7 +358,7 @@ deletes the originals of all its converted books and puts the CBZs in their plac
   (`OriginalReplacement`; the write folder is often another volume) and take its checksum on the way, so the CBZ is not read again for
   it (what the check read before is still in the system's cache, so the disk mostly reads each CBZ once); record it; delete the stored CBZ. Whatever step a killed server
   stopped at, the next scan finishes it, and recognises a file that has its place already by the original's name in its ZIP comment.
-- **Where**: the original's own folder in a writable library, else the same folder in the write folder.
+- **Where**: the original's folder in the root of a writable library (also for an original that still lay in the write folder), else the same folder in the write folder.
 - **The book** keeps its row: id, `fileHash` (the original's; the new file's is kept beside it, as is every earlier one: `docs/data-layer.md`, "Checksums of a book"), series, read progress, details, lists, page types and panels; it is analysed again. What the barcode search and the OCR found stays valid: the pages are the same (`FileWriteRepository`). The book search finds these books (`originalReplaced`, `docs/book-search.md`).
 
 It runs as `ReplaceOriginalsTask` on the quick lane, but not beside a scan of the library, and waits while the background work is
@@ -365,8 +366,8 @@ paused. It is not saved at a stop: what is left has to be asked for again.
 
 ### Moving books into the root
 
-Uploads and imports of a library with a write folder land there, also after an admin made the library writable. "Move into the library"
-(Conversions page, `WriteFolderMoves`, `docs/stripwolf-api.md`, "GET admin/libraries/write-folder") moves the books in the write folder
+Uploads and imports of a read-only library lie in its write folder, and stay there when an admin makes the library writable. "Move into the library"
+(Libraries, Clean up, Files on disk; `WriteFolderMoves`, `docs/stripwolf-api.md`, "GET admin/libraries/write-folder") moves the books in the write folder
 of a writable library to the same folder under its root. The server never does this by itself.
 
 - **Which books**: every book whose file lies in the write folder and still has the size and time of the last scan, except one that is being converted. When the

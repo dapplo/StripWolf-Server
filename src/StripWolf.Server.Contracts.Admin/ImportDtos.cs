@@ -33,7 +33,7 @@ public static class ImportCleanUpDefaults
 }
 
 /// <summary>The import folder of a library (<c>GET imports/folders</c>)</summary>
-/// <param name="LibraryId">The library the files go into (its write folder)</param>
+/// <param name="LibraryId">The library the files go into (its root when that is writable, else its write folder)</param>
 /// <param name="LibraryName">The library's name</param>
 /// <param name="Path">The folder on the server</param>
 /// <param name="Mode">One of <see cref="ImportModes"/></param>
@@ -86,7 +86,7 @@ public sealed record ImportClueDto(string Source, string? Series, string? Number
 /// <summary>Where an imported file goes</summary>
 /// <param name="SeriesId">The existing series, null for a new one</param>
 /// <param name="Series">The series' title</param>
-/// <param name="Folder">The folder relative to the library's write folder</param>
+/// <param name="Folder">The folder relative to the library's root (or write folder)</param>
 /// <param name="FileName">The file name without extension</param>
 public sealed record ImportTargetDto(string? SeriesId, string Series, string Folder, string FileName, string? Number, string? Title);
 

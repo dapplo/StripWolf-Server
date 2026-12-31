@@ -116,5 +116,7 @@ public class LibraryCardViewTests
         Assert.Empty(LibraryCardView.Attention(Stats()));
         Assert.Equal(["2 not analyzed yet", "1 cannot be shown", "3 in the trash (file gone)"],
             LibraryCardView.Attention(Stats(notAnalyzed: 2, errors: 1, trash: 3)).Select(a => a.Text));
+        Assert.Equal([("files", "191 books outside the library folder"), ("files", "1 original can be replaced by its converted file")],
+            LibraryCardView.Attention(Stats(), booksOutside: 191, replaceable: 1));
     }
 }

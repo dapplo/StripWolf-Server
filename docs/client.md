@@ -161,6 +161,9 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   (`Components/LibraryViews/`, base `LibraryView`) gets `LibraryId` and reports changes with `OnChanged`. A new page about the libraries becomes
   a view there. `Components/TabBar.razor` draws the tabs of this page and of Settings. The views' earlier addresses (`/admin/duplicates`, ...)
   lead to them (`Pages/Admin/LibraryPageMoved.razor`).
+- Files on disk: the view `files` of the Libraries page (`FilesView.razor`) shows per library the books in the write folder ("Move into the library") and
+  the originals of converted books ("Replace originals"), from `GET admin/libraries/write-folder` and `GET admin/conversions/originals`; a read-only library
+  has no buttons but "Library settings". The library cards (`LibraryCardView.Attention`) and the conversions view link to it.
 - The ignored files list (`docs/stripwolf-api.md`, "Ignored files"): the view `ignored` of the Libraries page (`IgnoredFilesView.razor`; reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; "Check again" for every file the server sorted by itself
   (needs a look, text book, unreadable, damaged pages, encrypted, unsupported; `ignored/{id}/check-again`); for a PDF that needs a look or is a
   text book, why (from `samples`, `Logic/ContentSamplesView`): the sampled pages counted as comic, text and unclear, what a comic

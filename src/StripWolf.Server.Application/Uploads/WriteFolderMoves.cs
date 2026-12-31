@@ -1,6 +1,6 @@
 namespace StripWolf.Server.Application.Uploads;
 
-/// <summary>The books of a writable library that still lie in its write folder (see <see cref="WriteFolderMoves"/>)</summary>
+/// <summary>The books of a library that lie in its write folder (see <see cref="WriteFolderMoves"/>); they can move when the library is writable</summary>
 /// <param name="Bytes">The size of their files</param>
 /// <param name="Running">They are being moved, or that waits</param>
 public sealed record LibraryWriteFolder(Library Library, int Books, long Bytes, bool Running);
@@ -25,13 +25,13 @@ public sealed class WriteFolderMoves(
     ScanProgressTracker progressTracker,
     ILogger<WriteFolderMoves> logger)
 {
-    /// <summary>What could be moved in these libraries; without those that have nothing to move or may not be written</summary>
+    /// <summary>What lies in the write folders of these libraries, also of the read-only ones; without those that have nothing there</summary>
     public async Task<List<LibraryWriteFolder>> ListAsync(IEnumerable<Library> of, CancellationToken cancellationToken)
     {
         var list = new List<LibraryWriteFolder>();
         foreach (var library in of)
         {
-            var books = await MovableAsync(library, cancellationToken);
+            var books = await BooksAsync(library, cancellationToken);
             var key = new MoveIntoLibraryTask(library.Id).Key;
             var running = queue.IsQueued(key) || queue.IsRunning(key);
             if (books.Count > 0 || running)
@@ -55,9 +55,24 @@ public sealed class WriteFolderMoves(
 
     /// <summary>By the library's settings and the last scan alone: each file is checked when its turn comes</summary>
     private async Task<List<WriteFolderBook>> MovableAsync(Library library, CancellationToken cancellationToken) =>
-        library is { Writable: true, Unavailable: false } && LibraryFolders.Of(library).Write is { } write
-            ? await moves.ListBooksAsync(library.Id, write, cancellationToken)
-            : [];
+        library is { Writable: true, Unavailable: false } ? await BooksAsync(library, cancellationToken) : [];
+
+    private async Task<List<WriteFolderBook>> BooksAsync(Library library, CancellationToken cancellationToken) =>
+        LibraryFolders.Of(library).Write is { } write ? await moves.ListBooksAsync(library.Id, write, cancellationToken) : [];
+
+    /// <summary>How many books could be moved, per library (only libraries that have some)</summary>
+    public async Task<Dictionary<string, int>> CountAsync(IEnumerable<Library> of, CancellationToken cancellationToken)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var library in of)
+        {
+            if (await MovableAsync(library, cancellationToken) is { Count: > 0 } books)
+            {
+                counts[library.Id] = books.Count;
+            }
+        }
+        return counts;
+    }
 
     /// <summary>
     /// A run (<see cref="MoveIntoLibraryTask"/>): book by book, so a stop leaves whole books. One that cannot be moved stays where it is
@@ -127,10 +142,9 @@ public sealed class WriteFolderMoves(
         {
             throw new LibraryWriteException("The path leaves the library folder");
         }
-        var destination = library with { WritePath = null };
         var relative = Path.GetRelativePath(folders.Write!, source.DirectoryName!).Replace('\\', '/');
-        using var lease = LibraryFiles.OpenSeriesFolder(destination, relative == "." ? "" : relative);
-        var target = LibraryFiles.ResolveFile(destination, lease.Path, source.Name);
+        using var lease = LibraryFiles.OpenSeriesFolder(library, relative == "." ? "" : relative);
+        var target = LibraryFiles.ResolveFile(library, lease.Path, source.Name);
         if (File.Exists(target))
         {
             throw new LibraryWriteException("The library has a file with this name already", conflict: true);
@@ -139,7 +153,7 @@ public sealed class WriteFolderMoves(
         await moves.StartMoveAsync(library.Id, move, cancellationToken);
         try
         {
-            await LibraryFiles.CopyIntoAsync(destination, book.Url, target, cancellationToken, keepTime: true);
+            await LibraryFiles.CopyIntoAsync(library, book.Url, target, cancellationToken, keepTime: true);
         }
         catch
         {

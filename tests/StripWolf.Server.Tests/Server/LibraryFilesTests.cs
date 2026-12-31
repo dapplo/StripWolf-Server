@@ -110,9 +110,20 @@ public sealed class LibraryFilesTests : IDisposable
         }
         Assert.Throws<LibraryWriteException>(() => LibraryFiles.OpenConvertedFolder(library, "../x"));
 
-        // a writable library with a write folder stores there and may delete in both
+        Assert.Equal(write, LibraryFiles.BooksRoot(library));
+
+        // a writable library with a write folder: books go into its root, converted CBZs still wait in the write folder, and it may delete in both
         var both = _writable with { WritePath = write };
+        Assert.Equal(_root, LibraryFiles.BooksRoot(both));
         Assert.Equal(write, LibraryFiles.WritableRoot(both));
+        using (var series = LibraryFiles.OpenSeriesFolder(both, "Publisher/Series"))
+        {
+            Assert.Equal(Path.Combine(_root, "Publisher", "Series"), series.Path);
+        }
+        using (var converted = LibraryFiles.OpenConvertedFolder(both, "Series"))
+        {
+            Assert.Equal(Path.Combine(write, ".stripwolf-converted", "Series"), converted.Path);
+        }
         Assert.True(LibraryFiles.CanDelete(both, original));
     }
 

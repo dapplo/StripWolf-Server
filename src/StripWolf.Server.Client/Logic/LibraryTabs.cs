@@ -14,6 +14,7 @@ public static class LibraryTabs
     public const string Ignored = "ignored";
     public const string Duplicates = "duplicates";
     public const string RepeatedPages = "repeated-pages";
+    public const string Files = "files";
     public const string LooseBooks = "loose-books";
     public const string MissingBooks = "missing-books";
     public const string Conversions = "conversions";
@@ -29,7 +30,7 @@ public static class LibraryTabs
     public static IReadOnlyList<Tab> All { get; } =
     [
         new("overview", [Overview]),
-        new("cleanup", [Ignored, Duplicates, RepeatedPages]),
+        new("cleanup", [Ignored, Duplicates, RepeatedPages, Files]),
         new("series", [LooseBooks, MissingBooks]),
         new("conversions", [Conversions]),
         new("transfer", [Import, RemoteImport, Sync, RemoteServers]),
@@ -63,6 +64,7 @@ public static class LibraryTabs
         Ignored => counts.Ignored,
         Duplicates => counts.Duplicates,
         RepeatedPages => counts.RepeatedPages,
+        Files => counts.Files,
         LooseBooks => counts.LooseBooks,
         MissingBooks => counts.MissingBooks,
         Conversions => counts.Conversions,

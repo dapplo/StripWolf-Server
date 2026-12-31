@@ -324,8 +324,8 @@ Libraries page (admins only, `Cache-Control: no-store`).
 
 ```json
 {
-  "all": { "ignored": 503, "duplicates": 4556, "repeatedPages": 3157, "looseBooks": 757, "missingBooks": 41, "conversions": 0, "imports": 2, "remoteImports": 1, "sync": 1 },
-  "libraries": { "0SFXV8STHA79N": { "ignored": 12, "duplicates": 40, "repeatedPages": 9, "looseBooks": 3, "missingBooks": 1, "conversions": 0, "imports": 2, "remoteImports": 1, "sync": 0 } }
+  "all": { "ignored": 503, "duplicates": 4556, "repeatedPages": 3157, "looseBooks": 757, "missingBooks": 41, "conversions": 0, "imports": 2, "remoteImports": 1, "sync": 1, "files": 191 },
+  "libraries": { "0SFXV8STHA79N": { "ignored": 12, "duplicates": 40, "repeatedPages": 9, "looseBooks": 3, "missingBooks": 1, "conversions": 0, "imports": 2, "remoteImports": 1, "sync": 0, "files": 191 } }
 }
 ```
 
@@ -333,7 +333,7 @@ Libraries page (admins only, `Cache-Control: no-store`).
   `repeatedPages`: images of `GET admin/page-hashes/unknown`. `looseBooks`: the books of `GET admin/loose-books`. `missingBooks`: series
   with a book that a remote server has and that is not on its way yet. `conversions`: the failures of `GET admin/conversions`.
   `imports`: files in the import folders that need a decision. `sync`: series of remote servers that need a decision; always 0 per
-  library, as they belong to none yet.
+  library, as they belong to none yet. `files`: books in the write folder of a writable library (`GET admin/libraries/write-folder`).
 - `libraries` has every library the caller sees. A group of duplicates or a repeated page in two libraries counts for both, so the
   libraries can add up to more than `all`.
 - Only counts, no suggestions (working out the series of every loose book takes far longer), and kept until something is written, like
@@ -1432,8 +1432,8 @@ at `POST uploads` and again at `complete` (a session whose role was taken away m
 checks it once its fields are read, and keeps nothing. The caller must see the book (**404**) and the library it goes to. Who
 uploaded the original does not matter: its file is not touched. Then:
 
-- The upload is stored as a new book in the library `libraryId`, in its write folder (`writePath`) or, without one, in its
-  writable root. Without `libraryId` that is the original's library when it has such a place; otherwise `libraryId` is required
+- The upload is stored as a new book in the library `libraryId`, in its root when it is writable, else in its write folder
+  (`writePath`). Without `libraryId` that is the original's library when it has such a place; otherwise `libraryId` is required
   (**400**). The folder is `series`, by default the
   original's series folder name (so a replacement in the original's own library lands in the original's series). When the file
   name is taken there (for instance by the original itself), the new file gets a free name: `Issue 1 (2).cbz`, `Issue 1 (3).cbz` ...
@@ -1873,7 +1873,7 @@ the catch-up task `REPLACE_ORIGINALS` of the library.
 
 ### GET admin/libraries/write-folder
 
-The books that lie in the write folder of a writable library, per library that has some (`docs/architecture.md`, "Moving books into the
+The books that lie in the write folder of a library, also of a read-only one, per library that has some (`docs/architecture.md`, "Moving books into the
 root"); `?library_id=` keeps one library:
 
 ```json
@@ -2897,7 +2897,7 @@ bytes=N-` resumes (**206** with `Content-Range`; **416** past the end). Other ra
 ## Import folders
 
 A per-library inbox for new books (`docs/imports.md`): files dropped in a library's import folder are read, identified and, when
-the server is sure (or the admin decides), placed into the library's write folder under the series' naming. Every endpoint below
+the server is sure (or the admin decides), placed into the library (its root when that is writable, else its write folder) under the series' naming. Every endpoint below
 needs the `ADMIN` role (**403** otherwise). `GET capabilities` lists the feature `imports`.
 
 ### GET admin/imports/folders

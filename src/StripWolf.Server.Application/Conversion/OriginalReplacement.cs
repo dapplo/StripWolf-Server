@@ -50,13 +50,11 @@ public sealed class OriginalReplacement(
                 return null;
             }
             var folders = LibraryFolders.Of(library);
-            // where the original was when the server may write there, else at the same place in the write folder
-            var inRoot = !folders.InWrite(originalFolder);
-            var destination = inRoot && library.Writable ? library with { WritePath = null } : library;
-            var relative = Path.GetRelativePath(inRoot ? folders.Root : folders.Write!, originalFolder).Replace('\\', '/');
-            using var lease = LibraryFiles.OpenSeriesFolder(destination, relative == "." ? "" : relative);
+            // the original's folder in the library when the server may write there, else at the same place in the write folder
+            var relative = Path.GetRelativePath(folders.InWrite(originalFolder) ? folders.Write! : folders.Root, originalFolder).Replace('\\', '/');
+            using var lease = LibraryFiles.OpenSeriesFolder(library, relative == "." ? "" : relative);
             var originalName = Path.GetFileName(copy.Url);
-            var places = StoredCbzs.StoredNames(originalName).Select(name => LibraryFiles.ResolveFile(destination, lease.Path, name));
+            var places = StoredCbzs.StoredNames(originalName).Select(name => LibraryFiles.ResolveFile(library, lease.Path, name));
             // put there by a server that was killed before it could note it
             var target = places.TakeWhile(File.Exists).FirstOrDefault(file => comicFiles.ReadOriginalMark(file) == originalName
                 && (!File.Exists(copy.File) || new FileInfo(file).Length == new FileInfo(copy.File).Length));
@@ -68,7 +66,7 @@ public sealed class OriginalReplacement(
                     return null;
                 }
                 target = places.FirstOrDefault(file => !File.Exists(file)) ?? throw new IOException("Every name for the file is taken");
-                copied = await LibraryFiles.CopyIntoAsync(destination, copy.File, target, cancellationToken);
+                copied = await LibraryFiles.CopyIntoAsync(library, copy.File, target, cancellationToken);
             }
 
             // a library that hashes no files has no hash to keep; one put there before is read for it

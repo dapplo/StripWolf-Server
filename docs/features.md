@@ -137,9 +137,10 @@ Komga:
 **Read-only, write folder and writable.** The server never creates, changes, renames or deletes anything in a library's root
 unless an admin switches on "Root is writable"; read-only is the right mode for a collection you manage elsewhere (mount it
 `:ro`). A library can get a **write folder** instead: a folder of its own outside the root (for example `/library/comics`)
-that extends the library. Uploads, replacement files and stored CBZ conversions go there, and its series folders join the
-root's: `Saga/` in the write folder is the same series as `Saga/` in the root. Without a write folder, a writable root takes
-these files.
+that extends the library. Uploads, imports, replacement files and stored CBZ conversions go there, and its series folders join the
+root's: `Saga/` in the write folder is the same series as `Saga/` in the root. In a writable library, uploads, imports and
+replacement files go straight into the root, also when it has a write folder; that one then only keeps the stored CBZ conversions until
+they replace their originals. See "Files on disk" below.
 
 **When a scan runs**: at server start (`ScanOnStartup`, on by default), on each library's scan interval (hourly, every 6 hours
 (default), every 12 hours, daily or weekly, or disabled), and when an admin presses "Scan for changes" (or "More › Deep scan") on the libraries page, and by itself when files change (below).
@@ -226,7 +227,7 @@ events (`/api/stripwolf/v1/events`), and the library grid, home shelves, series 
 five seconds while a scan keeps changing things); admins see the number of running background tasks next to "Libraries".
 
 **The Libraries page.** Everything about the libraries is on one admin page, "Libraries", with five tabs: **Overview** (the library
-cards below), **Clean up** (ignored files, duplicates, repeated pages), **Series** (loose books, missing books), **Conversions**, and
+cards below), **Clean up** (ignored files, duplicates, repeated pages, files on disk), **Series** (loose books, missing books), **Conversions**, and
 **Import and sync** (import folders, import from a remote server, sync from other servers, remote servers). A number on a tab says how many
 things wait for your
 decision there. "All libraries" beside the title chooses one library for every tab (not for the sync and the remote servers, which belong to
@@ -688,7 +689,7 @@ by drag and drop or a file picker, into a library, and asks where the books go: 
 [import folder](#import-folders) does: into the series its ComicInfo.xml or file name points to ("Asterix 05.cbz" joins Asterix),
 renamed to "Series 05 - Title", and as a one-shot when that is not clear. **Into a series** takes a series folder (an existing one
 or a new name, autocompleted) and keeps the file names. **As one-shots** puts the files into the library's one-shots folder (a
-folder per book when it has none). Nothing lands in the write folder's root. The file goes into the library's write folder (or its root when that is writable); a series that already
+folder per book when it has none). Nothing lands directly in the library's top folder. The file goes into the library's root when that is writable, else into its write folder; a series that already
 exists in the library is joined, even when its files are in the read-only root. Files are sent in chunks: large files work, uploads can be paused and resumed (also after a lost connection),
 and they continue while you browse. The server checks each file again: size (`UploadMaxBytes`, 2 GiB), format by content, the
 archive must have pages, not be encrypted and not be a zip bomb, and enough free disk space must remain. A name that already exists
@@ -763,7 +764,7 @@ smaller copy. **The original stays** until you have checked the result: **Compar
 
 - "Back to the original" deletes the smaller copy, or
 - "Delete the original" (after a confirmation) keeps only the smaller copy. In a library the server only reads, delete the original
-  file by hand; the next scan puts the smaller copy in its place in the write folder. See also "Replace the originals" below.
+  file by hand; the next scan puts the smaller copy in its place in the write folder. See also "Files on disk" below.
 
 Either way it stays the same book, with its read progress, details and lists. The library needs a write folder (or a writable
 root); PDFs and EPUBs are not offered. After a restart of the server, a copy that was still waiting has to be asked for again.
@@ -774,31 +775,24 @@ root); PDFs and EPUBs are not offered. After a restart of the server, a copy tha
 ![The note on the book page of an oversized comic after "Make smaller": both sizes, and the buttons to go back or to delete the original](images/make-smaller.png)
 *The smaller copy is ready; the original is still there.*
 
-**Replace the originals** (**Libraries**, **Conversions**, admins). Converted books and smaller copies keep their original on the
-disk. When you do not need the originals any more:
+**Files on disk** (**Libraries**, **Clean up**, admins). It shows per library what can be tidied up in its folders; a library where
+every file has its place is not listed. The card on the Overview tab says so too ("191 books outside the library folder") and leads here, for example after
+you made a library writable. The number on the tab counts the books that can be moved. Nothing here ever happens by itself.
 
-1. make the library writable (the folder must be writable for the server, in Docker too: no `:ro` on the volume), and keep its
-   write folder;
-2. open **Conversions**: "Replace the originals" shows per library how many originals there are, their size and the size of the
-   converted files;
-3. press "Replace originals" and confirm. The originals are deleted **for good** and each converted file goes to the folder its
-   original was in. The books keep their read progress, details and lists.
+- **Uploaded and imported books outside the library folder**: a read-only library keeps them in its write folder. Once the library is writable,
+  "Move into the library" moves them to the same series folders in the library itself. They keep their read progress, details and
+  lists, and are not read again. A book whose file name the library has already stays where it is (the log says so).
+- **Originals of converted books**: converted books and smaller copies keep their original on the disk. "Replace originals" deletes the originals
+  **for good**, and each converted file goes to the folder its original was in. The books keep their read progress, details and lists.
+  The server checks every converted file before it deletes the original; one that is damaged, or whose original changed since the
+  last scan, is left alone (the log says why). Smaller copies are included, so look at them first. Press the button again for later
+  conversions.
 
-The server checks every converted file before it deletes the original; one that is damaged, or whose original changed since the last
-scan, is left alone (the log says why). It never replaces originals by itself: press the button again for later conversions. Smaller
-copies are included, so look at them first.
+Both need a writable library: a read-only one shows what there is, and "Library settings" opens the settings with "Root is writable". The
+folder must be writable for the server, in Docker too (no `:ro` on the volume). Keep the write folder in the settings.
 
-![The Conversions page: the originals of a library that can be replaced, with their size and the button](images/replace-originals.png)
-*"Replace originals" says what it will delete before it does.*
-
-**Move into the library** (**Libraries**, **Conversions**, admins). Uploaded and imported books land in the library's write folder. Once the
-library is writable, "Books in the write folder" shows per library how many there are and their size. "Move into the library" moves them to the
-same series folders in the library itself. They keep their read progress, details and lists, and are not read again. A book whose file
-name the library has already stays in the write folder (the log says so). The server never does this by itself, and new uploads and imports
-still go to the write folder while the library has one: press the button again for those.
-
-![The Conversions page: the books in the write folder of a library, with their size and the button](images/move-into-library.png)
-*The books in the write folder, before they move.*
+![Files on disk: a writable library with books to move and originals to replace, and a read-only one](images/files-on-disk.png)
+*What can be tidied up, per library.*
 
 **Ignored files** (**Libraries**, **Clean up**; the number on the tab counts what waits for a decision). It lists files kept out
 of the catalogue (text books, files an admin ignored) and files that need a decision (PDFs the server could not classify,

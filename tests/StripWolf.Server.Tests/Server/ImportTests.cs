@@ -412,6 +412,22 @@ public sealed class ImportTests
     }
 
     [Fact]
+    public async Task Imports_of_a_writable_library_go_straight_into_it_also_when_it_has_a_write_folder()
+    {
+        await using var setup = await StartAsync();
+        (await setup.Admin.PatchAsJsonAsync($"{Base}/admin/libraries/{setup.LibraryId}", new { writable = true }, Ct)).EnsureSuccessStatusCode();
+        await setup.Server.WaitForIdleAsync();
+        Put(setup, "alpha.003.cbz", Comic(3));
+
+        var item = Item(await RoundAsync(setup), "alpha.003.cbz");
+
+        var placed = Path.Combine(setup.Server.LibraryPath, "Alpha", "Alpha Saga 03.cbz");
+        Assert.Equal(placed, item["placedPath"]!.GetValue<string>());
+        Assert.True(File.Exists(placed));
+        Assert.Empty(Directory.EnumerateFiles(setup.WritePath, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
     public async Task A_comic_info_with_values_keeps_them_and_only_gets_its_gaps_filled()
     {
         await using var setup = await StartAsync();

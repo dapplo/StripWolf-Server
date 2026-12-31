@@ -163,7 +163,7 @@ else
                         }
                         @if (library.WritePath is { } writePath)
                         {
-                            <br /><span class="chip tag-ok" data-testid="library-write-folder"><Icon Name="upload" /> @Text.WriteFolderBadge</span> <span class="muted">@Text.WriteFolderHintShort(writePath)</span>
+                            <br /><span class="chip tag-ok" data-testid="library-write-folder"><Icon Name="upload" /> @Text.WriteFolderBadge</span> <span class="muted">@Text.WriteFolderHintShort(writePath, library.Writable)</span>
                         }
                     </dd>
                 </div>
@@ -204,7 +204,7 @@ else
                 {
                     <div class="fact"><dt>@Text.YourReading</dt><dd data-testid="library-reading">@reading</dd></div>
                 }
-                @if (stats is not null && LibraryCardView.Attention(stats) is { Count: > 0 } attention)
+                @if (stats is not null && LibraryCardView.Attention(stats, library.Writable ? _outside.GetValueOrDefault(library.Id) : 0, _replaceable.GetValueOrDefault(library.Id)) is { Count: > 0 } attention)
                 {
                     <div class="fact" data-testid="library-attention">
                         <dt>@Text.NeedsAttention</dt>
@@ -216,6 +216,9 @@ else
                                     {
                                         case "errors":
                                             <li class="chip error-text" data-testid="library-errors"><a href="@ScanProgressView.IgnoredLink(library.Id)">@text</a></li>
+                                            break;
+                                        case "files":
+                                            <li class="chip" data-testid="library-files"><a href="@LibraryTabs.Link(LibraryTabs.Files, library.Id)">@text</a></li>
                                             break;
                                         case "trash":
                                             <li class="chip" title="@Text.TrashHint" data-testid="library-trash">@text</li>
@@ -439,12 +442,34 @@ else
         }
     }
 
+    /// <summary>Per library the books in its write folder, and the originals their converted files can replace (docs/architecture.md, "Moving books into the root")</summary>
+    private Dictionary<string, int> _outside = [], _replaceable = [];
+
+    private async Task LoadFilesAsync()
+    {
+        try
+        {
+            var books = Api.WriteFolderBooksAsync(null, _closed.Token);
+            var originals = Api.OriginalsAsync(null, _closed.Token);
+            await Task.WhenAll(books, originals);
+            _outside = (await books).ToDictionary(found => found.LibraryId, found => found.Books, StringComparer.Ordinal);
+            _replaceable = (await originals).ToDictionary(found => found.LibraryId, found => found.Books, StringComparer.Ordinal);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // keeps what it has: a hint on the card
+        }
+    }
+
     /// <summary>Series, books, pages and size per library; null when they could not be loaded (the card then shows the settings only)</summary>
     private async Task<List<LibraryStatsDto>?> LoadStatsAsync()
     {
         try
         {
-            return await Api.LibraryStatsAsync(_closed.Token);
+            var files = LoadFilesAsync();
+            var stats = await Api.LibraryStatsAsync(_closed.Token);
+            await files;
+            return stats;
         }
         catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
         {
