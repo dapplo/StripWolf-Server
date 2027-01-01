@@ -1,6 +1,6 @@
 # Missing books
 
-**Missing books** on the Series tab of the admin page Libraries (`/admin/libraries?tab=missing-books`, API in `stripwolf-api.md`, "Missing books") shows which numbers a series
+**Missing books** on the Series tab of a library's admin page (`/admin/libraries/{id}?tab=missing-books`, API in `stripwolf-api.md`, "Missing books") shows which numbers a series
 lacks, looks for them on the known remote servers (`remote-sync.md`, `imports.md` "From a remote server") and downloads the ones an
 admin picks.
 
@@ -50,7 +50,7 @@ books on remote servers together), "Nothing missing" once a catalogue's list was
 
 - the **gaps** in its numbers, or that there are none;
 - per **remote server** the missing and the newer numbers it has, or that it does not answer, when they were looked at, and "Choose and retrieve", which opens the Missing books view for this
-  series alone (`/admin/libraries?tab=missing-books&series=`); what was retrieved already is named apart;
+  series alone (`/admin/libraries/{id}?tab=missing-books&series=`); what was retrieved already is named apart;
 - for a series matched with "Find in catalogue" (`isbn-lookup.md`): the **issues of the catalogue volume** no book is, apart from those the
   gaps name already, when the list was fetched, and issues whose cover date is still to come as "Announced". What the Grand Comics Database lists is credited
   to it (CC BY-SA 4.0) and links to its page. A series without a list has a button to find one.

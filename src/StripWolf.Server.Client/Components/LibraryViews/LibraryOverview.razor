@@ -1,32 +1,39 @@
 @inherits LibraryView
 @using StripWolf.Server.Contracts.StripWolf
 
-<div class="view-head">
-    <div class="actions">
-        @if (_pausedSince is null && _progressLoaded)
-        {
-            <BackgroundPauseBar PausedSince="null" Changed="LoadAsync" />
-        }
-        <a class="btn primary" href="admin/setup/library" data-testid="new-library"><Icon Name="plus" /> @Text.NewLibrary</a>
+@* The list of libraries, each a short card that leads to the library's own page; with a LibraryId that page's overview: all its
+   facts and actions, and only its background work *@
+
+@if (!One)
+{
+    <div class="view-head">
+        <div class="actions">
+            @if (_pausedSince is null && _progressLoaded)
+            {
+                <BackgroundPauseBar PausedSince="null" Changed="LoadAsync" />
+            }
+            <a class="btn primary" href="admin/setup/library" data-testid="new-library"><Icon Name="plus" /> @Text.NewLibrary</a>
+        </div>
     </div>
-</div>
+}
 @if (_pausedSince is not null)
 {
     <BackgroundPauseBar PausedSince="_pausedSince" Changed="LoadAsync" />
 }
 <HeatNotice Heat="_heat" />
-@if (_tasks.Count > 0 || _helpers.Count > 0 || _libraries.Any(l => _counts.TryGetValue(l.Id, out var c) && BackgroundWorkView.Conversions(c) is not null))
+@if (_tasks.Any(Shows) || Helpers.Any() || Shown.Any(l => _counts.TryGetValue(l.Id, out var c) && BackgroundWorkView.Conversions(c) is not null))
 {
     var names = _libraries.ToDictionary(l => l.Id, l => l.Name, StringComparer.Ordinal);
-    var runningTasks = BackgroundWorkView.Running(_tasks);
-    var pausedTasks = _tasks.Where(t => t.Running && t.Paused).ToList();
-    var waitingTasks = BackgroundWorkView.Waiting(_tasks);
-    var converting = _libraries.Select(l => (Library: l, Counts: _counts.GetValueOrDefault(l.Id)))
+    var runningTasks = BackgroundWorkView.Running(_tasks.Where(Shows));
+    var pausedTasks = _tasks.Where(t => t.Running && t.Paused && Shows(t)).ToList();
+    // numbered in the whole queue: on a library's page too the number says how much goes first
+    var waitingTasks = BackgroundWorkView.Waiting(_tasks).Select((line, index) => (line.Task, line.Count, Place: index + 1)).Where(line => Shows(line.Task)).ToList();
+    var converting = Shown.Select(l => (Library: l, Counts: _counts.GetValueOrDefault(l.Id)))
         .Where(x => x.Counts is not null && BackgroundWorkView.Conversions(x.Counts) is not null)
         .ToLookup(x => x.Counts!.ConversionsRunning > 0, x => (x.Library, Progress: BackgroundWorkView.Conversions(x.Counts!)));
     <section class="panel background-work" aria-labelledby="background-work-head" data-testid="background-work">
         <h2 id="background-work-head">@Text.BackgroundWork</h2>
-        <p class="muted small">@Text.BackgroundWorkIntro</p>
+        <p class="muted small">@(One ? Text.BackgroundWorkLibraryIntro : Text.BackgroundWorkIntro)</p>
         <div class="table-wrap">
             <table class="table background-work-table" data-testid="background-work-table">
                 <thead>
@@ -38,7 +45,7 @@
                         <tr class="group"><th colspan="4" scope="rowgroup">@Text.BackgroundWorkRunningNow</th></tr>
                         @foreach (var (library, progress) in converting[true])
                         {
-                            <tr data-testid="conversions-running"><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong><a href="@LibraryTabs.Link(LibraryTabs.Conversions)">@Text.BackgroundWorkConversions</a></strong><div class="task-hint muted small">@Text.BackgroundWorkConversionsHint</div></td><td><a href="@BackgroundWorkView.CardLink(library.Id)" data-testid="task-library">@library.Name</a></td><td class="muted">@progress</td></tr>
+                            <tr data-testid="conversions-running"><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong><a href="@LibraryTabs.Link(LibraryTabs.Conversions, library.Id)">@Text.BackgroundWorkConversions</a></strong><div class="task-hint muted small">@Text.BackgroundWorkConversionsHint</div></td><td><a href="@LibraryTabs.Link(LibraryTabs.Overview, library.Id)" data-testid="task-library">@library.Name</a></td><td class="muted">@progress</td></tr>
                         }
                         @foreach (var task in runningTasks)
                         {
@@ -48,16 +55,16 @@
                         }
                     </tbody>
                 }
-                @if (_helpers.Count > 0)
+                @if (Helpers.Any())
                 {
                     <tbody data-testid="helpers-working">
                         <tr class="group"><th colspan="4" scope="rowgroup"><a href="admin/helpers">@Text.Helpers</a></th></tr>
-                        @foreach (var computer in _helpers)
+                        @foreach (var computer in Helpers)
                         {
                             <tr><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong>@computer.Name</strong><div class="task-hint muted small">@Text.BackgroundWorkHelperHint</div></td><td>
                                 @foreach (var library in computer.LibraryIds.Where(names.ContainsKey))
                                 {
-                                    <div><a href="@BackgroundWorkView.CardLink(library)" data-testid="helper-library">@names[library]</a></div>
+                                    <div><a href="@LibraryTabs.Link(LibraryTabs.Overview, library)" data-testid="helper-library">@names[library]</a></div>
                                 }
                             </td><td class="muted" data-testid="helper-progress">
                                 <div>@BackgroundWorkView.Helper(computer)</div>
@@ -89,12 +96,12 @@
                         <tr class="group"><th colspan="4" scope="rowgroup">@Text.BackgroundWorkWaiting(waitingTasks.Sum(line => line.Count) + converting[false].Count())</th></tr>
                         @foreach (var (library, progress) in converting[false])
                         {
-                            <tr data-testid="conversions-waiting"><td class="state"></td><td><a href="@LibraryTabs.Link(LibraryTabs.Conversions)">@Text.BackgroundWorkConversions</a><div class="task-hint muted small">@Text.BackgroundWorkConversionsHint</div></td><td><a href="@BackgroundWorkView.CardLink(library.Id)" data-testid="task-library">@library.Name</a></td><td class="muted">@progress</td></tr>
+                            <tr data-testid="conversions-waiting"><td class="state"></td><td><a href="@LibraryTabs.Link(LibraryTabs.Conversions, library.Id)">@Text.BackgroundWorkConversions</a><div class="task-hint muted small">@Text.BackgroundWorkConversionsHint</div></td><td><a href="@LibraryTabs.Link(LibraryTabs.Overview, library.Id)" data-testid="task-library">@library.Name</a></td><td class="muted">@progress</td></tr>
                         }
-                        @foreach (var (task, count, index) in waitingTasks.Take(BackgroundWorkView.WaitingShown).Select((line, index) => (line.Task, line.Count, index)))
+                        @foreach (var (task, count, place) in waitingTasks.Take(BackgroundWorkView.WaitingShown))
                         {
                             var (type, library) = BackgroundWorkView.Line(task, names);
-                            <tr><td class="state muted">@(index + 1)</td><td>@type@TaskHint(task)</td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-left">@BackgroundWorkView.WaitingProgress(task, count, Stats(task))</td></tr>
+                            <tr><td class="state muted">@place</td><td>@type@TaskHint(task)</td><td>@LibraryLink(task, library)</td><td class="muted" data-testid="task-left">@BackgroundWorkView.WaitingProgress(task, count, Stats(task))</td></tr>
                         }
                         @if (waitingTasks.Count > BackgroundWorkView.WaitingShown)
                         {
@@ -106,7 +113,7 @@
         </div>
     </section>
 }
-@if (_conversions.Length > 0)
+@if (!One && _conversions.Length > 0)
 {
     <p class="muted small" data-testid="conversions-pending"><a href="@LibraryTabs.Link(LibraryTabs.Conversions)">@_conversions</a></p>
 }
@@ -130,13 +137,14 @@ else if (_libraries.Count == 0)
 }
 else
 {
-    @foreach (var library in _libraries.Where(library => LibraryId.Length == 0 || library.Id == LibraryId))
+    @foreach (var library in Shown)
     {
         var stats = _stats.GetValueOrDefault(library.Id);
         var running = Live.Scans.TryGetValue(library.Id, out var scan) && scan.Running;
-        <section class="panel library-card" @key="library.Id" aria-labelledby="@($"lib-{library.Id}")" data-library="@library.Id">
+        <section class="panel library-card" @key="library.Id" aria-labelledby="@($"lib-{library.Id}")" data-testid="library-card" data-library="@library.Id">
             <div class="page-head">
-                <h2 id="@($"lib-{library.Id}")"><a href="@($"libraries/{Uri.EscapeDataString(library.Id)}")">@library.Name</a></h2>
+                @* on the library's own page its name is the title above *@
+                <h2 id="@($"lib-{library.Id}")">@if (One) { @Text.LibraryAbout } else { <a href="@LibraryTabs.Link(LibraryTabs.Overview, library.Id)">@library.Name</a> }</h2>
                 @if (library.Unavailable)
                 {
                     <span class="chip error-text">@Text.Unavailable</span>
@@ -152,26 +160,29 @@ else
                 </dl>
             }
             <dl class="library-facts">
-                <div class="fact"><dt>@Text.LibraryLocation</dt><dd class="mono" data-testid="library-root">@library.Root</dd></div>
-                <div class="fact" data-testid="library-access">
-                    <dt>@Text.LibraryFiles</dt>
-                    <dd>
-                        @if (library.Writable)
-                        {
-                            <span class="chip tag-ok"><Icon Name="upload" /> @Text.WritableBadge</span> <span class="muted">@Text.WritableHintShort</span>
-                        }
-                        else
-                        {
-                            <span class="chip"><Icon Name="lock" /> @Text.ReadOnly</span> <span class="muted">@Text.ReadOnlyHintShort</span>
-                        }
-                        @if (library.WritePath is { } writePath)
-                        {
-                            <br /><span class="chip tag-ok" data-testid="library-write-folder"><Icon Name="upload" /> @Text.WriteFolderBadge</span> <span class="muted">@Text.WriteFolderHintShort(writePath, library.Writable)</span>
-                        }
-                    </dd>
-                </div>
-                <div class="fact"><dt>@Text.ScanSchedule</dt><dd data-testid="library-schedule">@LibraryCardView.Schedule(library.ScanInterval, library.ScanOnStartup)</dd></div>
-                <div class="fact"><dt>@Text.WatchingForChanges</dt><dd data-testid="library-watch">@LibraryCardView.Watching(library.WatchForChanges, library.WatchSettleSeconds)</dd></div>
+                @if (One)
+                {
+                    <div class="fact"><dt>@Text.LibraryLocation</dt><dd class="mono" data-testid="library-root">@library.Root</dd></div>
+                    <div class="fact" data-testid="library-access">
+                        <dt>@Text.LibraryFiles</dt>
+                        <dd>
+                            @if (library.Writable)
+                            {
+                                <span class="chip tag-ok"><Icon Name="upload" /> @Text.WritableBadge</span> <span class="muted">@Text.WritableHintShort</span>
+                            }
+                            else
+                            {
+                                <span class="chip"><Icon Name="lock" /> @Text.ReadOnly</span> <span class="muted">@Text.ReadOnlyHintShort</span>
+                            }
+                            @if (library.WritePath is { } writePath)
+                            {
+                                <br /><span class="chip tag-ok" data-testid="library-write-folder"><Icon Name="upload" /> @Text.WriteFolderBadge</span> <span class="muted">@Text.WriteFolderHintShort(writePath, library.Writable)</span>
+                            }
+                        </dd>
+                    </div>
+                    <div class="fact"><dt>@Text.ScanSchedule</dt><dd data-testid="library-schedule">@LibraryCardView.Schedule(library.ScanInterval, library.ScanOnStartup)</dd></div>
+                    <div class="fact"><dt>@Text.WatchingForChanges</dt><dd data-testid="library-watch">@LibraryCardView.Watching(library.WatchForChanges, library.WatchSettleSeconds)</dd></div>
+                }
                 <div class="fact" data-testid="library-last-scan">
                     <dt>@(running ? Text.ScanningNow : Text.LastScan)</dt>
                     <dd>
@@ -185,54 +196,75 @@ else
                         }
                     </dd>
                 </div>
-                <div class="fact"><dt>@Text.LibraryFormats</dt><dd>@LibraryCardView.Formats(library)</dd></div>
-                <div class="fact"><dt>@Text.ConversionToCbz</dt><dd data-testid="library-conversion">@LibraryCardView.Conversion(library)</dd></div>
-                @if (_counts.TryGetValue(library.Id, out var counts))
+                @if (One)
                 {
-                    <LibraryCounts Counts="counts" />
+                    <div class="fact"><dt>@Text.LibraryFormats</dt><dd>@LibraryCardView.Formats(library)</dd></div>
+                    <div class="fact"><dt>@Text.ConversionToCbz</dt><dd data-testid="library-conversion">@LibraryCardView.Conversion(library)</dd></div>
+                    @if (_counts.TryGetValue(library.Id, out var counts))
+                    {
+                        <LibraryCounts Counts="counts" />
+                    }
+                    <div class="fact"><dt>@Text.LibraryMetadata</dt><dd>@LibraryCardView.Metadata(library)</dd></div>
+                    @if (library.ScanDirectoryExclusions.Count > 0)
+                    {
+                        <div class="fact"><dt>@Text.ExcludedFolders</dt><dd class="mono">@string.Join(", ", library.ScanDirectoryExclusions)</dd></div>
+                    }
+                    @if (stats is not null && LibraryCardView.Identified(stats) is { } identified)
+                    {
+                        <div class="fact" title="@Text.IdentifiedHint">
+                            <dt>@Text.LibraryIdentified</dt>
+                            <dd><span data-testid="library-identified">@identified</span> <a href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/statistics")" data-testid="library-identified-how">@Text.LibraryIdentifiedHow</a></dd>
+                        </div>
+                    }
+                    @if (stats is not null && LibraryCardView.Reading(stats) is { } reading)
+                    {
+                        <div class="fact"><dt>@Text.YourReading</dt><dd data-testid="library-reading">@reading</dd></div>
+                    }
+                    @if (stats is not null && LibraryCardView.Attention(stats, library.Writable ? _outside.GetValueOrDefault(library.Id) : 0, _replaceable.GetValueOrDefault(library.Id)) is { Count: > 0 } attention)
+                    {
+                        <div class="fact" data-testid="library-attention">
+                            <dt>@Text.NeedsAttention</dt>
+                            <dd>
+                                <ul class="chips">
+                                    @foreach (var (kind, text) in attention)
+                                    {
+                                        @switch (kind)
+                                        {
+                                            case "errors":
+                                                <li class="chip error-text" data-testid="library-errors"><a href="@ScanProgressView.IgnoredLink(library.Id)">@text</a></li>
+                                                break;
+                                            case "files":
+                                                <li class="chip" data-testid="library-files"><a href="@LibraryTabs.Link(LibraryTabs.Files, library.Id)">@text</a></li>
+                                                break;
+                                            case "trash":
+                                                <li class="chip" title="@Text.TrashHint" data-testid="library-trash">@text</li>
+                                                break;
+                                            case "duplicates":
+                                                <li class="chip" data-testid="library-duplicates"><a href="@LibraryCardView.DuplicatesLink(library.Id)">@text</a></li>
+                                                break;
+                                            default:
+                                                <li class="chip warn" data-testid="library-not-analyzed">@text</li>
+                                                break;
+                                        }
+                                    }
+                                </ul>
+                            </dd>
+                        </div>
+                    }
                 }
-                <div class="fact"><dt>@Text.LibraryMetadata</dt><dd>@LibraryCardView.Metadata(library)</dd></div>
-                @if (library.ScanDirectoryExclusions.Count > 0)
+                else if ((LibraryTabs.Waiting(Attention?.Libraries.GetValueOrDefault(library.Id)), stats?.BooksNotAnalyzedCount ?? 0) is var (waiting, unread) && (waiting.Count > 0 || unread > 0))
                 {
-                    <div class="fact"><dt>@Text.ExcludedFolders</dt><dd class="mono">@string.Join(", ", library.ScanDirectoryExclusions)</dd></div>
-                }
-                @if (stats is not null && LibraryCardView.Identified(stats) is { } identified)
-                {
-                    <div class="fact" title="@Text.IdentifiedHint">
-                        <dt>@Text.LibraryIdentified</dt>
-                        <dd><span data-testid="library-identified">@identified</span> <a href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/statistics")" data-testid="library-identified-how">@Text.LibraryIdentifiedHow</a></dd>
-                    </div>
-                }
-                @if (stats is not null && LibraryCardView.Reading(stats) is { } reading)
-                {
-                    <div class="fact"><dt>@Text.YourReading</dt><dd data-testid="library-reading">@reading</dd></div>
-                }
-                @if (stats is not null && LibraryCardView.Attention(stats, library.Writable ? _outside.GetValueOrDefault(library.Id) : 0, _replaceable.GetValueOrDefault(library.Id)) is { Count: > 0 } attention)
-                {
-                    <div class="fact" data-testid="library-attention">
+                    <div class="fact" data-testid="library-waiting">
                         <dt>@Text.NeedsAttention</dt>
                         <dd>
                             <ul class="chips">
-                                @foreach (var (kind, text) in attention)
+                                @foreach (var (view, count) in waiting)
                                 {
-                                    @switch (kind)
-                                    {
-                                        case "errors":
-                                            <li class="chip error-text" data-testid="library-errors"><a href="@ScanProgressView.IgnoredLink(library.Id)">@text</a></li>
-                                            break;
-                                        case "files":
-                                            <li class="chip" data-testid="library-files"><a href="@LibraryTabs.Link(LibraryTabs.Files, library.Id)">@text</a></li>
-                                            break;
-                                        case "trash":
-                                            <li class="chip" title="@Text.TrashHint" data-testid="library-trash">@text</li>
-                                            break;
-                                        case "duplicates":
-                                            <li class="chip" data-testid="library-duplicates"><a href="@LibraryCardView.DuplicatesLink(library.Id)">@text</a></li>
-                                            break;
-                                        default:
-                                            <li class="chip warn" data-testid="library-not-analyzed">@text</li>
-                                            break;
-                                    }
+                                    <li class="chip" data-testid="library-waiting-view" data-view="@view"><a href="@LibraryTabs.Link(view, library.Id)">@Text.LibraryView(view) <span class="count">@Text.Count(count)</span></a></li>
+                                }
+                                @if (unread > 0)
+                                {
+                                    <li class="chip warn">@LibraryCardView.NotAnalyzed(stats!)</li>
                                 }
                             </ul>
                         </dd>
@@ -241,46 +273,53 @@ else
             </dl>
             <div class="btn-row">
                 <button type="button" class="btn small" title="@Text.ScanHint" data-testid="library-scan" @onclick='() => ActionAsync(library, "scan", false)'><Icon Name="refresh" /> @Text.ScanForChanges</button>
-                @if (stats is { BooksInTrashCount: > 0 } trashStats)
+                @if (!One)
                 {
-                    @* only when there is something to empty: the books whose file is gone *@
-                    <button type="button" class="btn small" title="@Text.EmptyTrashHint(trashStats.BooksInTrashCount)" data-testid="library-empty-trash"
-                            @onclick='() => ActionAsync(library, "empty-trash", false)'><Icon Name="delete" /> @Text.EmptyTrashCount(trashStats.BooksInTrashCount)</button>
+                    <a class="btn small" href="@LibraryTabs.Link(LibraryTabs.Overview, library.Id)" data-testid="library-manage"><Icon Name="settings" /> @Text.ManageLibrary</a>
                 }
-                <div class="account-menu library-actions">
-                    <button type="button" class="btn small" aria-haspopup="menu" aria-expanded="@(_actionsOpen == library.Id ? "true" : "false")" data-testid="library-more"
-                            @onclick="() => _actionsOpen = _actionsOpen == library.Id ? null : library.Id"><Icon Name="tune" /> @Text.LibraryMoreActions</button>
-                    @if (_actionsOpen == library.Id)
+                else
+                {
+                    @if (stats is { BooksInTrashCount: > 0 } trashStats)
                     {
-                        <div class="menu-dismiss" @onclick="() => _actionsOpen = null"></div>
-                        <div class="menu-popup action-menu" role="menu" @onkeydown="ActionsKey">
-                            <button type="button" role="menuitem" data-testid="library-deep-scan" @onclick='() => MenuActionAsync(library, "scan", true)'>
-                                <span><strong>@Text.ScanDeep</strong><small>@Text.ScanDeepHint</small></span>
-                            </button>
-                            <button type="button" role="menuitem" data-testid="library-analyze" @onclick='() => MenuActionAsync(library, "analyze", false)'>
-                                <span><strong>@Text.Analyze</strong><small>@Text.AnalyzeHint</small></span>
-                            </button>
-                            <button type="button" role="menuitem" data-testid="library-refresh-metadata" @onclick='() => MenuActionAsync(library, "metadata/refresh", false)'>
-                                <span><strong>@Text.RefreshMetadata</strong><small>@Text.RefreshMetadataHint</small></span>
-                            </button>
-                            <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/folders")" data-testid="library-folders">
-                                <span><strong>@Text.FolderRules</strong><small>@Text.FolderRulesHint</small></span>
-                            </a>
-                            <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/arrange")" data-testid="library-arrange">
-                                <span><strong>@Text.ArrangeFiles</strong><small>@Text.ArrangeFilesHint</small></span>
-                            </a>
-                            <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/scan-speed")" data-testid="library-scan-speed">
-                                <span><strong>@Text.ScanSpeed</strong><small>@Text.ScanSpeedHint</small></span>
-                            </a>
-                            <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/statistics")" data-testid="library-statistics">
-                                <span><strong>@Text.LibraryStatistics</strong><small>@Text.LibraryStatisticsHint</small></span>
-                            </a>
-                        </div>
+                        @* only when there is something to empty: the books whose file is gone *@
+                        <button type="button" class="btn small" title="@Text.EmptyTrashHint(trashStats.BooksInTrashCount)" data-testid="library-empty-trash"
+                                @onclick='() => ActionAsync(library, "empty-trash", false)'><Icon Name="delete" /> @Text.EmptyTrashCount(trashStats.BooksInTrashCount)</button>
                     }
-                </div>
-                <span class="spacer"></span>
-                <button type="button" class="btn small" @onclick="() => { _editing = library; _editorOpen = true; }"><Icon Name="edit" /> @Text.Edit</button>
-                <button type="button" class="btn small danger" @onclick="() => _deleting = library"><Icon Name="delete" /> @Text.Delete</button>
+                    <div class="account-menu library-actions">
+                        <button type="button" class="btn small" aria-haspopup="menu" aria-expanded="@(_actionsOpen == library.Id ? "true" : "false")" data-testid="library-more"
+                                @onclick="() => _actionsOpen = _actionsOpen == library.Id ? null : library.Id"><Icon Name="tune" /> @Text.LibraryMoreActions</button>
+                        @if (_actionsOpen == library.Id)
+                        {
+                            <div class="menu-dismiss" @onclick="() => _actionsOpen = null"></div>
+                            <div class="menu-popup action-menu" role="menu" @onkeydown="ActionsKey">
+                                <button type="button" role="menuitem" data-testid="library-deep-scan" @onclick='() => MenuActionAsync(library, "scan", true)'>
+                                    <span><strong>@Text.ScanDeep</strong><small>@Text.ScanDeepHint</small></span>
+                                </button>
+                                <button type="button" role="menuitem" data-testid="library-analyze" @onclick='() => MenuActionAsync(library, "analyze", false)'>
+                                    <span><strong>@Text.Analyze</strong><small>@Text.AnalyzeHint</small></span>
+                                </button>
+                                <button type="button" role="menuitem" data-testid="library-refresh-metadata" @onclick='() => MenuActionAsync(library, "metadata/refresh", false)'>
+                                    <span><strong>@Text.RefreshMetadata</strong><small>@Text.RefreshMetadataHint</small></span>
+                                </button>
+                                <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/folders")" data-testid="library-folders">
+                                    <span><strong>@Text.FolderRules</strong><small>@Text.FolderRulesHint</small></span>
+                                </a>
+                                <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/arrange")" data-testid="library-arrange">
+                                    <span><strong>@Text.ArrangeFiles</strong><small>@Text.ArrangeFilesHint</small></span>
+                                </a>
+                                <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/scan-speed")" data-testid="library-scan-speed">
+                                    <span><strong>@Text.ScanSpeed</strong><small>@Text.ScanSpeedHint</small></span>
+                                </a>
+                                <a role="menuitem" href="@($"admin/libraries/{Uri.EscapeDataString(library.Id)}/statistics")" data-testid="library-statistics">
+                                    <span><strong>@Text.LibraryStatistics</strong><small>@Text.LibraryStatisticsHint</small></span>
+                                </a>
+                            </div>
+                        }
+                    </div>
+                    <span class="spacer"></span>
+                    <button type="button" class="btn small" @onclick="() => { _editing = library; _editorOpen = true; }"><Icon Name="edit" /> @Text.Edit</button>
+                    <button type="button" class="btn small danger" @onclick="() => _deleting = library"><Icon Name="delete" /> @Text.Delete</button>
+                }
             </div>
         </section>
     }
@@ -300,7 +339,20 @@ else
 }
 
 @code {
-    /// <summary>The library a background task works on, as a link to its card further down (plain text for a task of the whole server)</summary>
+    /// <summary>What waits for an admin per library, for the cards of the list</summary>
+    [Parameter] public LibrariesAttentionDto? Attention { get; set; }
+
+    /// <summary>A library's own page shows its overview, not the list</summary>
+    private bool One => LibraryId.Length > 0;
+
+    private IEnumerable<AdminLibraryDto> Shown => One ? _libraries.Where(library => library.Id == LibraryId) : _libraries;
+
+    /// <summary>Whether a task is listed: on a library's page only its own</summary>
+    private bool Shows(BackgroundTaskDto task) => !One || task.LibraryId == LibraryId;
+
+    private IEnumerable<HelperDto> Helpers => One ? _helpers.Where(helper => helper.LibraryIds.Contains(LibraryId)) : _helpers;
+
+    /// <summary>The library a background task works on, as a link to its page (plain text for a task of the whole server)</summary>
     private static RenderFragment LibraryLink(BackgroundTaskDto task, string name) => builder =>
     {
         if (task.LibraryId is null)
@@ -309,7 +361,7 @@ else
             return;
         }
         builder.OpenElement(1, "a");
-        builder.AddAttribute(2, "href", BackgroundWorkView.CardLink(task.LibraryId));
+        builder.AddAttribute(2, "href", LibraryTabs.Link(LibraryTabs.Overview, task.LibraryId));
         builder.AddAttribute(3, "data-testid", "task-library");
         builder.AddContent(4, name);
         builder.CloseElement();
@@ -726,6 +778,10 @@ else
         if (library is not null && await TryAsync(() => Api.DeleteLibraryAsync(library.Id)))
         {
             await ReloadLibrariesAsync();
+            if (One)
+            {
+                Nav.NavigateTo(LibraryTabs.Page, replace: true);
+            }
         }
     }
 }

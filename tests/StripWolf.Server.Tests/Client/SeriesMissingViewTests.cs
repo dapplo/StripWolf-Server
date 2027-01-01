@@ -84,5 +84,5 @@ public class SeriesMissingViewTests
 
     [Fact]
     public void The_link_opens_the_missing_books_of_the_series() =>
-        Assert.Equal("admin/libraries?tab=missing-books&series=a%26b", LibraryTabs.MissingBooksOf("a&b"));
+        Assert.Equal("admin/libraries/lib?tab=missing-books&series=a%26b", LibraryTabs.MissingBooksOf("a&b", "lib"));
 }

@@ -11,6 +11,12 @@
   <data name="ReadLists" xml:space="preserve"><value>Leselisten</value></data>
   <data name="Account" xml:space="preserve"><value>Konto</value></data>
   <data name="Administration" xml:space="preserve"><value>Verwaltung</value></data>
+  <data name="ManageLibrary" xml:space="preserve"><value>Bibliothek verwalten</value></data>
+  <data name="LibraryBrowse" xml:space="preserve"><value>Serien anzeigen</value></data>
+  <data name="LibraryAbout" xml:space="preserve"><value>Über diese Bibliothek</value></data>
+  <data name="LibraryGone" xml:space="preserve"><value>Diese Bibliothek gibt es nicht (mehr).</value></data>
+  <data name="LibraryChoose" xml:space="preserve"><value>Das gehört zu jeder einzelnen Bibliothek. Welche Bibliothek meinst du?</value></data>
+  <data name="BackgroundWorkLibraryIntro" xml:space="preserve"><value>Was der Server für diese Bibliothek tut. Die Zahl vor einer wartenden Aufgabe ist ihr Platz in der Warteschlange aller Bibliotheken.</value></data>
   <data name="AdminLibraries" xml:space="preserve"><value>Bibliotheken</value></data>
   <data name="AdminUsers" xml:space="preserve"><value>Benutzer</value></data>
   <data name="AdminServer" xml:space="preserve"><value>Server</value></data>
@@ -243,7 +249,7 @@
   <data name="WriteFolderBooksIntro_1" xml:space="preserve"><value>Sie wurden in {0} gespeichert. Du kannst sie in den Ordner der Bibliothek selbst verschieben, neben die anderen Bücher ihrer Serie.</value></data>
   <data name="WriteFolderBooksReadOnly_1" xml:space="preserve"><value>Sie liegen in {0}, weil der Server den eigenen Ordner der Bibliothek nur lesen darf. Sie gehören trotzdem zur Bibliothek.</value></data>
   <data name="FilesOnDisk" xml:space="preserve"><value>Dateien auf der Festplatte</value></data>
-  <data name="FilesIntro" xml:space="preserve"><value>Wo die Dateien deiner Bibliotheken liegen und was sich aufräumen lässt. Der Server verschiebt oder löscht diese Dateien nur, wenn du einen Knopf drückst.</value></data>
+  <data name="FilesIntro" xml:space="preserve"><value>Wo die Dateien dieser Bibliothek liegen und was sich aufräumen lässt. Der Server verschiebt oder löscht diese Dateien nur, wenn du einen Knopf drückst.</value></data>
   <data name="FilesInPlace" xml:space="preserve"><value>Nichts aufzuräumen: Jedes Buch liegt im Ordner seiner Bibliothek, und keine umgewandelte Datei wartet neben ihrem Original.</value></data>
   <data name="FilesReadOnly" xml:space="preserve"><value>Der Server darf diese Bibliothek nur lesen und kann darin nichts verschieben oder ersetzen. Um das zu erlauben, schalte in ihren Einstellungen „Stammordner ist beschreibbar“ ein.</value></data>
   <data name="FilesOpenSettings" xml:space="preserve"><value>Einstellungen der Bibliothek</value></data>
@@ -730,10 +736,10 @@
   <data name="Cover_LAST" xml:space="preserve"><value>Letztes Buch</value></data>
   <data name="Cover_Other" xml:space="preserve"><value>Erstes Buch</value></data>
   <data name="Writable" xml:space="preserve"><value>Stammordner ist beschreibbar</value></data>
-  <data name="WritableHint" xml:space="preserve"><value>StripWolf darf Dateien im Stammordner selbst ändern: Uploads und Importe kommen in den Stammordner, und unter Bibliotheken, Duplikate lassen sich dort Kopien löschen. Lass es aus für Ordner, die nie geändert werden dürfen; der Server liest sie dann nur.</value></data>
+  <data name="WritableHint" xml:space="preserve"><value>StripWolf darf Dateien im Stammordner selbst ändern: Uploads und Importe kommen in den Stammordner, und unter Aufräumen, Duplikate lassen sich dort Kopien löschen. Lass es aus für Ordner, die nie geändert werden dürfen; der Server liest sie dann nur.</value></data>
   <data name="WritePath" xml:space="preserve"><value>Schreibordner</value></data>
   <data name="WritePathPlaceholder" xml:space="preserve"><value>/library-extra/comics (optional)</value></data>
-  <data name="WritePathHint" xml:space="preserve"><value>Ein zweiter Ordner dieser Bibliothek außerhalb ihres Stammordners. In einer schreibgeschützten Bibliothek werden Uploads, Importe und die CBZ-Dateien, die der Server umwandelt, hier gespeichert, und der Stammordner wird nie angefasst; in einer beschreibbaren nur die umgewandelten CBZ-Dateien, bis du sie unter Bibliotheken, Aufräumen, Dateien auf der Festplatte ihre Originale ersetzen lässt. Hochgeladene Bücher erscheinen in dieser Bibliothek (ein Ordner mit demselben Pfad wie ein Serienordner gehört zu dieser Serie); umgewandelte CBZ-Dateien bleiben versteckt in .stripwolf-converted und werden für das Buch verwendet, aus dem sie entstanden sind. Der Server muss dort schreiben dürfen (in Docker: ein beschreibbares Volume).</value></data>
+  <data name="WritePathHint" xml:space="preserve"><value>Ein zweiter Ordner dieser Bibliothek außerhalb ihres Stammordners. In einer schreibgeschützten Bibliothek werden Uploads, Importe und die CBZ-Dateien, die der Server umwandelt, hier gespeichert, und der Stammordner wird nie angefasst; in einer beschreibbaren nur die umgewandelten CBZ-Dateien, bis du sie unter Aufräumen, Dateien auf der Festplatte ihre Originale ersetzen lässt. Hochgeladene Bücher erscheinen in dieser Bibliothek (ein Ordner mit demselben Pfad wie ein Serienordner gehört zu dieser Serie); umgewandelte CBZ-Dateien bleiben versteckt in .stripwolf-converted und werden für das Buch verwendet, aus dem sie entstanden sind. Der Server muss dort schreiben dürfen (in Docker: ein beschreibbares Volume).</value></data>
   <data name="ReadOnly" xml:space="preserve"><value>Schreibgeschützt</value></data>
   <data name="ReadOnlyHint" xml:space="preserve"><value>StripWolf ändert in dieser Bibliothek nie Dateien</value></data>
   <data name="WritableBadge" xml:space="preserve"><value>Beschreibbar</value></data>
@@ -748,7 +754,7 @@
   <data name="ConvertSolidArchives" xml:space="preserve"><value>Solide CBR- und CB7-Archive in CBZ umwandeln</value></data>
   <data name="ConvertSolidArchivesHint" xml:space="preserve"><value>Solide RAR- und 7z-Archive müssen für jede Seite von vorn entpackt werden, was langsam ist; der Server wandelt sie einmal im Hintergrund um (mit der Option oben im Schreibordner, sonst in seinem Umwandlungs-Cache). Originale werden nie geändert.</value></data>
   <data name="ConvertArchives" xml:space="preserve"><value>Auch die übrigen CBR-, CB7- und CBT-Archive in CBZ umwandeln</value></data>
-  <data name="ConvertArchivesHint" xml:space="preserve"><value>Standardmäßig aus. Nur in CBZ-Dateien kann der Server die Details eines Buches schreiben. Die Seiten werden unverändert kopiert und die Originale bleiben, deshalb braucht der Schreibordner etwa so viel Platz, wie diese Bücher jetzt belegen, bis du die Originale unter Bibliotheken, Umwandlungen ersetzt. Eine große Bibliothek dauert Tage; andere Umwandlungen haben Vorrang.</value></data>
+  <data name="ConvertArchivesHint" xml:space="preserve"><value>Standardmäßig aus. Nur in CBZ-Dateien kann der Server die Details eines Buches schreiben. Die Seiten werden unverändert kopiert und die Originale bleiben, deshalb braucht der Schreibordner etwa so viel Platz, wie diese Bücher jetzt belegen, bis du die Originale unter Aufräumen, Dateien auf der Festplatte ersetzt. Eine große Bibliothek dauert Tage; andere Umwandlungen haben Vorrang.</value></data>
   <data name="ConvertNeedsTarget" xml:space="preserve"><value>Die Umwandlung in CBZ braucht einen Platz für die CBZ-Dateien: Lege einen Schreibordner fest oder mach den Stammordner beschreibbar.</value></data>
   <data name="Upload" xml:space="preserve"><value>Hochladen</value></data>
   <data name="UploadTitle" xml:space="preserve"><value>Comics hochladen</value></data>
@@ -1072,7 +1078,7 @@
   <data name="DuplicatesCleanupCsv" xml:space="preserve"><value>CSV herunterladen</value></data>
   <data name="DuplicatesCleanupText" xml:space="preserve"><value>Pfade herunterladen (Text)</value></data>
   <data name="DuplicatesCleanupHint" xml:space="preserve"><value>Die Kopien entschiedener Gruppen, die du nicht behältst, mit ihren vollständigen Pfaden, wie der Server sie sieht (in Docker: die Pfade im Container). Schreibgeschützte Bibliotheken ändert der Server nie: Lösche oder verschiebe diese Dateien selbst und scanne dann die Bibliothek.</value></data>
-  <data name="DuplicatesNone" xml:space="preserve"><value>Keine Duplikate: Jedes Buch ist eine andere Datei, und keine ISBN oder Strichcode-Nummer kommt doppelt vor.</value></data>
+  <data name="DuplicatesNone" xml:space="preserve"><value>Keine Duplikate in dieser Bibliothek: Jedes Buch ist eine andere Datei, und keine ISBN oder Strichcode-Nummer kommt doppelt vor.</value></data>
   <data name="DuplicatesHashHint" xml:space="preserve"><value>Identische Dateien werden über ihren Hash gefunden; Bibliotheken, bei denen „Datei-Hashes berechnen“ aus ist, werden nicht verglichen.</value></data>
   <data name="DuplicateReasonName_FILE" xml:space="preserve"><value>Identische Dateien</value></data>
   <data name="DuplicateReasonName_ISBN" xml:space="preserve"><value>Gleiche ISBN</value></data>
@@ -1109,7 +1115,7 @@
   <data name="IgnoredSearchPlaceholder" xml:space="preserve"><value>Dateiname oder Ordner</value></data>
   <data name="IgnoredReason" xml:space="preserve"><value>Grund</value></data>
   <data name="AllReasons" xml:space="preserve"><value>Alle</value></data>
-  <data name="IgnoredNone" xml:space="preserve"><value>Keine ignorierten Dateien: Alles, was der Scanner gefunden hat, ist im Katalog.</value></data>
+  <data name="IgnoredNone" xml:space="preserve"><value>Keine ignorierten Dateien in dieser Bibliothek: Alles, was der Scanner gefunden hat, ist im Katalog.</value></data>
   <data name="NothingFound" xml:space="preserve"><value>Nichts passt zu diesen Filtern.</value></data>
   <data name="Seen" xml:space="preserve"><value>Gesehen</value></data>
   <data name="Actions" xml:space="preserve"><value>Aktionen</value></data>
@@ -1158,7 +1164,7 @@
   <data name="IgnoredToast_1" xml:space="preserve"><value>{0} steht jetzt auf der Liste der ignorierten Dateien.</value></data>
   <data name="UndoneToast_1" xml:space="preserve"><value>Die Entscheidung für {0} wurde zurückgenommen.</value></data>
   <data name="IgnoreThisFile" xml:space="preserve"><value>Diese Datei ignorieren</value></data>
-  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Diese Datei aus dem Katalog heraushalten (unter Bibliotheken, Ignorierte Dateien lässt sie sich zurückholen).</value></data>
+  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Diese Datei aus dem Katalog heraushalten (in der Bibliothek unter Aufräumen, Ignorierte Dateien lässt sie sich zurückholen).</value></data>
   <data name="IgnoredReasonName_TEXT_BOOK" xml:space="preserve"><value>Textbuch</value></data>
   <data name="IgnoredReasonName_IGNORED_BY_ADMIN" xml:space="preserve"><value>Von einem Administrator ignoriert</value></data>
   <data name="IgnoredReasonName_NEEDS_A_LOOK" xml:space="preserve"><value>Braucht einen Blick</value></data>
@@ -1168,7 +1174,7 @@
   <data name="IgnoredReasonName_UNSUPPORTED" xml:space="preserve"><value>Nicht unterstützt</value></data>
   <data name="IgnoredReasonName_INCLUDED" xml:space="preserve"><value>Als Comic behandelt</value></data>
   <data name="IncludeTextBooks" xml:space="preserve"><value>Textbücher auflisten</value></data>
-  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Text-PDFs und -EPUBs (Romane, Handbücher) werden aus dem Comic-Katalog herausgehalten und unter Bibliotheken, Ignorierte Dateien gezeigt. Schalte dies ein, um sie hier als „Buch (Text)“ aufzulisten, nur zum Herunterladen.</value></data>
+  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Text-PDFs und -EPUBs (Romane, Handbücher) werden aus dem Comic-Katalog herausgehalten und unter Aufräumen, Ignorierte Dateien gezeigt. Schalte dies ein, um sie hier als „Buch (Text)“ aufzulisten, nur zum Herunterladen.</value></data>
   <data name="ConvertTextBooksNeedsInclude" xml:space="preserve"><value>Braucht „Textbücher auflisten“: Textbücher, die nicht aufgelistet sind, werden nie umgewandelt.</value></data>
   <data name="FindBooks" xml:space="preserve"><value>Bücher finden</value></data>
   <data name="CoverColumn" xml:space="preserve"><value>Titelbild</value></data>
@@ -1501,15 +1507,15 @@
   <data name="ScanDiskReads" xml:space="preserve"><value>Eigene Grenze für gleichzeitig von der Platte gelesene Bücher</value></data>
   <data name="ScanDiskReadsHint" xml:space="preserve"><value>Wie viele Bücher ein Scan gleichzeitig von der Platte liest. Drehende Festplatten sind mit weniger oft schneller: Probier 2 oder 1 für einen Spiegel aus zwei Platten und vergleiche die MB/s während eines Scans.</value></data>
   <data name="HashPages" xml:space="preserve"><value>Wiederholte Seiten finden</value></data>
-  <data name="HashPagesHint" xml:space="preserve"><value>Findet Seiten, die in vielen Büchern vorkommen, etwa die Credit-Seite eines Scanners oder eine Verlagswerbung, anhand der Prüfsummen, die die Archive speichern (ohne zusätzliches Lesen). Unter Bibliotheken, Wiederholte Seiten markierst du eine einmal, und Leser überspringen sie in jedem Buch. Dateien werden nie geändert.</value></data>
+  <data name="HashPagesHint" xml:space="preserve"><value>Findet Seiten, die in vielen Büchern vorkommen, etwa die Credit-Seite eines Scanners oder eine Verlagswerbung, anhand der Prüfsummen, die die Archive speichern (ohne zusätzliches Lesen). Unter Aufräumen, Wiederholte Seiten markierst du eine einmal, und Leser überspringen sie in jedem Buch. Dateien werden nie geändert.</value></data>
   <data name="RepeatedPages" xml:space="preserve"><value>Wiederholte Seiten</value></data>
   <data name="RepeatedPagesIntro" xml:space="preserve"><value>Seiten, deren Bild in mehreren Büchern steckt, etwa die Credit-Seite eines Scanners oder eine Verlagswerbung. Überspringst du eine, lassen der Browser-Reader und die StripWolf-App sie in jedem Buch weg, das sie enthält, auch in später hinzugefügten. Dateien werden nie geändert: Die Seite behält ihre Nummer, und „Rückgängig“ holt sie zurück.</value></data>
-  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>Noch keine Bibliothek sucht nach wiederholten Seiten. Schalte „Wiederholte Seiten finden“ in den Einstellungen einer Bibliothek ein (Bibliotheken, Bearbeiten, Scan).</value></data>
+  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>Diese Bibliothek sucht noch nicht nach wiederholten Seiten. Schalte „Wiederholte Seiten finden“ in ihren Einstellungen ein (Übersicht, Bearbeiten, Scannen).</value></data>
   <data name="RepeatedPagesHowFound" xml:space="preserve"><value>Gefunden über die Prüfsummen, die CBZ-, CBR-, CB7- und EPUB-Dateien für jede Seite speichern; solche Seiten werden einmal gelesen, um zu bestätigen, dass es dasselbe Bild ist. PDF-Seiten werden nicht verglichen.</value></data>
   <data name="RepeatedPagesToDecide" xml:space="preserve"><value>Zu entscheiden</value></data>
   <data name="RepeatedPagesSkipped" xml:space="preserve"><value>Übersprungen</value></data>
   <data name="RepeatedPagesKept" xml:space="preserve"><value>Behalten</value></data>
-  <data name="RepeatedPagesNone" xml:space="preserve"><value>Noch keine wiederholten Seiten gefunden. Sie erscheinen nach dem Scan einer Bibliothek mit „Wiederholte Seiten finden“, sobald die Hintergrundarbeit erledigt ist.</value></data>
+  <data name="RepeatedPagesNone" xml:space="preserve"><value>Noch keine wiederholten Seiten gefunden. Sie erscheinen nach einem Scan mit eingeschaltetem „Wiederholte Seiten finden“, sobald die Hintergrundarbeit erledigt ist.</value></data>
   <data name="RepeatedPagesNoneDecided" xml:space="preserve"><value>Hier ist noch nichts.</value></data>
   <data name="RepeatedPageSkip" xml:space="preserve"><value>Überall überspringen</value></data>
   <data name="RepeatedPageKeep" xml:space="preserve"><value>Behalten</value></data>
@@ -1536,13 +1542,11 @@
   <data name="SettingsSecretUnset" xml:space="preserve"><value>Kein Schlüssel gespeichert.</value></data>
   <data name="SettingsSecretClear" xml:space="preserve"><value>Schlüssel entfernen</value></data>
   <data name="Import" xml:space="preserve"><value>Import</value></data>
-  <data name="ImportTitle" xml:space="preserve"><value>Importordner</value></data>
-  <data name="ImportIntro" xml:space="preserve"><value>Lege neue Comics (einen Humble-Bundle-Download, ein neues Album) in den Importordner einer Bibliothek. Der Server prüft jede Datei, findet heraus, zu welcher Serie sie gehört (ComicInfo.xml, Datei- und Ordnername, die ISBN ihres Barcodes und die Online-Kataloge, wenn die Bibliothek sie erlaubt), und legt sie im Schreibordner der Bibliothek ab, nach der Benennung der Serie. Ist er nicht sicher, wartet die Datei hier auf dich. Das Original bleibt eine Weile im versteckten Ordner .imported des Importordners, damit sich eine Ablage rückgängig machen lässt.</value></data>
+  <data name="ImportIntro" xml:space="preserve"><value>Lege neue Comics (einen Humble-Bundle-Download, ein neues Album) in den Importordner dieser Bibliothek. Der Server prüft jede Datei, findet heraus, zu welcher Serie sie gehört (ComicInfo.xml, Datei- und Ordnername, die ISBN ihres Barcodes und die Online-Kataloge, wenn die Bibliothek sie erlaubt), und legt sie im Schreibordner der Bibliothek ab, nach der Benennung der Serie. Ist er nicht sicher, wartet die Datei hier auf dich. Das Original bleibt eine Weile im versteckten Ordner .imported des Importordners, damit sich eine Ablage rückgängig machen lässt.</value></data>
   <data name="ImportCheckNow" xml:space="preserve"><value>Jetzt nachsehen</value></data>
   <data name="ImportLooking" xml:space="preserve"><value>Sehe in den Importordnern nach.</value></data>
-  <data name="ImportFolders" xml:space="preserve"><value>Ordner</value></data>
   <data name="ImportAddFolder" xml:space="preserve"><value>Importordner hinzufügen</value></data>
-  <data name="ImportNoFolders" xml:space="preserve"><value>Noch keine Bibliothek hat einen Importordner.</value></data>
+  <data name="ImportNoFolders" xml:space="preserve"><value>Diese Bibliothek hat noch keinen Importordner.</value></data>
   <data name="ImportFolder" xml:space="preserve"><value>Importordner</value></data>
   <data name="ImportFolderPlaceholder" xml:space="preserve"><value>/import/comics</value></data>
   <data name="ImportFolderHint" xml:space="preserve"><value>Ein Ordner außerhalb aller Bibliotheken und Schreibordner; der Server braucht dort Schreibrechte (er legt die Originale beiseite). Dateien kommen in den Schreibordner der Bibliothek.</value></data>
@@ -1943,7 +1947,7 @@
   <data name="MoveSkipped_1" xml:space="preserve"><value>1 Buch wurde übersprungen: Die Datei fehlt.</value></data>
   <data name="MoveSkipped_2" xml:space="preserve"><value>{0} Bücher wurden übersprungen: Die Dateien fehlen.</value></data>
   <data name="LooseBooks" xml:space="preserve"><value>Lose Bücher</value></data>
-  <data name="LooseBooksIntro" xml:space="preserve"><value>Bücher, die direkt im Hauptordner einer Bibliothek oder in ihrem Einzelband-Ordner liegen, erscheinen als Einzelbände. Hier schlägt der Server vor, zu welcher Serie jedes gehören könnte, nach Dateiname und ComicInfo. Zuordnen zeigt das Buch im Browser und in der App in dieser Serie; die Datei wird weder verschoben noch geändert, und du kannst es wieder herausnehmen.</value></data>
+  <data name="LooseBooksIntro" xml:space="preserve"><value>Bücher, die direkt im Hauptordner dieser Bibliothek oder in ihrem Einzelband-Ordner liegen, erscheinen als Einzelbände. Hier schlägt der Server vor, zu welcher Serie jedes gehören könnte, nach Dateiname und ComicInfo. Zuordnen zeigt das Buch im Browser und in der App in dieser Serie; die Datei wird weder verschoben noch geändert, und du kannst es wieder herausnehmen.</value></data>
   <data name="LooseBooksNone" xml:space="preserve"><value>Diese Bibliothek hat keine losen Bücher.</value></data>
   <data name="LooseBooksCount_1" xml:space="preserve"><value>1 loses Buch</value></data>
   <data name="LooseBooksCount_2" xml:space="preserve"><value>{0} lose Bücher</value></data>
@@ -2409,9 +2413,9 @@
   <data name="RemoteServerUsedFor" xml:space="preserve"><value>Verwendet für</value></data>
   <data name="SyncRemoteServersLink" xml:space="preserve"><value>Server und ihre Schlüssel stehen unter Andere Server.</value></data>
   <data name="RemoteImportTitle" xml:space="preserve"><value>Von einem anderen Server importieren</value></data>
-  <data name="RemoteImportIntro" xml:space="preserve"><value>Suche auf einem Komga- oder StripWolf-Server nach Comics, hake die gewünschten an und wähle eine Bibliothek: Sie werden nacheinander in deren Import-Ordner heruntergeladen und von dort importiert wie jede Datei, die du dort ablegst. Comics, die dieser Server schon hat, sind markiert und nicht angehakt.</value></data>
+  <data name="RemoteImportIntro" xml:space="preserve"><value>Suche auf einem Komga- oder StripWolf-Server nach Comics, hake die gewünschten an: Sie werden nacheinander in den Import-Ordner dieser Bibliothek heruntergeladen und von dort importiert wie jede Datei, die du dort ablegst. Comics, die dieser Server schon hat, sind markiert und nicht angehakt.</value></data>
   <data name="RemoteImportNoServers" xml:space="preserve"><value>Füge zuerst einen Server hinzu:</value></data>
-  <data name="RemoteImportNoTargets" xml:space="preserve"><value>Gib zuerst einer Bibliothek einen Import-Ordner: Ausgewählte Comics werden dorthin heruntergeladen.</value></data>
+  <data name="RemoteImportNoTargets" xml:space="preserve"><value>Gib zuerst dieser Bibliothek einen Import-Ordner: Ausgewählte Comics werden dorthin heruntergeladen.</value></data>
   <data name="RemoteImportRemoteLibrary" xml:space="preserve"><value>Seine Bibliothek</value></data>
   <data name="RemoteImportAllLibraries" xml:space="preserve"><value>Alle Bibliotheken</value></data>
   <data name="RemoteImportSearch" xml:space="preserve"><value>Serie</value></data>
@@ -2424,7 +2428,6 @@
   <data name="RemoteImportSelectNone" xml:space="preserve"><value>Alle abwählen</value></data>
   <data name="RemoteImportCover" xml:space="preserve"><value>Titelbild</value></data>
   <data name="RemoteImportHere" xml:space="preserve"><value>Hier</value></data>
-  <data name="RemoteImportInto" xml:space="preserve"><value>Importieren in</value></data>
   <data name="RemoteImportPick_1" xml:space="preserve"><value>1 Comic importieren</value></data>
   <data name="RemoteImportPick_2" xml:space="preserve"><value>{0} Comics importieren</value></data>
   <data name="RemoteImportDownloads" xml:space="preserve"><value>Downloads</value></data>
@@ -2710,7 +2713,6 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="SettingsUnsavedCount_2" xml:space="preserve"><value>{0} Änderungen noch nicht gespeichert</value></data>
   <data name="LibraryTab_overview" xml:space="preserve"><value>Übersicht</value></data>
   <data name="LibraryTab_cleanup" xml:space="preserve"><value>Aufräumen</value></data>
-  <data name="LibraryTab_transfer" xml:space="preserve"><value>Import und Sync</value></data>
   <data name="WaitingForYou_1" xml:space="preserve"><value>1 Eintrag wartet auf deine Entscheidung</value></data>
   <data name="WaitingForYou_2" xml:space="preserve"><value>{0} Einträge warten auf deine Entscheidung</value></data>
   <data name="SettingsTab_scanning" xml:space="preserve"><value>Scannen</value></data>
@@ -3190,7 +3192,7 @@ Der Link funktioniert einmal, bis {1}.</value></data>
   <data name="WizardFolderMissing" xml:space="preserve"><value>Wähle einen Ordner.</value></data>
   <data name="WizardPeople" xml:space="preserve"><value>Wer liest hier noch?</value></data>
   <data name="WizardAdded" xml:space="preserve"><value>Deine Bibliothek ist angelegt</value></data>
-  <data name="WizardAddedIntro" xml:space="preserve"><value>Alles, was du gewählt hast, und weitere Optionen findest du unter „Bibliotheken“, „Bearbeiten“.</value></data>
+  <data name="WizardAddedIntro" xml:space="preserve"><value>Alles, was du gewählt hast, und weitere Optionen findest du auf der Seite der Bibliothek unter „Bearbeiten“.</value></data>
   <data name="FolderRules" xml:space="preserve"><value>Ordnerstruktur</value></data>
   <data name="FolderRulesHint" xml:space="preserve"><value>Festlegen, welche Ordner Autoren, Gruppen oder eine einzige Serie sind; keine Datei wird verschoben</value></data>
   <data name="FolderRulesIntro" xml:space="preserve"><value>Lege fest, wofür die Ordner dieser Bibliothek stehen. Ein Ordner mit Büchern ist eine Serie; hier beschreibst du die Ordner darum herum. Nur die Anzeige in StripWolf ändert sich, keine Datei wird verschoben oder umbenannt.</value></data>

@@ -11,6 +11,12 @@
   <data name="ReadLists" xml:space="preserve"><value>Leeslijsten</value></data>
   <data name="Account" xml:space="preserve"><value>Account</value></data>
   <data name="Administration" xml:space="preserve"><value>Beheer</value></data>
+  <data name="ManageLibrary" xml:space="preserve"><value>Bibliotheek beheren</value></data>
+  <data name="LibraryBrowse" xml:space="preserve"><value>Series tonen</value></data>
+  <data name="LibraryAbout" xml:space="preserve"><value>Over deze bibliotheek</value></data>
+  <data name="LibraryGone" xml:space="preserve"><value>Deze bibliotheek bestaat niet (meer).</value></data>
+  <data name="LibraryChoose" xml:space="preserve"><value>Dit hoort bij elke bibliotheek apart. Welke bibliotheek bedoel je?</value></data>
+  <data name="BackgroundWorkLibraryIntro" xml:space="preserve"><value>Wat de server voor deze bibliotheek doet. Het getal voor een wachtende taak is haar plaats in de wachtrij van alle bibliotheken.</value></data>
   <data name="AdminLibraries" xml:space="preserve"><value>Bibliotheken</value></data>
   <data name="AdminUsers" xml:space="preserve"><value>Gebruikers</value></data>
   <data name="AdminServer" xml:space="preserve"><value>Server</value></data>
@@ -243,7 +249,7 @@
   <data name="WriteFolderBooksIntro_1" xml:space="preserve"><value>Ze zijn opgeslagen in {0}. Je kunt ze naar de map van de bibliotheek zelf verplaatsen, naast de andere boeken van hun serie.</value></data>
   <data name="WriteFolderBooksReadOnly_1" xml:space="preserve"><value>Ze staan in {0}, omdat de server de eigen map van de bibliotheek alleen mag lezen. Ze horen toch bij de bibliotheek.</value></data>
   <data name="FilesOnDisk" xml:space="preserve"><value>Bestanden op de schijf</value></data>
-  <data name="FilesIntro" xml:space="preserve"><value>Waar de bestanden van je bibliotheken staan en wat je kunt opruimen. De server verplaatst of verwijdert deze bestanden alleen als je op een knop drukt.</value></data>
+  <data name="FilesIntro" xml:space="preserve"><value>Waar de bestanden van deze bibliotheek staan en wat je kunt opruimen. De server verplaatst of verwijdert deze bestanden alleen als je op een knop drukt.</value></data>
   <data name="FilesInPlace" xml:space="preserve"><value>Niets op te ruimen: elk boek staat in de map van zijn bibliotheek en er wacht geen omgezet bestand naast zijn origineel.</value></data>
   <data name="FilesReadOnly" xml:space="preserve"><value>De server mag deze bibliotheek alleen lezen en kan er dus niets in verplaatsen of vervangen. Zet in de instellingen "Hoofdmap is beschrijfbaar" aan om dat toe te staan.</value></data>
   <data name="FilesOpenSettings" xml:space="preserve"><value>Instellingen van de bibliotheek</value></data>
@@ -730,10 +736,10 @@
   <data name="Cover_LAST" xml:space="preserve"><value>Laatste boek</value></data>
   <data name="Cover_Other" xml:space="preserve"><value>Eerste boek</value></data>
   <data name="Writable" xml:space="preserve"><value>Hoofdmap is beschrijfbaar</value></data>
-  <data name="WritableHint" xml:space="preserve"><value>StripWolf mag bestanden in de hoofdmap zelf wijzigen: uploads en imports komen in de hoofdmap, en onder Bibliotheken, Duplicaten kun je daar kopieën verwijderen. Laat het uit voor mappen die nooit gewijzigd mogen worden; de server leest ze dan alleen.</value></data>
+  <data name="WritableHint" xml:space="preserve"><value>StripWolf mag bestanden in de hoofdmap zelf wijzigen: uploads en imports komen in de hoofdmap, en onder Opruimen, Duplicaten kun je daar kopieën verwijderen. Laat het uit voor mappen die nooit gewijzigd mogen worden; de server leest ze dan alleen.</value></data>
   <data name="WritePath" xml:space="preserve"><value>Schrijfmap</value></data>
   <data name="WritePathPlaceholder" xml:space="preserve"><value>/library-extra/comics (optioneel)</value></data>
-  <data name="WritePathHint" xml:space="preserve"><value>Een tweede map van deze bibliotheek buiten haar hoofdmap. In een alleen-lezen bibliotheek worden uploads, imports en de CBZ-bestanden die de server omzet hier opgeslagen, en de hoofdmap wordt nooit aangeraakt; in een beschrijfbare alleen de omgezette CBZ-bestanden, tot je ze onder Bibliotheken, Opruimen, Bestanden op de schijf hun originelen laat vervangen. Geüploade boeken verschijnen in deze bibliotheek (een map met hetzelfde pad als een seriemap hoort bij die serie); omgezette CBZ-bestanden blijven verborgen in .stripwolf-converted en worden gebruikt voor het boek waaruit ze gemaakt zijn. De server moet daar kunnen schrijven (in Docker: een beschrijfbaar volume).</value></data>
+  <data name="WritePathHint" xml:space="preserve"><value>Een tweede map van deze bibliotheek buiten haar hoofdmap. In een alleen-lezen bibliotheek worden uploads, imports en de CBZ-bestanden die de server omzet hier opgeslagen, en de hoofdmap wordt nooit aangeraakt; in een beschrijfbare alleen de omgezette CBZ-bestanden, tot je ze onder Opruimen, Bestanden op de schijf hun originelen laat vervangen. Geüploade boeken verschijnen in deze bibliotheek (een map met hetzelfde pad als een seriemap hoort bij die serie); omgezette CBZ-bestanden blijven verborgen in .stripwolf-converted en worden gebruikt voor het boek waaruit ze gemaakt zijn. De server moet daar kunnen schrijven (in Docker: een beschrijfbaar volume).</value></data>
   <data name="ReadOnly" xml:space="preserve"><value>Alleen-lezen</value></data>
   <data name="ReadOnlyHint" xml:space="preserve"><value>StripWolf wijzigt nooit bestanden in deze bibliotheek</value></data>
   <data name="WritableBadge" xml:space="preserve"><value>Beschrijfbaar</value></data>
@@ -748,7 +754,7 @@
   <data name="ConvertSolidArchives" xml:space="preserve"><value>Solide CBR- en CB7-archieven omzetten naar CBZ</value></data>
   <data name="ConvertSolidArchivesHint" xml:space="preserve"><value>Solide RAR- en 7z-archieven moeten voor elke pagina vanaf het begin uitgepakt worden, wat traag is; de server zet ze één keer op de achtergrond om (met de optie hierboven in de schrijfmap, anders in zijn omzettingscache). Originelen worden nooit gewijzigd.</value></data>
   <data name="ConvertArchives" xml:space="preserve"><value>Ook de overige CBR-, CB7- en CBT-archieven omzetten naar CBZ</value></data>
-  <data name="ConvertArchivesHint" xml:space="preserve"><value>Standaard uit. Alleen in CBZ-bestanden kan de server de gegevens van een boek schrijven. De pagina's worden ongewijzigd gekopieerd en de originelen blijven, dus de schrijfmap heeft ongeveer evenveel ruimte nodig als deze boeken nu innemen, tot je de originelen vervangt onder Bibliotheken, Omzettingen. Een grote bibliotheek duurt dagen; andere omzettingen gaan voor.</value></data>
+  <data name="ConvertArchivesHint" xml:space="preserve"><value>Standaard uit. Alleen in CBZ-bestanden kan de server de gegevens van een boek schrijven. De pagina's worden ongewijzigd gekopieerd en de originelen blijven, dus de schrijfmap heeft ongeveer evenveel ruimte nodig als deze boeken nu innemen, tot je de originelen vervangt onder Opruimen, Bestanden op de schijf. Een grote bibliotheek duurt dagen; andere omzettingen gaan voor.</value></data>
   <data name="ConvertNeedsTarget" xml:space="preserve"><value>Omzetten naar CBZ heeft een plek nodig voor de CBZ-bestanden: stel een schrijfmap in, of maak de hoofdmap beschrijfbaar.</value></data>
   <data name="Upload" xml:space="preserve"><value>Uploaden</value></data>
   <data name="UploadTitle" xml:space="preserve"><value>Strips uploaden</value></data>
@@ -1072,7 +1078,7 @@
   <data name="DuplicatesCleanupCsv" xml:space="preserve"><value>CSV downloaden</value></data>
   <data name="DuplicatesCleanupText" xml:space="preserve"><value>Paden downloaden (tekst)</value></data>
   <data name="DuplicatesCleanupHint" xml:space="preserve"><value>De kopieën van besliste groepen die je niet houdt, met hun volledige paden zoals de server ze ziet (in Docker: de paden in de container). Alleen-lezen bibliotheken wijzigt de server nooit: verwijder of verplaats die bestanden zelf en scan daarna de bibliotheek.</value></data>
-  <data name="DuplicatesNone" xml:space="preserve"><value>Geen duplicaten: elk boek is een ander bestand en geen ISBN of streepjescodenummer komt twee keer voor.</value></data>
+  <data name="DuplicatesNone" xml:space="preserve"><value>Geen duplicaten in deze bibliotheek: elk boek is een ander bestand en geen ISBN of streepjescodenummer komt twee keer voor.</value></data>
   <data name="DuplicatesHashHint" xml:space="preserve"><value>Identieke bestanden worden gevonden via hun hash; bibliotheken waar ‘Bestanden hashen’ uit staat, worden niet vergeleken.</value></data>
   <data name="DuplicateReasonName_FILE" xml:space="preserve"><value>Identieke bestanden</value></data>
   <data name="DuplicateReasonName_ISBN" xml:space="preserve"><value>Zelfde ISBN</value></data>
@@ -1109,7 +1115,7 @@
   <data name="IgnoredSearchPlaceholder" xml:space="preserve"><value>Bestandsnaam of map</value></data>
   <data name="IgnoredReason" xml:space="preserve"><value>Reden</value></data>
   <data name="AllReasons" xml:space="preserve"><value>Alle</value></data>
-  <data name="IgnoredNone" xml:space="preserve"><value>Geen genegeerde bestanden: alles wat de scanner vond, staat in de catalogus.</value></data>
+  <data name="IgnoredNone" xml:space="preserve"><value>Geen genegeerde bestanden in deze bibliotheek: alles wat de scanner vond, staat in de catalogus.</value></data>
   <data name="NothingFound" xml:space="preserve"><value>Niets past bij deze filters.</value></data>
   <data name="Seen" xml:space="preserve"><value>Gezien</value></data>
   <data name="Actions" xml:space="preserve"><value>Acties</value></data>
@@ -1158,7 +1164,7 @@
   <data name="IgnoredToast_1" xml:space="preserve"><value>{0} staat nu op de lijst met genegeerde bestanden.</value></data>
   <data name="UndoneToast_1" xml:space="preserve"><value>De beslissing voor {0} is ongedaan gemaakt.</value></data>
   <data name="IgnoreThisFile" xml:space="preserve"><value>Dit bestand negeren</value></data>
-  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Dit bestand buiten de catalogus houden (via Bibliotheken, Genegeerde bestanden kan het terugkomen).</value></data>
+  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Dit bestand buiten de catalogus houden (in de bibliotheek via Opruimen, Genegeerde bestanden kan het terugkomen).</value></data>
   <data name="IgnoredReasonName_TEXT_BOOK" xml:space="preserve"><value>Tekstboek</value></data>
   <data name="IgnoredReasonName_IGNORED_BY_ADMIN" xml:space="preserve"><value>Genegeerd door een beheerder</value></data>
   <data name="IgnoredReasonName_NEEDS_A_LOOK" xml:space="preserve"><value>Vraagt om een blik</value></data>
@@ -1168,7 +1174,7 @@
   <data name="IgnoredReasonName_UNSUPPORTED" xml:space="preserve"><value>Niet ondersteund</value></data>
   <data name="IgnoredReasonName_INCLUDED" xml:space="preserve"><value>Als strip behandeld</value></data>
   <data name="IncludeTextBooks" xml:space="preserve"><value>Tekstboeken tonen</value></data>
-  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Tekst-pdf's en -EPUB's (romans, handleidingen) worden buiten de stripcatalogus gehouden en getoond onder Bibliotheken, Genegeerde bestanden. Zet dit aan om ze hier te tonen als ‘Boek (tekst)’, alleen om te downloaden.</value></data>
+  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Tekst-pdf's en -EPUB's (romans, handleidingen) worden buiten de stripcatalogus gehouden en getoond onder Opruimen, Genegeerde bestanden. Zet dit aan om ze hier te tonen als ‘Boek (tekst)’, alleen om te downloaden.</value></data>
   <data name="ConvertTextBooksNeedsInclude" xml:space="preserve"><value>Vereist ‘Tekstboeken tonen’: tekstboeken die niet getoond worden, worden nooit omgezet.</value></data>
   <data name="FindBooks" xml:space="preserve"><value>Boeken zoeken</value></data>
   <data name="CoverColumn" xml:space="preserve"><value>Omslag</value></data>
@@ -1501,15 +1507,15 @@
   <data name="ScanDiskReads" xml:space="preserve"><value>Eigen limiet voor boeken die tegelijk van schijf worden gelezen</value></data>
   <data name="ScanDiskReadsHint" xml:space="preserve"><value>Hoeveel boeken een scan tegelijk van de schijf leest. Draaiende schijven zijn met minder vaak sneller: probeer 2 of 1 voor een spiegel van twee schijven en vergelijk de MB/s tijdens een scan.</value></data>
   <data name="HashPages" xml:space="preserve"><value>Herhaalde pagina's vinden</value></data>
-  <data name="HashPagesHint" xml:space="preserve"><value>Vindt pagina's die in veel boeken terugkomen, zoals de creditpagina van een scanner of een advertentie van een uitgever, aan de hand van de controlesommen die de archieven opslaan (zonder extra lezen). Onder Bibliotheken, Herhaalde pagina's markeer je er één eenmalig en lezers slaan hem in elk boek over. Bestanden worden nooit gewijzigd.</value></data>
+  <data name="HashPagesHint" xml:space="preserve"><value>Vindt pagina's die in veel boeken terugkomen, zoals de creditpagina van een scanner of een advertentie van een uitgever, aan de hand van de controlesommen die de archieven opslaan (zonder extra lezen). Onder Opruimen, Herhaalde pagina's markeer je er één eenmalig en lezers slaan hem in elk boek over. Bestanden worden nooit gewijzigd.</value></data>
   <data name="RepeatedPages" xml:space="preserve"><value>Herhaalde pagina's</value></data>
   <data name="RepeatedPagesIntro" xml:space="preserve"><value>Pagina's waarvan de afbeelding in meerdere boeken zit, zoals de creditpagina van een scanner of een advertentie van een uitgever. Sla er één over en de browserlezer en de StripWolf-app laten hem weg uit elk boek dat hem heeft, ook uit later toegevoegde boeken. Bestanden worden nooit gewijzigd: de pagina houdt zijn nummer en Ongedaan maken haalt hem terug.</value></data>
-  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>Nog geen bibliotheek zoekt naar herhaalde pagina's. Zet "Herhaalde pagina's vinden" aan in de instellingen van een bibliotheek (Bibliotheken, Bewerken, Scan).</value></data>
+  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>Deze bibliotheek zoekt nog niet naar herhaalde pagina's. Zet "Herhaalde pagina's vinden" aan in haar instellingen (Overzicht, Bewerken, Scannen).</value></data>
   <data name="RepeatedPagesHowFound" xml:space="preserve"><value>Gevonden via de controlesommen die CBZ-, CBR-, CB7- en EPUB-bestanden voor elke pagina opslaan; zulke pagina's worden één keer gelezen om te bevestigen dat het dezelfde afbeelding is. PDF-pagina's worden niet vergeleken.</value></data>
   <data name="RepeatedPagesToDecide" xml:space="preserve"><value>Te beslissen</value></data>
   <data name="RepeatedPagesSkipped" xml:space="preserve"><value>Overgeslagen</value></data>
   <data name="RepeatedPagesKept" xml:space="preserve"><value>Behouden</value></data>
-  <data name="RepeatedPagesNone" xml:space="preserve"><value>Nog geen herhaalde pagina's gevonden. Ze verschijnen na een scan van een bibliotheek met "Herhaalde pagina's vinden" zodra het achtergrondwerk klaar is.</value></data>
+  <data name="RepeatedPagesNone" xml:space="preserve"><value>Nog geen herhaalde pagina's gevonden. Ze verschijnen na een scan met "Herhaalde pagina's vinden" aan, zodra het achtergrondwerk klaar is.</value></data>
   <data name="RepeatedPagesNoneDecided" xml:space="preserve"><value>Hier staat nog niets.</value></data>
   <data name="RepeatedPageSkip" xml:space="preserve"><value>Overal overslaan</value></data>
   <data name="RepeatedPageKeep" xml:space="preserve"><value>Behouden</value></data>
@@ -1536,13 +1542,11 @@
   <data name="SettingsSecretUnset" xml:space="preserve"><value>Geen sleutel opgeslagen.</value></data>
   <data name="SettingsSecretClear" xml:space="preserve"><value>Sleutel verwijderen</value></data>
   <data name="Import" xml:space="preserve"><value>Importeren</value></data>
-  <data name="ImportTitle" xml:space="preserve"><value>Importmappen</value></data>
-  <data name="ImportIntro" xml:space="preserve"><value>Zet nieuwe strips (een Humble Bundle-download, een nieuw album) in de importmap van een bibliotheek. De server controleert elk bestand, zoekt uit bij welke serie het hoort (ComicInfo.xml, bestands- en mapnaam, het ISBN van de streepjescode en de online catalogi, als de bibliotheek die toestaat) en zet het in de schrijfmap van de bibliotheek, volgens de naamgeving van de serie. Is hij niet zeker, dan wacht het bestand hier op jou. Het origineel blijft een tijdje in de verborgen map .imported van de importmap, zodat een plaatsing ongedaan kan worden gemaakt.</value></data>
+  <data name="ImportIntro" xml:space="preserve"><value>Zet nieuwe strips (een Humble Bundle-download, een nieuw album) in de importmap van deze bibliotheek. De server controleert elk bestand, zoekt uit bij welke serie het hoort (ComicInfo.xml, bestands- en mapnaam, het ISBN van de streepjescode en de online catalogi, als de bibliotheek die toestaat) en zet het in de schrijfmap van de bibliotheek, volgens de naamgeving van de serie. Is hij niet zeker, dan wacht het bestand hier op jou. Het origineel blijft een tijdje in de verborgen map .imported van de importmap, zodat een plaatsing ongedaan kan worden gemaakt.</value></data>
   <data name="ImportCheckNow" xml:space="preserve"><value>Nu kijken</value></data>
   <data name="ImportLooking" xml:space="preserve"><value>Kijkt in de importmappen.</value></data>
-  <data name="ImportFolders" xml:space="preserve"><value>Mappen</value></data>
   <data name="ImportAddFolder" xml:space="preserve"><value>Importmap toevoegen</value></data>
-  <data name="ImportNoFolders" xml:space="preserve"><value>Nog geen bibliotheek heeft een importmap.</value></data>
+  <data name="ImportNoFolders" xml:space="preserve"><value>Deze bibliotheek heeft nog geen importmap.</value></data>
   <data name="ImportFolder" xml:space="preserve"><value>Importmap</value></data>
   <data name="ImportFolderPlaceholder" xml:space="preserve"><value>/import/comics</value></data>
   <data name="ImportFolderHint" xml:space="preserve"><value>Een map buiten alle bibliotheken en schrijfmappen; de server heeft daar schrijfrechten nodig (hij zet de originelen opzij). Bestanden gaan naar de schrijfmap van de bibliotheek.</value></data>
@@ -1943,7 +1947,7 @@
   <data name="MoveSkipped_1" xml:space="preserve"><value>1 boek is overgeslagen: het bestand ontbreekt.</value></data>
   <data name="MoveSkipped_2" xml:space="preserve"><value>{0} boeken zijn overgeslagen: de bestanden ontbreken.</value></data>
   <data name="LooseBooks" xml:space="preserve"><value>Losse boeken</value></data>
-  <data name="LooseBooksIntro" xml:space="preserve"><value>Boeken die direct in de hoofdmap van een bibliotheek of in de one-shotmap staan, worden als one-shots getoond. Hier stelt de server voor bij welke reeks elk boek hoort, op basis van de bestandsnaam en ComicInfo. Koppelen toont het boek in die reeks in de browser en in de app; het bestand wordt niet verplaatst of gewijzigd, en je kunt het er weer uithalen.</value></data>
+  <data name="LooseBooksIntro" xml:space="preserve"><value>Boeken die direct in de hoofdmap van deze bibliotheek of in de one-shotmap staan, worden als one-shots getoond. Hier stelt de server voor bij welke reeks elk boek hoort, op basis van de bestandsnaam en ComicInfo. Koppelen toont het boek in die reeks in de browser en in de app; het bestand wordt niet verplaatst of gewijzigd, en je kunt het er weer uithalen.</value></data>
   <data name="LooseBooksNone" xml:space="preserve"><value>Deze bibliotheek heeft geen losse boeken.</value></data>
   <data name="LooseBooksCount_1" xml:space="preserve"><value>1 los boek</value></data>
   <data name="LooseBooksCount_2" xml:space="preserve"><value>{0} losse boeken</value></data>
@@ -2409,9 +2413,9 @@
   <data name="RemoteServerUsedFor" xml:space="preserve"><value>Gebruikt voor</value></data>
   <data name="SyncRemoteServersLink" xml:space="preserve"><value>Servers en hun sleutels staan onder Andere servers.</value></data>
   <data name="RemoteImportTitle" xml:space="preserve"><value>Importeren van een andere server</value></data>
-  <data name="RemoteImportIntro" xml:space="preserve"><value>Zoek op een Komga- of StripWolf-server naar strips, vink aan wat je wilt en kies een bibliotheek: ze worden een voor een gedownload in haar importmap en vanaf daar geïmporteerd zoals elk bestand dat je daar neerzet. Strips die deze server al heeft, zijn gemarkeerd en niet aangevinkt.</value></data>
+  <data name="RemoteImportIntro" xml:space="preserve"><value>Zoek op een Komga- of StripWolf-server naar strips, vink aan wat je wilt: ze worden een voor een gedownload in de importmap van deze bibliotheek en vanaf daar geïmporteerd zoals elk bestand dat je daar neerzet. Strips die deze server al heeft, zijn gemarkeerd en niet aangevinkt.</value></data>
   <data name="RemoteImportNoServers" xml:space="preserve"><value>Voeg eerst een server toe:</value></data>
-  <data name="RemoteImportNoTargets" xml:space="preserve"><value>Geef eerst een bibliotheek een importmap: gekozen strips worden daarin gedownload.</value></data>
+  <data name="RemoteImportNoTargets" xml:space="preserve"><value>Geef eerst deze bibliotheek een importmap: gekozen strips worden daarin gedownload.</value></data>
   <data name="RemoteImportRemoteLibrary" xml:space="preserve"><value>Zijn bibliotheek</value></data>
   <data name="RemoteImportAllLibraries" xml:space="preserve"><value>Alle bibliotheken</value></data>
   <data name="RemoteImportSearch" xml:space="preserve"><value>Serie</value></data>
@@ -2424,7 +2428,6 @@
   <data name="RemoteImportSelectNone" xml:space="preserve"><value>Alles uitvinken</value></data>
   <data name="RemoteImportCover" xml:space="preserve"><value>Omslag</value></data>
   <data name="RemoteImportHere" xml:space="preserve"><value>Hier</value></data>
-  <data name="RemoteImportInto" xml:space="preserve"><value>Importeren in</value></data>
   <data name="RemoteImportPick_1" xml:space="preserve"><value>1 strip importeren</value></data>
   <data name="RemoteImportPick_2" xml:space="preserve"><value>{0} strips importeren</value></data>
   <data name="RemoteImportDownloads" xml:space="preserve"><value>Downloads</value></data>
@@ -2710,7 +2713,6 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="SettingsUnsavedCount_2" xml:space="preserve"><value>{0} wijzigingen nog niet opgeslagen</value></data>
   <data name="LibraryTab_overview" xml:space="preserve"><value>Overzicht</value></data>
   <data name="LibraryTab_cleanup" xml:space="preserve"><value>Opruimen</value></data>
-  <data name="LibraryTab_transfer" xml:space="preserve"><value>Import en sync</value></data>
   <data name="WaitingForYou_1" xml:space="preserve"><value>1 item wacht op je beslissing</value></data>
   <data name="WaitingForYou_2" xml:space="preserve"><value>{0} items wachten op je beslissing</value></data>
   <data name="SettingsTab_scanning" xml:space="preserve"><value>Scannen</value></data>
@@ -3190,7 +3192,7 @@ De link werkt één keer, tot {1}.</value></data>
   <data name="WizardFolderMissing" xml:space="preserve"><value>Kies een map.</value></data>
   <data name="WizardPeople" xml:space="preserve"><value>Wie leest hier nog meer?</value></data>
   <data name="WizardAdded" xml:space="preserve"><value>Je bibliotheek is aangemaakt</value></data>
-  <data name="WizardAddedIntro" xml:space="preserve"><value>Alles wat je koos, en meer opties, vind je bij Bibliotheken, "Bewerken".</value></data>
+  <data name="WizardAddedIntro" xml:space="preserve"><value>Alles wat je koos, en meer opties, vind je op de pagina van de bibliotheek, "Bewerken".</value></data>
   <data name="FolderRules" xml:space="preserve"><value>Mapstructuur</value></data>
   <data name="FolderRulesHint" xml:space="preserve"><value>Aangeven welke mappen auteurs, groepen of één serie zijn; er wordt geen bestand verplaatst</value></data>
   <data name="FolderRulesIntro" xml:space="preserve"><value>Geef aan waar de mappen van deze bibliotheek voor staan. Een map met boeken is een serie; hier beschrijf je de mappen eromheen. Alleen wat StripWolf toont verandert, er wordt geen bestand verplaatst of hernoemd.</value></data>

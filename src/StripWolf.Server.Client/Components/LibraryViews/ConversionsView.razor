@@ -27,7 +27,7 @@ else
     }
     @foreach (var problem in _overview.TargetProblems)
     {
-        <p class="notice warn" role="status" data-testid="conversion-target-problem"><a href="admin/libraries">@problem.LibraryName</a>: @Text.ConversionTargetProblem(problem.Code, problem.Folder, problem.Reason, _overview.ConvertOnScan)</p>
+        <p class="notice warn" role="status" data-testid="conversion-target-problem"><a href="@LibraryTabs.Link(LibraryTabs.Overview, problem.LibraryId)">@problem.LibraryName</a>: @Text.ConversionTargetProblem(problem.Code, problem.Folder, problem.Reason, _overview.ConvertOnScan)</p>
     }
     @if (_overview.NotPreConverted > 0)
     {
@@ -133,7 +133,7 @@ else
                             <a href="@($"book/{entry.BookId}")" class="file-name">@Name(entry.BookName)</a>
                             @if (entry.Source.Length > 0) { <span class="chip">@Text.ConversionSource(entry.Source)</span> }
                             <span class="chip" data-testid="conversion-history-reason">@Text.ConversionReason(entry.Reason)</span>
-                            <span class="muted small">@Text.DateAndTime(entry.EndedAt)@(entry.LibraryName.Length > 0 ? " · " + entry.LibraryName : "") · @Text.ConversionTook(entry.Seconds, entry.Pages, entry.Bytes)</span>
+                            <span class="muted small">@Text.DateAndTime(entry.EndedAt) · @Text.ConversionTook(entry.Seconds, entry.Pages, entry.Bytes)</span>
                             @if (entry.Error is { } error)
                             {
                                 <span class="small conv-reason">@error</span>
@@ -166,40 +166,22 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        await LibraryChangedAsync();
-        _ = PollAsync(Token);
-    }
-
-    protected override async Task LibraryChangedAsync()
-    {
         await ReloadOverviewAsync();
         await LoadHistoryAsync(null);
         await TryAsync(() => LoadOriginalsAsync(Token));
+        _ = PollAsync(Token);
     }
 
-    /// <summary>Reads the converted books of every library shown, so not with every poll: on opening and after a conversion</summary>
+    /// <summary>Reads the library's converted books, so not with every poll: on opening and after a conversion</summary>
     private async Task LoadOriginalsAsync(CancellationToken token)
     {
-        var library = LibraryId;
-        var originals = await Api.OriginalsAsync(library, token);
-        if (library == LibraryId)
-        {
-            _replaceable = originals.Sum(original => original.Books);
-        }
+        _replaceable = (await Api.OriginalsAsync(LibraryId, token)).Sum(original => original.Books);
     }
 
     /// <summary>On opening the page, after a pause or a resume and after "Convert now"</summary>
     private async Task ReloadOverviewAsync()
     {
-        await TryAsync(async () =>
-        {
-            var library = LibraryId;
-            var overview = await Api.ConversionsAsync(library, Token);
-            if (library == LibraryId)
-            {
-                _overview = overview;
-            }
-        });
+        await TryAsync(async () => _overview = await Api.ConversionsAsync(LibraryId, Token));
     }
 
     /// <summary>The next older page of the history (null: the newest page, replacing what is shown)</summary>
@@ -207,12 +189,7 @@ else
     {
         await TryAsync(async () =>
         {
-            var library = LibraryId;
-            var page = await Api.ConversionHistoryAsync(library, before, Token);
-            if (library != LibraryId)
-            {
-                return;
-            }
+            var page = await Api.ConversionHistoryAsync(LibraryId, before, Token);
             if (before is null)
             {
                 _history.Clear();
@@ -225,12 +202,7 @@ else
     /// <summary>Puts the entries newer than the first one shown on top (one small request)</summary>
     private async Task RefreshHistoryAsync(CancellationToken token)
     {
-        var library = LibraryId;
-        var page = await Api.ConversionHistoryAsync(library, null, token);
-        if (library != LibraryId)
-        {
-            return;
-        }
+        var page = await Api.ConversionHistoryAsync(LibraryId, null, token);
         var newest = _history.Count > 0 ? _history[0].Id : 0;
         if (_history.Count == 0)
         {
@@ -249,15 +221,8 @@ else
             while (!token.IsCancellationRequested)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2), token);
-                var library = LibraryId;
-                var overview = await Api.ConversionsAsync(library, token);
-                if (library != LibraryId)
-                {
-                    // another library was chosen meanwhile
-                    continue;
-                }
                 var previous = _overview;
-                _overview = overview;
+                _overview = await Api.ConversionsAsync(LibraryId, token);
                 // a conversion ended (the running book changed or the queue shrank): the history has a new entry
                 if (previous is not null && (previous.Current?.BookId != _overview.Current?.BookId || previous.Waiting != _overview.Waiting
                     || previous.Failures.Count != _overview.Failures.Count))

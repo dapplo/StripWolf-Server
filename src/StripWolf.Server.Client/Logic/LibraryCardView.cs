@@ -154,7 +154,10 @@ public static class LibraryCardView
         return text;
     }
 
-    /// <summary>The duplicates page filtered to one library</summary>
+    /// <summary>How many books the server has not read yet</summary>
+    public static string NotAnalyzed(LibraryStatsDto stats) => F("LibraryCard_Count_2", N(stats.BooksNotAnalyzedCount));
+
+    /// <summary>The duplicates of one library, on its page</summary>
     public static string DuplicatesLink(string libraryId) => LibraryTabs.Link(LibraryTabs.Duplicates, libraryId);
 
     /// <summary>How long ago, in a few words: "just now", "5 min ago", "3 h ago", "2 days ago"</summary>
@@ -193,7 +196,7 @@ public static class LibraryCardView
         var list = new List<(string, string)>();
         if (stats.BooksNotAnalyzedCount > 0)
         {
-            list.Add(("not-analyzed", F("LibraryCard_Count_2", N(stats.BooksNotAnalyzedCount))));
+            list.Add(("not-analyzed", NotAnalyzed(stats)));
         }
         if (stats.BooksErrorCount > 0)
         {

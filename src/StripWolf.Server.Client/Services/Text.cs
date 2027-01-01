@@ -24,6 +24,12 @@ public static class Text
     public static string Account => L("Account");
     public static string Administration => L("Administration");
     public static string AdminLibraries => L("AdminLibraries");
+    public static string ManageLibrary => L("ManageLibrary");
+    public static string LibraryBrowse => L("LibraryBrowse");
+    public static string LibraryAbout => L("LibraryAbout");
+    public static string LibraryGone => L("LibraryGone");
+    public static string LibraryChoose => L("LibraryChoose");
+    public static string BackgroundWorkLibraryIntro => L("BackgroundWorkLibraryIntro");
     public static string AdminUsers => L("AdminUsers");
     public static string AdminServer => L("AdminServer");
     public static string AdminSettings => L("AdminSettings");
@@ -2395,7 +2401,6 @@ public static class Text
     public static string RemoteImportSelectNone => L("RemoteImportSelectNone");
     public static string RemoteImportCover => L("RemoteImportCover");
     public static string RemoteImportHere => L("RemoteImportHere");
-    public static string RemoteImportInto => L("RemoteImportInto");
     public static string RemoteImportPick(int n) => n == 1 ? L("RemoteImportPick_1") : F("RemoteImportPick_2", N(n));
     public static string RemoteImportDownloads => L("RemoteImportDownloads");
     public static string RemoteImportState => L("RemoteImportState");
@@ -2922,17 +2927,17 @@ public static class Text
     public static string SettingsUnsaved => L("SettingsUnsaved");
     public static string SettingsUnsavedCount(int n) => n == 1 ? L("SettingsUnsavedCount_1") : F("SettingsUnsavedCount_2", N(n));
 
-    /// <summary>A tab of the Libraries page (<c>LibraryTabs.All</c>)</summary>
+    /// <summary>A tab of a library's page (<c>LibraryTabs.OfLibrary</c>)</summary>
     public static string LibraryTab(string tab) => tab switch
     {
         "cleanup" => L("LibraryTab_cleanup"),
         "series" => L("Series"),
         "conversions" => L("Conversions"),
-        "transfer" => L("LibraryTab_transfer"),
+        "import" => Import,
         _ => L("LibraryTab_overview"),
     };
 
-    /// <summary>A view of the Libraries page (<c>LibraryTabs</c>)</summary>
+    /// <summary>A view of a library's page or of the Libraries page (<c>LibraryTabs</c>)</summary>
     public static string LibraryView(string view) => view switch
     {
         LibraryTabs.Ignored => IgnoredFiles,
@@ -2942,14 +2947,14 @@ public static class Text
         LibraryTabs.LooseBooks => LooseBooks,
         LibraryTabs.MissingBooks => MissingBooks,
         LibraryTabs.Conversions => Conversions,
-        LibraryTabs.Import => ImportTitle,
+        LibraryTabs.Import => ImportFolder,
         LibraryTabs.RemoteImport => RemoteImportTitle,
         LibraryTabs.Sync => SyncTitle,
         LibraryTabs.RemoteServers => RemoteServersTitle,
         _ => LibraryTab("overview"),
     };
 
-    /// <summary>What the number on a tab of the Libraries page counts</summary>
+    /// <summary>What the number on a tab of these pages counts</summary>
     public static string WaitingForYou(int n) => n == 1 ? L("WaitingForYou_1") : F("WaitingForYou_2", n);
 
     /// <summary>A number the way the user writes it (thousands separated)</summary>
@@ -3288,11 +3293,9 @@ public static class Text
 
     // import folders (docs/imports.md)
     public static string Import => L("Import");
-    public static string ImportTitle => L("ImportTitle");
     public static string ImportIntro => L("ImportIntro");
     public static string ImportCheckNow => L("ImportCheckNow");
     public static string ImportLooking => L("ImportLooking");
-    public static string ImportFolders => L("ImportFolders");
     public static string ImportAddFolder => L("ImportAddFolder");
     public static string ImportNoFolders => L("ImportNoFolders");
     public static string ImportFolder => L("ImportFolder");

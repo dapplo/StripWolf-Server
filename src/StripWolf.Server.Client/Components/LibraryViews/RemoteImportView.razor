@@ -5,29 +5,29 @@
 <p class="muted page-intro">@Text.RemoteImportIntro</p>
 @if (_toDecide > 0)
 {
-    <p data-testid="remote-import-decide"><a href="@LibraryTabs.Link(LibraryTabs.Import, LibraryId)" class="chip warn">@Text.ImportTitle: @Text.WaitingForYou(_toDecide)</a></p>
+    <p data-testid="remote-import-decide"><a href="@LibraryTabs.Link(LibraryTabs.Import, LibraryId)" class="chip warn">@Text.ImportFolder: @Text.WaitingForYou(_toDecide)</a></p>
 }
-@if (_servers is null || _targets is null)
+@if (_servers is null)
 {
     <div class="spinner"></div>
 }
 else
 {
     <RemoteDownloads @ref="_downloads" Servers="_servers" LibraryId="@LibraryId" OnCounted="CountedAsync" OnBooksChanged="@(() => _picker?.RefreshAsync() ?? Task.CompletedTask)" />
-    <RemoteImportPicker @ref="_picker" Servers="_servers" Targets="_targets" LibraryId="@LibraryId" OnPicked="@(() => _downloads?.RefreshAsync() ?? Task.CompletedTask)" />
+    <RemoteImportPicker @ref="_picker" Servers="_servers" Target="_target" LibraryId="@LibraryId" OnPicked="@(() => _downloads?.RefreshAsync() ?? Task.CompletedTask)" />
 }
 
 @code {
     private List<RemoteServerDto>? _servers;
-    private List<RemoteImportTargetDto>? _targets;
+    private RemoteImportTargetDto? _target;
     private RemoteDownloads? _downloads;
     private RemoteImportPicker? _picker;
     private int _toDecide;
 
     protected override Task OnInitializedAsync() => TryAsync(async () =>
     {
+        _target = (await Api.RemoteImportTargetsAsync(Token)).FirstOrDefault(target => target.LibraryId == LibraryId);
         _servers = await Api.RemoteServersAsync(Token);
-        _targets = await Api.RemoteImportTargetsAsync(Token);
     });
 
     /// <summary>The downloads were counted again: the numbers on the tabs follow when something new waits (or no longer does)</summary>

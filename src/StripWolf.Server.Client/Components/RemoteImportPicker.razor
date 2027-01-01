@@ -6,9 +6,9 @@
     {
         <p class="empty" data-testid="remote-import-no-servers">@Text.RemoteImportNoServers <a href="@LibraryTabs.Link(LibraryTabs.RemoteServers)">@Text.RemoteServersTitle</a></p>
     }
-    else if (Targets.Count == 0)
+    else if (Target is null)
     {
-        <p class="empty" data-testid="remote-import-no-targets">@Text.RemoteImportNoTargets <a href="@LibraryTabs.Link(LibraryTabs.Import)">@Text.ImportTitle</a></p>
+        <p class="empty" data-testid="remote-import-no-targets">@Text.RemoteImportNoTargets <a href="@LibraryTabs.Link(LibraryTabs.Import, LibraryId)">@Text.ImportFolder</a></p>
     }
     else
     {
@@ -84,13 +84,10 @@
                         <button type="button" class="btn primary" disabled="@(_picked.Count == 0 || _busy)" @onclick="ImportAsync" data-testid="remote-import-pick">
                             <Icon Name="download" /> @Text.RemoteImportPick(_picked.Count)
                         </button>
-                        <select @bind="_targetId" aria-label="@Text.RemoteImportInto" title="@Text.RemoteImportInto" data-testid="remote-import-target">
-                            @foreach (var target in Targets) { <option value="@target.LibraryId">→ @target.Name</option> }
-                        </select>
                         <button type="button" class="btn small" @onclick="SelectMissing" data-testid="remote-import-select-missing">@Text.RemoteImportSelectMissing</button>
                         <button type="button" class="btn small" @onclick="() => _picked.Clear()">@Text.RemoteImportSelectNone</button>
                     </div>
-                    @if (Targets.FirstOrDefault(target => target.LibraryId == _targetId) is { Problem: { } problem } chosen) { <p class="form-error">@Text.ImportFolderProblem(chosen.ProblemCode, chosen.ProblemLibrary, problem)</p> }
+                    @if (Target is { Problem: { } problem }) { <p class="form-error">@Text.ImportFolderProblem(Target.ProblemCode, Target.ProblemLibrary, problem)</p> }
                     <div class="table-wrap">
                         <table class="table remote-book-table">
                             <thead><tr><th scope="col"><span class="visually-hidden">@Text.Select</span></th><th scope="col"><span class="visually-hidden">@Text.RemoteImportCover</span></th><th scope="col">@Text.Book</th><th scope="col">@Text.Size</th><th scope="col">@Text.RemoteImportHere</th></tr></thead>
@@ -126,18 +123,18 @@
     /// <summary>The remote servers to pick from</summary>
     [Parameter, EditorRequired] public IReadOnlyList<RemoteServerDto> Servers { get; set; } = [];
 
-    /// <summary>The libraries to import into (those with an import folder)</summary>
-    [Parameter, EditorRequired] public IReadOnlyList<RemoteImportTargetDto> Targets { get; set; } = [];
+    /// <summary>The library's import folder, which the picked books are downloaded into; null when it has none</summary>
+    [Parameter, EditorRequired] public RemoteImportTargetDto? Target { get; set; }
 
-    /// <summary>The library chosen on the page ("" for all): proposed to import into</summary>
-    [Parameter] public string LibraryId { get; set; } = "";
+    /// <summary>The library the picked books are for</summary>
+    [Parameter, EditorRequired] public string LibraryId { get; set; } = "";
 
     /// <summary>Told when books were picked (their downloads start)</summary>
     [Parameter] public EventCallback OnPicked { get; set; }
 
     private readonly Dictionary<string, ElementReference> _cards = new(StringComparer.Ordinal);
     private ElementReference _heading;
-    private string? _focusCard, _proposed;
+    private string? _focusCard;
     private bool _focusHeading;
 
     private List<RemoteServerLibraryDto>? _libraries;
@@ -145,19 +142,10 @@
     private List<RemoteBookPickDto>? _books;
     private readonly HashSet<string> _picked = new(StringComparer.Ordinal);
     private string? _serverId, _seriesId, _seriesTitle, _next, _error;
-    private string _query = "", _remoteLibraryId = "", _targetId = "";
+    private string _query = "", _remoteLibraryId = "";
     private bool _searching, _busy;
 
     protected override Task OnInitializedAsync() => SetServerAsync(Servers.Count > 0 ? Servers[0].Id : null);
-
-    protected override void OnParametersSet()
-    {
-        if (_proposed != LibraryId)
-        {
-            _proposed = LibraryId;
-            _targetId = (Targets.FirstOrDefault(target => target.LibraryId == LibraryId) ?? Targets.FirstOrDefault())?.LibraryId ?? "";
-        }
-    }
 
     /// <summary>The focus goes along when a series opens or closes, and with it the scroll position: the lists differ a lot in length</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -310,13 +298,13 @@
 
     private async Task ImportAsync()
     {
-        if (_serverId is null || _seriesId is null || string.IsNullOrEmpty(_targetId))
+        if (_serverId is null || _seriesId is null)
         {
             return;
         }
         _busy = true;
         List<RemoteImportDto>? added = null;
-        if (await TryAsync(async () => added = await Api.PickRemoteBooksAsync(new RemoteImportRequestDto(_serverId, _targetId, _seriesId, [.. _picked]))))
+        if (await TryAsync(async () => added = await Api.PickRemoteBooksAsync(new RemoteImportRequestDto(_serverId, LibraryId, _seriesId, [.. _picked]))))
         {
             Toaster.Info(Text.RemoteImportQueued(added?.Count ?? 0));
             _picked.Clear();

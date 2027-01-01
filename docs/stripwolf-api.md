@@ -320,8 +320,8 @@ are the admin's own). `Cache-Control: no-store`.
 
 ## GET admin/libraries/attention
 
-How many things wait for an admin on each page about the libraries, in all and per library: the numbers on the tabs of the browser's
-Libraries page (admins only, `Cache-Control: no-store`).
+How many things wait for an admin on each page about the libraries, in all and per library: the numbers on the tabs of a library's
+page and on the cards of the browser's Libraries page (admins only, `Cache-Control: no-store`).
 
 ```json
 {
@@ -2642,7 +2642,7 @@ backup, the disks should sleep, a big copy into a library is not finished yet):
 Reading, browsing, downloads, uploads (stored and listed at once, analyzed after the resume) and the StripWolf app's sync are not paused. The
 pause is saved in the database and survives a restart: the startup work is queued but waits. `POST admin/tasks/resume`
 lets everything go on where it stopped. `GET admin/tasks/progress` and `GET admin/conversions` say since when the work is paused
-(`backgroundPausedSince`); the browser shows it on the Libraries page's Overview and Conversions tabs, with the buttons to pause and resume.
+(`backgroundPausedSince`); the browser shows it on the Libraries page and on a library's Overview and Conversions tabs, with the buttons to pause and resume.
 
 ## Scan speed
 
@@ -2759,7 +2759,7 @@ needs a look or a text book becomes a comic); the browser then notes that it is 
 ### GET admin/ignored/summary
 
 `{"ignored": 2, "needsALook": 1, "failed": 0, "reasons": {"TEXT_BOOK": 2, "IGNORED_BY_ADMIN": 0, ...}}`: `ignored` counts the files
-out of the catalogue, `needsALook` and `failed` the ones that still need a decision (the Libraries page shows the sum of these two on
+out of the catalogue, `needsALook` and `failed` the ones that still need a decision (a library's page shows the sum of these two on
 its tab). `library_id` counts one library.
 
 ### POST / DELETE admin/ignored/{id}/include, POST / DELETE admin/books/{id}/ignore

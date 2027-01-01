@@ -8,15 +8,15 @@
 </div>
 
 @* set once, so folded away: what needs a decision comes first *@
-<details class="panel fold" data-testid="import-folders" open="@(_folders is not null && (!ShownFolders.Any() || ShownFolders.Any(folder => folder.Problem is not null)))">
-    <summary><h2>@Text.ImportFolders</h2> @if (ShownFolders.Count() is > 0 and var folderCount) { <span class="count">@folderCount</span> }</summary>
-    @if (_folders is null)
+<details class="panel fold" data-testid="import-folders" open="@(_loaded && _folder is not { Problem: null })">
+    <summary><h2>@Text.ImportFolder</h2></summary>
+    @if (!_loaded)
     {
         <div class="spinner"></div>
     }
     else
     {
-        @if (!ShownFolders.Any())
+        @if (_folder is not { } folder)
         {
             <p class="empty" data-testid="import-no-folders">@Text.ImportNoFolders</p>
         }
@@ -24,49 +24,38 @@
         {
             <div class="table-wrap">
                 <table class="table import-folders">
-                    <thead><tr><th scope="col">@Text.Library</th><th scope="col">@Text.ImportFolder</th><th scope="col">@Text.ImportMode</th><th scope="col"><span class="visually-hidden">@Text.Edit</span></th></tr></thead>
+                    <thead><tr><th scope="col">@Text.ImportFolder</th><th scope="col">@Text.ImportMode</th><th scope="col"><span class="visually-hidden">@Text.Edit</span></th></tr></thead>
                     <tbody>
-                        @foreach (var folder in ShownFolders)
-                        {
-                            <tr @key="folder.LibraryId" data-testid="import-folder">
-                                <td><strong>@folder.LibraryName</strong>
-                                    <div class="muted small">@Counts(folder)</div></td>
-                                <td class="small"><code>@folder.Path</code>
-                                    @if (folder.Problem is { } problem) { <div class="form-error" data-testid="import-folder-problem">@Text.ImportFolderProblem(folder.ProblemCode, folder.ProblemLibrary, problem)</div> }
-                                    <div class="muted">@Text.ImportOriginals(folder.Originals, folder.OriginalBytes, folder.KeepOriginalsDays)</div>
-                                    <div class="muted" data-testid="import-folder-clean-up">@Text.ImportCleansUp(folder.CleanUp)</div></td>
-                                <td class="small">@Text.ImportModeName(folder.Mode)</td>
-                                <td class="actions">
-                                    @if (folder.Originals > 0)
-                                    {
-                                        <button type="button" class="btn small" data-testid="import-delete-originals" @onclick="() => _deletingOriginals = folder"><Icon Name="delete" /> @Text.ImportDeleteOriginals</button>
-                                    }
-                                    <button type="button" class="btn small" aria-label="@($"{Text.Edit}: {folder.LibraryName}")" @onclick="() => Edit(folder)"><Icon Name="edit" /></button>
-                                    <button type="button" class="btn small danger" aria-label="@($"{Text.Delete}: {folder.LibraryName}")" @onclick="() => _removing = folder"><Icon Name="delete" /></button>
-                                </td>
-                            </tr>
-                        }
+                        <tr data-testid="import-folder">
+                            <td class="small"><code>@folder.Path</code>
+                                @if (folder.Problem is { } problem) { <div class="form-error" data-testid="import-folder-problem">@Text.ImportFolderProblem(folder.ProblemCode, folder.ProblemLibrary, problem)</div> }
+                                <div class="muted">@Counts(folder)</div>
+                                <div class="muted">@Text.ImportOriginals(folder.Originals, folder.OriginalBytes, folder.KeepOriginalsDays)</div>
+                                <div class="muted" data-testid="import-folder-clean-up">@Text.ImportCleansUp(folder.CleanUp)</div></td>
+                            <td class="small">@Text.ImportModeName(folder.Mode)</td>
+                            <td class="actions">
+                                @if (folder.Originals > 0)
+                                {
+                                    <button type="button" class="btn small" data-testid="import-delete-originals" @onclick="() => _deletingOriginals = folder"><Icon Name="delete" /> @Text.ImportDeleteOriginals</button>
+                                }
+                                <button type="button" class="btn small" aria-label="@($"{Text.Edit}: {Text.ImportFolder}")" @onclick="Edit"><Icon Name="edit" /></button>
+                                <button type="button" class="btn small danger" aria-label="@($"{Text.Delete}: {Text.ImportFolder}")" @onclick="() => _removing = folder"><Icon Name="delete" /></button>
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
         }
-        @if (_editLibraryId is null)
+        @if (!_editing)
         {
-            <button type="button" class="btn small" data-testid="import-add-folder" @onclick="() => Edit(null)"><Icon Name="plus" /> @Text.ImportAddFolder</button>
+            @if (_folder is null)
+            {
+                <button type="button" class="btn small" data-testid="import-add-folder" @onclick="Edit"><Icon Name="plus" /> @Text.ImportAddFolder</button>
+            }
         }
         else
         {
             <form class="import-folder-form" autocomplete="off" @onsubmit="SaveFolderAsync" @onsubmit:preventDefault data-testid="import-folder-form">
-                <div class="field">
-                    <label for="import-library">@Text.Library</label>
-                    <select id="import-library" @bind="_editLibraryId" disabled="@_editExisting">
-                        <option value="">—</option>
-                        @foreach (var library in Session.Libraries.Where(l => _editExisting || _folders.All(f => f.LibraryId != l.Id)))
-                        {
-                            <option value="@library.Id">@library.Name</option>
-                        }
-                    </select>
-                </div>
                 <div class="field">
                     <label for="import-path">@Text.ImportFolder</label>
                     <div class="path-input"><input id="import-path" @bind="_editPath" @bind:event="oninput" placeholder="@Text.ImportFolderPlaceholder" aria-describedby="import-path-hint" />
@@ -90,8 +79,8 @@
                     <span id="import-clean-up-hint" class="hint">@Text.ImportCleanUpHint</span>
                 </div>
                 <div class="form-actions">
-                    <button type="submit" class="btn primary" disabled="@(_busy || string.IsNullOrEmpty(_editLibraryId) || string.IsNullOrWhiteSpace(_editPath))" data-testid="import-folder-save">@Text.Save</button>
-                    <button type="button" class="btn" @onclick="() => _editLibraryId = null">@Text.Cancel</button>
+                    <button type="submit" class="btn primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_editPath))" data-testid="import-folder-save">@Text.Save</button>
+                    <button type="button" class="btn" @onclick="() => _editing = false">@Text.Cancel</button>
                 </div>
             </form>
         }
@@ -140,7 +129,7 @@ else
             }
             <div class="import-body">
                 <h2 class="import-name">@item.Path</h2>
-                <div class="muted small">@Session.LibraryName(item.LibraryId)@(item.Format is { } format ? $" · {format}" : "")@(item.Pages > 0 ? $" · {item.Pages} p." : "") · @Text.Bytes(item.FileSize)@if (item.Converted) { <span data-testid="import-converted"> · @Text.ImportConverted</span> }</div>
+                <div class="muted small">@(item.Format is { } format ? $"{format} · " : "")@(item.Pages > 0 ? $"{item.Pages} p. · " : "")@Text.Bytes(item.FileSize)@if (item.Converted) { <span data-testid="import-converted"> · @Text.ImportConverted</span> }</div>
                 <div class="import-state">
                     <span class="chip @StateClass(item.State)" data-testid="import-state">@Text.ImportStateName(item.State)</span>
                     @if (Text.ImportReasonText(item.Reason) is { Length: > 0 } reason) { <span class="small" data-testid="import-reason" data-reason="@item.Reason">@reason</span> }
@@ -283,11 +272,10 @@ else
         [(TabDecide, Text.ImportTabDecide), (TabWaiting, Text.ImportTabWaiting), (TabPlaced, Text.ImportTabPlaced), (TabDiscarded, Text.ImportTabDiscarded),
             (TabRemoved, Text.ImportTabRemoved)];
 
-    private List<ImportFolderDto>? _folders;
+    /// <summary>The library's import folder; null when it has none (or while it loads)</summary>
+    private ImportFolderDto? _folder;
+    private bool _loaded;
     private List<ImportItemDto>? _items;
-
-    /// <summary>The import folders of the chosen library, or all of them</summary>
-    private IEnumerable<ImportFolderDto> ShownFolders => (_folders ?? []).Where(folder => LibraryId.Length == 0 || folder.LibraryId == LibraryId);
 
     private string _tab = TabDecide;
 
@@ -301,9 +289,8 @@ else
     private ImportFolderDto? _removing, _deletingOriginals;
     private ImportItemDto? _undoing, _deletingFile;
     private string? _deletingAll;
-    private string? _editLibraryId;
     private string _editPath = "", _editMode = ImportModes.WhenSure, _editCleanUp = "";
-    private bool _editExisting, _browse, _busy;
+    private bool _editing, _browse, _busy;
     private long? _deciding;
     private string _seriesQuery = "", _newSeries = "", _number = "", _title = "";
     private string? _seriesId;
@@ -326,21 +313,14 @@ else
         _ => null,
     };
 
-    private int StateCount(string state) => ShownFolders.Sum(folder => folder.Counts.GetValueOrDefault(state));
+    private int StateCount(string state) => _folder?.Counts.GetValueOrDefault(state) ?? 0;
 
-    private int TabCount(string tab) => ShownFolders.Sum(folder => States(tab).Split(',').Sum(state => folder.Counts.GetValueOrDefault(state)));
+    private int TabCount(string tab) => States(tab).Split(',').Sum(StateCount);
 
     protected override async Task OnInitializedAsync()
     {
         await TryAsync(() => FetchAsync(Token));
         _ = PollAsync(Token);
-    }
-
-    // the files of the tab are another list, and "delete all" and a decision being made belong to the library chosen before
-    protected override Task LibraryChangedAsync()
-    {
-        _deletingAll = null;
-        return SetTabAsync(_tab);
     }
 
     private async Task LoadAsync()
@@ -351,12 +331,14 @@ else
 
     private async Task FetchAsync(CancellationToken token)
     {
-        var (library, tab, shown) = (LibraryId, _tab, _shown);
+        var (tab, shown) = (_tab, _shown);
         var folders = await Api.ImportFoldersAsync(token);
-        var items = await Api.ImportItemsAsync(library, States(tab), shown, token);
-        if (library == LibraryId && tab == _tab && shown == _shown)
+        var items = await Api.ImportItemsAsync(LibraryId, States(tab), shown, token);
+        _folder = folders.FirstOrDefault(folder => folder.LibraryId == LibraryId);
+        _loaded = true;
+        if (tab == _tab && shown == _shown)
         {
-            (_folders, _items) = (folders, items);
+            _items = items;
         }
     }
 
@@ -376,7 +358,7 @@ else
             while (!token.IsCancellationRequested)
             {
                 await Task.Delay(TimeSpan.FromSeconds(5), token);
-                if (_deciding is not null || _editLibraryId is not null || _busy)
+                if (_deciding is not null || _editing || _busy)
                 {
                     continue;
                 }
@@ -434,10 +416,11 @@ else
     private static string ClueText(ImportClueDto clue) =>
         string.Join(" · ", new[] { clue.Series, clue.Number is { } n ? "#" + n : null, clue.Title, clue.Isbn is { } isbn ? "ISBN " + isbn : null }.Where(part => part is not null));
 
-    private void Edit(ImportFolderDto? folder)
+    /// <summary>Opens the form for the library's import folder, a new one when it has none</summary>
+    private void Edit()
     {
-        _editExisting = folder is not null;
-        _editLibraryId = folder?.LibraryId ?? "";
+        var folder = _folder;
+        _editing = true;
         _editPath = folder?.Path ?? "";
         _editMode = folder?.Mode ?? ImportModes.WhenSure;
         _editCleanUp = string.Join(' ', folder?.CleanUp ?? ImportCleanUpDefaults.Endings);
@@ -446,18 +429,14 @@ else
 
     private async Task SaveFolderAsync()
     {
-        if (string.IsNullOrEmpty(_editLibraryId))
-        {
-            return;
-        }
         _busy = true;
         var body = new ImportFolderRequestDto(_editPath.Trim(), _editMode)
         {
             CleanUp = _editCleanUp.Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries),
         };
-        if (await TryAsync(() => Api.SaveImportFolderAsync(_editLibraryId, body), Text.ImportFolderSaved))
+        if (await TryAsync(() => Api.SaveImportFolderAsync(LibraryId, body), Text.ImportFolderSaved))
         {
-            _editLibraryId = null;
+            _editing = false;
             await LoadAsync();
         }
         _busy = false;

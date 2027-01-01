@@ -205,6 +205,17 @@ step('setup-wizard', async (state) => {
   }
 });
 
+/** Opens a library's own page from the card of the Libraries page; answers the card with all its facts and actions */
+async function openLibraryPage(page, name) {
+  await page.goto('/admin/libraries');
+  await page.getByTestId('library-card').getByRole('link', { name, exact: true }).click();
+  await page.waitForURL(/\/admin\/libraries\/[^/?]+$/);
+  await page.getByTestId('library-name').getByText(name, { exact: true }).waitFor();
+  const card = page.getByTestId('library-card');
+  await card.getByTestId('library-root').waitFor();
+  return card;
+}
+
 step('sign-out-and-in', async (state) => {
   const page = state.page;
   await page.goto('/account');
@@ -291,7 +302,7 @@ step('create-library-and-scan', async (state) => {
   state.libraryId = (await created.json()).id;
   // the PDF without pages has no cover: its thumbnails answer 404 (as Komga) and the client shows an empty cover
   // (the library card's link; the background work list links the scanning library too)
-  await page.locator('#main a[href^="libraries/"]').getByText('Comics', { exact: true }).waitFor();
+  await page.getByTestId('library-card').getByRole('link', { name: 'Comics', exact: true }).waitFor();
   // the creation queues a scan; wait until every book is analyzed
   await waitFor(async () => {
     const r = await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.libraryId}&unpaged=true`);
@@ -331,7 +342,7 @@ step('create-library-and-scan', async (state) => {
   assert.equal(scan.booksDone, EXPECTED_BOOKS);
   assert.equal(scan.booksAdded, EXPECTED_BOOKS);
   // the library card: labelled settings and the totals of GET /api/stripwolf/v1/admin/libraries/stats (reloaded when the scan ended)
-  const card = page.locator('section.library-card', { has: page.getByRole('link', { name: 'Comics' }) });
+  const card = await openLibraryPage(page, 'Comics');
   await card.getByTestId('stat-books').getByText(String(EXPECTED_BOOKS), { exact: true }).waitFor();
   const stats = (await api(page, 'GET', '/api/stripwolf/v1/admin/libraries/stats')).json.find((s) => s.libraryId === state.libraryId);
   assert.equal(stats.booksCount, EXPECTED_BOOKS);
@@ -2798,7 +2809,7 @@ step('restricted-user', async (state) => {
     return books.length === 2 && books.every((b) => b.media.status === 'READY');
   }, 'the kids scan', 60000);
   await page.reload();
-  await page.locator('#library-view-panel').getByRole('heading', { name: 'Kids' }).waitFor();
+  await page.getByTestId('library-card').getByRole('heading', { name: 'Kids' }).waitFor();
   await shot(page, 'admin-libraries');
   // the series poster next to the books became the selected SIDECAR cover
   const littleWolf = (await api(page, 'GET', `/api/stripwolf/v1/series?library_id=${kidsLibrary}&unpaged=true`)).json.content[0];
@@ -3106,9 +3117,8 @@ step('uploads', async (state) => {
   state.uploadsLibrary = uploads.id;
   assert.ok(fs.statSync(uploadRoot).isDirectory(), 'the server created the writable folder');
   // read-only libraries show a lock, the writable one says so
-  const comicsPanel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Comics' }) });
-  await comicsPanel.getByText('Read-only').waitFor();
-  await page.locator('section.panel', { has: page.getByRole('heading', { name: 'Uploads' }) }).getByText('Writable').waitFor();
+  await (await openLibraryPage(page, 'Comics')).getByTestId('library-access').getByText('Read-only').waitFor();
+  await (await openLibraryPage(page, 'Uploads')).getByTestId('library-access').getByText('Writable').waitFor();
 
   // the Upload role is editable in the users admin
   await page.goto('/admin/users');
@@ -3323,7 +3333,7 @@ step('documents', async (state) => {
   assert.equal(search.content.length, 0, 'an ignored text book is not found by search');
 
   // the Ignored files page lists them; "Treat as comic" brings them into the catalogue
-  await page.goto('/admin/ignored');
+  await page.goto(`/admin/ignored?library=${state.docsLibrary}`);
   const table = page.getByTestId('ignored-table');
   const novelRow = table.locator('tr[data-path="Reading/Night Train.epub"]');
   const guideRow = table.locator('tr[data-path="Reading/Field Guide.pdf"]');
@@ -3336,7 +3346,7 @@ step('documents', async (state) => {
   await shot(page, 'ignored-files');
   const mobile = await newPage(state.browser, 'ignored-mobile', { width: 390, height: 844 });
   await signIn(mobile, admin);
-  await mobile.goto('/admin/ignored');
+  await mobile.goto(`/admin/ignored?library=${library}`);
   await mobile.getByTestId('ignored-table').locator('tr[data-path="Reading/Night Train.epub"]').waitFor();
   await shot(mobile, 'ignored-files');
   await assertNoOverflow(mobile, 'ignored files');
@@ -3344,7 +3354,7 @@ step('documents', async (state) => {
   // a tablet in portrait keeps the side menu: the list must not squeeze the file names to a few letters
   const tablet = await newPage(state.browser, 'ignored-tablet', { width: 1000, height: 1400 });
   await signIn(tablet, admin);
-  await tablet.goto('/admin/ignored');
+  await tablet.goto(`/admin/ignored?library=${library}`);
   const tabletRow = tablet.getByTestId('ignored-table').locator('tr[data-path="Reading/Night Train.epub"]');
   await tabletRow.waitFor();
   const nameWidth = await tabletRow.locator('.file-name').evaluate((e) => e.getBoundingClientRect().width);
@@ -3444,7 +3454,7 @@ step('documents', async (state) => {
   await page.getByText('This PDF is mostly text.').waitFor();
 
   // undo: the text books leave the catalogue again
-  await page.goto('/admin/ignored');
+  await page.goto(`/admin/ignored?library=${state.docsLibrary}`);
   for (const path of ['Reading/Night Train.epub', 'Reading/Field Guide.pdf']) {
     const row = page.getByTestId('ignored-table').locator(`tr[data-path="${path}"]`);
     await row.getByTestId('undo').click();
@@ -3514,14 +3524,14 @@ step('conversions', async (state) => {
   assert.equal((await api(page, 'POST', `/api/stripwolf/v1/admin/conversions/${ignored.id}`)).status, 409);
   undo409();
 
-  await page.goto('/admin/conversions');
+  await page.goto(`/admin/conversions?library=${state.docsLibrary}`);
   await page.getByTestId('conversion-current').getByText('Nothing to convert right now.').waitFor();
   await page.getByText('No conversion failed.').waitFor();
   await page.getByTestId('conversion-waiting').getByText('No book is waiting.').waitFor();
   await shot(page, 'conversions');
   const mobile = await newPage(state.browser, 'conversions-mobile', { width: 390, height: 844 });
   await signIn(mobile, admin);
-  await mobile.goto('/admin/conversions');
+  await mobile.goto(`/admin/conversions?library=${state.docsLibrary}`);
   await mobile.getByTestId('conversion-current').waitFor();
   await shot(mobile, 'conversions');
   await assertNoOverflow(mobile, 'conversions');
@@ -3576,8 +3586,7 @@ step('solid-archives', async (state) => {
   await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'last page of the solid archive');
 
   // the library editor shows the switch with its hint
-  await page.goto('/admin/libraries');
-  const panel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Solid' }) });
+  const panel = await openLibraryPage(page, 'Solid');
   await panel.getByRole('button', { name: 'Edit' }).click();
   await openLibrarySection(page.getByRole('dialog'), 'files');
   await page.getByRole('dialog').getByTestId('convert-solid-switch').waitFor();
@@ -3589,8 +3598,7 @@ step('solid-archives', async (state) => {
 step('library-convert', async (state) => {
   const page = state.page;
   // the read-only Documents library gets a write folder: the CBZs are stored there for the same books, which stay where they are
-  await page.goto('/admin/libraries');
-  const panel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Documents' }) });
+  const panel = await openLibraryPage(page, 'Documents');
   const before = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
     .filter((b) => b.name.startsWith('Paper Planes'));
   assert.equal(before.length, 2);
@@ -3678,8 +3686,7 @@ step('live-updates', async (state) => {
 step('watch-for-changes', async (state) => {
   // the kids library watches its folder (on by default); a short settle time makes the test quick
   const page = state.page;
-  await page.goto('/admin/libraries');
-  const card = page.locator('section', { has: page.getByRole('link', { name: 'Kids' }) });
+  const card = await openLibraryPage(page, 'Kids');
   await card.getByTestId('library-watch').getByText('On, imports changes after 1 min of quiet').waitFor();
   await card.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
@@ -3825,7 +3832,7 @@ step('scan-progress', async (state) => {
   await panel.getByTestId('scan-ignored').getByText('2 ignored').waitFor();
   await panel.getByTestId('scan-converted').getByText('4 converted to CBZ').waitFor({ timeout: 120000 });
   // the library's totals, kept when no scan runs, link to the Conversions page and the ignored files list
-  const section = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) });
+  const section = await openLibraryPage(page, 'Bulk');
   await section.getByTestId('library-converted').getByText('4 converted, none left').waitFor({ timeout: 15000 });
   await section.getByTestId('library-ignored-count').getByText('2 kept out of the catalogue').waitFor();
   // the totals leave the ignored text books out
@@ -3837,8 +3844,8 @@ step('scan-progress', async (state) => {
   assert.deepEqual([totals.convertible, totals.converted, totals.ignored], [4, 4, 2], JSON.stringify(totals));
   await shot(page, 'scan-progress-done');
   await section.getByTestId('library-ignored').getByRole('link', { name: 'Ignored files' }).click();
-  await page.waitForURL(/admin\/libraries\?tab=ignored&library=/);
-  assert.equal(await page.getByTestId('library-filter').inputValue(), state.bulkLibrary);
+  await page.waitForURL(/admin\/libraries\/[^/]+\?tab=ignored$/);
+  assert.equal(await page.getByTestId('library-name').innerText(), 'Bulk');
   await page.locator('tr[data-path="Bulk Docs/Field Guide.pdf"]').waitFor();
   // only the files of that library
   assert.equal(await page.locator('tr[data-path="Reading/Field Guide.pdf"]').count(), 0);
@@ -3902,8 +3909,7 @@ step('barcodes-and-duplicates', async (state) => {
   // the library card counts the identified books and links its duplicates
   const hd = await newPage(state.browser, 'admin-hidpi', { width: 1280, height: 800 }, { deviceScaleFactor: 2 });
   await signIn(hd, admin);
-  await hd.goto('/admin/libraries');
-  const card = hd.locator('section.library-card', { has: hd.getByRole('link', { name: 'Back Covers' }) });
+  const card = await openLibraryPage(hd, 'Back Covers');
   // the counts once every back cover was read (no "still to read" left)
   await waitFor(async () => (await card.getByTestId('library-identified').innerText()) === '3 of 4 books (75 %)',
     'the identified books on the library card', 60000);
@@ -3924,7 +3930,7 @@ step('barcodes-and-duplicates', async (state) => {
   await shotElement(identification, 'library-identification@2x');
   await hd.goBack();
   await chip.getByRole('link').click();
-  await hd.waitForURL(/tab=duplicates&library=/);
+  await hd.waitForURL(/libraries\/[^/]+\?tab=duplicates$/);
   const groups = hd.getByTestId('dup-group');
   await waitFor(async () => (await groups.count()) === 2, 'two groups of duplicates');
   const file = hd.locator('[data-testid=dup-group][data-reason=FILE]');
@@ -3950,22 +3956,39 @@ step('barcodes-and-duplicates', async (state) => {
   await hd.waitForURL(/\/book\//);
   await hd.context().close();
 
-  // the duplicates are a view of the Libraries page: the tab says how many wait, the filter and the back button keep to it
+  // the card of the list leads straight to what waits; the tabs of the library's page say how much, and the back button keeps to them
   await page.goto('/admin/libraries');
-  const tab = (key) => page.locator(`[data-testid=libraries-tab][data-tab=${key}]`);
-  await tab('cleanup').getByTestId('libraries-tab-count').waitFor();
-  await tab('cleanup').click();
-  await page.locator('[data-testid=library-view-tab][data-tab=duplicates]').click();
-  await page.waitForURL(/admin\/libraries\?tab=duplicates$/);
-  await page.getByTestId('library-filter').selectOption(library);
-  await page.waitForURL(new RegExp(`tab=duplicates&library=${library}$`));
-  await tab('conversions').click();
-  await page.waitForURL(new RegExp(`tab=conversions&library=${library}$`));
+  const listed = page.locator(`[data-testid=library-card][data-library="${library}"]`);
+  await listed.locator('[data-testid=library-waiting-view][data-view=duplicates]').getByRole('link').click();
+  await page.waitForURL(new RegExp(`admin/libraries/${library}\\?tab=duplicates$`));
+  const tab = (key) => page.locator(`[data-testid=library-tab][data-tab=${key}]`);
+  await tab('cleanup').getByTestId('library-tab-count').waitFor();
+  await tab('series').click();
+  await page.waitForURL(new RegExp(`admin/libraries/${library}\\?tab=loose-books$`));
+  await tab('import').click();
+  await page.getByTestId('import-no-folders').waitFor();
+  await page.goBack();
   await page.goBack();
   await page.locator('[data-testid=library-view][data-view=duplicates]').waitFor();
-  // the address the page had before leads to the same place
-  await page.goto(`/admin/duplicates?library=${library}`);
-  await page.waitForURL(new RegExp(`admin/libraries\\?tab=duplicates&library=${library}$`));
+  // the earlier addresses lead to the same place; without a library the Libraries page asks for it
+  for (const earlier of [`/admin/duplicates?library=${library}`, `/admin/libraries?tab=duplicates&library=${library}`]) {
+    await page.goto(earlier);
+    await page.waitForURL(new RegExp(`admin/libraries/${library}\\?tab=duplicates$`));
+  }
+  await page.goto('/admin/duplicates');
+  await page.getByTestId('library-choice').filter({ hasText: 'Back Covers' }).click();
+  await page.waitForURL(new RegExp(`admin/libraries/${library}\\?tab=duplicates$`));
+  // what belongs to no single library stays on the Libraries page
+  await page.goto('/admin/libraries');
+  await page.locator('[data-testid=libraries-tab][data-tab=sync]').click();
+  await page.getByTestId('sync-empty').waitFor();
+  // a library that does not exist says so, and the library's series lead to its page
+  await page.goto('/admin/libraries/NOSUCH');
+  await page.getByTestId('library-gone').waitFor();
+  await page.goto(`/libraries/${library}`);
+  await page.getByTestId('browse-manage').click();
+  await page.waitForURL(new RegExp(`admin/libraries/${library}$`));
+  await page.goto('/admin/libraries');
   assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${library}`)).status, 204);
 });
 
@@ -4018,8 +4041,7 @@ step('ocr-imprint-isbn', async (state) => {
   // the library card counts it and shows the OCR search
   const hd = await newPage(state.browser, 'admin-hidpi-ocr', { width: 1280, height: 800 }, { deviceScaleFactor: 2 });
   await signIn(hd, admin);
-  await hd.goto('/admin/libraries');
-  const card = hd.locator('section.library-card', { has: hd.getByRole('link', { name: 'Imprints' }) });
+  const card = await openLibraryPage(hd, 'Imprints');
   await waitFor(async () => (await card.getByTestId('library-identified').innerText()) === '1 of 2 books (50 %)',
     'the identified books on the library card', 60000);
   await card.getByTestId('scan-ocr-read').getByText('imprint pages of 2 books read').waitFor();
