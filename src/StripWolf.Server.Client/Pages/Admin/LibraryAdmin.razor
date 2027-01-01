@@ -8,7 +8,8 @@
     <div class="page-head">
         <h1 tabindex="-1" data-testid="library-name">@Name</h1>
         <div class="actions">
-            @if (Known)
+            @* an admin may be kept from reading a library (shared libraries, labels, age) and still manages it *@
+            @if (Session.Libraries.Any(library => library.Id == LibraryId))
             {
                 <a class="btn small" href="@($"libraries/{Uri.EscapeDataString(LibraryId)}")" data-testid="library-browse"><Icon Name="grid" /> @Text.LibraryBrowse</a>
             }
@@ -68,7 +69,7 @@
 
     private LibraryTabs.Tab Tab => LibraryTabs.Of(_view);
 
-    private bool Known => Session.Libraries.Any(library => library.Id == LibraryId);
+    private bool Known => Session.AdminLibraries.Any(library => library.Id == LibraryId);
 
     private string Name => Known ? Session.LibraryName(LibraryId) : Text.Library;
 

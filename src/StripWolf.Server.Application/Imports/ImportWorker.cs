@@ -40,6 +40,8 @@ public sealed class ImportWorker(
             // the saved pause first: without it the first round after a start ran while an admin had paused the background work
             await pause.LoadAsync(stoppingToken);
             IReadOnlySet<string>? asked = null;
+            // rounds over one library do not put off the next one over all of them
+            var lastWhole = clock.GetTimestamp();
             while (!stoppingToken.IsCancellationRequested)
             {
                 try
@@ -53,8 +55,18 @@ public sealed class ImportWorker(
                 {
                     logger.LogError(exception, "The import folders could not be processed");
                 }
+                if (asked is null)
+                {
+                    lastWhole = clock.GetTimestamp();
+                }
+                var left = Tick - clock.GetElapsedTime(lastWhole);
+                if (left <= TimeSpan.Zero)
+                {
+                    asked = null;
+                    continue;
+                }
                 using var tick = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-                tick.CancelAfter(Tick);
+                tick.CancelAfter(left);
                 try
                 {
                     asked = await turns.WaitForWakeAsync(tick.Token);

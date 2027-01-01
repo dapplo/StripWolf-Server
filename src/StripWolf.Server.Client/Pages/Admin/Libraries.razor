@@ -20,7 +20,7 @@
                 <h2>@Text.LibraryView(_view)</h2>
                 <p class="muted">@Text.LibraryChoose</p>
                 <ul class="library-choices">
-                    @foreach (var library in Session.Libraries)
+                    @foreach (var library in Session.AdminLibraries)
                     {
                         var count = LibraryTabs.Attention(_view, Attention?.Libraries.GetValueOrDefault(library.Id));
                         <li @key="library.Id"><a class="btn" href="@LibraryTabs.Link(_view, library.Id, Series)" data-testid="library-choice">@library.Name
@@ -54,13 +54,13 @@
     [SupplyParameterFromQuery(Name = "series")] public string? Series { get; set; }
 
     /// <summary>The view is one of a library, but the address names none</summary>
-    private bool Choosing => !LibraryTabs.OfServer.Contains(_view) && Session.Libraries.Count > 0;
+    private bool Choosing => !LibraryTabs.OfServer.Contains(_view) && Session.AdminLibraries.Count > 0;
 
     protected override Task OnParametersSetAsync()
     {
         var before = _view;
         _view = LibraryTabs.Parse(View);
-        var library = Session.Libraries.FirstOrDefault(library => library.Id == Library) ?? (Choosing && Session.Libraries.Count == 1 ? Session.Libraries[0] : null);
+        var library = Session.AdminLibraries.FirstOrDefault(library => library.Id == Library) ?? (Choosing && Session.AdminLibraries.Count == 1 ? Session.AdminLibraries[0] : null);
         if (library is not null && _view is not (LibraryTabs.Sync or LibraryTabs.RemoteServers))
         {
             Nav.NavigateTo(LibraryTabs.Link(_view, library.Id, Series), replace: true);
