@@ -626,20 +626,21 @@ public sealed class ConversionQueue(StripWolfOptions options, CacheFolders cache
     }
 
     /// <summary>
-    /// For the admin's overview, all from the same moment: the running conversion (when its library is visible) and the next ten of the
-    /// libraries asked for, how many wait (all, or of <paramref name="libraryId"/>), and the failures, newest first
+    /// For the admin's overview, all from the same moment: the running conversion and the next ten of the libraries asked for, how
+    /// many wait and were not converted ahead of time (all, or of <paramref name="libraryId"/>), and the failures, newest first
     /// </summary>
     internal (List<(QueuedConversion Job, bool Running, int Done, int Total)> Shown, int Waiting, List<ConversionFailure> Failures, int NotPreConverted, ConversionPause? Paused)
-        Snapshot(Func<string, bool> libraryVisible, Func<string, bool> asked, string? libraryId)
+        Snapshot(Func<string, bool> asked, string? libraryId)
     {
         lock (_lock)
         {
             var running = _jobs.Values.FirstOrDefault(job => job.Converting);
             var next = InOrder(_jobs.Values.Where(job => !job.Converting && asked(job.LibraryId))).Take(10);
-            var shown = (running is null || !libraryVisible(running.LibraryId) ? next : next.Prepend(running)).Select(job => (job, job.Converting, job.PagesDone, job.PagesTotal)).ToList();
+            var shown = (running is null || !asked(running.LibraryId) ? next : next.Prepend(running)).Select(job => (job, job.Converting, job.PagesDone, job.PagesTotal)).ToList();
             var waiting = _jobs.Values.Count(job => job != running && (libraryId is null || job.LibraryId == libraryId));
             var failures = _failureLog.Values.Where(failure => asked(failure.LibraryId)).OrderByDescending(failure => failure.Time).ToList();
-            return (shown, waiting, failures, _notPreConverted.Count, _paused);
+            var notPreConverted = libraryId is null ? _notPreConverted.Count : _notPreConverted.Values.Count(library => library == libraryId);
+            return (shown, waiting, failures, notPreConverted, _paused);
         }
     }
 

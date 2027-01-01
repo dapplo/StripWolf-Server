@@ -892,7 +892,7 @@
   <data name="BackgroundResumedToast" xml:space="preserve"><value>Die Hintergrundarbeit läuft weiter.</value></data>
   <data name="BackgroundPaused_1" xml:space="preserve"><value>Die Hintergrundarbeit ist seit {0} pausiert: Scans, Importe, Strichcodes und OCR, Online-Katalogsuchen und Umwandlungen. Neue Arbeit wartet in der Warteschlange, und alles geht dort weiter, wo es stand, sobald du fortsetzt; das Lesen ist nicht betroffen.</value></data>
   <data name="ConversionNow" xml:space="preserve"><value>Jetzt</value></data>
-  <data name="ConversionIdle" xml:space="preserve"><value>Gerade gibt es nichts umzuwandeln.</value></data>
+  <data name="ConversionIdle" xml:space="preserve"><value>Gerade wird kein Buch umgewandelt.</value></data>
   <data name="ConversionWaiting_1" xml:space="preserve"><value>Kein Buch wartet.</value></data>
   <data name="ConversionWaiting_2" xml:space="preserve"><value>1 Buch wartet.</value></data>
   <data name="ConversionWaiting_3" xml:space="preserve"><value>{0} Bücher warten.</value></data>

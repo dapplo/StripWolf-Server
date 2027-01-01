@@ -3525,7 +3525,7 @@ step('conversions', async (state) => {
   undo409();
 
   await page.goto(`/admin/conversions?library=${state.docsLibrary}`);
-  await page.getByTestId('conversion-current').getByText('Nothing to convert right now.').waitFor();
+  await page.getByTestId('conversion-current').getByText('No book is being converted right now.').waitFor();
   await page.getByText('No conversion failed.').waitFor();
   await page.getByTestId('conversion-waiting').getByText('No book is waiting.').waitFor();
   await shot(page, 'conversions');

@@ -468,7 +468,7 @@ else
 
     private async Task CheckNowAsync()
     {
-        await TryAsync(() => Api.CheckImportsNowAsync(), Text.ImportLooking);
+        await TryAsync(() => Api.CheckImportsNowAsync(LibraryId), Text.ImportLooking);
         await Task.Delay(1500);
         await LoadAsync();
     }

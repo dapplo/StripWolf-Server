@@ -892,7 +892,7 @@
   <data name="BackgroundResumedToast" xml:space="preserve"><value>Het achtergrondwerk gaat verder.</value></data>
   <data name="BackgroundPaused_1" xml:space="preserve"><value>Het achtergrondwerk is gepauzeerd sinds {0}: scans, imports, streepjescodes en OCR, online catalogusopzoekingen en omzettingen. Nieuw werk wacht in de wachtrij en alles gaat verder waar het gebleven was zodra je hervat; lezen wordt niet beïnvloed.</value></data>
   <data name="ConversionNow" xml:space="preserve"><value>Nu</value></data>
-  <data name="ConversionIdle" xml:space="preserve"><value>Er is nu niets om te zetten.</value></data>
+  <data name="ConversionIdle" xml:space="preserve"><value>Er wordt nu geen boek omgezet.</value></data>
   <data name="ConversionWaiting_1" xml:space="preserve"><value>Er wacht geen boek.</value></data>
   <data name="ConversionWaiting_2" xml:space="preserve"><value>Er wacht 1 boek.</value></data>
   <data name="ConversionWaiting_3" xml:space="preserve"><value>Er wachten {0} boeken.</value></data>

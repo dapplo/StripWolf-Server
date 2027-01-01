@@ -39,13 +39,14 @@ public sealed class ImportWorker(
         {
             // the saved pause first: without it the first round after a start ran while an admin had paused the background work
             await pause.LoadAsync(stoppingToken);
+            IReadOnlySet<string>? asked = null;
             while (!stoppingToken.IsCancellationRequested)
             {
                 try
                 {
                     if (!pause.IsPaused)
                     {
-                        await RunOnceAsync(stoppingToken);
+                        await RunOnceAsync(asked, stoppingToken);
                     }
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
@@ -56,11 +57,12 @@ public sealed class ImportWorker(
                 tick.CancelAfter(Tick);
                 try
                 {
-                    await turns.WaitForWakeAsync(tick.Token);
+                    asked = await turns.WaitForWakeAsync(tick.Token);
                 }
                 catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
                 {
-                    // the tick
+                    // the tick: every library
+                    asked = null;
                 }
             }
         }
@@ -74,13 +76,16 @@ public sealed class ImportWorker(
     /// One round: every import folder is walked, every file that is ready is handled; once an hour old originals and empty folders are
     /// deleted
     /// </summary>
-    public async Task RunOnceAsync(CancellationToken cancellationToken)
+    public Task RunOnceAsync(CancellationToken cancellationToken) => RunOnceAsync(null, cancellationToken);
+
+    /// <summary>One round over the import folders of <paramref name="libraryIds"/> only (an admin looks at one library); null: a whole round</summary>
+    internal async Task RunOnceAsync(IReadOnlySet<string>? libraryIds, CancellationToken cancellationToken)
     {
         // one at a time: two rounds would both add the files they find
         await _round.WaitAsync(cancellationToken);
         try
         {
-            await RoundAsync(cancellationToken);
+            await RoundAsync(libraryIds, cancellationToken);
         }
         finally
         {
@@ -88,11 +93,11 @@ public sealed class ImportWorker(
         }
     }
 
-    private async Task RoundAsync(CancellationToken cancellationToken)
+    private async Task RoundAsync(IReadOnlySet<string>? libraryIds, CancellationToken cancellationToken)
     {
         var folders = await repository.ListFoldersAsync(cancellationToken);
         var all = await libraries.ListAsync(LibraryAccess.All, cancellationToken);
-        foreach (var folder in folders)
+        foreach (var folder in folders.Where(folder => libraryIds is null || libraryIds.Contains(folder.LibraryId)))
         {
             if (all.FirstOrDefault(library => library.Id == folder.LibraryId) is not { } library || ImportFolders.Problem(folder, library, all, folders) is { StopsImport: true })
             {
@@ -108,6 +113,10 @@ public sealed class ImportWorker(
             {
                 return;
             }
+        }
+        if (libraryIds is not null)
+        {
+            return;
         }
         var now = clock.GetUtcNow();
         if (now - _lastPurge >= TimeSpan.FromHours(1))

@@ -12,11 +12,12 @@
 
 @code {
     [SupplyParameterFromQuery(Name = "library")] public string? Library { get; set; }
+    [SupplyParameterFromQuery(Name = "series")] public string? Series { get; set; }
 
     protected override void OnInitialized()
     {
         var address = new Uri(Nav.Uri);
         var view = LibraryTabs.Parse(address.AbsolutePath.TrimEnd('/').Split('/')[^1]);
-        Nav.NavigateTo(LibraryTabs.Link(view, Library ?? "") + address.Fragment, replace: true);
+        Nav.NavigateTo(LibraryTabs.Link(view, Library ?? "", Series) + address.Fragment, replace: true);
     }
 }

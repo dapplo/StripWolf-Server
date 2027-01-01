@@ -51,16 +51,17 @@ public static class LibraryTabs
 
     /// <summary>
     /// The address of a view: on the page of the library, or on the Libraries page for a view that belongs to no single one. Without
-    /// a library ("") the Libraries page asks which one is meant.
+    /// a library ("") the Libraries page asks which one is meant. <paramref name="seriesId"/>: the series the Missing books view opens at.
     /// </summary>
-    public static string Link(string view, string libraryId = "")
+    public static string Link(string view, string libraryId = "", string? seriesId = null)
     {
         var page = libraryId.Length == 0 || view is Sync or RemoteServers ? Page : $"{Page}/{Uri.EscapeDataString(libraryId)}";
-        return view == Overview ? page : $"{page}?tab={view}";
+        var series = view == MissingBooks && !string.IsNullOrEmpty(seriesId) ? "&series=" + Uri.EscapeDataString(seriesId) : "";
+        return view == Overview ? page : $"{page}?tab={view}{series}";
     }
 
     /// <summary>The address of the Missing books view for one series, where its books are ticked and retrieved</summary>
-    public static string MissingBooksOf(string seriesId, string libraryId) => $"{Link(MissingBooks, libraryId)}&series={Uri.EscapeDataString(seriesId)}";
+    public static string MissingBooksOf(string seriesId, string libraryId) => Link(MissingBooks, libraryId, seriesId);
 
     /// <summary>How many things wait for an admin in a view (0 for a view that never asks for anything, and while the counts are loading)</summary>
     public static int Attention(string view, LibraryAttentionDto? counts) => counts is null ? 0 : view switch

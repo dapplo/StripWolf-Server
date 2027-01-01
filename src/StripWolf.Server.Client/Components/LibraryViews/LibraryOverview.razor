@@ -62,17 +62,21 @@
                         @foreach (var computer in Helpers)
                         {
                             <tr><td class="state"><span class="task-dot" aria-hidden="true"></span></td><td><strong>@computer.Name</strong><div class="task-hint muted small">@Text.BackgroundWorkHelperHint</div></td><td>
-                                @foreach (var library in computer.LibraryIds.Where(names.ContainsKey))
+                                @foreach (var library in computer.LibraryIds.Where(id => names.ContainsKey(id) && (!One || id == LibraryId)))
                                 {
                                     <div><a href="@LibraryTabs.Link(LibraryTabs.Overview, library)" data-testid="helper-library">@names[library]</a></div>
                                 }
                             </td><td class="muted" data-testid="helper-progress">
-                                <div>@BackgroundWorkView.Helper(computer)</div>
-                                @foreach (var library in computer.LibraryIds.Where(names.ContainsKey))
+                                @* what it has at hand and its speed are of all its libraries together *@
+                                @if (!One || computer.LibraryIds.Count == 1)
+                                {
+                                    <div>@BackgroundWorkView.Helper(computer)</div>
+                                }
+                                @foreach (var library in computer.LibraryIds.Where(id => names.ContainsKey(id) && (!One || id == LibraryId)))
                                 {
                                     @foreach (var left in BackgroundWorkView.HelperLeft(_stats.GetValueOrDefault(library)))
                                     {
-                                        <div class="small" data-testid="helper-left">@(computer.LibraryIds.Count > 1 ? $"{names[library]}, {left}" : left)</div>
+                                        <div class="small" data-testid="helper-left">@(!One && computer.LibraryIds.Count > 1 ? $"{names[library]}, {left}" : left)</div>
                                     }
                                 }
                             </td></tr>

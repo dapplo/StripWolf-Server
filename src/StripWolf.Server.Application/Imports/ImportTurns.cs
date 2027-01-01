@@ -9,6 +9,7 @@ namespace StripWolf.Server.Application.Imports;
 public sealed class ImportTurns
 {
     private readonly SemaphoreSlim _turn = new(1, 1);
+    private readonly Lock _lock = new();
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
 
     /// <summary>Waits for the turn; it ends when the result is disposed. A turn is not taken twice: what needs one says so.</summary>
@@ -18,11 +19,37 @@ public sealed class ImportTurns
         return new Turn(_turn);
     }
 
-    /// <summary>Walks the import folders now (after an admin put files there)</summary>
-    public void Wake() => _wake.Writer.TryWrite(true);
+    /// <summary>The libraries woken for since the last round; null: all of them</summary>
+    private HashSet<string>? _libraries = new(StringComparer.Ordinal);
 
-    /// <summary>Completes at the next <see cref="Wake"/></summary>
-    internal async Task WaitForWakeAsync(CancellationToken cancellationToken) => await _wake.Reader.ReadAsync(cancellationToken);
+    /// <summary>Walks the import folders now (after an admin put files there): of one library, or of all</summary>
+    public void Wake(string? libraryId = null)
+    {
+        lock (_lock)
+        {
+            if (libraryId is null)
+            {
+                _libraries = null;
+            }
+            else
+            {
+                _libraries?.Add(libraryId);
+            }
+        }
+        _wake.Writer.TryWrite(true);
+    }
+
+    /// <summary>Completes at the next <see cref="Wake"/>, with the libraries it was for (null: all of them)</summary>
+    internal async Task<IReadOnlySet<string>?> WaitForWakeAsync(CancellationToken cancellationToken)
+    {
+        await _wake.Reader.ReadAsync(cancellationToken);
+        lock (_lock)
+        {
+            var libraries = _libraries;
+            _libraries = new(StringComparer.Ordinal);
+            return libraries;
+        }
+    }
 
     private sealed class Turn(SemaphoreSlim turn) : IDisposable
     {

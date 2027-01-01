@@ -96,6 +96,26 @@ public sealed class ConversionQueueTests : IDisposable
     }
 
     [Fact]
+    public void The_overview_of_a_library_shows_nothing_of_another_one()
+    {
+        var queue = Queue();
+        queue.AddForLibrary("B", ["running"], null);
+        queue.AddForLibrary("A", ["waiting"], null);
+        queue.NoteNotPreConverted("no room", "B");
+        queue.Start(queue.TakeNext(false)!);
+
+        var ofA = queue.Snapshot(library => library == "A", "A");
+        Assert.Equal(("waiting", false), Assert.Single(ofA.Shown.Select(job => (job.Job.BookId, job.Running))));
+        Assert.Equal((1, 0), (ofA.Waiting, ofA.NotPreConverted));
+        var ofB = queue.Snapshot(library => library == "B", "B");
+        Assert.Equal(("running", true), Assert.Single(ofB.Shown.Select(job => (job.Job.BookId, job.Running))));
+        Assert.Equal((0, 1), (ofB.Waiting, ofB.NotPreConverted));
+        var all = queue.Snapshot(_ => true, null);
+        Assert.Equal(["running", "waiting"], all.Shown.Select(job => job.Job.BookId));
+        Assert.Equal((1, 1), (all.Waiting, all.NotPreConverted));
+    }
+
+    [Fact]
     public void A_job_held_for_disk_space_waits_and_runs_first_again()
     {
         var queue = Queue();

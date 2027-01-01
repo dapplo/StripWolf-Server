@@ -1877,8 +1877,8 @@ answers `ready` more often.
 
 ### GET admin/conversions
 
-Admins (**403** otherwise), `Cache-Control: no-store`. `library_id` limits the waiting books, failures and target problems to one
-library; `current` is the running conversion whatever its library:
+Admins (**403** otherwise), `Cache-Control: no-store`. `library_id` limits it to one library: `waiting`, `current` (`null` while a book of
+another library is converted), `next`, `failures`, `notPreConverted` and `targetProblems`. The cache figures are always the whole server's:
 
 ```json
 {
@@ -3059,7 +3059,8 @@ archives, placed or gone files).
 
 ### POST admin/imports/check-now
 
-Starts a pass over all import folders now instead of at the next tick. **202**.
+Starts a pass over the import folders now instead of at the next tick: over all of them, or with `?libraryId=` only over that
+library's. **202**.
 
 ### POST admin/imports/{id}/place
 

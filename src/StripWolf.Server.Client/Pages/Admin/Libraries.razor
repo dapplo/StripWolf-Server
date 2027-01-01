@@ -23,7 +23,7 @@
                     @foreach (var library in Session.Libraries)
                     {
                         var count = LibraryTabs.Attention(_view, Attention?.Libraries.GetValueOrDefault(library.Id));
-                        <li @key="library.Id"><a class="btn" href="@LibraryTabs.Link(_view, library.Id)" data-testid="library-choice">@library.Name
+                        <li @key="library.Id"><a class="btn" href="@LibraryTabs.Link(_view, library.Id, Series)" data-testid="library-choice">@library.Name
                             @if (count > 0) { <span class="tab-count" title="@Text.WaitingForYou(count)">@Text.Count(count)</span> }</a></li>
                     }
                 </ul>
@@ -50,6 +50,9 @@
     /// <summary>The library in an address from before each library had its own page: leads there</summary>
     [SupplyParameterFromQuery(Name = "library")] public string? Library { get; set; }
 
+    /// <summary>The series in such an address (Missing books)</summary>
+    [SupplyParameterFromQuery(Name = "series")] public string? Series { get; set; }
+
     /// <summary>The view is one of a library, but the address names none</summary>
     private bool Choosing => !LibraryTabs.OfServer.Contains(_view) && Session.Libraries.Count > 0;
 
@@ -60,7 +63,7 @@
         var library = Session.Libraries.FirstOrDefault(library => library.Id == Library) ?? (Choosing && Session.Libraries.Count == 1 ? Session.Libraries[0] : null);
         if (library is not null && _view is not (LibraryTabs.Sync or LibraryTabs.RemoteServers))
         {
-            Nav.NavigateTo(LibraryTabs.Link(_view, library.Id), replace: true);
+            Nav.NavigateTo(LibraryTabs.Link(_view, library.Id, Series), replace: true);
             return Task.CompletedTask;
         }
         return Attention is null || before != _view ? LoadCountsAsync() : Task.CompletedTask;

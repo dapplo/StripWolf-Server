@@ -194,6 +194,30 @@ public sealed class ImportTests
     }
 
     [Fact]
+    public async Task Looking_now_for_one_library_leaves_the_folders_of_the_others_alone()
+    {
+        await using var setup = await StartAsync();
+        var turns = setup.Server.Services.GetRequiredService<ImportTurns>();
+        // saving the folder asked for a round over all
+        Assert.Null(await turns.WaitForWakeAsync(Ct));
+        (await setup.Admin.PostAsync($"{Base}/admin/imports/check-now?libraryId=other", null, Ct)).EnsureSuccessStatusCode();
+        (await setup.Admin.PostAsync($"{Base}/admin/imports/check-now?libraryId=another", null, Ct)).EnsureSuccessStatusCode();
+        var asked = await turns.WaitForWakeAsync(Ct);
+        Assert.Equal(["another", "other"], asked!.Order());
+        (await setup.Admin.PostAsync($"{Base}/admin/imports/check-now?libraryId=other", null, Ct)).EnsureSuccessStatusCode();
+        (await setup.Admin.PostAsync($"{Base}/admin/imports/check-now", null, Ct)).EnsureSuccessStatusCode();
+        Assert.Null(await turns.WaitForWakeAsync(Ct));
+
+        Put(setup, "alpha.003.cbz", Comic(3));
+        var worker = setup.Server.Services.GetRequiredService<ImportWorker>();
+        await worker.RunOnceAsync(asked, Ct);
+        Assert.Empty((JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/imports", Ct)));
+        await worker.RunOnceAsync(new HashSet<string> { setup.LibraryId }, Ct);
+        await setup.Server.WaitForIdleAsync();
+        Assert.Single((JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/imports", Ct)));
+    }
+
+    [Fact]
     public async Task Without_a_write_folder_files_are_still_identified_and_other_problems_stop_the_folder()
     {
         await using var setup = await StartAsync();
