@@ -17,12 +17,12 @@ public sealed class ConversionOverviews(
 {
     /// <summary>
     /// The admin view: queue, current job, recent failures and the cache. With <paramref name="libraryId"/> the jobs, failures,
-    /// problems and the waiting count of that library; the current job stays whichever the worker is on.
+    /// problems and counts of that library only: no current job while the worker is on a book of another one.
     /// </summary>
     public async Task<ConversionOverview> GetOverviewAsync(Func<string, bool> libraryVisible, string? libraryId, CancellationToken cancellationToken)
     {
         bool Asked(string library) => libraryVisible(library) && (libraryId is null || library == libraryId);
-        var (shown, waiting, failures, notPreConverted, paused) = queue.Snapshot(libraryVisible, Asked, libraryId);
+        var (shown, waiting, failures, notPreConverted, paused) = queue.Snapshot(Asked, libraryId);
         var jobs = new List<ConversionJob>(shown.Count);
         foreach (var (job, running, done, total) in shown)
         {

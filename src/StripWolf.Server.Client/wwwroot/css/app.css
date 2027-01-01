@@ -559,7 +559,8 @@ progress::-moz-progress-bar { background: var(--accent); }
 @media (max-width: 600px) { .book-row .row-progress { width: 60px; } }
 
 /* ---------- tables (administration) ---------- */
-.table-wrap { overflow-x: auto; }
+/* relative: a visually hidden column title in a wide table must scroll with it, not widen the page on a phone */
+.table-wrap { position: relative; overflow-x: auto; }
 .table tr.warn td { color: var(--danger); }
 table.table { width: 100%; border-collapse: collapse; }
 .table th, .table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
@@ -1231,6 +1232,7 @@ h2[id^="lib-"] { scroll-margin-top: calc(var(--appbar-h) + 12px); }
 .chip a { color: inherit; }
 
 /* library cards (administration: Libraries): totals as tiles, then labelled settings */
+.library-choices { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .library-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 8px; margin: 4px 0 16px; }
 .library-stats > div { background: var(--bg-sunken); border-radius: var(--radius-sm); padding: 8px 12px; min-width: 0; }
 .library-stats dt { color: var(--text-muted); font-size: .8rem; }

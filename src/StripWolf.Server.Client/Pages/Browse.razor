@@ -13,6 +13,10 @@
     {
         <span class="result-count" role="status">@Text.SeriesCount(total)</span>
     }
+    @if (LibraryId is not null && Session.IsAdmin)
+    {
+        <div class="actions"><a class="btn small" href="@LibraryTabs.Link(LibraryTabs.Overview, LibraryId)" data-testid="browse-manage"><Icon Name="settings" /> @Text.ManageLibrary</a></div>
+    }
 </div>
 
 <div class="browse-bar">

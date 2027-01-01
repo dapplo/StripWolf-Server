@@ -9,7 +9,7 @@
         <h1 tabindex="-1">@Text.LibraryStatistics@(_library is { } named ? ": " + named.Name : "")</h1>
         <div class="actions">
             <button type="button" class="btn small" disabled="@_loading" @onclick="ReloadAsync" data-testid="details-reload"><Icon Name="refresh" /> @Text.DetailCountAgain</button>
-            <a class="btn small" href="admin/libraries"><Icon Name="back" /> @Text.AdminLibraries</a>
+            <a class="btn small" href="@LibraryTabs.Link(LibraryTabs.Overview, LibraryId)"><Icon Name="back" /> @Session.LibraryName(LibraryId)</a>
         </div>
     </div>
     <p class="muted page-intro">@Text.DetailIntro</p>

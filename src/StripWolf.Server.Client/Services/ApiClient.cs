@@ -1332,7 +1332,8 @@ public sealed class ApiClient(HttpClient http)
     public Task ImportActionAsync(long id, string action) =>
         SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/{action}");
 
-    public Task CheckImportsNowAsync() => SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/imports/check-now");
+    public Task CheckImportsNowAsync(string libraryId) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/imports/check-now?libraryId=" + Uri.EscapeDataString(libraryId));
 
     /// <summary>Deletes every file of the import folders ("": of every library) in <paramref name="state"/> (DUPLICATE or DISCARDED)</summary>
     public Task<ImportOriginalsDeletedDto> DeleteAllImportsAsync(string libraryId, string state) =>

@@ -23,7 +23,7 @@ folders", a rename keeping the book, the deleted folder marked deleted), scan pr
 navigation while a 900-book scan runs and a child reads: phase, "x of 900 books", speed, time left, "Slowed down while someone
 reads", the same numbers from `GET /api/stripwolf/v1/admin/tasks/progress`, and the result once it ended; with two comics, two solid
 archives and two text books among the books: "2 ignored", "4 of 4 converted to CBZ" as the conversions finish, the library's
-"4 of 4 books converted" and "2 kept out of the catalogue", and its link to the ignored files list filtered to that library), barcode ISBNs and duplicates (a library whose
+"4 of 4 books converted" and "2 kept out of the catalogue", and its link to the ignored files on the library's page), barcode ISBNs and duplicates (a library whose
 book has an ISBN barcode on its last page, an identical copy of it, a different file with that ISBN as ComicInfo GTIN and a book
 without: "ISBN from the barcode on the back cover" on by default, the ISBN with its source on the book page and found by a search
 with hyphens, the library card's "1 from ComicInfo, 2 from barcode, 1 without", "3 books read", "2 ISBNs found" and

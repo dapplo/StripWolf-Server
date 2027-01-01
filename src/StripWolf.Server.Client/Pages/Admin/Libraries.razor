@@ -1,136 +1,73 @@
 @page "/admin/libraries"
-@inherits AppComponent
-@using StripWolf.Server.Contracts.Admin
+@inherits LibraryAttentionPage
 
 <PageTitle>@(_view == LibraryTabs.Overview ? Text.AdminLibraries : Text.LibraryView(_view)) · @Text.AppName</PageTitle>
 
+@* The list of libraries and what belongs to no single one; everything about one library is on its own page (LibraryAdmin.razor) *@
 <AdminOnly>
-    <div class="page-head libraries-head">
+    <div class="page-head">
         <h1 tabindex="-1">@Text.AdminLibraries</h1>
-        @if (LibraryTabs.HasLibraries(_view) && Session.Libraries.Count > 1)
-        {
-            <select class="library-filter" aria-label="@Text.Library" value="@LibraryId" data-testid="library-filter" @onchange="ChooseLibrary">
-                <option value="">@Text.AllLibraries</option>
-                @foreach (var library in Session.Libraries)
-                {
-                    <option value="@library.Id">@library.Name</option>
-                }
-            </select>
-        }
     </div>
 
-    <TabBar Id="libraries" Label="@Text.AdminLibraries" Active="@Tab.Key" OnSelect="OpenTab"
-            Tabs="@([.. LibraryTabs.All.Select(tab => Item(tab.Key, Text.LibraryTab(tab.Key), LibraryTabs.Attention(tab, Counts)))])" />
-    <div id="libraries-panel" role="tabpanel" aria-labelledby="@TabBar.TabId("libraries", Tab.Key)">
-        @if (Tab.Views.Count > 1)
+    <TabBar Id="libraries" Label="@Text.AdminLibraries" Active="@(Choosing ? LibraryTabs.Overview : _view)" OnSelect="Open"
+            Tabs="@([.. LibraryTabs.OfServer.Select(view => Item(view, Text.LibraryView(view), LibraryTabs.Attention(view, Attention?.All)))])" />
+    <div id="libraries-panel" class="library-view" role="tabpanel" aria-labelledby="@TabBar.TabId("libraries", Choosing ? LibraryTabs.Overview : _view)"
+         data-testid="library-view" data-view="@_view">
+        @if (Choosing)
         {
-            <TabBar Id="library-view" Small Label="@Text.LibraryTab(Tab.Key)" Active="@_view" OnSelect="Open"
-                    Tabs="@([.. Tab.Views.Select(view => Item(view, Text.LibraryView(view), LibraryTabs.Attention(view, Counts)))])" />
+            @* an address without a library (a bookmark, or a link from something that belongs to none): whose list is meant? *@
+            <section class="panel" data-testid="library-choose">
+                <h2>@Text.LibraryView(_view)</h2>
+                <p class="muted">@Text.LibraryChoose</p>
+                <ul class="library-choices">
+                    @foreach (var library in Session.AdminLibraries)
+                    {
+                        var count = LibraryTabs.Attention(_view, Attention?.Libraries.GetValueOrDefault(library.Id));
+                        <li @key="library.Id"><a class="btn" href="@LibraryTabs.Link(_view, library.Id, Series)" data-testid="library-choice">@library.Name
+                            @if (count > 0) { <span class="tab-count" title="@Text.WaitingForYou(count)">@Text.Count(count)</span> }</a></li>
+                    }
+                </ul>
+            </section>
         }
-        <div id="library-view-panel" class="library-view" role="@(Tab.Views.Count > 1 ? "tabpanel" : null)" aria-labelledby="@(Tab.Views.Count > 1 ? TabBar.TabId("library-view", _view) : null)"
-             data-testid="library-view" data-view="@_view">
+        else
+        {
             @switch (_view)
             {
-                case LibraryTabs.Ignored: <IgnoredFilesView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
-                case LibraryTabs.Duplicates: <DuplicatesView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
-                case LibraryTabs.RepeatedPages: <RepeatedPagesView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
-                case LibraryTabs.Files: <FilesView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
-                case LibraryTabs.LooseBooks: <LooseBooksView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
-                case LibraryTabs.MissingBooks: <MissingBooksView LibraryId="@LibraryId" SeriesId="@SeriesId" OnChanged="LoadCountsAsync" />; break;
-                case LibraryTabs.Conversions: <ConversionsView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
-                case LibraryTabs.Import: <ImportView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
-                case LibraryTabs.RemoteImport: <RemoteImportView LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.Sync: <SyncView OnChanged="LoadCountsAsync" />; break;
                 case LibraryTabs.RemoteServers: <RemoteServersView OnChanged="LoadCountsAsync" />; break;
-                default: <LibraryOverview LibraryId="@LibraryId" OnChanged="LoadCountsAsync" />; break;
+                default: <LibraryOverview Attention="Attention" OnChanged="LoadCountsAsync" />; break;
             }
-        </div>
+        }
     </div>
 </AdminOnly>
 
 @code {
     private string _view = LibraryTabs.Overview;
-    private LibrariesAttentionDto? _attention;
-    private bool _working;
-
-    /// <summary>The view last open in each tab, which the tab opens again</summary>
-    private readonly Dictionary<string, string> _lastViews = new(StringComparer.Ordinal);
 
     /// <summary>The view shown (<see cref="LibraryTabs"/>), in the address so links, a reload and the back button open it again</summary>
     [SupplyParameterFromQuery(Name = "tab")] public string? View { get; set; }
 
-    /// <summary>The library chosen for every tab; one that does not exist (any more) counts as all of them</summary>
+    /// <summary>The library in an address from before each library had its own page: leads there</summary>
     [SupplyParameterFromQuery(Name = "library")] public string? Library { get; set; }
 
-    /// <summary>The one series the Missing books view shows, as a series page links to it</summary>
-    [SupplyParameterFromQuery(Name = "series")] public string? SeriesId { get; set; }
+    /// <summary>The series in such an address (Missing books)</summary>
+    [SupplyParameterFromQuery(Name = "series")] public string? Series { get; set; }
 
-    private LibraryTabs.Tab Tab => LibraryTabs.Of(_view);
-
-    private string LibraryId => Session.Libraries.FirstOrDefault(library => library.Id == Library)?.Id ?? "";
-
-    /// <summary>What waits for an admin in the chosen library, or in all of them</summary>
-    private LibraryAttentionDto? Counts => LibraryId.Length == 0 ? _attention?.All : _attention?.Libraries.GetValueOrDefault(LibraryId);
-
-    private static TabItem Item(string key, string label, int count) => new(key, label, count, Text.WaitingForYou(count));
-
-    protected override void OnInitialized() => Live.StatusChanged += OnLiveStatus;
+    /// <summary>The view is one of a library, but the address names none</summary>
+    private bool Choosing => !LibraryTabs.OfServer.Contains(_view) && Session.AdminLibraries.Count > 0;
 
     protected override Task OnParametersSetAsync()
     {
         var before = _view;
         _view = LibraryTabs.Parse(View);
-        _lastViews[Tab.Key] = _view;
-        return _attention is null || before != _view ? LoadCountsAsync() : Task.CompletedTask;
+        var library = Session.AdminLibraries.FirstOrDefault(library => library.Id == Library) ?? (Choosing && Session.AdminLibraries.Count == 1 ? Session.AdminLibraries[0] : null);
+        if (library is not null && _view is not (LibraryTabs.Sync or LibraryTabs.RemoteServers))
+        {
+            Nav.NavigateTo(LibraryTabs.Link(_view, library.Id, Series), replace: true);
+            return Task.CompletedTask;
+        }
+        return Attention is null || before != _view ? LoadCountsAsync() : Task.CompletedTask;
     }
 
-    private void OpenTab(string key) => Open(_lastViews.GetValueOrDefault(key) ?? LibraryTabs.All.First(tab => tab.Key == key).Views[0]);
-
-    private void Open(string view)
-    {
-        if (view != _view)
-        {
-            Nav.NavigateTo(LibraryTabs.Link(view, LibraryId));
-        }
-    }
-
-    private void ChooseLibrary(ChangeEventArgs e) => Nav.NavigateTo(LibraryTabs.Link(_view, e.Value as string ?? ""), replace: true);
-
-    private async Task LoadCountsAsync()
-    {
-        if (!Session.IsAdmin)
-        {
-            return;
-        }
-        try
-        {
-            _attention = await Api.LibrariesAttentionAsync(Token);
-        }
-        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
-        {
-            // the numbers are an extra: the tabs work without them
-        }
-    }
-
-    /// <summary>Background work (a scan, "Check again", an import) changes what waits: count again when it is done</summary>
-    private void OnLiveStatus()
-    {
-        var working = Live.Tasks > 0;
-        var done = _working && !working;
-        _working = working;
-        if (done)
-        {
-            _ = InvokeAsync(async () =>
-            {
-                await LoadCountsAsync();
-                StateHasChanged();
-            });
-        }
-    }
-
-    public override void Dispose()
-    {
-        Live.StatusChanged -= OnLiveStatus;
-        base.Dispose();
-    }
+    private void Open(string view) => Nav.NavigateTo(LibraryTabs.Link(view));
 }

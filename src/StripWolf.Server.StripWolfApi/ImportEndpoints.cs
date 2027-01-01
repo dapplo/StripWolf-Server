@@ -45,9 +45,10 @@ public static class ImportEndpoints
             return TypedResults.Ok(items.Select(ToDto).ToList());
         });
 
-        group.MapPost("/check-now", (ImportTurns turns) =>
+        // ?libraryId= the import folder of that library only
+        group.MapPost("/check-now", (ImportTurns turns, string? libraryId) =>
         {
-            turns.Wake();
+            turns.Wake(string.IsNullOrEmpty(libraryId) ? null : libraryId);
             return TypedResults.Accepted((string?)null);
         });
 

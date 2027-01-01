@@ -231,7 +231,7 @@
             <div class="btn-row">
                 @if (offers.Count > 0)
                 {
-                    <a class="btn small primary" href="@LibraryTabs.MissingBooksOf(SeriesId)" data-testid="series-missing-retrieve"><Icon Name="download" /> @Text.SeriesMissingChoose</a>
+                    <a class="btn small primary" href="@LibraryTabs.MissingBooksOf(SeriesId, LibraryId)" data-testid="series-missing-retrieve"><Icon Name="download" /> @Text.SeriesMissingChoose</a>
                 }
                 <button type="button" class="btn small" disabled="@(_busy || state.Checking)" title="@Text.SeriesMissingCheckHint" data-testid="series-missing-check" @onclick="CheckAsync"><Icon Name="refresh" /> @Text.SeriesMissingCheck</button>
             </div>

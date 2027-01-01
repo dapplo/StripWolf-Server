@@ -31,16 +31,13 @@
         <span class="muted small">@Text.CheckAllAgainNote</span>
     </div>
 }
-@foreach (var library in Session.Libraries.Where(library => LibraryId.Length == 0 || library.Id == LibraryId))
+@* "Check all again" is one background task: how many files it has left *@
+@if (Live.Scans.GetValueOrDefault(LibraryId) is { Maintenance: MaintenanceTasks.CheckAgain, MaintenanceTotal: > 0 and var total } scan)
 {
-    @* "Check all again" is one background task per library: how many files it has left *@
-    if (Live.Scans.GetValueOrDefault(library.Id) is { Maintenance: MaintenanceTasks.CheckAgain, MaintenanceTotal: > 0 and var total } scan)
-    {
-        <div class="check-all-progress" data-testid="check-all-progress" data-library="@library.Id">
-            <span>@library.Name · @ScanProgressView.Maintenance(scan)</span>
-            <progress max="@total" value="@scan.MaintenanceDone" aria-label="@ScanProgressView.Maintenance(scan)"></progress>
-        </div>
-    }
+    <div class="check-all-progress" data-testid="check-all-progress" data-library="@LibraryId">
+        <span>@ScanProgressView.Maintenance(scan)</span>
+        <progress max="@total" value="@scan.MaintenanceDone" aria-label="@ScanProgressView.Maintenance(scan)"></progress>
+    </div>
 }
 
 @if (_page is null)
@@ -49,7 +46,7 @@
 }
 else if (_page.Content.Count == 0)
 {
-    <div class="empty">@(_reason is null && string.IsNullOrWhiteSpace(_search) && LibraryId.Length == 0 ? Text.IgnoredNone : Text.NothingFound)</div>
+    <div class="empty">@(_reason is null && string.IsNullOrWhiteSpace(_search) ? Text.IgnoredNone : Text.NothingFound)</div>
 }
 else
 {
@@ -92,7 +89,7 @@ else
                                     {
                                         <span class="file-name">@file.Name</span>
                                     }
-                                    <span class="muted small mono file-path">@file.LibraryName: @file.Path</span>
+                                    <span class="muted small mono file-path">@file.Path</span>
                                 </div>
                             </div>
                         </td>
@@ -252,8 +249,6 @@ else
     private int _pageNumber;
     private bool _busy;
     private CancellationTokenSource? _debounce;
-
-    protected override Task LibraryChangedAsync() => ReloadAsync();
 
     protected override async Task OnInitializedAsync()
     {

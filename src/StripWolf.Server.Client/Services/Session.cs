@@ -25,6 +25,9 @@ public sealed class Session
 
     public IReadOnlyList<LibraryDto> Libraries { get; private set; } = [];
 
+    /// <summary>For an admin every library, also one they may manage but not read (<see cref="Libraries"/> leaves it out); else empty</summary>
+    public IReadOnlyList<AdminLibraryDto> AdminLibraries { get; private set; } = [];
+
     // Every capability mirrors a server policy exactly (Logic/Capabilities.cs), so no button leads to a 403.
 
     /// <summary>ADMIN: administration, metadata edits, collections and read lists</summary>
@@ -171,7 +174,11 @@ public sealed class Session
     {
         try
         {
-            Libraries = (await _api.LibrariesAsync()).OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            var administered = IsAdmin ? _api.AdminLibrariesAsync() : Task.FromResult(new List<AdminLibraryDto>());
+            var visible = _api.LibrariesAsync();
+            await Task.WhenAll(visible, administered);
+            Libraries = (await visible).OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            AdminLibraries = (await administered).OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
         catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
         {
@@ -179,7 +186,8 @@ public sealed class Session
         }
     }
 
-    public string LibraryName(string id) => Libraries.FirstOrDefault(l => l.Id == id)?.Name ?? "";
+    public string LibraryName(string id) =>
+        Libraries.FirstOrDefault(l => l.Id == id)?.Name ?? AdminLibraries.FirstOrDefault(l => l.Id == id)?.Name ?? "";
 
     /// <summary>Signs out (<paramref name="ended"/>: the server already ended the session, e.g. "Sign out everywhere") and shows the sign-in page</summary>
     public async Task SignOutAsync(bool ended = false)
@@ -204,6 +212,7 @@ public sealed class Session
         User = null;
         FirstSetup = null;
         Libraries = [];
+        AdminLibraries = [];
         Changed?.Invoke();
     }
 

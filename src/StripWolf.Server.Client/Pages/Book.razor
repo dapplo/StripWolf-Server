@@ -822,7 +822,7 @@ else
         var book = _book;
         if (book is not null && await TryAsync(() => Api.IgnoreBookAsync(book.Id), Text.IgnoredToast(book.Name)))
         {
-            Nav.NavigateTo(LibraryTabs.Link(LibraryTabs.Ignored));
+            Nav.NavigateTo(LibraryTabs.Link(LibraryTabs.Ignored, book.LibraryId));
         }
     }
 

@@ -58,7 +58,7 @@ text; a reflowable EPUB is text.
 - **Comic** PDFs and EPUBs are read page by page like any comic, in the browser and in the app, and are converted to CBZ in the
   background right after the scan (see [Conversions](#conversions-and-ignored-files)), so later reading does not need PDFium.
 - **Text** PDFs and EPUBs are **kept out of the catalogue**: they do not appear in lists, search, counts or the API. They are
-  shown under **Libraries**, **Clean up**, **Ignored files**, where an admin can include any of them anyway ("Treat as comic").
+  shown under **Libraries**, *your library*, **Clean up**, **Ignored files**, where an admin can include any of them anyway ("Treat as comic").
   A library can also include all its text books (library option "Include text books"). An included text PDF is read page by page
   (rendered images of the pages, gray pages as gray JPEGs) and, unlike a comic, is not converted to CBZ just because someone
   opens it; a text EPUB stays download only, because the server has no text reader.
@@ -143,7 +143,7 @@ replacement files go straight into the root, also when it has a write folder; th
 they replace their originals. See "Files on disk" below.
 
 **When a scan runs**: at server start (`ScanOnStartup`, on by default), on each library's scan interval (hourly, every 6 hours
-(default), every 12 hours, daily or weekly, or disabled), and when an admin presses "Scan for changes" (or "More › Deep scan") on the libraries page, and by itself when files change (below).
+(default), every 12 hours, daily or weekly, or disabled), and when an admin presses "Scan for changes" (or "More › Deep scan") on the Libraries page or the library's own page ("More" is only there), and by itself when files change (below).
 
 **Watching for changes** (library option "Watch for changes", on by default). The server notices new, changed, moved, renamed
 and deleted files on its own, without waiting for the next scan, and scans only the folders where something changed. It does not
@@ -237,14 +237,17 @@ runs as no read access), and saving a library with such a folder says so instead
 events (`/api/stripwolf/v1/events`), and the library grid, home shelves, series and book pages load again within seconds (at most every
 five seconds while a scan keeps changing things); admins see the number of running background tasks next to "Libraries".
 
-**The Libraries page.** Everything about the libraries is on one admin page, "Libraries", with five tabs: **Overview** (the library
-cards below), **Clean up** (ignored files, duplicates, repeated pages, files on disk), **Series** (loose books, missing books), **Conversions**, and
-**Import and sync** (import folders, import from a remote server, sync from other servers, remote servers). A number on a tab says how many
-things wait for your
-decision there. "All libraries" beside the title chooses one library for every tab (not for the sync and the remote servers, which belong to
-no single library). Links to the earlier separate pages still work.
+**The Libraries page.** The admin page "Libraries" lists the libraries, each as a short card: its totals, its last or running scan, and
+under "Needs attention" what waits for your decision there, as links that lead straight to it. The background work of the whole server stands
+above the cards. Two more tabs hold what belongs to no single library: **Sync from other servers** and **Remote servers**.
 
-**Library cards.** The "Overview" tab shows each library as a card: first its totals as four tiles (**series**, **books**,
+**A library's page.** The name of a library (or "Manage library" there and on the library's list of series) opens its own page, where
+everything is about that library only, in five tabs: **Overview** (the library card below), **Clean up** (ignored files, duplicates,
+repeated pages, files on disk), **Series** (loose books, missing books), **Conversions**, and **Import** (its import folder, import from a
+remote server; what you import goes into this library). A number on a tab says how many things wait for your decision. Duplicates
+also show the copies that lie in another library. An address without a library, such as the links to the earlier separate pages, asks which library you mean.
+
+**Library cards.** The "Overview" tab of a library's page shows first its totals as four tiles (**series**, **books**,
 **pages** and the size **on disk**: every file of the library the server knows, from the database, no folder is walked), then its
 settings with labels: **Location** (the root folder), **Files** (read-only: StripWolf never changes files there; or writable:
 uploads and converted books are stored there), **Scan schedule** in words ("Every 6 hours", "Daily, and at server start",
@@ -258,13 +261,13 @@ books that cannot be shown, linking to the ignored files list, books in the tras
 values and the tiles form two columns. The totals come from `GET /api/stripwolf/v1/admin/libraries/stats` (admins only;
 `docs/stripwolf-api.md`) when the page opens, when a scan ends, and every few seconds while a scan or conversions run.
 
-**Scan progress.** While a scan runs, its library card shows it in the row "Scanning now": what it does (looking for files, comparing
+**Scan progress.** While a scan runs, its card on the Libraries page and on the library's own page shows it in the row "Scanning now": what it does (looking for files, comparing
 with the database, analyzing books and making covers, finishing), a progress bar, the books still to go ("428 of 640 books left"; every count on the card counts down what is left), the speed (books and MB per
 second over the last half minute), the time left, how long it has been running, and what it found (files, new, changed, removed,
 errors). Until the walk is over the total is not known, so the bar moves without a number. When someone reads, the scan takes one
 book at a time so the reader stays fast; the page then says "Slowed down while someone reads". After the end the row is "Last scan"
 and keeps the result ("Done in 2 min 05 s", how long ago, the counts and the average speed of the analysis), the books it ignored (text books), and the
-conversions to CBZ it queued as they go on ("1 of 4 left to convert to CBZ", then "4 converted to CBZ"; waiting, converting, failed). Every library also shows,
+conversions to CBZ it queued as they go on ("1 of 4 left to convert to CBZ", then "4 converted to CBZ"; waiting, converting, failed). A library's page also shows,
 when no scan runs, its **CBZ conversions** ("13 of 240 books left to convert", waiting, converting, failed, not pre-converted
 because the cache is full) and its **ignored files** (kept out of the catalogue, need a look, unreadable), linking to the
 "Conversions" page and to the ignored files list of that library. In the
@@ -450,7 +453,7 @@ the server asks at most about every 3 seconds (some 1,700 comics a day). Without
 
 ### Duplicates
 
-Admins find books that are in the collection more than once under **Libraries**, **Clean up**, **Duplicates** (also linked
+Admins find books that are in the collection more than once under **Libraries**, *your library*, **Clean up**, **Duplicates** (also linked
 from the library card when a library has some). A group lists its books side by side with library, series, path,
 whether the library is writable, size, format, pages and your read state, each linking to the book and series, and says in one
 sentence **why** the books are duplicates.
@@ -490,7 +493,7 @@ books lie in two folders.
 
 Many scanned comics carry the same extra page: a scan group's credit page, a "scanned by" banner, a publisher's advert. Turn on
 **Find repeated pages** in a library's settings (Edit, Scan; Komga's option "hash pages", off by default) and the server lists
-such pages under **Libraries**, **Clean up**, **Repeated pages**: each image with how many books and series have it and a
+such pages under **Libraries**, *your library*, **Clean up**, **Repeated pages**: each image with how many books and series have it and a
 thumbnail. **Skip everywhere** makes the browser reader and the StripWolf app leave that page out of every
 book that has it, also of books added later; **Keep** takes it off the list; **Undo** on the Skipped or Kept tab reverses a
 decision. Files are never changed: the page keeps its number and the book its page count.
@@ -731,7 +734,7 @@ deleted from disk and the book from the catalogue. This is the only way the serv
 
 ## Conversions and ignored files
 
-**Conversions** (**Libraries**, **Conversions**). One background worker converts books to CBZ, one at a time, and always gives
+**Conversions** (**Libraries**, *your library*, **Conversions**). One background worker converts books to CBZ, one at a time, and always gives
 way to readers: comic PDFs, comic EPUBs and solid RAR/7z archives, right after each scan (`ConvertOnScan`, on by default). Where
 the CBZ goes:
 
@@ -789,8 +792,7 @@ root); PDFs and EPUBs are not offered. After a restart of the server, a copy tha
 ![The note on the book page of an oversized comic after "Make smaller": both sizes, and the buttons to go back or to delete the original](images/make-smaller.png)
 *The smaller copy is ready; the original is still there.*
 
-**Files on disk** (**Libraries**, **Clean up**, admins). It shows per library what can be tidied up in its folders; a library where
-every file has its place is not listed. The card on the Overview tab says so too ("191 books outside the library folder") and leads here, for example after
+**Files on disk** (**Libraries**, *your library*, **Clean up**, admins). It shows what can be tidied up in the library's folders. The card on the Overview tab says so too ("191 books outside the library folder") and leads here, for example after
 you made a library writable. The number on the tab counts the books that can be moved. Nothing here ever happens by itself.
 
 - **Uploaded and imported books outside the library folder**: a read-only library keeps them in its write folder. Once the library is writable,
@@ -806,9 +808,9 @@ Both need a writable library: a read-only one shows what there is, and "Library 
 folder must be writable for the server, in Docker too (no `:ro` on the volume). Keep the write folder in the settings.
 
 ![Files on disk: a writable library with books to move and originals to replace, and a read-only one](images/files-on-disk.png)
-*What can be tidied up, per library.*
+*What can be tidied up in a library.*
 
-**Ignored files** (**Libraries**, **Clean up**; the number on the tab counts what waits for a decision). It lists files kept out
+**Ignored files** (**Libraries**, *your library*, **Clean up**; the number on the tab counts what waits for a decision). It lists files kept out
 of the catalogue (text books, files an admin ignored) and files that need a decision (PDFs the server could not classify,
 unreadable, encrypted or unsupported files, and books with damaged pages: which pages and what is wrong with them), with
 library, path, size, format, reason and dates. Per file: "Treat as comic" (include it), "Keep", "Ignore", "Undo", and a download
@@ -928,7 +930,7 @@ works once and for 5 minutes (`PairingMinutes`). The page warns when the address
 
 ## Syncing from other servers
 
-**Libraries**, **Import and sync**, **Sync from other servers**: copy the comics you do not have yet from a friend's Komga or
+**Libraries**, **Sync from other servers**: copy the comics you do not have yet from a friend's Komga or
 StripWolf Server into your libraries (their write folders). Add the remote with its kind, address and an API key of an account
 there (Komga: with "Download files"; StripWolf Server: with "Sync to other servers" and the libraries shared), map each of its
 libraries to one of yours (suggested by name or language: his Dutch into your Dutch, his English into your English) or "Don't
@@ -945,7 +947,7 @@ through its own sync API, never through its Komga API, so its sharing rules alwa
 
 ## Import folders
 
-**Libraries**, **Import and sync**, **Import folders**: give a library an import folder (for example where a Humble Bundle
+**Libraries**, *your library*, **Import**, **Import folder**: give a library an import folder (for example where a Humble Bundle
 download lands) and drop new books there. The server reads each file once it has stopped changing, gathers what it says about
 itself (ComicInfo.xml, EPUB metadata, file and folder name, the back-cover barcode and the online catalogues when the library
 has those turned on) and, when it is sure (two sources agree on a series, or the series exists already, and the album number is
@@ -959,9 +961,9 @@ deleted after 10 days. Your existing books and folders are never touched. Detail
 
 ## Import from a remote server
 
-**Libraries**, **Import and sync**, **Import from a remote server**: pick single comics from a friend's Komga or StripWolf
-Server instead of syncing whole libraries. Search its series, tick the books and choose one of your libraries that has an import
-folder: they are downloaded into that folder one at a time and imported like any other file. Books you already have are marked
+**Libraries**, *your library*, **Import**, **Import from a remote server**: pick single comics from a friend's Komga or StripWolf
+Server instead of syncing whole libraries. Search its series, tick the books: they are downloaded into the import
+folder of the library whose page you are on, one at a time and imported like any other file. Books you already have are marked
 and not ticked. The list **Downloads** shows what is running, waiting and failed ("Try again").
 
 The servers are kept once under **Remote servers**, for this and for the sync; "Sync this server's comics" decides per server
@@ -978,7 +980,7 @@ list "Books shown in another series" on the page Loose books. Details: [loose-bo
 
 ## Loose books
 
-**Libraries**, **Series**, **Loose books**: books that lie directly in a library's folder or in its one-shots folder are
+**Libraries**, *your library*, **Series**, **Loose books**: books that lie directly in a library's folder or in its one-shots folder are
 one-shots. The page lists them with the series each probably belongs to, found the same way as for import folders (ComicInfo.xml
 and the file name, an existing series of that name). "Sure" means: one existing series, its album number is not in that series
 yet, and no book of a series is the same book (same file or same ISBN). Join one with a click, pick another series, or "Join all
@@ -988,7 +990,7 @@ read progress, and every scan keeps it there. "Take out" makes it a one-shot aga
 
 ## Missing books
 
-**Libraries**, **Series**, **Missing books**: the series with gaps in their numbers. The server looks for the missing books on
+**Libraries**, *your library*, **Series**, **Missing books**: the series with gaps in their numbers. The server looks for the missing books on
 your remote servers in the background and shows series with books found there on top. Tick the books you want and press
 "Retrieve missing": they are downloaded into the library's import folder and imported like any other file. Newer books than your
 last one are offered too, but not ticked. "Check now" looks a series up at once; mark a series as complete or ignore a number
@@ -1127,8 +1129,8 @@ after a scan. Measured numbers: [benchmarks.md](benchmarks.md).
 Scans, imports, hashing, barcode and text searches, catalogue lookups and conversions run in the background, and readers always go
 first. An admin can see and steer them:
 
-- **See it**: "Background work" on **Libraries**, **Overview** lists what runs now, what waits and in which order, what the
-  helpers do, and the conversions.
+- **See it**: "Background work" on **Libraries** lists what runs now, what waits and in which order, what the
+  helpers do, and the conversions; a library's page lists only its own work.
 - **Pause it**: **Pause background work** there stops everything after the current book until you resume it, also across restarts.
   Reading goes on, and so does what someone starts directly for one book or series.
 - **Order it**: **Background priority** in a library's settings (High, Normal, Low) decides whose hashing, conversions, searches

@@ -3,7 +3,7 @@
 A library can have an **import folder**: an inbox for comics that are new to the collection (a Humble Bundle download, an album
 bought today). The server checks each file put there, finds out which series it belongs to, and places it into the library (its root when that is writable, else its
 **write folder**), into the series' folder or a new one, under the series' naming. When it is not sure, the file waits in
-**Import folders** on the admin page Libraries (`/admin/libraries?tab=import`) until an admin decides. The import folder never touches the existing collection: files go only
+**Import folder** on the library's admin page (`/admin/libraries/{id}?tab=import`) until an admin decides. The import folder never touches the existing collection: files go only
 into the root of a writable library, else into the write folder, never into a read-only root. Books can be moved from the
 write folder into the root of a writable library later ("Move into the library", `docs/features.md`); Undo still finds them.
 
@@ -182,12 +182,12 @@ comparison existed (with no `quality`) are identified once more by themselves.
 
 ## Import from a remote server
 
-Comics can also come from another Komga or StripWolf Server (a friend's, an old Komga): the Libraries page's view **Import
-from a remote server** (`/admin/libraries?tab=remote-import`, beside the import folders) searches a server's series (by a part of the title, in one of its libraries or all), shows a series' books with
+Comics can also come from another Komga or StripWolf Server (a friend's, an old Komga): the view **Import
+from a remote server** on a library's admin page (`/admin/libraries/{id}?tab=remote-import`, beside its import folder) searches a server's series (by a part of the title, in one of its libraries or all), shows a series' books with
 their covers, and marks each as **Missing**, **Already here** (this server has the same file, the same ISBN, or a file of the same
 name and size, in any library, like the sync), **Here in another file** (below, with a link to the book here) or how far an earlier
 pick got. The admin ticks books ("Tick the missing ones" is the
-default when a series opens), picks a library with an import folder, and presses **Import**; these buttons stay in sight above the
+default when a series opens) and presses **Import**; these buttons stay in sight above the
 list. The series load in parts while scrolling, and "All series" leads back to the series that was open. When files in the import
 folders need a decision, the view says so on top, with a link to them.
 

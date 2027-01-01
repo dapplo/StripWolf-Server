@@ -2,7 +2,7 @@
 @using StripWolf.Server.Contracts.StripWolf
 
 <p class="muted page-intro">@Text.RepeatedPagesIntro</p>
-@if (!Session.Libraries.Any(l => l.HashPages))
+@if (!Session.AdminLibraries.Any(l => l.Id == LibraryId && l.HashPages))
 {
     <p class="notice small" data-testid="rp-no-library">@Text.RepeatedPagesNoLibrary</p>
 }
@@ -116,8 +116,6 @@ else
     private readonly Dictionary<string, KomgaPage<PageHashMatchDto>?> _open = new(StringComparer.Ordinal);
 
     protected override Task OnInitializedAsync() => LoadAsync();
-
-    protected override Task LibraryChangedAsync() => GoAsync(0);
 
     private Task SetTabAsync(string tab)
     {

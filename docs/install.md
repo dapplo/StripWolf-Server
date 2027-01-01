@@ -87,8 +87,8 @@ These are **real books** and often the only copy you have: back `/library` up li
 ### `/import`: import folders (optional)
 
 An import folder is an inbox per library: copy new comics into it over SMB, a browser download or a script, and the server finds
-out which series each belongs to and moves it into the library's write folder, or waits under **Libraries**, **Import and sync**,
-**Import folders** when it is not sure. Mount one writable folder as `/import` and pick a sub-folder per library there (`/import/de`,
+out which series each belongs to and moves it into the library's write folder, or waits under **Libraries**, the library, **Import**,
+**Import folder** when it is not sure. Mount one writable folder as `/import` and pick a sub-folder per library there (`/import/de`,
 `/import/manga`). The server moves handled originals into `.imported` and `.rejected` inside it, and cleans up
 files that are no comics (`.nfo`, `.jpg` ...), so do not use a folder that holds other things. Details:
 [imports.md](imports.md).

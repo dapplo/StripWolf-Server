@@ -84,5 +84,13 @@ public class SeriesMissingViewTests
 
     [Fact]
     public void The_link_opens_the_missing_books_of_the_series() =>
-        Assert.Equal("admin/libraries?tab=missing-books&series=a%26b", LibraryTabs.MissingBooksOf("a&b"));
+        Assert.Equal("admin/libraries/lib?tab=missing-books&series=a%26b", LibraryTabs.MissingBooksOf("a&b", "lib"));
+
+    [Theory]
+    [InlineData(LibraryTabs.MissingBooks, "lib", "s", "admin/libraries/lib?tab=missing-books&series=s")]
+    [InlineData(LibraryTabs.MissingBooks, "", "s", "admin/libraries?tab=missing-books&series=s")]
+    [InlineData(LibraryTabs.MissingBooks, "lib", null, "admin/libraries/lib?tab=missing-books")]
+    [InlineData(LibraryTabs.Duplicates, "lib", "s", "admin/libraries/lib?tab=duplicates")]
+    public void An_earlier_address_keeps_its_series(string view, string library, string? series, string expected) =>
+        Assert.Equal(expected, LibraryTabs.Link(view, library, series));
 }

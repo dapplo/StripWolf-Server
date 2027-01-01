@@ -31,7 +31,7 @@
 }
 else if (_page.Content.Count == 0)
 {
-    <div class="empty">@(_reason is null && LibraryId.Length == 0 ? Text.DuplicatesNone : Text.NothingFound)</div>
+    <div class="empty">@(_reason is null && _decided is null ? Text.DuplicatesNone : Text.NothingFound)</div>
 }
 else
 {
@@ -162,7 +162,7 @@ else
         @foreach (var group in _sameName)
         {
             <div class="dup-series-group" @key="@(group.LibraryId + group.Series[0].Id)" data-testid="dup-series-group">
-                <strong>@group.Name</strong> <span class="muted small">· @group.LibraryName</span>
+                <strong>@group.Name</strong>
                 @if (group.SharedNumbers.Count > 0)
                 {
                     <span class="chip warn small-chip" data-testid="dup-series-shared">@Text.SameNameSeriesShared(string.Join(", ", group.SharedNumbers))</span>
@@ -196,8 +196,6 @@ else
     private List<SameNameSeriesGroupDto>? _sameName;
 
     protected override Task OnInitializedAsync() => ReloadAsync();
-
-    protected override Task LibraryChangedAsync() => ReloadAsync();
 
     private static string Title(DuplicateBookDto book) => book.Number.Length > 0 && book.Title != book.Number ? $"{book.Number} · {book.Title}" : book.Title;
 

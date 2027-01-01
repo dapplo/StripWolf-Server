@@ -48,9 +48,6 @@ public static class BackgroundWorkView
         return task.WaitingFor is null ? left : left is null ? Text.BackgroundWorkAfterConversions : Text.BackgroundWorkAfterConversions + ", " + left;
     }
 
-    /// <summary>The link to a library's card on the Libraries page (its heading <c>lib-{id}</c>), from a line of the background work</summary>
-    public static string CardLink(string libraryId) => "admin/libraries#lib-" + Uri.EscapeDataString(libraryId);
-
     /// <summary>
     /// How far a running task is, from its library's progress (the type is already on the line, so only the counts): a scan or analysis
     /// with the files it found or has left to compare and the books it has left, the barcode and OCR searches and the catch-up tasks

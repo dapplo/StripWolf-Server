@@ -19,7 +19,7 @@ else
     }
     @foreach (var library in WithoutImportFolder())
     {
-        <p class="form-error" data-testid="missing-no-folder">@Text.MissingNoImportFolder(Session.LibraryName(library)) <a href="@LibraryTabs.Link(LibraryTabs.Import)">@Text.Import</a></p>
+        <p class="form-error" data-testid="missing-no-folder">@Text.MissingNoImportFolder(Session.LibraryName(library)) <a href="@LibraryTabs.Link(LibraryTabs.Import, LibraryId)">@Text.Import</a></p>
     }
     @if (OneSeries)
     {
@@ -59,7 +59,6 @@ else
             <div class="missing-head">
                 <div>
                     <h2><a href="@($"series/{Uri.EscapeDataString(series.SeriesId)}")">@series.Title</a> @if (series.Complete) { <span class="chip small-chip tag-ok">@Text.MissingIsComplete</span> }</h2>
-                    <p class="missing-where" data-testid="missing-library"><Icon Name="library" /> @Text.MissingYourLibrary: <strong>@Session.LibraryName(series.LibraryId)</strong></p>
                     <p class="muted small">@Text.MissingHave(series.Books, series.First, series.Last)</p>
                 </div>
                 <div class="missing-actions">
@@ -123,7 +122,7 @@ else
                             @if (book.ImportState is { } state)
                             {
                                 <span class="small missing-state"><span class="chip small-chip @(state == RemoteImportStates.Failed ? "warn" : state == RemoteImportStates.Downloaded ? "tag-ok" : "accent")" data-testid="missing-state">@Text.RemoteImportStateName(state)</span>
-                                    @if (state == RemoteImportStates.Downloaded) { <a href="@LibraryTabs.Link(LibraryTabs.Import)">@Text.MissingOnImportPage</a> }
+                                    @if (state == RemoteImportStates.Downloaded) { <a href="@LibraryTabs.Link(LibraryTabs.Import, LibraryId)">@Text.MissingOnImportPage</a> }
                                     @if (state == RemoteImportStates.Failed && book.ImportError is { } error) { <span class="form-error">@error</span> }</span>
                             }
                         </li>
@@ -173,8 +172,6 @@ else
         await LoadAsync();
         _ = PollAsync(Token);
     }
-
-    protected override Task LibraryChangedAsync() => ReloadAsync();
 
     private static bool In(MissingSeriesDto series, string filter) => filter switch
     {
@@ -252,14 +249,8 @@ else
 
     private async Task FetchAsync(CancellationToken token)
     {
-        var library = LibraryId;
         var targets = (await Api.RemoteImportTargetsAsync(token)).Select(target => target.LibraryId).ToHashSet(StringComparer.Ordinal);
-        var data = await Api.MissingBooksAsync(library, token);
-        if (library != LibraryId)
-        {
-            // another library was chosen meanwhile
-            return;
-        }
+        var data = await Api.MissingBooksAsync(LibraryId, token);
         _targets = targets;
         _data = data;
         foreach (var series in data.Series)

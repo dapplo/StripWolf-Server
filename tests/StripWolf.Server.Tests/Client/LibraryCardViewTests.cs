@@ -68,7 +68,7 @@ public class LibraryCardViewTests
         // books without an ISBN but with an issue UPC are identified too; 999 of 1,000 is not all of them
         Assert.Equal("6 of 10 books (60 %)", LibraryCardView.Identified(Stats(10, 2, 2, 0, 6, 0, upc: 2)));
         Assert.Equal("999 of 1,000 books (> 99 %)", LibraryCardView.Identified(Stats(1000, 999, 0, 0, 1, 0)));
-        Assert.Equal("admin/libraries?tab=duplicates&library=0SG%2F1", LibraryCardView.DuplicatesLink("0SG/1"));
+        Assert.Equal("admin/libraries/0SG%2F1?tab=duplicates", LibraryCardView.DuplicatesLink("0SG/1"));
     }
 
     [Fact]

@@ -8,7 +8,7 @@
 <AdminOnly>
     <div class="page-head">
         <h1 tabindex="-1">@Text.ScanSpeed@(_library is { } named ? ": " + named.Name : "")</h1>
-        <div class="actions"><a class="btn small" href="admin/libraries"><Icon Name="back" /> @Text.AdminLibraries</a></div>
+        <div class="actions"><a class="btn small" href="@LibraryTabs.Link(LibraryTabs.Overview, LibraryId)"><Icon Name="back" /> @Session.LibraryName(LibraryId)</a></div>
     </div>
     <p class="muted page-intro">@Text.ScanSpeedIntro</p>
 

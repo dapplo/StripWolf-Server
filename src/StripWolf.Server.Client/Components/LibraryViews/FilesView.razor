@@ -2,61 +2,57 @@
 
 <p class="muted page-intro">@Text.FilesIntro</p>
 
-@if (_libraries is null)
+@if (!_loaded)
 {
     <div class="empty">@Text.Loading</div>
 }
-else if (!Shown.Any())
+else if (_library is not { } library || (_books is null && _originals is null))
 {
     <div class="empty" data-testid="files-in-place">@Text.FilesInPlace</div>
 }
 else
 {
-    @foreach (var library in Shown)
-    {
-        <section class="panel" @key="library.Id" data-testid="files-library" data-library="@library.Id">
-            <h2>@library.Name</h2>
-            <p class="mono small muted">@library.Root</p>
-            <ul class="conv-list files-list">
-                @if (_books.GetValueOrDefault(library.Id) is { } books)
-                {
-                    <li data-testid="write-folder-books">
-                        <span>
-                            <strong>@Text.WriteFolderBooksTitle</strong><br />
-                            @if (books.Running) { <span role="status">@Text.WriteFolderBooksRunning</span> }
-                            @if (books.Books > 0) { <span>@Text.WriteFolderBooksLine(books.Books, books.Bytes)</span> }
-                            <br /><span class="muted small">@(library.Writable ? Text.WriteFolderBooksIntro(library.WritePath ?? "") : Text.WriteFolderBooksReadOnly(library.WritePath ?? ""))</span>
-                        </span>
-                        @if (library.Writable && books is { Books: > 0, Running: false })
-                        {
-                            <button type="button" class="btn small" disabled="@_busy" data-testid="move-into-library" @onclick="() => _moving = books">@Text.MoveIntoLibrary</button>
-                        }
-                    </li>
-                }
-                @if (_originals.GetValueOrDefault(library.Id) is { } originals)
-                {
-                    <li data-testid="originals">
-                        <span>
-                            <strong>@Text.OriginalsTitle</strong><br />
-                            @if (originals.Running) { <span role="status">@Text.OriginalsRunning</span> }
-                            else if (originals.Books > 0) { <span>@Text.OriginalsLine(originals.Books, originals.OriginalBytes, originals.ConvertedBytes)</span> }
-                            @if (originals.ReadOnlyBooks > 0) { <span data-testid="originals-read-only">@Text.OriginalsReadOnly(originals.ReadOnlyBooks)</span> }
-                            <br /><span class="muted small">@Text.OriginalsIntro</span>
-                        </span>
-                        @if (originals is { Books: > 0, Running: false })
-                        {
-                            <button type="button" class="btn small danger" disabled="@_busy" data-testid="replace-originals" @onclick="() => _replacing = originals">@Text.ReplaceOriginals</button>
-                        }
-                    </li>
-                }
-            </ul>
-            @if (!library.Writable)
+    <section class="panel" data-testid="files-library" data-library="@library.Id">
+        <h2 class="mono small muted">@library.Root</h2>
+        <ul class="conv-list files-list">
+            @if (_books is { } books)
             {
-                <p class="notice" data-testid="files-read-only"><span>@Text.FilesReadOnly</span>
-                    <button type="button" class="btn small" data-testid="files-settings" @onclick="() => _editing = library"><Icon Name="edit" /> @Text.FilesOpenSettings</button></p>
+                <li data-testid="write-folder-books">
+                    <span>
+                        <strong>@Text.WriteFolderBooksTitle</strong><br />
+                        @if (books.Running) { <span role="status">@Text.WriteFolderBooksRunning</span> }
+                        @if (books.Books > 0) { <span>@Text.WriteFolderBooksLine(books.Books, books.Bytes)</span> }
+                        <br /><span class="muted small">@(library.Writable ? Text.WriteFolderBooksIntro(library.WritePath ?? "") : Text.WriteFolderBooksReadOnly(library.WritePath ?? ""))</span>
+                    </span>
+                    @if (library.Writable && books is { Books: > 0, Running: false })
+                    {
+                        <button type="button" class="btn small" disabled="@_busy" data-testid="move-into-library" @onclick="() => _moving = books">@Text.MoveIntoLibrary</button>
+                    }
+                </li>
             }
-        </section>
-    }
+            @if (_originals is { } originals)
+            {
+                <li data-testid="originals">
+                    <span>
+                        <strong>@Text.OriginalsTitle</strong><br />
+                        @if (originals.Running) { <span role="status">@Text.OriginalsRunning</span> }
+                        else if (originals.Books > 0) { <span>@Text.OriginalsLine(originals.Books, originals.OriginalBytes, originals.ConvertedBytes)</span> }
+                        @if (originals.ReadOnlyBooks > 0) { <span data-testid="originals-read-only">@Text.OriginalsReadOnly(originals.ReadOnlyBooks)</span> }
+                        <br /><span class="muted small">@Text.OriginalsIntro</span>
+                    </span>
+                    @if (originals is { Books: > 0, Running: false })
+                    {
+                        <button type="button" class="btn small danger" disabled="@_busy" data-testid="replace-originals" @onclick="() => _replacing = originals">@Text.ReplaceOriginals</button>
+                    }
+                </li>
+            }
+        </ul>
+        @if (!library.Writable)
+        {
+            <p class="notice" data-testid="files-read-only"><span>@Text.FilesReadOnly</span>
+                <button type="button" class="btn small" data-testid="files-settings" @onclick="() => _editing = library"><Icon Name="edit" /> @Text.FilesOpenSettings</button></p>
+        }
+    </section>
 }
 
 @if (_replacing is { } chosen)
@@ -79,19 +75,16 @@ else
 }
 
 @code {
-    private List<AdminLibraryDto>? _libraries;
-    private Dictionary<string, WriteFolderBooksDto> _books = [];
-    private Dictionary<string, LibraryOriginalsDto> _originals = [];
+    private bool _loaded;
+    private AdminLibraryDto? _library;
+    private WriteFolderBooksDto? _books;
+    private LibraryOriginalsDto? _originals;
     private WriteFolderBooksDto? _moving;
     private LibraryOriginalsDto? _replacing;
     private AdminLibraryDto? _editing;
     private bool _busy;
 
-    /// <summary>The chosen libraries that have something to show</summary>
-    private IEnumerable<AdminLibraryDto> Shown =>
-        (_libraries ?? []).Where(library => (LibraryId.Length == 0 || library.Id == LibraryId) && (_books.ContainsKey(library.Id) || _originals.ContainsKey(library.Id)));
-
-    private bool Running => _books.Values.Any(books => books.Running) || _originals.Values.Any(originals => originals.Running);
+    private bool Running => _books is { Running: true } || _originals is { Running: true };
 
     protected override async Task OnInitializedAsync()
     {
@@ -101,14 +94,14 @@ else
 
     private async Task LoadAsync(CancellationToken token)
     {
-        // every library, so another choice needs no new load
-        var books = Api.WriteFolderBooksAsync(null, token);
-        var originals = Api.OriginalsAsync(null, token);
+        var books = Api.WriteFolderBooksAsync(LibraryId, token);
+        var originals = Api.OriginalsAsync(LibraryId, token);
         var libraries = Api.AdminLibrariesAsync(token);
         await Task.WhenAll(books, originals, libraries);
-        _books = (await books).ToDictionary(found => found.LibraryId, StringComparer.Ordinal);
-        _originals = (await originals).ToDictionary(found => found.LibraryId, StringComparer.Ordinal);
-        _libraries = (await libraries).OrderBy(library => library.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        _books = (await books).FirstOrDefault();
+        _originals = (await originals).FirstOrDefault();
+        _library = (await libraries).FirstOrDefault(library => library.Id == LibraryId);
+        _loaded = true;
     }
 
     private async Task MoveIntoLibraryAsync()
