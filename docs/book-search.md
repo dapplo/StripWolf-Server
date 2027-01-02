@@ -17,7 +17,7 @@ API (`POST /api/v1/books/list`) accepts only Komga's conditions and answers 400 
   results; a link with an expert filter shows them whatever is saved.
 - Date added: a period ("In the last 7 / 30 / 90 / 365 days") or a range of days, each day whole and in the browser's time zone. It is
   the date the server first saw the book; later changes (a conversion, a catalogue lookup) do not move it.
-- Quick searches: "Added in the last 7 days" (`added=7`) and "... 30 days" (`added=30`); with the expert filters: "Without ISBN" (`isbn=no`), "No ISBN, barcode not found" (`isbn=no&barcode=NONE`), "Filled in from catalogues"
+- Quick searches: "Added in the last 7 days" (`added=7`) and "... 30 days" (`added=30`); with the expert filters: "Not identified" (`identified=no`), "Without ISBN" (`isbn=no`), "No ISBN, barcode not found" (`isbn=no&barcode=NONE`), "Filled in from catalogues"
   (`isbnLookup=FILLED`), "With panels" (`panels=REVIEWED`), "Without ComicInfo.xml"
   (`comicInfo=no`), "Low resolution" (`heightMax=1199`), "Unreadable files" (`status=ERROR`).
 - Text fields (words, title, file name, path, author) are applied with "Search" or Enter; choices apply at once.
@@ -36,6 +36,7 @@ API (`POST /api/v1/books/list`) accepts only Komga's conditions and answers 400 
 | `title`, `file`, `path`, `author` | `title`, `fileName`, `filePath`, `authorName` `contains` | text |
 | `person` | `authorName` `is` | a whole name, set by the links on the book and series pages; shown as a chip that removes it, and the results name the person's roles in each book |
 | `publisher` | `publisher` `is` | from `GET /api/stripwolf/v1/publishers/book`; also shown as a chip |
+| `identified` | `no`: `isbn` `isNull` and `upc` `isNull`; `yes`: `anyOf` the two `isNotNull` | `yes`, `no`: the definition of the library statistics, whose "Not identified" number links here (`library=...&identified=no`) |
 | `isbn` | `isbn` `isNotNull` / `isNull` | `yes`, `no` |
 | `upc` | `upc` `isNotNull` / `isNull` | `yes`, `no` |
 | `isbnSource`, `barcode`, `isbnLookup`, `format`, `status`, `read` | `isbnSource`, `barcode`, `isbnLookup`, `fileFormat`, `mediaStatus`, `readStatus` `is` | see below |

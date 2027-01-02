@@ -3927,7 +3927,15 @@ step('barcodes-and-duplicates', async (state) => {
   assert.equal(await identification.getByTestId('details-identified-share').innerText(), '75 %');
   assert.equal(await identification.locator('[data-way=ISBN-BARCODE] td').innerText(), '2 50 %');
   assert.equal(await identification.locator('[data-way=ISBN-COMICINFO] td').innerText(), '1 25 %');
+  assert.equal(await identification.getByTestId('details-unidentified').locator('td').innerText(), '1 25 %');
   await shotElement(identification, 'library-identification@2x');
+  // the number of books not identified opens them in "Find books"
+  await identification.getByTestId('details-unidentified-link').click();
+  await hd.waitForURL(/\/books\/search\?library=[^&]+&identified=no$/);
+  await waitFor(async () => (await hd.locator('[data-testid=book-search-table] tbody tr').count()) === 1, 'the one book that is not identified');
+  await hd.locator('[data-testid=book-search-table] .book-title', { hasText: 'Back Covers 3' }).waitFor();
+  await hd.goBack();
+  await identification.waitFor();
   await hd.goBack();
   await chip.getByRole('link').click();
   await hd.waitForURL(/libraries\/[^/]+\?tab=duplicates$/);

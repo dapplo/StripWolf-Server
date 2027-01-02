@@ -23,6 +23,10 @@ public sealed class BookSearchQuery
         Is,
         /// <summary><c>yes</c> or <c>no</c>: a boolean condition (<c>isbn</c>: isNotNull/isNull)</summary>
         YesNo,
+        /// <summary>
+        /// <c>yes</c> or <c>no</c>: the book has an ISBN or an issue UPC, or neither; "identified" as the library statistics count it
+        /// </summary>
+        Identified,
         /// <summary>A whole-number condition with <c>greaterThan</c> (at least)</summary>
         Min,
         /// <summary>A whole-number condition with <c>lessThan</c> (at most)</summary>
@@ -57,6 +61,7 @@ public sealed class BookSearchQuery
         // one person in any role: the whole name, as the links on the book and series pages give it
         new("person", Kind.Is, "authorName"),
         new("publisher", Kind.Is, "publisher"),
+        new("identified", Kind.Identified, "", YesNo, Expert: true),
         new("isbn", Kind.YesNo, "isbn", YesNo, Expert: true),
         new("isbnSource", Kind.Is, "isbnSource", ["COMICINFO", "BARCODE", "OCR", "USER", "MATCHED"], Expert: true),
         new("barcode", Kind.Is, "barcode", ["FOUND", "NONE", "FAILED", "NOT_SCANNED"], Expert: true),
@@ -258,6 +263,18 @@ public sealed class BookSearchQuery
                         break;
                     case Kind.YesNo:
                         Leaf(w, filter.Field, value == "yes" ? "isTrue" : "isFalse");
+                        break;
+                    case Kind.Identified when value == "yes":
+                        w.WriteStartObject();
+                        w.WriteStartArray("anyOf");
+                        Leaf(w, "isbn", "isNotNull");
+                        Leaf(w, "upc", "isNotNull");
+                        w.WriteEndArray();
+                        w.WriteEndObject();
+                        break;
+                    case Kind.Identified:
+                        Leaf(w, "isbn", "isNull");
+                        Leaf(w, "upc", "isNull");
                         break;
                     case Kind.LastDays:
                         DateLeaf(w, filter.Field, "isInTheLast", "duration", $"P{value}D");

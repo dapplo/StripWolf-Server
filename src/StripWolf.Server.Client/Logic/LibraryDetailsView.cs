@@ -99,6 +99,10 @@ public static class LibraryDetailsView
     public static string Identified(LibraryIdentificationDto identification) =>
         F("DetailIdentified_2", N(identification.Identified), N(identification.Books));
 
+    /// <summary>The library's books that are not identified, in "Find books": the same books the statistics count</summary>
+    public static string NotIdentifiedLink(string libraryId) =>
+        "books/search?" + BookSearchQuery.Empty.With(("library", libraryId), ("identified", "no")).ToQueryString();
+
     /// <summary>The books identified by one kind of number (<c>ISBN</c>, <c>UPC</c>)</summary>
     public static long IdentifiedBy(LibraryIdentificationDto identification, string kind) =>
         identification.Ways.Where(way => way.Kind == kind).Sum(way => way.Count);

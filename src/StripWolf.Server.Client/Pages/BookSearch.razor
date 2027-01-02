@@ -23,6 +23,7 @@
     }
     @if (_expert)
     {
+        <button type="button" class="chip @(IsPreset(NotIdentified) ? "accent" : "")" title="@Text.IdentifiedHint" data-testid="preset-not-identified" @onclick="() => Go(_query.Cleared().With(NotIdentified))">@Text.DetailNotIdentified</button>
         <button type="button" class="chip @(IsPreset(NoIsbn) ? "accent" : "")" data-testid="preset-no-isbn" @onclick="() => Go(_query.Cleared().With(NoIsbn))">@Text.PresetNoIsbn</button>
         <button type="button" class="chip @(IsPreset(BarcodeNone) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(BarcodeNone))">@Text.PresetBarcodeNone</button>
         <button type="button" class="chip @(IsPreset(IsbnLookupFilled) ? "accent" : "")" title="@Text.PresetIsbnLookupFilledHint" data-testid="preset-isbn-lookup-filled" @onclick="() => Go(_query.Cleared().With(IsbnLookupFilled))">@Text.PresetIsbnLookupFilled</button>
@@ -87,6 +88,7 @@
         {
             <fieldset>
                 <legend>@Text.FilterMetadataGroup</legend>
+                @YesNoField("identified", Text.IdentifiedFilter)
                 @YesNoField("isbn", Text.HasIsbn)
                 @ChoiceField("isbnSource", Text.IsbnSourceField)
                 @ChoiceField("barcode", Text.BarcodeField)
@@ -218,6 +220,7 @@ else
 
     private static readonly (string, string?)[] AddedLastWeek = [("added", "7")];
     private static readonly (string, string?)[] AddedLastMonth = [("added", "30")];
+    private static readonly (string, string?)[] NotIdentified = [("identified", "no")];
     private static readonly (string, string?)[] NoIsbn = [("isbn", "no")];
     private static readonly (string, string?)[] BarcodeNone = [("isbn", "no"), ("barcode", "NONE")];
     private static readonly (string, string?)[] IsbnLookupFilled = [("isbnLookup", "FILLED")];

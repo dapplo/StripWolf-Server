@@ -53,6 +53,28 @@ public class BookSearchQueryTests
     }
 
     [Fact]
+    public void Not_identified_is_neither_an_isbn_nor_an_issue_upc()
+    {
+        Assert.Equal("books/search?library=L1&identified=no", LibraryDetailsView.NotIdentifiedLink("L1"));
+        var all = Assert.IsType<AllOfCondition>(Parse(BookSearchQuery.Parse("identified=no")).Condition);
+        Assert.Equal(
+        [
+            new BooleanCondition(SearchField.Deleted, false),
+            new StringCondition(SearchField.Isbn, SearchOperator.IsNull, null),
+            new StringCondition(SearchField.Upc, SearchOperator.IsNull, null),
+        ], all.Conditions);
+
+        all = Assert.IsType<AllOfCondition>(Parse(BookSearchQuery.Parse("identified=yes")).Condition);
+        Assert.Equal(2, all.Conditions.Count);
+        var any = Assert.IsType<AnyOfCondition>(all.Conditions[1]);
+        Assert.Equal(
+        [
+            new StringCondition(SearchField.Isbn, SearchOperator.IsNotNull, null),
+            new StringCondition(SearchField.Upc, SearchOperator.IsNotNull, null),
+        ], any.Conditions);
+    }
+
+    [Fact]
     public void Deleted_books_are_left_out_unless_asked_for()
     {
         var all = Assert.IsType<AllOfCondition>(Parse(BookSearchQuery.Empty).Condition);

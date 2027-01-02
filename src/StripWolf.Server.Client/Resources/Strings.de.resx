@@ -1190,6 +1190,7 @@
   <data name="FileNameContains" xml:space="preserve"><value>Dateiname enthält</value></data>
   <data name="PathContains" xml:space="preserve"><value>Ordner oder Pfad enthält</value></data>
   <data name="AuthorContains" xml:space="preserve"><value>Mitwirkende enthalten</value></data>
+  <data name="IdentifiedFilter" xml:space="preserve"><value>Identifiziert (ISBN oder UPC)</value></data>
   <data name="HasIsbn" xml:space="preserve"><value>Hat eine ISBN</value></data>
   <data name="HasUpc" xml:space="preserve"><value>Hat einen UPC (US-Comic)</value></data>
   <data name="BookBarcode" xml:space="preserve"><value>Strichcode</value></data>
@@ -2517,6 +2518,7 @@
   <data name="DetailWayUpcBarcode" xml:space="preserve"><value>vom Strichcode gelesen</value></data>
   <data name="DetailWayUpcOcr" xml:space="preserve"><value>per OCR aus den Ziffern unter dem Strichcode gelesen</value></data>
   <data name="DetailNotIdentified" xml:space="preserve"><value>Nicht identifiziert</value></data>
+  <data name="DetailShowNotIdentified" xml:space="preserve"><value>Diese Bücher in „Bücher finden“ zeigen</value></data>
   <data name="DetailOtherCodeOnly" xml:space="preserve"><value>nur eine andere Strichcode-Nummer (ein Produktcode, eine ISSN, ein UPC ohne Heft-Zusatz): findet Duplikate, aber kein Katalog kennt sie</value></data>
   <data name="DetailNoNumber" xml:space="preserve"><value>keine Nummer gefunden</value></data>
   <data name="DetailPending_1" xml:space="preserve"><value>Noch zu durchsuchen: {0}</value></data>
