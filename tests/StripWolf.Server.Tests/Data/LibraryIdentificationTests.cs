@@ -1,3 +1,7 @@
+using System.Text;
+using StripWolf.Server.Client.Logic;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Tests.Data;
@@ -85,6 +89,17 @@ public sealed class LibraryIdentificationTests
         ], identification.Ways.Select(w => (w.Kind, w.Source, w.Count)));
         // found: ComicInfo and the UPC (partly); not found: OCR; failed: matched; not yet: barcode (changed), edited, converted
         Assert.Equal([("FOUND", 2L), ("NOT_FOUND", 1L), ("FAILED", 1L), ("NOT_YET", 3L)], identification.Lookups.Select(l => (l.Name, l.Count)));
+
+        // the "Not identified" filter of "Find books", which the statistics link to, lists exactly the books counted here
+        async Task<string[]> Find(string identified)
+        {
+            var body = BookSearchQuery.Empty.With(("library", library.Id), ("identified", identified)).ToJson();
+            var search = SearchRequestParser.Parse(Encoding.UTF8.GetBytes(body), SearchTarget.Book);
+            var page = await db.Books.SearchAsync(search, "u", LibraryAccess.All, PageRequest.Of(0, 20), Ct);
+            return [.. page.Content.Select(book => book.Name).Order(StringComparer.Ordinal)];
+        }
+        Assert.Equal(["07 Dutch code", "08 Nothing"], await Find("no"));
+        Assert.Equal(["01 ComicInfo", "02 Barcode", "03 Ocr", "04 Matched", "05 Edited", "06 Upc", "11 Converted"], await Find("yes"));
     }
 
     [Fact]

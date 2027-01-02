@@ -1190,6 +1190,7 @@
   <data name="FileNameContains" xml:space="preserve"><value>File name contains</value></data>
   <data name="PathContains" xml:space="preserve"><value>Folder or path contains</value></data>
   <data name="AuthorContains" xml:space="preserve"><value>Author contains</value></data>
+  <data name="IdentifiedFilter" xml:space="preserve"><value>Identified (ISBN or UPC)</value></data>
   <data name="HasIsbn" xml:space="preserve"><value>Has an ISBN</value></data>
   <data name="HasUpc" xml:space="preserve"><value>Has a UPC (US comic)</value></data>
   <data name="BookBarcode" xml:space="preserve"><value>Barcode</value></data>
@@ -2517,6 +2518,7 @@
   <data name="DetailWayUpcBarcode" xml:space="preserve"><value>read from the barcode</value></data>
   <data name="DetailWayUpcOcr" xml:space="preserve"><value>read by OCR from the digits under the barcode</value></data>
   <data name="DetailNotIdentified" xml:space="preserve"><value>Not identified</value></data>
+  <data name="DetailShowNotIdentified" xml:space="preserve"><value>Show these books in "Find books"</value></data>
   <data name="DetailOtherCodeOnly" xml:space="preserve"><value>only another barcode number (a product code, an ISSN, a UPC without the issue add-on): finds duplicates, but no catalogue knows it</value></data>
   <data name="DetailNoNumber" xml:space="preserve"><value>no number found</value></data>
   <data name="DetailPending_1" xml:space="preserve"><value>Still to search: {0}</value></data>

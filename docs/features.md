@@ -211,7 +211,7 @@ extension says (a `.cbr` that is a ZIP archive); bars of the **file sizes** and 
 and largest; the **page images** per image type (pages, smallest, average and largest page in bytes, average and largest pixel
 size, landscape pages); what the files are (detected formats, analysis state, books per series, ComicInfo.xml, solid archives,
 converted CBZs, ignored files, books in the trash); the **identified books** (an ISBN or an issue UPC: how many, the share, how
-each was identified, the books not identified, what is still to be searched, and what the online catalogues found); and the **books that stand out** (largest files, most and fewest pages, each
+each was identified, the books not identified (the number opens them in "Find books"), what is still to be searched, and what the online catalogues found); and the **books that stand out** (largest files, most and fewest pages, each
 linking to its book). It counts from the database only, but over every book and page of the library, so it has its own page and
 is counted when the page opens or "Count again" is pressed (`GET /api/stripwolf/v1/admin/libraries/{id}/details`).
 
@@ -386,7 +386,8 @@ by default as in Komga) the server looks for that barcode and uses it as the boo
 While it runs, the library card says "Reading barcodes: 120 of 400" with the ISBNs found. The card's **Identified** row counts the
 library's books with an ISBN or (a comic without one) an issue UPC: "387 of 400 books (97 %) (4 back covers still to read)". The
 library's Statistics page shows how: per ISBN source (ComicInfo.xml or EPUB metadata, barcode, imprint OCR, picked in a catalogue
-search, entered by hand) and UPC source, the books not identified (with another barcode number only, or no number at all), and
+search, entered by hand) and UPC source, the books not identified (with another barcode number only, or no number at all; the
+number opens the list of them in "Find books"), and
 what the online catalogues found for the identified ones.
 The book page shows the ISBN with its source ("from the barcode on the back cover") and links it to a search, and the search box finds a
 book by its ISBN, with or without hyphens, as ISBN-13 or ISBN-10. A **Barcode** line on the book page shows the code the search read
@@ -398,7 +399,7 @@ books lists them with **"Has a UPC (US comic)"**, and the library card counts th
 
 - **Duplicates**: two files with the same ISBN are the same edition, even when the scans differ (see below).
 - **Search**: type or paste the number from a shop or a list to find out whether the book is already in the collection.
-- **Find books** (`docs/book-search.md`) lists the books without an ISBN, or those whose barcode search found
+- **Find books** (`docs/book-search.md`) lists the books that are not identified, those without an ISBN, or those whose barcode search found
   nothing (tick "Expert filters").
 - **Metadata from outside**: tools that fill in metadata from online catalogues (Komga's metadata plugins, ComicTagger, Calibre,
   Open Library, Google Books, national library catalogues) look a book up most reliably by its ISBN; the server itself can do

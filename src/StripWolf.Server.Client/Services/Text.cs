@@ -1809,6 +1809,7 @@ public static class Text
     public static string DetailByIsbn => L("DetailByIsbn");
     public static string DetailByUpc => L("DetailByUpc");
     public static string DetailNotIdentified => L("DetailNotIdentified");
+    public static string DetailShowNotIdentified => L("DetailShowNotIdentified");
     public static string DetailOtherCodeOnly => L("DetailOtherCodeOnly");
     public static string DetailNoNumber => L("DetailNoNumber");
     public static string DetailLookups => L("DetailLookups");
@@ -2181,6 +2182,7 @@ public static class Text
     public static string FileNameContains => L("FileNameContains");
     public static string PathContains => L("PathContains");
     public static string AuthorContains => L("AuthorContains");
+    public static string IdentifiedFilter => L("IdentifiedFilter");
     public static string HasIsbn => L("HasIsbn");
     public static string HasUpc => L("HasUpc");
     public static string BookBarcode => L("BookBarcode");

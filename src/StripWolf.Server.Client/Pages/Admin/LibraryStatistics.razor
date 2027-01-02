@@ -81,7 +81,17 @@
                             }
                             <tr class="group" data-testid="details-unidentified">
                                 <th scope="row">@Text.DetailNotIdentified</th>
-                                <td class="num">@LibraryCardView.Count(identification.Unidentified) <span class="muted small">@LibraryDetailsView.Share(identification.Unidentified, identification.Books)</span></td>
+                                <td class="num">
+                                    @* an admin may manage a library they may not read: "Find books" would show nothing of it *@
+                                    @if (identification.Unidentified > 0 && Session.Libraries.Any(library => library.Id == LibraryId))
+                                    {
+                                        <a href="@LibraryDetailsView.NotIdentifiedLink(LibraryId)" title="@Text.DetailShowNotIdentified" data-testid="details-unidentified-link">@LibraryCardView.Count(identification.Unidentified)</a>
+                                    }
+                                    else
+                                    {
+                                        @LibraryCardView.Count(identification.Unidentified)
+                                    }
+                                    @(" ")<span class="muted small">@LibraryDetailsView.Share(identification.Unidentified, identification.Books)</span></td>
                             </tr>
                             <tr class="way @(identification.OtherCodes == 0 ? "muted" : null)">
                                 <th scope="row">@Text.DetailOtherCodeOnly</th>

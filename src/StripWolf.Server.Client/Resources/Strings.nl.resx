@@ -1190,6 +1190,7 @@
   <data name="FileNameContains" xml:space="preserve"><value>Bestandsnaam bevat</value></data>
   <data name="PathContains" xml:space="preserve"><value>Map of pad bevat</value></data>
   <data name="AuthorContains" xml:space="preserve"><value>Maker bevat</value></data>
+  <data name="IdentifiedFilter" xml:space="preserve"><value>Geïdentificeerd (ISBN of UPC)</value></data>
   <data name="HasIsbn" xml:space="preserve"><value>Heeft een ISBN</value></data>
   <data name="HasUpc" xml:space="preserve"><value>Heeft een UPC (Amerikaanse comic)</value></data>
   <data name="BookBarcode" xml:space="preserve"><value>Streepjescode</value></data>
@@ -2517,6 +2518,7 @@
   <data name="DetailWayUpcBarcode" xml:space="preserve"><value>gelezen van de streepjescode</value></data>
   <data name="DetailWayUpcOcr" xml:space="preserve"><value>met OCR gelezen uit de cijfers onder de streepjescode</value></data>
   <data name="DetailNotIdentified" xml:space="preserve"><value>Niet geïdentificeerd</value></data>
+  <data name="DetailShowNotIdentified" xml:space="preserve"><value>Deze boeken tonen in ‘Boeken zoeken’</value></data>
   <data name="DetailOtherCodeOnly" xml:space="preserve"><value>alleen een ander streepjescodenummer (een productcode, een ISSN, een UPC zonder toevoeging voor het nummer): vindt duplicaten, maar geen catalogus kent het</value></data>
   <data name="DetailNoNumber" xml:space="preserve"><value>geen nummer gevonden</value></data>
   <data name="DetailPending_1" xml:space="preserve"><value>Nog te doorzoeken: {0}</value></data>
